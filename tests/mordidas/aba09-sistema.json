@@ -128,8 +128,8 @@
     {
       "o_que": "o registro copiado diz o modelo do primeiro controle em todos",
       "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a09_sistema.py",
-      "de": "            _LINHA_PARA_FORA[na_tela] = _linha_de_identidade(c, _modelo(c, mesa or []))\n",
-      "para": "            _LINHA_PARA_FORA[na_tela] = _linha_de_identidade(c, _modelo(vivos[0], mesa or []))\n",
+      "de": "            _LINHA_PARA_FORA[na_tela] = _linha_de_identidade(c, modelo_de(c, mesa))\n",
+      "para": "            _LINHA_PARA_FORA[na_tela] = _linha_de_identidade(c, modelo_de(vivos[0], mesa))\n",
       "antigos": []
     },
     {

@@ -12,6 +12,8 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
+from hefesto_dualsense4unix.utils.nome_do_controle import SEM_NOME
+
 from . import fios
 from .camada import ABAS_POR_CONTROLE, no_nativo, recusa_no_nativo
 
@@ -879,6 +881,17 @@ def identidade_de(
     if not str(c.get("transport") or "").strip():
         return "—"
     return palavra_do_transporte(c.get("transport")) or "—"
+
+
+def modelo_de(c: dict[str, Any], mesa: list[dict[str, Any]] | None = None) -> str:
+    modelo = identidade_de(c, mesa)
+    so_a_via = identidade_de({"transport": c.get("transport")})
+    return SEM_NOME if modelo in (TRAVESSAO, so_a_via) else modelo
+
+
+def jogador_e_nome(c: dict[str, Any], nome: str) -> str:
+    numero = jogador_de(c)
+    return f"P{numero} · {nome}" if numero else nome
 
 
 def normalizar(pacote: dict[str, Any], para_pref: dict[str, str] | None = None) -> dict[str, Any]:

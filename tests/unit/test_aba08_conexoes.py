@@ -4132,6 +4132,30 @@ def test_o_resultado_copiado_nao_leva_o_endereco(a08_mede, monkeypatch, nome):
     assert "12:34:56" not in copiado[0] and "02:fe:00:12" not in copiado[0].lower()
 
 
+def test_os_dois_copiados_levam_o_modelo_e_o_jogador_e_a_janela_fica_com_o_nome(
+        a08_lista, a08_mede, monkeypatch):
+    monkeypatch.setattr(em_fundo, "ler_o_bluez", lambda: ((), ()))
+    monkeypatch.setattr(a08_mede, "_zona_morta_de_agora", lambda ctx, u: 0)
+    copiado = []
+    monkeypatch.setattr(area_de_transferencia, "por", lambda t: copiado.append(t) or True)
+    ctx = _ctx_mede(*(_completa(u, "bt" if n % 2 else "usb", player_slot=n)
+                      for n, u in enumerate(MESA, start=1)))
+    ctx.mesa[2]["nome"] = pacotes.NOME_SEM_LEITURA
+    for n, uniq in enumerate(MESA, start=1):
+        assert utils_maquina.gravar_o_nome_do_controle(uniq, f"Lua {n}")
+    for n, uniq in enumerate(MESA, start=1):
+        a08_mede.comecar_o_teste(uniq)
+        a08_mede.teste_copiar(ctx, {}, _PonteDoMede())
+        a08_mede.comecar_o_diagnostico(uniq)
+        a08_mede.diagnostico_copiar(ctx, {}, _PonteDoMede())
+        modelo = "Controle" if n == 3 else NOMES[n - 1]
+        assert [t.splitlines()[0] for t in copiado[-2:]] == [
+            f"Testar o controle · P{n} · {modelo}", f"Diagnóstico · P{n} · {modelo}"]
+        assert f" selected>Lua {n}</option>" in a08_mede.campos_do_teste(ctx)["teste-quem"]
+        assert f" selected>Lua {n}</option>" in a08_mede.campos_do_diagnostico(ctx)["diagnostico-quem"]
+    assert len(copiado) == 8 and not [t for t in copiado if "Lua" in t]
+
+
 def test_a_procura_de_um_controle_nunca_le_os_outros_da_mesa(a08_mede):
     entradas = [_completa(u, "bt" if i % 2 else "usb", lx=128 if i == 0 else 135,
                           l2=255, r2=255) for i, u in enumerate(MESA)]

@@ -42,6 +42,8 @@ from . import (
     ao_abrir,
     em_fundo,
     fios,
+    jogador_e_nome,
+    modelo_de,
     nome_do_jogador,
     perfil,
     registrar,
@@ -6552,6 +6554,11 @@ def _quem_se_testa(ctx: Contexto) -> list[tuple[str, str, dict[str, Any]]]:
     return quem
 
 
+def _nome_para_fora(ctx: Contexto, uniq: str) -> str:
+    entrada = ctx.por_uniq(uniq)
+    return jogador_e_nome(entrada, modelo_de(entrada, ctx.mesa))
+
+
 def _zona_morta_de_agora(ctx: Contexto, uniq: str) -> int:
     from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
 
@@ -6720,9 +6727,8 @@ def teste_copiar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     from hefesto_dualsense4unix.utils import area_de_transferencia
 
     uniq = _uniq_do_teste(ctx)
-    nome = next((n for k, n, _ in _quem_se_testa(ctx) if k == _so_hex(uniq).lower()), "")
-    ficha = ficha_do_teste(_TESTE, ctx.por_uniq(uniq), nome, time.monotonic(),
-                           _zona_morta_de_agora(ctx, uniq))
+    ficha = ficha_do_teste(_TESTE, ctx.por_uniq(uniq), _nome_para_fora(ctx, uniq),
+                           time.monotonic(), _zona_morta_de_agora(ctx, uniq))
     texto = _formas.mascarar(texto_da_ficha(ficha), [uniq])
     if not area_de_transferencia.por(texto):
         raise RuntimeError("Não consegui usar a área de transferência.")
@@ -7080,6 +7086,7 @@ def diagnostico_copiar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     ficha = _ficha_de_agora(ctx, time.monotonic())
     if ficha is None:
         raise RuntimeError("escolha um controle ligado no topo da janela")
+    ficha = _dataclasses.replace(ficha, nome=_nome_para_fora(ctx, uniq))
     texto = _formas.mascarar(texto_do_diagnostico(ficha), [uniq])
     if not area_de_transferencia.por(texto):
         raise RuntimeError("Não consegui usar a área de transferência.")

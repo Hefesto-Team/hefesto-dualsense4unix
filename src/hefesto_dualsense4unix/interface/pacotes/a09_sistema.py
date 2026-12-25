@@ -31,14 +31,12 @@ from hefesto_dualsense4unix.utils import maquina as _maquina
 from hefesto_dualsense4unix.utils import pedido_ao_servico
 from hefesto_dualsense4unix.utils.escrita_inteira import escrever_inteiro
 from hefesto_dualsense4unix.utils.marca_do_parar import lembrar_o_parar
-from hefesto_dualsense4unix.utils.nome_do_controle import SEM_NOME
 
 from . import (
-    TRAVESSAO,
     Contexto,
     fios,
-    identidade_de,
-    jogador_de,
+    jogador_e_nome,
+    modelo_de,
     na_fila,
     perfil,
     poda,
@@ -355,20 +353,13 @@ def _nome_do_plastico(c: dict[str, Any], mesa: list[dict[str, Any]]) -> str:
     return como_se_chama(c.get("uniq"), c.get("nome_declarado") or casa.get("nome"))
 
 
-def _modelo(c: dict[str, Any], mesa: list[dict[str, Any]]) -> str:
-    modelo = identidade_de(c, mesa)
-    so_a_via = identidade_de({"transport": c.get("transport")})
-    return SEM_NOME if modelo in (TRAVESSAO, so_a_via) else modelo
-
-
 _LINHA_PARA_FORA: dict[str, str] = {}
 
 
 def _linha_de_identidade(c: dict[str, Any], nome: str) -> str:
-    numero = jogador_de(c)
     serial = str(c.get("serial") or "")
     via = palavra_do_transporte(c.get("transport"))
-    quem = " · ".join(p for p in (f"P{numero}" if numero else "", nome, via) if p)
+    quem = " · ".join(p for p in (jogador_e_nome(c, nome), via) if p)
     return f"  {quem} · {serial or SEM_SERIAL_LIDO}"
 
 
@@ -390,7 +381,7 @@ def _repouso_do_painel(state: dict[str, Any] | None,
         partes.append(ROTULO_DA_IDENTIDADE)
         for c in vivos:
             na_tela = _linha_de_identidade(c, _nome_do_plastico(c, mesa or []))
-            _LINHA_PARA_FORA[na_tela] = _linha_de_identidade(c, _modelo(c, mesa or []))
+            _LINHA_PARA_FORA[na_tela] = _linha_de_identidade(c, modelo_de(c, mesa))
             partes.append(na_tela)
     partes += ["", ROTULO_DO_DIARIO, _diario()]
     return "\n".join(partes).strip()
