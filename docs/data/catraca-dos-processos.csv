@@ -71,6 +71,7 @@ fio,src/hefesto_dualsense4unix/integrations/uhid_gamepad.py,_GadgetsEstacionados
 fio,src/hefesto_dualsense4unix/integrations/uhid_gamepad.py,_PedidoAoBroker.__init__
 fio,src/hefesto_dualsense4unix/integrations/uinput_gamepad.py,UinputGamepad._iniciar_o_fio_da_vibracao
 fio,src/hefesto_dualsense4unix/integrations/uinput_gamepad.py,UinputGamepad._soltar_o_motor_do_jogo_morto
+fio,src/hefesto_dualsense4unix/integrations/uinput_mouse.py,UinputMouseDevice._pedir_as_fontes
 fio,src/hefesto_dualsense4unix/integrations/virtual_pad.py,FioDeNascimento._por
 fio,src/hefesto_dualsense4unix/interface/abrir.py,_FilaDoDiario.__init__
 fio,src/hefesto_dualsense4unix/interface/abrir.py,trazer_o_servico

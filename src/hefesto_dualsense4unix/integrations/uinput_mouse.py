@@ -158,6 +158,11 @@ def _o_no(uinput: Any, capacidades: Any, nome: str) -> Any:
     return uinput.Device(capacidades, name=nome)
 
 
+def _inteiro_e_resto(valor: float) -> tuple[int, float]:
+    inteiro = int(valor)
+    return inteiro, valor - inteiro
+
+
 def _andar_de_uma_vez(no: Any, uinput: Any, ix: int, iy: int) -> None:
     passos = [(eixo, n) for eixo, n in ((uinput.REL_X, ix), (uinput.REL_Y, iy)) if n]
     fd = getattr(no, _FD_DO_UINPUT, None)
@@ -634,12 +639,8 @@ class UinputMouseDevice:
         if ajuste is not None:
             self._notou_movimento(time.monotonic() if now is None else now)
         period = 1.0 / max(1, self.poll_hz)
-        self._stick_carry_x += vx * period * self._fator
-        self._stick_carry_y += vy * period * self._fator
-        ix = int(self._stick_carry_x)
-        iy = int(self._stick_carry_y)
-        self._stick_carry_x -= ix
-        self._stick_carry_y -= iy
+        ix, self._stick_carry_x = _inteiro_e_resto(self._stick_carry_x + vx * period * self._fator)
+        iy, self._stick_carry_y = _inteiro_e_resto(self._stick_carry_y + vy * period * self._fator)
         if ix == 0 and iy == 0:
             return
         _andar_de_uma_vez(self._device, self._uinput_mod, ix, iy)
@@ -774,12 +775,8 @@ class UinputMouseDevice:
         if self._ajuste is not None:
             self._notou_movimento(time.monotonic() if now is None else now)
         factor = TOUCHPAD_SENSITIVITY * (self.mouse_speed / DEFAULT_MOUSE_SPEED) * self._fator
-        self._tp_carry_x += raw_dx * factor
-        self._tp_carry_y += raw_dy * factor
-        ix = int(self._tp_carry_x)
-        iy = int(self._tp_carry_y)
-        self._tp_carry_x -= ix
-        self._tp_carry_y -= iy
+        ix, self._tp_carry_x = _inteiro_e_resto(self._tp_carry_x + raw_dx * factor)
+        iy, self._tp_carry_y = _inteiro_e_resto(self._tp_carry_y + raw_dy * factor)
         if ix == 0 and iy == 0:
             return
         _andar_de_uma_vez(self._device, self._uinput_mod, ix, iy)
@@ -792,12 +789,8 @@ class UinputMouseDevice:
             return
         if self._ajuste is not None:
             self._notou_movimento(time.monotonic() if now is None else now)
-        self._giro_carry_x += px_x * self._fator
-        self._giro_carry_y += px_y * self._fator
-        ix = int(self._giro_carry_x)
-        iy = int(self._giro_carry_y)
-        self._giro_carry_x -= ix
-        self._giro_carry_y -= iy
+        ix, self._giro_carry_x = _inteiro_e_resto(self._giro_carry_x + px_x * self._fator)
+        iy, self._giro_carry_y = _inteiro_e_resto(self._giro_carry_y + px_y * self._fator)
         if ix == 0 and iy == 0:
             return
         _andar_de_uma_vez(self._device, self._uinput_mod, ix, iy)
