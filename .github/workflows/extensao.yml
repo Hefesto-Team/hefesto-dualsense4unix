@@ -69,11 +69,9 @@ jobs:
           DO_PYTHON: ${{ inputs.pacotes-do-python }}
           VARIAVEIS: ${{ inputs.variaveis }}
         run: |
-          if [ -n "$DO_SISTEMA" ]; then
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq -- $DO_SISTEMA
-          fi
-          python -m pip install pytest pydantic structlog PyYAML platformdirs filelock numpy $DO_PYTHON
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq -- libhidapi-hidraw0 $DO_SISTEMA
+          python -m pip install pytest pydantic structlog PyYAML platformdirs filelock numpy typer evdev pydualsense $DO_PYTHON
           printf '%s\n' "$VARIAVEIS" | grep -E '^[A-Z][A-Z0-9_]*=[A-Za-z0-9_.,:/-]*$' >> "$GITHUB_ENV" || true
       - name: O Hefesto da versão mínima que o manifesto pede
         run: |

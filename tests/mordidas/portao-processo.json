@@ -563,6 +563,13 @@
       "de": "        if ((c.get(\"committer\") or {}).get(\"login\") != GRAVADO_PELO_GITHUB\n                or (c[\"commit\"].get(\"committer\") or {}).get(\"email\") != \"noreply@github.com\"):\n            return False\n",
       "para": "",
       "antigos": []
+    },
+    {
+      "o_que": "o fluxo das extensões não instala o que o ensaio da porta pede",
+      "arquivo": ".github/workflows/extensao.yml",
+      "de": " typer evdev pydualsense $DO_PYTHON",
+      "para": " $DO_PYTHON",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
