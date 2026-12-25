@@ -13,6 +13,7 @@ from typing import Any
 from hefesto_dualsense4unix.core.events import EventTopic
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.maquina import carregar_maquina, chave_do_comando
+from hefesto_dualsense4unix.utils.prazo import no_prazo
 
 logger = get_logger(__name__)
 
@@ -53,7 +54,7 @@ async def rodar_o_comando(texto: str, prazo: float = PRAZO_DO_COMANDO_S) -> tupl
     except (OSError, ValueError) as exc:
         return False, f"não abriu: {exc}"
     try:
-        saida, _ = await asyncio.wait_for(proc.communicate(), prazo)
+        saida, _ = await no_prazo(proc.communicate(), prazo)
     except asyncio.TimeoutError:
         with contextlib.suppress(ProcessLookupError, PermissionError):
             os.killpg(proc.pid, signal.SIGKILL)

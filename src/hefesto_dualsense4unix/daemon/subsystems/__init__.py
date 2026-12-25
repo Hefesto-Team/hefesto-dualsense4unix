@@ -14,6 +14,7 @@ from hefesto_dualsense4unix.daemon.subsystems.bt_mic import BtMicSubsystem
 from hefesto_dualsense4unix.daemon.subsystems.conexoes import ConexoesSubsystem
 from hefesto_dualsense4unix.daemon.subsystems.metrics import MetricsSubsystem
 from hefesto_dualsense4unix.utils.logging_config import get_logger
+from hefesto_dualsense4unix.utils.prazo import no_prazo
 
 if TYPE_CHECKING:
     from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
@@ -234,7 +235,7 @@ async def _parar_dsu(daemon: Any) -> None:
     parar = getattr(daemon, "_stop_dsu", None)
     if getattr(daemon, "_servidor_dsu", None) is not None and callable(parar):
         try:
-            await asyncio.wait_for(parar(), timeout=_TETO_DA_PARADA_DO_DSU_S)
+            await no_prazo(parar(), timeout=_TETO_DA_PARADA_DO_DSU_S)
         except Exception as exc:
             logger.warning("dsu_stop_falhou", err=str(exc))
 
@@ -243,7 +244,7 @@ async def _parar_ipc(daemon: Any) -> None:
     servidor = getattr(daemon, "_ipc_server", None)
     if servidor is not None:
         try:
-            await asyncio.wait_for(servidor.stop(), timeout=_TETO_DA_PARADA_DO_SERVIDOR_S)
+            await no_prazo(servidor.stop(), timeout=_TETO_DA_PARADA_DO_SERVIDOR_S)
         finally:
             daemon._ipc_server = None
 
@@ -252,7 +253,7 @@ async def _parar_udp(daemon: Any) -> None:
     servidor = getattr(daemon, "_udp_server", None)
     if servidor is not None:
         try:
-            await asyncio.wait_for(servidor.stop(), timeout=_TETO_DA_PARADA_DO_SERVIDOR_S)
+            await no_prazo(servidor.stop(), timeout=_TETO_DA_PARADA_DO_SERVIDOR_S)
         finally:
             daemon._udp_server = None
 

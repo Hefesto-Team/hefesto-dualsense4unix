@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from hefesto_dualsense4unix.daemon.protocolo_do_ipc import PROTOCOL_VERSION
+from hefesto_dualsense4unix.utils.prazo import no_prazo
 from hefesto_dualsense4unix.utils.xdg_paths import ipc_socket_path
 
 _LOG = logging.getLogger(__name__)
@@ -50,7 +51,7 @@ class IpcClient:
         path = socket_path or ipc_socket_path()
         prazo = _CONNECT_TIMEOUT_S if timeout is None else timeout
         try:
-            reader, writer = await asyncio.wait_for(
+            reader, writer = await no_prazo(
                 asyncio.open_unix_connection(str(path), limit=_LIMITE_DA_RESPOSTA_BYTES),
                 timeout=prazo,
             )
@@ -67,7 +68,7 @@ class IpcClient:
         with contextlib.suppress(Exception):
             self.writer.close()
         try:
-            await asyncio.wait_for(self.writer.wait_closed(), timeout=prazo)
+            await no_prazo(self.writer.wait_closed(), timeout=prazo)
         except (TimeoutError, asyncio.TimeoutError):
             _LOG.debug(
                 "fechamento do IPC excedeu %.2fs; seguindo sem esperar",
@@ -98,7 +99,7 @@ class IpcClient:
             return await self.reader.readline()
 
         try:
-            raw = await asyncio.wait_for(_enviar_e_ler(), timeout=prazo)
+            raw = await no_prazo(_enviar_e_ler(), timeout=prazo)
         except (TimeoutError, asyncio.TimeoutError) as exc:
             raise IpcError(-1, f"o daemon não respondeu em {prazo:g} s") from exc
         except ValueError as exc:

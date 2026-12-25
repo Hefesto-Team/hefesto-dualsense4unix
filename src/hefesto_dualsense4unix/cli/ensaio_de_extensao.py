@@ -20,6 +20,7 @@ from typing import Any
 import typer
 
 from hefesto_dualsense4unix.cli.cmd_mod import _dizer, _recusar_com, app
+from hefesto_dualsense4unix.utils.prazo import no_prazo
 
 
 @contextlib.contextmanager
@@ -284,7 +285,7 @@ class _Ensaio:
             while not fim.is_set() and os.getppid() == pai:
                 self._andar(time.monotonic())
                 with contextlib.suppress(TimeoutError, asyncio.TimeoutError):
-                    await asyncio.wait_for(fim.wait(), PASSO_DO_ENSAIO_S)
+                    await no_prazo(fim.wait(), PASSO_DO_ENSAIO_S)
         finally:
             await self._porta.parar()
 

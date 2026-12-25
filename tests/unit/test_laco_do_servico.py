@@ -8716,3 +8716,185 @@ async def test_a_biblioteca_nao_se_le_no_laco_nem_com_o_dono_do_evento_desarmado
     assert not lidas
     await asyncio.to_thread(loader._talvez_semear_jogos)
     assert lidas == [1]
+
+
+A_ESPERA_QUE_FICA_FORA = {
+    "daemon/lifecycle.py::_esperar_o_tique": (
+        "o tique roda 60 vezes por segundo e a espera da casa cria uma tarefa a mais por volta; o "
+        "wait_for só engole o cancelamento quando o sino da parada tocou, e aí o laço já sai"),
+}
+
+
+def _as_esperas_do_nucleo() -> tuple[set[str], list[str]]:
+    from hefesto_dualsense4unix.utils import prazo
+
+    cruas: set[str] = set()
+    escapam: list[str] = []
+    raiz = Path(hefesto_dualsense4unix.__file__).parent
+    for arquivo in raiz.rglob("*.py"):
+        texto = arquivo.read_text(encoding="utf-8")
+        if arquivo == Path(prazo.__file__) or not re.search(r"wait_for|no_prazo", texto):
+            continue
+        nome = arquivo.relative_to(raiz).as_posix()
+        donas = [no for no in ast.walk(ast.parse(texto))
+                 if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Module))]
+        for dona in donas:
+            dentro = list(_so_o_corpo(dona))
+            if any(_e_o_wait_for(no) for no in dentro):
+                cruas.add(f"{nome}::{getattr(dona, 'name', '')}")
+            escapam += [f"{nome}:{no.lineno}" for no in dentro if _solta_so_o_embutido(no)]
+    return cruas, escapam
+
+
+def _so_o_corpo(dona: ast.AST) -> Iterator[ast.AST]:
+    for no in ast.iter_child_nodes(dona):
+        if not isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            yield no
+            yield from _so_o_corpo(no)
+
+
+def _e_o_wait_for(no: ast.AST) -> bool:
+    if isinstance(no, ast.ImportFrom):
+        return no.module == "asyncio" and any(n.name == "wait_for" for n in no.names)
+    return (isinstance(no, ast.Attribute) and no.attr == "wait_for"
+            and isinstance(no.value, ast.Name) and no.value.id == "asyncio")
+
+
+def _solta_so_o_embutido(no: ast.AST) -> bool:
+    tipos: list[list[ast.expr]] = []
+    if isinstance(no, ast.Try):
+        tipos = [list(t.type.elts) if isinstance(t.type, ast.Tuple) else [t.type]
+                 for t in no.handlers if t.type is not None]
+    elif isinstance(no, ast.With):
+        tipos = [i.context_expr.args for i in no.items if isinstance(i.context_expr, ast.Call)
+                 and ast.unparse(i.context_expr.func).endswith("suppress")]
+    if not tipos or not any(isinstance(n, ast.Name) and n.id == "no_prazo"
+                            for corpo in no.body for n in ast.walk(corpo)):  # type: ignore[attr-defined]
+        return False
+    nomes = [{ast.unparse(t) for t in grupo} for grupo in tipos]
+    return any("TimeoutError" in g and "asyncio.TimeoutError" not in g for g in nomes)
+
+
+def test_o_nucleo_espera_com_prazo_so_pela_espera_da_casa() -> None:
+    cruas, escapam = _as_esperas_do_nucleo()
+    assert cruas == set(A_ESPERA_QUE_FICA_FORA)
+    assert not escapam, f"no Python 3.10 o prazo vencido escapa daqui: {escapam}"
+
+
+async def _o_laco_acaba(sino: asyncio.Event, laco: Awaitable[None], passos: int) -> bool:
+    tarefa = asyncio.ensure_future(laco)
+    await asyncio.sleep(0.01)
+    sino.set()
+    for _ in range(passos):
+        await asyncio.sleep(0)
+    tarefa.cancel()
+    await asyncio.wait({tarefa}, timeout=1)
+    acabou = tarefa.cancelled()
+    tarefa.cancel()
+    return acabou
+
+
+@pytest.mark.parametrize("passos", range(6))
+async def test_o_cancelamento_na_volta_do_sino_acaba_a_espera(passos: int) -> None:
+    from hefesto_dualsense4unix.utils.prazo import no_prazo
+
+    sino = asyncio.Event()
+
+    async def laco() -> None:
+        while True:
+            await no_prazo(sino.wait(), 30)
+            sino.clear()
+
+    assert await _o_laco_acaba(sino, laco(), passos)
+
+
+@pytest.mark.parametrize("passos", range(6))
+async def test_a_luz_do_microfone_acaba_no_toque_do_sino(passos: int) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems.luz_do_mic import _dormir
+
+    sino = asyncio.Event()
+
+    async def laco() -> None:
+        while True:
+            await _dormir(sino, 30)
+
+    assert await _o_laco_acaba(sino, laco(), passos)
+
+
+@pytest.mark.parametrize("passos", range(6))
+async def test_a_vigia_do_registro_acaba_no_toque_do_sino(passos: int) -> None:
+    from hefesto_dualsense4unix.mods.supervisor import Supervisor
+
+    async def volta() -> None:
+        return None
+
+    vigia: Any = SimpleNamespace(
+        intervalo_s=30, _o_barramento_ouve=True, _ate_o_proximo_prazo=lambda: 30,
+        _ouvir_o_registro=lambda *_: (1, lambda: None), _uma_volta_da_vigia=volta)
+    laco = asyncio.create_task(Supervisor._vigiar_o_registro(vigia))
+    await asyncio.sleep(0)
+    assert await _o_laco_acaba(vigia._acordar_a_vigia, laco, passos)
+
+
+async def test_a_espera_da_casa_devolve_o_que_o_wait_for_devolvia() -> None:
+    from hefesto_dualsense4unix.utils.prazo import no_prazo
+
+    laco = asyncio.get_running_loop()
+    comecou: list[int] = []
+
+    async def comecar() -> None:
+        comecou.append(1)
+
+    async def quebrar() -> None:
+        raise ConnectionError("a porta fechou")
+
+    async def teimar() -> str:
+        try:
+            await asyncio.sleep(30)
+        except asyncio.CancelledError:
+            return "acabou assim mesmo"
+        return ""
+
+    assert await no_prazo(asyncio.sleep(0, "sem prazo"), None) == "sem prazo"
+    pronto: asyncio.Future[str] = laco.create_future()
+    pronto.set_result("chegou")
+    assert [await no_prazo(pronto, prazo) for prazo in (0, -1, 5)] == ["chegou"] * 3
+    for prazo in (0, -1):
+        with pytest.raises(asyncio.TimeoutError):
+            await no_prazo(comecar(), prazo)
+    assert not comecou
+    with pytest.raises(ConnectionError, match="a porta fechou"):
+        await no_prazo(quebrar(), 5)
+    assert await no_prazo(teimar(), 0.01) == "acabou assim mesmo"
+
+    dividido: asyncio.Future[str] = laco.create_future()
+    outro = asyncio.ensure_future(asyncio.shield(dividido))
+    with pytest.raises(asyncio.TimeoutError):
+        await no_prazo(asyncio.shield(dividido), 0.01)
+    assert not dividido.done()
+    laco.call_soon(dividido.set_result, "para os dois")
+    assert [await no_prazo(dividido, 5), await outro] == ["para os dois"] * 2
+
+    largado: asyncio.Future[str] = laco.create_future()
+    laco.call_soon(largado.cancel)
+    with pytest.raises(asyncio.CancelledError):
+        await no_prazo(largado, 5)
+
+
+async def test_o_cancelamento_espera_quem_dormia_soltar_o_que_segurava() -> None:
+    from hefesto_dualsense4unix.utils.prazo import no_prazo
+
+    soltou: list[str] = []
+
+    async def dormir() -> None:
+        try:
+            await asyncio.sleep(30)
+        finally:
+            await asyncio.sleep(0.01)
+            soltou.append("a vez")
+
+    tarefa = asyncio.create_task(no_prazo(dormir(), 30))
+    await asyncio.sleep(0.01)
+    tarefa.cancel()
+    await asyncio.wait({tarefa})
+    assert tarefa.cancelled() and soltou == ["a vez"]

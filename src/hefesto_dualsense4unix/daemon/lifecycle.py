@@ -89,6 +89,7 @@ from hefesto_dualsense4unix.integrations.uinput_mouse import (
 from hefesto_dualsense4unix.utils import sd_notify
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.maquina import MaquinaConfig
+from hefesto_dualsense4unix.utils.prazo import no_prazo
 from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled
 
 if TYPE_CHECKING:
@@ -3210,7 +3211,7 @@ class Daemon:
         if sync is None:
             return
         try:
-            await asyncio.wait_for(
+            await no_prazo(
                 self._run_external_blocking(sync.tick),
                 timeout=EXTERNAL_TICK_TIMEOUT_SEC,
             )

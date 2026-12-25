@@ -14,6 +14,7 @@ from hefesto_dualsense4unix.core.relogio_da_conexao import MICROFONE, RELOGIO
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 from hefesto_dualsense4unix.daemon.subsystems.base import numero_do_assento_na_mesa
 from hefesto_dualsense4unix.utils.logging_config import get_logger
+from hefesto_dualsense4unix.utils.prazo import no_prazo
 
 if TYPE_CHECKING:
     from hefesto_dualsense4unix.daemon.context import DaemonContext
@@ -652,7 +653,7 @@ class BtMicSubsystem:
         self._thread = None
         canais = list(self._canais_do_cabo)
         try:
-            await asyncio.wait_for(
+            await no_prazo(
                 asyncio.to_thread(self._derrubar, gerenciador, thread, canais),
                 PRAZO_DA_PARADA_S,
             )

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.numero_do_ambiente import numero_do_ambiente
+from hefesto_dualsense4unix.utils.prazo import no_prazo
 
 if TYPE_CHECKING:
     from hefesto_dualsense4unix.daemon.context import DaemonContext
@@ -314,7 +315,7 @@ class MetricsSubsystem:
         fio, self._thread = self._thread, None
         if servidor is not None:
             try:
-                await asyncio.wait_for(
+                await no_prazo(
                     asyncio.to_thread(servidor.shutdown), timeout=PRAZO_DA_PARADA_S
                 )
             except asyncio.TimeoutError:

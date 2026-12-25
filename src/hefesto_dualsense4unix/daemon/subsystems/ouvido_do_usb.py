@@ -16,6 +16,7 @@ from hefesto_dualsense4unix.integrations import diario_do_usb
 from hefesto_dualsense4unix.integrations.censo_do_barramento import Censo, ler_o_barramento
 from hefesto_dualsense4unix.utils.escrita_inteira import gravar_sem_parar_o_laco
 from hefesto_dualsense4unix.utils.logging_config import get_logger
+from hefesto_dualsense4unix.utils.prazo import no_prazo
 
 logger = get_logger(__name__)
 
@@ -201,7 +202,7 @@ class Ouvido:
 async def _esperar_evento(sock: socket.socket, prazo: float, daemon: Any = None) -> bool:
     loop = asyncio.get_running_loop()
     try:
-        dado = await asyncio.wait_for(loop.sock_recv(sock, _TAMANHO_DA_MENSAGEM), prazo)
+        dado = await no_prazo(loop.sock_recv(sock, _TAMANHO_DA_MENSAGEM), prazo)
     except (TimeoutError, asyncio.TimeoutError):
         return False
     if daemon is not None:

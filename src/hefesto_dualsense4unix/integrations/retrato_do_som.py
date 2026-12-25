@@ -25,6 +25,7 @@ from hefesto_dualsense4unix.integrations.porta_do_som import (
     sem_o_formato,
 )
 from hefesto_dualsense4unix.utils.logging_config import get_logger
+from hefesto_dualsense4unix.utils.prazo import no_prazo
 
 logger = get_logger(__name__)
 
@@ -478,7 +479,7 @@ class RetratoDoSom:
                 if falta <= 0:
                     return agora
                 with contextlib.suppress(TimeoutError, asyncio.TimeoutError):
-                    await asyncio.wait_for(evento.wait(), timeout=falta)
+                    await no_prazo(evento.wait(), timeout=falta)
             finally:
                 with self._trava:
                     self._esperas.discard(chave)

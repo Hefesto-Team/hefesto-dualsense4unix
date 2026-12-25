@@ -73,6 +73,7 @@ from hefesto_dualsense4unix.mods.porta import (
 from hefesto_dualsense4unix.utils.escrita_inteira import escrever_inteiro, gravar_sem_parar_o_laco
 from hefesto_dualsense4unix.utils.espera import prontos_para_ler
 from hefesto_dualsense4unix.utils.logging_config import get_logger
+from hefesto_dualsense4unix.utils.prazo import no_prazo
 from hefesto_dualsense4unix.utils.xdg_paths import (
     IPC_SOCKET_DEFAULT_NAME,
     fechar_as_pastas_do_produto,
@@ -409,7 +410,7 @@ async def _preparar_com_teto(velho: Path, diario: Path, prazo: float) -> None:
     threading.Thread(target=preparar, name=f"mods-preparo-{diario.parent.name}",
                      daemon=True).start()
     with contextlib.suppress(asyncio.TimeoutError):
-        await asyncio.wait_for(feito.wait(), prazo)
+        await no_prazo(feito.wait(), prazo)
 
 
 class _EscritorDoDiario:
@@ -507,7 +508,7 @@ async def _copiar_para_o_diario(
         escritor.por(hora.marcar(b"", fim=True))
         escritor.fechar()
         with contextlib.suppress(asyncio.TimeoutError):
-            await asyncio.wait_for(escoou.wait(), ESPERA_DO_DIARIO_S)
+            await no_prazo(escoou.wait(), ESPERA_DO_DIARIO_S)
 
 
 async def _esvaziar_a_copia(copia: asyncio.Task[None] | None, prazo: float) -> None:
@@ -1229,8 +1230,8 @@ async def mudar_por_dentro_da_caixa(pid: int, pedido: dict[str, Any]) -> dict[st
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.DEVNULL)
     try:
-        saida, _ = await asyncio.wait_for(processo.communicate(json.dumps(pedido).encode()),
-                                          PRAZO_POR_DENTRO_S)
+        saida, _ = await no_prazo(processo.communicate(json.dumps(pedido).encode()),
+                                  PRAZO_POR_DENTRO_S)
     except asyncio.TimeoutError:
         processo.kill()
         await processo.wait()
@@ -1640,7 +1641,7 @@ class Supervisor:
                     await asyncio.sleep(self.intervalo_s)
                 else:
                     with contextlib.suppress(asyncio.TimeoutError):
-                        await asyncio.wait_for(acordar.wait(), self._ate_o_proximo_prazo())
+                        await no_prazo(acordar.wait(), self._ate_o_proximo_prazo())
                 acordar.clear()
                 await self._uma_volta_da_vigia()
         finally:
@@ -2036,7 +2037,7 @@ class Supervisor:
                 "voltando", caixa=caixa, motivo=f"Caiu (código {codigo}).",
                 ultima_linha=ultima, quedas=quedas))
             with contextlib.suppress(asyncio.TimeoutError):
-                await asyncio.wait_for(
+                await no_prazo(
                     vigiada.quer_parar.wait(), timeout=self.esperas[quedas - 1]
                 )
 
@@ -2268,7 +2269,7 @@ class Supervisor:
 
         loop.add_reader(leitura, avisou)
         try:
-            aviso = await asyncio.wait_for(pronto, PRAZO_DO_PROXY_S)
+            aviso = await no_prazo(pronto, PRAZO_DO_PROXY_S)
         except asyncio.TimeoutError:
             raise OSError("o xdg-dbus-proxy não ficou pronto a tempo") from None
         finally:
@@ -2286,7 +2287,7 @@ class Supervisor:
             with contextlib.suppress(ProcessLookupError):
                 proxy.terminate()
             try:
-                await asyncio.wait_for(proxy.wait(), self.prazo_para_parar_s)
+                await no_prazo(proxy.wait(), self.prazo_para_parar_s)
             except asyncio.TimeoutError:
                 with contextlib.suppress(ProcessLookupError):
                     proxy.kill()

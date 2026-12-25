@@ -47,6 +47,7 @@ from hefesto_dualsense4unix.integrations.sinal_da_barra import (
     veredito_do_nascimento,
 )
 from hefesto_dualsense4unix.utils.logging_config import get_logger
+from hefesto_dualsense4unix.utils.prazo import no_prazo
 
 logger = get_logger(__name__)
 
@@ -1594,7 +1595,7 @@ async def _dormir_ou_parar(daemon: DaemonProtocol, timeout: float) -> None:
         await asyncio.sleep(timeout)
         return
     with contextlib.suppress(asyncio.TimeoutError):
-        await asyncio.wait_for(stop_event.wait(), timeout=timeout)
+        await no_prazo(stop_event.wait(), timeout=timeout)
 
 
 async def _wait_or_stop(daemon: DaemonProtocol, timeout: float) -> bool:

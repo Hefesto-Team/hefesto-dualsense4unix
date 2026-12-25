@@ -47,6 +47,7 @@ from hefesto_dualsense4unix.utils.escrita_inteira import (
     correr_fora_do_laco,
 )
 from hefesto_dualsense4unix.utils.logging_config import get_logger
+from hefesto_dualsense4unix.utils.prazo import no_prazo
 
 
 def _config_que_viaja(cfg: object) -> dict[str, Any]:
@@ -592,8 +593,8 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             restante = prazo - time.monotonic()
             if restante <= 0:
                 return
-            with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(leitura.sem_leitura_correndo(), timeout=restante)
+            with contextlib.suppress(TimeoutError, asyncio.TimeoutError):
+                await no_prazo(leitura.sem_leitura_correndo(), timeout=restante)
 
     def _nos_da_barra_de(
         self, entries: list[dict[str, Any]]
@@ -1248,7 +1249,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             )
 
         try:
-            renumbered = await asyncio.wait_for(
+            renumbered = await no_prazo(
                 asyncio.to_thread(
                     self._renumber_locked,
                     identity_registry,
@@ -1350,7 +1351,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
         )
         coop = self._o_co_op_do_pedido_da_tela()
         try:
-            changed = await asyncio.wait_for(
+            changed = await no_prazo(
                 asyncio.to_thread(
                     self._set_number_locked,
                     identity_registry,

@@ -39,6 +39,7 @@ from hefesto_dualsense4unix.daemon.state_store import StateStore
 from hefesto_dualsense4unix.profiles.loader import gesto_de_agora
 from hefesto_dualsense4unix.profiles.manager import ProfileManager, gravacao_do_pedido
 from hefesto_dualsense4unix.utils.logging_config import get_logger
+from hefesto_dualsense4unix.utils.prazo import no_prazo
 from hefesto_dualsense4unix.utils.xdg_paths import ipc_socket_path
 
 logger = get_logger(__name__)
@@ -251,7 +252,7 @@ class IpcServer(IpcHandlersMixin):
             self._derrubar_os_clientes()
             for servidor in servidores:
                 with contextlib.suppress(Exception):
-                    await asyncio.wait_for(
+                    await no_prazo(
                         servidor.wait_closed(), timeout=_TETO_DA_ESPERA_DO_FECHAMENTO_S
                     )
         finally:
@@ -322,7 +323,7 @@ class IpcServer(IpcHandlersMixin):
         try:
             while not reader.at_eof():
                 try:
-                    raw = await asyncio.wait_for(
+                    raw = await no_prazo(
                         reader.readline(), timeout=_TETO_DE_OCIOSIDADE_S
                     )
                 except (asyncio.LimitOverrunError, ValueError) as exc:
@@ -476,7 +477,7 @@ async def _descartar_o_resto_da_linha(reader: asyncio.StreamReader) -> bool:
     restante = TETO_DO_RESTO_DA_LINHA
     try:
         while restante > 0:
-            pedaco = await asyncio.wait_for(reader.read(65_536), timeout=_ESPERA_DO_RESTO_S)
+            pedaco = await no_prazo(reader.read(65_536), timeout=_ESPERA_DO_RESTO_S)
             if not pedaco or b"\n" in pedaco:
                 return True
             restante -= len(pedaco)

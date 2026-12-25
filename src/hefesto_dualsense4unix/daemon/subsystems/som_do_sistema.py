@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from hefesto_dualsense4unix.core.events import tem_assinante
 from hefesto_dualsense4unix.utils.logging_config import get_logger
+from hefesto_dualsense4unix.utils.prazo import no_prazo
 
 if TYPE_CHECKING:
     from hefesto_dualsense4unix.daemon.protocols import DaemonProtocol
@@ -157,7 +158,7 @@ async def som_do_sistema_loop(
         while not daemon._is_stopping():
             dormir = await _fora_do_laco(daemon, som.volta)
             with contextlib.suppress(TimeoutError, asyncio.TimeoutError):
-                await asyncio.wait_for(sino.wait(), timeout=dormir)
+                await no_prazo(sino.wait(), timeout=dormir)
             sino.clear()
     finally:
         if callable(desfazer):

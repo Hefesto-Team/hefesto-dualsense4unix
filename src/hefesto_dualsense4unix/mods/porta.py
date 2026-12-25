@@ -70,6 +70,7 @@ from hefesto_dualsense4unix.profiles.schema import extensao_do_modo
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.maquina import _CHAVE_DE_LANCADOR
 from hefesto_dualsense4unix.utils.nome_do_controle import como_se_chama
+from hefesto_dualsense4unix.utils.prazo import no_prazo
 
 logger = get_logger(__name__)
 
@@ -723,7 +724,7 @@ async def _perguntar(reader: asyncio.StreamReader, writer: asyncio.StreamWriter,
                      pedido: dict[str, Any]) -> dict[str, Any]:
     writer.write(json.dumps(pedido, ensure_ascii=False).encode("utf-8") + b"\n")
     await writer.drain()
-    linha = await asyncio.wait_for(reader.readline(), timeout=PRAZO_DO_LEITOR_S)
+    linha = await no_prazo(reader.readline(), timeout=PRAZO_DO_LEITOR_S)
     if not linha:
         raise asyncio.IncompleteReadError(b"", None)
     resposta = json.loads(linha.decode("utf-8"))
@@ -1561,7 +1562,7 @@ class Porta:
         if evento is None:
             return False
         try:
-            await asyncio.wait_for(evento.wait(), timeout=prazo_s)
+            await no_prazo(evento.wait(), timeout=prazo_s)
         except (TimeoutError, asyncio.TimeoutError):
             return False
         return True
@@ -1662,7 +1663,7 @@ class Porta:
                 tarefa.cancel()
         if server is not None:
             with contextlib.suppress(Exception):
-                await asyncio.wait_for(server.wait_closed(), timeout=PRAZO_PARA_FECHAR_S)
+                await no_prazo(server.wait_closed(), timeout=PRAZO_PARA_FECHAR_S)
         if self._inode is not None:
             with contextlib.suppress(FileNotFoundError):
                 if self.caminho.stat().st_ino == self._inode:
@@ -2786,7 +2787,7 @@ class Porta:
         try:
             self._avisar_a(mod_id, evento, {**dados, "id": ident})
             try:
-                return True, await asyncio.wait_for(espera, PRAZO_DA_RESPOSTA_S)
+                return True, await no_prazo(espera, PRAZO_DA_RESPOSTA_S)
             except asyncio.TimeoutError:
                 return False, None
         finally:
@@ -3123,7 +3124,7 @@ class Porta:
                 if await self._ler_do_leitor(fila, pedido, passo):
                     recuo = ESPERA_DO_LEITOR_S
                 with contextlib.suppress(asyncio.TimeoutError):
-                    await asyncio.wait_for(identidades.get(), recuo)
+                    await no_prazo(identidades.get(), recuo)
                 recuo = min(recuo * 2, TETO_DA_ESPERA_DO_LEITOR_S)
         finally:
             self.bus.unsubscribe(EventTopic.JOGO_IDENTIDADE, identidades)

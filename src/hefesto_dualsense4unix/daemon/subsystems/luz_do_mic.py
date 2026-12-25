@@ -11,6 +11,7 @@ from hefesto_dualsense4unix.core.backend_pydualsense import microfone_chega_sem_
 from hefesto_dualsense4unix.core.bateria import e_baixa
 from hefesto_dualsense4unix.core.events import EventTopic, tem_assinante
 from hefesto_dualsense4unix.utils.logging_config import get_logger
+from hefesto_dualsense4unix.utils.prazo import no_prazo
 
 if TYPE_CHECKING:  # pragma: no cover
     from hefesto_dualsense4unix.daemon.protocols import DaemonProtocol
@@ -478,7 +479,7 @@ def _desfazer(desfazer: Any) -> None:
 async def _dormir(sino: asyncio.Event, falta: float) -> None:
     if not sino.is_set():
         with contextlib.suppress(TimeoutError, asyncio.TimeoutError):
-            await asyncio.wait_for(sino.wait(), timeout=max(0.0, falta))
+            await no_prazo(sino.wait(), timeout=max(0.0, falta))
     sino.clear()
 
 
