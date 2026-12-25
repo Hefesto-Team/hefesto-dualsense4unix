@@ -2379,7 +2379,8 @@ def _baixar_com_a_trava(cache: Path, *, ler: Callable[[str], bytes],
         return Atualizacao("em_quarentena", nome_antigo, f"{nome} ainda na quarentena")
     publicada_em = _publicada_em(release)
     if pode is not None and not pode(nome, publicada_em):
-        _gravar_registro(cache, {**registro, "consultada_em": agora(), "espera": nome})
+        _gravar_registro(cache, {**registro, "consultada_em": agora(), "espera": nome,
+                                 **({"publicada_em": publicada_em} if nome == nome_antigo else {})})
         return Atualizacao("espera_o_gesto", nome)
     tarball = cache / f"{nome}.tar.gz"
     sha256_guardado = str(registro.get("sha256", ""))
@@ -2389,7 +2390,8 @@ def _baixar_com_a_trava(cache: Path, *, ler: Callable[[str], bytes],
         except OSError as exc:
             return Atualizacao("falhou", nome, f"o tarball do cache não se lê: {exc}")
         if igual:
-            _gravar_registro(cache, {**registro, "consultada_em": agora()})
+            _gravar_registro(cache, {**registro, "publicada_em": publicada_em,
+                                     "consultada_em": agora()})
             return Atualizacao("em_cache", nome)
     try:
         esperado = ler(url_da_soma).decode("utf-8").split()[0].lower()
@@ -2567,7 +2569,11 @@ def _publicada_no_registro(registro: dict[str, object]) -> float:
 
 
 def _quem_pode_subir(conf: dict[str, str], compat: Path, cache: Path) -> PodeSubir:
-    from hefesto_dualsense4unix.app.actions.atualizador import pode_subir_sozinho
+    from hefesto_dualsense4unix.app.actions.atualizador import (
+        corte_da_quarentena,
+        passou_a_quarentena,
+        pode_subir_sozinho,
+    )
     from hefesto_dualsense4unix.integrations import qualificar_proton as qp
 
     def pode(nome: str, publicada_em: float) -> bool:
@@ -2579,7 +2585,9 @@ def _quem_pode_subir(conf: dict[str, str], compat: Path, cache: Path) -> PodeSub
             outra = {**registro, "name": ""} if registro.get("name") == nome else registro
             if _para_onde_sair(outra, vale) is None:
                 return True
-        return pode_subir_sozinho("proton", time.time(), publicada_em=publicada_em)
+        agora = time.time()
+        return (passou_a_quarentena(publicada_em, corte_da_quarentena(agora))
+                and pode_subir_sozinho("proton", agora, publicada_em=publicada_em))
 
     return pode
 
@@ -2863,7 +2871,7 @@ def _atualizar_o_proton(conf: dict[str, str], args: argparse.Namespace, prefixo:
     if not forcar and _jogo_aberto():
         _dizer_a_atualizacao(prefixo, Atualizacao("espera_o_jogo"), quieto=quieto)
         return
-    from hefesto_dualsense4unix.app.actions.atualizador import corte_da_quarentena
+    from hefesto_dualsense4unix.app.actions import atualizador as at
 
     pode = _quem_pode_subir(conf, compat, cache)
     sem_nenhum = not any(compat.glob("GE-Proton*/proton"))
@@ -2872,12 +2880,14 @@ def _atualizar_o_proton(conf: dict[str, str], args: argparse.Namespace, prefixo:
     if not args.offline:
         feita = baixar_a_ultima_do_ge(
             cache, forcar=forcar, pode=None if primeira else pode, recuar=primeira,
-            corte=corte_da_quarentena(time.time()) if primeira else None)
+            corte=at.corte_da_quarentena(time.time()) if primeira else None)
         _dizer_a_atualizacao(prefixo, feita, quieto=quieto)
         if primeira and feita.estado in ("baixada", "em_cache"):
             _gravar_registro(cache, {**_ler_registro(cache), "primeira": feita.versao})
     posta = instalar_a_ultima_do_cache(conf, compat_dir=compat, cache_dir=cache,
                                        pode=None if sem_nenhum else pode)
+    if posta.estado == "instalada" and at.ler_a_escolha().sozinho:
+        at.mudar_a_escolha(subiu_em={"proton": time.time()})
     if posta != feita or posta.estado != "espera_o_gesto":
         _dizer_a_atualizacao(prefixo, posta, quieto=quieto)
     _dizer_a_atualizacao(prefixo, sair_da_marcada(conf, compat_dir=compat, cache_dir=cache,

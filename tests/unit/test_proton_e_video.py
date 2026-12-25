@@ -1567,11 +1567,25 @@ def test_o_vigia_da_steam_e_o_do_atualizador_dao_a_mesma_resposta(
     assert soltas == (["proton"] if sobe else [])
     assert at.ler_a_escolha() == guardada
 
+    if comando == "--atualizar":
+        assert pp.baixar_a_ultima_do_ge(subida["cache"], forcar=True).estado == "baixada"
+        registro = pp._ler_registro(subida["cache"])
+        del registro["publicada_em"]
+        pp._gravar_registro(subida["cache"], registro)
+        if not sobe:
+            subida["passo"]("--manter")
+            assert _versoes_do_mapa(subida) == {VELHA}
     dito = subida["passo"](comando)
     assert (f"atualizar: instalada {NOVA}" in dito) is sobe, dito
     assert (f"atualizar: espera_o_gesto {NOVA}" in dito) is not sobe, dito
     subida["passo"]("--manter", "--offline")
     assert _versoes_do_mapa(subida) == {NOVA if sobe else VELHA}
+    if sobe:
+        subida["publicar"]("GE-Proton11-13-x86_64", 10)
+        soltas.clear()
+        assert at._conferir_e_soltar(lambda ids: bool(soltas.extend(ids)), time.time)
+        assert soltas == []
+        assert "espera_o_gesto GE-Proton11-13-x86_64" in subida["passo"]("--atualizar")
 
 
 @pytest.mark.parametrize("a_steam", ["fechada", "aberta no começo"])

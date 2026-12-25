@@ -276,6 +276,7 @@ class Escolha:
     perguntada_em: float = 0.0
     seguradas: dict[str, str] = field(default_factory=dict)
     canal: str = CANAL_PADRAO
+    subiu_em: dict[str, float] = field(default_factory=dict)
 
     def marcada(self, peca: Peca) -> bool:
         return bool(self.marcadas.get(peca.id, peca.marcada_por_padrao)) and peca.volta == 1
@@ -298,6 +299,7 @@ def ler_a_escolha() -> Escolha:
     marcadas = dado.get("marcadas")
     seguradas = dado.get("seguradas")
     canal = dado.get("canal")
+    subiu_em = dado.get("subiu_em")
     return Escolha(
         sozinho=bool(dado.get("sozinho", False)),
         dias=max(DIAS_MINIMO, min(DIAS_MAXIMO, dias)),
@@ -308,6 +310,8 @@ def ler_a_escolha() -> Escolha:
         seguradas={str(k): str(v) for k, v in seguradas.items()} if isinstance(seguradas, dict)
         else {},
         canal=canal if canal in CANAIS else CANAL_PADRAO,
+        subiu_em={str(k): float(v) for k, v in subiu_em.items() if isinstance(v, int | float)}
+        if isinstance(subiu_em, dict) else {},
     )
 
 
@@ -317,7 +321,8 @@ def gravar_a_escolha(escolha: Escolha) -> None:
 
 def mudar_a_escolha(*, sozinho: bool | None = None, dias: int | None = None,
                     peca: str | None = None, marcada: bool | None = None,
-                    perguntada_em: float | None = None, canal: str | None = None) -> Escolha:
+                    perguntada_em: float | None = None, canal: str | None = None,
+                    subiu_em: dict[str, float] | None = None) -> Escolha:
     escolha = ler_a_escolha()
     if canal in CANAIS:
         escolha.canal = str(canal)
@@ -329,12 +334,14 @@ def mudar_a_escolha(*, sozinho: bool | None = None, dias: int | None = None,
         escolha.marcadas[peca] = bool(marcada)
     if perguntada_em is not None:
         escolha.perguntada_em = float(perguntada_em)
+    escolha.subiu_em.update(subiu_em or {})
     gravar_a_escolha(escolha)
     return escolha
 
 
-def prazo_vencido(escolha: Escolha, agora: float) -> bool:
-    return agora - escolha.perguntada_em >= escolha.dias * DIA_S
+def prazo_vencido(escolha: Escolha, agora: float, peca: str = "") -> bool:
+    ultima = max(escolha.perguntada_em, escolha.subiu_em.get(peca, 0.0))
+    return agora - ultima >= escolha.dias * DIA_S
 
 
 def data_do_github(texto: str) -> float:
@@ -366,7 +373,8 @@ def pode_subir_sozinho(peca: str, agora: float, *, publicada_em: float = 0.0,
                        marcada: bool = True, escolha: Escolha | None = None) -> bool:
     escolha = ler_a_escolha() if escolha is None else escolha
     return (escolha.sozinho and escolha.marcadas.get(peca, marcada)
-            and prazo_vencido(escolha, agora) and sobe_sozinha_em(publicada_em, escolha) <= agora)
+            and prazo_vencido(escolha, agora, peca)
+            and sobe_sozinha_em(publicada_em, escolha) <= agora)
 
 
 def _chave_do_que_ja_esta(versoes: Versoes) -> str:

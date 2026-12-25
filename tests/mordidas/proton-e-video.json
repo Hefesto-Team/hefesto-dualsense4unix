@@ -149,8 +149,8 @@
   {
    "o_que": "a subida sozinha do Proton espera o prazo de dias da escolha",
    "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
-   "de": "            and prazo_vencido(escolha, agora) and sobe_sozinha_em(publicada_em, escolha) <= agora)\n",
-   "para": "            and sobe_sozinha_em(publicada_em, escolha) <= agora)\n"
+   "de": "            and prazo_vencido(escolha, agora, peca)\n",
+   "para": ""
   },
   {
    "o_que": "a primeira instalação que a Steam aberta segurou ainda traz a GE-Proton mais nova",
@@ -167,16 +167,28 @@
   {
    "o_que": "a subida sozinha do Proton espera a quarentena da versão nova",
    "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
-   "de": "            and prazo_vencido(escolha, agora) and sobe_sozinha_em(publicada_em, escolha) <= agora)\n",
-   "para": "            and prazo_vencido(escolha, agora))\n",
+   "de": "            and prazo_vencido(escolha, agora, peca)\n            and sobe_sozinha_em(publicada_em, escolha) <= agora)\n",
+   "para": "            and prazo_vencido(escolha, agora, peca))\n",
    "sairam": [
     "tests/unit/test_install_e_sistema.py::test_o_vigia_do_proton_espera_a_quarentena_e_a_janela_baixa"
    ]
+  },
+  {
+   "o_que": "depois de subir sozinho o Proton espera o prazo de novo, suba por qual vigia subir",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/proton_pin.py",
+   "de": "        at.mudar_a_escolha(subiu_em={\"proton\": time.time()})\n",
+   "para": "        pass\n"
+  },
+  {
+   "o_que": "a versão guardada no cache sem a data de publicação não fura a quarentena",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/proton_pin.py",
+   "de": "        return (passou_a_quarentena(publicada_em, corte_da_quarentena(agora))\n                and pode_subir_sozinho(\"proton\", agora, publicada_em=publicada_em))\n",
+   "para": "        return pode_subir_sozinho(\"proton\", agora, publicada_em=publicada_em)\n"
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 198000,
-  "porque": "os 14 antigos somam 192 357 letras; a junção só tirou o que se repetia, levou a exigência do GTK para dentro dos testes que a pedem e trocou as fixtures automáticas dos apoios por usefixtures nos testes que as pediam; em 24/12 os quatro testes da chave «Atualização automática» no Proton subiram o teto em 4 mil, já sem os usefixtures que a fixture da Steam repetia"
+  "valor": 198500,
+  "porque": "os 14 antigos somam 192 357 letras; a junção só tirou o que se repetia, levou a exigência do GTK para dentro dos testes que a pedem e trocou as fixtures automáticas dos apoios por usefixtures nos testes que as pediam; em 24/12 os quatro testes da chave «Atualização automática» no Proton subiram o teto em 4 500, já sem os usefixtures que a fixture da Steam repetia"
  }
 }
