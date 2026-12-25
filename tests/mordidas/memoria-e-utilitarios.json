@@ -204,6 +204,14 @@
       "para": "        _semear_o_freestyle()\n",
       "antigos": [],
       "sairam": []
+    },
+    {
+      "o_que": "o primeiro pedido no laço já lê o Freestyle que falta",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "        _prometer_o_freestyle(alvo)\n",
+      "para": "",
+      "antigos": [],
+      "sairam": []
     }
   ],
   "nao_mordem": [],

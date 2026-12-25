@@ -1289,16 +1289,19 @@ def test_o_perfil_que_o_laco_adia_nao_pisa_quem_gravou_no_meio(
 
 
 def test_o_freestyle_que_falta_renasce_fora_do_fio_do_laco(
-    pasta_dos_perfis: Path, disco_preso: _DiscoPreso
+    pasta_dos_perfis: Path, disco_preso: _DiscoPreso, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def faltar() -> None:
-        loader._o_freestyle_renasce_se_faltar()
+    monkeypatch.setattr(loader, "_maybe_seed_presets", loader._o_freestyle_renasce_se_faltar)
 
-    asyncio.run(faltar())
+    async def pedir() -> tuple[Any, ...]:
+        return loader.load_profile("Freestyle"), loader.load_all_profiles(), loader.perfil_em_disco("freestyle")
+
+    lido, todos, em_disco = asyncio.run(pedir())
     assert disco_preso.no_laco == [], "o laço esperou o disco para o Freestyle renascer"
     disco_preso.solto.set()
     assert escrita_inteira.esperar_a_fila(10.0)
-    assert (pasta_dos_perfis / loader.ARQUIVO_DO_PADRAO).is_file()
+    assert (pasta_dos_perfis / loader.ARQUIVO_DO_PADRAO).is_file() and not loader._FREESTYLE_PROMETIDO
+    assert [lido] == todos == [em_disco] == loader.load_all_profiles(), "o primeiro pedido já é o Freestyle"
 
 
 def test_a_declaracao_da_maquina_no_laco_nao_espera_o_disco(

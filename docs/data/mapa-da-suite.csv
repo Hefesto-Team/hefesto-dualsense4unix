@@ -22,7 +22,7 @@
 "tests/unit/test_jogo_em_cena.py","jogo-em-cena",3280,183,"jogo-em-cena",13,"perfis",4,"area"
 "tests/unit/test_laco_do_servico.py","laco-do-servico",8718,311,"memoria-e-utilitarios",13,"laco-do-servico",10,"area"
 "tests/unit/test_lancamento_do_jogo.py","lancamento-do-jogo",6640,321,"extensoes",17,"lancamento-do-jogo",16,"area"
-"tests/unit/test_memoria_e_utilitarios.py","memoria-e-utilitarios",1357,55,"memoria-e-utilitarios",5,"ipc-e-linha-de-comando",3,"area"
+"tests/unit/test_memoria_e_utilitarios.py","memoria-e-utilitarios",1360,55,"memoria-e-utilitarios",5,"ipc-e-linha-de-comando",3,"area"
 "tests/unit/test_mouse_e_teclado.py","mouse-e-teclado",7462,333,"mouse-e-teclado",16,"entrada-do-controle",8,"area"
 "tests/unit/test_movimento_e_dsu.py","movimento-e-dsu",4005,166,"movimento-e-dsu",8,"entrada-do-controle",6,"area"
 "tests/unit/test_pads_virtuais.py","pads-virtuais",19557,772,"pads-virtuais",16,"memoria-e-utilitarios",13,"area"

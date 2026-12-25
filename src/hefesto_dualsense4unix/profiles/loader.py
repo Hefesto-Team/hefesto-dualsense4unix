@@ -1299,15 +1299,33 @@ def todo_perfil_no_formato_da_aba_jogar(dest_dir: Path | None = None) -> list[st
 
 
 def _o_freestyle_renasce_se_faltar() -> None:
-    if not (profiles_dir() / ARQUIVO_DO_PADRAO).is_file():
+    alvo = profiles_dir() / ARQUIVO_DO_PADRAO
+    if not alvo.is_file():
+        _prometer_o_freestyle(alvo)
         gravar_sem_parar_o_laco("freestyle-que-falta", _semear_o_freestyle)
 
 
+_FREESTYLE_PROMETIDO: dict[str, dict[str, Any]] = {}
+
+
+def _prometer_o_freestyle(alvo: Path) -> None:
+    fabrica = _seed_source_file(ARQUIVO_DO_PADRAO, _DEFAULT_SEED_SOURCE_DIRS)
+    if fabrica is None or _o_slot_do_usuario_tem_nome_antigo(alvo.parent):
+        return
+    with contextlib.suppress(OSError, ValueError):
+        _FREESTYLE_PROMETIDO[str(alvo)] = json.loads(fabrica.read_text(encoding="utf-8"))
+
+
 def _semear_o_freestyle() -> None:
+    prometidos = dict(_FREESTYLE_PROMETIDO)
     try:
         seed_default_presets()
     except Exception as exc:
         logger.warning("freestyle_nao_renasceu", err=str(exc), err_type=type(exc).__name__)
+    finally:
+        for chave, cru in prometidos.items():
+            if _FREESTYLE_PROMETIDO.get(chave) is cru:
+                _FREESTYLE_PROMETIDO.pop(chave, None)
 
 
 def _maybe_seed_presets() -> None:
@@ -2436,15 +2454,18 @@ def _cumprir_o_perfil(path: Path) -> None:
 
 def _cru_prometido(path: Path) -> dict[str, Any] | None:
     prometido = _PERFIS_PROMETIDOS.get(str(path))
+    if prometido is None and (de_fabrica := _FREESTYLE_PROMETIDO.get(str(path))) is not None:
+        return copy.deepcopy(de_fabrica)
     return None if prometido is None else copy.deepcopy(prometido.cru)
 
 
 def _existe_o_perfil(path: Path) -> bool:
-    return str(path) in _PERFIS_PROMETIDOS or path.exists()
+    chave = str(path)
+    return chave in _PERFIS_PROMETIDOS or chave in _FREESTYLE_PROMETIDO or path.exists()
 
 
 def _arquivos_dos_perfis(pasta: Path) -> list[Path]:
-    prometidos = {Path(chave) for chave in tuple(_PERFIS_PROMETIDOS)}
+    prometidos = {Path(c) for c in (*tuple(_PERFIS_PROMETIDOS), *tuple(_FREESTYLE_PROMETIDO))}
     return sorted({*pasta.glob("*.json"), *(p for p in prometidos if p.parent == pasta)})
 
 
@@ -2790,7 +2811,8 @@ def perfis_para_consulta() -> list[Profile]:
     _maybe_seed_presets()
     _talvez_semear_jogos()
     pasta = str(profiles_dir(ensure=True))
-    ficha = None if _PERFIS_PROMETIDOS else _a_ficha_da_pasta_dos_perfis(pasta)
+    ha_promessa = _PERFIS_PROMETIDOS or _FREESTYLE_PROMETIDO
+    ficha = None if ha_promessa else _a_ficha_da_pasta_dos_perfis(pasta)
     guardada = _LISTA_PELA_FICHA[0]
     if ficha is not None and guardada is not None and guardada[0] == (pasta, ficha):
         return list(guardada[1])
