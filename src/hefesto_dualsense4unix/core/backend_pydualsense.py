@@ -3846,7 +3846,7 @@ class PyDualSenseController(FilaDaSubida, IController):
         common[21 : 21 + GAME_TRIGGER_BLOCK_LEN] = bloco
         return rep.build_bt_report(common, seq=0) if radio else rep.build_usb_report(common)
 
-    def soltar_os_gatilhos(self) -> dict[str, bool]:
+    def soltar_os_gatilhos(self, continuar: Callable[[], bool] | None = None) -> dict[str, bool]:
         from hefesto_dualsense4unix.core.trigger_effects import build_from_name
 
         desligado = build_from_name("Off", [])
@@ -3857,6 +3857,8 @@ class PyDualSenseController(FilaDaSubida, IController):
             alvos = list(self._handles.items())
         resultado: dict[str, bool] = {}
         for key, handle in alvos:
+            if continuar is not None and not continuar():
+                break
             ok = False
             try:
                 handle._raw_trigger_left = None

@@ -656,6 +656,7 @@ class Daemon:
     _rumble_policy_from_profile: bool = False
     _rumble_policy_before_profile: tuple[RumblePolicy, float] | None = None
     _emu_lock: Any = field(default_factory=threading.RLock)
+    _trava_da_soltura_do_nativo: Any = field(default_factory=threading.RLock)
     _p1_que_nasceu: list[Any] = field(default_factory=list)
     _metrics_subsystem: Any = None
     _mods_supervisor: Any = None
@@ -999,6 +1000,7 @@ class Daemon:
                 )
             else:
                 self._native_mode = False
+                self._esperar_a_soltura_do_nativo()
                 self.store.set_native_mode_active(False)
                 save_native_mode(False)
                 unmute = getattr(self.controller, "set_output_mute", None)
@@ -1048,19 +1050,24 @@ class Daemon:
         self._calar_o_controle_no_nativo()
 
     def _calar_o_controle_no_nativo(self) -> None:
-        soltar = getattr(self.controller, "soltar_os_gatilhos", None)
-        if callable(soltar) and self._native_mode:
-            try:
-                soltar()
-            except Exception as exc:
-                logger.warning("gatilhos_nao_soltos_no_nativo", err=str(exc))
-        mute = getattr(self.controller, "set_output_mute", None)
-        if not callable(mute) or not self._native_mode:
+        with self._trava_da_soltura_do_nativo:
+            soltar = getattr(self.controller, "soltar_os_gatilhos", None)
+            if callable(soltar) and self._native_mode:
+                try:
+                    soltar(continuar=lambda: self._native_mode)
+                except Exception as exc:
+                    logger.warning("gatilhos_nao_soltos_no_nativo", err=str(exc))
+            mute = getattr(self.controller, "set_output_mute", None)
+            if callable(mute) and self._native_mode:
+                with contextlib.suppress(Exception):
+                    mute(True)
+
+    def _esperar_a_soltura_do_nativo(self) -> None:
+        trava = self._trava_da_soltura_do_nativo
+        if trava.acquire(timeout=ESPERA_DA_SOLTURA_DO_NATIVO_S):
+            trava.release()
             return
-        with contextlib.suppress(Exception):
-            mute(True)
-            if not self._native_mode:
-                mute(False)
+        logger.warning("soltura_do_nativo_ainda_escreve", espera_s=ESPERA_DA_SOLTURA_DO_NATIVO_S)
 
     def reaplicar_se_a_economia_mudou(self, antes: Any) -> bool:
         from hefesto_dualsense4unix.profiles.schema import economia_da_declaracao
@@ -4328,6 +4335,7 @@ def _pool_de_fundo() -> PoolQueDizQuem:
 
 VAGAS_DO_LACO = 16
 ESPERA_DO_EXECUTOR_CHEIO_S = 0.1
+ESPERA_DA_SOLTURA_DO_NATIVO_S = 3.0
 
 
 def _nome_da_chamada(fn: Any) -> str:
