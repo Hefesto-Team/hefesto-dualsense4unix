@@ -16913,22 +16913,6 @@ class TestInstalarLigarEODiario:
         assert resultado.exit_code == 1
 
 
-def _a_mesa(transportes):
-    return [{"uniq": f"ctl-{i:020x}", "jogador": i + 1, "transporte": t}
-            for i, t in enumerate(transportes)]
-
-
-MESAS_E58 = {
-    "p1-cabo": ["usb"],
-    "p1-radio": ["bt"],
-    "quatro-mista": ["usb", "bt", "usb", "bt"],
-    "quatro-radio-primeiro": ["bt", "bt", "usb", "usb"],
-    "quatro-cabo": ["usb"] * 4,
-    "quatro-radio": ["bt"] * 4,
-    "p2-e-p4": ["bt", "usb"],
-}
-
-
 def _servidor_da_pasta(pasta):
     sys.path.insert(0, str(pasta))
     try:
@@ -16938,10 +16922,10 @@ def _servidor_da_pasta(pasta):
 
 
 class TestOExemploPiscaOsControlesUmPorUm:
-    @pytest.mark.parametrize("mesa", list(MESAS_E58))
+    @pytest.mark.parametrize("mesa", list(kit.MESAS_DE_ENSAIO))
     def test_cada_controle_da_lista_pisca_uma_vez_na_ordem(self, tmp_path, mesa):
         servidor = _servidor_da_pasta(_nova(tmp_path))
-        controles = _a_mesa(MESAS_E58[mesa])
+        controles = kit.controles_da_mesa(mesa)
 
         async def cena():
             async with kit.PortaDeMentira(controles) as mentira:
@@ -16958,7 +16942,7 @@ class TestOExemploPiscaOsControlesUmPorUm:
 
     def test_o_controle_recusado_nao_derruba_os_outros(self, tmp_path):
         servidor = _servidor_da_pasta(_nova(tmp_path))
-        controles = _a_mesa(MESAS_E58["quatro-mista"])
+        controles = kit.controles_da_mesa("quatro-mista")
         vez = {"n": 0}
 
         def luz(params):
@@ -16996,7 +16980,7 @@ class TestOExemploPiscaOsControlesUmPorUm:
         pasta = _nova(tmp_path)
 
         async def cena():
-            async with kit.PortaDeMentira(_a_mesa(MESAS_E58["quatro-mista"])) as mentira:
+            async with kit.PortaDeMentira(kit.controles_da_mesa("quatro-mista")) as mentira:
                 env = {"PATH": os.environ.get("PATH", ""), **mentira.ambiente("minha-luz")}
                 processo = await asyncio.create_subprocess_exec(
                     sys.executable, "-I", "servidor.py", cwd=str(pasta), env=env,
@@ -17010,7 +16994,7 @@ class TestOExemploPiscaOsControlesUmPorUm:
                 assert processo.returncode == 0, erro.decode()
                 return pedidos
 
-        assert asyncio.run(cena()) == [c["uniq"] for c in _a_mesa(MESAS_E58["quatro-mista"])]
+        assert asyncio.run(cena()) == [c["uniq"] for c in kit.controles_da_mesa("quatro-mista")]
 
     def test_fora_do_hefesto_o_exemplo_sai_com_a_frase_no_diario(self, tmp_path):
         pasta = _nova(tmp_path)
@@ -17028,6 +17012,214 @@ class TestOExemploPiscaOsControlesUmPorUm:
                  "TMPDIR": os.environ.get("TMPDIR", "/tmp")})
         assert proc.returncode == 0
 
+
+
+def _com_opcoes(pasta, **mais):
+    arquivo = pasta / "hefesto-mod.json"
+    bruto = json.loads(arquivo.read_text(encoding="utf-8"))
+    bruto.update(opcoes=copy.deepcopy(OPCOES), **EXTRA, **mais)
+    bruto["permissoes"].append("publicar:acessorios.estado")
+    arquivo.write_text(json.dumps(bruto), encoding="utf-8")
+    return pasta
+
+
+@pytest.fixture
+def hefesto_do_kit(monkeypatch):
+    fonte = str(Path(hefesto_dualsense4unix.__file__).resolve().parents[1])
+    monkeypatch.setenv("PYTHONPATH", fonte)
+    monkeypatch.setenv("HEFESTO_COMANDO",
+                       f"{sys.executable} -m hefesto_dualsense4unix.cli.app")
+
+
+def _a_janela_instalada(mod_id, aba=""):
+    item = next(i for i in a07_lancadores._ler_as_instaladas() if i.entrada.id == mod_id)
+    a07_lancadores._MEXIDA.limpar()
+    a07_lancadores._MEXIDA.aba = aba
+    a07_lancadores._montar_a_janela_da_extensao(mod_id, item)
+    html = a07_lancadores._MEXIDA.html_mod
+    a07_lancadores._MEXIDA.limpar()
+    return html
+
+
+class TestODesenharEscreveAJanelaQueATelaMonta:
+    @pytest.mark.parametrize(("opcoes_", "aba"), [(False, ""), (True, ""), (True, "Botões")])
+    def test_a_janela_da_pasta_e_a_da_extensao_instalada(self, lar_e28, tmp_path, opcoes_, aba):
+        pasta = _nova(tmp_path)
+        if opcoes_:
+            _com_opcoes(pasta)
+        saida = tmp_path / "janela.html"
+        feito = _rodar("desenhar", str(pasta), "--saida", str(saida), "--aba", aba)
+        assert feito.exit_code == 0, feito.output
+        assert not ler_registro(lar_e28.registro) and not lar_e28.codigo.exists()
+        assert _rodar("instalar", str(pasta)).exit_code == 0
+        assert saida.read_bytes() == _a_janela_instalada("minha-luz", aba).encode()
+
+    def test_aba_que_a_janela_nao_tem_recusa_e_diz_as_que_ha(self, lar_e28, tmp_path):
+        saida = tmp_path / "janela.html"
+        feito = _rodar("desenhar", str(_com_opcoes(_nova(tmp_path))), "--saida", str(saida),
+                       "--aba", "Nenhuma")
+        assert feito.exit_code == 1 and not saida.exists()
+        assert "Mão, Botões" in feito.output.replace("\n", " ")
+
+    def test_o_kit_devolve_a_mesma_janela(self, lar_e28, tmp_path, hefesto_do_kit):
+        pasta = _com_opcoes(_nova(tmp_path))
+        janela_ = kit.desenhar_a_janela(pasta, "Botões")
+        assert _rodar("instalar", str(pasta)).exit_code == 0
+        assert janela_ == _a_janela_instalada("minha-luz", "Botões")
+        with pytest.raises(kit.ComandoDoHefestoError, match="não tem a aba"):
+            kit.desenhar_a_janela(pasta, "Nenhuma")
+
+    def test_sem_o_hefesto_o_kit_diz_o_que_falta(self, monkeypatch, tmp_path):
+        monkeypatch.delenv("HEFESTO_COMANDO", raising=False)
+        monkeypatch.setenv("PATH", str(tmp_path))
+        with pytest.raises(kit.ComandoDoHefestoError, match="HEFESTO_COMANDO"):
+            kit.desenhar_a_janela(tmp_path)
+
+
+async def _pedir_no_ensaio(porta, metodo, params):
+    try:
+        return await porta.pedir(metodo, params)
+    except kit.RecusaDaPorta as recusa:
+        return recusa
+
+
+def _no_ensaio(roteiro, *args, **mais):
+    async def cena():
+        async with kit.PortaDeEnsaio(*args, **mais) as ensaio:
+            porta = await kit.abrir_a_porta(kit.ambiente_do_hefesto(ensaio.ambiente()))
+            try:
+                return await roteiro(ensaio, porta)
+            finally:
+                porta.fechar()
+
+    return asyncio.run(cena())
+
+
+@pytest.mark.usefixtures("hefesto_do_kit")
+class TestOEnsaioServeAPortaDeVerdade:
+    def test_a_mesa_mista_recebe_a_luz_de_cada_controle_e_recusa_o_que_nao_se_pediu(self, tmp_path):
+        servidor = _servidor_da_pasta(_nova(tmp_path))
+
+        async def roteiro(ensaio, porta):
+            piscaram = await servidor.piscar_todos(porta, espera_s=0)
+            lista = await porta.pedir("controles.lista")
+            recusa = await _pedir_no_ensaio(
+                porta, "vibracao.set", {"uniq": piscaram[0], "fraco": 1, "forte": 1})
+            return ensaio, piscaram, lista["controles"], recusa, ensaio._processo.pid
+
+        ensaio, piscaram, lista, recusa, pid = _no_ensaio(
+            roteiro, "quatro-mista", pasta=tmp_path / "obra" / "hefesto-mod-minha-luz")
+        mesa = kit.controles_da_mesa("quatro-mista")
+        assert piscaram == [c["uniq"] for c in mesa]
+        assert [p["uniq"] for p in ensaio.pedidos_de("luz.set")] == piscaram
+        assert [(c["uniq"], c["jogador"], c["transporte"]) for c in lista] == [
+            (c["uniq"], c["jogador"], c["transporte"]) for c in mesa]
+        assert [c["modo"] for c in ensaio.controles] == ["dualsense", "xbox", "navegacao",
+                                                         "dualsense"]
+        assert isinstance(recusa, kit.RecusaDaPorta) and recusa.codigo == CODE_SEM_PERMISSAO
+        assert [r["codigo"] for r in ensaio.recusas_de("vibracao.set")] == [CODE_SEM_PERMISSAO]
+        assert not Path(f"/proc/{pid}").exists() and not Path(ensaio.caminho).parent.exists()
+
+    def test_a_resposta_e_a_do_modo_de_cada_controle(self):
+        async def roteiro(ensaio, porta):
+            return [await _pedir_no_ensaio(porta, "luz.set", {
+                "uniq": c["uniq"], "rgb": [9, 0, 0]}) for c in ensaio.controles]
+
+        for modos, codigos in ((["dualsense", "xbox", "navegacao"], [None] * 4),
+                               (["nativo", "xbox", "steam_input", "navegacao"],
+                                [CODE_O_JOGO_ESCREVE, None, CODE_O_JOGO_ESCREVE, None])):
+            feito = _no_ensaio(roteiro, "quatro-radio", permissoes=["escrever:luz"], modos=modos)
+            assert [getattr(r, "codigo", None) for r in feito] == codigos
+
+    def test_os_eventos_do_arquivo_e_os_do_teste_chegam_a_extensao(self, tmp_path):
+        roteiro_ = tmp_path / "eventos.jsonl"
+        roteiro_.write_text('{"jogador": 2, "botao": "cross"}\n'
+                            '{"jogador": 2, "botao": "cross", "apertado": false}\n'
+                            '{"jogador": 4, "giro": [90, 0, 0], "acel": [0, 1, 0]}', encoding="utf-8")
+
+        async def roteiro(ensaio, porta):
+            await porta.pedir("eventos.assinar", {"topicos": ["botoes", "movimento"]})
+            await ensaio.esperar(lambda linha: linha.get("evento") == 3)
+            await ensaio.apertar(ensaio.controles[0]["uniq"], "l2")
+            with pytest.raises(ValueError, match="botão desconhecido"):
+                await ensaio.apertar(ensaio.controles[0]["uniq"], "x")
+            vistos = []
+            while len(vistos) < 4:
+                vistos.append((await asyncio.wait_for(porta.eventos.get(), 5))["params"]["dados"])
+            return vistos
+
+        vistos = _no_ensaio(roteiro, "p2-e-p4", eventos=roteiro_,
+                            permissoes=["ler:botoes", "ler:movimento"])
+        botoes = [(d["jogador"], d["botao"], d["pressed"]) for d in vistos if "botao" in d]
+        assert botoes == [(2, "cross", True), (2, "cross", False), (2, "l2", True)]
+        assert [(d["jogador"], d["giro"]["x"], d["acel"]["y"]) for d in vistos if "giro" in d] == [
+            (4, 90, 1)]
+
+    def test_a_extensao_com_pilula_so_escreve_na_secao_entregue(self, tmp_path):
+        pasta = _nova(tmp_path)
+        arquivo = pasta / "hefesto-mod.json"
+        arquivo.write_text(json.dumps({**json.loads(arquivo.read_text(encoding="utf-8")),
+                                       "modos_de_aba": [UM_MODO]}), encoding="utf-8")
+
+        async def roteiro(ensaio, porta):
+            um, dois = (c["uniq"] for c in ensaio.controles[:2])
+            antes = await _pedir_no_ensaio(porta, "luz.set", {"uniq": um, "rgb": [9, 0, 0]})
+            await ensaio.entregar(um, "luz")
+            return antes, [await _pedir_no_ensaio(porta, "luz.set", {"uniq": u, "rgb": [9, 0, 0]})
+                           for u in (um, dois)]
+
+        antes, (dela, do_outro) = _no_ensaio(roteiro, pasta=pasta)
+        assert antes.codigo == do_outro.codigo == CODE_NAO_ESCREVEU
+        assert antes.dados == {"canal": "luz", "secao": "luz", "modo": "automatico",
+                               "motivo": "secao"}
+        assert isinstance(dela, dict)
+
+    def test_o_kit_morto_nao_deixa_o_ensaio_aberto(self, tmp_path):
+        cena = ("import asyncio, os, sys\nimport hefesto_mod as kit\n"
+                "async def cena():\n"
+                "    ensaio = await kit.PortaDeEnsaio(permissoes=['escrever:luz']).__aenter__()\n"
+                "    print(ensaio._processo.pid, ensaio._pasta, flush=True)\n"
+                "    os._exit(0)\n"
+                "asyncio.run(cena())\n")
+        (tmp_path / "hefesto_mod.py").write_bytes(ARQUIVO_DO_KIT.read_bytes())
+        (tmp_path / "cena.py").write_text(cena, encoding="utf-8")
+        dito = subprocess.run([sys.executable, "cena.py"], cwd=tmp_path, capture_output=True,
+                              text=True, timeout=90)
+        assert dito.returncode == 0, dito.stderr
+        pid, pasta = dito.stdout.split()
+        limite = time.monotonic() + 10
+        while Path(f"/proc/{pid}").exists() and time.monotonic() < limite:
+            time.sleep(0.05)
+        shutil.rmtree(pasta, ignore_errors=True)
+        assert not Path(f"/proc/{pid}").exists()
+
+
+class TestOEnsaioNaoTocaNoServicoDeQuemUsa:
+    def test_o_socket_do_servico_e_recusado(self, lar_e28, tmp_path):
+        pasta = _nova(tmp_path)
+        for socket_ in (xdg_paths.mods_socket_path(), xdg_paths.ipc_socket_path(),
+                        Path(f"/run/user/{os.getuid()}/hefesto-dualsense4unix/mods.sock")):
+            feito = _rodar("ensaio", str(pasta), "--socket", str(socket_))
+            assert feito.exit_code == 1, socket_
+            assert "da pasta do serviço" in feito.output.replace("\n", " ")
+            assert socket_.is_relative_to("/run") or not socket_.exists()
+
+    def test_o_atalho_para_o_socket_do_servico_e_recusado(self, lar_e28, tmp_path):
+        do_servico = xdg_paths.mods_socket_path()
+        do_servico.parent.mkdir(parents=True, exist_ok=True)
+        do_servico.touch()
+        atalho = tmp_path / "m.sock"
+        atalho.symlink_to(do_servico)
+        feito = _rodar("ensaio", str(_nova(tmp_path)), "--socket", str(atalho))
+        assert feito.exit_code == 1 and do_servico.exists() and atalho.is_symlink()
+
+    def test_o_que_nao_ha_recusa_com_a_lista(self, tmp_path):
+        base = ("ensaio", str(tmp_path), "--permissao", "escrever:luz", "--socket",
+                str(tmp_path / "m.sock"))
+        for mais, dito in ((("--mesa", "cinco"), "quatro-mista"), (("--modos", "outro"), "xbox"),
+                           (("--eventos", str(tmp_path / "nada")), "Não há o arquivo")):
+            feito = _rodar(*base, *mais)
+            assert feito.exit_code == 1 and dito in feito.output.replace("\n", " ")
 
 
 SERVIDOR_DE_FORA = textwrap.dedent("""
@@ -17105,8 +17297,8 @@ class TestAExtensaoDeForaSoUsaAPorta:
                            == "rodando" and supervisor.porta.le_os_botoes())
                 porta = supervisor.porta
                 acesas = {}
-                for mesa, transportes in MESAS_E58.items():
-                    controles = _a_mesa(transportes)
+                for mesa in kit.MESAS_DE_ENSAIO:
+                    controles = kit.controles_da_mesa(mesa)
                     jogadores = {c["uniq"]: c["jogador"] for c in controles}
                     soltos = {c["uniq"]: frozenset[str]() for c in controles}
                     acesas[mesa] = []

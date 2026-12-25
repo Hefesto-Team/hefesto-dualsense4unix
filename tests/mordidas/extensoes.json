@@ -795,6 +795,20 @@
    "de": "            seguros |= self.de_fora.segurando_a_barra()\n",
    "para": "            pass\n",
    "antigos": []
+  },
+  {
+   "o_que": "o desenho da janela lê o manifesto inteiro da pasta",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
+   "de": "tela._Instalada(entrada, manifesto, \"\", nota))",
+   "para": "tela._Instalada(entrada, manifesto.model_copy(update={\"opcoes\": []}), \"\", nota))",
+   "antigos": []
+  },
+  {
+   "o_que": "o ensaio serve a porta de verdade, e não a de mentira",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
+   "de": "        self._porta = self._abrir_a_porta(socket)\n",
+   "para": "        from hefesto_dualsense4unix.mods.kit.hefesto_mod import PortaDeMentira\n        falsa = PortaDeMentira(self.controles)\n        vars(falsa)[\"FICHA\"] = PortaDeEnsaio.FICHA\n        await asyncio.start_unix_server(falsa._atender, path=str(socket))\n        _dizer_no_diario(diario=\"pronta\", id=self.mod_id, controles=self.controles)\n        await fim.wait()\n        self._porta = self._abrir_a_porta(socket)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -808,7 +822,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 903500,
-  "porque": "os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras."
+  "valor": 913500,
+  "porque": "os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras."
  }
 }

@@ -61,6 +61,10 @@ extensão, a linha mais nova primeiro.
 | `diario` | uma linha no diário da extensão |
 | `ler_com_teto`, `varrer`, `lista_do_qsettings`, `Leitura` | os leitores de arquivo alheio: bytes com teto e o aviso do corte, varredura por `os.scandir` com teto de entradas e de tempo, a lista do QSettings |
 | `PortaDeMentira` | uma porta de verdade num socket de mentira, com quatro controles (dois no cabo, dois no rádio), que anota cada pedido |
+| `PortaDeEnsaio` | a porta do Hefesto instalado, aberta à parte com controles de mentira: recusa e responde como no uso |
+| `MESAS_DE_ENSAIO`, `controles_da_mesa` | as sete mesas (`p1-cabo`, `quatro-mista`, `p2-e-p4`…) e a lista de controles de cada uma; a `PortaDeMentira` também aceita o nome da mesa |
+| `desenhar_a_janela` | o HTML da janela que a pasta ganha na tela |
+| `comando_do_hefesto`, `ComandoDoHefestoError` | o comando do Hefesto instalado, ou o que `HEFESTO_COMANDO` disser, e o erro de quando ele falta ou recusa |
 | `Ambiente`, `SemPortaError` | o que o `ambiente_do_hefesto` devolve (a porta, a ficha, o id, as pastas de dados e de opções); sem a porta e a ficha, ele levanta `SemPortaError` |
 | `xdg` | a pasta de uma variável XDG, com o padrão quando ela falta ou não é absoluta |
 | `importacoes_de_dentro`, `ImportacaoDeDentro` | a régua da fronteira: cada importação de `hefesto_dualsense4unix` fora do kit na pasta, com arquivo e linha (`[]` quando não há) |
@@ -144,6 +148,8 @@ Os campos e as permissões estão no [contrato](../protocol/porta-das-modificaco
 
 | comando | o que faz |
 | --- | --- |
+| `mod desenhar <pasta>` | escreve num arquivo a janela que a extensão ganha na tela |
+| `mod ensaio <pasta>` | abre a porta com controles de mentira, para ensaiar a extensão sem o serviço |
 | `mod listar` | as extensões instaladas e o estado de cada uma |
 | `mod permissoes <id>` | o que a extensão instalada pede, uma linha por permissão |
 | `mod desligar <id>` | desliga; o serviço para o processo da extensão |

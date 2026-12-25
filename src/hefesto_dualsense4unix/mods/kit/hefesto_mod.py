@@ -6,8 +6,10 @@ import contextlib
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -29,6 +31,19 @@ TETO_DE_BYTES = 1 << 20
 TETO_DE_ENTRADAS = 20000
 TETO_DE_SEGUNDOS = 5.0
 TETO_DE_PULADAS = 50
+COMANDO_DO_HEFESTO = "hefesto-dualsense4unix"
+PRAZO_DO_COMANDO_S = 60.0
+PRAZO_DA_SAIDA_S = 5.0
+LIMITE_DO_DIARIO = 1 << 24
+MESAS_DE_ENSAIO: dict[str, tuple[tuple[int, str], ...]] = {
+    "p1-cabo": ((1, "usb"),),
+    "p1-radio": ((1, "bt"),),
+    "quatro-mista": ((1, "usb"), (2, "bt"), (3, "usb"), (4, "bt")),
+    "quatro-radio-primeiro": ((1, "bt"), (2, "bt"), (3, "usb"), (4, "usb")),
+    "quatro-cabo": ((1, "usb"), (2, "usb"), (3, "usb"), (4, "usb")),
+    "quatro-radio": ((1, "bt"), (2, "bt"), (3, "bt"), (4, "bt")),
+    "p2-e-p4": ((2, "bt"), (4, "usb")),
+}
 
 _POS = (0, 9)
 _ATE_8 = (0, 8)
@@ -66,20 +81,26 @@ __all__ = [
     "DURACAO_MAXIMA_MS",
     "FIM_DEPOIS_DO_INICIO",
     "GOLPES_POR_PADRAO",
+    "MESAS_DE_ENSAIO",
     "MODOS_DE_DEPURACAO_DO_GATILHO",
     "MODOS_DO_GATILHO",
     "PADROES_POR_EXTENSAO",
     "PRAZO_DO_PREPARO_S",
     "VERSAO_DO_KIT",
     "Ambiente",
+    "ComandoDoHefestoError",
     "ImportacaoDeDentro",
     "Leitura",
     "Porta",
+    "PortaDeEnsaio",
     "PortaDeMentira",
     "RecusaDaPorta",
     "SemPortaError",
     "abrir_a_porta",
     "ambiente_do_hefesto",
+    "comando_do_hefesto",
+    "controles_da_mesa",
+    "desenhar_a_janela",
     "diario",
     "esperar_o_fim",
     "fim_pelo_sinal",
@@ -443,12 +464,17 @@ def _controle_de_mentira(posicao: int, transporte: str) -> dict[str, Any]:
     return {"uniq": f"ctl-{posicao:020x}", "jogador": posicao, "transporte": transporte}
 
 
+def controles_da_mesa(mesa: str) -> list[dict[str, Any]]:
+    return [_controle_de_mentira(jogador, via) for jogador, via in MESAS_DE_ENSAIO[mesa]]
+
+
 class PortaDeMentira:
     FICHA = "ficha-de-mentira"
 
-    def __init__(self, controles: list[dict[str, Any]] | None = None) -> None:
-        self.controles = controles if controles is not None else [
-            _controle_de_mentira(i + 1, "usb" if i < 2 else "bt") for i in range(4)]
+    def __init__(self, controles: list[dict[str, Any]] | str | None = None) -> None:
+        if controles is None:
+            controles = [_controle_de_mentira(i + 1, "usb" if i < 2 else "bt") for i in range(4)]
+        self.controles = controles_da_mesa(controles) if isinstance(controles, str) else controles
         self.pedidos: list[tuple[str, dict[str, Any]]] = []
         self.respostas: dict[str, Any] = {}
         self.recusas: dict[str, tuple[int, str]] = {}
@@ -557,6 +583,173 @@ class PortaDeMentira:
         finally:
             with contextlib.suppress(OSError, RuntimeError):
                 escritor.close()
+
+
+class ComandoDoHefestoError(RuntimeError):
+    ...
+
+
+def comando_do_hefesto() -> list[str]:
+    dito = shlex.split(os.environ.get("HEFESTO_COMANDO", ""))
+    if dito:
+        return dito
+    achado = shutil.which(COMANDO_DO_HEFESTO)
+    if achado is None:
+        raise ComandoDoHefestoError(
+            f"sem o comando {COMANDO_DO_HEFESTO}: instale o Hefesto ou diga em HEFESTO_COMANDO "
+            "como abri-lo")
+    return [achado]
+
+
+def desenhar_a_janela(pasta: str | Path, aba: str | None = None) -> str:
+    with tempfile.TemporaryDirectory(prefix="hm-") as onde:
+        saida = Path(onde) / "janela.html"
+        argv = [*comando_do_hefesto(), "mod", "desenhar", str(pasta), "--saida", str(saida)]
+        feito = subprocess.run(argv + (["--aba", aba] if aba else []), capture_output=True,
+                               text=True, timeout=PRAZO_DO_COMANDO_S)
+        if feito.returncode:
+            raise ComandoDoHefestoError((feito.stdout + feito.stderr).strip())
+        return saida.read_bytes().decode("utf-8")
+
+
+class PortaDeEnsaio:
+    FICHA = "ficha-de-ensaio"
+
+    def __init__(self, mesa: str = "quatro-mista", *, pasta: str | Path | None = None,
+                 permissoes: list[str] | None = None, modos: list[str] | None = None,
+                 eventos: str | Path | None = None) -> None:
+        self.mesa = mesa
+        self.pasta = Path(__file__).resolve().parent if pasta is None else Path(pasta)
+        self.permissoes = permissoes
+        self.modos = modos
+        self.dados: Path | None = None
+        self.linhas: list[dict[str, Any]] = []
+        self.controles: list[dict[str, Any]] = []
+        self.id = ""
+        self._roteiro = Path(eventos).read_text(encoding="utf-8") if eventos is not None else ""
+        self._ditos = 0
+        self._pasta = ""
+        self._processo: asyncio.subprocess.Process | None = None
+        self._lendo: asyncio.Task[None] | None = None
+
+    @property
+    def caminho(self) -> str:
+        return os.path.join(self._pasta, "mods.sock")
+
+    @property
+    def _eventos(self) -> Path:
+        return Path(self._pasta) / "eventos.jsonl"
+
+    @property
+    def _erros(self) -> Path:
+        return Path(self._pasta) / "erros.log"
+
+    def ambiente(self) -> dict[str, str]:
+        env = {"HEFESTO_MOD_SOCKET": self.caminho, "HEFESTO_MOD_FICHA": self.FICHA,
+               "HEFESTO_MOD_ID": self.id, "HEFESTO_MOD_API": str(API_DA_PORTA)}
+        if self.dados is not None:
+            env["HEFESTO_MOD_DADOS"] = str(self.dados)
+        return env
+
+    async def __aenter__(self) -> PortaDeEnsaio:
+        self._pasta = tempfile.mkdtemp(prefix="hm-")
+        try:
+            await self._subir()
+        except BaseException:
+            await self._descer()
+            raise
+        return self
+
+    async def __aexit__(self, *_: object) -> None:
+        await self._descer()
+
+    async def _subir(self) -> None:
+        roteiro = [linha for linha in self._roteiro.splitlines() if linha.strip()]
+        self._ditos = len(roteiro)
+        self._eventos.write_text("".join(f"{linha}\n" for linha in roteiro), encoding="utf-8")
+        argv = [*comando_do_hefesto(), "mod", "ensaio", str(self.pasta), "--socket", self.caminho,
+                "--mesa", self.mesa, "--eventos", str(self._eventos), "--pid", str(os.getpid())]
+        for permissao in self.permissoes or []:
+            argv += ["--permissao", permissao]
+        if self.modos:
+            argv += ["--modos", ",".join(self.modos)]
+        with open(self._erros, "wb") as erros:
+            self._processo = await asyncio.create_subprocess_exec(
+                *argv, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
+                stderr=erros, limit=LIMITE_DO_DIARIO)
+        self._lendo = asyncio.create_task(self._ler_o_diario(self._processo))
+        pronta = await self.esperar(lambda linha: linha.get("diario") == "pronta",
+                                    PRAZO_DO_COMANDO_S)
+        self.controles, self.id = pronta["controles"], pronta["id"]
+
+    async def _ler_o_diario(self, processo: asyncio.subprocess.Process) -> None:
+        assert processo.stdout is not None
+        while linha := await processo.stdout.readline():
+            try:
+                dito = json.loads(linha)
+            except ValueError:
+                dito = None
+            self.linhas.append(dito if isinstance(dito, dict) else {
+                "diario": "texto", "texto": linha.decode("utf-8", errors="replace").strip()})
+
+    async def _descer(self) -> None:
+        processo, self._processo = self._processo, None
+        if processo is not None:
+            with contextlib.suppress(ProcessLookupError):
+                processo.terminate()
+            try:
+                await asyncio.wait_for(processo.wait(), PRAZO_DA_SAIDA_S)
+            except (TimeoutError, asyncio.TimeoutError):
+                with contextlib.suppress(ProcessLookupError):
+                    processo.kill()
+                await processo.wait()
+        if self._lendo is not None:
+            self._lendo.cancel()
+        shutil.rmtree(self._pasta, ignore_errors=True)
+
+    async def esperar(self, quando: Callable[[dict[str, Any]], bool],
+                      prazo_s: float = PRAZO_DO_PEDIDO_S) -> dict[str, Any]:
+        limite = time.monotonic() + prazo_s
+        vistas = 0
+        while True:
+            fim = self._lendo is None or self._lendo.done()
+            while vistas < len(self.linhas):
+                vistas += 1
+                if quando(self.linhas[vistas - 1]):
+                    return self.linhas[vistas - 1]
+            if fim:
+                ditas = [str(li["texto"]) for li in self.linhas if li.get("diario") == "texto"]
+                erros = self._erros.read_text(encoding="utf-8", errors="replace").splitlines()
+                raise ComandoDoHefestoError("o ensaio saiu: " + " ".join([*ditas, *erros[-3:]]))
+            if time.monotonic() > limite:
+                espera = next((f" (ninguém assinou {li['topico']})" for li in
+                               reversed(self.linhas) if li.get("diario") == "espera"), "")
+                raise TimeoutError(f"o ensaio não disse o esperado em {prazo_s:g} s{espera}")
+            await asyncio.sleep(0.005)
+
+    def pedidos_de(self, metodo: str) -> list[dict[str, Any]]:
+        return [li["params"] for li in self.linhas if li.get("pedido") == metodo]
+
+    def recusas_de(self, metodo: str) -> list[dict[str, Any]]:
+        return [li for li in self.linhas if li.get("pedido") == metodo and not li["aceito"]]
+
+    async def evento(self, **campos: Any) -> None:
+        self._ditos += 1
+        numero = self._ditos
+        with open(self._eventos, "a", encoding="utf-8") as arquivo:
+            arquivo.write(json.dumps(campos) + "\n")
+        dito = await self.esperar(lambda li: li.get("evento") == numero)
+        if dito["recusa"]:
+            raise ValueError(dito["recusa"])
+
+    async def apertar(self, uniq: str, botao: str, apertado: bool = True) -> None:
+        await self.evento(uniq=uniq, botao=botao, apertado=apertado)
+
+    async def mover(self, uniq: str, giro: list[float], acel: list[float]) -> None:
+        await self.evento(uniq=uniq, giro=giro, acel=acel)
+
+    async def entregar(self, uniq: str, secao: str, modo: str | None = None) -> None:
+        await self.evento(uniq=uniq, secao=secao, modo=modo or f"extensao:{self.id}")
 
 
 PACOTE_DO_HEFESTO = "hefesto_dualsense4unix"
