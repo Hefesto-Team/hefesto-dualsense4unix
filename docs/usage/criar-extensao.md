@@ -77,6 +77,48 @@ extensão, a linha mais nova primeiro.
 `python3 hefesto_mod.py versao` diz a versão do kit. Quando o Hefesto traz um kit novo, a cópia velha
 da pasta é a que o `mod validar` acusa.
 
+### Ver a janela sem instalar
+
+    hefesto-dualsense4unix mod desenhar hefesto-mod-minha-luz --saida janela.html
+
+O arquivo leva o HTML da janela da extensão, o mesmo que a aba Experimental monta depois do `mod instalar`, sem a folha
+de estilo da tela. Na janela partida em abas, `--aba <nome>` escolhe a que nasce aberta. No teste,
+`kit.desenhar_a_janela(pasta)` devolve o mesmo texto; a aba é o segundo argumento.
+
+### Ensaiar na porta de verdade
+
+    hefesto-dualsense4unix mod ensaio hefesto-mod-minha-luz --socket /tmp/ensaio.sock --eventos eventos.jsonl > pedidos.jsonl &
+    HEFESTO_MOD_SOCKET=/tmp/ensaio.sock HEFESTO_MOD_FICHA=ficha-de-ensaio python3 servidor.py
+
+O ensaio abre a porta do Hefesto com controles de mentira, longe do serviço e dos aparelhos, e escreve cada pedido na
+saída, uma linha em JSON cada, com o resultado ou a recusa. As permissões são as do manifesto (ou as de
+`--permissao`). `--mesa` escolhe os controles, e `--modos` o modo de cada um, em rodízio: `dualsense`, `xbox`,
+`navegacao` (mouse e teclado), `nativo` ou `steam_input`. A extensão se abre no mesmo terminal do ensaio, porque a
+porta confere de quem ela descende. O arquivo de eventos é seguido ao vivo, uma linha por vez, na ordem; a de botão e a
+de movimento esperam a extensão assinar o tópico, e as de baixo esperam com elas:
+
+    {"jogador": 1, "botao": "cross"}
+    {"jogador": 1, "botao": "cross", "apertado": false}
+    {"jogador": 2, "giro": [90, 0, 0], "acel": [0, 1, 0]}
+    {"jogador": 1, "secao": "luz", "modo": "extensao:minha-luz"}
+
+No teste, o mesmo ensaio é um contexto:
+
+    async with kit.PortaDeEnsaio("quatro-mista", pasta=pasta) as ensaio:
+        porta = await kit.abrir_a_porta(kit.ambiente_do_hefesto(ensaio.ambiente()))
+        await ensaio.apertar(ensaio.controles[0]["uniq"], "cross")
+
+`ensaio.pedidos_de("luz.set")` e `ensaio.recusas_de("luz.set")` dizem o que chegou. Onde o Hefesto não está instalado,
+`HEFESTO_COMANDO` diz como abri-lo.
+
+### A seção entregue
+
+A extensão que declara `modos_de_aba` só escreve no controle em que quem joga entregou a ela aquela seção (Controles,
+Gatilhos, Iluminação ou Vibração); fora dela, a porta recusa com `-32013`. A que não declara escreve em toda seção que
+não esteja no modo de outra extensão. A `PortaDeMentira` cobra o mesmo: lê o `hefesto-mod.json` ao lado do kit, começa
+com toda seção em automático, e o teste a entrega com `mentira.entregar(uniq, "luz")` (no ensaio,
+`await ensaio.entregar(uniq, "luz")`).
+
 ## O que a extensão pode e o que não pode
 
 A extensão só faz o que o manifesto pede e quem usa aceitou: `ler:conexao` para a lista de controles,
