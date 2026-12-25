@@ -82,7 +82,7 @@ _NASCE_EM_S = 1.0
 
 _ESCOA_EM_S = 3.0
 
-_ESCOA = f"timeout {_ESCOA_EM_S:g} parec \"$@\" | head -c 9600 > /dev/null"
+_ESCOA = f"timeout --foreground {_ESCOA_EM_S:g} parec \"$@\" | head -c 9600 > /dev/null"
 
 
 def nome_da_voz(canal: str) -> str:
@@ -173,6 +173,9 @@ class _Filtro:
         except Exception:
             return False
 
+    def escoando(self) -> bool:
+        return self.escoa is not None and self.escoa.poll() is None
+
 
 _DE_PE: dict[str, _Filtro] = {}
 _QUEDAS_SEGUIDAS: dict[str, int] = {}
@@ -199,15 +202,20 @@ def _escrever_o_conf(texto: str) -> str:
     return caminho
 
 
-def _derrubar(filtro: _Filtro) -> None:
-    proc = filtro.proc
-    if proc.poll() is None:
+def _encerrar(*procs: Any) -> None:
+    vivos = [proc for proc in procs if proc is not None and proc.poll() is None]
+    for proc in vivos:
         proc.terminate()
+    for proc in vivos:
         try:
             proc.wait(timeout=_ESPERA_PELO_FIM_S)
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait()
+
+
+def _derrubar(filtro: _Filtro) -> None:
+    _encerrar(filtro.escoa, filtro.proc)
     with contextlib.suppress(OSError):
         os.unlink(filtro.conf)
 
@@ -266,8 +274,9 @@ def fechar(uniq: str, *, de_vez: bool = False) -> bool:
 def argv_do_escoadouro(canal: str) -> list[str]:
     nome = escoadouro_da_voz(canal)
     propriedades = (f"node.name={nome}", f"hefesto.papel={PAPEL_DO_FILTRO}", *SEM_MEMORIA)
-    return ["sh", "-c", _ESCOA, nome, f"--device={nome_da_voz(canal)}", "--raw",
-            "--rate=48000", "--channels=1", "--latency-msec=20", f"--client-name={nome}",
+    return ["timeout", f"{_ESCOA_EM_S:g}", "sh", "-c", _ESCOA, nome,
+            f"--device={nome_da_voz(canal)}", "--raw", "--rate=48000",
+            "--channels=1", "--latency-msec=20", f"--client-name={nome}",
             *(f"--property={p}" for p in propriedades)]
 
 
@@ -278,15 +287,19 @@ def escoar(canal: str, *, lancar: Callable[[list[str]], Any] | None = None) -> b
         filtro = next((f for f in _DE_PE.values() if f.canal == canal), None)
     if filtro is None or time.monotonic() - filtro.nasceu < _NASCE_EM_S or not filtro.vivo():
         return False
-    if filtro.escoa is not None and filtro.escoa.poll() is None:
+    if filtro.escoando():
         return False
     RETRATO.vem_um_ouvinte_nosso(_ESCOA_EM_S)
     try:
-        filtro.escoa = (lancar or _lancar_processo)(argv_do_escoadouro(canal))
+        escoa = filtro.escoa = (lancar or _lancar_processo)(argv_do_escoadouro(canal))
     except (OSError, ValueError, subprocess.SubprocessError):
         logger.warning("microfone_filtrado_nao_escoou", exc_info=True)
         return False
-    return True
+    with _TRANCA:
+        de_pe_ainda = any(f is filtro for f in _DE_PE.values())
+    if not de_pe_ainda:
+        _encerrar(escoa)
+    return de_pe_ainda
 
 
 def voz_de(uniq: str) -> str:
@@ -331,6 +344,7 @@ def voz_no_ar(
         filtro = _DE_PE.get(uniq)
     if filtro is None:
         return None
+    filtro.escoando()
     if not filtro.vivo():
         return _caiu(uniq, filtro, de_saida=filtro.visto)
     na_lista = no_ar_no_servidor(filtro.voz)

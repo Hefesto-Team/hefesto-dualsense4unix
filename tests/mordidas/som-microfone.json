@@ -441,6 +441,34 @@
    "de": "        f\"{FORMATO_DA_REFERENCIA} {papel}\"\n",
    "para": "        f\"{papel}\"\n",
    "antigos": []
+  },
+  {
+   "o_que": "o escoadouro da voz sai com o filtro",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "    _encerrar(filtro.escoa, filtro.proc)\n",
+   "para": "    _encerrar(filtro.proc)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a volta que olha o filtro colhe o escoadouro que acabou",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "    filtro.escoando()\n    if not filtro.vivo():\n",
+   "para": "    if not filtro.vivo():\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o escoadouro lançado enquanto o filtro fechava não sobra",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "        _encerrar(escoa)\n",
+   "para": "        pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o sinal de encerrar o escoadouro chega ao parec",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "    return [\"timeout\", f\"{_ESCOA_EM_S:g}\", \"sh\", \"-c\", _ESCOA, nome,\n",
+   "para": "    return [\"sh\", \"-c\", _ESCOA, nome,\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -450,7 +478,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 357000,
-  "porque": "os 22 antigos somam 340 775 letras e a junção 346 914: os nomes trocados nas colisões custam o resto. Em 24/12 os oito testes da consulta do som ocupado levaram a área a 356 680 letras."
+  "valor": 360000,
+  "porque": "os 22 antigos somam 340 775 letras e a junção 346 914: os nomes trocados nas colisões custam o resto. Em 24/12 os oito testes da consulta do som ocupado levaram a área a 356 680 letras. Em 25/12 os testes do escoadouro da voz somaram 3 100 letras."
  }
 }

@@ -6296,6 +6296,77 @@ class TestOFiltroNasceEMorreComOCanal:
         assert microfone_filtrado.voz_de(uniq) == ""
 
 
+class _Escoadouro(_ProcessoM16):
+    def __init__(self, teima: bool) -> None:
+        super().__init__([])
+        self.teima = teima
+        self.passos: list[str] = []
+
+    def terminate(self) -> None:
+        self.passos.append("terminate")
+
+    def kill(self) -> None:
+        self.passos.append("kill")
+        self.teima = False
+
+    def wait(self, timeout: float | None = None) -> int:
+        self.passos.append("wait")
+        if self.teima:
+            raise subprocess.TimeoutExpired("escoa", timeout or 0.0)
+        return super().wait()
+
+
+@pytest.fixture
+def escoa_ja(filtros, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[no-untyped-def]
+    from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
+
+    monkeypatch.setattr(microfone_filtrado, "_NASCE_EM_S", 0.0)
+    monkeypatch.setattr(RETRATO, "vem_um_ouvinte_nosso", lambda _s: None)
+
+
+@pytest.mark.usefixtures("escoa_ja")
+class TestOEscoadouroSaiComOFiltro:
+    @pytest.mark.parametrize("teima", [False, True])
+    def test_fechar_o_canal_encerra_so_o_escoadouro_dele(self, teima: bool) -> None:
+        escoas = [_Escoadouro(teima) for _ in MESA]
+        for uniq, escoa in zip(MESA, escoas, strict=True):
+            _abrir(uniq)
+            assert microfone_filtrado.escoar(_cru(uniq), lancar=lambda _a, e=escoa: e)
+        fim = ["terminate", "wait", *(["kill", "wait"] if teima else [])]
+        for n, uniq in enumerate(MESA, 1):
+            canal_do_microfone.fechar(uniq)
+            assert [e.passos for e in escoas] == [fim] * n + [[]] * (len(MESA) - n)
+
+    def test_o_filtro_que_fecha_no_meio_do_lancamento_nao_deixa_sobra(self) -> None:
+        escoa = _Escoadouro(False)
+        _abrir(MESA[0])
+        assert not microfone_filtrado.escoar(
+            _cru(MESA[0]), lancar=lambda _a: canal_do_microfone.fechar(MESA[0]) and escoa)
+        assert escoa.passos == ["terminate", "wait"]
+
+    def test_o_parec_sai_junto_com_o_escoadouro(self, monkeypatch, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+        falso, dito = tmp_path / "parec", tmp_path / "parec.pid"
+        falso.write_text('#!/bin/sh\necho $$ > "$0.a" && mv "$0.a" "$0.pid"\nexec sleep 30\n')
+        falso.chmod(0o755)
+        monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+        _abrir(MESA[0])
+        assert microfone_filtrado.escoar(_cru(MESA[0]), lancar=subprocess.Popen)
+        assert _aguardar(dito.exists)
+        parec = Path("/proc", dito.read_text().strip(), "comm")
+        assert parec.exists()
+        canal_do_microfone.fechar(MESA[0])
+        assert _aguardar(lambda: not parec.exists(), 1.5)
+
+    def test_a_volta_do_filtro_colhe_o_escoadouro_que_acabou(self) -> None:
+        filho = subprocess.Popen(["sh", "-c", "exit 0"])
+        _abrir(MESA[0])
+        assert microfone_filtrado.escoar(_cru(MESA[0]), lancar=lambda _a: filho)
+        os.waitid(os.P_PID, filho.pid, os.WEXITED | os.WNOWAIT)
+        assert filho.returncode is None
+        assert microfone_filtrado.voz_no_ar(MESA[0], lambda _n: True, lambda _c: True)
+        assert filho.returncode == 0
+
+
 class TestAEleicaoEsperaAVoz:
     def test_o_cru_chega_antes_e_a_eleicao_espera_a_voz(
         self, monkeypatch: pytest.MonkeyPatch
