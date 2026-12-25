@@ -175,7 +175,7 @@ _nome_do_controle() {
         caminho="$(busctl tree org.bluez --list 2>/dev/null \
             | grep -oE "/org/bluez/hci[0-9]+/${alvo}$" | head -1 || true)"
         if [[ -n "${caminho}" ]]; then
-            nome="$(busctl get-property org.bluez "${caminho}" org.bluez.Device1 Alias 2>/dev/null \
+            nome="$(busctl get-property org.bluez "${caminho}" org.bluez.Device1 Name 2>/dev/null \
                 | sed -E 's/^s "?//; s/"?$//' || true)"
             [[ -n "${nome}" ]] && { printf '%s\n' "${nome}"; return 0; }
         fi
@@ -226,7 +226,7 @@ _hci_com_nintendo() {
             [[ -n "${caminho}" ]] || continue
             mac="${caminho##*/dev_}"
             mac="${mac//_/:}"
-            nome="$(busctl get-property org.bluez "${caminho}" org.bluez.Device1 Alias 2>/dev/null \
+            nome="$(busctl get-property org.bluez "${caminho}" org.bluez.Device1 Name 2>/dev/null \
                 | sed -E 's/^s "?//; s/"?$//' || true)"
             _e_linhagem_nintendo "${mac}" "${nome}" || continue
             caminho="${caminho%/dev_*}"

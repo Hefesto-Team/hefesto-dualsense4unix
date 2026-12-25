@@ -530,6 +530,20 @@
    "de": "max(0.0, janela.no_ar - estado.sem_escrita)",
    "para": "janela.no_ar",
    "antigos": []
+  },
+  {
+   "o_que": "o Pro Controller rebatizado, fora da faixa conhecida, sai da economia do rádio pelo nome de fábrica",
+   "arquivo": "scripts/bt_active_mode.sh",
+   "de": "            nome=\"$(busctl get-property org.bluez \"${caminho}\" org.bluez.Device1 Name 2>/dev/null \\\n                | sed -E 's/^s \"?//; s/\"?$//' || true)\"\n            [[ -n \"${nome}\" ]] && { printf '%s\\n' \"${nome}\"; return 0; }",
+   "para": "            nome=\"$(busctl get-property org.bluez \"${caminho}\" org.bluez.Device1 Alias 2>/dev/null \\\n                | sed -E 's/^s \"?//; s/\"?$//' || true)\"\n            [[ -n \"${nome}\" ]] && { printf '%s\\n' \"${nome}\"; return 0; }",
+   "antigos": []
+  },
+  {
+   "o_que": "o adaptador do Pro Controller rebatizado ganha o prefixo pelo nome de fábrica",
+   "arquivo": "scripts/bt_active_mode.sh",
+   "de": "            nome=\"$(busctl get-property org.bluez \"${caminho}\" org.bluez.Device1 Name 2>/dev/null \\\n                | sed -E 's/^s \"?//; s/\"?$//' || true)\"\n            _e_linhagem_nintendo \"${mac}\" \"${nome}\" || continue",
+   "para": "            nome=\"$(busctl get-property org.bluez \"${caminho}\" org.bluez.Device1 Alias 2>/dev/null \\\n                | sed -E 's/^s \"?//; s/\"?$//' || true)\"\n            _e_linhagem_nintendo \"${mac}\" \"${nome}\" || continue",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -539,7 +553,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 467122,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia entram a escrita de prova da fila e a parada com tráfego de outro aparelho: 467072 letras."
+  "valor": 467758,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia entram a escrita de prova da fila e a parada com tráfego de outro aparelho: 467072 letras. Em 25/12 entra o controle rebatizado reconhecido pelo nome de fábrica, em três casos com duas mordidas, no lugar do teste do clone: 467758 letras."
  }
 }

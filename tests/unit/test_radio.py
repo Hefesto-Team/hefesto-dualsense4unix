@@ -4920,7 +4920,7 @@ def test_a_ponte_que_sobe_com_a_entrada_atrasada_nasce_calada() -> None:
     assert mesa.pedir(CONTROLE_1_A3).cedendo is True
 
 
-def _fakes(tmp: Path, modalias: str, mac: str) -> dict[str, str]:
+def _fakes(tmp: Path, modalias: str, mac: str, nome: str = "") -> dict[str, str]:
     pasta = tmp / "fakes"
     pasta.mkdir()
     (tmp / "bt").mkdir()
@@ -4937,6 +4937,9 @@ case "$1 $5" in
   "tree "*) printf '%s\\n' /org/bluez/hci0 '{no}' ;;
   *" Connected") echo "b true" ;;
   *" Modalias") echo 's "{modalias}"' ;;
+  *" Name") [[ -n "{nome}" ]] && echo 's "{nome}"' ;;
+  *" Address") echo 's "{ADAPTADOR_A_A3.upper()}"' ;;
+  "set-property "*) printf '%s\\n' "$7" >> '{tmp}/apelidos' ;;
   *" Alias") echo 's "Controle da sala"' ;;
 esac""",
     }
@@ -4970,13 +4973,21 @@ def test_o_vigia_tira_o_dualsense_da_economia_uma_vez_so(tmp_path: Path, modalia
     assert _pedidos(tmp_path) == [f"lp {CONTROLE_1_A3.upper()} RSWITCH"]
 
 
-def test_o_vigia_deixa_a_economia_de_quem_precisa_dela(tmp_path: Path) -> None:
-    ambiente = _fakes(tmp_path, "usb:v057Ep2009d0100", CLONE)
-    subprocess.run(
-        ["bash", str(RAIZ / "scripts" / "bt_active_mode.sh"), "--quiet"],
-        env=ambiente, check=True, timeout=30,
-    )
-    assert _pedidos(tmp_path) == []
+@pytest.mark.parametrize(
+    ("mac", "nome", "pede"),
+    [(CONTROLE_1_A3.upper(), "Pro Controller", True), (CONTROLE_1_A3.upper(), "", True), (CLONE, "Pro Controller", False)],
+    ids=["pro", "pro-so-no-arquivo", "sn30"],
+)
+def test_o_vigia_reconhece_o_controle_rebatizado_pelo_nome_de_fabrica(
+    tmp_path: Path, mac: str, nome: str, pede: bool
+) -> None:
+    ambiente = _fakes(tmp_path, "usb:v057Ep2009d0100", mac, nome)
+    pasta = tmp_path / "bt" / ADAPTADOR_A_A3.upper() / mac
+    pasta.mkdir(parents=True)
+    (pasta / "info").write_text(f"Name={'' if nome else 'Pro Controller'}\n", encoding="utf-8")
+    _borda(tmp_path, ambiente, "--quiet")
+    assert _pedidos(tmp_path) == ([f"lp {mac} RSWITCH"] if pede else [])
+    assert (tmp_path / "apelidos").read_text(encoding="utf-8") == "Nintendo Controle da sala\n"
 
 
 @pytest.mark.parametrize(
