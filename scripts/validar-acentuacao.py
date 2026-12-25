@@ -724,8 +724,17 @@ def _na_caixa_de(errada: str, correta: str) -> str:
     return correta[:1].upper() + correta[1:] if errada[:1].isupper() else correta
 
 
+_SO_PROSA = re.compile(r"\s*(#|(- )?(name|description)\s*[:=])")
+
+
+def _em_prosa(path: Path, linha: str, ini: int) -> bool:
+    if path.suffix.lower() in (".md", ".py", ".txt"):
+        return True
+    return bool(_SO_PROSA.match(linha)) or " #" in linha[:ini]
+
+
 def gravar(path: Path, raiz: Path) -> int:
-    achados = _achados(path, raiz)
+    achados = [a for a in _achados(path, raiz) if _em_prosa(path, a[4], a[1])]
     if not achados:
         return 0
     linhas = path.read_text(encoding="utf-8").splitlines(keepends=True)

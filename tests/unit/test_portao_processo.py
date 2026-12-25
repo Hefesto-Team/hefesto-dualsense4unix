@@ -1380,6 +1380,11 @@ def test_acento_e_emoji_se_consertam_sozinhos(tmp_path: Path, roteiro: str, ante
     assert alvo.read_text(encoding="utf-8") == antes
     assert subprocess.run([*comando, "--gravar", str(alvo)], cwd=tmp_path, capture_output=True, check=False).returncode == 0
     assert alvo.read_text(encoding="utf-8") == depois
+    if "acent" in roteiro:
+        fluxo = tmp_path / "a.yml"
+        fluxo.write_text("# a funcao\nname: a funcao\npath: extensao\nrun: cd extensao  # a funcao\n", encoding="utf-8")
+        assert subprocess.run([*comando, "--gravar", str(fluxo)], cwd=tmp_path, capture_output=True, check=False).returncode == 1
+        assert fluxo.read_text(encoding="utf-8") == "# a função\nname: a função\npath: extensao\nrun: cd extensao  # a função\n"
 
 
 def test_a_regra_da_casa_vira_aviso_so_para_quem_chega(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1761,6 +1766,7 @@ def test_a_extensao_nasce_com_o_fluxo_do_projeto_e_a_que_ja_existe_o_recebe_por_
     assert not re.search(r"secrets\.|github\.token|write|curl|wget", do_projeto)
     assert "repository: Hefesto-Team/hefesto-dualsense4unix" in do_projeto and "HEFESTO_DO_MINIMO=" in do_projeto
     assert "PYTHONPATH: ${{ github.workspace }}/hefesto/src" in do_projeto
-    assert "hefesto/scripts/conferir_as_extensoes.py extensao" in do_projeto
+    assert "hefesto/scripts/conferir_as_extensoes.py mod\n" in do_projeto and "path: mod\n" in do_projeto
+    assert do_projeto.count("working-directory: mod\n") == 2 and 'open("mod/hefesto-mod.json"' in do_projeto
     assert "continue-on-error: ${{ !inputs.conferidor-trava }}" in do_projeto
     assert not re.search(r"run:[^\n]*\$\{\{|^\s+(sudo|python3?|git|printf) [^\n]*\$\{\{", do_projeto, re.M)

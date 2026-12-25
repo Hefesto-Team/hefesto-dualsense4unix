@@ -45,7 +45,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: extensão
+          path: mod
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,7 +59,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: O que pesa (comentário, docstring e arquivo de lixo)
         if: github.event_name == 'pull_request'
-        working-directory: extensão
+        working-directory: mod
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: python3 "$GITHUB_WORKSPACE/hefesto/scripts/enxuto.py" pr "$BASE"
@@ -77,17 +77,17 @@ jobs:
           printf '%s\n' "$VARIAVEIS" | grep -E '^[A-Z][A-Z0-9_]*=[A-Za-z0-9_.,:/-]*$' >> "$GITHUB_ENV" || true
       - name: O Hefesto da versão mínima que o manifesto pede
         run: |
-          minimo="$(python3 -c 'import json, re; v = str(json.load(open("extensao/hefesto-mod.json", encoding="utf-8")).get("hefesto", "")); print(v if re.fullmatch(r"\d+(\.\d+){1,3}", v) else "")')"
+          minimo="$(python3 -c 'import json, re; v = str(json.load(open("mod/hefesto-mod.json", encoding="utf-8")).get("hefesto", "")); print(v if re.fullmatch(r"\d+(\.\d+){1,3}", v) else "")')"
           [ -n "$minimo" ] || exit 0
           git -C hefesto fetch -q --depth 1 origin "refs/tags/v$minimo:refs/tags/v$minimo" || exit 0
           mkdir -p "$RUNNER_TEMP/minimo"
           git -C hefesto archive "v$minimo" src pyproject.toml | tar -x -C "$RUNNER_TEMP/minimo"
           echo "HEFESTO_DO_MINIMO=$RUNNER_TEMP/minimo/src" >> "$GITHUB_ENV"
       - name: A fronteira e os testes da extensão, com o Hefesto ao lado
-        working-directory: extensão
+        working-directory: mod
         env:
           PYTHONPATH: ${{ github.workspace }}/hefesto/src
         run: python -m pytest
       - name: O conferidor do Hefesto (versão, licença, README e manifesto)
         continue-on-error: ${{ !inputs.conferidor-trava }}
-        run: python hefesto/scripts/conferir_as_extensoes.py extensão
+        run: python hefesto/scripts/conferir_as_extensoes.py mod
