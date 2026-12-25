@@ -10,8 +10,10 @@ import os
 import re
 import shutil
 import stat
+import struct
 import subprocess
 import sys
+import unicodedata
 import zipfile
 from collections import defaultdict
 from contextlib import contextmanager
@@ -1239,7 +1241,6 @@ def test_nenhum_botao_de_nenhuma_aba_e_vermelho(tela, tema):
 
 O_MAPA_LEVA_A_LETRA_DA_CASA = "O-MAPA-DO-CONTROLE-LEVA-A-LETRA-DA-CASA-01"
 FACE = re.compile(r"@font-face\s*\{[^{}]*\}")
-LETRAS_DA_CASA = ("Space Grotesk", "JetBrains Mono")
 
 
 @pytest.mark.parametrize("tela", sorted(gerar.PAGINAS.values()))
@@ -1248,7 +1249,7 @@ def test_toda_pagina_leva_as_faces_e_as_pilhas_da_casa(tela):
     assert FACE.findall(doc) == FACE.findall(caixa_da_janela.letra_da_casa()), (
         f"{tela} não leva as faces da casa ({O_MAPA_LEVA_A_LETRA_DA_CASA})")
     pilhas = re.findall(r"--(?:f|m|font-[\w-]+):\s*([^;}]+)", "".join(re.findall(r"<style[^>]*>(.*?)</style>", doc, re.S)))
-    fora = [p for p in pilhas if not p.startswith(tuple(f"'{nome}'" for nome in LETRAS_DA_CASA))]
+    fora = [p for p in pilhas if not p.startswith(tuple(f"'{nome}'" for nome in caixa_da_janela.LETRAS_DA_CASA))]
     assert fora == [], f"{tela} pede outra letra antes da casa ({O_MAPA_LEVA_A_LETRA_DA_CASA}): {fora}"
 
 
@@ -1266,8 +1267,55 @@ LER_AS_PILHAS = r"""(function(){ var pilhas = {};
   return JSON.stringify(Object.keys(pilhas).map(function(k){ return [k, Object.keys(pilhas[k][0]).join(''), pilhas[k][1]]; })); })()"""
 
 
+OS_SIMBOLOS_VEM_COM_O_PRODUTO = "OS-SIMBOLOS-DA-TELA-VEM-COM-O-PRODUTO-01"
+
+
+def _pontos_da_ttf(dados):
+    def le(formato, lugar):
+        return struct.unpack_from(">" + formato, dados, lugar)
+
+    cmap = next(le("I", 20 + 16 * i)[0] for i in range(le("H", 4)[0]) if dados[12 + 16 * i:16 + 16 * i] == b"cmap")
+    pontos = set()
+    for i in range(le("H", cmap + 2)[0]):
+        sub = cmap + le("I", cmap + 8 + 8 * i)[0]
+        if le("H", sub)[0] == 12:
+            for k in range(le("I", sub + 12)[0]):
+                de, ate, glifo = le("III", sub + 16 + 12 * k)
+                pontos.update(c for c in range(de, ate + 1) if glifo + c - de)
+        elif le("H", sub)[0] == 4:
+            n = le("H", sub + 6)[0] // 2
+            for s in range(n):
+                ate, de, delta, desvio = (le("H", sub + coluna + 2 * s)[0] for coluna in (14, 16 + 2 * n, 16 + 4 * n, 16 + 6 * n))
+                for c in range(de, min(ate, 0xFFFE) + 1):
+                    glifo = le("H", sub + 16 + 6 * n + 2 * s + desvio + 2 * (c - de))[0] if desvio else c
+                    if glifo and (glifo + delta) & 0xFFFF:
+                        pontos.add(c)
+    return pontos
+
+
+def _o_que_cada_letra_da_casa_desenha():
+    desenha = defaultdict(set)
+    for face in FACE.findall(caixa_da_janela.letra_da_casa()):
+        pontos = _pontos_da_ttf((onde.PUBLICADO / re.search(r"url\('([^']+)'", face).group(1)).read_bytes())
+        faixa = re.search(r"unicode-range:([^;}]+)", face)
+        if faixa:
+            pontos &= {int(ponto, 16) for ponto in re.findall(r"U\+(\w+)", faixa.group(1))}
+        desenha[re.search(r"font-family:'([^']+)'", face).group(1)] |= pontos
+    return desenha
+
+
 @pytest.mark.parametrize("tela", sorted(gerar.PAGINAS.values()))
 def test_todo_texto_de_toda_pagina_se_desenha_com_as_fontes_da_casa(tela):
+    desenha = _o_que_cada_letra_da_casa_desenha()
     lido = _no_webkit(tela, [LER_AS_PILHAS], letra_da_gtk="Noto Serif 14")[0]
-    fora = [f"{quem} [{pilha}]" for pilha, _letras, quem in lido if pilha.split(",")[0].strip(" '\"") not in LETRAS_DA_CASA]
+    fora, sem_desenho = [], []
+    for pilha, letras, quem in lido:
+        nomes = [nome.strip(" '\"") for nome in pilha.split(",")]
+        tem = set().union(*(desenha.get(nome, ()) for nome in nomes))
+        falta = "".join(sorted(c for c in letras if unicodedata.category(c)[0] not in "ZC" and (ord(c) not in tem or ord(c) >= 0x1F000)))
+        if nomes[0] not in desenha:
+            fora.append(f"{quem} [{pilha}]")
+        elif falta:
+            sem_desenho.append(f"{quem} [{pilha}] {falta}")
     assert lido and fora == [], f"{tela} tem texto na letra do sistema ({OS_BOTOES_HERDAM_A_LETRA}): {fora}"
+    assert sem_desenho == [], f"{tela} mostra símbolo que nenhuma fonte embarcada desenha ({OS_SIMBOLOS_VEM_COM_O_PRODUTO}): {sem_desenho}"
