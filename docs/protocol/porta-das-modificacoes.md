@@ -788,7 +788,8 @@ frase, o manifesto em que falta um deles ou cujo bloco não serve. O bloco aceit
 - `leitor`: o leitor da biblioteca, abaixo;
 - `fixador`: como fixar o Proton dos jogos do lançador, abaixo.
 - `configurador` (desde 05/12/2026): como ligar o movimento e o toque do controle no emulador, abaixo.
-- `aplicador` (desde a 0.9.6.0): como gravar o ajuste de cada jogo no arquivo de configuração dele, abaixo.
+- `aplicador` (aceito desde a 0.9.6.0; o Hefesto o chama a partir da versão seguinte): como gravar o ajuste de cada
+  jogo no arquivo de configuração dele, abaixo.
 - `atalhos_dos_jogos` (desde 29/11/2026): `true` pede ao Hefesto o atalho de menu de cada jogo instalado, abaixo.
   Só vale com o `leitor` e os `comandos`; outro valor recusa o manifesto. Não é o `atalhos` (a lista de nomes do
   `.desktop` do próprio lançador).
