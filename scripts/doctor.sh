@@ -2877,8 +2877,7 @@ _bt_nome_do_controle() {
         caminho="$(busctl tree org.bluez --list 2>/dev/null \
             | grep -oE "/org/bluez/hci[0-9]+/dev_${mac//:/_}$" | head -1 || true)"
         if [[ -n "${caminho}" ]]; then
-            nome="$(busctl get-property org.bluez "${caminho}" org.bluez.Device1 Alias 2>/dev/null \
-                | sed -E 's/^s "?//; s/"?$//' || true)"
+            nome="$(_dbus_bt_prop "${caminho}" org.bluez.Device1 Name)"
             [[ -n "${nome}" ]] && { printf '%s\n' "${nome}"; return 0; }
         fi
     fi
@@ -2893,8 +2892,7 @@ _bt_hospeda_linhagem() {
             [[ -n "${caminho}" ]] || continue
             [[ "${caminho}" == "/org/bluez/${alvo}/dev_"* ]] || continue
             mac="${caminho##*/dev_}"; mac="${mac//_/:}"
-            nome="$(busctl get-property org.bluez "${caminho}" org.bluez.Device1 Alias 2>/dev/null \
-                | sed -E 's/^s "?//; s/"?$//' || true)"
+            nome="$(_dbus_bt_prop "${caminho}" org.bluez.Device1 Name)"
             _bt_e_da_linhagem "${mac}" "${nome}" && return 0
         done <<<"$(busctl tree org.bluez --list 2>/dev/null \
             | grep -oE "/org/bluez/${alvo}/dev_[0-9A-Fa-f_]+$" | sort -u || true)"
@@ -3002,33 +3000,37 @@ check_bt_rfkill() {
 
 check_bt_radio() {
     command -v busctl >/dev/null 2>&1 || return 0
-    local paths p mac alias connected trusted rssi disc gamepad_conectado=0
+    local paths p mac nome connected trusted rssi disc gamepad_conectado=0
     local adps_com_controle="" adp
     paths="$(_dbus_bt_device_paths)"
     while IFS= read -r p; do
         [[ -z "${p}" ]] && continue
         mac="${p##*dev_}"; mac="${mac//_/:}"
-        alias="$(_dbus_bt_prop "${p}" org.bluez.Device1 Alias)"
-        printf '%s' "${alias}" | grep -qiE 'dualsense|wireless controller|pro controller|8bitdo|joy-con|xbox' || continue
+        nome="$(_dbus_bt_prop "${p}" org.bluez.Device1 Name)"
+        if [[ -n "${nome}" ]]; then
+            printf '%s' "${nome}" | grep -qiE 'dualsense|wireless controller|pro controller|8bitdo|joy-con|xbox' || continue
+        else
+            [[ "$(_dbus_bt_prop "${p}" org.bluez.Device1 Icon)" == "input-gaming" ]] || continue
+        fi
         connected="$(_dbus_bt_prop "${p}" org.bluez.Device1 Connected)"
         if [[ "${connected}" == "true" ]]; then
             gamepad_conectado=1
             adps_com_controle+="${p%/*}"$'\n'
             rssi="$(_dbus_bt_prop "${p}" org.bluez.Device1 RSSI)"
             if [[ -n "${rssi}" ]] && (( rssi < -70 )); then
-                warn "sinal fraco do ${alias:-controle} (${mac}): RSSI ${rssi} dBm (bom é > -60) — ponha o adaptador BT num extensor USB curto, fora da sombra do gabinete e a 20 cm ou mais dos receivers 2.4G"
+                warn "sinal fraco do ${nome:-controle} (${mac}): RSSI ${rssi} dBm (bom é > -60) — ponha o adaptador BT num extensor USB curto, fora da sombra do gabinete e a 20 cm ou mais dos receivers 2.4G"
             elif [[ -n "${rssi}" ]]; then
-                pass "sinal do ${alias:-controle}: RSSI ${rssi} dBm"
+                pass "sinal do ${nome:-controle}: RSSI ${rssi} dBm"
             fi
         fi
         trusted="$(_dbus_bt_prop "${p}" org.bluez.Device1 Trusted)"
         if [[ "${trusted}" == "false" ]]; then
-            warn "${alias:-controle} (${mac}) pareado mas SEM confiança (Trusted: no) — a reconexão pelo botão PS pode depender de autorização; o watchdog corrige no próximo tick; na mão: busctl set-property org.bluez ${p} org.bluez.Device1 Trusted b true"
+            warn "${nome:-controle} (${mac}) pareado mas SEM confiança (Trusted: no) — a reconexão pelo botão PS pode depender de autorização; o watchdog corrige no próximo tick; na mão: busctl set-property org.bluez ${p} org.bluez.Device1 Trusted b true"
         fi
         if [[ "$(_dbus_bt_prop "${p}" org.bluez.Device1 Paired)" == "true" ]] \
                 && ! _dbus_bt_prop "${p}" org.bluez.Device1 UUIDs \
                     | grep -q '00001124-0000-1000-8000-00805f9b34fb'; then
-            fail "${alias:-controle} (${mac}) tem bond mas NENHUM perfil HID registrado (SDP vazio) — o BlueZ recusa a reconexão dele como 'unknown device' e o link cai sozinho. Cura (apaga o pareamento): busctl call org.bluez ${p%/*} org.bluez.Adapter1 RemoveDevice o ${p} — e pareie de novo. O próprio RemoveDevice tira o [ServiceRecords] do cache (device.c:5440 do BlueZ 5.86), e sem ele o BlueZ refaz o SDP na conexão seguinte: não há arquivo para apagar à mão (contrato bluez-dbus)"
+            fail "${nome:-controle} (${mac}) tem bond mas NENHUM perfil HID registrado (SDP vazio) — o BlueZ recusa a reconexão dele como 'unknown device' e o link cai sozinho. Cura (apaga o pareamento): busctl call org.bluez ${p%/*} org.bluez.Adapter1 RemoveDevice o ${p} — e pareie de novo. O próprio RemoveDevice tira o [ServiceRecords] do cache (device.c:5440 do BlueZ 5.86), e sem ele o BlueZ refaz o SDP na conexão seguinte: não há arquivo para apagar à mão (contrato bluez-dbus)"
         fi
     done <<<"${paths}"
     if [[ "${gamepad_conectado}" -eq 1 ]]; then

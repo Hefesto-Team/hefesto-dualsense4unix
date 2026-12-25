@@ -592,6 +592,34 @@
    "de": "    if \"${pasta}/roda\" 2>/dev/null; then\n",
    "para": "    if true; then\n",
    "antigos": []
+  },
+  {
+   "o_que": "o exame do rádio reconhece e escreve o controle pelo nome dado",
+   "arquivo": "scripts/doctor.sh",
+   "de": "        nome=\"$(_dbus_bt_prop \"${p}\" org.bluez.Device1 Name)\"\n",
+   "para": "        nome=\"$(_dbus_bt_prop \"${p}\" org.bluez.Device1 Alias)\"\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o exame do rádio pula o controle que não diz o nome",
+   "arquivo": "scripts/doctor.sh",
+   "de": "            [[ \"$(_dbus_bt_prop \"${p}\" org.bluez.Device1 Icon)\" == \"input-gaming\" ]] || continue\n",
+   "para": "            continue\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o adaptador que hospeda um Pro rebatizado não se reconhece",
+   "arquivo": "scripts/doctor.sh",
+   "de": "Device1 Name)\"\n            _bt_e_da_linhagem",
+   "para": "Device1 Alias)\"\n            _bt_e_da_linhagem",
+   "antigos": []
+  },
+  {
+   "o_que": "o Pro conectado se reconhece pelo nome dado",
+   "arquivo": "scripts/doctor.sh",
+   "de": "Device1 Name)\"\n            [[ -n",
+   "para": "Device1 Alias)\"\n            [[ -n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -657,7 +685,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 355100,
-  "porque": "a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH"
+  "valor": 356836,
+  "porque": "a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12 o exame do controle rebatizado, com o BlueZ de mentira, subiu o teto"
  }
 }

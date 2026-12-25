@@ -7680,6 +7680,56 @@ def test_sem_a_opcao_a_saida_segue_igual(conta, capfd):
     assert CONTA in saida
 
 
+BUSCTL_DOS_REBATIZADOS = """#!/bin/bash
+[[ $1 == tree ]] && exec printf '/org/bluez/hci0/dev_AA_BB_CC_00_00_0%s\\n' 1 2 3 4
+grep "^${3##*_} $5 " "${0%/*}/aparelhos" | cut -d' ' -f3-
+"""
+
+
+REBATIZADOS = """01 Name s "Pro Controller"
+01 Alias s "Rio Manso"
+01 RSSI n -50
+02 Name s "DualSense Wireless Controller"
+02 Alias s "DualSense da Lua"
+02 RSSI n -80
+02 Trusted b false
+03 Alias s "Mar Alto"
+03 Icon s "input-gaming"
+03 Paired b true
+04 Name s "Fone"
+04 Alias s "Wireless Controller de mentira"
+04 Icon s "audio-headset"
+04 Trusted b false
+""" + "".join(f"0{n} Connected b true\n" for n in (1, 2, 3, 4))
+
+
+def test_o_exame_diz_o_nome_de_fabrica_do_controle_rebatizado(tmp_path, monkeypatch, capfd):
+    script = _texto(RAIZ / "scripts/doctor.sh")
+    funcoes = [re.search(rf"^{nome}\(\) \{{\n.*?^\}}\n", script, re.S | re.M).group(0) for nome in (
+        "_dbus_bt_device_paths", "_dbus_bt_prop", "_bt_adaptadores", "_bt_e_da_linhagem",
+        "_bt_nome_do_controle", "_bt_hospeda_linhagem", "check_bt_radio")]
+    falas = [f"{nome}() {{ echo \"[{tag}] $*\"; }}\n" for nome, tag in (
+        ("pass", " OK "), ("info", "INFO"), ("warn", "WARN"), ("fail", "FAIL"))]
+    _gravar(tmp_path / "doctor.sh", "".join([
+        *re.findall(r"^(?:OUIS|NOMES)_\w+=\(.*\)\n", script, re.M), *falas, *funcoes, "check_bt_radio\n",
+        "_bt_hospeda_linhagem hci0 && echo o adaptador hospeda um Pro\n",
+        "_bt_nome_do_controle aa:bb:cc:00:00:01\n"]))
+    _gravar(tmp_path / "aparelhos", REBATIZADOS)
+    for nome, corpo in (("busctl", BUSCTL_DOS_REBATIZADOS), ("hciconfig", "#!/bin/bash\n")):
+        _gravar(tmp_path / nome, corpo)
+        (tmp_path / nome).chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
+    monkeypatch.setenv("HEFESTO_BT_SYSFS_ROOT", str(tmp_path))
+    monkeypatch.setattr(cmd_doctor, "_find_doctor_sh", lambda: tmp_path / "doctor.sh")
+    _rc, saida = _rodar_o_sh(capfd, para_colar=True)
+    assert "[ OK ] sinal do Pro Controller: RSSI -50 dBm" in saida
+    assert "[WARN] sinal fraco do DualSense Wireless Controller (" in saida
+    assert "[WARN] DualSense Wireless Controller (" in saida
+    assert "[FAIL] controle (" in saida
+    assert saida.endswith("o adaptador hospeda um Pro\nPro Controller\n")
+    assert not [n for n in ("Rio Manso", "da Lua", "Mar Alto", "Fone", "de mentira") if n in saida]
+
+
 def test_os_blocos_em_python_saem_na_mascara(conta, capsys):
     linhas = [
         ("[WARN]", f"o controle {ENDERECO} está no bond de {HOME}/.local/state"),
