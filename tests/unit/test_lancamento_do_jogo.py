@@ -6640,17 +6640,27 @@ def test_trocar_a_chave_do_jogo_em_cena_publica_a_identidade_de_novo(monkeypatch
     assert [c.get("dualsense_nativo") for c in cargas] == [None, edr.NATIVO_DESLIGADO], CHAVE_POR_JOGO
 
 
+def _jogo_sem_modo_salvo(monkeypatch, appid: int, perfil: Any) -> None:
+    salvo = perfil.model_copy(update={"mode": None})
+    monkeypatch.setattr(le, "_steam_profiles", lambda _d: [(appid, salvo)])
+    monkeypatch.setattr(le, "_com_o_modo_que_vale", lambda lido, _c: lido and perfil)
+
+
 @pytest.mark.usefixtures("_hermetico")
 @pytest.mark.parametrize("transporte", ["usb", "bt"])
 @pytest.mark.parametrize("secundarios", [0, 1, 3])
-def test_o_fim_do_jogo_devolve_o_modo_de_antes_do_lancamento_com_um_vpad_por_controle(
-    tmp_path, monkeypatch, transporte, secundarios,
+@pytest.mark.parametrize(("com_modo_salvo", "fica"), [(True, "xbox"), (False, "dualsense")])
+def test_o_fim_do_jogo_deixa_o_modo_salvo_nele_e_sem_modo_salvo_volta_o_de_antes(
+    tmp_path, monkeypatch, transporte, secundarios, com_modo_salvo, fica,
 ):
     from tests.unit.apoio_a_mesa_do_jogo_seguinte import EPOCH_B, JOGO_B, _arme, _perfil
     from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
 
     perfil = _perfil(JOGO_B, flavor="xbox", caminho="xbox")
-    monkeypatch.setattr(le, "_steam_profiles", lambda _d: [(JOGO_B, perfil)])
+    if com_modo_salvo:
+        monkeypatch.setattr(le, "_steam_profiles", lambda _d: [(JOGO_B, perfil)])
+    else:
+        _jogo_sem_modo_salvo(monkeypatch, JOGO_B, perfil)
     mesa = _MesaDoDaemon(monkeypatch, transporte, secundarios)
     ativar = le._ativar_o_perfil_do_lancamento
 
@@ -6671,6 +6681,12 @@ def test_o_fim_do_jogo_devolve_o_modo_de_antes_do_lancamento_com_um_vpad_por_con
     le.o_fim_do_jogo_devolve_o_modo(mesa.d)
 
     assert len(mesa.mascaras()) == 1 + secundarios
+    assert set(mesa.mascaras().values()) == {fica}
+
+    monkeypatch.setattr(le, "_steam_profiles", lambda _d: [])
+    shutil.rmtree(tmp_path / "proc" / "4242")
+    mesa.lancar(tmp_path, JOGO_B + 1, EPOCH_B + 1)
+    assert (_arme(mesa, tmp_path) or {}).get("motivo") == "sem_perfil"
     assert set(mesa.mascaras().values()) == {"dualsense"}
 
 
@@ -6685,7 +6701,7 @@ def test_o_p1_que_ainda_nasce_quando_o_jogo_abre_e_o_modo_que_volta_no_fim_do_jo
     from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
 
     perfil = _perfil(JOGO_B, flavor=do_jogo, caminho=do_jogo)
-    monkeypatch.setattr(le, "_steam_profiles", lambda _d: [(JOGO_B, perfil)])
+    _jogo_sem_modo_salvo(monkeypatch, JOGO_B, perfil)
     mesa = _MesaDoDaemon(monkeypatch, "bt", secundarios)
     assert le.o_fim_do_jogo_devolve_o_modo(mesa.d) is None
     gp.stop_gamepad_emulation(mesa.d, persist=False, release_grab=False)

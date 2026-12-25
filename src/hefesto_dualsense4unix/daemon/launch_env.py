@@ -799,6 +799,7 @@ class _OModoDoComputador:
     par: ParDoComputador
     jogos: set[int]
     volta_pendente: bool = False
+    o_do_jogo_fica: bool = False
 
 
 def _o_par_vivo(daemon: Any) -> ParDoComputador:
@@ -831,13 +832,26 @@ def _o_modo_guardado(daemon: Any) -> _OModoDoComputador | None:
     return guardado if isinstance(guardado, _OModoDoComputador) else None
 
 
-def _guardar_o_par_do_computador(daemon: Any, appid: int, antes: ParDoComputador) -> None:
+def _guardar_o_par_do_computador(
+    daemon: Any, appid: int, antes: ParDoComputador, *, o_do_jogo_fica: bool
+) -> None:
     guardado = _o_modo_guardado(daemon)
     if guardado is None:
-        daemon._par_do_computador = _OModoDoComputador(par=antes, jogos={int(appid)})
-        return
+        guardado = daemon._par_do_computador = _OModoDoComputador(par=antes, jogos=set())
     guardado.jogos.add(int(appid))
     guardado.volta_pendente = False
+    guardado.o_do_jogo_fica = o_do_jogo_fica
+
+
+def _o_jogo_sem_perfil_toma_o_modo_do_computador(daemon: Any) -> None:
+    guardado = _o_modo_guardado(daemon)
+    if guardado is None or not guardado.o_do_jogo_fica:
+        return
+    guardado.o_do_jogo_fica = False
+    if guardado.jogos:
+        return
+    guardado.volta_pendente = True
+    _devolver_o_par(daemon, guardado)
 
 
 def _os_jogos_que_fecharam(daemon: Any) -> list[int]:
@@ -867,12 +881,16 @@ def o_fim_do_jogo_devolve_o_modo(daemon: Any) -> str | None:
     if fechados and guardado.jogos & set(fechados):
         guardado.jogos.difference_update(fechados)
         guardado.volta_pendente = not guardado.jogos
-    if not guardado.volta_pendente:
+    if not guardado.volta_pendente or guardado.o_do_jogo_fica:
         return None
     em_cena = getattr(daemon, "appid_em_cena", None)
     if (isinstance(em_cena, int) and not isinstance(em_cena, bool) and em_cena > 0
             and em_cena not in fechados):
         return None
+    return _devolver_o_par(daemon, guardado)
+
+
+def _devolver_o_par(daemon: Any, guardado: _OModoDoComputador) -> str | None:
     vivo = _o_par_vivo(daemon)
     if vivo == guardado.par:
         daemon._par_do_computador = None
@@ -948,6 +966,7 @@ def _armar_o_jogo(
             else "launch_arm_sem_perfil",
             appid=appid,
         )
+        _o_jogo_sem_perfil_toma_o_modo_do_computador(daemon)
         _travar_o_pad_que_o_jogo_vai_abrir(daemon, appid, epoch)
         return {
             "appid": appid,
@@ -1072,7 +1091,9 @@ def _armar_o_jogo(
         profile=getattr(profile, "name", None),
         kind=getattr(mode, "kind", None),
     )
-    _guardar_o_par_do_computador(daemon, appid, o_computador_antes)
+    _guardar_o_par_do_computador(
+        daemon, appid, o_computador_antes,
+        o_do_jogo_fica=getattr(leitura.perfil, "mode", None) is not None)
     resultado = applier(mode, profile=profile, origin="launch")
     native_pos, enabled_pos, flavor_pos, backends_pos, fisicos_pos = _snapshot(daemon)
     modo_antecipado = _modo_antecipado(
