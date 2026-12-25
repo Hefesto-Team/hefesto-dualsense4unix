@@ -4,6 +4,7 @@ import importlib.util
 import os
 import pathlib
 import re
+import runpy
 import struct
 import threading
 import time
@@ -751,7 +752,41 @@ def test_o_sink_sai_do_cache_da_camada_1_e_nunca_do_padrao(
     )
 
 
-CHROME = pathlib.Path("/usr/bin/google-chrome")
+def _telas_do_desenho() -> Any:
+    spec = importlib.util.spec_from_file_location("_telas_para_o_teste", RAIZ / "scripts" / "design_telas.py")
+    assert spec and spec.loader
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+TELAS = _telas_do_desenho()
+
+
+def navegador_das_telas() -> pathlib.Path:
+    return pathlib.Path(TELAS._navegador() or RAIZ / "sem-navegador")
+
+
+CHROME = navegador_das_telas()
+SEM_NAVEGADOR = f"nenhum destes navegadores: {', '.join(TELAS.NAVEGADORES)}"
+COM_O_CAMINHO_FIXO = {"test_aba03_gatilhos.py", "test_aba07_lancadores.py"}
+
+
+def test_as_reguas_de_tela_acham_o_navegador_de_outro_nome(tmp_path, monkeypatch) -> None:
+    chromium = tmp_path / "chromium"
+    chromium.touch(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert runpy.run_path(__file__)["CHROME"] == chromium
+    chromium.unlink()
+    assert not runpy.run_path(__file__)["CHROME"].exists()
+
+
+def test_nenhum_teste_escreve_o_caminho_de_um_navegador() -> None:
+    fixo = re.compile(rf"""["']/[^"'\s]*/(?:{'|'.join(TELAS.NAVEGADORES)})["']""")
+    com = {a.name for a in (RAIZ / "tests" / "unit").glob("*.py") if fixo.search(a.read_text(encoding="utf-8"))}
+    assert com == COM_O_CAMINHO_FIXO, (
+        f"caminho fixo de navegador em {sorted(com - COM_O_CAMINHO_FIXO)}: leia de navegador_das_telas(); "
+        f"já sem ele, saem da lista: {sorted(COM_O_CAMINHO_FIXO - com)}")
 
 
 def _desenho_do_glifo(nome: str) -> list[str]:
@@ -827,7 +862,7 @@ def test_o_touchpad_a_luz_e_o_led_moram_numa_caixa_so_e_num_svg_so_com_os_glifos
 LARGURAS_DA_JANELA = (1212, 1280, 1920)
 
 
-@pytest.mark.skipif(not CHROME.exists(), reason="sem o Chrome do sistema: a régua não tem motor")
+@pytest.mark.skipif(not CHROME.exists(), reason=SEM_NAVEGADOR)
 def test_o_touchpad_o_l3_e_o_r3_acendem_so_com_o_estado_vivo() -> None:
     from playwright.sync_api import sync_playwright
 
@@ -914,7 +949,7 @@ def test_o_touchpad_o_l3_e_o_r3_acendem_so_com_o_estado_vivo() -> None:
             f"em {largura} px o cartão mostra o código da cor ou o desenho não diz quem manda na luz: {lido}")
 
 
-@pytest.mark.skipif(not CHROME.exists(), reason="sem o Chrome do sistema: a régua não tem motor")
+@pytest.mark.skipif(not CHROME.exists(), reason=SEM_NAVEGADOR)
 def test_o_card_aberto_tem_na_vista_do_desenho_a_altura_da_conta_do_molde() -> None:
     from playwright.sync_api import sync_playwright
 

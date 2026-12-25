@@ -138,6 +138,13 @@
       "de": "\"integrations.atalhos_dos_lancadores\", \"integrations.camadas_vulkan\",\n",
       "para": "\"integrations.atalhos_dos_lancadores\",\n",
       "antigos": []
+    },
+    {
+      "o_que": "a régua da altura que volta ao caminho fixo do navegador é acusada",
+      "arquivo": "tests/unit/test_aba05_vibracao.py",
+      "de": "CHROME = navegador_das_telas()\n",
+      "para": "CHROME = Path(\"/usr/bin/google-chrome\")\n",
+      "antigos": []
     }
   ],
   "nao_mordem": []

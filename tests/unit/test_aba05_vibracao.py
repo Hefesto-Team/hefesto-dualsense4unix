@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import runpy
 import subprocess
 import sys
 import threading
@@ -29,6 +30,7 @@ from hefesto_dualsense4unix.profiles.schema import (
 )
 from hefesto_dualsense4unix.utils import xdg_paths
 from tests.unit.apoio_cada_motor_tem_o_seu_multiplicador import _Handlers
+from tests.unit.test_aba02_controles import SEM_NAVEGADOR, navegador_das_telas
 
 PAGINA = "05-vibracao.html"
 TRANSPORTES = ("usb", "bt")
@@ -541,11 +543,18 @@ class TestOsCoracoes:
             "antes do arraste chegou depois dele e religou o motor que a barra calou")
 
 
-CHROME = Path("/usr/bin/google-chrome")
+CHROME = navegador_das_telas()
 TOLERANCIA_DA_ALTURA_PX = 4
 
 
-@pytest.mark.skipif(not CHROME.exists(), reason="sem o Chrome do sistema: a régua não tem motor")
+def test_a_regua_da_altura_acha_o_navegador_de_outro_nome(tmp_path, monkeypatch) -> None:
+    chromium = tmp_path / "chromium"
+    chromium.touch(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert runpy.run_path(__file__)["CHROME"] == chromium
+
+
+@pytest.mark.skipif(not CHROME.exists(), reason=SEM_NAVEGADOR)
 def test_o_controle_tem_a_altura_do_da_iluminacao_e_o_nome_fica_sem_a_linha_modelo() -> None:
     from playwright.sync_api import sync_playwright
 

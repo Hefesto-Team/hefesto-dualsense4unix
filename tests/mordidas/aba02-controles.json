@@ -238,6 +238,20 @@
       "de": "        for ev in microfones:\n            ev.wait(max(0.0, ate - time.monotonic()))\n",
       "para": "",
       "antigos": []
+    },
+    {
+      "o_que": "a régua de tela que volta ao caminho fixo do navegador é acusada",
+      "arquivo": "tests/unit/test_aba02_controles.py",
+      "de": "CHROME = navegador_das_telas()\n",
+      "para": "CHROME = pathlib.Path(\"/usr/bin/google-chrome\")\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o arquivo que já não escreve o caminho do navegador sai da lista do que falta",
+      "arquivo": "tests/unit/test_aba02_controles.py",
+      "de": "COM_O_CAMINHO_FIXO = {",
+      "para": "COM_O_CAMINHO_FIXO = {\"test_aba10_perfis.py\", ",
+      "antigos": []
     }
   ],
   "nao_mordem": []
