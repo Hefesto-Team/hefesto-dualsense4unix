@@ -145,8 +145,8 @@ def sem_o_mudo(pagina: str) -> str:
 _CODIGO = re.compile(r"<code\b[^>]*>.*?</code>", re.S | re.I)
 
 _ATRIBUTO_LIDO = re.compile(
-    r"\b(?:title|placeholder|label|alt|data-(?:hef-)?dica(?:-aceso|-apagado)?|data-titulo)"
-    r"\s*=\s*(\"[^\"]*\"|'[^']*')", re.I
+    r"\b(?:title|placeholder|label|alt|data-(?:hef-)?dica(?:-aceso|-apagado)?|data-titulo"
+    r"|data-(?:on|off|sim|outro|sistema|extensao|hef-em-voo))\s*=\s*(\"[^\"]*\"|'[^']*')", re.I
 )
 
 _TAG = re.compile(r"<(?:\"[^\"]*\"|'[^']*'|[^>\"'])*>", re.S)
@@ -334,7 +334,10 @@ def primeiro_trecho_banido(texto: str) -> str | None:
 def sem_o_trecho(texto: str, trecho: str) -> str:
     if trecho in FRASES_BANIDAS:
         return texto.replace(trecho, " ")
-    return _borda(trecho).sub(" ", texto)
+    lido = _da_carga(texto)
+    if lido is texto:
+        return _borda(trecho).sub(" ", texto)
+    return json.dumps(_borda(trecho).sub(" ", lido), ensure_ascii=False)
 
 
 CITACOES_QUE_O_FUNIL_LEMBRA = 16

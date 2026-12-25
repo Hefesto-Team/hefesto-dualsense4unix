@@ -33,8 +33,26 @@
     {
       "o_que": "o leitor do texto visível lê a dica, o rótulo e o título da janela",
       "arquivo": "src/hefesto_dualsense4unix/interface/frases_banidas.py",
-      "de": "label|alt|data-(?:hef-)?dica(?:-aceso|-apagado)?|data-titulo)\"",
-      "para": "aria-label|alt)\""
+      "de": "label|alt|data-(?:hef-)?dica(?:-aceso|-apagado)?|data-titulo\"\n    r\"|data-(?:on|off|sim|outro|sistema|extensao|hef-em-voo))",
+      "para": "aria-label|alt)\"\n    r\""
+    },
+    {
+      "o_que": "o leitor lê os atributos de frase que a página troca ao vivo (ligado, desligado, mover, relendo)",
+      "arquivo": "src/hefesto_dualsense4unix/interface/frases_banidas.py",
+      "de": "    r\"|data-(?:on|off|sim|outro|sistema|extensao|hef-em-voo))",
+      "para": "    r\")"
+    },
+    {
+      "o_que": "a palavra inglesa depois da quebra de linha sai da folha, e o funil chega à palavra seguinte",
+      "arquivo": "src/hefesto_dualsense4unix/interface/frases_banidas.py",
+      "de": "    return json.dumps(_borda(trecho).sub(\" \", lido), ensure_ascii=False)\n",
+      "para": "    return _borda(trecho).sub(\" \", texto)\n"
+    },
+    {
+      "o_que": "o nome que saiu do produto sai da lista do que passa",
+      "arquivo": "src/hefesto_dualsense4unix/interface/frases_banidas.py",
+      "de": "(\"Pro Controller\", \"Steam Controller\")",
+      "para": "(\"Pro Controller\", \"Xbox Controller\")"
     }
   ],
   "nao_mordem": []
