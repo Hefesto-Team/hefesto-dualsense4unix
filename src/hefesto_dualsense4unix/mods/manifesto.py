@@ -1817,7 +1817,7 @@ def ler_manifesto(pasta: Path, *, exigir_api: bool = True) -> Manifesto:
 
 _VEZ_DOS_PEDIDOS = threading.RLock()
 _PEDIDOS: dict[str, Any] = {"marca": None, "estilos": frozenset(), "modos": (), "receitas": (),
-                            "gestos": ()}
+                            "gestos": (), "com_pilula": frozenset()}
 
 
 def _marca_dos_pedidos(lg: Any, registro: dict[str, Any]) -> tuple[Any, ...]:
@@ -1852,7 +1852,8 @@ def _pedidos_na_vez(lugares: Any) -> dict[str, Any]:
     try:
         registro = instalador.ler_registro(lg.registro)
     except instalador.InstalacaoRecusadaError:
-        return {"estilos": frozenset(), "modos": (), "receitas": (), "gestos": ()}
+        return {"estilos": frozenset(), "modos": (), "receitas": (), "gestos": (),
+                "com_pilula": _PEDIDOS["com_pilula"]}
     marca = _marca_dos_pedidos(lg, registro)
     if _PEDIDOS["marca"] == marca:
         return _PEDIDOS
@@ -1868,6 +1869,7 @@ def _pedidos_na_vez(lugares: Any) -> dict[str, Any]:
             {"valor": f"{PREFIXO_DO_MODO_DE_EXTENSAO}{m.id}", "rotulo": modo.rotulo,
              "dica": modo.dica, "abas": tuple(modo.abas)}
             for m in lidos for modo in m.modos_de_aba),
+        com_pilula=frozenset(m.id for _entrada, m in instaladas if m.modos_de_aba),
         receitas=tuple(r.linha(m.id) for m in lidos for r in m.receitas_de_ambiente),
         gestos=tuple(
             {"mod": m.id, "nome": m.nome, "rotulo": m.gesto.rotulo}
@@ -1899,6 +1901,10 @@ def gestos_das_extensoes(lugares: Any = None) -> tuple[dict[str, str], ...]:
 
 def modos_pedidos(lugares: Any = None) -> tuple[dict[str, Any], ...]:
     return tuple(dict(m) for m in _pedidos(lugares)["modos"])
+
+
+def extensoes_com_pilula(lugares: Any = None) -> frozenset[str]:
+    return frozenset(_pedidos(lugares)["com_pilula"])
 
 
 __all__ = [
@@ -1961,6 +1967,7 @@ __all__ = [
     "configuracao_do_lancador",
     "endereco_valido",
     "estilos_pedidos",
+    "extensoes_com_pilula",
     "forma_valida",
     "frase_da_api",
     "frase_do_hefesto",

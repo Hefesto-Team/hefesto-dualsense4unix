@@ -755,6 +755,34 @@
    "de": "                1.0 / LIVRE_POR_SEGUNDO, self._fim_do_compasso, chave, self._opcoes_vivas,",
    "para": "                0.0, self._fim_do_compasso, chave, self._opcoes_vivas,",
    "antigos": []
+  },
+  {
+   "o_que": "a extensão que não declara modo de aba escreve quando está ligada",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "    return _tem_pilula(origem, vivas)\n",
+   "para": "    return True\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a extensão que declara modo de aba se cala fora da pílula dela",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "    return _tem_pilula(origem, vivas)\n",
+   "para": "    return False\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a extensão sem modo de aba não passa por cima da pílula de outra",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "    if pilula is not None and pilula.startswith(PREFIXO_DA_EXTENSAO):\n        return True\n",
+   "para": "    if pilula is not None and pilula.startswith(PREFIXO_DA_EXTENSAO):\n        return False\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a extensão que sai devolve a seção ao perfil",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "        for chave in list(self._vivos):\n            self.soltar(origem, chave[1], chave[0], (chave[2],))\n",
+   "para": "        for _chave in list(self._vivos):\n            pass\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -768,7 +796,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 897500,
-  "porque": "os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras."
+  "valor": 902000,
+  "porque": "os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras."
  }
 }

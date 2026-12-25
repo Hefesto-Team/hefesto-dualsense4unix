@@ -2741,6 +2741,7 @@ SECAO_DO_CANAL = MappingProxyType({
 })
 _MODO_DA_ABA_DITO: dict[str, dict[str, Any]] = {}
 _TOCA_SOZINHO_DITO: dict[str, tuple[str | None, str | None, str]] = {}
+_COM_PILULA: tuple[frozenset[str], float, frozenset[str]] | None = None
 
 
 def extensoes_vivas_do(daemon: Any) -> frozenset[str]:
@@ -2798,17 +2799,43 @@ def pilulas_do_controle(
     return {s: modo_que_vale(m, vivas) or m for s, m in secoes_do_perfil(lida[1], uniq).items()}
 
 
-def a_secao_e_da_extensao(origem: str, canal: str, uniq: str, *, daemon: Any) -> bool:
+def _pilula_do_canal(
+    canal: str, uniq: str, daemon: Any, vivas: frozenset[str] | None = None,
+) -> str | None:
     secao = SECAO_DO_CANAL[canal]
-    if not origem.startswith(PREFIXO_DA_EXTENSAO):
+    pilulas = pilulas_do_controle(daemon, uniq, vivas)
+    return None if pilulas is None else pilulas.get(secao)
+
+
+def a_secao_e_da_extensao(origem: str, canal: str, uniq: str, *, daemon: Any) -> bool:
+    return origem.startswith(PREFIXO_DA_EXTENSAO) and _pilula_do_canal(
+        canal, uniq, daemon) == origem
+
+
+def _tem_pilula(origem: str, vivas: frozenset[str]) -> bool:
+    global _COM_PILULA
+    from hefesto_dualsense4unix.mods.manifesto import extensoes_com_pilula
+
+    agora = time.monotonic()
+    lida = _COM_PILULA
+    if lida is None or lida[0] != vivas or agora - lida[1] >= RELEITURA_DA_RECEITA_S:
+        lida = _COM_PILULA = (vivas, agora, extensoes_com_pilula())
+    return origem.removeprefix(PREFIXO_DA_EXTENSAO) in lida[2]
+
+
+def a_pilula_cala(origem: str, pilula: str | None, vivas: frozenset[str]) -> bool:
+    if pilula == origem:
         return False
-    pilulas = pilulas_do_controle(daemon, uniq)
-    return pilulas is not None and pilulas.get(secao) == origem
+    if pilula is not None and pilula.startswith(PREFIXO_DA_EXTENSAO):
+        return True
+    return _tem_pilula(origem, vivas)
 
 
 def a_secao_cala_a_extensao(origem: str, canal: str, uniq: str, *, daemon: Any) -> bool:
-    return origem.startswith(PREFIXO_DA_EXTENSAO) and not a_secao_e_da_extensao(
-        origem, canal, uniq, daemon=daemon)
+    if not origem.startswith(PREFIXO_DA_EXTENSAO):
+        return False
+    vivas = extensoes_vivas_do(daemon)
+    return a_pilula_cala(origem, _pilula_do_canal(canal, uniq, daemon, vivas), vivas)
 
 
 def publicar_o_modo_da_aba(daemon: Any, vivas: frozenset[str]) -> None:
@@ -5288,6 +5315,7 @@ __all__ = [
     "Teto",
     "Veredito",
     "VibracaoDoGatilho",
+    "a_pilula_cala",
     "a_secao_cala_a_extensao",
     "a_secao_e_da_extensao",
     "andar_a_fonte_de_fora",

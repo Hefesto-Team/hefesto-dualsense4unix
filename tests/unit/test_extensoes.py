@@ -6573,8 +6573,15 @@ def _perfil(modo, gatilhos_por_controle=None):
         "leds": {"modo": modo}, "rumble": {"modo": modo}, "controllers": controles or None})
 
 
+def _com_pilula(monkeypatch, *ids):
+    monkeypatch.setattr(tv, "_COM_PILULA", None)
+    monkeypatch.setattr(mf, "extensoes_com_pilula", lambda: frozenset(ids))
+
+
 class _MesaE19:
-    def __init__(self, monkeypatch):
+    def __init__(self, monkeypatch, com_pilula=True):
+        _com_pilula(monkeypatch, *([MOD_E19] if com_pilula else []))
+        self.outras = frozenset({"outra"})
         self.escritas: list[tuple[str, dict[str, Any]]] = []
         self.tocou: list[tuple[str, str]] = []
         self.bus = EventBus()
@@ -6596,7 +6603,7 @@ class _MesaE19:
         monkeypatch.setattr(vj, "_jogador_de", lambda _d, u: (P1_E19, P2_E19, P3, P4).index(u) + 1)
 
     def _vivas(self):
-        return (self.porta.vivas() if self.porta is not None else frozenset()) | {"outra"}
+        return (self.porta.vivas() if self.porta is not None else frozenset()) | self.outras
 
     def _tocar(self, uniq, onde):
         self.tocou.append((uniq, onde))
@@ -6676,7 +6683,8 @@ def test_com_a_pilula_que_nao_e_dela_a_extensao_nao_escreve(monkeypatch, metodo,
     mesa = _MesaE19(monkeypatch)
     resposta, recebeu = _um(mesa, _perfil(pilula), metodo)
     assert resposta.get("error", {}).get("code") == CODE_NAO_ESCREVEU
-    assert "modo da extensão" in resposta["error"]["message"]
+    assert ("modo de outra extensão" if pilula == OUTRA else "modo da extensão"
+            ) in resposta["error"]["message"]
     assert not recebeu, (mesa.escritas, mesa.tocou)
     if metodo not in PELO_MODO_DITO:
         canal = ESCREVEM[metodo][0]
@@ -6708,8 +6716,68 @@ def test_com_a_pilula_dela_o_mesmo_pedido_passa(monkeypatch, metodo):
     assert recebeu, metodo
 
 
-def test_sem_vista_lida_a_extensao_se_cala():
+@pytest.mark.parametrize("modo", [tv.MODO_DUALSENSE, tv.MODO_XBOX, MODO_NAVEGACAO])
+@pytest.mark.parametrize("pilula", [MODO_AUTOMATICO, MODO_PERSONALIZADO, OUTRA])
+def test_a_extensao_sem_pilula_escreve_em_todo_controle_ate_a_secao_ser_de_outra(
+        monkeypatch, pilula, modo):
+    mesa = _MesaE19(monkeypatch, com_pilula=False)
+    mesa.fonte.modo_de = lambda _u: modo
+    mesa.fonte.relogio = partial(next, itertools.count(0.0, 9.0))
+
+    async def roteiro(pedir, _porta):
+        mesa.ler(_perfil(MODO_AUTOMATICO, {P2_E19: DELA}))
+        mesa.ler(_perfil(pilula))
+        return {(m, u): (await pedir(m, {"uniq": u, **ESCREVEM[m][1]}), mesa.recebeu(u))
+                for u in (P1_E19, P2_E19, P3, P4) for m in ESCREVEM}
+
+    for (metodo, uniq), (resposta, _r) in (respostas := _pela_porta_e19(mesa, roteiro)).items():
+        if pilula != OUTRA:
+            assert "result" in resposta, (metodo, uniq, resposta)
+            continue
+        assert resposta["error"]["code"] == CODE_NAO_ESCREVEU, (metodo, uniq)
+        assert resposta["error"]["message"].endswith("está no modo de outra extensão")
+    assert len(respostas) == 4 * len(ESCREVEM)
+    assert {r for _p, r in respostas.values()} == {pilula != OUTRA}
+
+
+@pytest.mark.parametrize(("modo", "motivo"), [
+    (tv.MODO_DUALSENSE, None), (tv.MODO_XBOX, None), (MODO_NAVEGACAO, None),
+    (MODO_STEAM_INPUT, "steam_input"), (tv.MODO_NATIVO, "nativo")])
+def test_diante_do_jogo_a_extensao_sem_pilula_nao_escreve(monkeypatch, modo, motivo):
+    mesa = _MesaE19(monkeypatch, com_pilula=False)
+    mesa.fonte.modo_de = lambda _u: modo
+    mesa.fonte.do_jogo = lambda _u, _c, _v: 1.0
+    mesa.fonte.jogo_escreve = lambda _u, _c: True
+
+    async def roteiro(pedir, _porta):
+        mesa.ler(_perfil(MODO_AUTOMATICO))
+        return [await pedir(m, {"uniq": u, **pedido}) for u in (P1_E19, P4) for m, pedido in (
+            ("gatilho.set", ESCREVEM["gatilho.set"][1]), ("luz.set", {"rgb": [90, 0, 0]}),
+            ("vibracao.set", ESCREVEM["vibracao.set"][1]))]
+
+    for resposta in _pela_porta_e19(mesa, roteiro):
+        assert resposta["error"]["code"] == CODE_O_JOGO_ESCREVE, resposta
+        assert resposta["error"]["data"].get("modo") == motivo
+    assert not mesa.escritas
+
+
+@pytest.mark.parametrize("outra_por_ultimo", [True, False])
+def test_a_pilula_da_outra_so_vale_com_a_outra_viva_em_qualquer_ordem(
+        monkeypatch, outra_por_ultimo):
+    mesa = _MesaE19(monkeypatch, com_pilula=False)
+    tv._VISTA_LIDA = (PERFIL, _perfil(OUTRA))
+    cala = partial(tv.a_secao_cala_a_extensao, DELA, "luz", P4, daemon=mesa.daemon)
+    vistos = []
+    for mesa.outras in (frozenset(), {"outra"})[::1 if outra_por_ultimo else -1]:
+        vistos.append(cala())
+    assert vistos == [not outra_por_ultimo, outra_por_ultimo]
+
+
+def test_sem_vista_lida_so_a_extensao_com_pilula_se_cala(monkeypatch):
     daemon = SimpleNamespace(store=SimpleNamespace(active_profile=PERFIL))
+    _com_pilula(monkeypatch)
+    assert not tv.a_secao_cala_a_extensao(DELA, "luz", P1_E19, daemon=daemon)
+    _com_pilula(monkeypatch, MOD_E19)
     assert tv.a_secao_cala_a_extensao(DELA, "luz", P1_E19, daemon=daemon)
     assert not tv.a_secao_cala_a_extensao(tv.ORIGEM_DO_JOGO, "luz", P1_E19, daemon=daemon)
     with pytest.raises(KeyError):
@@ -6731,16 +6799,19 @@ def test_quatro_controles_no_cabo_e_no_radio_so_o_p2_com_gatilhos_dela_recebe(mo
     assert tv.modos_da_aba_ditos()[1]["secoes"]["gatilhos"] == DELA
 
 
-def test_a_pilula_que_sai_do_modo_dela_solta_o_corpo_e_devolve_a_luz(monkeypatch):
-    mesa = _MesaE19(monkeypatch)
+@pytest.mark.parametrize(("com_pilula", "antes_dela", "depois_dela"), [
+    (True, DELA, MODO_AUTOMATICO), (False, MODO_AUTOMATICO, OUTRA)])
+def test_a_secao_que_muda_de_dono_solta_o_corpo_e_devolve_a_luz(
+        monkeypatch, com_pilula, antes_dela, depois_dela):
+    mesa = _MesaE19(monkeypatch, com_pilula)
 
     async def roteiro(pedir, porta):
-        mesa.ler(_perfil(DELA))
+        mesa.ler(_perfil(antes_dela))
         corpo = await pedir("corpo.ligar", {"uniq": P1_E19, **ESCREVEM["corpo.ligar"][1]})
         luz = await pedir("luz.set", {"uniq": P1_E19, **ESCREVEM["luz.set"][1]})
         antes = mesa.fonte.corpo.de(P1_E19)
         mesa.escritas.clear()
-        mesa.ler(_perfil(MODO_AUTOMATICO))
+        mesa.ler(_perfil(depois_dela))
         porta._soltar_fora_do_modo(tv.modos_da_aba_ditos()[0])
         mesa.fonte.andar(0.0)
         await asyncio.sleep(0.05)
@@ -6752,12 +6823,13 @@ def test_a_pilula_que_sai_do_modo_dela_solta_o_corpo_e_devolve_a_luz(monkeypatch
     assert ("led.set", {"uniq": P1_E19, "camada": CAMADA_DA_EXTENSAO, "soltar": True}) in mesa.escritas
 
 
-def test_desligar_a_extensao_devolve_tudo_no_mesmo_tique(monkeypatch):
-    mesa = _MesaE19(monkeypatch)
+@pytest.mark.parametrize("pilula", [DELA, MODO_AUTOMATICO, MODO_PERSONALIZADO])
+def test_desligar_a_extensao_devolve_tudo_no_mesmo_tique(monkeypatch, pilula):
+    mesa = _MesaE19(monkeypatch, com_pilula=pilula == DELA)
     mesa.fonte.radio_cede = lambda _u: True
 
     async def roteiro(pedir, porta):
-        mesa.ler(_perfil(DELA))
+        mesa.ler(_perfil(pilula))
         for metodo in ("gatilho.set", "luz.set", "luz.pulso", "corpo.ligar", "alto_falante.ligar",
                        "haptica.tocar"):
             assert "result" in await pedir(metodo, {"uniq": P1_E19, **ESCREVEM[metodo][1]}), metodo
@@ -9931,14 +10003,15 @@ JANELA = struct.pack("<3h", 1000, -2000, 3000) + bytes(range(22))
 JOGO_E32 = {"chave": "zelda", "nome": "Ocarina", "abrir": ["hefesto-hookshot"], "janela": "hookshot"}
 
 
-def _modos(no_modo):
+def _modos(no_modo, livres="extensao:hook", resto="personalizado"):
     return {u: {"uniq": u, "jogador": i, "secoes": {
-        "controles": "extensao:hook" if u in no_modo else "personalizado"}}
+        "controles": livres if u in no_modo else resto}}
         for i, u in enumerate(MESA_E32, 1)}
 
 
 @pytest.fixture
 def _limpo_e32(monkeypatch):
+    _com_pilula(monkeypatch, "hook")
     monkeypatch.setattr(tato_vivo, "_MODO_DA_ABA_DITO", _modos(MESA_E32))
     roteador.PESO_DA_MIRA.soltar()
     for dono in ("hook", "outra"):
@@ -10236,8 +10309,11 @@ def test_o_giro_desligado_sobrevive_ao_jogo_que_fecha_e_sai_no_parar_tudo():
 
 
 @pytest.mark.usefixtures("_limpo_e32")
-def test_mira_ligada_so_no_modo_da_extensao_e_o_todos_vira_esse_conjunto(monkeypatch):
-    monkeypatch.setattr(tato_vivo, "_MODO_DA_ABA_DITO", _modos((P2_E32, P4_E32)))
+@pytest.mark.parametrize("com_pilula", [True, False])
+def test_mira_ligada_so_onde_a_secao_deixa_e_o_todos_vira_esse_conjunto(monkeypatch, com_pilula):
+    _com_pilula(monkeypatch, *["hook"] * com_pilula)
+    de_outra = {} if com_pilula else {"livres": "personalizado", "resto": "extensao:outra"}
+    monkeypatch.setattr(tato_vivo, "_MODO_DA_ABA_DITO", _modos((P2_E32, P4_E32), **de_outra))
 
     async def corrida():
         with tempfile.TemporaryDirectory(prefix="pa") as pasta:
@@ -10252,7 +10328,7 @@ def test_mira_ligada_so_no_modo_da_extensao_e_o_todos_vira_esse_conjunto(monkeyp
                 desligados = {u: roteador.janela_que_sai(u, JANELA) != JANELA for u in MESA_E32}
                 await asyncio.to_thread(com.pedir, "mira.ligada", {
                     "uniq": roteador.TODOS_OS_CONTROLES, "ligada": True})
-                monkeypatch.setattr(tato_vivo, "_MODO_DA_ABA_DITO", _modos(()))
+                monkeypatch.setattr(tato_vivo, "_MODO_DA_ABA_DITO", _modos((), **de_outra))
                 nenhum = await asyncio.to_thread(com.pedir, "mira.ligada", {
                     "uniq": roteador.TODOS_OS_CONTROLES, "ligada": False})
             finally:
@@ -12080,6 +12156,7 @@ def test_o_controle_que_cede_nao_acende_o_som_na_janela(monkeypatch, tmp_path):
 
 @pytest.fixture
 def _sem_peso(monkeypatch):
+    _com_pilula(monkeypatch, "mira")
     monkeypatch.setattr(tato_vivo, "_MODO_DA_ABA_DITO", {P1_E6: {
         "uniq": P1_E6, "jogador": 1, "secoes": {"controles": "extensao:mira"}}})
     roteador.PESO_DA_MIRA.soltar()
@@ -17674,9 +17751,11 @@ def test_so_a_extensao_ligada_traz_o_modo(lg_e59):
                       "abas": ("02", "03", "04", "05", "10")}
     _instalada_e59(lg_e59, ligada=False)
     assert modos_pedidos() == ()
+    assert mf.extensoes_com_pilula() == {MOD_E59}
     _instalada_e59(lg_e59, mod_id="sem", modos=[])
     _instalada_e59(lg_e59)
     assert [p["valor"] for p in modos_pedidos()] == [MODO]
+    assert mf.extensoes_com_pilula() == {MOD_E59}
 
 
 def test_o_perfil_guarda_o_modo_da_extensao_e_recusa_o_desconhecido():
