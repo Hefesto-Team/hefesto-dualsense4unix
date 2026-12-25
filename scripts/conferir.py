@@ -26,6 +26,7 @@ DESTINOS = ("conserta", "avisa", "sai", "trava")
 TRAVA_POR = ("teste", "pacote", "segurança", "segredo", "dado pessoal")
 IMAGEM = "ubuntu:24.04"
 LINHAS_DO_DETALHE = 25
+NOMES_POR_GRUPO = 300
 VALIDADE_DO_RECIBO_S = 14 * 86400
 PONTILHADO = re.compile(rf"{PACOTE}(?:\.\w+)+")
 CAMPO = re.compile(r"\{(py|alcance|arquivos(?::[^}]*)?)\}")
@@ -400,6 +401,12 @@ def escolher(mudados: list[str], tronco: str) -> dict[str, dict[str, set[str]]]:
     return escolha
 
 
+def o_filtro(nomes: set[str]) -> str:
+    fila = sorted(nomes)
+    grupos = [" or ".join(fila[i:i + NOMES_POR_GRUPO]) for i in range(0, len(fila), NOMES_POR_GRUPO)]
+    return " or ".join(f"({grupo})" for grupo in grupos)
+
+
 def os_testes(linha: dict[str, str], v: Volta, falas: dict[str, dict[str, str]]) -> Item:
     avisos = _pasta_dos_recibos().parent / f"hefesto-avisos-{os.getpid()}.txt"
     ambiente = {"FAIXAS": str(as_faixas()), "HEFESTO_REGRAS_DA_CASA": "avisa", "HEFESTO_AVISOS": str(avisos)}
@@ -420,7 +427,7 @@ def os_testes(linha: dict[str, str], v: Volta, falas: dict[str, dict[str, str]])
         if not falta:
             return Item(linha["id"], "recibo" if todos else "ok", linha["regra"], nota=nota)
         ambiente["PYTEST_ADDOPTS"] = (os.environ.get("PYTEST_ADDOPTS", "") + " -k "
-                                      + shlex.quote(" or ".join(sorted(set().union(*falta.values()))))).strip()
+                                      + shlex.quote(o_filtro(set().union(*falta.values())))).strip()
         comando = "bash scripts/rodar-a-suite.sh " + " ".join(map(shlex.quote, sorted(falta)))
     rc, saida = rodar(comando, v, ambiente)
     da_casa = avisos.read_text(encoding="utf-8").splitlines() if avisos.is_file() else []

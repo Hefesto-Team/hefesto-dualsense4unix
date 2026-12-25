@@ -6681,3 +6681,85 @@ def test_trocar_a_chave_do_jogo_em_cena_publica_a_identidade_de_novo(monkeypatch
     while not fila.empty():
         cargas.append(fila.get_nowait())
     assert [c.get("dualsense_nativo") for c in cargas] == [None, edr.NATIVO_DESLIGADO], CHAVE_POR_JOGO
+
+
+def _jogo_sem_modo_salvo(monkeypatch, appid: int, perfil: Any) -> None:
+    salvo = perfil.model_copy(update={"mode": None})
+    monkeypatch.setattr(le, "_steam_profiles", lambda _d: [(appid, salvo)])
+    monkeypatch.setattr(le, "_com_o_modo_que_vale", lambda lido, _c: lido and perfil)
+
+
+@pytest.mark.usefixtures("_hermetico")
+@pytest.mark.parametrize("transporte", ["usb", "bt"])
+@pytest.mark.parametrize("secundarios", [0, 1, 3])
+@pytest.mark.parametrize(("com_modo_salvo", "fica"), [(True, "xbox"), (False, "dualsense")])
+def test_o_fim_do_jogo_deixa_o_modo_salvo_nele_e_sem_modo_salvo_volta_o_de_antes(
+    tmp_path, monkeypatch, transporte, secundarios, com_modo_salvo, fica,
+):
+    from tests.unit.apoio_a_mesa_do_jogo_seguinte import EPOCH_B, JOGO_B, _arme, _perfil
+    from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
+
+    perfil = _perfil(JOGO_B, flavor="xbox", caminho="xbox")
+    if com_modo_salvo:
+        monkeypatch.setattr(le, "_steam_profiles", lambda _d: [(JOGO_B, perfil)])
+    else:
+        _jogo_sem_modo_salvo(monkeypatch, JOGO_B, perfil)
+    mesa = _MesaDoDaemon(monkeypatch, transporte, secundarios)
+    ativar = le._ativar_o_perfil_do_lancamento
+
+    def o_p1_do_perfil_ainda_nasce_no_fio(daemon: Any, *a: Any, **k: Any) -> Any:
+        feito = ativar(daemon, *a, **k)
+        gp.stop_gamepad_emulation(daemon, persist=False, release_grab=False)
+        return feito
+
+    monkeypatch.setattr(le, "_ativar_o_perfil_do_lancamento", o_p1_do_perfil_ainda_nasce_no_fio)
+    assert le.o_fim_do_jogo_devolve_o_modo(mesa.d) is None
+    mesa.lancar(tmp_path, JOGO_B, EPOCH_B)
+
+    assert (_arme(mesa, tmp_path) or {}).get("armado") is True
+    assert mesa.mascaras()["p1"] == "xbox"
+
+    mesa.d.bus.publish(EventTopic.JOGO_FECHOU, {"appid": JOGO_B})
+    mesa.d._pad_travado_pelo_lancamento = None
+    le.o_fim_do_jogo_devolve_o_modo(mesa.d)
+
+    assert len(mesa.mascaras()) == 1 + secundarios
+    assert set(mesa.mascaras().values()) == {fica}
+
+    monkeypatch.setattr(le, "_steam_profiles", lambda _d: [])
+    shutil.rmtree(tmp_path / "proc" / "4242")
+    mesa.lancar(tmp_path, JOGO_B + 1, EPOCH_B + 1)
+    assert (_arme(mesa, tmp_path) or {}).get("motivo") == "sem_perfil"
+    assert set(mesa.mascaras().values()) == {"dualsense"}
+
+
+@pytest.mark.usefixtures("_hermetico")
+@pytest.mark.parametrize(("do_computador", "do_jogo"), [("dualsense", "xbox"), ("xbox", "dualsense")])
+@pytest.mark.parametrize("secundarios", [0, 3])
+def test_o_p1_que_ainda_nasce_quando_o_jogo_abre_e_o_modo_que_volta_no_fim_do_jogo(
+    tmp_path, monkeypatch, do_computador, do_jogo, secundarios,
+):
+    from tests.unit.apoio_a_mesa_do_jogo_seguinte import EPOCH_B, JOGO_B, MAC_P1, _arme, _perfil
+    from hefesto_dualsense4unix.daemon.subsystems import coop as coop_mod
+    from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
+
+    perfil = _perfil(JOGO_B, flavor=do_jogo, caminho=do_jogo)
+    _jogo_sem_modo_salvo(monkeypatch, JOGO_B, perfil)
+    mesa = _MesaDoDaemon(monkeypatch, "bt", secundarios)
+    assert le.o_fim_do_jogo_devolve_o_modo(mesa.d) is None
+    gp.stop_gamepad_emulation(mesa.d, persist=False, release_grab=False)
+    coop_mod.get_coop_manager(mesa.d)._p1_que_nasce = gp.OP1QueNasce(
+        key=do_computador, flavor=do_computador, identity=MAC_P1, mascara_do_p1=do_computador,
+        caminho=do_computador, caminho_pedido=do_computador, caminho_e_escolha=False,
+        origin="profile", carta=1)
+    mesa.lancar(tmp_path, JOGO_B, EPOCH_B)
+
+    assert (_arme(mesa, tmp_path) or {}).get("armado") is True
+    assert mesa.mascaras()["p1"] == do_jogo
+
+    mesa.d.bus.publish(EventTopic.JOGO_FECHOU, {"appid": JOGO_B})
+    mesa.d._pad_travado_pelo_lancamento = None
+    le.o_fim_do_jogo_devolve_o_modo(mesa.d)
+
+    assert len(mesa.mascaras()) == 1 + secundarios
+    assert set(mesa.mascaras().values()) == {do_computador}

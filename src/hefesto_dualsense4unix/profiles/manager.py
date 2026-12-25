@@ -275,6 +275,7 @@ class ProfileManager:
     speaker_applier: Callable[..., object] | None = None
     mic_applier: Callable[..., object] | None = None
     som_do_estilo: PontesDoSom | None = None
+    modo_em_vigor: Callable[[], dict[str, Any] | None] | None = None
     _ultimo_veto_catch_all: str | None = field(default=None, repr=False)
     _ultimo_empate_logado: tuple[str, str] | None = field(default=None, repr=False)
 
@@ -404,6 +405,9 @@ class ProfileManager:
                 f"o Modo Freestyle está desligado: {name!r} não entra por {origin!r}"
             )
         carregado, profile = _o_perfil_lido(name) if ja_lido is None else ja_lido
+        if apagando_o_freestyle or (e_a_escolha and not manda and e_o_freestyle(name)):
+            carregado, profile = self._no_modo_em_vigor(
+                carregado, profile, gravar=not apagando_o_freestyle)
         self.apply(
             profile, origin=origin, relatorio=relatorio,
             recusados=_gatilhos_recusados(carregado),
@@ -442,6 +446,32 @@ class ProfileManager:
             )
             _lembrar_o_ultimo_jogo_fora_do_laco(profile.name)
         return profile
+
+    def _no_modo_em_vigor(
+        self, carregado: Profile, profile: Profile, *, gravar: bool
+    ) -> tuple[Profile, Profile]:
+        ler = self.modo_em_vigor
+        try:
+            campos = ler() if callable(ler) else None
+        except Exception as exc:
+            logger.warning("modo_em_vigor_ilegivel", profile=carregado.name, err=str(exc))
+            return carregado, profile
+        if not campos:
+            return carregado, profile
+        vale = secao_do_modo_com_o_caminho(None, **campos)
+        if carregado.mode == vale:
+            return carregado, profile
+        novo = carregado.model_copy(update={"mode": vale})
+        if gravar:
+            save_profile(novo, origem="modo_em_vigor")
+        logger.info(
+            "perfil_no_modo_em_vigor",
+            profile=novo.name,
+            gravado=gravar,
+            era=carregado.mode.model_dump() if carregado.mode is not None else None,
+            fica=vale.model_dump(),
+        )
+        return novo, o_que_vale(novo)
 
     def apply(
         self,
@@ -2559,6 +2589,12 @@ SECAO_DO_APPLIER: dict[str, str] = {
 HERDA_DO_DAEMON: Any = object()
 
 
+def _o_modo_em_vigor_do_daemon(daemon: Any) -> dict[str, Any]:
+    from hefesto_dualsense4unix.daemon.subsystems.hotkey import secao_do_modo_vigente
+
+    return secao_do_modo_vigente(daemon)
+
+
 def _canal_do_ps(daemon: Any) -> Callable[[str | None], None]:
     def _empurra(token: str | None) -> None:
         if daemon is None:
@@ -2588,6 +2624,7 @@ def gerente_do_daemon(
     for parametro, atributo in APPLIERS_DO_DAEMON:
         argumentos[parametro] = getattr(daemon, atributo, None)
     argumentos["som_do_estilo"] = pontes_do_som_do_daemon(daemon)
+    argumentos["modo_em_vigor"] = lambda: _o_modo_em_vigor_do_daemon(daemon)
     if mode_applier is not HERDA_DO_DAEMON:
         argumentos["mode_applier"] = mode_applier
     _avisa_secoes_sem_applier(

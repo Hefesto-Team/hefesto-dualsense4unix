@@ -716,7 +716,7 @@ _elevar "${INSTALL_CMD}" _manual_da_ida
 
 _depois_do_usb_f_hid() {
     if ! dkms_modulo_da_casa usb_f_hid; then
-        echo "  módulo patchado NÃO staged (avisos acima) — o de fábrica continua: o jogo no Proton espera 5 s por pedido de feature"
+        echo "  módulo patchado NÃO staged (avisos acima) — o de fábrica continua: os controles virtuais ficam sem porta USB própria, e o jogo perde o som e a vibração fina deles"
     elif [[ ! -d /sys/module/usb_f_hid || -z "$(dkms_usb_f_hid_marcas_que_faltam /sys/module)" ]]; then
         echo "  módulo patchado staged (o curado já está carregado, ou entra no próximo carregamento)"
     elif [[ "$(cat /sys/module/usb_f_hid/refcnt 2>/dev/null)" == "0" ]] \

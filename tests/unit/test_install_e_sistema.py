@@ -579,6 +579,76 @@ def test_todo_modulo_que_chama_tem_a_copia():
     assert chamam and chamam == sorted(set(chamam) & set(_somas()))
 
 
+KERNEL_NOVO = "9.9.9-1-generic"
+
+
+def _num_kernel_que_a_casa_nao_conhece(tmp_path, modulo: str, make: str):
+    pasta = tmp_path / "fonte"
+    shutil.copytree(MODULOS / modulo, pasta)
+    conf = (pasta / "dkms.conf").read_text(encoding="utf-8")
+    nome = re.search(r'BUILT_MODULE_NAME\[0\]="([^"]+)"', conf)[1]
+    alvo = next(linha[6:] for linha in sorted((pasta / "patch").glob("*.patch"))[0].read_text().splitlines()
+                if linha.startswith("+++ b/")).split("\t")[0]
+    raiz = tmp_path / "modules" / KERNEL_NOVO
+    fabrica = raiz / "kernel" / alvo.rsplit("/", 1)[0] / f"{nome}.ko"
+    fabrica.parent.mkdir(parents=True)
+    fabrica.write_bytes(b"de fabrica")
+    (raiz / "build").mkdir()
+    (raiz / "build" / "Makefile").write_text("", encoding="utf-8")
+    binarios = tmp_path / "bin"
+    _binario(binarios, "modinfo", "exit 1")
+    _binario(binarios, "make", f"""case "$*" in *kernelversion*) echo 9.9.9; exit 0;; esac
+for a in "$@"; do case "$a" in M=*) pasta="${{a#M=}}";; esac; done
+{make}
+: > "$pasta/{nome}.ko\"""")
+    veredito = tmp_path / "veredito"
+    veredito.mkdir()
+    feito = subprocess.run(
+        [sys.executable, str(pasta / NOME), KERNEL_NOVO, str(raiz / "build"), str(veredito)],
+        capture_output=True, text=True, timeout=60, check=False,
+        env={"PATH": f"{binarios}:/usr/bin:/bin", "HOME": str(tmp_path),
+             "HEFESTO_DKMS_MODULES_ROOT": str(tmp_path / "modules"),
+             "HEFESTO_DKMS_FONTE_DA_DISTRO": str(tmp_path / "nada*"),
+             "HEFESTO_DKMS_STABLE_URL": f"file://{tmp_path}/sem-rede/{{tag}}/{{caminho}}"})
+    estado = (veredito / f"fonte-{KERNEL_NOVO}.txt").read_text(encoding="utf-8").split("\n")[0]
+    return feito.returncode, estado, pasta
+
+
+def test_no_kernel_novo_o_f_hid_do_vizinho_mais_perto_serve_se_compila_limpo(tmp_path):
+    rc, estado, pasta = _num_kernel_que_a_casa_nao_conhece(tmp_path, "usb-f-hid", ":")
+    por_kernel = MODULOS / "usb-f-hid" / "fonte-por-kernel"
+    mais_novo = max((p for p in por_kernel.iterdir() if p.is_dir()),
+                    key=lambda p: [int(n) for n in re.findall(r"\d+", p.name)])
+    assert (rc, estado) == (0, "vizinho")
+    assert (pasta / "f_hid.c").read_bytes() == (mais_novo / "f_hid.c").read_bytes()
+
+
+@pytest.mark.parametrize("make", [
+    'echo "f_hid.c:10:3: warning: incompatible pointer type"', "exit 2"])
+def test_o_vizinho_que_nao_compila_limpo_deixa_o_de_fabrica(tmp_path, make):
+    rc, estado, _ = _num_kernel_que_a_casa_nao_conhece(tmp_path, "usb-f-hid", make)
+    assert rc == 77 and estado not in ("vizinho", "cache", "fabrica")
+
+
+def test_o_driver_que_fala_com_aparelho_nao_usa_o_fonte_do_vizinho(tmp_path):
+    rc, estado, _ = _num_kernel_que_a_casa_nao_conhece(tmp_path, "hid-nintendo", ":")
+    assert rc == 77 and estado not in ("vizinho", "cache", "fabrica")
+
+
+def test_a_reinstalacao_repoe_o_modulo_nos_outros_kernels_que_o_tinham(tmp_path):
+    livro = tmp_path / "livro"
+    for kernel in ("7.2", "7.3"):
+        (tmp_path / "modules" / kernel / "build").mkdir(parents=True)
+    _binario(tmp_path / "bin", "sudo", f'printf "%s\\n" "$*" >> {livro}')
+    subprocess.run(
+        ["bash", "-c", f'source "{RAIZ}/scripts/dkms_lib.sh"; '
+         '_dkms_repor_nos_outros_kernels hefesto-x 1.0.0 7.3 7.2 7.3 6.9'],
+        capture_output=True, text=True, timeout=60, check=True,
+        env={"PATH": f"{tmp_path / 'bin'}:/usr/bin:/bin", "HOME": str(tmp_path),
+             "HEFESTO_DKMS_MODULES_ROOT": str(tmp_path / "modules")})
+    assert _texto(livro).splitlines() == ["dkms install hefesto-x/1.0.0 -k 7.2 --force"]
+
+
 BOOTSTRAP = RAIZ / "scripts" / "dev_bootstrap.sh"
 
 

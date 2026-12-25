@@ -1326,6 +1326,16 @@ def test_a_conferencia_escolhe_so_o_teste_que_cita_o_que_mudou(tmp_path: Path, m
     assert set(conferir.escolher([arquivo], "")[arquivo]) == {"test_da_luz", "test_do_som", "test_do_roteiro", "test_de_nada"}
 
 
+def test_o_filtro_da_conferencia_aguenta_a_mudanca_que_alcanca_milhares_de_testes() -> None:
+    from _pytest.mark.expression import Expression
+
+    nomes = {f"test_{n}_" for n in range(5000)}
+    filtro = Expression.compile(conferir.o_filtro(nomes))
+    for nome in ("test_0_", "test_4999_"):
+        assert filtro.evaluate(lambda pedido, nome=nome, **_: pedido == nome)
+    assert not filtro.evaluate(lambda pedido, **_: pedido == "test_de_fora")
+
+
 def test_o_recibo_da_conferencia_cai_quando_o_arquivo_muda(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(conferir, "_pasta_dos_recibos", lambda: tmp_path / "recibos")
     linha = {"id": "shellcheck", "caminhos": "*.sh", "precisa": ""}

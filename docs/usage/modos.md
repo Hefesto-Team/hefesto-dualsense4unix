@@ -39,10 +39,10 @@ sozinho pela janela em foco não mexe nos controles no meio do jogo: ele espera 
 jogo fechar. Cor, brilho, gatilho, vibração e microfone mudam na hora, em
 qualquer modo.
 
-O modo de um jogo vale enquanto ele está aberto. Quando ele fecha, o computador
-volta ao modo escolhido para ele. O modo escolhido com um jogo aberto fica só
-nele, e o jogo seguinte abre no modo salvo nele; o escolhido sem jogo aberto vale
-para o jogo que não tem modo salvo.
+O modo salvo num jogo entra quando ele abre e continua valendo depois que ele
+fecha, junto com o perfil dele, inclusive quando o computador liga de novo. Ao
+abrir outro jogo, entram o perfil e o modo dele. O jogo sem perfil ou sem modo
+salvo abre no modo escolhido para o computador, nunca no do jogo anterior.
 
 No Modo Nativo, o jogo fala direto com o DualSense. É para jogos que já tratam o
 controle sozinhos.

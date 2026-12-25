@@ -38,12 +38,15 @@ CONTRATO_DO_IOCTL = "GADGET_HID_WRITE_GET_REPORT"
 PARAMETROS_DO_F_HID = "/sys/module/usb_f_hid/parameters"
 
 EFEITO_SEM_A_MARCA = {
-    "get_report_sized": "o jogo no Proton espera 5 s por pedido de feature",
+    "get_report_sized": "os controles virtuais ficam sem porta USB própria, "
+                        "e o jogo perde o som e a vibração fina deles",
     "get_report_refuses": "o pedido de feature que o pad recusa volta zeros",
     "hid_version_0111": "o jogo que lê pelo SDL sem o hidraw troca os botões",
 }
 
 MARCAS_DO_F_HID = tuple(EFEITO_SEM_A_MARCA)
+
+MARCA_SEM_A_QUAL_O_JOGO_CAI = "get_report_sized"
 
 BUS_USB = 0x0003
 BUS_BT = 0x0005
@@ -447,6 +450,7 @@ _POR_QUE_NO_UHID = {
     "pad_usb_porta_fora": "porta_fora",
     "pad_usb_features_recusadas_fica_o_uhid": "features_recusadas",
     "pad_usb_fica_o_uhid": "quirk_do_par",
+    "pad_usb_f_hid_de_fabrica_fica_o_uhid": "f_hid_de_fabrica",
 }
 _LINHA_DO_DAEMON = re.compile(
     r"\[\s*(?:debug|info|warning|error|critical)\s*\]\s+(\w+)(.*)$"

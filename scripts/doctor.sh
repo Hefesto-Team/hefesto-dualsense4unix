@@ -2387,6 +2387,7 @@ PY
             caiu) porque="o gadget dele caiu (o broker reiniciou ou o vhci soltou a porta)" ;;
             porta_fora) porque="a porta USB dele falhou duas vezes seguidas e saiu do rodízio até o daemon reiniciar" ;;
             features_recusadas) porque="o gadget recusou as features do probe" ;;
+            f_hid_de_fabrica) porque="a função HID do kernel é a de fábrica, e por ela o jogo no Proton perderia os controles" ;;
             sem_contrato) porque="falta um contrato do kernel (veja a linha do pad em USB)" ;;
             indisponivel) porque="o broker não montou o gadget" ;;
             *) porque="${motivo}" ;;
@@ -5557,7 +5558,7 @@ _dkms_veredito() {
     [[ -r "${arquivo}" ]] || return 0
     { IFS= read -r estado && IFS= read -r frase; } < "${arquivo}" || true
     case "${estado:-}" in
-        "" | cache | fabrica) ;;
+        "" | cache | fabrica | vizinho) ;;
         *) printf '%s\n' "${frase:-}" ;;
     esac
 }
@@ -5815,7 +5816,7 @@ check_hefesto_usb_f_hid_dkms() {
         pass "a função HID dos pads USB virtuais é a do Hefesto, com todas as marcas: a resposta do pedido de feature fecha no tamanho certo, e o que o pad recusa volta recusado"
         return
     fi
-    local efeito="a função HID dos pads USB virtuais é a de fábrica: o jogo no Proton espera 5 s por pedido de feature e perde os controles"
+    local efeito="a função HID dos pads USB virtuais é a de fábrica: os controles virtuais ficam sem porta USB própria, e o jogo perde o som e a vibração fina deles"
     if [[ "${faltam}" == "hid_version_0111" ]]; then
         efeito="a função HID dos pads USB virtuais é uma do Hefesto mais velha, sem a marca ${faltam}: o jogo que lê o controle pelo SDL sem o hidraw recebe os botões trocados"
     elif [[ " ${faltam} " != *" get_report_sized "* ]]; then

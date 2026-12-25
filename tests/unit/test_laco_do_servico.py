@@ -8898,3 +8898,74 @@ async def test_o_cancelamento_espera_quem_dormia_soltar_o_que_segurava() -> None
     tarefa.cancel()
     await asyncio.wait({tarefa})
     assert tarefa.cancelled() and soltou == ["a vez"]
+
+
+@pytest.mark.asyncio
+async def test_o_nativo_pedido_pelo_ipc_responde_enquanto_a_escrita_no_radio_demora(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
+    from hefesto_dualsense4unix.profiles.manager import ProfileManager
+
+    d = Daemon(controller=FakeController(transport="bt"),
+               config=DaemonConfig(ipc_enabled=False, udp_enabled=False))
+    escrita_lenta = threading.Event()
+    feito: list[object] = []
+
+    def soltar_pelo_radio(continuar: Any = None) -> dict[str, bool]:
+        escrita_lenta.wait(2.0)
+        feito.append("gatilhos")
+        return {}
+
+    monkeypatch.setattr(d.controller, "soltar_os_gatilhos", soltar_pelo_radio, raising=False)
+    monkeypatch.setattr(d.controller, "set_output_mute", lambda mudo: feito.append(mudo),
+                        raising=False)
+    server = IpcServer(controller=d.controller, store=d.store, daemon=d,
+                       profile_manager=ProfileManager(controller=d.controller, store=d.store))
+
+    resposta = await server._handle_native_mode_set({"enabled": True})
+
+    assert resposta["native_mode"] is True and feito == []
+    escrita_lenta.set()
+    for _ in range(200):
+        if len(feito) == 2:
+            break
+        await asyncio.sleep(0.01)
+    assert feito == ["gatilhos", True]
+
+
+@pytest.mark.asyncio
+async def test_sair_do_nativo_no_meio_da_soltura_nao_deixa_os_gatilhos_soltos_no_perfil_que_volta(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
+    from hefesto_dualsense4unix.profiles.manager import ProfileManager
+
+    d = Daemon(controller=FakeController(transport="bt"),
+               config=DaemonConfig(ipc_enabled=False, udp_enabled=False))
+    ordem: list[str] = []
+    entrou, segue = threading.Event(), threading.Event()
+
+    def soltar_pelo_radio(continuar: Any = None) -> dict[str, bool]:
+        for controle in range(4):
+            if continuar is not None and not continuar():
+                break
+            entrou.set()
+            segue.wait(2.0)
+            ordem.append(f"gatilhos {controle}")
+        return {}
+
+    monkeypatch.setattr(d.controller, "soltar_os_gatilhos", soltar_pelo_radio, raising=False)
+    monkeypatch.setattr(d.controller, "set_output_mute", lambda mudo: ordem.append(f"mudo {mudo}"),
+                        raising=False)
+    monkeypatch.setattr(d, "_reapply_last_profile", lambda: ordem.append("perfil de volta"))
+    server = IpcServer(controller=d.controller, store=d.store, daemon=d,
+                       profile_manager=ProfileManager(controller=d.controller, store=d.store))
+
+    assert (await server._handle_native_mode_set({"enabled": True}))["native_mode"] is True
+    assert await asyncio.to_thread(entrou.wait, 2.0)
+    threading.Timer(0.1, segue.set).start()
+    assert (await server._handle_native_mode_set({"enabled": False}))["native_mode"] is False
+    await asyncio.sleep(0.3)
+
+    assert ordem == ["gatilhos 0", "mudo False", "perfil de volta"]

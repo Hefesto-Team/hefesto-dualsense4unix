@@ -2522,6 +2522,15 @@ def _avisar_o_f_hid_sem_marca() -> None:
 _F_HID_SEM_MARCA_AVISADO: list[bool] = []
 
 
+def _o_f_hid_derruba_o_jogo(pad: UhidDualSense) -> bool:
+    pad_usb.medir_a_marca_do_f_hid()
+    if pad_usb.MARCA_SEM_A_QUAL_O_JOGO_CAI not in (pad_usb.marcas_do_f_hid_que_faltaram() or ()):
+        return False
+    pad_usb.anotar_sem_porta(pad.identity or "", "f_hid_de_fabrica")
+    logger.warning("pad_usb_f_hid_de_fabrica_fica_o_uhid", player=pad.player)
+    return True
+
+
 def _retomar_o_estacionado(pad: UhidDualSense) -> _GadgetDoPad | None:
     if pad._sem_gadget or pad.blueprint is None:
         return None
@@ -2604,6 +2613,9 @@ def _o_pad_em_usb(
             return False
     if pad_usb.medir_a_marca_do_f_hid() is False:
         _avisar_o_f_hid_sem_marca()
+        if _o_f_hid_derruba_o_jogo(pad):
+            _DESCIDA_AO_BROKER.descer(gadget, pad)
+            return False
     try:
         for report_id in _FEATURES_DO_PROBE:
             if report_id in features:
@@ -2723,6 +2735,9 @@ def _o_pedido_do_gadget(pad: UhidDualSense) -> tuple[str, bytes, str, tuple[int,
     if faltam:
         _avisar_o_contrato_que_falta(faltam)
         pad_usb.anotar_sem_porta(pad.identity or "", "sem_contrato:" + "+".join(faltam))
+        return None
+    if _o_f_hid_derruba_o_jogo(pad):
+        _avisar_o_f_hid_sem_marca()
         return None
     try:
         serial = pad_usb.serial_do_pad(pad.mac, pad.player)

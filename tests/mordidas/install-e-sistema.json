@@ -669,6 +669,13 @@
    "de": "    rm -rf -- \"${velha}\" || printf",
    "para": "    rm -rf -- \"${velha}\" || return 1; false || printf",
    "antigos": []
+  },
+  {
+   "o_que": "a reinstalação repõe o módulo no outro kernel que o tinha",
+   "arquivo": "scripts/dkms_lib.sh",
+   "de": "        if sudo dkms install \"${_pkg}/${_ver}\" -k \"${_outro}\" --force >/dev/null 2>&1; then",
+   "para": "        if true; then",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -734,7 +741,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 363735,
-  "porque": "a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12 o exame do controle rebatizado, com o BlueZ de mentira, subiu o teto; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar e a que troca de lugar só depois do pip ganharam mordida; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar, a que troca de lugar só depois do pip e o registro do broker ganharam mordida; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar, a que troca de lugar só depois do pip, a preparação que só fecha a venv no fim e o registro do broker ganharam mordida; na junção do segundo lote de 25/12, com o fechamento da venv no lugar e os filhos do sudo, a soma dá 363735"
+  "valor": 367314,
+  "porque": "a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12 o exame do controle rebatizado, com o BlueZ de mentira, subiu o teto; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar e a que troca de lugar só depois do pip ganharam mordida; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar, a que troca de lugar só depois do pip e o registro do broker ganharam mordida; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar, a que troca de lugar só depois do pip, a preparação que só fecha a venv no fim e o registro do broker ganharam mordida; na junção do segundo lote de 25/12, com o fechamento da venv no lugar e os filhos do sudo, a soma dá 363735 Em 25/12/2026 a costura do lote soma testes de dois ramos: 367314 letras."
  }
 }

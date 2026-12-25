@@ -653,7 +653,7 @@ _dkms_esquecer_o_veredito_que_falhou() {
     local _arquivo _veredito
     _veredito="$(dkms_veredito_do_fonte "$1" "$2" "$3")"
     case "${_veredito%%$'\t'*}" in
-        "" | cache | fabrica) return 0 ;;
+        "" | cache | fabrica | vizinho) return 0 ;;
     esac
     _arquivo="$(dkms_arquivo_do_veredito "$1" "$2" "$3")"
     sudo rm -f "${_arquivo}" "${_arquivo%.txt}.tar" || true
@@ -851,9 +851,23 @@ dkms_devolver_o_driver_de_fabrica() {
     return 0
 }
 
+_dkms_repor_nos_outros_kernels() {
+    local _pkg="$1" _ver="$2" _kver="$3" _outro
+    shift 3
+    for _outro in "$@"; do
+        [[ -n "${_outro}" && "${_outro}" != "${_kver}" ]] || continue
+        [[ -e "$(_dkms_modules_root)/${_outro}/build" ]] || continue
+        if sudo dkms install "${_pkg}/${_ver}" -k "${_outro}" --force >/dev/null 2>&1; then
+            _dkms_log "${_pkg} reposto no kernel ${_outro}, que já o tinha"
+        else
+            _dkms_warn "${_pkg} não voltou ao kernel ${_outro}: nele vale o driver de fábrica até rodar o instalador com ele no ar"
+        fi
+    done
+}
+
 dkms_install_patched_module() {
     local _pkg="$1" _ver="$2" _src="$3" _built="$4"
-    local _kver _srcdst _dkms_lic _refazer=0
+    local _kver _srcdst _dkms_lic _refazer=0 _outros=()
     _kver="${HEFESTO_DKMS_KERNEL:-$(uname -r)}"
     _srcdst="$(_dkms_src_root)/${_pkg}-${_ver}"
 
@@ -905,6 +919,7 @@ dkms_install_patched_module() {
     if [[ -d "${_srcdst}" ]] && sudo diff -rq -x LICENSES "${_src}" "${_srcdst}" >/dev/null 2>&1; then
         _dkms_log "source ${_pkg}-${_ver} já sincronizado em ${_srcdst}"
     else
+        mapfile -t _outros < <(_dkms_kernels_com_o_modulo "${_pkg}" "${_ver}")
         sudo dkms remove "${_pkg}/${_ver}" --all >/dev/null 2>&1 || true
         if ! sudo rm -rf "${_srcdst}"; then
             _dkms_warn "não consegui limpar ${_srcdst} — pulando ${_pkg} (in-tree continua)"
@@ -948,7 +963,7 @@ dkms_install_patched_module() {
         if [[ "${_rc_build}" -ne 0 ]]; then
             _veredito="$(dkms_veredito_do_fonte "${_pkg}" "${_ver}" "${_kver}")"
             case "${_veredito%%$'\t'*}" in
-                "" | cache | fabrica)
+                "" | cache | fabrica | vizinho)
                     _dkms_warn "dkms build FALHOU p/ ${_pkg}/${_ver} no kernel ${_kver} — módulo in-tree continua (fail-safe); log: $(_dkms_tree_root)/${_pkg}/${_ver}/build/make.log"
                     ;;
                 *)
@@ -967,6 +982,8 @@ dkms_install_patched_module() {
             return 0
         fi
     fi
+
+    _dkms_repor_nos_outros_kernels "${_pkg}" "${_ver}" "${_kver}" ${_outros[@]+"${_outros[@]}"}
 
     if dkms_modulo_da_casa "${_built}"; then
         _dkms_log "ok: modinfo resolve ${_built} p/ o que o DKMS instalou (vence o in-tree no próximo carregamento)"

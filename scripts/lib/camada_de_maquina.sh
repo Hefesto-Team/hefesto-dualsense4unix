@@ -823,7 +823,7 @@ _efeito_so_leitura() {
         nintendo)    printf 'o controle da Nintendo pode não subir pelo rádio (vale o driver de fábrica)' ;;
         rtw88)       printf 'o dongle Wi-Fi USB não ganha a cura do fantasma USB (vale o driver de fábrica)' ;;
         uhid)        printf 'o uhid de fábrica segue, sem a contrapressão' ;;
-        usb_f_hid)   printf 'o usb_f_hid de fábrica segue: o jogo no Proton espera 5 s por pedido de feature e pode perder os controles virtuais' ;;
+        usb_f_hid)   printf 'o usb_f_hid de fábrica segue: os controles virtuais ficam sem porta USB própria, e o jogo perde o som e a vibração fina deles' ;;
         initramfs)   printf 'nenhum módulo da casa entra, então não há o que regenerar' ;;
         ucm)         printf 'a vibração dos jogos da Sony pelo cabo depende do perfil UCM que a própria imagem trouxer' ;;
     esac
@@ -1028,7 +1028,7 @@ install_dkms_usb_f_hid_host() {
         return 0
     fi
     if ! command -v sudo >/dev/null 2>&1; then
-        warn "sudo ausente — usb_f_hid patchado NÃO instalado (o de fábrica continua: o jogo no Proton espera 5 s por pedido de feature)"
+        warn "sudo ausente — usb_f_hid patchado NÃO instalado (o de fábrica continua: os controles virtuais ficam sem porta USB própria, e o jogo perde o som e a vibração fina deles)"
         return 0
     fi
     if ! sudo -n true 2>/dev/null; then
@@ -1042,7 +1042,7 @@ install_dkms_usb_f_hid_host() {
     dkms_install_patched_module hefesto-usb-f-hid \
         "$(dkms_pkg_version "${_fhid_src}")" "${_fhid_src}" usb_f_hid
     if ! dkms_modulo_da_casa usb_f_hid; then
-        warn "usb_f_hid patchado NÃO ficou staged (o motivo está no aviso acima e no hefesto-dualsense4unix doctor) — o de fábrica continua, e o jogo no Proton espera 5 s por pedido de feature"
+        warn "usb_f_hid patchado NÃO ficou staged (o motivo está no aviso acima e no hefesto-dualsense4unix doctor) — o de fábrica continua: os controles virtuais ficam sem porta USB própria, e o jogo perde o som e a vibração fina deles"
         return 0
     fi
     trocar_usb_f_hid_a_quente

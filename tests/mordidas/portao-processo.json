@@ -584,11 +584,18 @@
       "de": "        run: python -m hefesto_dualsense4unix.interface.gerar\n",
       "para": "        run: python --version\n",
       "antigos": []
+    },
+    {
+      "o_que": "o filtro da conferência com milhares de nomes não estoura o pytest",
+      "arquivo": "scripts/conferir.py",
+      "de": "NOMES_POR_GRUPO = 300\n",
+      "para": "NOMES_POR_GRUPO = 9000\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 109842,
-    "porque": "23/12/2026: a catraca dos processos, do systemctl e dos fios pela árvore de sintaxe, com dono por função, soma 3 033 letras sobre as 59 118 de antes: 62 151. O subprocess passado como valor, sem chamada ali, entra na catraca: 62 306. 24/12/2026: o título da busca, a trilha e o aviso aos buscadores: 63297. 24/12/2026: o endereço antigo que leva ao novo e o termo da lista de fora no texto que sai: 64795. 24/12/2026: o aviso das marcas, o NOTICE, o texto público que só anuncia o que abre e a privacidade: 68841. 24/12/2026: a conferência para todos (a tabela única, o comando, os ganchos, o robô do pull request, a autoria de quem vem de fora, o crédito, a configuração do GitHub por etapas e o fluxo das extensões), com dezesseis mordidas na ficha: 92932. 24/12/2026: a ordem dos passos da conferência no contêiner, achada no ensaio em clone limpo: 93631. 24/12/2026: a avaliação de quem ataca (o texto e o nome de ramo de quem envia, a chave num ambiente só do dev, os segredos nomeados, o roteiro do enxuto fixado, o fluxo das extensões com o Hefesto ao lado, a etapa ligada que não se desfaz calada, o acento que não reescreve caminho de fluxo), com dezesseis mordidas: 101668. 24/12/2026: o robô sem o aplicativo da casa, a corrida que não fechou verde e a aprovação que chega antes do verde, com seis mordidas: 108043. 24/12/2026: o aviso que mostra só o que é de quem mudou, com uma mordida: 109142. 25/12/2026: o commit do Dependabot com o autor forjado, com uma mordida: 109842."
+    "valor": 110198,
+    "porque": "23/12/2026: a catraca dos processos, do systemctl e dos fios pela árvore de sintaxe, com dono por função, soma 3 033 letras sobre as 59 118 de antes: 62 151. O subprocess passado como valor, sem chamada ali, entra na catraca: 62 306. 24/12/2026: o título da busca, a trilha e o aviso aos buscadores: 63297. 24/12/2026: o endereço antigo que leva ao novo e o termo da lista de fora no texto que sai: 64795. 24/12/2026: o aviso das marcas, o NOTICE, o texto público que só anuncia o que abre e a privacidade: 68841. 24/12/2026: a conferência para todos (a tabela única, o comando, os ganchos, o robô do pull request, a autoria de quem vem de fora, o crédito, a configuração do GitHub por etapas e o fluxo das extensões), com dezesseis mordidas na ficha: 92932. 24/12/2026: a ordem dos passos da conferência no contêiner, achada no ensaio em clone limpo: 93631. 24/12/2026: a avaliação de quem ataca (o texto e o nome de ramo de quem envia, a chave num ambiente só do dev, os segredos nomeados, o roteiro do enxuto fixado, o fluxo das extensões com o Hefesto ao lado, a etapa ligada que não se desfaz calada, o acento que não reescreve caminho de fluxo), com dezesseis mordidas: 101668. 24/12/2026: o robô sem o aplicativo da casa, a corrida que não fechou verde e a aprovação que chega antes do verde, com seis mordidas: 108043. 24/12/2026: o aviso que mostra só o que é de quem mudou, com uma mordida: 109142. 25/12/2026: o commit do Dependabot com o autor forjado, com uma mordida: 109842. Em 25/12/2026 a costura do lote soma testes de dois ramos: 110198 letras."
   }
 }

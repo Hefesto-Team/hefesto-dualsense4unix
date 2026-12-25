@@ -216,6 +216,20 @@
    "de": "[\"xdg-open\", str(alvo)], env=ambiente_limpo(os.environ),\n",
    "para": "[\"xdg-open\", str(alvo)],\n",
    "antigos": []
+  },
+  {
+   "o_que": "o jogo que fecha deixa em vigor o modo salvo nele",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/launch_env.py",
+   "de": "    if not guardado.volta_pendente or guardado.o_do_jogo_fica:\n",
+   "para": "    if not guardado.volta_pendente:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o jogo sem perfil não herda o modo do jogo que fechou",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/launch_env.py",
+   "de": "        _o_jogo_sem_perfil_toma_o_modo_do_computador(daemon)\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -225,7 +239,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 279000,
-  "porque": "os 21 antigos somam 267 805 letras; a junção só tirou o que se repetia e trocou as fixtures automáticas por usefixtures nos testes que as pediam, o que soma uma linha de marca por teste. Em 25/12 os dois testes do ambiente do que a janela abre somaram 2 300 letras."
+  "valor": 282260,
+  "porque": "os 21 antigos somam 267 805 letras; a junção só tirou o que se repetia e trocou as fixtures automáticas por usefixtures nos testes que as pediam, o que soma uma linha de marca por teste. Em 25/12 os dois testes do ambiente do que a janela abre somaram 2 300 letras. Em 25/12/2026 a costura do lote soma testes de dois ramos: 282260 letras."
  }
 }

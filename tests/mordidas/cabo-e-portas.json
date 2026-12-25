@@ -405,11 +405,25 @@
    "de": "    var donas = hubs.filter(function (f) { return caminhoDe(f) && dentroDoHub(c, caminhoDe(f)); })\n",
    "para": "    var donas = hubs.filter(function (f) { return false; })\n",
    "antigos": []
+  },
+  {
+   "o_que": "com o f_hid de fábrica nenhum gadget se pede, e o pad sobe pelo uhid",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "    if _o_f_hid_derruba_o_jogo(pad):\n        _avisar_o_f_hid_sem_marca()\n        return None\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o gadget já montado desce quando o f_hid é o de fábrica",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "        if _o_f_hid_derruba_o_jogo(pad):\n            _DESCIDA_AO_BROKER.descer(gadget, pad)\n            return False\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 280913,
-  "porque": "os 21 antigos somam 260 959 letras; a junção só tirou o que se repetia. Em 24/12/2026 a USB-C partida em dois controladores entra nas quatro topologias, medida e ocupada por qualquer metade, e os barramentos que trocam de número entram com um e dois controladores: 269 397 letras. No mesmo dia entram a USB-C gravada em duas entradas, a fora de alcance medida, o adaptador na outra metade e a base que volta depois da primeira leitura: 274 369 letras. No mesmo dia entram as entradas em que a metade USB 3 e a USB 2 têm números trocados, medidas nas três ordens: 276 673 letras. Em 24/12/2026 entra o arquivo de antes que abre igual e ganha o identificador da face na primeira escrita: 277 784 letras. Em 25/12/2026 entra o mapa das portas que cabe na janela com a leitura de exemplo e com mais um hub na Traseira: 279 544 letras. Em 25/12/2026 sobe 1369 com a régua que põe cada aparelho sem entrada marcada só na face do hub em que está."
+  "valor": 282813,
+  "porque": "os 21 antigos somam 260 959 letras; a junção só tirou o que se repetia. Em 24/12/2026 a USB-C partida em dois controladores entra nas quatro topologias, medida e ocupada por qualquer metade, e os barramentos que trocam de número entram com um e dois controladores: 269 397 letras. No mesmo dia entram a USB-C gravada em duas entradas, a fora de alcance medida, o adaptador na outra metade e a base que volta depois da primeira leitura: 274 369 letras. No mesmo dia entram as entradas em que a metade USB 3 e a USB 2 têm números trocados, medidas nas três ordens: 276 673 letras. Em 24/12/2026 entra o arquivo de antes que abre igual e ganha o identificador da face na primeira escrita: 277 784 letras. Em 25/12/2026 entra o mapa das portas que cabe na janela com a leitura de exemplo e com mais um hub na Traseira: 279 544 letras. Em 25/12/2026 sobe 1369 com a régua que põe cada aparelho sem entrada marcada só na face do hub em que está. Em 25/12/2026 a costura do lote soma testes de dois ramos: 282813 letras."
  }
 }
