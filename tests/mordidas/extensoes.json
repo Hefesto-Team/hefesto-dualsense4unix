@@ -798,14 +798,14 @@
   },
   {
    "o_que": "o desenho da janela lê o manifesto inteiro da pasta",
-   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
+   "arquivo": "src/hefesto_dualsense4unix/cli/ensaio_de_extensao.py",
    "de": "tela._Instalada(entrada, manifesto, \"\", nota))",
    "para": "tela._Instalada(entrada, manifesto.model_copy(update={\"opcoes\": []}), \"\", nota))",
    "antigos": []
   },
   {
    "o_que": "o ensaio serve a porta de verdade, e não a de mentira",
-   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
+   "arquivo": "src/hefesto_dualsense4unix/cli/ensaio_de_extensao.py",
    "de": "        self._porta = self._abrir_a_porta(socket)\n",
    "para": "        from hefesto_dualsense4unix.mods.kit.hefesto_mod import PortaDeMentira\n        falsa = PortaDeMentira(self.controles)\n        vars(falsa)[\"FICHA\"] = PortaDeEnsaio.FICHA\n        await asyncio.start_unix_server(falsa._atender, path=str(socket))\n        _dizer_no_diario(diario=\"pronta\", id=self.mod_id, controles=self.controles)\n        await fim.wait()\n        self._porta = self._abrir_a_porta(socket)\n",
    "antigos": []
