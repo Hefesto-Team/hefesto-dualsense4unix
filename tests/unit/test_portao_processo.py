@@ -1002,7 +1002,7 @@ def _corrido(caminho: str) -> str:
 def test_o_aviso_das_marcas_e_um_texto_so_e_nenhum_nome_soa_oficial() -> None:
     import yaml
 
-    aviso = _corrido("README.md").split(">Marcas ")[1]
+    aviso = " ".join((RAIZ / "README.md").read_text(encoding="utf-8").split(">Marcas\n\n")[1].split("\n\n")[0].split())
     assert "projeto independente" in aviso and "não patrocinam" in aviso and "registrad" not in aviso
     notice, metainfo = _corrido("NOTICE"), _corrido(METAINFO)
     assert aviso in notice and f"<p>{aviso}</p>" in metainfo
@@ -1685,6 +1685,22 @@ def test_a_aprovacao_que_chega_antes_do_verde_nao_deixa_o_pull_request_parado(
         github.rodar()
         entradas = [(corpo, chave) for _, caminho, corpo, chave in github.escritas if caminho.endswith("/pulls/5/merge")]
         assert entradas == ([({"merge_method": "squash", "sha": "s" * 40}, "do-fluxo")] if entra else []), casos[n]
+
+
+def test_o_aviso_mostra_o_que_e_de_quem_mudou_e_so_conta_o_resto(monkeypatch: pytest.MonkeyPatch) -> None:
+    falas = conferir.as_falas()
+    outros = [f"SEM-USO\tsrc/velho.py:{n}\tresto" for n in range(60)]
+    saida = "\n".join(["cabeçalho", "SEM-USO\tsrc/novo.py:7\tmeu", *outros, "71 sem uso"])
+    monkeypatch.setattr(conferir, "rodar", lambda *_a, **_k: (1, saida))
+    base = dict.fromkeys(conferir.tabela("conferencia.csv")[0], "") | {"id": "sem-uso", "momento": "pr", "comando": "x"}
+
+    def detalhe(mudado: str, destino: str = "avisa") -> list[str]:
+        volta = conferir.Volta("pr", sys.executable, tronco="abc", mudados=[mudado], sem_recibo=True)
+        return conferir.conferir_uma({**base, "destino": destino}, volta, falas).detalhe
+
+    assert detalhe("src/novo.py") == ["cabeçalho", "SEM-USO\tsrc/novo.py:7\tmeu", "71 sem uso",
+                                      conferir.fala(falas, "fala.de-outros", n=60)]
+    assert detalhe("src/outro.py") == saida.splitlines()[-25:] == detalhe("src/novo.py", "trava")
 
 
 FLUXOS = sorted((RAIZ / ".github" / "workflows").glob("*.yml"))

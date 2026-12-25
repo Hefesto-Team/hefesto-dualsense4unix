@@ -47,6 +47,7 @@ fala.trava,FALTA
 fala.lembrete,para quem revisa
 fala.nao-medido,não medido
 fala.falta-ferramenta,"falta `{o_que}` nesta máquina; rode `bash scripts/dev_bootstrap.sh --with-tray`, que diz o que instalar. O GitHub confere no pull request."
+fala.de-outros,"Mais {n} linha(s) falam de arquivos que esta mudança não tocou: são de antes, e não são com você."
 fala.falta-lista,a lista fica em segredo e só o GitHub a tem; ele confere no pull request.
 fala.so-no-github,roda só no GitHub ({onde}).
 fala.verde,Tudo verde em {segundos} s. Pode enviar.

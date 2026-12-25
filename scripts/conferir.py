@@ -30,6 +30,7 @@ VALIDADE_DO_RECIBO_S = 14 * 86400
 PONTILHADO = re.compile(rf"{PACOTE}(?:\.\w+)+")
 CAMPO = re.compile(r"\{(py|alcance|arquivos(?::[^}]*)?)\}")
 ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+ONDE = re.compile(r"(?<![\w/.-])([\w.-]+(?:/[\w.-]+)+\.\w+):\d+")
 REGISTRO = re.compile(r"\*\*Registro:\*\* `([a-z0-9-]+)`")
 
 
@@ -433,6 +434,15 @@ def os_testes(linha: dict[str, str], v: Volta, falas: dict[str, dict[str, str]])
     return item
 
 
+def so_da_mudanca(linhas: list[str], v: Volta, falas: dict[str, dict[str, str]]) -> list[str]:
+    mudados = set(v.mudados)
+    if not any(set(ONDE.findall(linha)) & mudados for linha in linhas):
+        return linhas
+    ficam = [linha for linha in linhas if not (onde := set(ONDE.findall(linha))) or onde & mudados]
+    fora = len(linhas) - len(ficam)
+    return [*ficam, fala(falas, "fala.de-outros", n=fora)] if fora else ficam
+
+
 def conferir_uma(linha: dict[str, str], v: Volta, falas: dict[str, dict[str, str]]) -> Item | None:
     destino = (v.momento == "entrada" and linha["na_entrada"]) or linha["destino"]
     comando = linha["comando"]
@@ -458,8 +468,9 @@ def conferir_uma(linha: dict[str, str], v: Volta, falas: dict[str, dict[str, str
     if rc == 0:
         dar_recibo([chave])
         return Item(linha["id"], "ok", linha["regra"])
-    return Item(linha["id"], "trava" if destino == "trava" or v.estrito else "aviso", linha["regra"],
-                saida.splitlines()[-LINHAS_DO_DETALHE:])
+    trava, linhas = destino == "trava" or v.estrito, saida.splitlines()
+    return Item(linha["id"], "trava" if trava else "aviso", linha["regra"],
+                (linhas if trava else so_da_mudanca(linhas, v, falas))[-LINHAS_DO_DETALHE:])
 
 
 def no_indice(nomes: list[str]) -> None:
