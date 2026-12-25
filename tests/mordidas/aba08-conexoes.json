@@ -639,6 +639,13 @@
    "sairam": [
     "tests/unit/test_aba08_conexoes.py::test_o_letreiro_fica_parado_sob_o_mouse_nas_repinturas_e_segue_quando_ele_sai"
    ]
+  },
+  {
+   "o_que": "o foco do teclado traz o aviso cortado inteiro para a vista",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "      else if(r.right > l.right) andar(r.right - l.right + FOLGA, DEPRESSA, 'foco');",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

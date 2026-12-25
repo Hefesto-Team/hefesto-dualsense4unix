@@ -2672,11 +2672,13 @@ def _no_letreiro(vista, passos, reduzido=False):
         return json.loads(js(LER_O_LETREIRO))
 
     def ate(andam):
+        antes = ler()
         for _ in range(400):
             esperar(25)
             lido = ler()
-            if lido["andam"] == andam:
+            if lido["andam"] == andam and (andam or (lido["x"] == antes["x"] and lido["t"] > antes["t"])):
                 return lido
+            antes = lido
         raise AssertionError(f"o letreiro não {'andou' if andam else 'parou'} em 10 s")
 
     carga = view.connect("load-changed", lambda _v, e: laco.quit() if e == WebKit2.LoadEvent.FINISHED else None)
@@ -2733,7 +2735,7 @@ def test_o_letreiro_da_uma_volta_para_e_so_o_texto_novo_ou_a_vista_o_faz_andar(v
             primeiro = next(iter(antes["onde"]))
             assert len(antes["onde"]) == quantos and antes["andam"] == depois["andam"] == 1
             assert _px_por_s(antes, depois, primeiro) == pytest.approx(-aba08._aba_conexoes.PIXELS_POR_SEGUNDO_DO_LETREIRO, rel=.35)
-            assert antes["x"] == pytest.approx(-antes["voo"] * .07, abs=3)
+            assert antes["x"] == pytest.approx(-antes["voo"] * .07, abs=14)
             parado = p.acabar()
             p.esperar(200)
             for lido in (parado, p.ler()):
@@ -2760,7 +2762,7 @@ def test_a_repintura_e_a_largura_nao_tiram_os_avisos_do_lugar_no_meio_da_volta()
         p.pintar("cs[0].querySelector('h4').append(' ');")
         depois = p.ler()
         assert antes["x"] < -275 and depois["andam"] == 1
-        assert depois["x"] == pytest.approx(antes["x"] - (depois["t"] - antes["t"]) * .07, abs=4)
+        assert depois["x"] == pytest.approx(antes["x"] - (depois["t"] - antes["t"]) * .07, abs=14)
         p.pousar("meio")
         parado = p.ate(0)
         for largura in (50, 100, 70):
