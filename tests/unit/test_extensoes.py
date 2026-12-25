@@ -17854,6 +17854,38 @@ def test_com_a_extensao_viva_a_luz_animada_nao_escreve_e_sem_a_extensao_volta():
     assert set(luz.plano_do_perfil(perfil, [P1_E59, P2_E59], vivas=NENHUMA)) == {P1_E59, P2_E59}
 
 
+@pytest.mark.parametrize("sai", ["solta", "vence", "desliga"])
+def test_o_efeito_da_luz_espera_a_extensao_sem_pilula_soltar_a_barra(monkeypatch, sai):
+    monkeypatch.setattr(luz, "economia_da_mesa", lambda: False)
+    monkeypatch.setattr(luz, "controles_em_economia", frozenset)
+    monkeypatch.setattr(luz, "perfil_ativo", lambda _d: _perfil_e59(
+        leds=LedsConfig(efeito="piscar;FF0000;4", modo=MODO_PERSONALIZADO)))
+    monkeypatch.setattr(luz, "controles_do_daemon", lambda _d: [
+        SimpleNamespace(uniq=u) for u in (P1_E59, P2_E59)])
+    monkeypatch.setattr(luz.Passo, "_o_hefesto_pode_pintar", staticmethod(lambda _c, _j: True))
+    motor, pintados = tv.TatoVivo(), []
+    monkeypatch.setattr(luz, "motor_do", lambda _d: motor)
+    passo = luz.Passo(SimpleNamespace(), luz.LuzAnimada(
+        lambda u, _cor: pintados.append(u), lambda _u: None))
+
+    def quadros(de):
+        pintados.clear()
+        for n in range(9):
+            motor.de_fora.andar(de + n / 10)
+            passo(de + n / 10)
+        return set(pintados)
+
+    assert quadros(0.0) == {P1_E59, P2_E59}
+    assert motor.de_fora.pedir("extensao:festa", "luz", P2_E59, {"centro": 0.5}, 2.0,
+                               ate_s=1.0 if sai == "vence" else None).vale
+    assert quadros(2.0) == {P1_E59}
+    if sai == "solta":
+        motor.de_fora.soltar("extensao:festa", "luz", P2_E59, ("centro",))
+    elif sai == "desliga":
+        motor.de_fora.esquecer("extensao:festa")
+    assert quadros(3.0) == {P1_E59, P2_E59}
+
+
 @pytest.fixture
 def vista(monkeypatch):
     caixa = {"perfil": _o_p2_no_modo()}

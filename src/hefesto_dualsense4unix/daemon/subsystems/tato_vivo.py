@@ -590,6 +590,8 @@ class TatoVivo:
 
     def segurando(self, canal: str) -> frozenset[str]:
         seguros = frozenset(uniq for uniq, dele in self._pendentes if dele == canal)
+        if canal == CANAL_LUZ:
+            seguros |= self.de_fora.segurando_a_barra()
         if canal == CANAL_LUZ and self.volta is not None:
             da_volta: frozenset[str] = self.volta.segurando_a_barra()
             return seguros | da_volta
@@ -4080,6 +4082,10 @@ class FonteDeFora:
                 self._vivos[chave] = outros
             else:
                 self._vivos.pop(chave, None)
+
+    def segurando_a_barra(self) -> frozenset[str]:
+        return frozenset(uniq for (uniq, canal, _vaga), pedidos in list(self._vivos.items())
+                         if canal == "luz" and any(not p.coberto for p in pedidos))
 
     def soltar_fora_da_secao(self, uniq: str | None = None) -> None:
         alvo = None if uniq is None else norm_mac(uniq) or uniq

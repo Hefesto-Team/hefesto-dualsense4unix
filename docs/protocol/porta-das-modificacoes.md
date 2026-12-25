@@ -1657,9 +1657,10 @@ P4, nos modos DualSense, Xbox e mouse e teclado:
 | com o jogo mais forte no canal | não escreve (`-32011`) | não escreve (`-32011`) |
 
 Quando a extensão solta o canal, é desligada ou cai, ou quando a seção passa à pílula de outra, o aparelho volta ao que
-a seção mostra. A pílula de uma extensão desligada ou fora da porta vale como Personalizado. O Modo Nativo e o Steam
-Input decidem antes, como em «O mais forte». 24/12/2026: a regra de 14/12 (a seção cala a extensão) vale para a
-extensão que declara modo de aba; a que não declara escreve quando está ligada na Experimental.
+a seção mostra. O efeito de luz do perfil espera enquanto a extensão segura a barra com o `luz.set` e volta quando ela
+solta. A pílula de uma extensão desligada ou fora da porta vale como Personalizado. O Modo Nativo e o Steam Input
+decidem antes, como em «O mais forte». 24/12/2026: a regra de 14/12 (a seção cala a extensão) vale para a extensão que
+declara modo de aba; a que não declara escreve quando está ligada na Experimental.
 
 ## O gesto da extensão (o que o manifesto declara)
 

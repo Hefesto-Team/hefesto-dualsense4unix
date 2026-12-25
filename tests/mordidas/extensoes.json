@@ -788,6 +788,13 @@
    "de": "        for chave in list(self._vivos):\n            self.soltar(origem, chave[1], chave[0], (chave[2],))\n",
    "para": "        for _chave in list(self._vivos):\n            pass\n",
    "antigos": []
+  },
+  {
+   "o_que": "o efeito da luz do perfil espera a extensão soltar a barra",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "            seguros |= self.de_fora.segurando_a_barra()\n",
+   "para": "            pass\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -801,7 +808,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 902000,
-  "porque": "os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras."
+  "valor": 903500,
+  "porque": "os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras."
  }
 }
