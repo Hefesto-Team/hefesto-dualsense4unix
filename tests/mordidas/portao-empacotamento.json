@@ -158,6 +158,13 @@
       "de": "`joycon_send_subcmd` (`hid-nintendo.c:1194`)",
       "para": "`joycon_send_subcmd` (`hid-nintendo.c:1183`)",
       "antigos": []
+    },
+    {
+      "o_que": "o pacote fonte deixa de fora uma pasta que a roda instala",
+      "arquivo": "pyproject.toml",
+      "de": "    \"assets/glyphs\", \"assets/wireplumber\",\n",
+      "para": "    \"assets/glyphs\",\n",
+      "antigos": []
     }
   ],
   "nao_mordem": []

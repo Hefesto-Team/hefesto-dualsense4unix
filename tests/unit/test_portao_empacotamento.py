@@ -19,6 +19,20 @@ RAIZ = Path(__file__).resolve().parents[2]
 SCRIPT = RAIZ / "scripts" / "lista_do_que_o_produto_usa.py"
 
 
+def test_o_pacote_fonte_leva_tudo_o_que_a_roda_instala() -> None:
+    alvos = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["hatch"]["build"]["targets"]
+
+    def coberto(arquivo: str, lista: list[str]) -> bool:
+        return any(arquivo == c or arquivo.startswith(f"{c}/") for c in lista)
+
+    versionados = subprocess.run(["git", "ls-files", "-z"], cwd=RAIZ, capture_output=True, text=True,
+                                 check=True).stdout.split("\0")
+    pedidos = list(alvos["wheel"]["shared-data"])
+    da_roda = [a for a in versionados if coberto(a, pedidos)]
+    assert [c for c in pedidos if not any(coberto(a, [c]) for a in da_roda)] == []
+    assert [a for a in da_roda if not coberto(a, alvos["sdist"]["only-include"])] == []
+
+
 def _rodar(tmp_path: Path, trava: str) -> tuple[int, dict]:
     arquivo = tmp_path / "travas.txt"
     arquivo.write_text(trava, encoding="utf-8")
