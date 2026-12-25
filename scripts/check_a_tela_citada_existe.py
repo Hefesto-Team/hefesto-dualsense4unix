@@ -10,7 +10,11 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
 INTERFACE = "src/hefesto_dualsense4unix/interface"
-GUIAS_DA_TELA = frozenset({"docs/usage/abas.md", "README.md"})
+GUIA_DOS_EMULADORES = "docs/usage/emuladores-pelo-dsu.md"
+GUIAS_DA_TELA = frozenset({"docs/usage/abas.md", "README.md", GUIA_DOS_EMULADORES})
+GESTOS_QUE_O_GUIA_CITA = (
+    (GUIA_DOS_EMULADORES, "desenho_da_experimental.py", "ROTULO_DO_MOVIMENTO"),
+)
 ABA_NA_BARRA = re.compile(r'class="aba(?: ativa)?" href="[^"]+">([^<]+)<')
 ABA_CITADA = re.compile(r"\baba ([A-ZÁÉÍÓÚÂÊÔ][a-záéíóúâêôãõç]+)")
 NEGRITO = re.compile(r"\*\*([^*]{2,60})\*\*")
@@ -66,6 +70,28 @@ def achados(raiz: Path, nomes: list[str]) -> list[str]:
     return ruins
 
 
+def rotulo_da_tela(arquivo: Path, constante: str) -> str:
+    if not arquivo.is_file():
+        return ""
+    for no in ast.parse(arquivo.read_text(encoding="utf-8")).body:
+        if (isinstance(no, ast.Assign) and isinstance(no.value, ast.Constant)
+                and constante in {alvo.id for alvo in no.targets if isinstance(alvo, ast.Name)}):
+            return str(no.value.value)
+    return ""
+
+
+def gestos_sem_guia(raiz: Path) -> list[str]:
+    ruins: list[str] = []
+    for guia, arquivo, constante in GESTOS_QUE_O_GUIA_CITA:
+        rotulo = rotulo_da_tela(raiz / INTERFACE / arquivo, constante)
+        texto = (raiz / guia).read_text(encoding="utf-8") if (raiz / guia).is_file() else ""
+        if not rotulo:
+            ruins.append(f"{INTERFACE}/{arquivo}: falta o rótulo {constante}, que {guia} tem de citar")
+        elif rotulo not in re.sub(r"\s+", " ", texto):
+            ruins.append(f"{guia}: falta citar «{rotulo}», que a tela tem")
+    return ruins
+
+
 def do_repositorio(raiz: Path) -> list[str]:
     saida = subprocess.run(["git", "ls-files", "README.md", "docs/usage", "docs/protocol", "src"], cwd=raiz,
                            capture_output=True, text=True, check=True)
@@ -77,7 +103,7 @@ def main() -> int:
     from hefesto_dualsense4unix.interface import gerar
 
     gerar.garantir(em_dia=True)
-    ruins = achados(RAIZ, do_repositorio(RAIZ))
+    ruins = achados(RAIZ, do_repositorio(RAIZ)) + gestos_sem_guia(RAIZ)
     print("\n".join(ruins))
     return 1 if ruins else 0
 

@@ -65,6 +65,20 @@
    ]
   },
   {
+   "o_que": "o guia dos emuladores cita o gesto da tela",
+   "arquivo": "docs/usage/emuladores-pelo-dsu.md",
+   "de": "clique em **Ligar movimento e toque**.",
+   "para": "ligue o item.",
+   "antigos": []
+  },
+  {
+   "o_que": "o gesto que a tela ganhou e o guia não cita é acusado",
+   "arquivo": "scripts/check_a_tela_citada_existe.py",
+   "de": "    (GUIA_DOS_EMULADORES, \"desenho_da_experimental.py\", \"ROTULO_DO_MOVIMENTO\"),\n",
+   "para": "",
+   "antigos": []
+  },
+  {
    "o_que": "o ensaio rápido roda num lar próprio e a semente dos perfis não cai na casa de quem roda",
    "arquivo": "run.sh",
    "de": "    export HOME=\"$LAR\" XDG_RUNTIME_DIR=\"$LAR/runtime\"",
@@ -165,7 +179,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 64300,
-  "porque": "a prova de mordida que diz o teste que caiu e o detector de jogo somam na mesma régua"
+  "valor": 64899,
+  "porque": "a prova de mordida que diz o teste que caiu e o detector de jogo somam na mesma régua; em 25/12/2026, o guia que cala o gesto da tela somou 850 letras"
  }
 }

@@ -1141,6 +1141,25 @@ def test_a_aba_e_o_botao_que_sairam_da_tela_sao_acusados(tmp_path):
     ]
 
 
+GUIA = tela_citada.GUIA_DOS_EMULADORES
+ROTULO = f"{tela_citada.INTERFACE}/desenho_da_experimental.py"
+
+
+def test_o_guia_dos_emuladores_cita_o_gesto_da_tela():
+    assert tela_citada.gestos_sem_guia(RAIZ) == []
+
+
+@pytest.mark.parametrize("na_tela,no_guia,ruins", [
+    ("Ligar giro", "**Ligar giro**", []),
+    ("Ligar giro", "à mão", ["{}: falta citar «Ligar giro», que a tela tem"]),
+    ("Ligar tudo", "**Ligar giro**", ["{}:1: «Ligar giro» não está na tela",
+                                      "{}: falta citar «Ligar tudo», que a tela tem"]),
+])
+def test_o_guia_que_cala_o_gesto_da_tela_e_acusado(tmp_path, na_tela, no_guia, ruins):
+    raiz = _arvore(tmp_path, {GUIA: no_guia, ROTULO: f'ROTULO_DO_MOVIMENTO = "{na_tela}"'})
+    assert tela_citada.achados(raiz, [GUIA]) + tela_citada.gestos_sem_guia(raiz) == [r.format(GUIA) for r in ruins]
+
+
 arquivo_citado = _roteiro("check_o_arquivo_citado_existe")
 
 
