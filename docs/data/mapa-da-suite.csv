@@ -10,7 +10,7 @@
 "tests/unit/test_aba10_perfis.py","aba10-perfis",863,40,"janela-e-bandeja",11,"perfis",8,"area"
 "tests/unit/test_bancada.py","bancada",2676,173,"bancada",4,"extensoes",2,"area"
 "tests/unit/test_broker.py","broker",5880,265,"broker",4,"install-e-sistema",3,"area"
-"tests/unit/test_cabo_e_portas.py","cabo-e-portas",7296,356,"cabo-e-portas",16,"janela-e-bandeja",6,"area"
+"tests/unit/test_cabo_e_portas.py","cabo-e-portas",7330,357,"cabo-e-portas",16,"janela-e-bandeja",6,"area"
 "tests/unit/test_catraca_da_suite.py","catraca-da-suite",1579,91,"catraca-da-suite",27,"janela-e-bandeja",7,"area"
 "tests/unit/test_entrada_do_controle.py","entrada-do-controle",9596,374,"haptica-e-vibracao",15,"entrada-do-controle",13,"area"
 "tests/unit/test_extensoes.py","extensoes",21778,980,"extensoes",19,"janela-e-bandeja",15,"area"

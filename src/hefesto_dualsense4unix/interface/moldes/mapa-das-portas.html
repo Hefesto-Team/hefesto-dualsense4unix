@@ -631,11 +631,22 @@ __BASE_COMUM_CSS__</style>
     var hubs = APARELHOS.filter(function (a) { return a.classe === "hub" && cam[a.id]; })
       .map(function (a) { return cam[a.id]; });
     if (!hubs.length || !c) return null;
-    return hubs.some(function (h) {
-      if (c.indexOf(h + ".") === 0) return true;
-      var mh = h.match(/^(\d+)-(.+)$/), mc = c.match(/^(\d+)-(.+)$/);
-      return !!(mh && mc && mc[1] !== mh[1] && mc[2].indexOf(mh[2] + ".") === 0);
-    }) ? "hub" : "pc";
+    return hubs.some(function (h) { return dentroDoHub(c, h); }) ? "hub" : "pc";
+  }
+
+  function dentroDoHub(c, h) {
+    if (c.indexOf(h + ".") === 0) return true;
+    var mh = h.match(/^(\d+)-(.+)$/), mc = c.match(/^(\d+)-(.+)$/);
+    return !!(mh && mc && mc[1] !== mh[1] && mc[2].indexOf(mh[2] + ".") === 0);
+  }
+
+  function faceDoHubDe(c) {
+    var hubs = FACES.filter(function (f) { return f.regiao === "hub"; });
+    var caminhoDe = function (f) { return (f.daEntrada && MAPA[f.daEntrada]) || ""; };
+    var donas = hubs.filter(function (f) { return caminhoDe(f) && dentroDoHub(c, caminhoDe(f)); })
+      .sort(function (a, b) { return caminhoDe(b).length - caminhoDe(a).length; });
+    var soltas = hubs.filter(function (f) { return !caminhoDe(f); });
+    return donas[0] || soltas.filter(function (f) { return !f.fantasma; })[0] || soltas[0] || hubs[0];
   }
 
   function semEntrada() {
@@ -1880,6 +1891,7 @@ __BASE_COMUM_CSS__</style>
       var reg = f.regiao;
       var pend = (modo === "ideal") ? [] : semEntrada().filter(function (x) { return x.regiao === reg; });
       if (reg === "pc" && !f.donaDaFaixaPc) pend = [];
+      if (reg === "hub") pend = pend.filter(function (x) { return faceDoHubDe(x.caminho) === f; });
       var faixa = "";
       if (pend.length) {
         faixa = '<div class="por-confirmar">'

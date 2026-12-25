@@ -4594,6 +4594,40 @@ def test_o_mapa_cabe_na_janela_com_os_aparelhos_sem_entrada_numa_linha():
     assert estreito["pendentes"] == cheio["pendentes"]
 
 
+AS_FAIXAS = r"""
+(function(){
+  return JSON.stringify([...document.querySelectorAll('.por-confirmar')].map(f => [
+    f.parentElement.querySelector('h3').textContent,
+    [...f.querySelectorAll('.chip')].map(c => c.dataset.ap)]));
+})()
+"""
+
+
+def _com_a_face_do_segundo_hub(*, entrada: str | None) -> dict[str, Any]:
+    censo = _com_mais_um_hub_na_traseira()
+    agora = censo["leituras"]["agora"]["caminho"]
+    agora["3-2.4"] = "4-2.4"
+    face = {"nome": "Hub na Entrada 5", "forma": "fileira", "regiao": "hub",
+            "portas": [{"n": str(n), "usb": 3, "onde": "hub", "pos": n} for n in (17, 18)]}
+    if entrada:
+        face["daEntrada"] = entrada
+    censo["faces"].insert(2, face)
+    censo["mapa"].update({"17": "3-2.1", "18": "3-2.2"})
+    return censo
+
+
+def test_cada_aparelho_sem_entrada_aparece_so_na_face_do_hub_dele():
+    dito, calado = (json.dumps(_com_a_face_do_segundo_hub(entrada=e), ensure_ascii=False)
+                    for e in ("5", None))
+    lido = _o_mapa_na_tela([
+        f"window.hefestoArranjo({dito}, false)", AS_FAIXAS,
+        f"window.hefestoArranjo({calado}, false)", AS_FAIXAS,
+    ])
+    do_pc = ["Traseira", ["wifi", "webcam", "mouse"]]
+    assert lido[1] == [do_pc, ["Hub na Entrada 5", ["3-2.3", "3-2.4"]], ["Hub na Entrada 4", ["bt-c"]]]
+    assert lido[3] == [do_pc, ["Hub na Entrada 5", ["bt-c", "3-2.3", "3-2.4"]]]
+
+
 def test_o_mapa_sem_entrada_mapeada_convida_a_mapear():
     frases = dados_do_mapa.FRASES_SEM_LEITURA
     sem_mapa = arranjo_desta_maquina.js_sem_leitura(dados_do_mapa.SEM_MAPA)
