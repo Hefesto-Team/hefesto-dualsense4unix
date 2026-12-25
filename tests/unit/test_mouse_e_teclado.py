@@ -2742,11 +2742,14 @@ def test_a_tabela_da_vez_morre_no_fim_e_nao_vaza_para_outro_fio(
     vistas: list[Any] = []
     with ctl._io_lock, ctl.uma_mesa_de_cores():
         ctl._merged_desired_for_key(MACS[0])
-        outro = threading.Thread(target=lambda: vistas.append(
-            ctl._cores_da_mesa_locked(incluir_coop=True)))
+        ctl._desired_by_uniq["aabbcc000001"] = bp._DesiredOutput(led=(1, 2, 3))
+        outro = threading.Thread(target=lambda: vistas.extend((
+            ctl._resolvido_do_uniq("aabbcc000001").saida.led,
+            ctl._cores_da_mesa_locked(incluir_coop=True))))
         outro.start()
         outro.join()
-    assert len(feitas) == 2, "o outro fio leu a tabela guardada da vez alheia"
+    assert (vistas[0], len(feitas)) == ((1, 2, 3), 2), "o outro fio leu a vez alheia"
+    ctl._desired_by_uniq.clear()
     assert ctl._mesa_da_vez is None
     ctl.set_auto_output_provider(_provider({f"aabbcc00000{n}": 5 - n for n in (1, 2, 3, 4)}))
     with ctl._io_lock:
