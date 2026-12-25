@@ -251,8 +251,8 @@
   {
    "o_que": "a saída do teste cortada no meio de um acento derruba a troca de área, e o vermelho some",
    "arquivo": "scripts/troca_de_area.py",
-   "de": "cwd=copia, capture_output=True, text=True, errors=\"replace\", check=False,\n",
-   "para": "cwd=copia, capture_output=True, text=True, check=False,\n",
+   "de": "        [*shlex.split(rodador), *arquivos], cwd=copia, capture_output=True, text=True, errors=\"replace\", check=False,\n",
+   "para": "        [*shlex.split(rodador), *arquivos], cwd=copia, capture_output=True, text=True, check=False,\n",
    "antigos": []
   }
  ],
