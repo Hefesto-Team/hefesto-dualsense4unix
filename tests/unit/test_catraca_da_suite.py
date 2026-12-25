@@ -616,14 +616,26 @@ def test_nenhum_lote_previsto_passa_da_metade_do_teto():
 
 
 def test_a_corrida_verde_regrava_o_peso_do_que_rodou(tmp_path):
-    script, tabela = _arvore_com_pesos(tmp_path, {"test_dois": 7, "test_saiu": 5, "test_um": 9}, test_dois=UM)
+    script, tabela = _arvore_com_pesos(tmp_path, {"test_dois": 7, "test_saiu": 50, "test_um": 9}, test_dois=UM + UM.replace("um", "x"))
+    assert [len(nos) for _, nos in _partilha(script, FAIXAS="0")] == [2], "a faixa zero perdeu arquivo"
     for nome, fora in (("dbus-run-session", 1), ("xvfb-run", 3)):
         _programa(tmp_path / "bin", nome, f'#!/bin/bash\nshift {fora}\nexec "$@"\n').chmod(0o755)
     ambiente = _da_suite(tmp_path, "nenhum", GRAVAR_OS_PESOS="1", HEFESTO_PY=sys.executable,
                          PATH=f"{tmp_path / 'bin'}:{os.environ['PATH']}")
+    antes = tabela.read_text()
+    for pedido, filtro in (("tests/test_um.py::test_um", ""), ("tests/test_dois.py", "-k test_um")):
+        feito = _run(["bash", str(script), pedido], cwd=RAIZ, env={**ambiente, "PYTEST_ADDOPTS": filtro}, timeout=120)
+        assert "1 arquivos, 1 testes verdes" in feito.stdout, feito.stdout
+        assert tabela.read_text() == antes, "a corrida de parte do arquivo mudou o peso dele"
     feito = _run(["bash", str(script), "tests/test_um.py"], cwd=RAIZ, env=ambiente, timeout=120)
     assert re.fullmatch(r"1 arquivos, 1 testes verdes, \d+ s; processamento: \S+ \S+\n", feito.stdout), feito.stdout
     assert tabela.read_text() == "arquivo,segundos\ntests/test_dois.py,7\ntests/test_um.py,1\n"
+
+
+def test_o_filtro_de_quem_chama_nao_desce_ao_pytest_de_dentro():
+    ambiente = {**os.environ, "PYTEST_ADDOPTS": "-k test_a_corrida_verde_regrava_o_peso_do_que_rodou"}
+    feito = _run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", __file__], cwd=RAIZ, env=ambiente, timeout=300)
+    assert re.search(r"^1 passed", feito.stdout, re.M), feito.stdout
 
 
 JOGO_ABERTO = RAIZ / "scripts" / "jogo-aberto.sh"

@@ -188,7 +188,7 @@
   {
    "o_que": "os arquivos sem janela se partem por peso, e não de 25 em 25 pelo nome",
    "arquivo": "scripts/rodar-a-suite.sh",
-   "de": "partir_por_peso \"$([ \"$#\" -gt 0 ] && echo 1 || echo \"$FAIXAS\")\" > \"$PASTA/partilha\" || { echo \"rodar-a-suite: a partilha dos lotes falhou\" >&2; exit 2; }\n",
+   "de": "partir_por_peso \"$([ \"$#\" -gt 0 ] && echo 1 || echo \"$FAIXAS\")\" > \"$PASTA/partilha\" || { echo \"rodar-a-suite: a partilha dos lotes falhou\" >&2; rm -rf --one-file-system \"$PASTA\"; exit 2; }\n",
    "para": "grep -vxFf \"$PASTA/janela\" \"$PASTA/todos\" | split -l 25 -d -a 3 - \"$PASTA/lote-\"\nsplit -l 1 -d -a 3 \"$PASTA/janela\" \"$PASTA/lote-j\"\nfor lote in \"$PASTA\"/lote-*; do printf '%s\\t0\\t%s\\n' \"${lote##*/}\" \"$(paste -sd' ' \"$lote\")\"; done > \"$PASTA/partilha\"\n",
    "antigos": []
   },
@@ -215,9 +215,37 @@
   },
   {
    "o_que": "nenhum lote previsto passa da metade do teto de processamento",
-   "arquivo": "docs/data/pesos-da-suite.csv",
-   "de": "tests/unit/test_radio.py,113",
-   "para": "tests/unit/test_radio.py,413",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "HEFESTO_TETO_DO_LOTE_S:-600",
+   "para": "HEFESTO_TETO_DO_LOTE_S:-60",
+   "antigos": []
+  },
+  {
+   "o_que": "a corrida de um teste só não regrava o peso do arquivo",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "PARCIAL or any(\"::\" in pedido for pedido in session.config.args)",
+   "para": "PARCIAL",
+   "antigos": []
+  },
+  {
+   "o_que": "a corrida filtrada não regrava o peso do arquivo",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "    PARCIAL.extend(items)\n",
+   "para": "    pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a faixa zero não perde arquivo na partilha",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "      if (k < 1) k = 1\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o pytest aberto por um teste não herda o filtro de quem chama",
+   "arquivo": "tests/unit/test_catraca_da_suite.py",
+   "de": "monkeypatch.delenv(\"PYTEST_ADDOPTS\", raising=False)",
+   "para": "pass",
    "antigos": []
   }
  ],
@@ -228,7 +256,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 68420,
-  "porque": "a prova de mordida que diz o teste que caiu e o detector de jogo somam na mesma régua; em 25/12/2026, o guia que cala o gesto da tela somou 941 letras; no mesmo dia, o caso passou a medir os dois guias que citam o gesto: 65128; ainda no mesmo dia, a partilha dos lotes por peso ganhou a régua dela (três testes e a árvore com pesos de mentira) e somou 3292 letras: 68420"
+  "valor": 69338,
+  "porque": "a prova de mordida que diz o teste que caiu e o detector de jogo somam na mesma régua; em 25/12/2026, o guia que cala o gesto da tela somou 941 letras; no mesmo dia, o caso passou a medir os dois guias que citam o gesto: 65128; ainda no mesmo dia, a partilha dos lotes por peso ganhou a régua dela (quatro testes e a árvore com pesos de mentira) e somou 4210 letras: 69338"
  }
 }

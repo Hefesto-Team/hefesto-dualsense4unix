@@ -11,6 +11,7 @@ MARCA = os.environ.pop("MARCA_DO_LOTE", "")
 CONTA = os.environ.pop("CONTA_DO_LOTE", "")
 PESAR = os.environ.pop("GRAVAR_OS_PESOS", "")
 SEGUNDOS = {}
+PARCIAL = []
 os.environ.pop("PULADOS_EM", None)
 AQUI = os.getcwd()
 RAIZ = [AQUI]
@@ -36,7 +37,11 @@ def razao(report):
 def pytest_collectreport(report):
     if report.skipped:
         anotar(".pulados.tsv", report.nodeid, razao(report))
-def pytest_sessionfinish():
+def pytest_deselected(items):
+    PARCIAL.extend(items)
+def pytest_sessionfinish(session):
+    if PARCIAL or any("::" in pedido for pedido in session.config.args):
+        return
     for arquivo, segundos in SEGUNDOS.items():
         anotar(".pesos", arquivo, f"{segundos:.1f}")
 def pytest_runtest_logreport(report):
@@ -123,6 +128,7 @@ partir_por_peso() {
     $0 in janela { lotes++; sai[lotes] = lotes; carga[lotes] = pesa(a); nos[lotes] = $0 "\n"; next }
     { if (!(a in dele)) { fila[++n] = a; cada[a] = pesa(a) } dele[a] = dele[a] $0 "\n" }
     END {
+      if (k < 1) k = 1
       ordenar(fila, cada, n)
       for (cabe = !n; !cabe; k++) {
         cabe = 1
@@ -147,7 +153,7 @@ partir_por_peso() {
 
 gravar_os_pesos() {
   [ -f "$PESOS" ] || echo "arquivo,segundos" > "$PESOS"
-  cat "$PASTA"/lote-*.pesos > "$PASTA/pesos"
+  cat "$PASTA"/lote-*.pesos > "$PASTA/pesos" 2> /dev/null || return 0
   { echo "arquivo,segundos"
     LC_ALL=C awk -F '[,\t]' '
       FILENAME == ARGV[1] { s = int($2 + 0.5); if (s < 1) s = 1; if (s > peso[$1]) peso[$1] = s; next }
@@ -216,7 +222,7 @@ xargs -d '\n' grep -lE 'WebKit|hefesto_vivo|webview' < "$PASTA/todos" > "$PASTA/
 grep '::' "$PASTA/todos" | while IFS= read -r no; do ! grep -qE 'WebKit|hefesto_vivo|webview' "${no%%::*}" || printf '%s\n' "$no"; done >> "$PASTA/janela"
 [ -z "${LISTAR_A_SUITE:-}" ] || { cat "$PASTA/todos"; rm -rf --one-file-system "$PASTA"; exit 0; }
 [ -z "${LISTAR_O_WEBKIT:-}" ] || { cat "$PASTA/janela"; rm -rf --one-file-system "$PASTA"; exit 0; }
-partir_por_peso "$([ "$#" -gt 0 ] && echo 1 || echo "$FAIXAS")" > "$PASTA/partilha" || { echo "rodar-a-suite: a partilha dos lotes falhou" >&2; exit 2; }
+partir_por_peso "$([ "$#" -gt 0 ] && echo 1 || echo "$FAIXAS")" > "$PASTA/partilha" || { echo "rodar-a-suite: a partilha dos lotes falhou" >&2; rm -rf --one-file-system "$PASTA"; exit 2; }
 [ -z "${LISTAR_OS_LOTES:-}" ] || { cat "$PASTA/partilha"; rm -rf --one-file-system "$PASTA"; exit 0; }
 calar_os_portais
 inicio=$(date +%s)
