@@ -560,10 +560,24 @@
   {
    "arquivo": "tests/unit/test_radio.py::test_a_ponte_do_som_calada_fica_de_pe_no_prazo_e_cede_a_quem_espera_vaga",
    "porque": "o prazo da ponte calada (PONTE_CALADA_FICA_S) saiu em 6f40714652: a ponte que levou som fica de pé calada enquanto o controle está ligado"
+  },
+  {
+   "o_que": "o mouse devagar, que só fala a cada ponto andado, não conta engasgo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/receptor_sem_fio.py",
+   "de": "        if self._silencio_andando and self._passo >= PASSO_DE_QUEM_VEM_ANDANDO:\n",
+   "para": "        if True:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o engasgo se conta também pelo eixo que chega depois no mesmo relato",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/receptor_sem_fio.py",
+   "de": "            self._contar_o_silencio(t)\n            return\n        vinha_andando",
+   "para": "            return\n        vinha_andando",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 467758,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia entram a escrita de prova da fila e a parada com tráfego de outro aparelho: 467072 letras. Em 25/12 entra o controle rebatizado reconhecido pelo nome de fábrica, em três casos com três mordidas, no lugar do teste do clone: 467758 letras."
+  "valor": 468682,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia entram a escrita de prova da fila e a parada com tráfego de outro aparelho: 467072 letras. Em 25/12 entra o controle rebatizado reconhecido pelo nome de fábrica, em três casos com três mordidas, no lugar do teste do clone: 467758 letras.; em 25/12/2026, o contador de engasgos do mouse ganhou a régua dele: 468682"
  }
 }

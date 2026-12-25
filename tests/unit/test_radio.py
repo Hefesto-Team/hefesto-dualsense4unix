@@ -8941,6 +8941,27 @@ def test_o_censo_so_se_refaz_quando_o_dono_diz_que_mudou(monkeypatch, pipes):
     assert len(censos) == 3
 
 
+def test_o_mouse_devagar_nao_conta_engasgo_e_o_silencio_no_meio_do_gesto_conta(pipes):
+    m = _monitor(pipes, lambda: {CHAVE: (MOUSE,)}, _Dono())
+    m.passo(0.0)
+    agora = [100.0]
+
+    def anda(intervalo_s: float, *eixos: tuple[int, int]) -> int:
+        agora[0] += intervalo_s
+        pipes.escrever(MOUSE, *((rx.EV_REL, eixo, valor, agora[0]) for eixo, valor in eixos))
+        m.passo(0.0)
+        return m.publicar()[CHAVE]["buracos"]
+
+    for _ in range(40):
+        anda(0.001, (rx.REL_X, -5))
+    for _ in range(40):
+        assert anda(0.02, (rx.REL_X, 1)) == 0, "o mouse devagar só fala a cada ponto andado: isso não é engasgo"
+    for _ in range(40):
+        anda(0.001, (rx.REL_X, 5), (rx.REL_Y, 1))
+    assert anda(0.03, (rx.REL_X, 1), (rx.REL_Y, -6)) == 1, "o silêncio no meio do gesto é engasgo, em qualquer eixo"
+    assert anda(0.03, (rx.REL_X, 1)) == 1, "quem freou e recomeçou devagar não engasgou"
+
+
 def test_a_espera_nao_tem_prazo_e_o_parar_acorda_o_fio(monkeypatch, pipes):
     prazos = []
     original = espera.prontos_para_ler

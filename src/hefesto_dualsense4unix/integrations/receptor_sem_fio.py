@@ -33,6 +33,7 @@ BURACO_MAXIMO_S = 0.1
 CORRIDA_MINIMA = 16
 INTERVALO_MAXIMO_DA_CORRIDA_S = 0.02
 MESMO_REPORT_S = 0.0005
+PASSO_DE_QUEM_VEM_ANDANDO = 2
 ESPERA_DO_FIO_S = 2.0
 TETO_DA_CONTAGEM = 5000
 
@@ -90,6 +91,8 @@ class ContadorDaSaude:
         self._buracos: deque[float] = deque(maxlen=TETO_DA_CONTAGEM)
         self._intervalos: deque[float] = deque(maxlen=CORRIDA_MINIMA * 2)
         self._ultimo_movimento: float | None = None
+        self._passo = 0
+        self._silencio_andando = False
 
     def tecla(self, valor: int, codigo: int, t: float) -> None:
         token = hash((self._sal, codigo))
@@ -104,14 +107,18 @@ class ContadorDaSaude:
         elif valor == 0:
             self._apertadas.pop(token, None)
 
-    def movimento(self, t: float) -> None:
+    def movimento(self, t: float, passo: int) -> None:
         antes = self._ultimo_movimento
         self._ultimo_movimento = t
+        if antes is not None and t - antes < MESMO_REPORT_S:
+            self._passo = max(self._passo, abs(passo))
+            self._contar_o_silencio(t)
+            return
+        vinha_andando = self._passo >= PASSO_DE_QUEM_VEM_ANDANDO
+        self._passo, self._silencio_andando = abs(passo), False
         if antes is None:
             return
         dt = t - antes
-        if dt < MESMO_REPORT_S:
-            return
         if dt > BURACO_MAXIMO_S:
             self._intervalos.clear()
             return
@@ -119,9 +126,15 @@ class ContadorDaSaude:
             else None
         if normal is not None and normal <= INTERVALO_MAXIMO_DA_CORRIDA_S \
                 and dt >= max(BURACO_MINIMO_S, BURACO_EM_INTERVALOS * normal):
-            self._buracos.append(t)
+            self._silencio_andando = vinha_andando
+            self._contar_o_silencio(t)
             return
         self._intervalos.append(dt)
+
+    def _contar_o_silencio(self, t: float) -> None:
+        if self._silencio_andando and self._passo >= PASSO_DE_QUEM_VEM_ANDANDO:
+            self._silencio_andando = False
+            self._buracos.append(t)
 
     def saude(self, agora: float, *, lendo: bool = True) -> Saude:
         for fila in (self._presas, self._buracos):
@@ -280,7 +293,7 @@ class MonitorDosReceptores:
                 if tipo == EV_KEY and codigo < FIM_DAS_TECLAS:
                     contador.tecla(valor, codigo, t)
                 elif tipo == EV_REL and codigo in (REL_X, REL_Y):
-                    contador.movimento(t)
+                    contador.movimento(t, valor)
 
     def publicar(self) -> dict[str, dict[str, Any]]:
         agora = self._relogio()
