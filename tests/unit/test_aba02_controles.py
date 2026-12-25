@@ -769,7 +769,6 @@ def navegador_das_telas() -> pathlib.Path:
 
 CHROME = navegador_das_telas()
 SEM_NAVEGADOR = f"nenhum destes navegadores: {', '.join(TELAS.NAVEGADORES)}"
-COM_O_CAMINHO_FIXO = {"test_aba03_gatilhos.py", "test_aba07_lancadores.py"}
 
 
 def test_as_reguas_de_tela_acham_o_navegador_de_outro_nome(tmp_path, monkeypatch) -> None:
@@ -784,9 +783,7 @@ def test_as_reguas_de_tela_acham_o_navegador_de_outro_nome(tmp_path, monkeypatch
 def test_nenhum_teste_escreve_o_caminho_de_um_navegador() -> None:
     fixo = re.compile(rf"""["']/[^"'\s]*/(?:{'|'.join(TELAS.NAVEGADORES)})["']""")
     com = {a.name for a in (RAIZ / "tests" / "unit").glob("*.py") if fixo.search(a.read_text(encoding="utf-8"))}
-    assert com == COM_O_CAMINHO_FIXO, (
-        f"caminho fixo de navegador em {sorted(com - COM_O_CAMINHO_FIXO)}: leia de navegador_das_telas(); "
-        f"já sem ele, saem da lista: {sorted(COM_O_CAMINHO_FIXO - com)}")
+    assert not com, f"caminho fixo de navegador em {sorted(com)}: leia de navegador_das_telas()"
 
 
 def _desenho_do_glifo(nome: str) -> list[str]:

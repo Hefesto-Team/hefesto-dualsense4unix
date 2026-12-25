@@ -247,10 +247,10 @@
       "antigos": []
     },
     {
-      "o_que": "o arquivo que já não escreve o caminho do navegador sai da lista do que falta",
-      "arquivo": "tests/unit/test_aba02_controles.py",
-      "de": "COM_O_CAMINHO_FIXO = {",
-      "para": "COM_O_CAMINHO_FIXO = {\"test_aba10_perfis.py\", ",
+      "o_que": "outra régua de tela que escreve o caminho do navegador é acusada",
+      "arquivo": "tests/unit/test_aba07_lancadores.py",
+      "de": "LARGURAS = ((1212, 809),",
+      "para": "NAVEGADOR = \"/usr/bin/google-chrome\"\nLARGURAS = ((1212, 809),",
       "antigos": []
     }
   ],

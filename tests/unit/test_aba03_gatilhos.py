@@ -18,13 +18,13 @@ from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.profiles.estilos_de_jogo import POR_CHAVE
 from hefesto_dualsense4unix.profiles.schema import Profile
 from tests.unit import apoio_a_conexoes_cabe_na_tela as tela
+from tests.unit.test_aba02_controles import CHROME
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 TRANSPORTES = ("usb", "bt")
 JOGADORES = (1, 2, 3, 4)
 SIGLAS = ("e", "d")
 PAGINA = a03_gatilhos.PAGINA
-CHROME = pathlib.Path("/usr/bin/google-chrome")
 RAJADA = "rajada-que-sobe-sozinha"
 
 FAIXAS = {s.name: {p.name: (p.min_value, p.max_value) for p in s.params} for s in PRESETS}

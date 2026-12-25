@@ -31,6 +31,7 @@ from hefesto_dualsense4unix.mods.manifesto import (
 )
 from tests.conftest import exigir_gi_real
 from tests.unit import apoio_a_conexoes_cabe_na_tela as leitor
+from tests.unit.test_aba02_controles import CHROME
 from tests.unit.test_aba10_perfis import (
     _desenho, _na_lingua_falsa, _o_que_cada_opcao_manda, _sem_identificador,
 )
@@ -56,7 +57,6 @@ def _gravar(caminho, texto):
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 MOCKUP = RAIZ / "src/hefesto_dualsense4unix/interface/paginas" / "07-lancadores.html"
 INTERFACE = RAIZ / "src" / "hefesto_dualsense4unix" / "interface"
-CHROME = pathlib.Path("/usr/bin/google-chrome")
 LARGURAS = ((1212, 809), (1918, 840), (1212, 740))
 
 
