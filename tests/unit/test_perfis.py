@@ -964,7 +964,7 @@ def _o_daemon_no_modo(chave: str) -> Daemon:
 
 @pytest.mark.parametrize(("em_vigor", "guardado"), [
     ("dualsense", "xbox"), ("xbox", "dualsense"), ("native", "xbox"), ("navegacao", "dualsense")])
-def test_ligar_e_desligar_o_freestyle_nao_troca_o_modo_e_o_perfil_que_entra_o_guarda(
+def test_ligar_e_desligar_o_freestyle_nao_troca_o_modo_nem_o_modo_guardado_no_perfil_que_volta(
     monkeypatch: pytest.MonkeyPatch, em_vigor: str, guardado: str,
 ) -> None:
     from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
@@ -988,7 +988,8 @@ def test_ligar_e_desligar_o_freestyle_nao_troca_o_modo_e_o_perfil_que_entra_o_gu
     vale = ProfileModeConfig.model_validate(_secao_do_modo(em_vigor))
     assert pedidos == [vale, vale]
     assert loader.load_profile(loader.NOME_DO_PADRAO).mode == vale
-    assert loader.load_profile("Avatar").mode == vale
+    assert loader.load_profile("Avatar").mode == ProfileModeConfig.model_validate(
+        _secao_do_modo(guardado))
 
 
 def test_o_freestyle_desligado_nao_entra_pelo_lancamento_nem_pelo_reaplicar() -> None:

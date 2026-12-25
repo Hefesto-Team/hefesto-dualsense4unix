@@ -406,7 +406,8 @@ class ProfileManager:
             )
         carregado, profile = _o_perfil_lido(name) if ja_lido is None else ja_lido
         if apagando_o_freestyle or (e_a_escolha and not manda and e_o_freestyle(name)):
-            carregado, profile = self._no_modo_em_vigor(carregado, profile)
+            carregado, profile = self._no_modo_em_vigor(
+                carregado, profile, gravar=not apagando_o_freestyle)
         self.apply(
             profile, origin=origin, relatorio=relatorio,
             recusados=_gatilhos_recusados(carregado),
@@ -446,7 +447,9 @@ class ProfileManager:
             _lembrar_o_ultimo_jogo_fora_do_laco(profile.name)
         return profile
 
-    def _no_modo_em_vigor(self, carregado: Profile, profile: Profile) -> tuple[Profile, Profile]:
+    def _no_modo_em_vigor(
+        self, carregado: Profile, profile: Profile, *, gravar: bool
+    ) -> tuple[Profile, Profile]:
         ler = self.modo_em_vigor
         try:
             campos = ler() if callable(ler) else None
@@ -459,10 +462,12 @@ class ProfileManager:
         if carregado.mode == vale:
             return carregado, profile
         novo = carregado.model_copy(update={"mode": vale})
-        save_profile(novo, origem="modo_em_vigor")
+        if gravar:
+            save_profile(novo, origem="modo_em_vigor")
         logger.info(
             "perfil_no_modo_em_vigor",
             profile=novo.name,
+            gravado=gravar,
             era=carregado.mode.model_dump() if carregado.mode is not None else None,
             fica=vale.model_dump(),
         )
