@@ -8532,7 +8532,7 @@ def test_o_desvio_do_sudo_nao_mora_no_tmp_nem_fica_em_quem_o_install_deixa_vivo(
         f"VENV_DIR='{tmp_path}/venv' LAUNCH_MIGRATE_PY=x _steam_fechada_por_nos=1\n",
         _trecho_do_desinstalar(texto, r'if \[\[ "\$\{DRY_RUN:-0\}" -eq 1 \]\]; then\n    _faria "fechar e reabrir'),
         _trecho_do_desinstalar(texto, " +trap '_cleanup_sudo_keepalive; reabrir_a_steam_se_fechei", r"\n"),
-        'reabrir_a_steam_se_fechei\n_steam_fechada_por_nos=1\ncommand -v sudo > "${RAIZ_DE_MENTIRA}/o-sudo-do-filho"\n',
+        '_fora_do_desvio python3\ncommand -v sudo > "${RAIZ_DE_MENTIRA}/o-sudo-do-filho"\n',
         fim,
     ], terminal=False, XDG_RUNTIME_DIR=str(sessao), WAYLAND_DISPLAY="mentira",
         SEM_RODAR=f"{sessao}/" if recusa == "roda" else "nenhum")
@@ -8541,15 +8541,53 @@ def test_o_desvio_do_sudo_nao_mora_no_tmp_nem_fica_em_quem_o_install_deixa_vivo(
     assert fim or feito.returncode == 0
     assert desvio.parent == (tmp_path if recusa else sessao) and not desvio.exists()
     assert not list(sessao.iterdir())
-    vivos = _texto(tmp_path / "vivos").splitlines()
-    assert len(vivos) == 3 and "sudo-dos-filhos" in desvio.name and "sudo-dos-filhos" not in "".join(vivos)
+    herdado, direto, no_fim = _texto(tmp_path / "vivos").splitlines()
+    assert desvio.name.lstrip(".").startswith(fora.MARCA_DO_DESVIO_DO_SUDO)
+    assert str(desvio) in herdado and "sudo-dos-filhos" not in direto + no_fim
+    abertos = []
+    for contexto in (fora.Contexto(False, None, None), fora.Contexto(True, "nice 5", 0)):
+        fora.abrir(["x"], env={"PATH": herdado}, contexto=contexto,
+                   popen=lambda argv, **mais: abertos.append(mais["env"]["PATH"]),
+                   executar=lambda cmd, env: abertos.append(f"{cmd} {env}") or subprocess.CompletedProcess(cmd, 0, "", ""))
+    assert len(abertos) == 2 and "/usr/bin" in abertos[0] and "sudo-dos-filhos" not in "".join(abertos)
 
 
-def test_quem_o_install_deixa_vivo_nasce_fora_do_desvio():
-    vivos = re.compile(r'recarga_do_install 2>|--(reabrir|stop)-steam|(\.sh|_SCRIPT\})" --(apply|restore)')
-    linhas = [linha for nome in ("install.sh", "uninstall.sh", "scripts/lib/a_steam_fechada_uma_vez.sh")
-              for linha in _texto(RAIZ / nome).splitlines() if vivos.search(linha)]
-    assert len(linhas) == 7 and all("_fora_do_desvio " in linha for linha in linhas)
+def test_so_quem_nasce_direto_do_shell_leva_o_prefixo_de_fora_do_desvio():
+    nascem = {a.name for a in (RAIZ / "scripts").glob("*.sh") if re.search(r"\b(setsid|nohup)\b", _texto(a))}
+    linhas = [linha for nome in ("install.sh", "uninstall.sh") for linha in _texto(RAIZ / nome).splitlines()
+              if re.search(r'(disable_steam_input\.sh|_STEAM_INPUT_SCRIPT\})" --', linha)]
+    assert nascem == {"disable_steam_input.sh", "rodar-a-suite.sh"}
+    assert len(linhas) == 2 and all("_fora_do_desvio bash " in linha for linha in linhas)
+
+
+_NA_FRENTE_DO_PATH = re.compile(r'''\b(?:PYTHON)?PATH["'\]]*\s*[:=]\s*f?["']?([^:"'\n]*)''')
+_PASTA_TEMPORARIA = re.compile(r'/tmp\b|TMPDIR|tempfile\.|gettempdir|mktemp\b(?![^)\n]*"\$)')
+_INSTRUMENTOS = ("scripts/bancada/", "scripts/rodar-a-suite.sh", "scripts/troca_de_area.py", "scripts/design_telas.py",
+                 "src/hefesto_dualsense4unix/interface/hefesto_vivo.py")
+
+
+def _temporarias_na_frente_do_path(texto):
+    linhas, achadas = texto.splitlines(), []
+    for linha in linhas:
+        fila, vistos = _NA_FRENTE_DO_PATH.findall(linha), set()
+        for _ in range(3):
+            if any(_PASTA_TEMPORARIA.search(trecho) for trecho in fila):
+                achadas.append(linha.strip())
+                break
+            nomes = {n for trecho in fila for n in re.findall(r"[A-Za-z_]\w*", trecho)} - vistos
+            vistos |= nomes
+            fila = [outra for outra in linhas for n in nomes
+                    if re.search(rf"(?<![\w.]){n}\s*=(?!=)|\b(for|as) {n}\b", outra)]
+    return achadas
+
+
+def test_nenhuma_pasta_temporaria_vai_a_frente_do_path_nem_do_pythonpath():
+    arquivos = [RAIZ / "install.sh", RAIZ / "uninstall.sh", *(RAIZ / "scripts").rglob("*.sh"),
+                *(RAIZ / "scripts").rglob("*.py"), *(RAIZ / "src").rglob("*.py")]
+    achadas = {nome: linhas for nome, linhas in (
+        (str(a.relative_to(RAIZ)), _temporarias_na_frente_do_path(_texto(a))) for a in arquivos)
+        if linhas and not nome.startswith(_INSTRUMENTOS)}
+    assert not achadas
 
 
 def test_o_atalho_antigo_sai_pelo_nome_exato_e_o_vizinho_fica(tmp_path):

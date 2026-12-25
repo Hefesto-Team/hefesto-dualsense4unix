@@ -3902,7 +3902,7 @@ elif [[ "${_TROCA_ADIADA:-0}" -eq 1 ]]; then
     :
 elif [[ -x "${VENV_DIR}/bin/python" ]]; then
     cumprir_a_troca recarga
-    if _RECARGA="$(_fora_do_desvio "${VENV_DIR}/bin/python" -m hefesto_dualsense4unix.app.actions.recarga_do_install 2>/dev/null)"; then
+    if _RECARGA="$("${VENV_DIR}/bin/python" -m hefesto_dualsense4unix.app.actions.recarga_do_install 2>/dev/null)"; then
         printf '%s\n' "${_RECARGA}" | sed 's/^/      /'
     else
         warn "não consegui recarregar a janela e a bandeja — feche e abra a interface para valer o código novo"
@@ -4325,7 +4325,7 @@ if [[ -f "${LAUNCH_MIGRATE_PY}" ]] && command -v python3 >/dev/null 2>&1; then
         _faria "trocar as Opções de Inicialização antigas que escondiam o controle com um IGNORE_DEVICES fixo (e deixavam o jogo sem controle nenhum quando o virtual caía) pela chamada do wrapper, jogo por jogo — o que VOCÊ escreveu na linha é preservado"
         _faria "guardar um backup .bak.hefesto-launch-<carimbo> ao lado de cada vdf tocado"
         _faria "FECHAR a Steam, se estiver aberta, e reabri-la ao terminar (a Steam regrava o vdf ao sair, e sem isso a edição seria engolida). Com um JOGO aberto, nada é fechado e a migração é adiada."
-    elif _fora_do_desvio python3 "${LAUNCH_MIGRATE_PY}" --migrate --stop-steam; then
+    elif python3 "${LAUNCH_MIGRATE_PY}" --migrate --stop-steam; then
         printf '      Launch Options antigas do Hefesto migradas para o wrapper hefesto-launch\n'
     else
         warn "migração das Launch Options adiada — rode com a Steam fechada (e sem jogo aberto): python3 ${LAUNCH_MIGRATE_PY} --migrate"
@@ -4342,7 +4342,7 @@ if [[ -f "${LAUNCH_MIGRATE_PY}" ]] && command -v python3 >/dev/null 2>&1; then
         _faria "pôr a chamada do wrapper hefesto-launch nas Opções de Inicialização de TODOS os jogos da Steam (quem já tem é pulado); a Steam do Flatpak recebe o wrapper na casa da caixa e o soquete do serviço no override do Flatpak, e a do Snap só entra se o perfil do Snap deixar"
         _faria "guardar um backup .bak.hefesto-launch-<carimbo> ao lado de cada vdf tocado"
         _faria "FECHAR e reabrir a Steam, se preciso; com um jogo aberto, nada é tocado"
-    elif _fora_do_desvio python3 "${LAUNCH_MIGRATE_PY}" --apply --stop-steam; then
+    elif python3 "${LAUNCH_MIGRATE_PY}" --apply --stop-steam; then
         printf '      wrapper hefesto-launch nas Launch Options de todos os jogos\n'
     else
         warn "aplicação do wrapper adiada — rode com a Steam fechada (e sem jogo aberto): python3 ${LAUNCH_MIGRATE_PY} --apply"

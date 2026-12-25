@@ -1877,7 +1877,7 @@ fi
 LAUNCH_STRIP_PY="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/steam_launch_options.py"
 if [[ -f "${LAUNCH_STRIP_PY}" ]] && command -v python3 >/dev/null 2>&1; then
     log "removendo Launch Options do Hefesto (wrapper + veneno legado) dos localconfig.vdf"
-    if _fora_do_desvio python3 "${LAUNCH_STRIP_PY}" --strip --stop-steam; then
+    if python3 "${LAUNCH_STRIP_PY}" --strip --stop-steam; then
         log "  backups .bak.hefesto-launch-<ts> ao lado de cada vdf"
     else
         log "  ERRO: strip adiado (Steam não fechou?) — rode com a Steam fechada:"

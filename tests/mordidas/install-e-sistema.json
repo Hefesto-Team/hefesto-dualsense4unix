@@ -556,31 +556,31 @@
    "antigos": []
   },
   {
-   "o_que": "a recarga da janela e da bandeja nasce com o desvio no PATH",
+   "o_que": "o ponto comum que abre quem fica vivo repassa o PATH com o desvio do sudo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/fora_do_servico.py",
+   "de": "    env = fora_do_desvio_do_sudo(env)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a Steam reaberta pelo passo do Steam Input do install nasce com o desvio no PATH",
    "arquivo": "install.sh",
-   "de": "    if _RECARGA=\"$(_fora_do_desvio \"${VENV_DIR}/bin/python\" -m hefesto_dualsense4unix.app.actions.recarga_do_install 2>/dev/null)\"; then\n",
-   "para": "    if _RECARGA=\"$(\"${VENV_DIR}/bin/python\" -m hefesto_dualsense4unix.app.actions.recarga_do_install 2>/dev/null)\"; then\n",
+   "de": "    if _fora_do_desvio bash \"${ROOT_DIR}/scripts/disable_steam_input.sh\" --apply; then\n",
+   "para": "    if bash \"${ROOT_DIR}/scripts/disable_steam_input.sh\" --apply; then\n",
    "antigos": []
   },
   {
-   "o_que": "a Steam reaberta no fim nasce com o desvio no PATH",
-   "arquivo": "scripts/lib/a_steam_fechada_uma_vez.sh",
-   "de": "    _fora_do_desvio python3 \"${LAUNCH_MIGRATE_PY}\" --reabrir-steam >/dev/null 2>&1 || true\n",
-   "para": "    python3 \"${LAUNCH_MIGRATE_PY}\" --reabrir-steam >/dev/null 2>&1 || true\n",
-   "antigos": []
-  },
-  {
-   "o_que": "o passo do install que fecha e reabre a Steam por conta própria nasce com o desvio",
-   "arquivo": "install.sh",
-   "de": "    elif _fora_do_desvio python3 \"${LAUNCH_MIGRATE_PY}\" --migrate --stop-steam; then\n",
-   "para": "    elif python3 \"${LAUNCH_MIGRATE_PY}\" --migrate --stop-steam; then\n",
-   "antigos": []
-  },
-  {
-   "o_que": "o passo do desinstalar que fecha e reabre a Steam por conta própria nasce com o desvio",
+   "o_que": "a Steam reaberta pelo passo do Steam Input do desinstalar nasce com o desvio no PATH",
    "arquivo": "uninstall.sh",
-   "de": "    if _fora_do_desvio python3 \"${LAUNCH_STRIP_PY}\" --strip --stop-steam; then\n",
-   "para": "    if python3 \"${LAUNCH_STRIP_PY}\" --strip --stop-steam; then\n",
+   "de": "    _si_saida=\"$(_fora_do_desvio bash \"${DISABLE_STEAM_INPUT_SCRIPT}\" --restore --de-antes 2>&1)\" || _si_rc=$?\n",
+   "para": "    _si_saida=\"$(bash \"${DISABLE_STEAM_INPUT_SCRIPT}\" --restore --de-antes 2>&1)\" || _si_rc=$?\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a pasta posta na frente do PATH volta a sair do molde da pasta temporária",
+   "arquivo": "scripts/lib/o_sudo_dos_filhos.sh",
+   "de": "    pasta=\"$(mktemp -d \"$1/.hefesto-sudo-dos-filhos.XXXXXX\")\" || return 1\n",
+   "para": "    pasta=\"$(mktemp -d \"${TMPDIR:-/tmp}/.hefesto-sudo-dos-filhos.XXXXXX\")\" || return 1\n",
    "antigos": []
   },
   {
@@ -654,7 +654,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 353000,
-  "porque": "a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim e de quem o install deixa vivo"
+  "valor": 355100,
+  "porque": "a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH"
  }
 }

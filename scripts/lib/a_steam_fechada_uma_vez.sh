@@ -3,7 +3,6 @@
 
 declare -F _janela_diz >/dev/null 2>&1 || _janela_diz() { printf '%s\n' "$*"; }
 declare -F _janela_avisa >/dev/null 2>&1 || _janela_avisa() { printf 'aviso: %s\n' "$*"; }
-declare -F _fora_do_desvio >/dev/null 2>&1 || _fora_do_desvio() { "$@"; }
 
 _steam_fechada_por_nos=0
 _vigia_parado_por_nos=0
@@ -45,5 +44,5 @@ fechar_a_steam_uma_vez() {
 reabrir_a_steam_se_fechei() {
     [[ "${_steam_fechada_por_nos:-0}" -eq 1 ]] || return 0
     _steam_fechada_por_nos=0
-    _fora_do_desvio python3 "${LAUNCH_MIGRATE_PY}" --reabrir-steam >/dev/null 2>&1 || true
+    python3 "${LAUNCH_MIGRATE_PY}" --reabrir-steam >/dev/null 2>&1 || true
 }
