@@ -64,6 +64,7 @@ def test_casa_os_cenarios_se_leem_e_a_cura_existe() -> None:
             assert de in (CASA_RAIZ / arquivo).read_text()
     aqui = {n for n in rodar.MODULOS if (CASA_RAIZ / f"scripts/bancada/{n}.py").is_file()}
     assert not aqui & rodar.juntar().faltam.keys()
+    assert pedidos.manifesto([])["modos_de_aba"]
 
 
 def test_casa_so_mexe_na_vm_e_a_cura_volta(tmp_path: Path, monkeypatch: Any) -> None:
