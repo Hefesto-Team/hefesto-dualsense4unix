@@ -149,8 +149,8 @@ Estas escolhas foram feitas sem pessoa de design no projeto. São justamente o q
 - **O nome em duas cores:** «Hefesto» em rosa e o «4» de «DualSense4Unix» em verde.
 - **As fontes.** Space Grotesk no texto e JetBrains Mono nos números e leituras ao vivo.
 - **O vermelho.** A regra de hoje é não usar vermelho em tela nova: ele lê como alarme, e o laranja marca o que foi
-  recusado. Ainda há vermelho em alguns lugares antigos: o botão Parar, o selo de falha na Sistema, a extensão que caiu
-  e o rádio lento. Uma proposta coerente para erro e perigo é bem-vinda.
+  recusado. Ainda há vermelho em alguns lugares antigos: o botão Parar, o selo de falha na Sistema e o rádio lento.
+  Uma proposta coerente para erro e perigo é bem-vinda.
 - **A inicial maiúscula** em todo texto, até nos botões, e o resto em minúsculas.
 - **As medidas.** Altura de 36 px para as escolhas e de 34 px para os botões de ação, espaço de 14 px entre os
   blocos e 14 px dentro de cada quadro.

@@ -53,11 +53,39 @@
       "antigos": [
         "tests/unit/test_o_seletor_do_lancador_so_abre_com_o_nome_dito.py"
       ]
+    },
+    {
+      "o_que": "a chave que caiu ou foi recusada volta ao vermelho pela tabela",
+      "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
+      "de": "\"parou\": (\"Caiu\", \"laranja\"), \"recusada\": (\"Recusada\", \"laranja\"),",
+      "para": "\"parou\": (\"Caiu\", \"vermelho\"), \"recusada\": (\"Recusada\", \"vermelho\"),",
+      "antigos": []
+    },
+    {
+      "o_que": "a folha volta a pintar o estado caído de vermelho",
+      "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
+      "de": "#mod-janela .est-laranja { color:var(--orange) }",
+      "para": "#mod-janela .est-laranja { color:var(--red) }",
+      "antigos": []
+    },
+    {
+      "o_que": "a frase de tentar de novo volta a sair do nome da cor",
+      "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
+      "de": "    return {\"parou\": DICA_DE_TENTAR, \"recusada\": DICA_DE_RECOMECAR}.get(processo, \"\")",
+      "para": "    if PROCESSO.get(processo, (\"\", \"\"))[1] != \"vermelho\":\n        return \"\"\n    return DICA_DE_TENTAR if processo == \"parou\" else DICA_DE_RECOMECAR",
+      "antigos": []
+    },
+    {
+      "o_que": "a regra vermelha da chave volta à folha, mesmo sem ninguém a usar",
+      "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
+      "de": ".nj-tog.ligado.laranja .pino { background:var(--orange);box-shadow:0 0 6px var(--orange) }",
+      "para": ".nj-tog.ligado.vermelho { border-color:var(--red);color:var(--red) }\n.nj-tog.ligado.laranja .pino { background:var(--orange);box-shadow:0 0 6px var(--orange) }",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 69383,
-    "porque": "23/12/2026: o teto trava no piso medido, 69 383 letras (c9e1d78195); desde o teto de 64 100, medido em 09bd0774db com 77 testes, entraram 10 testes e nenhum saiu, e o enxugo não achou mais nenhum teste que prove a mesma coisa duas vezes; descer mais pede tirar teste que nenhuma mordida cobre no lugar dele"
+    "valor": 71414,
+    "porque": "23/12/2026: o teto trava no piso medido, 69 383 letras (c9e1d78195); desde o teto de 64 100, medido em 09bd0774db com 77 testes, entraram 10 testes e nenhum saiu, e o enxugo não achou mais nenhum teste que prove a mesma coisa duas vezes; descer mais pede tirar teste que nenhuma mordida cobre no lugar dele; em 24/12/2026 sobe ao piso medido, 71 414 letras, com as duas réguas do estado da extensão (a cor sem vermelho nos três lugares e a frase de tentar de novo), e o leitor delas mora no apoio"
   }
 }

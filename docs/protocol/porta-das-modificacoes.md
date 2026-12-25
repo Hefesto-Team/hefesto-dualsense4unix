@@ -1028,8 +1028,8 @@ traz permissão ou aviso novo deixa o ⋮ aberto já com a lista, e o próximo c
 não abre a extensão cujo aviso ainda não teve o «sim».
 
 A chave de uma extensão ligada diz o que o serviço fez com a extensão (o `mods-estado.json`): «Ligada» em verde quando
-roda, «Ligando» e «Voltando» em amarelo, «Caiu» e «Recusada» em vermelho. A dica traz o motivo e a última linha
-do diário; na vermelha, o caminho de volta (desligar e ligar). O canto da coluna «Agora» diz o mesmo quando a
+roda, «Ligando» e «Voltando» em amarelo, «Caiu» e «Recusada» em laranja. A dica traz o motivo e a última linha
+do diário; na laranja, o caminho de volta (desligar e ligar). O canto da coluna «Agora» diz o mesmo quando a
 conexão não responde. A função `instalar(…, aviso_visto=…)` recusa com
 `AvisoParaVerError` antes de gravar quando o aviso visto é outro.
 

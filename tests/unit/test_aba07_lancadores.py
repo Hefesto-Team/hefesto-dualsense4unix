@@ -21,7 +21,7 @@ from hefesto_dualsense4unix.integrations import (
 )
 from hefesto_dualsense4unix.interface import (
     desenho_da_experimental as exp, desenho_dos_lancadores as desenho,
-    desenho_dos_lancadores as dl, pacotes,
+    desenho_dos_lancadores as dl, pacotes, tokens_do_topo,
 )
 from hefesto_dualsense4unix.interface.desenho_da_experimental import janela_pintada
 from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
@@ -30,6 +30,7 @@ from hefesto_dualsense4unix.mods.manifesto import (
     Manifesto, o_que_a_permissao_deixa, pedidos_do_sim, tem_o_que_ajustar,
 )
 from tests.conftest import exigir_gi_real
+from tests.unit import apoio_a_conexoes_cabe_na_tela as leitor
 from hefesto_dualsense4unix.mods import opcoes, supervisor
 from hefesto_dualsense4unix.mods.instalador import (
     FRASE_SEM_EXTENSAO, desligar, InstalacaoRecusadaError, instalar, ler_registro, ligar, Lugares,
@@ -1097,6 +1098,37 @@ def test_o_lancador_com_configuracao_abre_a_do_programa_com_a_dica_do_desenho():
     assert 'data-gesto="abrir-a-configuracao-do-lancador"' in html
     assert 'data-dica="Abrir a configuração do RetroArch"' in html
     assert f'href="{JANELA}"' not in html
+
+
+def _os_tres_lugares(processo, porque=""):
+    return {"chave": exp._chave_html(_ext(ligada=True, processo=processo, porque=porque)),
+            "agora": exp._topo_do_agora(False, processo, porque),
+            "pilula": exp.faixa_html([], None, processo=processo, porque=porque)}
+
+
+@pytest.mark.parametrize("tema", ["", leitor.CLARO_DOS_ESTADOS], ids=["escuro", "claro"])
+def test_nenhum_estado_da_extensao_e_vermelho_e_o_caido_tem_o_laranja_da_recusa(tmp_path, tema):
+    pecas = {f"{lugar} {p}": html for p in exp.PROCESSO for lugar, html in _os_tres_lugares(p).items()}
+    pecas["chave barrada"] = exp._chave_html(_ext(ligada=True, barrada="Um pedido recusado."))
+    pecas["recusa"] = '<span class="tm-recusa">Recusado</span>'
+    corpo = "".join(f'<div data-prova="{nome}">{html}</div>' for nome, html in pecas.items())
+    pagina = tmp_path / "estados.html"
+    _gravar(pagina, f"<!doctype html><style>:root{{{tokens_do_topo.raiz_do_topo()}{tema}}}{exp.CSS}</style>"
+                    f'<div id="mod-janela"><div class="ext-lista">{corpo}</div></div>')
+    vermelho, cores = leitor._no_webkit(pagina, (1212, 809), [leitor.LER_O_VERMELHO, leitor.LER_A_COR_DO_ESTADO])
+    assert vermelho["botoes"] >= len(pecas) - 1 and not vermelho["vermelhos"], vermelho
+    assert set(cores) == set(pecas)
+    laranja = cores["recusa"][0]
+    for nome in (f"{lugar} {p}" for p in ("parou", "recusada") for lugar in ("chave", "agora", "pilula")):
+        assert set(cores[nome]) == {laranja}, (nome, cores[nome], laranja)
+
+
+def test_so_o_estado_caido_ou_recusado_leva_a_frase_de_tentar_de_novo_nos_tres_lugares():
+    frases = {"parou": exp.DICA_DE_TENTAR, "recusada": exp.DICA_DE_RECOMECAR}
+    for processo in exp.PROCESSO:
+        dica = " ".join(x for x in ("Um motivo.", frases.get(processo)) if x)
+        for lugar, html in _os_tres_lugares(processo, "Um motivo.").items():
+            assert f'data-dica="{dica}"' in html, (processo, lugar, html)
 
 
 def test_a_extensao_com_opcoes_segue_com_a_janela_das_opcoes():
