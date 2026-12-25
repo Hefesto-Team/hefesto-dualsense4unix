@@ -30,6 +30,7 @@ DE_DEPENDENCIA = ("pyproject.toml", "constraints.txt", "travas-python.txt", "req
 DEPENDABOT = "dependabot[bot]"
 DA_CASA = ("OWNER", "MEMBER", "COLLABORATOR")
 PEQUENA = re.compile(r"^\s*update-type:\s*version-update:semver-(patch|minor|major)\s*$", re.M)
+JA_PODE_ENTRAR = re.compile(r"\b(clean|unstable) status\b", re.I)
 ESTADOS = ("ok", "recibo", "consertado", "aviso", "trava", "lembrete", "nao-medido")
 
 
@@ -184,7 +185,8 @@ def os_itens(relato: object) -> list[dict]:
     return [item for item in itens if isinstance(item, dict)] if isinstance(itens, list) else []
 
 
-def compor(relato: object, falas: dict[str, str], conserto: str, mailmap: str = "", listas: str = "") -> str:
+def compor(relato: object, falas: dict[str, str], conserto: str, mailmap: str = "", listas: str = "",
+           conclusao: str = "success") -> str:
     grupos: dict[str, list[str]] = {}
     vistos: set[str] = set()
     for item in os_itens(relato):
@@ -202,6 +204,8 @@ def compor(relato: object, falas: dict[str, str], conserto: str, mailmap: str = 
     partes = [MARCA]
     if listas == "vermelho":
         grupos.setdefault("trava", []).append(f"- **autoria**: {falas['autoria']}")
+    if conclusao != "success" and not grupos.get("trava"):
+        grupos["trava"] = [f"- {falas['robo.inacabada']}"]
     if grupos.get("trava"):
         partes += [f"### {falas['robo.falta']}", *grupos["trava"]]
     if grupos.get("consertado"):
@@ -246,6 +250,18 @@ def as_listas(repo: str, sha: str, remendos: list[str]) -> str:
     return estado
 
 
+def aprovado_pela_equipe(repo: str, pr: dict) -> bool:
+    ultima: dict[str, dict] = {}
+    for r in todas(f"/repos/{repo}/pulls/{pr['number']}/reviews"):
+        quem = (r.get("user") or {}).get("login") or ""
+        if (quem and quem != pr["user"]["login"] and r.get("author_association") in DA_CASA
+                and r.get("state") in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")):
+            ultima[quem] = r
+    if any(r["state"] == "CHANGES_REQUESTED" for r in ultima.values()):
+        return False
+    return any(r["state"] == "APPROVED" and r.get("commit_id") == pr["head"]["sha"] for r in ultima.values())
+
+
 def entrar(repo: str, pr: dict, pequeno: bool, token_do_app: str) -> str:
     if pequeno and token_do_app:
         try:
@@ -262,7 +278,14 @@ def entrar(repo: str, pr: dict, pequeno: bool, token_do_app: str) -> str:
     except Recusa as erro:
         return f"entrada automática não ligada: {erro}"
     if isinstance(resposta, dict) and resposta.get("errors"):
-        return f"entrada automática não ligada: {limpar(resposta['errors'][0].get('message', ''))}"
+        motivo = str(resposta["errors"][0].get("message", ""))
+        if JA_PODE_ENTRAR.search(motivo) and aprovado_pela_equipe(repo, pr):
+            try:
+                api("PUT", f"/repos/{repo}/pulls/{pr['number']}/merge", {"merge_method": "squash", "sha": pr["head"]["sha"]})
+                return "entrou (a aprovação da equipe chegou antes do verde)"
+            except Recusa as erro:
+                return f"a entrada não passou: {erro}"
+        return f"entrada automática não ligada: {limpar(motivo)}"
     return "entrada automática ligada (squash)"
 
 
@@ -276,6 +299,10 @@ def aplicar(entrada: Path) -> int:
         return 0
     numero, sha, ramo = pr["number"], pr["head"]["sha"], pr["head"]["ref"]
     do_ramo = pr["head"]["repo"]["full_name"]
+    conclusao = corrida.get("conclusion") or ""
+    if conclusao == "action_required":
+        comentar(repo, numero, f"{MARCA}\n\n{as_falas()['robo.espera']}")
+        return 0
     mudados = todas(f"/repos/{repo}/pulls/{numero}/files")
     nomes = [a["filename"] for a in mudados]
     commits = todas(f"/repos/{repo}/pulls/{numero}/commits")
@@ -306,7 +333,7 @@ def aplicar(entrada: Path) -> int:
         except Recusa as erro:
             print(f"robo: o conserto não foi gravado: {erro}")
             conserto = "recusado"
-    comentar(repo, numero, compor(relato, falas, conserto, linha_do_mailmap(pr), listas))
+    comentar(repo, numero, compor(relato, falas, conserto, linha_do_mailmap(pr), listas, conclusao))
     rotulos = [r for r in os_rotulos(nomes) if r not in {x["name"] for x in pr.get("labels", [])}]
     if rotulos:
         try:
@@ -314,7 +341,7 @@ def aplicar(entrada: Path) -> int:
         except Recusa as erro:
             print(f"robo: os rótulos não entraram: {erro}")
     travas = [i for i in os_itens(relato) if i.get("estado") == "trava"]
-    verde = corrida.get("conclusion") == "success" and not travas and listas != "vermelho"
+    verde = conclusao == "success" and not travas and listas != "vermelho"
     if verde and not pr.get("draft") and not conserto.startswith("gravado"):
         pequeno = pequeno_do_dependabot(pr, commits, nomes)
         if pr["user"]["login"] == DEPENDABOT and not pequeno:

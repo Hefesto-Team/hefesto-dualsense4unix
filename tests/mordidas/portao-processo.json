@@ -507,11 +507,53 @@
       "de": "    achados = [a for a in _achados(path, raiz) if _em_prosa(path, a[4], a[1])]\n",
       "para": "    achados = _achados(path, raiz)\n",
       "antigos": []
+    },
+    {
+      "o_que": "a corrida que não fechou verde volta a sair no comentário como tudo verde",
+      "arquivo": "scripts/ci/robo.py",
+      "de": "    if conclusao != \"success\" and not grupos.get(\"trava\"):\n",
+      "para": "    if False:\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a corrida à espera da liberação da equipe volta a ser lida como resultado",
+      "arquivo": "scripts/ci/robo.py",
+      "de": "    if conclusao == \"action_required\":\n",
+      "para": "    if False:\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a aprovação que chega antes do verde volta a deixar o pull request parado",
+      "arquivo": "scripts/ci/robo.py",
+      "de": "        if JA_PODE_ENTRAR.search(motivo) and aprovado_pela_equipe(repo, pr):\n",
+      "para": "        if False:\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o robô mescla sem a aprovação de alguém da equipe",
+      "arquivo": "scripts/ci/robo.py",
+      "de": "        if JA_PODE_ENTRAR.search(motivo) and aprovado_pela_equipe(repo, pr):\n",
+      "para": "        if JA_PODE_ENTRAR.search(motivo):\n",
+      "antigos": []
+    },
+    {
+      "o_que": "sem o aplicativo, o pull request da semana volta a tentar com a chave do fluxo e reprova",
+      "arquivo": ".github/workflows/semana.yml",
+      "de": "        if: steps.app.outputs.token != ''\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o aplicativo meio configurado volta a derrubar o robô em vez de cair no comentário",
+      "arquivo": ".github/workflows/conserto.yml",
+      "de": "        if: env.TEM_APP == 'true'\n        continue-on-error: true\n",
+      "para": "        if: env.TEM_APP == 'true'\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 101668,
-    "porque": "23/12/2026: a catraca dos processos, do systemctl e dos fios pela árvore de sintaxe, com dono por função, soma 3 033 letras sobre as 59 118 de antes: 62 151. O subprocess passado como valor, sem chamada ali, entra na catraca: 62 306. 24/12/2026: o título da busca, a trilha e o aviso aos buscadores: 63297. 24/12/2026: o endereço antigo que leva ao novo e o termo da lista de fora no texto que sai: 64795. 24/12/2026: o aviso das marcas, o NOTICE, o texto público que só anuncia o que abre e a privacidade: 68841. 24/12/2026: a conferência para todos (a tabela única, o comando, os ganchos, o robô do pull request, a autoria de quem vem de fora, o crédito, a configuração do GitHub por etapas e o fluxo das extensões), com dezesseis mordidas na ficha: 92932. 24/12/2026: a ordem dos passos da conferência no contêiner, achada no ensaio em clone limpo: 93631. 24/12/2026: a avaliação de quem ataca (o texto e o nome de ramo de quem envia, a chave num ambiente só do dev, os segredos nomeados, o roteiro do enxuto fixado, o fluxo das extensões com o Hefesto ao lado, a etapa ligada que não se desfaz calada, o acento que não reescreve caminho de fluxo), com dezesseis mordidas: 101668."
+    "valor": 108043,
+    "porque": "23/12/2026: a catraca dos processos, do systemctl e dos fios pela árvore de sintaxe, com dono por função, soma 3 033 letras sobre as 59 118 de antes: 62 151. O subprocess passado como valor, sem chamada ali, entra na catraca: 62 306. 24/12/2026: o título da busca, a trilha e o aviso aos buscadores: 63297. 24/12/2026: o endereço antigo que leva ao novo e o termo da lista de fora no texto que sai: 64795. 24/12/2026: o aviso das marcas, o NOTICE, o texto público que só anuncia o que abre e a privacidade: 68841. 24/12/2026: a conferência para todos (a tabela única, o comando, os ganchos, o robô do pull request, a autoria de quem vem de fora, o crédito, a configuração do GitHub por etapas e o fluxo das extensões), com dezesseis mordidas na ficha: 92932. 24/12/2026: a ordem dos passos da conferência no contêiner, achada no ensaio em clone limpo: 93631. 24/12/2026: a avaliação de quem ataca (o texto e o nome de ramo de quem envia, a chave num ambiente só do dev, os segredos nomeados, o roteiro do enxuto fixado, o fluxo das extensões com o Hefesto ao lado, a etapa ligada que não se desfaz calada, o acento que não reescreve caminho de fluxo), com dezesseis mordidas: 101668. 24/12/2026: o robô sem o aplicativo da casa, a corrida que não fechou verde e a aprovação que chega antes do verde, com seis mordidas: 108043."
   }
 }

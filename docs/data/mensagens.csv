@@ -63,6 +63,7 @@ robo.consertei,Consertei sozinho e gravei um commit neste pull request (rode `gi
 robo.consertei-espera,A corrida do commit do robô espera um clique da equipe em «Approve workflows to run».
 robo.conserte,"Há conserto automático para o que segue, e eu não tenho permissão de gravar no seu fork. Rode `python3 scripts/conferir.py` na sua máquina, grave o resultado e envie:"
 robo.falta,"Falta, para entrar:"
+robo.inacabada,"a corrida não fechou verde, e o motivo não está nesta lista: a revisão das bibliotecas reprovou, ou uma etapa caiu antes do fim. Ele está na aba «Checks» deste pull request; na sua máquina, `python3 scripts/conferir.py` dá a resposta das outras partes."
 robo.avisos,Avisos para quem mantém (não impedem a entrada):
 robo.revisao,Perguntas para quem revisa:
 robo.nao-medido,Não medido nesta corrida:

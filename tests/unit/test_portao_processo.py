@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 import pytest
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
@@ -1584,6 +1585,106 @@ def test_o_robo_acha_o_pull_request_pela_cabeca_da_corrida(monkeypatch: pytest.M
     assert robo.achar_o_pr("casa/projeto", {**corrida, "head_repository": None}) is None
     assert robo.achar_o_pr("casa/projeto", {**corrida, "head_branch": "ramo&state=closed#x"})["number"] == 9
     assert "head=fora:ramo%26state%3Dclosed%23x&per_page=100" in pedidos[-1]
+
+
+class _PullRequestDeMentira:
+    def __init__(self, pasta: Path, monkeypatch: pytest.MonkeyPatch, *, do_fork: bool = True, conclusao: str = "success",
+                 app: str = "", conserto: bool = False, revisoes: tuple = (), resposta: str = "", itens: tuple = ()):
+        dono = "fora/projeto" if do_fork else "casa/projeto"
+        self.pr = {"number": 5, "node_id": "n", "labels": [], "draft": False, "author_association": "NONE",
+                   "user": {"login": "visitante", "id": 1, "type": "User"},
+                   "head": {"sha": "s" * 40, "ref": "ramo", "repo": {"full_name": dono}}}
+        self.revisoes, self.resposta = list(revisoes), resposta
+        self.escritas: list[tuple[str, str, object, str]] = []
+        self.entrada = pasta / "entrada"
+        self.entrada.mkdir(parents=True)
+        if conclusao != "action_required":
+            (self.entrada / "relato.json").write_text(json.dumps({"itens": list(itens)}), encoding="utf-8")
+        if conserto:
+            _, manifesto = _conserto(self.entrada / "conserto")
+            (self.entrada / "conserto/manifesto.json").write_text(json.dumps(manifesto), encoding="utf-8")
+        evento = pasta / "evento.json"
+        evento.write_text(json.dumps({"repository": {"full_name": "casa/projeto"}, "workflow_run": {
+            "head_sha": "s" * 40, "head_branch": "ramo", "head_repository": {"full_name": dono},
+            "conclusion": conclusao}}), encoding="utf-8")
+        monkeypatch.setenv("GITHUB_EVENT_PATH", str(evento))
+        monkeypatch.setenv("GH_TOKEN", "do-fluxo")
+        monkeypatch.setenv("APP_TOKEN", app)
+        monkeypatch.delenv("AUTORIA_VEDADOS", raising=False)
+        monkeypatch.setattr(robo, "api", self.api)
+
+    def api(self, metodo, caminho, corpo=None, token=None, **_):
+        if metodo != "GET":
+            self.escritas.append((metodo, caminho, corpo, token or "do-fluxo"))
+            if caminho == "/graphql":
+                return {"errors": [{"message": self.resposta}]} if self.resposta else {"data": {}}
+            return {"sha": "f" * 40}
+        for fim, valor in (("/files", [{"filename": "a.py", "patch": "+x"}]), ("/reviews", self.revisoes),
+                           ("/commits", [{"author": {"login": "visitante"}}]), ("/comments", [])):
+            if caminho.split("?")[0].endswith(fim):
+                return valor
+        return {"tree": [{"path": "a.py", "mode": "100644"}]} if "/git/trees/" in caminho else [self.pr]
+
+    def rodar(self) -> tuple[str, list[str]]:
+        assert robo.aplicar(self.entrada) == 0
+        comentario = [corpo["body"] for _, caminho, corpo, _ in self.escritas if caminho.endswith("/comments")]
+        assert len(comentario) == 1
+        return comentario[0], [caminho.removeprefix("/repos/") for _, caminho, _, _ in self.escritas]
+
+
+def test_sem_o_aplicativo_o_robo_so_comenta_e_nunca_diz_verde_do_que_nao_fechou(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    falas = robo.as_falas()
+    consertado = ({"id": "ruff", "estado": "consertado", "detalhe": ["a.py"]},)
+    casos = (
+        ({"conserto": True, "itens": consertado}, "robo.conserte", False, True),
+        ({"conserto": True, "itens": consertado, "do_fork": False}, "robo.consertei-espera", True, False),
+        ({"conserto": True, "itens": consertado, "app": "do-app"}, "robo.consertei", True, False),
+        ({}, "robo.verde", False, True),
+        ({"conclusao": "failure"}, "robo.inacabada", False, False),
+        ({"conclusao": "cancelled"}, "robo.inacabada", False, False),
+        ({"conclusao": "failure", "itens": ({"id": "sintaxe", "estado": "trava"},)}, "sintaxe", False, False),
+        ({"conclusao": "action_required"}, "robo.espera", False, False),
+    )
+    for n, (como, fala, grava, liga) in enumerate(casos):
+        github = _PullRequestDeMentira(tmp_path / str(n), monkeypatch, **como)
+        corpo, caminhos = github.rodar()
+        assert falas[fala] in corpo, como
+        assert (falas["robo.verde"] in corpo) == (como.get("conclusao") is None and fala != "robo.conserte"), como
+        assert (falas["robo.inacabada"] in corpo) == (fala == "robo.inacabada"), como
+        assert any("/git/refs/heads/" in c for c in caminhos) == grava and ("/graphql" in caminhos) == liga, como
+        com_o_app = {c for _, c, _, chave in github.escritas if chave == "do-app"}
+        assert bool(com_o_app) == ("app" in como) and not any("/comments" in c for c in com_o_app)
+    for fluxo in ("conserto.yml", "semana.yml"):
+        passo = re.search(r"- id: app\n((?:        .*\n)+)", (RAIZ / ".github/workflows" / fluxo).read_text(encoding="utf-8"))
+        assert passo and re.search(r"^        if: .+\n        continue-on-error: true$", passo[1], re.M), fluxo
+    semana = (RAIZ / ".github/workflows/semana.yml").read_text(encoding="utf-8")
+    assert "if: steps.app.outputs.token != ''\n" in semana and "github.token" not in semana
+
+
+def test_a_aprovacao_que_chega_antes_do_verde_nao_deixa_o_pull_request_parado(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def revisao(quem="ana", estado="APPROVED", papel="MEMBER", sha="s" * 40):
+        return {"user": {"login": quem}, "state": estado, "author_association": papel, "commit_id": sha}
+
+    pronto = "Pull request Pull request is in clean status"
+    casos = (
+        ((revisao(),), pronto, True),
+        ((revisao(estado="CHANGES_REQUESTED"), revisao()), pronto, True),
+        ((revisao(), revisao(estado="COMMENTED")), pronto, True),
+        ((), pronto, False),
+        ((revisao(papel="NONE"),), pronto, False),
+        ((revisao(quem="visitante"),), pronto, False),
+        ((revisao(sha="velho"),), pronto, False),
+        ((revisao(), revisao(estado="DISMISSED")), pronto, False),
+        ((revisao(), revisao(quem="bia", estado="CHANGES_REQUESTED")), pronto, False),
+        ((revisao(),), "Auto merge is not allowed for this repository", False),
+    )
+    for n, (revisoes, resposta, entra) in enumerate(casos):
+        github = _PullRequestDeMentira(tmp_path / str(n), monkeypatch, app="do-app", revisoes=revisoes, resposta=resposta)
+        github.rodar()
+        entradas = [(corpo, chave) for _, caminho, corpo, chave in github.escritas if caminho.endswith("/pulls/5/merge")]
+        assert entradas == ([({"merge_method": "squash", "sha": "s" * 40}, "do-fluxo")] if entra else []), casos[n]
 
 
 FLUXOS = sorted((RAIZ / ".github" / "workflows").glob("*.yml"))
