@@ -165,6 +165,8 @@ from hefesto_dualsense4unix.interface.pacotes import (
     a07_lancadores, a09_sistema as a09,
 )
 from tests.unit.test_mouse_e_teclado import CONTROLES, _daemon_k18 as _daemon_e35
+from tests.unit.test_movimento_e_dsu import CENAS_DE_QUEM_JOGA, mesa_de_quem_joga
+from hefesto_dualsense4unix.daemon.subsystems.dsu import quem_joga
 from hefesto_dualsense4unix.integrations.receitas_de_ambiente import override_do_carregador
 import hefesto_dualsense4unix
 import base64
@@ -16198,9 +16200,13 @@ if (pasta / "emu.ini").is_symlink():
 if pedido == "ligar" and pasta.is_dir():
     marca.mkdir(exist_ok=True)
     (pasta / "emu.ini").write_text("porta=" + os.environ["HEFESTO_DSU_PORTA"])
+    (pasta / "quem").write_text(os.environ.get("HEFESTO_DSU_JOGADORES", "sem a variável"))
 elif pedido == "desfazer" and marca.is_dir():
     marca.rmdir()
-json.dump({"aplicado": marca.is_dir()}, sys.stdout)
+primeiro = os.environ.get("HEFESTO_DSU_JOGADORES", "").split(",")[0]
+gravado = (pasta / "quem").read_text().split(",")[0] if marca.is_dir() else ""
+certo = marca.is_dir() and primeiro in ("", gravado)
+json.dump({"aplicado": certo}, sys.stdout)
 """
 
 
@@ -16321,6 +16327,42 @@ def test_com_o_emulador_aberto_o_item_apaga_e_o_clique_recusa(a07_e55, emu, monk
     with pytest.raises(RuntimeError, match="Feche o Emu antes"):
         a07_e55._mexer_na_modificacao("emu", exp.ACAO_DO_MOVIMENTO)
     assert not (casa / ".config" / "emu" / "hefesto-antes").exists()
+
+
+def _no_menu(a07, jogadores, *acao):
+    estado = {} if jogadores is None else {"dsu_jogadores": jogadores}
+    a07.mais_da_modificacao(Contexto(state=estado), {"v": ":".join(["emu", *acao])}, None)
+    return a07._MEXIDA.movimento["emu"][0]
+
+
+@pytest.mark.parametrize("cena", CENAS_DE_QUEM_JOGA)
+def test_o_configurador_recebe_quem_joga_na_ordem_do_jogo(a07_e55, emu, monkeypatch, cena):
+    no_jogo, ligados, certo = CENAS_DE_QUEM_JOGA[cena]
+    monkeypatch.setattr(a07_e55, "_a_pintura_agora", lambda ctx: {})
+    quem = quem_joga(*mesa_de_quem_joga(no_jogo, ligados))
+    assert _no_menu(a07_e55, quem, exp.ACAO_DO_MOVIMENTO) == exp.ROTULO_DO_DESFAZER_MOVIMENTO
+    gravado = (emu[0] / ".config" / "emu" / "quem").read_text(encoding="utf-8")
+    assert gravado == ",".join(map(str, certo))
+
+
+def test_o_item_volta_a_ligar_quando_quem_joga_muda(a07_e55, emu, monkeypatch):
+    monkeypatch.setattr(a07_e55, "_a_pintura_agora", lambda ctx: {})
+    quem = emu[0] / ".config" / "emu" / "quem"
+    ligar, desfazer = exp.ROTULO_DO_MOVIMENTO, exp.ROTULO_DO_DESFAZER_MOVIMENTO
+
+    def reabrir(jogadores):
+        a07_e55._MEXIDA.menu = ""
+        return _no_menu(a07_e55, jogadores)
+
+    assert _no_menu(a07_e55, [1, 2], exp.ACAO_DO_MOVIMENTO) == desfazer
+    assert [reabrir(x) for x in ([1, 2], [1], [], None)] == [desfazer] * 4
+    assert reabrir([2]) == ligar
+    assert _no_menu(a07_e55, [2], exp.ACAO_DO_MOVIMENTO) == desfazer
+    assert quem.read_text(encoding="utf-8") == "2"
+    assert _no_menu(a07_e55, [1, 2], exp.ACAO_DO_MOVIMENTO) == ligar
+    assert not (quem.parent / "hefesto-antes").exists(), "o clique em Desfazer ligou de novo"
+    assert _no_menu(a07_e55, None, exp.ACAO_DO_MOVIMENTO) == desfazer
+    assert quem.read_text(encoding="utf-8") == "sem a variável"
 
 
 _ATALHO = "Seus ajustes do Emu são um atalho; ligue à mão no Emu"

@@ -16,6 +16,11 @@ Com a extensão do emulador instalada e ligada na aba Experimental:
    emulador passa a apontar para o servidor do Hefesto, com uma cópia da de antes.
 3. Abra o emulador e jogue.
 
+O clique aponta o emulador para quem está jogando: o emulador de um controle só recebe o
+primeiro que o jogo vê, e não sempre o jogador 1. Se depois quem joga muda (o controle saiu,
+ou voltou com outro número), o item volta a **Ligar movimento e toque**: feche o emulador e
+clique de novo. Isso pede a versão da extensão que lê quem joga; a de antes segue como era.
+
 O mesmo item vira **Desfazer movimento e toque**, que devolve a cópia
 inteira: o que você mudou depois nos mesmos arquivos também se desfaz (no Azahar,
 são todos os ajustes dele). Com o emulador aberto, o item fica apagado, e a dica pede

@@ -64,6 +64,9 @@ from hefesto_dualsense4unix.daemon.sensor_hub import AmostraDoDsu
 from hefesto_dualsense4unix.daemon.servidor_dsu import ServidorDsu
 from hefesto_dualsense4unix.daemon.servidor_dsu import SlotDsu
 from hefesto_dualsense4unix.daemon.state_store import StateStore
+from hefesto_dualsense4unix.daemon.subsystems.coop import _CHAVE_DO_P1
+from hefesto_dualsense4unix.daemon.subsystems.coop import CoopManager
+from hefesto_dualsense4unix.daemon.subsystems.coop import _SecondaryPlayer
 from hefesto_dualsense4unix.daemon.subsystems.dsu import montar_a_tabela
 from hefesto_dualsense4unix.core.events import EventBus
 from hefesto_dualsense4unix.core.events import EventTopic
@@ -1881,6 +1884,69 @@ def test_a_tabela_do_laco_leva_o_transporte_do_backend() -> None:
         2: "bt",
         3: "usb",
     }
+
+
+CENAS_DE_QUEM_JOGA = {
+    "um": ([1], [1], [1]),
+    "dois": ([1, 2], [1, 2], [1, 2]),
+    "quatro": ([1, 2, 3, 4], [1, 2, 3, 4], [1, 2, 3, 4]),
+    "o primeiro fora": ([2], [2], [2]),
+    "o primeiro saiu e o lugar dele espera": ([1, 2], [2], [2]),
+    "o primeiro ligado sem jogar": ([2], [1, 2], [2]),
+    "o terceiro chegou antes": ([3, 1, 2], [1, 2, 3], [3, 1, 2]),
+    "todos em Controlar o PC": ([], [1, 2], []),
+}
+
+
+def mesa_de_quem_joga(no_jogo: list[int], ligados: list[int]) -> tuple[Any, list[dict[str, Any]]]:
+    uniqs = {n: f"aa:bb:cc:00:00:0{n}" for n in range(1, 5)}
+    daemon = Daemon(controller=FakeController(transport="usb"))
+    controle: Any = daemon.controller
+    primario = min(no_jogo or ligados)
+    controle.primary_uniq = uniqs[primario]
+    entradas = [{"index": i, "uniq": uniqs[n], "connected": True, "is_primary": n == primario,
+                 "transport": "usb" if n % 2 else "bt"} for i, n in enumerate(ligados)]
+    controle.describe_controllers = lambda: entradas
+    daemon.identity_registry = SimpleNamespace(  # type: ignore[assignment]
+        slot_for=lambda uniq, assign=False: int(uniq[-1]))
+    daemon.config.coop_enabled = True
+    if no_jogo:
+        daemon._gamepad_device = object()  # type: ignore[assignment]
+    coop = CoopManager(daemon)
+    for n in no_jogo:
+        if n != primario:
+            coop._players[uniqs[n]] = _SecondaryPlayer(
+                identity=uniqs[n], evdev_path="", player_index=n,
+                reader=SimpleNamespace(), vpad=object())  # type: ignore[arg-type]
+    coop._mesa_do_jogo = {
+        lugar: _CHAVE_DO_P1 if n == primario else uniqs[n] for lugar, n in enumerate(no_jogo)}
+    daemon._coop_manager = coop  # type: ignore[assignment]
+    return daemon, entradas
+
+
+@pytest.mark.parametrize("cena", CENAS_DE_QUEM_JOGA)
+def test_quem_joga_e_a_tabela_do_servidor_na_ordem_do_jogo(cena: str) -> None:
+    no_jogo, ligados, certo = CENAS_DE_QUEM_JOGA[cena]
+    daemon, entradas = mesa_de_quem_joga(no_jogo, ligados)
+    lista = dsu_m8.quem_joga(daemon, entradas)
+    tabela = montar_a_tabela(daemon, entradas)
+    assert lista == certo
+    assert {n - 1: f"aa:bb:cc:00:00:0{n}" for n in lista} == {
+        lugar: s.uniq for lugar, s in tabela.items()}
+
+    class Servico(ipc_handlers.IpcHandlersMixin):
+        store, controller = daemon.store, daemon.controller
+
+    servico: Any = Servico()
+    servico.daemon = daemon
+    assert asyncio.run(servico._handle_daemon_state_full({}))["dsu_jogadores"] == certo
+
+
+def test_na_conexao_nativa_quem_joga_segue_o_numero() -> None:
+    daemon, entradas = mesa_de_quem_joga([3, 1, 2], [1, 2, 3])
+    daemon._gamepad_device = None
+    daemon._native_mode = True
+    assert dsu_m8.quem_joga(daemon, entradas) == [1, 2, 3]
 
 
 _INSCRICAO = _pedido(0x100002, bytes([1, 0]) + b"\0" * 6)

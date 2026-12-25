@@ -2485,7 +2485,7 @@ class CoopManager:
     def _a_lampada_alcancou_a_mesa(self) -> bool:
         defasados = [
             identity
-            for identity in self._identidades_da_mesa_do_jogo()
+            for identity in self.lugares_no_jogo()
             if (lampada := self._numero_da_lampada(identity)) is not None
             and (mesa := self._assento_guardado(identity)) is not None
             and lampada != mesa
@@ -2502,13 +2502,13 @@ class CoopManager:
             self._lampada_atrasada_desde = agora
         return agora - self._lampada_atrasada_desde >= prazo_do_lugar_guardado()
 
-    def _identidades_da_mesa_do_jogo(self) -> list[str]:
-        identidades: list[str] = []
-        for chave in self._mesa_do_jogo.values():
+    def lugares_no_jogo(self) -> dict[str, int]:
+        lugares: dict[str, int] = {}
+        for lugar, chave in sorted(self._mesa_do_jogo.items()):
             identidade = self._primary_identity() if chave == _CHAVE_DO_P1 else chave
             if identidade is not None and not identidade.startswith("path:"):
-                identidades.append(identidade)
-        return identidades
+                lugares.setdefault(identidade, lugar)
+        return lugares
 
     def _com_os_nomes_velhos(self, recriar: list[str], cartas: Mapping[str, int]) -> list[str]:
         if not self._a_mesa_esta_assentada():

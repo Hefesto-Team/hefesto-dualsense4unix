@@ -1809,6 +1809,10 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
                         strict=True,
                     ):
                         entry["player"] = number
+                from hefesto_dualsense4unix.daemon.subsystems.dsu import quem_joga
+
+                with contextlib.suppress(Exception):
+                    result["dsu_jogadores"] = quem_joga(self.daemon, entries)
             if isinstance(controllers, list):
                 with contextlib.suppress(Exception):
                     entradas = [c for c in controllers if isinstance(c, dict)]

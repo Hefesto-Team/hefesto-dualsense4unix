@@ -1581,7 +1581,8 @@ def fixar_por_processo(fixador: FixadorPorProcesso, *, nome: str, pino_dir: Path
 
 
 def configurar_por_processo(configurador: ConfiguradorPorProcesso, acao: str, *, lar: Path,
-                            porta_dsu: int, bwrap: str | bool | None = True) -> Configurado:
+                            porta_dsu: int, bwrap: str | bool | None = True,
+                            jogadores: Sequence[int] | None = None) -> Configurado:
     if acao not in ACOES_DO_CONFIGURADOR:
         return Configurado(None)
     comando = _comando_do_leitor(configurador)
@@ -1590,6 +1591,8 @@ def configurar_por_processo(configurador: ConfiguradorPorProcesso, acao: str, *,
         return Configurado(None)
     ambiente = {**_ambiente_do_leitor(configurador), "HEFESTO_CONFIGURADOR": acao,
                 "HEFESTO_DSU_PORTA": str(porta_dsu)}
+    if jogadores is not None:
+        ambiente["HEFESTO_DSU_JOGADORES"] = ",".join(map(str, jogadores))
     try:
         processo = subprocess.Popen(
             linha_do_fixador(configurador, comando, caixa, lar), cwd=str(configurador.pasta),

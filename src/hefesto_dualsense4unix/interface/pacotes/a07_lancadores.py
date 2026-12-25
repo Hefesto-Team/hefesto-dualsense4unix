@@ -878,6 +878,7 @@ class _Mexida:
     vistas: dict[str, tuple[str, ...]] = dataclasses.field(default_factory=dict)
     frases: dict[str, tuple[str, ...]] = dataclasses.field(default_factory=dict)
     movimento: dict[str, tuple[str, str]] = dataclasses.field(default_factory=dict)
+    quem_joga: list[int] | None = None
     html_conf: str = ""
     html_imp: str = ""
     html_mod: str = ""
@@ -927,6 +928,7 @@ class _Mexida:
         self.vistas = {}
         self.frases = {}
         self.movimento = {}
+        self.quem_joga = None
         self.html_conf = self.html_imp = self.html_mod = self.html_sim = self.html_dia = ""
         self.agora = ()
         self.ligas = {}
@@ -2635,6 +2637,7 @@ def _valor_na_janela(item: _Instalada, opcao: Any) -> Any:
 def mais_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     mod_id, _, acao = _id_do_clique(o, "mais-da-modificacao").partition(":")
     na_conf = o.get("onde") == exp.ONDE_DA_CONF
+    _MEXIDA.quem_joga = (ctx.state or {}).get("dsu_jogadores")
     if not acao:
         mesmo = _MEXIDA.menu == mod_id and _MEXIDA.menu_na_conf == na_conf
         _MEXIDA.menu = "" if mesmo else mod_id
@@ -2744,7 +2747,8 @@ def _o_movimento_ligado(bloco: Any, acao: str = "estado") -> Any:
     from hefesto_dualsense4unix.utils.maquina import servidor_dsu_declarado
 
     return configurar_por_processo(bloco.configurador, acao, lar=pathlib.Path.home(),
-                                   porta_dsu=servidor_dsu_declarado().porta)
+                                   porta_dsu=servidor_dsu_declarado().porta,
+                                   jogadores=_MEXIDA.quem_joga)
 
 
 def _o_item_do_movimento(mod_id: str) -> tuple[str, str]:
@@ -2770,12 +2774,13 @@ def _ligar_ou_desfazer_o_movimento(mod_id: str) -> str:
         _MEXIDA.movimento[mod_id] = _o_item_do_movimento(mod_id)
         raise RuntimeError(
             f"{exp.DICA_DO_EMULADOR_ABERTO.format(bloco.rotulo)}. Nada foi alterado.")
-    antes = _o_movimento_ligado(bloco).aplicado
-    depois = _o_movimento_ligado(bloco, "desfazer" if antes else "ligar")
+    mostrado = _MEXIDA.movimento.get(mod_id) or _o_item_do_movimento(mod_id)
+    ligar = mostrado[0] != exp.ROTULO_DO_DESFAZER_MOVIMENTO
+    depois = _o_movimento_ligado(bloco, "ligar" if ligar else "desfazer")
     _MEXIDA.movimento[mod_id] = _o_item_do_movimento(mod_id)
     if depois.motivo and depois.aplicado is not True:
         raise RuntimeError(f"{depois.motivo.rstrip('.')}. Nada foi alterado.")
-    if depois.aplicado is None or depois.aplicado == antes:
+    if depois.aplicado is not ligar:
         raise RuntimeError(
             f"O {bloco.rotulo} não mudou. Abra o {bloco.rotulo} uma vez e tente de novo.")
     return f"Movimento e toque {'ligados' if depois.aplicado else 'desfeitos'} no {bloco.rotulo}."

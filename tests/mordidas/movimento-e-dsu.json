@@ -186,11 +186,32 @@
    "de": "        version = payload.get(\"version\", SUPPORTED_VERSION)\n",
    "para": "        version = payload.get(\"version\")\n",
    "antigos": []
+  },
+  {
+   "o_que": "quem joga sai da tabela do servidor, e não de número fixo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/dsu.py",
+   "de": "    return [slot + 1 for slot in sorted(\n        tabela, key=lambda slot: (lugares.get(tabela[slot].uniq, SLOTS), slot))]\n",
+   "para": "    return list(range(1, len(tabela) + 1))\n",
+   "antigos": []
+  },
+  {
+   "o_que": "quem joga vem na ordem em que o jogo vê",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/dsu.py",
+   "de": "(lugares.get(tabela[slot].uniq, SLOTS), slot)",
+   "para": "slot",
+   "antigos": []
+  },
+  {
+   "o_que": "o estado do serviço publica quem joga",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "result[\"dsu_jogadores\"] = quem_joga(self.daemon, entries)",
+   "para": "quem_joga(self.daemon, entries)",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 155000,
-  "porque": "os 13 antigos somam 147 437 letras; a junção só tirou o que se repetia, deixou um caminho da interface no sys.path em vez de três e tirou a exigência do GTK do cartão dos sensores, que não carrega o GTK; 21/12/2026: sobe para 151 000 com a régua do movimento que vai só ao pad que um jogo lê (D-2112-O-MOVIMENTO-VAI-SO-AO-PAD-QUE-UM-JOGO-LE), 3,4 mil letras; 21/12/2026: sobe para 154 000 com o hidraw e o nó de movimento resolvido no sysfs de mentira, o controle que volta (D-2112-O-PAD-QUE-CHEGA-RECEBE-O-MOVIMENTO-ATE-A-PRIMEIRA-VARREDURA) e a abertura por quem não é jogo, 2,7 mil letras; 21/12/2026: sobe para 155 000 com a Steam que leva o giro na exceção do Steam Input, de P1 a P4, sem segurar o motor (O-GIRO-SEGUE-PELA-STEAM-QUANDO-O-STEAM-INPUT-E-A-EXCECAO-01), 1,4 mil letras"
+  "valor": 158000,
+  "porque": "os 13 antigos somam 147 437 letras; a junção só tirou o que se repetia, deixou um caminho da interface no sys.path em vez de três e tirou a exigência do GTK do cartão dos sensores, que não carrega o GTK; 21/12/2026: sobe para 151 000 com a régua do movimento que vai só ao pad que um jogo lê (D-2112-O-MOVIMENTO-VAI-SO-AO-PAD-QUE-UM-JOGO-LE), 3,4 mil letras; 21/12/2026: sobe para 154 000 com o hidraw e o nó de movimento resolvido no sysfs de mentira, o controle que volta (D-2112-O-PAD-QUE-CHEGA-RECEBE-O-MOVIMENTO-ATE-A-PRIMEIRA-VARREDURA) e a abertura por quem não é jogo, 2,7 mil letras; 21/12/2026: sobe para 155 000 com a Steam que leva o giro na exceção do Steam Input, de P1 a P4, sem segurar o motor (O-GIRO-SEGUE-PELA-STEAM-QUANDO-O-STEAM-INPUT-E-A-EXCECAO-01), 1,4 mil letras; 25/12/2026: sobe para 158 000 com quem joga na ordem do jogo, pela tabela do servidor (O-CONFIGURADOR-DO-EMULADOR-RECEBE-OS-JOGADORES-01), 3 mil letras"
  }
 }

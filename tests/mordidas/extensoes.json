@@ -872,6 +872,27 @@
    "de": "{uniq: pelo_id(botoes) for uniq, botoes in lidos.items()}",
    "para": "lidos",
    "antigos": []
+  },
+  {
+   "o_que": "o configurador recebe quem joga",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py",
+   "de": "    if jogadores is not None:\n        ambiente[",
+   "para": "    if False:\n        ambiente[",
+   "antigos": []
+  },
+  {
+   "o_que": "o estado do configurador sabe quem joga agora",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
+   "de": "jogadores=_MEXIDA.quem_joga)",
+   "para": "jogadores=_MEXIDA.quem_joga if acao != \"estado\" else None)",
+   "antigos": []
+  },
+  {
+   "o_que": "o clique faz o que o item mostra, mesmo com quem joga trocado",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
+   "de": "    ligar = mostrado[0] != exp.ROTULO_DO_DESFAZER_MOVIMENTO\n",
+   "para": "    ligar = not _o_movimento_ligado(bloco).aplicado\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -885,7 +906,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 929794,
-  "porque": "os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras. 25/12: o tópico dos botões fala os nomes do guia."
+  "valor": 931794,
+  "porque": "os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras. 25/12: o tópico dos botões fala os nomes do guia.; os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras. Em 25/12/2026, sobe ao piso com o configurador do emulador que recebe quem joga, 930 774 letras."
  }
 }

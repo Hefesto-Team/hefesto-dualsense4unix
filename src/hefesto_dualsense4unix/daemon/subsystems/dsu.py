@@ -59,6 +59,16 @@ def montar_a_tabela(
     return tabela
 
 
+def quem_joga(daemon: Any, entradas: Sequence[Mapping[str, object]] | None = None) -> list[int]:
+    tabela = montar_a_tabela(daemon, entradas)
+    lugares: Mapping[str, int] = {}
+    if getattr(daemon, "_gamepad_device", None) is not None:
+        no_jogo = getattr(getattr(daemon, "_coop_manager", None), "lugares_no_jogo", None)
+        lugares = no_jogo() if callable(no_jogo) else {}
+    return [slot + 1 for slot in sorted(
+        tabela, key=lambda slot: (lugares.get(tabela[slot].uniq, SLOTS), slot))]
+
+
 def hub_do_laco(daemon: Any) -> Any:
     from hefesto_dualsense4unix.daemon.lifecycle import HUB_AUSENTE
 
@@ -185,6 +195,7 @@ __all__ = [
     "TabelaDoDsu",
     "hub_do_laco",
     "montar_a_tabela",
+    "quem_joga",
     "start_dsu",
     "stop_dsu",
 ]
