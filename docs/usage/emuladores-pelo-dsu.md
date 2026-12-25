@@ -16,10 +16,10 @@ Com a extensão do emulador instalada e ligada na aba Experimental:
    emulador passa a apontar para o servidor do Hefesto, com uma cópia da de antes.
 3. Abra o emulador e jogue.
 
-O mesmo item vira **Desfazer movimento e toque**, que devolve a cópia: o que você
-mudou depois nos mesmos ajustes do emulador também se desfaz. Com o emulador aberto, o
-item fica apagado, e a dica pede para fechá-lo; se a extensão não puder gravar, a
-dica diz o motivo.
+O mesmo item vira **Desfazer movimento e toque**, que devolve a cópia
+inteira: o que você mudou depois nos mesmos arquivos também se desfaz (no Azahar,
+são todos os ajustes dele). Com o emulador aberto, o item fica apagado, e a dica pede
+para fechá-lo; se a extensão não puder gravar, a dica diz o motivo.
 
 O item só aparece na extensão que sabe configurar o emulador dela. Para o
 emulador sem essa extensão, e para quem prefere fazer à mão, o caminho está nas
@@ -91,8 +91,8 @@ y = 240. Se calibrou, feche o Azahar e ponha 1920 e 1080 no ini.
 ### O que muda para quem joga
 
 O mouse na janela deixa de tocar a tela de baixo (com o toque no DSU, o Azahar só
-cai para o toque por botão); o toque por botão continua. Os botões seguem o mapeamento do Azahar, que não vem deste
-servidor: o servidor manda botões neutros.
+cai para o toque por botão); o toque por botão continua. Os botões seguem o
+mapeamento do Azahar, que não vem deste servidor: o servidor manda botões neutros.
 
 ## No Dolphin, à mão
 

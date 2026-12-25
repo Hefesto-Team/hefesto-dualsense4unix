@@ -71,8 +71,6 @@ def achados(raiz: Path, nomes: list[str]) -> list[str]:
 
 
 def rotulo_da_tela(arquivo: Path, constante: str) -> str:
-    if not arquivo.is_file():
-        return ""
     for no in ast.parse(arquivo.read_text(encoding="utf-8")).body:
         if (isinstance(no, ast.Assign) and isinstance(no.value, ast.Constant)
                 and constante in {alvo.id for alvo in no.targets if isinstance(alvo, ast.Name)}):
@@ -84,7 +82,7 @@ def gestos_sem_guia(raiz: Path) -> list[str]:
     ruins: list[str] = []
     for guia, arquivo, constante in GESTOS_QUE_O_GUIA_CITA:
         rotulo = rotulo_da_tela(raiz / INTERFACE / arquivo, constante)
-        texto = (raiz / guia).read_text(encoding="utf-8") if (raiz / guia).is_file() else ""
+        texto = (raiz / guia).read_text(encoding="utf-8")
         if not rotulo:
             ruins.append(f"{INTERFACE}/{arquivo}: falta o rótulo {constante}, que {guia} tem de citar")
         elif rotulo not in re.sub(r"\s+", " ", texto):

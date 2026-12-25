@@ -79,6 +79,13 @@
    "antigos": []
   },
   {
+   "o_que": "o rótulo que sumiu da tela é acusado, e não passa calado",
+   "arquivo": "scripts/check_a_tela_citada_existe.py",
+   "de": "        if not rotulo:\n",
+   "para": "        if rotulo is None:\n",
+   "antigos": []
+  },
+  {
    "o_que": "o ensaio rápido roda num lar próprio e a semente dos perfis não cai na casa de quem roda",
    "arquivo": "run.sh",
    "de": "    export HOME=\"$LAR\" XDG_RUNTIME_DIR=\"$LAR/runtime\"",
@@ -179,7 +186,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 64899,
-  "porque": "a prova de mordida que diz o teste que caiu e o detector de jogo somam na mesma régua; em 25/12/2026, o guia que cala o gesto da tela somou 850 letras"
+  "valor": 64990,
+  "porque": "a prova de mordida que diz o teste que caiu e o detector de jogo somam na mesma régua; em 25/12/2026, o guia que cala o gesto da tela somou 941 letras"
  }
 }
