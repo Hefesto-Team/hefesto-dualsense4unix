@@ -1,7 +1,7 @@
 {
  "teto_de_letras": {
-  "valor": 68500,
-  "porque": "o pedido de menos movimento e o texto grande do sistema ganharam as réguas deles (25/12/2026)"
+  "valor": 68667,
+  "porque": "o pedido de menos movimento e o texto grande do sistema ganharam as réguas deles (25/12/2026); a régua das animações da Experimental entra no mesmo dia: 68667 letras"
  },
  "mordidas": [
   {
@@ -758,6 +758,27 @@
    "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
    "de": "    piso = (menor[0], menor[1] + altura_da_barra)\n",
    "para": "    piso = (606, 404 + altura_da_barra)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a luz amarela da Experimental só pisca com o movimento normal",
+   "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
+   "de": "  .nj-tog.ligado.amarelo .pino, #mod-janela .est-amarelo i { animation:mj-piscar 1.2s infinite }\n",
+   "para": "}\n  .nj-tog.ligado.amarelo .pino, #mod-janela .est-amarelo i { animation:mj-piscar 1.2s infinite }\n  @keyframes mj-piscar { 50% { opacity:.25 } }\n@media (prefers-reduced-motion:no-preference) {\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a onda da vibração da Experimental só desliza com o movimento normal",
+   "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
+   "de": "  #mod-janela .vivo svg { animation:mj-correr 1.4s linear infinite }\n",
+   "para": "}\n  #mod-janela .vivo svg { animation:mj-correr 1.4s linear infinite }\n  @keyframes mj-correr { to { transform:translateX(-50%) } }\n@media (prefers-reduced-motion:no-preference) {\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o que está em curso na Experimental só pulsa com o movimento normal",
+   "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
+   "de": "  #mod-janela :is(.mj-acao,.mj-chave,.mj-alvo,.mj-cores).em-curso { animation:mj-pulso 1.2s ease-in-out infinite }\n",
+   "para": "}\n  #mod-janela :is(.mj-acao,.mj-chave,.mj-alvo,.mj-cores).em-curso { animation:mj-pulso 1.2s ease-in-out infinite }\n  @keyframes mj-pulso { 0%,100% { box-shadow:0 0 0 0 rgba(189,147,249,.5) } 50% { box-shadow:0 0 0 6px rgba(189,147,249,0) } }\n@media (prefers-reduced-motion:no-preference) {\n",
    "antigos": []
   }
  ]

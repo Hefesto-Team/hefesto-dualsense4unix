@@ -1389,6 +1389,22 @@ def test_toda_tela_troca_de_estado_na_hora_quando_o_sistema_pede_menos_movimento
                 if (pediu, mais <= 0.01, rola) != (calmo, calmo, "auto")] == []
 
 
+AS_PECAS_QUE_SE_MEXEM = """(function(){
+  document.body.insertAdjacentHTML('beforeend', '<div id="mod-janela"><b class="nj-tog ligado amarelo"><i class="pino">.</i></b>'
+    + '<b class="est-amarelo"><i>.</i></b><b class="vivo"><svg></svg></b><b class="mj-acao em-curso">.</b><b class="mj-cores em-curso">.</b></div>');
+  return document.getAnimations().map(function(a){ return a.animationName; }).filter(function(n){ return /^mj-/.test(n); }).sort();
+})()"""
+
+
+def test_a_luz_a_onda_e_o_pulso_da_experimental_param_quando_o_sistema_pede_menos_movimento(na_janela):
+    aberta, lido = na_janela.abrir("07-lancadores.html"), []
+    for calmo in (False, True):
+        na_janela.ajustes.set_property("gtk-enable-animations", not calmo)
+        aberta.ir("07-lancadores.html")
+        lido.append(aberta.ler(AS_PECAS_QUE_SE_MEXEM))
+    assert lido == [["mj-correr", "mj-piscar", "mj-piscar", "mj-pulso", "mj-pulso"], []]
+
+
 SO_COM_MOVIMENTO = re.compile(
     r"@media\s*\(prefers-reduced-motion:\s*no-preference\)\s*\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}")
 

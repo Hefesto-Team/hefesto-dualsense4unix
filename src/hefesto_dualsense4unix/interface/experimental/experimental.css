@@ -29,7 +29,7 @@
 .nj-tog.ligado { border-color:var(--green);background:rgba(80,250,123,.1);color:var(--green) }
 .nj-tog.ligado .pino { background:var(--green);box-shadow:0 0 6px var(--green) }
 .nj-tog.ligado.amarelo { border-color:var(--yellow);background:rgba(241,250,140,.1);color:var(--yellow) }
-.nj-tog.ligado.amarelo .pino { background:var(--yellow);box-shadow:none;animation:mj-piscar 1.2s infinite }
+.nj-tog.ligado.amarelo .pino { background:var(--yellow);box-shadow:none }
 .nj-tog.ligado.laranja .pino { background:var(--orange);box-shadow:0 0 6px var(--orange) }
 .nj-tog.ligado.laranja,.nj-tog.ligado.aviso { border-color:var(--orange);background:rgba(255,184,108,.1);color:var(--orange) }
 .nj-tog.ligado.aviso .pino { background:transparent;box-shadow:none;border:1.5px solid var(--orange);border-radius:2px;width:6px;height:6px }
@@ -328,12 +328,11 @@
 #mod-janela .est-verde { color:var(--green) }
 #mod-janela .est-verde i { background:var(--green);box-shadow:0 0 6px var(--green) }
 #mod-janela .est-amarelo { color:var(--yellow) }
-#mod-janela .est-amarelo i { background:var(--yellow);animation:mj-piscar 1.2s infinite }
+#mod-janela .est-amarelo i { background:var(--yellow) }
 #mod-janela .est-laranja { color:var(--orange) }
 #mod-janela .est-laranja i { background:var(--orange) }
 #mod-janela .est-mudo { color:var(--texto-mudo) }
 #mod-janela .est-mudo i { background:var(--border-forte) }
-@keyframes mj-piscar { 50% { opacity:.25 } }
 #mod-janela .bat { width:34px;height:10px;border:1px solid var(--texto-mudo);border-radius:2px;padding:1px;flex:none;
   box-sizing:content-box;display:inline-block }
 #mod-janela .bat i { display:block;height:100%;background:var(--green);border-radius:1px }
@@ -344,9 +343,8 @@
 #mod-janela .ap-forca .ic { color:var(--pink) }
 #mod-janela .ap-par b { font-weight:500;min-width:30px;text-align:right }
 #mod-janela .vivo { flex:1;height:18px;overflow:hidden;min-width:36px }
-#mod-janela .vivo svg { width:200%;height:18px;animation:mj-correr 1.4s linear infinite }
+#mod-janela .vivo svg { width:200%;height:18px }
 #mod-janela .vivo path { fill:none;stroke:var(--pink);stroke-width:2 }
-@keyframes mj-correr { to { transform:translateX(-50%) } }
 #mod-janela .ac-card.mj-abas { display:grid;grid-template-columns:repeat(var(--n),minmax(0,max-content)) minmax(0,1fr);
   align-content:start;column-gap:2px;padding-top:4px }
 #mod-janela .mj-abas > input { display:none }
@@ -397,9 +395,6 @@
 #mod-janela .btn.mj-acao.armada { border-color:var(--orange);color:var(--orange) }
 #mod-janela .ap.mj-ap-linha .btn.mj-acao.armada { height:24px;padding:0 8px;gap:4px;font-size:11px;flex:none }
 #mod-janela .ap.mj-ap-linha .btn.mj-acao.armada > svg { display:none }
-#mod-janela .mj-acao.em-curso, #mod-janela .mj-chave.em-curso, #mod-janela .mj-alvo.em-curso {
-  animation:mj-pulso 1.2s ease-in-out infinite }
-@keyframes mj-pulso { 0%,100% { box-shadow:0 0 0 0 rgba(189,147,249,.5) } 50% { box-shadow:0 0 0 6px rgba(189,147,249,0) } }
 #mod-janela .mj-aps { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-bottom:8px }
 #mod-janela .mj-tela > :is(.ky-linha,.mj-cartoes,.mj-da-chave) + .mj-aps { margin-top:12px }
 #mod-janela .mj-ap { border:1px solid var(--border-sutil);border-radius:9px;background:var(--app-bg);padding:10px 12px;
@@ -529,7 +524,6 @@
 #mod-janela .mj-cores button:hover:not(.on) { color:var(--fg) }
 #mod-janela .mj-cores button.on { background:var(--sel-bg);color:var(--fg);box-shadow:inset 0 -2px 0 var(--purple) }
 #mod-janela .mj-pontos i { display:block;width:14px;height:14px;border-radius:50% }
-#mod-janela .mj-cores.em-curso { animation:mj-pulso 1.2s ease-in-out infinite }
 #mod-janela:has(> .ja-corpo.tm-corpo) { height:min(650px,calc(100vh - 40px)) }
 #mod-janela .tm-corpo .mj-tela { display:flex;flex-direction:column;gap:14px;padding-top:12px }
 #mod-janela .tm-corpo .mj-da-chave { display:flex;flex-direction:column;gap:14px }
@@ -688,6 +682,14 @@
 #mod-janela .mj-trilha b { flex:1;min-height:2px;height:12%;border-radius:1px;background:var(--border-forte) }
 #mod-janela .mj-trilha b.chegou { background:var(--pink) }
 @media (prefers-reduced-motion:reduce) { #mod-janela .mj-medidor i { transition:none } }
+@media (prefers-reduced-motion:no-preference) {
+  .nj-tog.ligado.amarelo .pino, #mod-janela .est-amarelo i { animation:mj-piscar 1.2s infinite }
+  #mod-janela .vivo svg { animation:mj-correr 1.4s linear infinite }
+  #mod-janela :is(.mj-acao,.mj-chave,.mj-alvo,.mj-cores).em-curso { animation:mj-pulso 1.2s ease-in-out infinite }
+  @keyframes mj-piscar { 50% { opacity:.25 } }
+  @keyframes mj-correr { to { transform:translateX(-50%) } }
+  @keyframes mj-pulso { 0%,100% { box-shadow:0 0 0 0 rgba(189,147,249,.5) } 50% { box-shadow:0 0 0 6px rgba(189,147,249,0) } }
+}
 .ext-espera-sim { display:flex;align-items:center;gap:8px;color:var(--orange) }
 .ext-espera-sim .btn.mini { height:22px;padding:0 8px;font-size:11px }
 #mod-janela .ja-espera-sim { position:relative;display:inline-flex;align-items:center;gap:8px;margin-right:10px;font-size:12px;color:var(--orange) }
