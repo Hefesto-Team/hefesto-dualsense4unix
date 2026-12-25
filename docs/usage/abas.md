@@ -171,8 +171,8 @@ desligado.
 
 ![Aba Conexões](assets/aba-08-conexoes.png)
 
-**Gestão de controles**: os conselhos do exame em cima, um cartão por controle
-embaixo.
+**Gestão de controles**: os conselhos do exame ao lado do título, um cartão por
+controle embaixo.
 
 - Os conselhos: uma linha por achado (um controle pedindo para parear, um
   adaptador sufocado, o Wi-Fi colado nos rádios, um receptor atrás de um
@@ -185,8 +185,9 @@ embaixo.
 - **Mapear entradas** e **Examinar entradas** refazem o mapa e o exame; **Mapa do
   controle** e **Mapa das conexões** abrem os mapas na janela.
 
-**Rádio e adaptadores**: cada adaptador Bluetooth, o que está nele e o quanto do
-rádio está em uso. **Procurar** procura aparelhos no adaptador aberto,
+**Rádio e adaptadores** tem duas abas. **Mapa do ar**, a que nasce aberta, mostra
+o quanto do rádio está em uso. **Adaptadores** mostra cada adaptador Bluetooth e
+o que está nele; o número ao lado do nome diz quantos são. **Procurar** procura aparelhos no adaptador aberto,
 **Conectar** pareia um aparelho novo (segure PS + Create no controle) e
 **Equilibrar** move um controle por vez entre os adaptadores. «Não conectou»
 oferece conectar de novo, e o ⋮ de cada aparelho tem as opções dele, como

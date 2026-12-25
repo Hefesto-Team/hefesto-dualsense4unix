@@ -694,7 +694,10 @@
    "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
    "de": "!!um('.grade-o-que-e', p) && precisa > teto",
    "para": "false",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_aba08_conexoes.py::test_a_grade_do_o_que_e_cabe_sem_rolar_em_duas_colunas_iguais"
+   ]
   },
   {
    "o_que": "o balão das outras conexões abre para cima e não faz a página rolar",

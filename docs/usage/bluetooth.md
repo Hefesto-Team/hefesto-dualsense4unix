@@ -8,8 +8,8 @@ que muda é o pareamento, e que o rádio tem um limite de controles por adaptado
 
 ![Aba Conexões](assets/aba-08-conexoes.png)
 
-1. Na aba **Conexões**, abra o adaptador que vai receber o controle e ligue o
-   **Procurar**.
+1. Na aba **Conexões**, em «Rádio e adaptadores», escolha **Adaptadores**, abra o
+   adaptador que vai receber o controle e ligue o **Procurar**.
 2. No controle, faça o gesto de pareamento dele (abaixo).
 3. O controle aparece na lista. Clique em **Parear** na linha dele. Se não
    conectar, a linha ganha o selo «Não conectou», e o **Parear** dessa linha
