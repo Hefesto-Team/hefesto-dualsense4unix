@@ -18,12 +18,15 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/ci.yml
-    secrets: inherit
+    secrets:
+      AUTORIA_VEDADOS: ${{ secrets.AUTORIA_VEDADOS }}
+      HEFESTO_BIBLIOTECA_VEDADA: ${{ secrets.HEFESTO_BIBLIOTECA_VEDADA }}
 
   creditos:
     name: A lista de quem contribuiu
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    environment: conserto
     permissions:
       contents: write
       pull-requests: write

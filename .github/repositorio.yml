@@ -144,6 +144,10 @@ ambientes:
     revisores: []
     impedir_autoaprovacao: false
     ramos: [main]
+  - nome: conserto
+    revisores: []
+    impedir_autoaprovacao: false
+    ramos: [dev]
 
 discussoes:
   categorias:

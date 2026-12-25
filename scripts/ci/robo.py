@@ -11,6 +11,7 @@ import re
 import subprocess
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -25,8 +26,7 @@ LINHAS_POR_ITEM = 15
 GERADOS = ("docs/data/mapa-da-suite.csv", "docs/data/mapa-da-bancada.csv", "docs/data/passos-da-bancada.csv",
            "docs/CONTRIBUIDORES.md")
 VEDADOS = (".github/", ".git/")
-DE_DEPENDENCIA = ("pyproject.toml", "constraints.txt", "travas-python.txt", "requirements*.txt",
-                  ".github/workflows/*.yml")
+DE_DEPENDENCIA = ("pyproject.toml", "constraints.txt", "travas-python.txt", "requirements*.txt")
 DEPENDABOT = "dependabot[bot]"
 DA_CASA = ("OWNER", "MEMBER", "COLLABORATOR")
 PEQUENA = re.compile(r"^\s*update-type:\s*version-update:semver-(patch|minor|major)\s*$", re.M)
@@ -68,8 +68,12 @@ def as_falas() -> dict[str, str]:
 
 
 def limpar(texto: object, teto: int = 200) -> str:
-    texto = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", str(texto))
-    return texto.replace("`", "'").replace("@", "(a)").replace("<!--", "").replace("-->", "")[:teto]
+    texto = re.sub(r"[\x00-\x08\x0a-\x1f\x7f\u2028\u2029]", " ", str(texto))
+    return texto.replace("`", "'").replace("@", "(a)").replace("<", "‹").replace(">", "›")[:teto]
+
+
+def no_endereco(texto: str) -> str:
+    return urllib.parse.quote(texto, safe="/:")
 
 
 def achar_o_pr(repo: str, corrida: dict) -> dict | None:
@@ -77,7 +81,7 @@ def achar_o_pr(repo: str, corrida: dict) -> dict | None:
     ramo, sha = corrida.get("head_branch") or "", corrida.get("head_sha") or ""
     if not dono or not ramo or not sha:
         return None
-    abertos = api("GET", f"/repos/{repo}/pulls?state=open&head={dono.split('/')[0]}:{ramo}&per_page=100")
+    abertos = api("GET", f"/repos/{repo}/pulls?state=open&head={no_endereco(dono.split('/')[0] + ':' + ramo)}&per_page=100")
     for pr in abertos:
         if pr["head"]["sha"] == sha and (pr["head"].get("repo") or {}).get("full_name") == dono:
             return pr
@@ -87,6 +91,8 @@ def achar_o_pr(repo: str, corrida: dict) -> dict | None:
 def validar_manifesto(manifesto: object, pasta: Path, do_pr: set[str], modos: dict[str, str]) -> dict[str, bytes | None]:
     if not isinstance(manifesto, list) or len(manifesto) > TETO_DE_ARQUIVOS:
         raise Recusa("o manifesto não é uma lista ou passa do teto de arquivos")
+    if (pasta / "arquivos").is_symlink():
+        raise Recusa("a pasta do conserto não é uma pasta comum")
     raiz = (pasta / "arquivos").resolve()
     aceitos: dict[str, bytes | None] = {}
     for entrada in manifesto:
@@ -130,7 +136,7 @@ def gravar(repo: str, ramo: str, sha: str, arquivos: dict[str, bytes | None], mo
     commit = api("POST", f"/repos/{repo}/git/commits",
                  {"message": "style(conferência): o conserto automático do que o robô sabe corrigir", "tree": arvore,
                   "parents": [sha]}, token)["sha"]
-    api("PATCH", f"/repos/{repo}/git/refs/heads/{ramo}", {"sha": commit, "force": False}, token)
+    api("PATCH", f"/repos/{repo}/git/refs/heads/{no_endereco(ramo)}", {"sha": commit, "force": False}, token)
     return commit
 
 
@@ -173,15 +179,23 @@ def linha_do_mailmap(pr: dict) -> str:
     return "" if linha.split("<")[1] in ja else linha
 
 
-def compor(relato: dict, falas: dict[str, str], conserto: str, mailmap: str = "", listas: str = "") -> str:
+def os_itens(relato: object) -> list[dict]:
+    itens = relato.get("itens") if isinstance(relato, dict) else None
+    return [item for item in itens if isinstance(item, dict)] if isinstance(itens, list) else []
+
+
+def compor(relato: object, falas: dict[str, str], conserto: str, mailmap: str = "", listas: str = "") -> str:
     grupos: dict[str, list[str]] = {}
-    for item in relato.get("itens", []) if isinstance(relato, dict) else []:
-        if not isinstance(item, dict) or item.get("id") not in falas or item.get("estado") not in ESTADOS:
+    vistos: set[str] = set()
+    for item in os_itens(relato):
+        if item.get("id") not in falas or item.get("estado") not in ESTADOS or item["id"] in vistos:
             continue
-        detalhe = [limpar(x) for x in item.get("detalhe", [])[:LINHAS_POR_ITEM] if isinstance(x, str)]
-        bloco = f"- **{item['id']}**: {falas[item['id']]}"
+        vistos.add(item["id"])
+        linhas = item.get("detalhe") if isinstance(item.get("detalhe"), list) else []
         if item.get("nota") and item["estado"] == "nao-medido":
-            bloco = f"- **{item['id']}**: {limpar(item['nota'], 300)}"
+            linhas = [item["nota"], *linhas]
+        detalhe = [limpar(x) for x in linhas[:LINHAS_POR_ITEM] if isinstance(x, str)]
+        bloco = f"- **{item['id']}**: {falas[item['id']]}"
         if detalhe:
             bloco += "\n\n  ```\n" + "\n".join(f"  {x}" for x in detalhe) + "\n  ```"
         grupos.setdefault(item["estado"], []).append(bloco)
@@ -299,7 +313,7 @@ def aplicar(entrada: Path) -> int:
             api("POST", f"/repos/{repo}/issues/{numero}/labels", {"labels": rotulos})
         except Recusa as erro:
             print(f"robo: os rótulos não entraram: {erro}")
-    travas = [i for i in relato.get("itens", []) if isinstance(i, dict) and i.get("estado") == "trava"]
+    travas = [i for i in os_itens(relato) if i.get("estado") == "trava"]
     verde = corrida.get("conclusion") == "success" and not travas and listas != "vermelho"
     if verde and not pr.get("draft") and not conserto.startswith("gravado"):
         pequeno = pequeno_do_dependabot(pr, commits, nomes)

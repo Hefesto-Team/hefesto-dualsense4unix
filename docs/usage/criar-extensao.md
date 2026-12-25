@@ -27,10 +27,12 @@ porta que este Hefesto não fala, arquivo do processo que falta na pasta, `hefes
 versão mais velha que a deste Hefesto. Nada é instalado.
 
 Na pasta da extensão, `python3 -m pytest` roda os testes e a fronteira (a extensão só fala com o Hefesto pela porta).
-No GitHub, o `.github/workflows/ci.yml` do molde chama o fluxo do projeto, que roda o mesmo comando em todo pull
-request e diz o que pesa (comentário, docstring, arquivo de lixo), sem chave nem conta paga, também fora da
-organização. Uma extensão criada antes disto recebe o kit e o fluxo de hoje com
-`python3 scripts/ci/extensao.py --valer <pasta>`, rodado de uma cópia do Hefesto. <!-- ref-externa: arquivos da extensão, não deste repositório -->
+No GitHub, o `.github/workflows/ci.yml` do molde chama o fluxo do projeto, que roda o mesmo comando com o Hefesto ao
+lado em todo pull request e toda segunda-feira, e diz o que pesa (comentário, docstring, arquivo de lixo), sem chave
+nem conta paga, também fora da organização. O que os testes pedem a mais vai em `with:` (`pacotes-do-sistema`,
+`pacotes-do-python`, `variaveis`); o conferidor do Hefesto só avisa, e reprova com `conferidor-trava: true`. Numa
+extensão criada antes disto, `python3 scripts/ci/extensao.py --valer <pasta>`, rodado de uma cópia do Hefesto, sobe o
+kit que a pasta já leva e cria o fluxo que falta; o fluxo que a extensão já tem fica como está. <!-- ref-externa: arquivos da extensão, não deste repositório -->
 
 O Hefesto se alcança só pela porta: o `mod validar` recusa o código da extensão que importa
 `hefesto_dualsense4unix` por dentro (fora do kit) e aponta, com arquivo e linha, a importação nos testes e nas

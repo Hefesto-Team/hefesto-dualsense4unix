@@ -1491,6 +1491,27 @@ def test_o_robo_so_grava_arquivo_do_pull_request_ou_gerado_e_nunca_fluxo(tmp_pat
             robo.validar_manifesto(ruim, pasta, do_pr, modos)
     gerado = [{"caminho": "docs/data/mapa-da-suite.csv", "sha256": resumo}]
     assert list(robo.validar_manifesto(gerado, pasta, set(), {})) == ["docs/data/mapa-da-suite.csv"]
+    fora = tmp_path / "fora"
+    (fora / "conserto").mkdir(parents=True)
+    (fora / "conserto" / "arquivos").symlink_to(tmp_path / "arquivos")
+    with pytest.raises(robo.Recusa):
+        robo.validar_manifesto(manifesto, fora / "conserto", {"a.py"}, {})
+
+
+def test_o_robo_grava_so_no_ramo_do_pull_request_mesmo_com_nome_de_ramo_torto(monkeypatch: pytest.MonkeyPatch) -> None:
+    pedidos = []
+
+    def api(metodo, caminho, corpo=None, token=None, **_):
+        pedidos.append((metodo, caminho, corpo))
+        return {"sha": "f" * 40}
+
+    monkeypatch.setattr(robo, "api", api)
+    robo.gravar("fora/projeto", "dev#x?y&z%2F..", "a" * 40, {"a.py": b"x = 1\n"}, {}, "t")
+    metodo, caminho, corpo = pedidos[-1]
+    assert (metodo, caminho) == ("PATCH", "/repos/fora/projeto/git/refs/heads/dev%23x%3Fy%26z%252F..")
+    assert corpo == {"sha": "f" * 40, "force": False}
+    assert [c for m, c, _ in pedidos if m == "POST"][-1] == "/repos/fora/projeto/git/commits"
+    assert pedidos[-2][2]["parents"] == ["a" * 40]
 
 
 def test_a_atualizacao_pequena_se_reconhece_pelos_dados_do_github_e_nao_pelo_titulo() -> None:
@@ -1500,8 +1521,9 @@ def test_a_atualizacao_pequena_se_reconhece_pelos_dados_do_github_e_nao_pelo_tit
                            f"  update-type: version-update:semver-{tipo}\n"}}
 
     pr = {"user": {"login": robo.DEPENDABOT, "type": "Bot"}, "title": "qualquer"}
-    arquivos = ["pyproject.toml", ".github/workflows/ci.yml"]
+    arquivos = ["pyproject.toml", "constraints.txt"]
     assert robo.pequeno_do_dependabot(pr, [commit(), commit(tipo="patch")], arquivos)
+    assert not robo.pequeno_do_dependabot(pr, [commit()], [*arquivos, ".github/workflows/ci.yml"])
     assert not robo.pequeno_do_dependabot(pr, [commit(), commit(tipo="major")], arquivos)
     assert not robo.pequeno_do_dependabot(pr, [commit(), commit(quem="visitante")], arquivos)
     assert not robo.pequeno_do_dependabot(pr, [commit(assinado=False)], arquivos)
@@ -1531,6 +1553,17 @@ def test_o_comentario_do_robo_sai_da_tabela_e_nao_repete_marcacao_de_quem_enviou
     assert falas["robo.verde"] in verde and falas["robo.consertei"] in verde
     assert falas["robo.verde"] not in robo.compor({"itens": [relato["itens"][1]]}, falas, "fork")
     assert falas["robo.falta"] in robo.compor({"itens": []}, falas, "", listas="vermelho")
+    isca = "\n\n[clique aqui](https://exemplo.invalid) <img src=x> <!<!---- " + robo.MARCA + " -->"
+    torto = robo.compor({"itens": [
+        {"id": "autoria", "estado": "nao-medido", "nota": "nota" + isca},
+        {"id": "mypy", "estado": "aviso", "detalhe": ["linha" + isca, 7, None]},
+        {"id": "mypy", "estado": "aviso", "detalhe": ["repetido"]}, "solto", 3]}, falas, "")
+    assert torto.count(robo.MARCA) == 1 and "<img" not in torto and "<!--" not in torto.replace(robo.MARCA, "")
+    assert "repetido" not in torto and falas["autoria"] in torto
+    for linha in torto.splitlines():
+        assert "exemplo.invalid" not in linha or linha.startswith("  ")
+    for relato in ([], "texto", {"itens": "texto"}, {"itens": [[]]}, None):
+        assert robo.compor(relato, falas, "").startswith(robo.MARCA) and robo.os_itens(relato) == []
 
 
 def test_o_robo_acha_o_pull_request_pela_cabeca_da_corrida(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1544,6 +1577,8 @@ def test_o_robo_acha_o_pull_request_pela_cabeca_da_corrida(monkeypatch: pytest.M
     assert "head=fora:ramo" in pedidos[0]
     assert robo.achar_o_pr("casa/projeto", {**corrida, "head_sha": "sumiu"}) is None
     assert robo.achar_o_pr("casa/projeto", {**corrida, "head_repository": None}) is None
+    assert robo.achar_o_pr("casa/projeto", {**corrida, "head_branch": "ramo&state=closed#x"})["number"] == 9
+    assert "head=fora:ramo%26state%3Dclosed%23x&per_page=100" in pedidos[-1]
 
 
 FLUXOS = sorted((RAIZ / ".github" / "workflows").glob("*.yml"))
@@ -1558,7 +1593,29 @@ def test_toda_acao_de_fora_vem_presa_por_sha_e_o_lado_com_chave_nao_baixa_o_pull
         assert "permissions: {}" in texto and "persist-credentials: false" in texto
         assert "head.sha" not in texto and "head.ref" not in texto and "pull_request.head" not in texto
     pr = (RAIZ / ".github/workflows/pr.yml").read_text(encoding="utf-8")
-    assert "name: Pronto para entrar\n    if: always()" in pr and "paths:" not in pr and "secrets." not in pr
+    assert "name: Pronto para entrar\n    if: always()" in pr and "paths:" not in pr
+    das_listas = {"AUTORIA_VEDADOS", "HEFESTO_BIBLIOTECA_VEDADA"}
+    assert set(re.findall(r"secrets\.(\w+)", pr)) == das_listas and "secrets." not in pr.split("  completa:")[0]
+    ambientes = {a["nome"]: a for a in configurar.carregar(RAIZ / ".github/repositorio.yml")["ambientes"]}
+    assert ambientes["conserto"].get("ramos") == ["dev"] and not ambientes["conserto"].get("tags")
+    for fluxo in FLUXOS:
+        texto = fluxo.read_text(encoding="utf-8")
+        assert "secrets: inherit" not in texto, fluxo.name
+        for tarefa in re.split(r"\n  (?=[\w-]+:\n)", texto.split("\njobs:\n", 1)[-1]):
+            assert "secrets.CONSERTO_CHAVE" not in tarefa or "\n    environment: conserto\n" in tarefa, fluxo.name
+        for linha in texto.splitlines():
+            if not re.search(r"\b(curl|wget)\b", linha):
+                continue
+            assert not re.search(r"\|\s*(sudo\s+)?(ba|z)?sh\b|\|\s*python", linha), f"{fluxo.name}: {linha.strip()}"
+            if "raw.githubusercontent.com" in linha:
+                assert re.search(r"/(\$ENXUTO_COMMIT|[0-9a-f]{40})/", linha) and "sha256sum -c" in texto, fluxo.name
+    enxuto = (RAIZ / ".github/workflows/enxuto.yml").read_text(encoding="utf-8")
+    fixado = re.search(r"ENXUTO_COMMIT: ([0-9a-f]{40})\n\s+ENXUTO_SOMA: ([0-9a-f]{64})\n", enxuto)
+    assert fixado and 'git show "$BASE:scripts/enxuto.py"' in enxuto and "\npermissions:\n  contents: read\n" in enxuto
+    assert enxuto.index("sha256sum -c") < enxuto.index('python3 "$RUNNER_TEMP/enxuto.py"')
+    do_commit = subprocess.run(["git", "show", f"{fixado[1]}:scripts/enxuto.py"], cwd=RAIZ, capture_output=True, check=False)
+    roteiro = do_commit.stdout if do_commit.returncode == 0 else (RAIZ / "scripts/enxuto.py").read_bytes()
+    assert robo.hashlib.sha256(roteiro).hexdigest() == fixado[2]
     assert "merge_group:" in pr and "scripts/conferir.py --ci" in pr and "cancel-in-progress: true" in pr
     alvos = [f.name for f in FLUXOS if "pull_request_target" in f.read_text(encoding="utf-8")]
     assert alvos == ["chegada.yml"]
@@ -1640,6 +1697,44 @@ def test_a_configuracao_do_github_so_mostra_por_padrao_e_exigencia_nova_so_entra
                                 gh=mentira) == 2 and mentira.escritas == []
 
 
+class _RulesetsDeMentira:
+    def __init__(self, etapas: list[str]):
+        dados = configurar.com_as_etapas(configurar.carregar(RAIZ / ".github/repositorio.yml"), etapas)
+        self.reais = {n: configurar.corpo_do_ruleset(r, 77 if r.get("excecao_do_aplicativo") else None)
+                      for n, r in enumerate(dados["rulesets"], 1)}
+        self.escritas = []
+
+    def ler(self, caminho, aceita=(200,)):
+        if caminho.endswith("/rulesets?includes_parents=false"):
+            return 200, [{"name": r["name"], "id": n} for n, r in self.reais.items()]
+        if "/rulesets/" in caminho:
+            return 200, self.reais[int(caminho.rsplit("/", 1)[1])]
+        return 200, {"id": 77, "login": configurar.CONTA_DA_CASA}
+
+    def escrever(self, metodo, caminho, corpo=None):
+        self.escritas.append((metodo, caminho))
+        self.reais[int(caminho.rsplit("/", 1)[1])] = corpo
+
+
+def test_a_etapa_que_o_github_ja_tem_nao_se_desfaz_calada_e_a_configuracao_se_repete_e_volta_atras(tmp_path: Path):
+    base = ["--repo", "Hefesto-Team/x", "--so", "rulesets", "--detalhe", str(tmp_path / "detalhe")]
+    gh = _RulesetsDeMentira(["fila-de-merge"])
+    assert configurar.principal(base, gh=gh) == 1
+    assert "etapa ligada no GitHub e fora deste comando: fila-de-merge" in (tmp_path / "detalhe").read_text(encoding="utf-8")
+    assert configurar.principal([*base, "--valer"], gh=gh) == 2 and gh.escritas == []
+    assert configurar.principal([*base, "--valer", "--etapa", "fila-de-merge"], gh=gh) == 0 and gh.escritas == []
+    assert configurar.principal([*base, "--valer", "--desligar", "fila-de-merge"], gh=gh) == 0 and len(gh.escritas) == 2
+    assert configurar.principal([*base, "--valer"], gh=gh) == 0 and len(gh.escritas) == 2
+    assert configurar.principal(base, gh=gh) == 0
+    assert configurar.principal([*base, "--valer", "--etapa", "pronto-para-entrar"], gh=gh) == 0 and len(gh.escritas) == 4
+    assert configurar.principal([*base, "--valer", "--etapa", "pronto-para-entrar"], gh=gh) == 0 and len(gh.escritas) == 4
+    duas = _RulesetsDeMentira(["fila-de-merge", "atualizacao-pequena-sem-revisao"])
+    arquivo = configurar.carregar(RAIZ / ".github/repositorio.yml")
+    contexto = configurar.Contexto(duas, "Hefesto-Team/x", arquivo)
+    assert configurar.etapas_ligadas(contexto, arquivo, ["fila-de-merge"]) == ["atualizacao-pequena-sem-revisao"]
+    assert configurar.etapas_ligadas(contexto, arquivo, ["fila-de-merge", "atualizacao-pequena-sem-revisao"]) == []
+
+
 def test_a_extensao_nasce_com_o_fluxo_do_projeto_e_a_que_ja_existe_o_recebe_por_roteiro(tmp_path: Path):
     kit = RAIZ / "src/hefesto_dualsense4unix/mods/kit"
     levar = _carregar("ci/extensao")
@@ -1647,13 +1742,25 @@ def test_a_extensao_nasce_com_o_fluxo_do_projeto_e_a_que_ja_existe_o_recebe_por_
     pasta.mkdir()
     assert levar.principal([str(pasta)]) == 1
     (pasta / "hefesto-mod.json").write_text("{}", encoding="utf-8")
-    assert levar.principal([str(pasta)]) == 0 and not (pasta / "hefesto_mod.py").exists()
+    assert levar.principal([str(pasta)]) == 0 and not (pasta / ".github").exists()
     assert levar.principal(["--valer", str(pasta)]) == 0 and levar.o_que_muda(pasta) == []
+    assert not (pasta / "hefesto_mod.py").exists()
+    (pasta / "hefesto_mod.py").write_text("VERSAO_DO_KIT = 1\n", encoding="utf-8")
+    assert levar.principal(["--valer", str(pasta)]) == 0
     assert (pasta / "hefesto_mod.py").read_bytes() == (kit / "hefesto_mod.py").read_bytes()
     fluxo = (pasta / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-    assert fluxo == (kit / "molde/ci.yml.molde").read_text(encoding="utf-8")
+    assert fluxo == (kit / "molde/ci.yml.molde").read_text(encoding="utf-8") and not levar.fluxo_proprio(pasta)
+    (pasta / ".github/workflows/ci.yml").write_text("name: da extensão\n", encoding="utf-8")
+    assert levar.fluxo_proprio(pasta) and levar.principal(["--valer", str(pasta)]) == 0
+    assert (pasta / ".github/workflows/ci.yml").read_text(encoding="utf-8") == "name: da extensão\n"
+    assert "schedule:" in fluxo and "workflow_dispatch:" in fluxo
     assert "uses: Hefesto-Team/hefesto-dualsense4unix/.github/workflows/extensao.yml@" in fluxo
     assert "contents: read" in fluxo and "write" not in fluxo and "secrets" not in fluxo
     do_projeto = (RAIZ / ".github/workflows/extensao.yml").read_text(encoding="utf-8")
     assert "workflow_call" in do_projeto and "python -m pytest" in do_projeto
-    assert not re.search(r"secrets\.|github\.token|write", do_projeto)
+    assert not re.search(r"secrets\.|github\.token|write|curl|wget", do_projeto)
+    assert "repository: Hefesto-Team/hefesto-dualsense4unix" in do_projeto and "HEFESTO_DO_MINIMO=" in do_projeto
+    assert "PYTHONPATH: ${{ github.workspace }}/hefesto/src" in do_projeto
+    assert "hefesto/scripts/conferir_as_extensoes.py extensao" in do_projeto
+    assert "continue-on-error: ${{ !inputs.conferidor-trava }}" in do_projeto
+    assert not re.search(r"run:[^\n]*\$\{\{|^\s+(sudo|python3?|git|printf) [^\n]*\$\{\{", do_projeto, re.M)

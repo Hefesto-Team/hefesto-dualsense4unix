@@ -5,6 +5,11 @@ on:
     tags: ['v*']
   workflow_dispatch:
   workflow_call:
+    secrets:
+      AUTORIA_VEDADOS:
+        required: false
+      HEFESTO_BIBLIOTECA_VEDADA:
+        required: false
 
 permissions:
   contents: read

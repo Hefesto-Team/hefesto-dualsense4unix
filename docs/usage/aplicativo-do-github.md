@@ -22,10 +22,15 @@ entrar sozinho depois da aprovação. Não custa nada.
 
 1. Na página do aplicativo, copie o **Client ID**.
 2. Mais abaixo, em **Private keys**, clique em **Generate a private key**. O navegador baixa um arquivo `.pem`.
-3. Abra o repositório, clique em **Settings**, depois em **Secrets and variables** e em **Actions**.
-4. Na aba **Variables**, clique em **New repository variable**: nome `CONSERTO_CLIENT_ID`, valor o Client ID.
-5. Na aba **Secrets**, clique em **New repository secret**: nome `CONSERTO_CHAVE`, valor o conteúdo inteiro do `.pem`.
-6. Apague o arquivo `.pem` do computador.
+3. Abra o repositório, clique em **Settings**, depois em **Environments** e em **conserto**. Se ele não estiver na
+   lista, rode antes `python3 scripts/github/aplicar.py --repo Hefesto-Team/hefesto-dualsense4unix --valer --so ambientes`.
+4. Confira que em **Deployment branches and tags** só aparece `dev`.
+5. Em **Environment secrets**, clique em **Add environment secret**: nome `CONSERTO_CHAVE`, valor o conteúdo inteiro
+   do `.pem`. A chave fica só neste ambiente, nunca em **Repository secrets**: assim só o fluxo que roda do `dev` a
+   alcança, e um pull request que mude os fluxos não a lê.
+6. Em **Settings**, **Secrets and variables**, **Actions**, aba **Variables**, clique em **New repository variable**:
+   nome `CONSERTO_CLIENT_ID`, valor o Client ID.
+7. Apague o arquivo `.pem` do computador.
 
 ## 3. Instalar
 
@@ -38,6 +43,18 @@ entrar sozinho depois da aprovação. Não custa nada.
     python3 scripts/github/aplicar.py --repo Hefesto-Team/hefesto-dualsense4unix --ver
 
 A linha `ci: a variável CONSERTO_CLIENT_ID vale …` mostra que o robô achou o aplicativo. O comando só lê.
+
+## A saudação a quem chega
+
+O fluxo `chegada.yml` responde ao pull request de quem vem de fora antes de qualquer teste rodar. Ele nasce parado e
+só liga junto com o aplicativo, nesta ordem:
+
+1. Em **Settings**, **Actions**, **General** da organização, confira que a política deixa rodar fluxo em
+   `pull_request_target`.
+2. Ligue o fluxo: `gh workflow enable chegada.yml`.
+3. Crie a variável do repositório `CHEGADA` com o valor `ligada`.
+
+Para parar, apague a variável `CHEGADA` ou rode `gh workflow disable chegada.yml`.
 
 ## Desligar
 

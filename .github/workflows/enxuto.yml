@@ -5,7 +5,7 @@ on:
   workflow_call:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: enxuto-${{ github.repository }}-${{ github.event.pull_request.number }}
@@ -16,17 +16,29 @@ jobs:
     name: Conserta o que pesa e informa o resto
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: O roteiro vem da base do pull request ou de um commit fixo com a soma conferida
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          ENXUTO_COMMIT: ee4a6cb3a7ef98953dea252c1854c9f3dcd94d18
+          ENXUTO_SOMA: 72acc27ac456f9a2f68d31dda1ce68642ef6deddb6a96bbe867efb7a44e2ccb4
+        run: |
+          if git cat-file -e "$BASE:scripts/enxuto.py" 2> /dev/null; then
+            git show "$BASE:scripts/enxuto.py" > "$RUNNER_TEMP/enxuto.py"
+          else
+            curl -fsSL "https://raw.githubusercontent.com/Hefesto-Team/hefesto-dualsense4unix/$ENXUTO_COMMIT/scripts/enxuto.py" -o "$RUNNER_TEMP/enxuto.py"
+            echo "$ENXUTO_SOMA  $RUNNER_TEMP/enxuto.py" | sha256sum -c - || { echo "enxuto: o roteiro baixado não é o do commit fixado; nada rodou"; exit 1; }
+          fi
       - name: Consertar e informar
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ github.event.pull_request.base.sha }}
           GRAVAR: ${{ github.repository != 'Hefesto-Team/hefesto-dualsense4unix' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && '--gravar' || '' }}
-        run: |
-          curl -fsSL https://raw.githubusercontent.com/Hefesto-Team/hefesto-dualsense4unix/dev/scripts/enxuto.py -o "$RUNNER_TEMP/enxuto.py"
-          python3 "$RUNNER_TEMP/enxuto.py" pr "$BASE" $GRAVAR
+        run: python3 "$RUNNER_TEMP/enxuto.py" pr "$BASE" $GRAVAR

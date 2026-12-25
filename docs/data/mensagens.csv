@@ -68,7 +68,7 @@ robo.revisao,Perguntas para quem revisa:
 robo.nao-medido,Não medido nesta corrida:
 robo.mailmap,"Linha proposta para o `.mailmap`, com o endereço `noreply` do GitHub (nunca o e-mail pessoal): `{linha}`"
 robo.entrou,"Entrou no `dev`. Obrigado, @{autor}! O seu nome vai nas notas da próxima versão e na lista de quem contribuiu."
-robo.dependabot-grande,Esta atualização muda a versão principal de uma biblioteca: espera a aprovação de uma pessoa da equipe.
+robo.dependabot-grande,Esta atualização muda a versão principal de uma biblioteca ou mexe nos fluxos do GitHub: espera a aprovação de uma pessoa da equipe.
 robo.rodape,Este comentário se atualiza a cada envio. Queda de rede ou do GitHub não aparece aqui.
 robo.creditos-titulo,Quem já contribuiu com o Hefesto
 robo.creditos-abre,"Lista refeita pelo robô a cada semana, em ordem alfabética: o nome público no GitHub e os pull requests que entraram, além de quem faz o projeto, que está no README. Não se edita à mão."

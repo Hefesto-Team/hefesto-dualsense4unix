@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import re
 import subprocess
@@ -1350,6 +1351,42 @@ def planejar_rulesets(c: Contexto) -> list[Acao]:
     return acoes
 
 
+def etapas_ligadas(c: Contexto, do_arquivo: dict[str, Any], pedidas: list[str]) -> list[str]:
+    por_nome = {e["nome"]: e for e in do_arquivo.get("etapas") or [] if e.get("rulesets")}
+    alvos = sorted({alvo for e in por_nome.values() for alvo in e["rulesets"]})
+    if not alvos:
+        return []
+    _, lista = c.gh.ler(f"repos/{c.repo}/rulesets?includes_parents=false")
+    ids = {x["name"]: x["id"] for x in lista}
+    if any(alvo not in ids for alvo in alvos):
+        return []
+    reais = {alvo: c.gh.ler(f"repos/{c.repo}/rulesets/{ids[alvo]}")[1] for alvo in alvos}
+    aplicativos: dict[str, int | None] = {}
+
+    def casa(nomes: list[str]) -> bool:
+        for r in com_as_etapas(do_arquivo, nomes)["rulesets"]:
+            if r["nome"] not in reais:
+                continue
+            curto = r.get("excecao_do_aplicativo")
+            if curto and curto not in aplicativos:
+                status, a = c.gh.ler(f"apps/{quote(curto, safe='')}", aceita=(200, 404))
+                aplicativos[curto] = int(a["id"]) if status == 200 else None
+            if curto and aplicativos[curto] is None:
+                return False
+            if not contem(reais[r["nome"]], corpo_do_ruleset(r, aplicativos[curto] if curto else None)):
+                return False
+        return True
+
+    if casa(pedidas):
+        return []
+    outras = [n for n in por_nome if n not in pedidas]
+    for quantas in range(1, len(outras) + 1):
+        for juntas in itertools.combinations(outras, quantas):
+            if casa([*pedidas, *juntas]):
+                return list(juntas)
+    return []
+
+
 def _vistas_ids(c: Contexto, numero: int) -> dict[str, int]:
     _, campos = c.gh.ler(f"orgs/{c.dono}/projectsV2/{numero}/fields")
     return {x["name"]: int(x["id"]) for x in campos}
@@ -1570,6 +1607,8 @@ def principal(argv: list[str] | None = None, gh: Gh | None = None) -> int:
                     "antes do primeiro push de um histórico com merges)")
     ap.add_argument("--etapa", default="", help="soma ao arquivo as etapas citadas (as de `etapas:`), que só "
                     "valem depois do ensaio verde que cada uma diz")
+    ap.add_argument("--desligar", default="", help="as etapas ligadas no GitHub que este comando pode desfazer "
+                    "(é como se volta atrás)")
     ap.add_argument("--detalhe", type=Path, help="arquivo para o detalhe (padrão: stderr)")
     a = ap.parse_args(argv)
     a.conferir = a.conferir or not (a.aplicar or a.acertar_os_marcos)
@@ -1586,7 +1625,7 @@ def principal(argv: list[str] | None = None, gh: Gh | None = None) -> int:
 
     gh = gh or Gh()
     try:
-        dados = carregar(a.arquivo, validado=not a.acertar_os_marcos)
+        dados = do_arquivo = carregar(a.arquivo, validado=not a.acertar_os_marcos)
         if a.etapa and not a.acertar_os_marcos:
             dados = com_as_etapas(dados, [n for n in a.etapa.split(",") if n])
     except SystemExit as e:
@@ -1618,6 +1657,18 @@ def principal(argv: list[str] | None = None, gh: Gh | None = None) -> int:
             return encerrar(2, f"recusado: {motivo}")
 
     c = Contexto(gh, a.repo, dados, versoes)
+    if "rulesets" in grupos:
+        try:
+            ligadas = etapas_ligadas(c, do_arquivo, [n for n in a.etapa.split(",") if n])
+        except (ErroDeServidor, SystemExit, KeyError, TypeError):
+            ligadas = []
+        esquecidas = [n for n in ligadas if n not in a.desligar.split(",")]
+        detalhe += [f"etapa ligada no GitHub e fora deste comando: {n}; para manter, repita `--etapa` com ela; "
+                    f"para voltar atrás, `--desligar {n}`" for n in esquecidas]
+        if esquecidas and a.aplicar:
+            return encerrar(2, f"recusado: este comando desligaria {', '.join(esquecidas)}, que o GitHub já tem; "
+                               f"repita com `--etapa {','.join([n for n in a.etapa.split(',') if n] + esquecidas)}` "
+                               f"ou diga `--desligar {','.join(esquecidas)}`")
     acoes, sem_medida = planejar(c, grupos)
     detalhe += [_linha(f"falta: {x.texto}", x) for x in acoes]
     detalhe += [f"sem medida: {m}" for m in sem_medida]
