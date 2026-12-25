@@ -8960,6 +8960,7 @@ def test_o_mouse_devagar_nao_conta_engasgo_e_o_silencio_no_meio_do_gesto_conta(p
         anda(0.001, (rx.REL_X, 5), (rx.REL_Y, 1))
     assert anda(0.03, (rx.REL_X, 1), (rx.REL_Y, -6)) == 1, "o silêncio no meio do gesto é engasgo, em qualquer eixo"
     assert anda(0.03, (rx.REL_X, 1)) == 1, "quem freou e recomeçou devagar não engasgou"
+    assert anda(0.03, (rx.REL_X, 9)) == 1, "quem vinha devagar e acelerou não engasgou"
 
 
 def test_a_espera_nao_tem_prazo_e_o_parar_acorda_o_fio(monkeypatch, pipes):
