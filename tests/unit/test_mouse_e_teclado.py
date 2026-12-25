@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import pathlib
 import sys
 import time
@@ -23,7 +24,7 @@ from hefesto_dualsense4unix.core import roteador_de_movimento as rot
 from hefesto_dualsense4unix.core.evdev_reader import PontoDeToque
 from hefesto_dualsense4unix.core.evdev_reader import TouchState
 from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
-from hefesto_dualsense4unix.integrations import uinput_mouse
+from hefesto_dualsense4unix.integrations import entrega_a_parte as ep, uinput_mouse
 from hefesto_dualsense4unix.profiles.schema import ProfileCursorConfig
 from hefesto_dualsense4unix.profiles.schema import ProfileMovimentoConfig
 from collections.abc import Callable
@@ -7460,3 +7461,105 @@ def test_o_cursor_anda_numa_escrita_so(monkeypatch, classe: Any, andar: Any) -> 
     eventos = [e[2:] for e in uinput_mouse._EVENTO.iter_unpack(cru)]
     assert (fd, [e[:2] for e in eventos]) == (77, [(2, 0), (2, 1), (0, 0)])
     assert eventos[0][2] > 0 > eventos[1][2] and eventos[2][2] == 0
+
+
+class _CursorAParte:
+    def __init__(self, dono: str | None = "aa") -> None:
+        self.lido, self.no = os.pipe()
+        self.fonte, self.fisico = os.pipe()
+        os.set_blocking(self.lido, False)
+        self.dono, self.mouse = dono, UinputMouseDevice(poll_hz=100)
+        self.mouse._device = SimpleNamespace(_Device__uinput_fd=self.no, emit=lambda *_a, **_k: None)
+        self.mouse._uinput_mod = SimpleNamespace(REL_X=(2, 0), REL_Y=(2, 1), REL_WHEEL=(2, 8), REL_HWHEEL=(2, 6))
+        self.mouse.abrir_a_fonte = lambda _dono: os.dup(self.fonte)
+
+    def mandar(self, lx: int) -> None:
+        os.write(self.fisico, bytes((1, lx, 128, 128, 128, 0, 0, 0, 8)) + bytes(55))
+
+    def dizer(self, lx: int) -> None:
+        self.mouse.dispatch(lx=lx, ly=128, rx=128, ry=128, l2=0, r2=0, buttons=frozenset(),
+                            maos=[(lx, 128, 128, 128)], donos=[self.dono], now=time.monotonic())
+
+    def andou(self, por: float) -> int:
+        with contextlib.suppress(BlockingIOError):
+            while os.read(self.lido, 65536):
+                pass
+        time.sleep(por)
+        with contextlib.suppress(BlockingIOError):
+            return sum(e[4] for e in uinput_mouse._EVENTO.iter_unpack(os.read(self.lido, 65536)) if e[2:4] == (2, 0))
+        return 0
+
+    def ate(self, serve: Any) -> bool:
+        return any(serve(self.andou(0.03)) for _ in range(100))
+
+
+@pytest.fixture
+def cursor_a_parte(monkeypatch):
+    monkeypatch.setattr(ep, "PROCESSO", ep._Processo())
+    cursor = _CursorAParte()
+    yield cursor
+    cursor.mouse.recolher_a_entrega()
+    ep.PROCESSO.parar()
+    for fd in (cursor.lido, cursor.no, cursor.fonte, cursor.fisico):
+        os.close(fd)
+
+
+def test_o_cursor_anda_e_para_pelo_controle_sem_esperar_o_servico(cursor_a_parte) -> None:
+    c = cursor_a_parte
+    c.mandar(250)
+    c.dizer(250)
+    assert c.mouse._entrega is not None and c.ate(lambda n: n > 0)
+    c.mandar(6)
+    c.mouse._entrega.bater()
+    assert c.ate(lambda n: n < 0)
+    c.mandar(128)
+    c.mouse._entrega.bater()
+    assert c.ate(lambda n: n == 0)
+
+
+def test_o_cursor_para_quando_o_servico_se_cala(cursor_a_parte) -> None:
+    c = cursor_a_parte
+    c.mandar(250)
+    c.dizer(250)
+    assert c.ate(lambda n: n > 0)
+    fim = time.monotonic() + 0.9
+    while time.monotonic() < fim:
+        c.mandar(250)
+        time.sleep(0.05)
+    assert c.andou(0.15) == 0
+    c.mandar(250)
+    c.dizer(250)
+    assert c.ate(lambda n: n > 0)
+
+
+def test_sem_o_controle_aberto_o_cursor_segue_pelo_servico(cursor_a_parte, monkeypatch) -> None:
+    c, andou = cursor_a_parte, []
+    c.dono = None
+    monkeypatch.setattr(c.mouse, "_emit_move", lambda *a: andou.append(a))
+    c.dizer(250)
+    assert andou and c.mouse._entrega is None
+
+
+def test_recolher_o_cursor_devolve_a_fonte_e_o_movimento_ao_servico(cursor_a_parte) -> None:
+    c, abertas = cursor_a_parte, []
+    c.mouse.abrir_a_fonte = lambda _d: abertas.append(os.dup(c.fonte)) or abertas[-1]
+    c.dizer(250)
+    os.fstat(abertas[0])
+    sub_mouse.soltar_o_mouse(SimpleNamespace(_mouse_device=c.mouse))
+    with pytest.raises(OSError):
+        os.fstat(abertas[0])
+    assert c.mouse._entrega is None
+
+
+def test_o_mouse_ligado_abre_a_fonte_de_cada_controle(monkeypatch) -> None:
+    from hefesto_dualsense4unix.integrations import hidraw_broker_client as broker
+
+    monkeypatch.setattr(UinputMouseDevice, "start", lambda _s: True)
+    monkeypatch.setattr(session, "save_mouse_emulation", lambda *_a, **_k: None)
+    monkeypatch.setattr(broker, "make_broker_opener", lambda _d: {"/dev/hidraw7": 7}.__getitem__)
+    daemon = SimpleNamespace(
+        _mouse_device=None, config=DaemonConfig(),
+        controller=SimpleNamespace(hidraw_path={"aa": "/dev/hidraw7", "bb": None}.get))
+    assert sub_mouse.start_mouse_emulation(daemon)
+    abrir = daemon._mouse_device.abrir_a_fonte
+    assert (abrir("aa"), abrir("bb")) == (7, None)

@@ -19,6 +19,8 @@ from hefesto_dualsense4unix.core.limites_do_mouse import (
     SCROLL_SPEED_MIN,
 )
 from hefesto_dualsense4unix.core.taxa_do_laco import DEFAULT_POLL_HZ
+from hefesto_dualsense4unix.integrations import entrega_a_parte
+from hefesto_dualsense4unix.integrations import entrega_a_parte_filho as filho
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled
 
@@ -299,6 +301,7 @@ class UinputMouseDevice:
     def stop(self) -> None:
         if self._device is None:
             return
+        self.recolher_a_entrega()
         with contextlib.suppress(Exception):
             self._device.destroy()
         self._device = None
@@ -433,6 +436,7 @@ class UinputMouseDevice:
 
     @_um_escritor_por_vez
     def soltar_o_que_segura(self) -> None:
+        self.recolher_a_entrega()
         segurados = self._codigos_apertados | self._setas_apertadas
         self._codigos_apertados = frozenset()
         self._codigos_reais = frozenset()
@@ -460,6 +464,7 @@ class UinputMouseDevice:
         now: float | None = None,
         maos: Sequence[tuple[int, int, int, int]] | None = None,
         rolam: frozenset[int] = frozenset(),
+        donos: Sequence[str | None] = (),
     ) -> None:
         if self._device is None or self._uinput_mod is None:
             return
@@ -480,12 +485,16 @@ class UinputMouseDevice:
             self._last_scroll_at = -math.inf
         do_cursor: list[tuple[int, int]] = []
         da_rolagem: list[tuple[int, int]] = []
+        a_parte: list[tuple[str | None, tuple[int, int, int, int]]] = []
         for indice, (mx, my, nx, ny) in enumerate(maos or ((lx, ly, rx, ry),)):
             pares = {EIXO_ESQUERDO: (mx, my), EIXO_DIREITO: (nx, ny)}
             cursor = [pares[e] for e in self._eixos_do_cursor]
             (da_rolagem if indice in rolam else do_cursor).extend(cursor)
+            if indice not in rolam:
+                a_parte.append((donos[indice] if indice < len(donos) else None,
+                                (mx, my, nx, ny)))
             da_rolagem.extend(pares[e] for e in self._eixos_da_rolagem)
-        if do_cursor:
+        if do_cursor and not self._andar_a_parte(a_parte, do_cursor, now):
             self._emit_move(do_cursor, now)
         if da_rolagem:
             self._emit_scroll(da_rolagem, now)
@@ -634,6 +643,73 @@ class UinputMouseDevice:
         if ix == 0 and iy == 0:
             return
         _andar_de_uma_vez(self._device, self._uinput_mod, ix, iy)
+
+    abrir_a_fonte: Callable[[str], int | None] | None = None
+    _entrega: Any = None
+    _donos_da_entrega: tuple[str | None, ...] = ()
+    _fontes_da_entrega: tuple[int, ...] = ()
+    _entrega_outra_vez: float = -math.inf
+
+    def recolher_a_entrega(self) -> None:
+        entrega, self._entrega = self._entrega, None
+        self._donos_da_entrega = ()
+        if entrega is not None:
+            entrega.soltar()
+
+    def _ligar_a_entrega(self, donos: tuple[str | None, ...], now: float) -> bool:
+        self.recolher_a_entrega()
+        fd = getattr(self._device, _FD_DO_UINPUT, None)
+        if now < self._entrega_outra_vez or self.abrir_a_fonte is None or not isinstance(fd, int):
+            return False
+        self._entrega_outra_vez = now + 1.0
+        fontes: list[int] = []
+        quais: list[int] = []
+        for dono in donos:
+            fonte = self.abrir_a_fonte(dono) if dono else None
+            if fonte is not None:
+                fontes.append(fonte)
+            quais.append(len(fontes) if fonte is not None else 0)
+        if fontes:
+            self._entrega = entrega_a_parte.abrir(
+                filho.OP_CURSOR, 0, filho.PASSO.pack(0, 1.0, 0.0, 1.0, 1.0, 1.0),
+                fd, fontes, self.recolher_a_entrega)
+        if self._entrega is None:
+            return False
+        self._donos_da_entrega, self._fontes_da_entrega = donos, tuple(quais)
+        logger.info("cursor_a_parte_ligado", maos=len(donos), fontes=len(fontes))
+        return True
+
+    def _andar_a_parte(
+        self, maos: list[tuple[str | None, tuple[int, int, int, int]]],
+        pares: list[tuple[int, int]], now: float,
+    ) -> bool:
+        ajuste = self._ajuste or AjusteDoCursor()
+        mexe = any(
+            math.hypot(x - STICK_CENTER, y - STICK_CENTER) > ajuste.zona_morta for x, y in pares)
+        donos = tuple(dono for dono, _ in maos)
+        entrega = self._entrega
+        if entrega is not None and entrega.estado() != filho.ABERTO:
+            self.recolher_a_entrega()
+            entrega = None
+        if entrega is None and not mexe:
+            return False
+        if (entrega is None or donos != self._donos_da_entrega) and not self._ligar_a_entrega(
+                donos, now):
+            return False
+        entrega = self._entrega
+        sticks = sum(1 << i for i, e in enumerate((EIXO_ESQUERDO, EIXO_DIREITO))
+                     if e in self._eixos_do_cursor)
+        entrega.bater()
+        if mexe and self._ajuste is not None:
+            self._notou_movimento(now)
+        parado = (STICK_CENTER,) * 4
+        regra = filho.PASSO.pack(
+            mexe, 1.0 / max(1, self.poll_hz), self.mouse_speed * MOUSE_PX_PER_SEC_STEP,
+            ajuste.zona_morta, ajuste.curva, self._fator)
+        regra += b"".join(
+            filho.MAO.pack(qual, sticks, *(parado if qual else eixos))
+            for qual, (_, eixos) in zip(self._fontes_da_entrega, maos, strict=True))
+        return bool(entrega.dizer(filho.OP_PASSO, regra))
 
     def _emit_scroll(self, pares: list[tuple[int, int]], now: float) -> None:
         step_v = sum(_compute_scroll_step(y) for _x, y in pares)

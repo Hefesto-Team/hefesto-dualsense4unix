@@ -22,7 +22,8 @@ from hefesto_dualsense4unix.core.numeros_da_sony import (
     VENDOR_SONY,
 )
 from hefesto_dualsense4unix.core.rumble import pedido_mais_forte
-from hefesto_dualsense4unix.integrations import classe_do_rumble
+from hefesto_dualsense4unix.integrations import classe_do_rumble, entrega_a_parte
+from hefesto_dualsense4unix.integrations import entrega_a_parte_filho as filho
 from hefesto_dualsense4unix.utils import sd_notify
 from hefesto_dualsense4unix.utils.espera import prontos_para_ler
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -421,7 +422,7 @@ class EfeitoDoJogo(NamedTuple):
 
 
 @dataclass
-class UinputGamepad:
+class UinputGamepad(entrega_a_parte.PadAParte):
     name: str = DEVICE_NAME
     vendor: int = XBOX360_VENDOR
     product: int = XBOX360_PRODUCT
@@ -437,6 +438,7 @@ class UinputGamepad:
     _ecodes: Any = None
     _last_buttons: frozenset[str] = field(default_factory=frozenset)
     _last_axes: tuple[int, int, int, int, int, int] | None = None
+    _gatilhos_no_jogo: list[bool | None] = field(default_factory=lambda: [False, False])
     _ff_supported: bool = False
     _ff_effects: dict[int, EfeitoDoJogo | tuple[int, int, int]] = field(default_factory=dict)
     _ff_playing: dict[int, float] = field(default_factory=dict)
@@ -639,6 +641,7 @@ class UinputGamepad:
         if fio is not None:
             self._ff_pare.set()
         with self._escrita_trava:
+            self.recolher_a_entrega()
             device = self.__dict__.pop("_device", None)
             self._device = None
         no_deposito: str | None = self.__dict__.pop("_no_deposito", None)
@@ -664,6 +667,7 @@ class UinputGamepad:
         self._ecodes = None
         self._last_buttons = frozenset()
         self._last_axes = None
+        self._gatilhos_no_jogo = [False, False]
         self._ff_supported = False
         self._ff_effects.clear()
         self._ff_playing.clear()
@@ -744,7 +748,10 @@ class UinputGamepad:
         r2: int,
     ) -> None:
         with self._escrita_trava:
-            self._forward_analog(lx, ly, rx, ry, l2, r2)
+            self._comecar_o_quadro()
+            self._eixos_ditos = (lx, ly, rx, ry, l2, r2)
+            if not self._publicar():
+                self._forward_analog(lx, ly, rx, ry, l2, r2)
 
     def _forward_analog(self, lx: int, ly: int, rx: int, ry: int, l2: int, r2: int) -> None:
         if self._device is None or self._ecodes is None:
@@ -779,9 +786,10 @@ class UinputGamepad:
                 self._device.write(ec.EV_ABS, code, axes[idx])
                 emitido = True
         for idx, code in ((4, ec.BTN_TL2), (5, ec.BTN_TR2)):
-            antes = self._gatilho_apertado(last[idx], False) if last else False
-            agora = self._gatilho_apertado(axes[idx], antes)
+            antes = self._gatilhos_no_jogo[idx - 4]
+            agora = self._gatilho_apertado(axes[idx], bool(antes))
             if agora != antes:
+                self._gatilhos_no_jogo[idx - 4] = agora
                 self._device.write(ec.EV_KEY, code, 1 if agora else 0)
                 emitido = True
         if emitido:
@@ -796,7 +804,70 @@ class UinputGamepad:
 
     def forward_buttons(self, pressed: frozenset[str]) -> None:
         with self._escrita_trava:
-            self._forward_buttons(pressed)
+            self._assumir_o_quadro()
+            self._botoes_ditos = pressed
+            if not self._publicar():
+                self._forward_buttons(pressed)
+
+    _eixos_ditos: tuple[int, int, int, int, int, int] = (128, 128, 128, 128, 0, 0)
+    _botoes_ditos: frozenset[str] = frozenset()
+
+    def _trava_da_entrega(self) -> threading.RLock:
+        return self._escrita_trava
+
+    def _no_da_entrega(self) -> tuple[int, int, int, bytes] | None:
+        fd = getattr(self._device, "fd", None)
+        if not isinstance(fd, int) or fd < 0 or self._ecodes is None:
+            return None
+        return filho.NO_UINPUT, fd, 0, self._os_codigos(self._ecodes)
+
+    def _os_codigos(self, ec: Any) -> bytes:
+        from hefesto_dualsense4unix.integrations.uhid_gamepad import ONDE_ESTAO_OS_BOTOES
+
+        eixos = [ec.ABS_X, ec.ABS_Y, ec.ABS_RX, ec.ABS_RY]
+        ditos = []
+        if self.mascara_no_jogo == "nintendo":
+            ditos = [(filho.GATILHO, onde, codigo, LIMIAR_DO_GATILHO, LIMIAR_DO_GATILHO_SOLTO)
+                     for onde, codigo in ((4, ec.BTN_TL2), (5, ec.BTN_TR2))]
+        else:
+            eixos += [ec.ABS_Z, ec.ABS_RZ]
+        ditos += [(filho.EIXO, onde, codigo, 0, 0) for onde, codigo in enumerate(eixos)]
+        ditos += [(filho.HAT_X, 0, ec.ABS_HAT0X, 0, 0), (filho.HAT_Y, 0, ec.ABS_HAT0Y, 0, 0)]
+        for onde, bits in ONDE_ESTAO_OS_BOTOES:
+            for nome, bit in bits.items():
+                codigo = self._resolve_evdev(nome, ec)
+                if codigo is not None:
+                    ditos.append((filho.BOTAO, onde, codigo, bit, 0))
+        return b"".join(filho.CODIGO.pack(*dito) for dito in ditos)
+
+    def _a_regra(self) -> bytes:
+        from hefesto_dualsense4unix.integrations.uhid_gamepad import (
+            corpo_dos_comandos,
+            os_bits_dos_botoes,
+        )
+
+        return entrega_a_parte.regra(
+            corpo_dos_comandos(self._eixos_ditos, self._botoes_ditos), self._passa,
+            os_bits_dos_botoes(self._botoes_ditos ^ self._passa.crus), False)
+
+    def _publicar(self) -> bool:
+        entrega = self._entrega
+        if entrega is None:
+            return False
+        if entrega.estado() != filho.ABERTO:
+            self.recolher_a_entrega()
+            return False
+        return entrega.dizer(filho.OP_REGRA, self._a_regra())
+
+    def _voltar_da_entrega(self, entrega: entrega_a_parte.Canal) -> None:
+        from hefesto_dualsense4unix.integrations.uhid_gamepad import botoes_do_corpo
+
+        if entrega.contas()[1]:
+            corpo = entrega.corpo_no_jogo()
+            lx, ly, rx, ry, l2, r2 = corpo[:6]
+            self._last_axes = (lx, ly, rx, ry, l2, r2)
+            self._last_buttons = botoes_do_corpo(corpo)
+            self._gatilhos_no_jogo = [None, None]
 
     def _forward_buttons(self, pressed: frozenset[str]) -> None:
         if self._device is None or self._ecodes is None:
@@ -1072,6 +1143,10 @@ class UinputGamepad:
         if self._device is None:
             return None
         ultimo = self._last_axes
+        entrega = self._entrega
+        if entrega is not None and entrega.contas()[1]:
+            lx, ly, rx, ry = entrega.corpo_no_jogo()[:4]
+            return lx, ly, rx, ry
         if ultimo is None:
             return None
         return (ultimo[0], ultimo[1], ultimo[2], ultimo[3])

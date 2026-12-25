@@ -1668,9 +1668,11 @@ async def soltar_o_controle(daemon: DaemonProtocol) -> None:
 
 async def shutdown(daemon: DaemonProtocol) -> None:
     from hefesto_dualsense4unix.daemon.subsystems import parar
+    from hefesto_dualsense4unix.integrations.entrega_a_parte import PROCESSO
 
     logger.info("daemon_shutting_down")
     await parar(daemon)
+    PROCESSO.parar()
     logger.info("daemon_stopped")
 
 

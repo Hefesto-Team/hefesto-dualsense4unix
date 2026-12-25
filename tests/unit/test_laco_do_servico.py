@@ -1970,7 +1970,7 @@ class _VpadEspiao:
     def set_motion_streaming(self, ligado: bool) -> None:  # pragma: no cover
         pass
 
-    def forward_motion(self, janela: bytes) -> None:
+    def forward_motion(self, janela: bytes, **_como: bool) -> None:
         self.janelas.append(bytes(janela))
 
     def forward_touchpad_click(self, apertado: bool) -> None:

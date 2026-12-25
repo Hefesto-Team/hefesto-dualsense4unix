@@ -4420,6 +4420,7 @@ FIOS_FIXOS_DO_SERVICO: tuple[FiosDeUmDono, ...] = (
     FiosDeUmDono(("hefesto-lancame",), "o lançamento dos jogos"),
     FiosDeUmDono(("hefesto-lancado",), "o lançador do som"),
     FiosDeUmDono(("hefesto-entrada",), "a entrega da entrada aos pads"),
+    FiosDeUmDono(("hefesto-entrega",), "o processo que entrega o controle ao jogo"),
     FiosDeUmDono(("hefesto-dsu",), "o servidor DSU"),
     FiosDeUmDono(("hefesto-conexoe",), "o vigia das conexões"),
     FiosDeUmDono(("hefesto-central",), "a central do rádio"),

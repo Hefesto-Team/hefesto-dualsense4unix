@@ -2031,6 +2031,39 @@ def a_entrega_acordou(daemon: Any) -> bool:
     return False
 
 
+def o_que_passa_direto(
+    daemon: Any, uniq: str | None, crus: frozenset[str], arranjo: Any,
+    gatilhos: bool,
+) -> Any:
+    from hefesto_dualsense4unix.daemon.subsystems.big_picture import da_big_picture
+    from hefesto_dualsense4unix.daemon.subsystems.navegacao_interna import da_navegacao
+    from hefesto_dualsense4unix.integrations import entrega_a_parte as a_parte
+    from hefesto_dualsense4unix.integrations.entrega_a_parte_filho import CURVA
+
+    store = getattr(daemon, "store", None)
+    if arranjo is not None:
+        return a_parte.NADA
+    mascara = a_parte.EIXOS
+    if not (filtro_de_botao.alguma(store) or ativacao_de_botao.alguma(store)
+            or remapeamento_da_peca(store, uniq)):
+        if gatilhos and cortar_pelo_limiar(store, uniq, 1, 1) == (1, 1):
+            mascara |= a_parte.GATILHOS
+        nav, bp = da_navegacao(daemon), da_big_picture(daemon)
+        if not (nav is not None and nav.age()) and not (bp is not None and bp.agindo(daemon)):
+            mascara |= a_parte.BOTOES
+    curva = curva_do_analogico.da_peca(store, uniq)
+    dita = b""
+    if curva is not None:
+        troca = curva.troca != (
+            bool(curva.trocar_com) and curva_do_analogico.segurado(store, uniq))
+        dita = CURVA.pack(
+            1, curva.zona_interna, curva.zona_externa, curva_do_analogico.CURVAS.index(curva.forma),
+            curva.sensibilidade,
+            sum(1 << i for i, e in enumerate(curva_do_analogico.EIXOS) if e in curva.inverter),
+            troca, curva.gatilho_inicio, curva.gatilho_fim)
+    return a_parte.OQuePassa(mascara, crus, dita)
+
+
 def dispatch_gamepad(
     daemon: DaemonProtocol,
     state: Any,
@@ -2051,6 +2084,7 @@ def dispatch_gamepad(
         if o_pad_da_peca_muda_repousa(device, getattr(daemon, "_motion_reader", None)):
             return
         buttons_pressed, soltos = _apertos_do_primario(daemon, device, buttons_pressed)
+        crus = buttons_pressed
         do_edge = botoes_do_edge_no_estado(state)
         buttons_pressed = buttons_pressed | do_edge if do_edge else buttons_pressed
         buttons_pressed = com_os_acionadores(
@@ -2066,6 +2100,7 @@ def dispatch_gamepad(
                 daemon, primary_identity(daemon), com_o_ps, (state.l2_raw, state.r2_raw), l2, r2
             )
             l2, r2 = gatilhos_dos_acionadores(daemon, primary_identity(daemon), l2, r2)
+            gatilhos_crus = (l2, r2) == (state.l2_raw, state.r2_raw)
             botoes = buttons_pressed
             arranjo = roteador_ativo(store)
             uniq = primary_identity(daemon) if arranjo is not None else None
@@ -2108,6 +2143,10 @@ def dispatch_gamepad(
             if com_curva:
                 lx, ly, rx, ry, l2, r2 = entregar_os_analogicos(
                     store, primary_identity(daemon), lx, ly, rx, ry, l2, r2)
+            if hasattr(device, "combinar"):
+                passa = o_que_passa_direto(
+                    daemon, primary_identity(daemon), crus, arranjo, gatilhos_crus)
+                soltos = device.combinar(passa, soltos)
             device.forward_analog(lx=lx, ly=ly, rx=rx, ry=ry, l2=l2, r2=r2)
             if com_modo:
                 if tocados:

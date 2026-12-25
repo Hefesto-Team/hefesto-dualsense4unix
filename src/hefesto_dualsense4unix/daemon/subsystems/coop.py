@@ -1869,7 +1869,7 @@ class CoopManager:
                     if o_pad_da_peca_muda_repousa(player.vpad, leitor_do_mudo):
                         continue
                     snap = player.reader.snapshot()
-                    botoes = snap.buttons_pressed
+                    botoes = crus = snap.buttons_pressed
                     do_edge = self._botoes_do_edge(player)
                     if do_edge:
                         botoes = botoes | do_edge
@@ -1889,6 +1889,7 @@ class CoopManager:
                         self._daemon, player.identity, com_o_ps, (snap.l2_raw, snap.r2_raw), l2, r2
                     )
                     l2, r2 = gatilhos_dos_acionadores(self._daemon, player.identity, l2, r2)
+                    gatilhos_crus = (l2, r2) == (snap.l2_raw, snap.r2_raw)
                     botoes, soltos = roubar_o_que_navega(self._daemon, botoes, soltos)
                     botoes, soltos = levar_o_big_picture(
                         self._daemon, player.identity, botoes, soltos
@@ -1932,6 +1933,11 @@ class CoopManager:
                     if com_curva:
                         lx, ly, rx, ry, l2, r2 = entregar_os_analogicos(
                             store, player.identity, lx, ly, rx, ry, l2, r2)
+                    if hasattr(player.vpad, "combinar"):
+                        passa = o_que_passa_direto(
+                            self._daemon, player.identity, crus, arranjo_de_movimento,
+                            gatilhos_crus)
+                        soltos = player.vpad.combinar(passa, soltos)
                     player.vpad.forward_analog(
                         lx=lx,
                         ly=ly,
@@ -2677,6 +2683,7 @@ from hefesto_dualsense4unix.daemon.subsystems.gamepad import (  # noqa: E402
     gatilhos_dos_acionadores,
     moldar_os_analogicos,
     o_pad_da_peca_muda_repousa,
+    o_que_passa_direto,
     ralos_do_mic,
     segurados_na_volta,
     sem_o_eixo_do_gesto,

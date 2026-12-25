@@ -17723,7 +17723,7 @@ class TestWaitForBind:
         nomes = ("dpad_up", "dpad_down", "dpad_left", "dpad_right")
         pressed = frozenset(n for i, n in enumerate(nomes) if combo & (1 << i))
 
-        hat = UhidDualSense._dpad_hat(pressed)
+        hat = uhid_gamepad._o_hat(pressed)
 
         assert hat == _HAT_BY_VECTOR[UinputGamepad._dpad_vector(pressed)]
 

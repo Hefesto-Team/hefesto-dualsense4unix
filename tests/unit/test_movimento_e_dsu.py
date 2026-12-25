@@ -2379,7 +2379,7 @@ class _PadQueConta:
     def set_motion_streaming(self, on: bool) -> None:
         self.streaming.append(bool(on))
 
-    def forward_motion(self, janela: bytes) -> None:
+    def forward_motion(self, janela: bytes, **_como: bool) -> None:
         self.janelas.append(bytes(janela))
 
 
@@ -2547,7 +2547,7 @@ class _PadDoLote:
     def set_motion_streaming(self, on: bool) -> None:
         self.streaming.append(bool(on))
 
-    def forward_motion(self, janela: bytes) -> None:
+    def forward_motion(self, janela: bytes, **_como: bool) -> None:
         self.janelas.append(bytes(janela))
 
     def forward_touchpad_click(self, pressed: bool) -> None:

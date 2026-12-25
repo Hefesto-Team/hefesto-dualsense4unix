@@ -588,11 +588,109 @@
    "de": "min(self._ultima + INTERVALO_MINIMO_DA_VOLTA_S, passo)",
    "para": "min(self._ultima + INTERVALO_MINIMO_DA_VOLTA_S, math.inf)",
    "antigos": []
+  },
+  {
+   "o_que": "o processo à parte lê o controle e escreve no controle virtual sem passar pelo serviço",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrega_a_parte_filho.py",
+   "de": "            pad.lugar.contar(0)\n            self._andar(indice, pad)\n",
+   "para": "            pad.lugar.contar(0)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o botão que o serviço acrescenta chega ao jogo por cima do que passa direto",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrega_a_parte.py",
+   "de": "    direto = (passa.mascara & ~mudados)",
+   "para": "    direto = passa.mascara",
+   "antigos": []
+  },
+  {
+   "o_que": "o toque curto que o processo não entrega fica com o serviço",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrega_a_parte.py",
+   "de": "        return frozenset(s for s in soltos if not os_bits_dos_botoes((s,)) & passa.mascara)",
+   "para": "        return frozenset()",
+   "antigos": []
+  },
+  {
+   "o_que": "com o PS segurado, os outros botões não passam direto",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrega_a_parte_filho.py",
+   "de": "        if digital & PS or self.do_ps:",
+   "para": "        if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "a queda do processo da entrega avisa cada controle",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrega_a_parte.py",
+   "de": "            canal.o_filho_caiu()\n",
+   "para": "            pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o processo que não anda é derrubado",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrega_a_parte.py",
+   "de": "            logger.warning(\"entrega_a_parte_parada\", fonte=self._da_fonte)\n            PROCESSO.derrubar()\n",
+   "para": "            logger.warning(\"entrega_a_parte_parada\", fonte=self._da_fonte)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o serviço segura a mesma fonte aberta até recolher",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrega_a_parte.py",
+   "de": "        self._fontes = tuple(fontes)\n",
+   "para": "        self._fontes = ()\n        [os.close(f) for f in fontes]\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o processo da entrega sai quando o serviço some",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrega_a_parte_filho.py",
+   "de": "        if not dito:\n            return False\n",
+   "para": "        if not dito:\n            return True\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o encerramento do serviço para o processo da entrega",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/connection.py",
+   "de": "    PROCESSO.parar()\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "no modo Xbox, o serviço não repete o que o processo escreveu",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_gamepad.py",
+   "de": "            self._botoes_ditos = pressed\n            if not self._publicar():\n                self._forward_buttons(pressed)",
+   "para": "            self._botoes_ditos = pressed\n            self._publicar()\n            self._forward_buttons(pressed)",
+   "antigos": []
+  },
+  {
+   "o_que": "no modo Nintendo, o gatilho lembra que estava apertado",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_gamepad.py",
+   "de": "            antes = self._gatilhos_no_jogo[idx - 4]",
+   "para": "            antes = self._gatilho_apertado(last[idx], False) if last else False",
+   "antigos": []
+  },
+  {
+   "o_que": "o gatilho com limiar da tela não passa direto",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "        if gatilhos and cortar_pelo_limiar(store, uniq, 1, 1) == (1, 1):",
+   "para": "        if gatilhos:",
+   "antigos": []
+  },
+  {
+   "o_que": "a entrega à parte só liga com o jogo aberto",
+   "arquivo": "src/hefesto_dualsense4unix/core/physical_report_reader.py",
+   "de": "        if self._mudo or not self._jogo_agora():",
+   "para": "        if self._mudo:",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle virtual sai pelo processo à parte com o jogo aberto",
+   "arquivo": "src/hefesto_dualsense4unix/core/physical_report_reader.py",
+   "de": "        elif not self._vpad.entrega_viva(caminho):",
+   "para": "        elif False:",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 351000,
-  "porque": "os 25 antigos somam 321 465 letras e a junção 326 104: os nomes trocados nas colisões custam o resto. Em 23/12, a régua da volta atrasada passou a injetar a medida do processador em vez de depender do relógio da máquina e a ler pelo vigia o quadro onde o fio da entrada estava (328 325 letras). Em 23/12, as réguas da captura que se solta fora do laço e do acionador preso que se solta fora dele (330 793 letras). Em 24/12, as réguas do botão segurado na abertura do leitor (339 807 letras). Em 24/12, as réguas de quem alterna, trava ou dispara atalho com o botão segurado na volta: os modos que alternam por controle, no jogo e no computador (349 409 letras)."
+  "valor": 361000,
+  "porque": "os 25 antigos somam 321 465 letras e a junção 326 104: os nomes trocados nas colisões custam o resto. Em 23/12, a régua da volta atrasada passou a injetar a medida do processador em vez de depender do relógio da máquina e a ler pelo vigia o quadro onde o fio da entrada estava (328 325 letras). Em 23/12, as réguas da captura que se solta fora do laço e do acionador preso que se solta fora dele (330 793 letras). Em 24/12, as réguas do botão segurado na abertura do leitor (339 807 letras). Em 24/12, as réguas de quem alterna, trava ou dispara atalho com o botão segurado na volta: os modos que alternam por controle, no jogo e no computador (349 409 letras). Em 24/12, as réguas da entrega por processo à parte: o gesto com o serviço ocupado, a queda, o encerramento e os modos Xbox e Nintendo (359 653 letras)."
  }
 }

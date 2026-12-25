@@ -10,7 +10,7 @@ import re
 import struct
 import threading
 import time
-from collections.abc import Callable, Collection, Iterator
+from collections.abc import Callable, Collection, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, ClassVar
@@ -42,7 +42,8 @@ from hefesto_dualsense4unix.core.physical_report_reader import (
 )
 from hefesto_dualsense4unix.core.ritmo_do_fio import PISO_DA_VOLTA_S
 from hefesto_dualsense4unix.core.rumble import pedido_mais_forte
-from hefesto_dualsense4unix.integrations import o_cabo_em_espera, pad_usb, usb_pai
+from hefesto_dualsense4unix.integrations import entrega_a_parte, o_cabo_em_espera, pad_usb, usb_pai
+from hefesto_dualsense4unix.integrations import entrega_a_parte_filho as filho
 from hefesto_dualsense4unix.utils import sd_notify
 from hefesto_dualsense4unix.utils.espera import prontos_para_ler
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -198,11 +199,56 @@ _BUTTONS2_BITS: dict[str, int] = {
     "traseira_direita": 0x80,
 }
 
+ONDE_ESTAO_OS_BOTOES = (
+    (_BUTTONS0_OFFSET, _BUTTONS0_BITS), (_BUTTONS1_OFFSET, _BUTTONS1_BITS),
+    (_BUTTONS2_OFFSET, _BUTTONS2_BITS))
+
 _TOUCHPAD_BUTTONS = frozenset({
     "touchpad", "touchpad_press",
     "touchpad_left_press", "touchpad_middle_press", "touchpad_right_press",
 })
 _TOUCHPAD_BIT = 0x02
+_O_BIT_DO_BOTAO: dict[str, int] = {
+    **{nome: bit << (8 * _BUTTONS0_OFFSET) for nome, bit in _BUTTONS0_BITS.items()},
+    **{nome: bit << (8 * _BUTTONS1_OFFSET) for nome, bit in _BUTTONS1_BITS.items()},
+    **{nome: 0x0F << (8 * _BUTTONS0_OFFSET)
+       for nome in ("dpad_up", "dpad_down", "dpad_left", "dpad_right")},
+    **{nome: _TOUCHPAD_BIT << (8 * _BUTTONS2_OFFSET) for nome in _TOUCHPAD_BUTTONS},
+}
+
+
+def corpo_dos_comandos(eixos: Sequence[int], nomes: frozenset[str]) -> bytes:
+    corpo = bytearray(_INPUT_PAYLOAD_SIZE)
+    corpo[0:6] = bytes(eixos)
+    corpo[_BUTTONS0_OFFSET] = _o_hat(nomes) | _bitmask(nomes, _BUTTONS0_BITS)
+    corpo[_BUTTONS1_OFFSET] = _bitmask(nomes, _BUTTONS1_BITS)
+    corpo[_BUTTONS2_OFFSET] = _bitmask(nomes, _BUTTONS2_BITS)
+    return bytes(corpo)
+
+
+def botoes_do_corpo(corpo: bytes) -> frozenset[str]:
+    x, y = next((v for v, hat in _HAT_BY_VECTOR.items() if hat == corpo[_BUTTONS0_OFFSET] & 0x0F),
+                (0, 0))
+    nomes = {nome for onde, bits in ONDE_ESTAO_OS_BOTOES for nome, bit in bits.items()
+             if corpo[onde] & bit}
+    nomes |= {nome for nome, vale in (
+        ("dpad_left", x < 0), ("dpad_right", x > 0), ("dpad_up", y < 0), ("dpad_down", y > 0),
+    ) if vale}
+    return frozenset(nomes)
+
+
+def _o_hat(nomes: Collection[str]) -> int:
+    x = -1 if "dpad_left" in nomes else (1 if "dpad_right" in nomes else 0)
+    y = -1 if "dpad_up" in nomes else (1 if "dpad_down" in nomes else 0)
+    return _HAT_BY_VECTOR[(x, y)]
+
+
+def os_bits_dos_botoes(nomes: Collection[str]) -> int:
+    bits = 0
+    for nome in nomes:
+        bits |= _O_BIT_DO_BOTAO.get(nome, 0)
+    return bits
+
 
 _TOUCH_POINT_OFFSETS = (32, 36)
 _TOUCH_INACTIVE = 0x80
@@ -417,7 +463,7 @@ def _fala_de_vibracao(body: bytes) -> bool:
 
 
 @dataclass
-class UhidDualSense:
+class UhidDualSense(entrega_a_parte.PadAParte):
     player: int = 1
     identity: str | None = None
     product: ClassVar[int] = VPAD_PRODUCT
@@ -817,6 +863,7 @@ class UhidDualSense:
             fd = self._fd
             if fd is None:
                 return
+            self.recolher_a_entrega()
             self._fd = None
             no_deposito: str | None = self.__dict__.pop("_no_deposito", None)
             neutro = _report_neutro(self) if no_deposito else None
@@ -908,6 +955,7 @@ class UhidDualSense:
         with self._lock:
             if self._mudo:
                 return
+            self._comecar_o_quadro()
             self._axes = (lx & 0xFF, ly & 0xFF, rx & 0xFF, ry & 0xFF, l2 & 0xFF, r2 & 0xFF)
             self._emit_if_changed()
 
@@ -919,10 +967,11 @@ class UhidDualSense:
                 return
             novos = frozenset(pressed) - self._buttons
             self._pendentes = self._pendentes | novos
+            self._assumir_o_quadro()
             self._buttons = frozenset(pressed)
             self._emit_if_changed()
 
-    def forward_motion(self, window: bytes) -> None:
+    def forward_motion(self, window: bytes, *, direta: bool = False) -> None:
         if len(window) != _MOTION_WINDOW_LEN:
             if not self._motion_invalid_logged:
                 self._motion_invalid_logged = True
@@ -934,7 +983,14 @@ class UhidDualSense:
             return
         if self._fd is None:
             return
+        entrega = self._entrega
+        if entrega is not None and direta and self._janela_direta and (
+                entrega.estado() == filho.ABERTO):
+            self._motion_window = window
+            self._motion_count += 1
+            return
         with self._lock:
+            self._janela_direta = direta
             self._motion_window = janela_em_repouso(window) if self._mudo else bytes(window)
             if self._emit_if_changed(from_reader=True):
                 self._motion_count += 1
@@ -992,6 +1048,7 @@ class UhidDualSense:
             if alvo == self._motion_streaming:
                 return
             self._motion_streaming = alvo
+            self._janela_direta = False
             logger.info("uhid_motion_streaming", on=alvo, player=self.player)
             if not alvo:
                 self._motion_window = _MOTION_NEUTRAL
@@ -1077,6 +1134,8 @@ class UhidDualSense:
 
     def _emit_if_changed(self, *, from_reader: bool = False) -> bool:
         with self._lock:
+            if self._entrega is not None:
+                return self._publicar(from_reader)
             if self._motion_streaming and not from_reader:
                 return False
             entrada = (
@@ -1100,15 +1159,53 @@ class UhidDualSense:
             self._abrir_a_janela_do_eco(body)
             return True
 
+    _janela_direta: bool = False
+
+    def _trava_da_entrega(self) -> threading.RLock:
+        return self._lock
+
+    def _no_da_entrega(self) -> tuple[int, int, int, bytes] | None:
+        if self._fd is None:
+            return None
+        return filho.NO_UHID if self._gadget is None else filho.NO_HIDG, self._fd, self._seq, b""
+
+    def _voltar_da_entrega(self, entrega: entrega_a_parte.Canal) -> None:
+        self._last_body = None
+        self._entrada_do_corpo = None
+
+    def _a_regra(self) -> bytes:
+        passa = entrega_a_parte.NADA if self._mudo else self._passa
+        mudados = os_bits_dos_botoes((self._buttons | self._pendentes) ^ passa.crus)
+        return entrega_a_parte.regra(
+            bytes(self._encode_body()), passa, mudados, self._janela_direta and not self._mudo)
+
+    def _publicar(self, from_reader: bool) -> bool:
+        entrega = self._entrega
+        assert entrega is not None
+        if entrega.estado() != filho.ABERTO:
+            self.recolher_a_entrega()
+            return self._emit_if_changed(from_reader=from_reader)
+        entrada = (
+            self._axes, self._buttons, self._pendentes, self._touchpad_click, self._mic_button,
+            None if self._janela_direta else self._motion_window, self._status_byte,
+            self._status1_byte, self._passa, self._janela_direta, self._mudo)
+        if entrada == self._entrada_do_corpo:
+            return False
+        self._entrada_do_corpo = entrada
+        antes = entrega.ultimo
+        regra = self._a_regra()
+        self._pendentes = frozenset()
+        if regra == antes or not entrega.dizer(filho.OP_REGRA, regra):
+            return False
+        self._abrir_a_janela_do_eco(regra)
+        return True
+
     def _encode_body(self) -> bytearray:
-        body = bytearray(_INPUT_PAYLOAD_SIZE)
+        pressed = self._buttons | self._pendentes
+        body = bytearray(corpo_dos_comandos(self._axes, pressed))
         body[_MOTION_WINDOW] = self._motion_window
         body[_STATUS_OFFSET] = self._status_byte
         body[_STATUS1_OFFSET] = self._status1_byte
-        body[0:6] = bytes(self._axes)
-        pressed = self._buttons | self._pendentes
-        body[_BUTTONS0_OFFSET] = self._dpad_hat(pressed) | _bitmask(pressed, _BUTTONS0_BITS)
-        body[_BUTTONS1_OFFSET] = _bitmask(pressed, _BUTTONS1_BITS)
         buttons2 = _bitmask(pressed, _BUTTONS2_BITS)
         if self._touchpad_click or (pressed & _TOUCHPAD_BUTTONS):
             buttons2 |= _TOUCHPAD_BIT
@@ -1146,12 +1243,6 @@ class UhidDualSense:
             self._status_byte = novo
             if self._emit_if_changed(from_reader=from_reader):
                 self._battery_forward_count += 1
-
-    @staticmethod
-    def _dpad_hat(pressed: frozenset[str]) -> int:
-        x = -1 if "dpad_left" in pressed else (1 if "dpad_right" in pressed else 0)
-        y = -1 if "dpad_up" in pressed else (1 if "dpad_down" in pressed else 0)
-        return _HAT_BY_VECTOR[(x, y)]
 
     def wait_for_bind(self, timeout_s: float = 2.0) -> bool:
         if self._fd is None:
@@ -3145,6 +3236,7 @@ def _o_gadget_caiu(
         return
     if HIDRAW_DO_GADGET(gadget.serial) is None:
         pad._gadget_caiu = True
+        pad.recolher_a_entrega()
         if pad._gadget is gadget:
             _largar_o_hidg(gadget)
         logger.warning("pad_usb_caiu_fica_o_uhid", gadget=gadget.gadget, player=pad.player)

@@ -20,6 +20,17 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 
+def abrir_a_fonte_do_controle(daemon: Any, uniq: str) -> int | None:
+    from hefesto_dualsense4unix.integrations.hidraw_broker_client import make_broker_opener
+
+    try:
+        no = daemon.controller.hidraw_path(uniq)
+        return make_broker_opener(daemon)(no) if isinstance(no, str) and no else None
+    except Exception as exc:
+        logger.debug("cursor_sem_a_fonte", err=str(exc))
+        return None
+
+
 def start_mouse_emulation(daemon: DaemonProtocol) -> bool:
     if daemon._mouse_device is not None:
         return True
@@ -34,6 +45,7 @@ def start_mouse_emulation(daemon: DaemonProtocol) -> bool:
         from hefesto_dualsense4unix.daemon.subsystems.poll import botoes_da_abertura
 
         device.da_abertura = lambda: botoes_da_abertura(daemon)
+        device.abrir_a_fonte = lambda uniq: abrir_a_fonte_do_controle(daemon, uniq)
     except Exception as exc:
         logger.warning("mouse_emulation_import_failed", err=str(exc))
         return False
@@ -90,6 +102,9 @@ def soltar_o_mouse(daemon: Any) -> None:
     tabela = getattr(daemon, "_tabela_no_jogo", None)
     for device in (getattr(daemon, "_mouse_device", None), getattr(tabela, "_mouse", None)):
         _soltar_o_travado(device)
+        recolher = getattr(device, "recolher_a_entrega", None)
+        if callable(recolher):
+            recolher()
 
 
 def soltar_o_cursor(daemon: Any) -> None:
@@ -346,7 +361,8 @@ def _despachar_as_maos(
 ) -> None:
     lx, ly, rx, ry = maos[0].eixos
     device.dispatch(lx=lx, ly=ly, rx=rx, ry=ry, l2=l2, r2=r2, buttons=conjunto,
-                    maos=[m.eixos for m in maos], rolam=rolam, now=_agora())
+                    maos=[m.eixos for m in maos], rolam=rolam, now=_agora(),
+                    donos=[m.uniq for m in maos])
 
 
 def _agora() -> float:

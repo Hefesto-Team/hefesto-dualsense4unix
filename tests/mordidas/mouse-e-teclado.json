@@ -309,11 +309,53 @@
    "de": "        if vez is None or vez[0] != threading.get_ident():\n            return self._resolver_o_uniq(",
    "para": "        if vez is None:\n            return self._resolver_o_uniq(",
    "antigos": []
+  },
+  {
+   "o_que": "o cursor lê o controle no processo à parte",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrega_a_parte_filho.py",
+   "de": "                    eixos = tuple(fonte.cru[:4])\n",
+   "para": "                    pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o cursor para quando o serviço se cala",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrega_a_parte_filho.py",
+   "de": "        elif agora - self.batida_em > SEM_BATIDA_S:",
+   "para": "        elif False:",
+   "antigos": []
+  },
+  {
+   "o_que": "o cursor volta quando o serviço fala de novo a mesma regra",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrega_a_parte.py",
+   "de": "            if self._batida_em - antes > filho.SEM_BATIDA_S / 2:\n                self.ultimo = None\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "sem o controle aberto, o cursor segue pelo serviço",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_mouse.py",
+   "de": "        if self._entrega is None:\n            return False\n        self._donos_da_entrega",
+   "para": "        if self._entrega is None:\n            return True\n        self._donos_da_entrega",
+   "antigos": []
+  },
+  {
+   "o_que": "soltar o mouse devolve a fonte do cursor",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/mouse.py",
+   "de": "        if callable(recolher):\n            recolher()\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o cursor sai pelo processo à parte com a fonte de cada controle",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/mouse.py",
+   "de": "        device.abrir_a_fonte = lambda uniq: abrir_a_fonte_do_controle(daemon, uniq)\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 302000,
-  "porque": "os 19 antigos somam 296 277 letras. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com as peças do Edge no computador e o mouse e o teclado virtuais com um escritor por vez, na troca, na parada e no PS que digita, 299 616 letras. Em 24/12, a régua do movimento do cursor numa escrita só e a da cor guardada que não serve a outro fio, 301 098 letras."
+  "valor": 305500,
+  "porque": "os 19 antigos somam 296 277 letras. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com as peças do Edge no computador e o mouse e o teclado virtuais com um escritor por vez, na troca, na parada e no PS que digita, 299 616 letras. Em 24/12, a régua do movimento do cursor numa escrita só e a da cor guardada que não serve a outro fio, 301 098 letras. Em 24/12, as réguas do cursor pelo processo à parte: andar, parar, calar e voltar (304 124 letras)."
  }
 }

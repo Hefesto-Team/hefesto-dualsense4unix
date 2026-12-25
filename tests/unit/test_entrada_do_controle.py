@@ -29,6 +29,9 @@ import errno
 import os
 from pathlib import Path
 from tests.unit.sysfs_de_entrada_de_mentira import publicar_no
+from hefesto_dualsense4unix.integrations import (
+    entrega_a_parte as ep, uhid_gamepad as uhid_ep, uinput_gamepad as uinput_ep,
+)
 import pathlib
 from hefesto_dualsense4unix.core.controller import (
     ControllerState, OutputSpec, ResultadoDeSaida,
@@ -100,7 +103,9 @@ from hefesto_dualsense4unix.daemon.subsystems.game_signal import (
     DECISAO_ARME_DO_PROPRIO_JOGO, GameSignal, appid_da_autoridade, classify,
     o_arme_do_proprio_jogo,
 )
+import contextlib
 import socket
+import struct
 import fcntl
 from pydualsense.event_system import Event
 from hefesto_dualsense4unix.core.ds_output_report import (
@@ -9594,3 +9599,255 @@ class TestOReleaseLedsAchaOAlvoPeloMac:
         mesa_e25.desligar(dois)
 
         assert mesa_e25.backend.enviar_release_leds(uniq=dois) == {}
+
+
+def _relato_ep(lx=128, l2=0, b0=8, b1=0, b2=0):
+    cru = bytearray(64)
+    cru[0], cru[1:5], cru[5] = 1, bytes((lx, 128, 128, 128)), l2
+    cru[8:11] = bytes((b0, b1, b2))
+    return bytes(cru)
+
+
+class _BancaEp:
+    def __init__(self) -> None:
+        self.do_jogo, self.no_pad = os.pipe()
+        self.fonte, self.fisico = os.pipe()
+        os.set_blocking(self.do_jogo, False)
+        self.abertas: list[int] = []
+        self.pads: list[Any] = []
+
+    def abrir(self, _caminho: str) -> int:
+        self.abertas.append(os.dup(self.fonte))
+        return self.abertas[-1]
+
+    def dualsense(self):
+        pad = uhid_ep.UhidDualSense(player=1)
+        pad._fd, pad._motion_streaming = os.dup(self.no_pad), True
+        return self._ligar(pad)
+
+    def uinput(self, sabor: str):
+        pad = uinput_ep.UinputGamepad.for_flavor(sabor)
+        pad._device = SimpleNamespace(fd=self.no_pad, write=self.do_servico, syn=lambda: None)
+        pad._ecodes = ecodes
+        return self._ligar(pad)
+
+    def do_servico(self, tipo: int, codigo: int, valor: int) -> None:
+        os.write(self.no_pad, struct.pack("llHHi", 0, 0, tipo, codigo, valor))
+
+    def _ligar(self, pad):
+        assert pad.ligar_a_entrega("no", self.abrir) and pad.entrega_viva("no")
+        self.pads.append(pad)
+        return pad
+
+    def mandar(self, **relato) -> list[Any]:
+        os.write(self.fisico, _relato_ep(**relato))
+        return self.saiu()
+
+    def saiu(self, prazo: float = 1.0) -> list[Any]:
+        fim = time.monotonic() + prazo
+        while time.monotonic() < fim:
+            with contextlib.suppress(BlockingIOError):
+                cru = os.read(self.do_jogo, 65536)
+                if isinstance(self.pads[-1], uhid_ep.UhidDualSense):
+                    return [cru[i + 7:i + 70] for i in range(0, len(cru), 70)]
+                return [e[2:] for e in struct.iter_unpack("llHHi", cru) if e[2]]
+            time.sleep(0.002)
+        return []
+
+    def fechar(self) -> None:
+        for pad in self.pads:
+            pad.recolher_a_entrega()
+        for fd in (self.do_jogo, self.no_pad, self.fonte, self.fisico):
+            os.close(fd)
+
+
+def _quadro_ep(pad, *botoes, lx=128, l2=0, mascara=None):
+    passa = ep.OQuePassa(ep.EIXOS | ep.GATILHOS | ep.BOTOES if mascara is None else mascara, frozenset(botoes))
+    pad.combinar(passa, frozenset())
+    pad.forward_analog(lx=lx, ly=128, rx=128, ry=128, l2=l2, r2=0)
+    pad.forward_buttons(frozenset(botoes))
+
+
+@pytest.fixture
+def banca_ep(monkeypatch):
+    monkeypatch.setattr(ep, "PROCESSO", ep._Processo())
+    banca = _BancaEp()
+    yield banca
+    banca.fechar()
+    ep.PROCESSO.parar()
+
+
+def test_o_jogo_recebe_o_gesto_com_o_servico_ocupado(banca_ep):
+    pad = banca_ep.dualsense()
+    _quadro_ep(pad)
+    banca_ep.saiu(0.2)
+    with pad._lock:
+        assert [c[0] for c in banca_ep.mandar(lx=200)] == [200]
+        apertado = banca_ep.mandar(lx=200, b0=0x28)
+        assert [c[7] for c in apertado] == [0x28]
+
+
+def test_o_aperto_que_o_processo_entregou_nao_dobra_e_o_neutro_de_fora_vale(banca_ep):
+    pad = banca_ep.dualsense()
+    _quadro_ep(pad)
+    banca_ep.saiu(0.2)
+    assert banca_ep.mandar(b0=0x28)[-1][7] == 0x28
+    _quadro_ep(pad, "cross")
+    assert banca_ep.saiu(0.1) == []
+    pad.combinar(ep.OQuePassa(ep.BOTOES, frozenset({"cross"})), frozenset())
+    pad.forward_analog(lx=128, ly=128, rx=128, ry=128, l2=0, r2=0)
+    pad.forward_buttons(frozenset({"cross", "circle"}))
+    assert [c[7] for c in banca_ep.saiu()][-1] == 0x68
+    pad.forward_analog(lx=128, ly=128, rx=128, ry=128, l2=0, r2=0)
+    pad.forward_buttons(frozenset())
+    assert [c[7] for c in banca_ep.saiu()][-1] == 8
+
+
+def test_o_toque_curto_que_o_processo_nao_entrega_continua_do_servico(banca_ep):
+    pad = banca_ep.dualsense()
+    passa = ep.OQuePassa(ep.BOTOES, frozenset())
+    assert pad.combinar(passa, frozenset({"ps", "mic_btn", "cross"})) == {"ps", "mic_btn"}
+    pad.recolher_a_entrega()
+    assert pad.combinar(passa, frozenset({"cross"})) == {"cross"}
+
+
+def test_o_ps_segurado_nao_passa_direto_os_outros_botoes(banca_ep):
+    pad = banca_ep.dualsense()
+    _quadro_ep(pad)
+    banca_ep.mandar(lx=10)
+    com_o_ps = banca_ep.mandar(lx=20, b0=0x28, b2=1)
+    assert [(c[0], c[7], c[9]) for c in com_o_ps] == [(20, 8, 0)]
+    assert [(c[0], c[7]) for c in banca_ep.mandar(lx=30, b0=0x28)] == [(30, 8)]
+    banca_ep.mandar(lx=40)
+    assert [c[7] for c in banca_ep.mandar(lx=50, b0=0x28)] == [0x28]
+
+
+def test_a_queda_do_processo_devolve_o_caminho_do_servico(banca_ep):
+    pad = banca_ep.dualsense()
+    _quadro_ep(pad)
+    banca_ep.saiu(0.2)
+    ep.PROCESSO.proc.kill()
+    fim = time.monotonic() + 3
+    while pad._entrega is not None and time.monotonic() < fim:
+        time.sleep(0.01)
+    assert pad._entrega is None and not ep.PROCESSO.garantir()
+    pad.forward_analog(lx=77, ly=128, rx=128, ry=128, l2=0, r2=0)
+    pad.forward_motion(bytes(range(25)))
+    banca_ep.saiu()
+    pad.forward_motion(bytes(range(25)), direta=True)
+    pad.forward_analog(lx=78, ly=128, rx=128, ry=128, l2=0, r2=0)
+    pad.forward_motion(bytes(range(1, 26)), direta=True)
+    assert banca_ep.saiu(0.1) != []
+
+
+def test_o_processo_que_trava_cai_e_o_servico_volta_a_entregar(banca_ep, monkeypatch):
+    pad = banca_ep.dualsense()
+    caiu = []
+    monkeypatch.setattr(ep.PROCESSO, "derrubar", lambda: caiu.append(1))
+    leitor = prr.PhysicalReportReader(lambda: None, pad, jogo_aberto=lambda: True)
+    hora = itertools.count(1.0)
+    leitor._time_fn = lambda: next(hora)
+
+    def conferir(fala: bool) -> list[int]:
+        leitor._valido_em = leitor._entregar_em if fala else -9.0
+        leitor._entregar_a_parte("no")
+        return caiu
+
+    conferir(True)
+    banca_ep.mandar(lx=9)
+    assert conferir(True) == [] and conferir(False) == []
+    assert conferir(True) == [1]
+
+
+def test_o_servico_segura_a_mesma_fonte_ate_recolher(banca_ep):
+    pad = banca_ep.dualsense()
+    (fonte,) = banca_ep.abertas
+    assert os.fstat(fonte).st_ino == os.fstat(banca_ep.fonte).st_ino
+    pad.recolher_a_entrega()
+    with pytest.raises(OSError):
+        os.fstat(fonte)
+    assert not pad.entrega_viva()
+
+
+def test_o_processo_da_entrega_sai_quando_o_servico_some(banca_ep):
+    banca_ep.dualsense()
+    proc = ep.PROCESSO.proc
+    ep.PROCESSO.porta.shutdown(socket.SHUT_RDWR)
+    assert proc.wait(3) == 0
+
+
+def test_o_encerramento_do_servico_para_o_processo_da_entrega(monkeypatch):
+    from hefesto_dualsense4unix.daemon import subsystems
+
+    ordem = []
+
+    async def parar(_daemon):
+        ordem.append("subsistemas")
+
+    monkeypatch.setattr(subsystems, "parar", parar)
+    monkeypatch.setattr(ep.PROCESSO, "parar", lambda: ordem.append("entrega"))
+    asyncio.run(conn.shutdown(SimpleNamespace()))
+    assert ordem == ["subsistemas", "entrega"]
+
+
+def test_no_modo_xbox_o_processo_escreve_os_eventos_e_o_servico_nao_repete(banca_ep):
+    pad = banca_ep.uinput("xbox")
+    _quadro_ep(pad)
+    banca_ep.mandar()
+    with pad._escrita_trava:
+        assert banca_ep.mandar(lx=200, l2=90) == [(3, ecodes.ABS_X, 200), (3, ecodes.ABS_Z, 90)]
+        assert banca_ep.mandar(lx=200, l2=90, b0=0x22) == [
+            (3, ecodes.ABS_HAT0X, 1), (1, ecodes.BTN_SOUTH, 1)]
+    _quadro_ep(pad, "cross", "dpad_right", lx=200, l2=90)
+    assert banca_ep.saiu(0.1) == []
+    assert pad.eixos_no_jogo[0] == 200
+
+
+@pytest.mark.parametrize("a_parte", [True, False])
+def test_no_modo_nintendo_o_gatilho_solta_depois_do_meio_do_curso(banca_ep, a_parte):
+    pad = banca_ep.uinput("nintendo")
+    if a_parte:
+        _quadro_ep(pad)
+        banca_ep.mandar()
+        ditos = [banca_ep.mandar(l2=n) for n in (255, 20, 0)]
+    else:
+        pad.recolher_a_entrega()
+        pad.forward_analog(lx=128, ly=128, rx=128, ry=128, l2=0, r2=0)
+        banca_ep.saiu(0.2)
+        ditos = []
+        for n in (255, 20, 0):
+            pad.forward_analog(lx=128, ly=128, rx=128, ry=128, l2=n, r2=0)
+            ditos.append(banca_ep.saiu(0.1))
+    assert ditos == [[(1, ecodes.BTN_TL2, 1)], [], [(1, ecodes.BTN_TL2, 0)]]
+
+
+def test_o_que_a_tela_muda_nao_passa_direto(monkeypatch):
+    daemon = SimpleNamespace(store=None)
+    crus = frozenset({"cross"})
+
+    def dito(arranjo=None, gatilhos=True):
+        return gp.o_que_passa_direto(daemon, "u", crus, arranjo, gatilhos).mascara
+
+    assert dito() == ep.EIXOS | ep.GATILHOS | ep.BOTOES
+    assert dito(arranjo=object()) == 0 and dito(gatilhos=False) == ep.EIXOS | ep.BOTOES
+    monkeypatch.setattr(gp, "cortar_pelo_limiar", lambda _s, _u, l2, r2: (0, 0))
+    assert dito() == ep.EIXOS | ep.BOTOES
+    monkeypatch.setattr(gp, "remapeamento_da_peca", lambda _s, _u: {"cross": "circle"})
+    assert dito() == ep.EIXOS
+
+
+def test_a_entrega_a_parte_so_liga_com_o_jogo_aberto_e_o_controle_falando():
+    chamados, jogo = [], [False]
+    vpad = SimpleNamespace(
+        entrega_viva=lambda no: "ligada" in chamados[-1:], recolher_a_entrega=lambda: chamados.append("recolhida"),
+        ligar_a_entrega=lambda no, abrir: chamados.append("ligada"), conferir_a_entrega=lambda _chegam: None)
+    hora = itertools.count(1.0)
+    leitor = prr.PhysicalReportReader(lambda: None, vpad, jogo_aberto=lambda: jogo[0])
+    leitor._time_fn = lambda: next(hora)
+    leitor._entregar_a_parte("no")
+    jogo[0] = True
+    leitor._entregar_a_parte("no")
+    leitor._entregar_a_parte("no")
+    leitor._mudo = True
+    leitor._entregar_a_parte("no")
+    assert chamados == ["recolhida", "ligada", "recolhida"]

@@ -903,7 +903,7 @@ def test_o_sensor_desligado_zera_so_a_sua_faixa_na_janela_que_vai_ao_vpad(regist
     viva = bytes(range(1, TAMANHO_DA_JANELA + 1))
     saidas: list[bytes] = []
     leitor = prr.PhysicalReportReader(path_provider=lambda: None, jogo_aberto=lambda: True,
-                                      vpad=SimpleNamespace(forward_motion=saidas.append))
+                                      vpad=SimpleNamespace(forward_motion=lambda j, **_: saidas.append(j)))
     leitor._uniq_aberto = _uniq(1)
     REGISTRO.definir(_uniq(1), giroscopio=False)
     leitor._emit(viva, 1.0)

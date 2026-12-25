@@ -49,6 +49,7 @@ fio,src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py,TocadorDoRumb
 fio,src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py,TocadorDoRumble.levar
 fio,src/hefesto_dualsense4unix/integrations/energia_do_som.py,EnergiaDoSom.abrir
 fio,src/hefesto_dualsense4unix/integrations/entrada_a_entrada.py,_num_fio_proprio
+fio,src/hefesto_dualsense4unix/integrations/entrega_a_parte.py,_Processo._lancar
 fio,src/hefesto_dualsense4unix/integrations/envelope_da_haptica.py,_com_envelope.OuvidoComEnvelope.subir
 fio,src/hefesto_dualsense4unix/integrations/filho_de_som.py,_Lancador._garantir_o_fio
 fio,src/hefesto_dualsense4unix/integrations/fora_do_servico.py,FioDeTrabalho.disparar

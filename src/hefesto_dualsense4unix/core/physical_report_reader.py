@@ -74,6 +74,7 @@ _ESPERA_MINIMA_S = 0.005
 _BUS_USB = 0x03
 _BUS_BLUETOOTH = 0x05
 
+ENTREGA_DE_NOVO_S = 1.0
 _BACKOFF_START_S = 0.5
 _BACKOFF_MAX_S = 5.0
 
@@ -583,6 +584,7 @@ class PhysicalReportReader:
         if not juntar_sem_parar_o_laco(thread, lambda: self._juntar(thread)):
             self._juntar(thread)
         self._largar_a_fonte()
+        self._recolher_a_entrega()
         self._reset_touchpad_click()
         self._reset_mic_button()
         self._reset_jack()
@@ -708,6 +710,7 @@ class PhysicalReportReader:
             self._uniq_aberto = uniq_do_hidraw(path)
             logger.info("motion_reader_started", path=path)
             RELOGIO.marcar(self._uniq_aberto, MOVIMENTO)
+            self._entregar_em = 0.0
             with self._entrada:
                 self._seguir_o_jogo()
             fim: str | None = None
@@ -817,6 +820,7 @@ class PhysicalReportReader:
             while not self._stop_flag.is_set() and not self._reopen_flag.is_set():
                 if self._pedir_o_fd or self._repasse_pedido():
                     return
+                self._entregar_a_parte(path)
                 if not fonte.viva or self._fonte is not fonte:
                     logger.info("motion_reader_lote_caiu", path=path)
                     self._largar_a_fonte()
@@ -953,6 +957,8 @@ class PhysicalReportReader:
                 return None
             with self._entrada:
                 self._processar(data, self._time_fn())
+            if path is not None:
+                self._entregar_a_parte(path)
             fonte = self._fonte_sem_o_repasse(path)
             if fonte is not None:
                 return self._mudar_para_o_lote(fd, fonte)
@@ -1065,7 +1071,28 @@ class PhysicalReportReader:
         )
         return jogo
 
+    _entregar_em: float = 0.0
+
+    def _entregar_a_parte(self, caminho: str) -> None:
+        agora = self._time_fn()
+        ligar = getattr(self._vpad, "ligar_a_entrega", None)
+        if agora < self._entregar_em or ligar is None:
+            return
+        self._entregar_em = agora + ENTREGA_DE_NOVO_S
+        if self._mudo or not self._jogo_agora():
+            self._recolher_a_entrega()
+        elif not self._vpad.entrega_viva(caminho):
+            ligar(caminho, self._opener)
+        else:
+            self._vpad.conferir_a_entrega(
+                self._valido_em is not None and agora - self._valido_em < ENTREGA_DE_NOVO_S / 2)
+
+    def _recolher_a_entrega(self) -> None:
+        with contextlib.suppress(Exception):
+            self._vpad.recolher_a_entrega()
+
     def _largar_o_repasse(self) -> None:
+        self._recolher_a_entrega()
         self._repassando = None
         with contextlib.suppress(Exception):
             self._vpad.set_motion_streaming(False)
@@ -1284,7 +1311,8 @@ class PhysicalReportReader:
         self._last_window = window
         self._last_carimbo = window[_CARIMBO_NA_JANELA]
         try:
-            self._vpad.forward_motion(janela_que_sai(self._uniq_aberto, window))
+            sai = janela_que_sai(self._uniq_aberto, window)
+            self._vpad.forward_motion(sai, direta=sai == window)
             self._windows_emitted += 1
         except Exception as exc:
             logger.warning("motion_reader_forward_failed", err=str(exc))

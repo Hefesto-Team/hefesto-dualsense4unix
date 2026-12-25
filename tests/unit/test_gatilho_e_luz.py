@@ -5839,7 +5839,7 @@ class _Vpad:
     def set_motion_streaming(self, _ligado: bool) -> None:
         return None
 
-    def forward_motion(self, _janela: bytes) -> None:
+    def forward_motion(self, _janela: bytes, **_como: bool) -> None:
         return None
 
 
