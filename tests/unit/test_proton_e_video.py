@@ -5,6 +5,7 @@ import os
 import struct
 import time
 from pathlib import Path
+from types import SimpleNamespace
 import pytest
 from hefesto_dualsense4unix.integrations import correcoes_de_video as video
 from hefesto_dualsense4unix.integrations import opcoes_por_jogo as opj
@@ -3058,6 +3059,21 @@ def test_o_lutris_pela_extensao_fixa_pelo_manifesto(
     assert f"version: {PINO}" in yml.read_text(encoding="utf-8")
     assert feito.reescritas == 1
     assert feito.fora == (censo.ForaDoPino("lutris", "Um do Wine", "roda pelo Wine"),)
+
+
+def test_o_mod_ligar_diz_por_que_o_proton_nao_foi_fixado(monkeypatch: pytest.MonkeyPatch) -> None:
+    from hefesto_dualsense4unix.cli import cmd_mod
+
+    fora = [("", "falta o bubblewrap"), ("Um", "aberto"), ("Dois", "aberto"), ("Três", "ilegível")]
+    monkeypatch.setattr(pp, "fixar_a_extensao_que_ligou", lambda _id: censo.FixadoNoLancador(
+        0, tuple(censo.ForaDoPino("lutris", jogo, porque) for jogo, porque in fora)))
+    ditas: list[str] = []
+    monkeypatch.setattr(cmd_mod, "_dizer", ditas.append)
+    cmd_mod._fixar_o_proton_da_extensao(
+        SimpleNamespace(id="lutris", lancador={"fixador": {"executar": ["x"]}}))
+    assert ditas == ["Proton não fixado: falta o bubblewrap.",
+                     "Proton não fixado em 2 jogos: aberto.",
+                     "Proton não fixado em Três: ilegível."]
 
 
 @pytest.mark.usefixtures("trava_da_rede")

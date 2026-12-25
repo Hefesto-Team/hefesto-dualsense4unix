@@ -3702,8 +3702,9 @@ def arte_do_controle(sessao: _Credencial, params: dict[str, Any]) -> dict[str, A
     except OSError as exc:
         raise RecusaError(CODE_NAO_ESCREVEU, "a instalação não trouxe a arte do controle") from exc
     linhas = pecas()
+    do_desenho = {**PECA_DO_BOTAO, "mic_btn": "mic"}
     return {"modelo": modelo, "svg": svg,
-            "pecas": {botao: linhas[peca]["no_svg"] for botao, peca in [*PECA_DO_BOTAO.items(), ("mic_btn", "mic")]
+            "pecas": {botao: linhas[peca]["no_svg"] for botao, peca in do_desenho.items()
                       if botao not in DO_EIXO and peca in linhas},
             "barra": linhas.get("lightbar", {}).get("no_svg")}
 

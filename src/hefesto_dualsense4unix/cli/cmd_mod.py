@@ -350,7 +350,13 @@ def _fixar_o_proton_da_extensao(manifesto: Any) -> None:
         return
     from hefesto_dualsense4unix.integrations.proton_pin import fixar_a_extensao_que_ligou
 
-    fixar_a_extensao_que_ligou(manifesto.id)
+    por_motivo: dict[str, list[str]] = {}
+    for um in fixar_a_extensao_que_ligou(manifesto.id).fora:
+        por_motivo.setdefault(um.porque, []).append(um.jogo)
+    for porque, jogos in por_motivo.items():
+        quem = f"{len(jogos)} jogos" if len(jogos) > 1 else jogos[0]
+        onde = f" em {quem}" if quem else ""
+        _dizer(f"Proton não fixado{onde}: {porque}.")
 
 
 @app.command("ligar")
@@ -396,13 +402,13 @@ def cmd_ligar(
         ligar(mod_id, permissoes_vistas=pedidos_do_sim(manifesto), aviso_visto=aviso, por="comando")
     except InstalacaoRecusadaError as exc:
         raise _recusar(exc) from exc
-    _fixar_o_proton_da_extensao(manifesto)
     if manifesto.processo is not None:
         _dizer(f"«{manifesto.nome}» ligada; o serviço abre em um segundo.")
     elif manifesto.lancador is not None:
         _dizer(f"«{manifesto.nome}» ligada; os jogos aparecem na aba Experimental.")
     else:
         _dizer(f"«{manifesto.nome}» ligada.")
+    _fixar_o_proton_da_extensao(manifesto)
 
 
 @app.command("desligar")

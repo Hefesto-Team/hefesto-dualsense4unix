@@ -190,11 +190,18 @@
    "arquivo": "src/hefesto_dualsense4unix/integrations/proton_pin.py",
    "de": "        recuar = primeira or _preso_na_marcada(_ler_registro(cache), pino_que_vale(conf, compat))\n",
    "para": "        recuar = primeira\n"
+  },
+  {
+   "o_que": "o mod ligar volta a calar por que o Proton da extensão não foi fixado",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
+   "de": "        _dizer(f\"Proton não fixado{onde}: {porque}.\")",
+   "para": "        _ = onde",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 199227,
-  "porque": "os 14 antigos somam 192 357 letras; a junção só tirou o que se repetia, levou a exigência do GTK para dentro dos testes que a pedem e trocou as fixtures automáticas dos apoios por usefixtures nos testes que as pediam; em 24/12 os quatro testes da chave «Atualização automática» no Proton subiram o teto em 4 500, já sem os usefixtures que a fixture da Steam repetia Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 199227 letras."
+  "valor": 200085,
+  "porque": "os 14 antigos somam 192 357 letras; a junção só tirou o que se repetia, levou a exigência do GTK para dentro dos testes que a pedem e trocou as fixtures automáticas dos apoios por usefixtures nos testes que as pediam; em 24/12 os quatro testes da chave «Atualização automática» no Proton subiram o teto em 4 500, já sem os usefixtures que a fixture da Steam repetia Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 199227 letras. 25/12: o mod ligar diz por que não fixou."
  }
 }
