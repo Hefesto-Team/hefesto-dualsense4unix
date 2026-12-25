@@ -161,6 +161,8 @@ processo,src/hefesto_dualsense4unix/interface/pacotes/atualizacoes.py,reiniciar_
 processo,src/hefesto_dualsense4unix/mods/instalador.py,_git
 processo,src/hefesto_dualsense4unix/mods/instalador.py,_rodar_fora_da_caixa
 processo,src/hefesto_dualsense4unix/mods/instalador.py,perguntar_ao_remoto
+processo,src/hefesto_dualsense4unix/mods/kit/hefesto_mod.py,PortaDeEnsaio._subir
+processo,src/hefesto_dualsense4unix/mods/kit/hefesto_mod.py,desenhar_a_janela
 processo,src/hefesto_dualsense4unix/mods/supervisor.py,Supervisor._abrir
 processo,src/hefesto_dualsense4unix/mods/supervisor.py,Supervisor._abrir_o_proxy
 processo,src/hefesto_dualsense4unix/mods/supervisor.py,bwrap_aceita_o_tamanho

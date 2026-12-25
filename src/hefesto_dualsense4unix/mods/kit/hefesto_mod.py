@@ -752,7 +752,10 @@ class PortaDeEnsaio:
     async def _subir(self) -> None:
         roteiro = [linha for linha in self._roteiro.splitlines() if linha.strip()]
         self._ditos = len(roteiro)
-        self._eventos.write_text("".join(f"{linha}\n" for linha in roteiro), encoding="utf-8")
+        vizinho = self._eventos.with_suffix(".novo")
+        with open(vizinho, "w", encoding="utf-8") as arquivo:
+            arquivo.writelines(f"{linha}\n" for linha in roteiro)
+        os.replace(vizinho, self._eventos)
         argv = [*comando_do_hefesto(), "mod", "ensaio", str(self.pasta), "--socket", self.caminho,
                 "--mesa", self.mesa, "--eventos", str(self._eventos), "--pid", str(os.getpid())]
         for permissao in self.permissoes or []:
