@@ -511,16 +511,18 @@ cli.metrics.ligar,cli,src/hefesto_dualsense4unix/cli/app.py,cli.roda,cli.saida,k
 cli.mic,cli,src/hefesto_dualsense4unix/cli/app.py,cli.roda,cli.saida,kernel,,,,,sem cenário
 cli.mod.atualizar,cli,src/hefesto_dualsense4unix/cli/app.py,cli.roda,cli.saida,kernel,,,,,sem cenário
 cli.mod.de-fabrica,cli,src/hefesto_dualsense4unix/cli/app.py,cli.roda,cli.saida,kernel,,,,,sem cenário
+cli.mod.desenhar,cli,src/hefesto_dualsense4unix/cli/app.py,cli.roda,cli.saida,kernel,,,extensao-nasce-desenha-e-ensaia,,
 cli.mod.desligar,cli,src/hefesto_dualsense4unix/cli/app.py,cli.roda,cli.saida,kernel,,,,,sem cenário
 cli.mod.diario,cli,src/hefesto_dualsense4unix/cli/app.py,cli.roda,cli.saida,kernel,,,,,sem cenário
+cli.mod.ensaio,cli,src/hefesto_dualsense4unix/cli/app.py,cli.roda,cli.saida,kernel,,,extensao-nasce-desenha-e-ensaia,,
 cli.mod.instalar,cli,src/hefesto_dualsense4unix/cli/app.py,cli.roda,cli.saida,kernel,,,,,sem cenário
 cli.mod.ligar,cli,src/hefesto_dualsense4unix/cli/app.py,cli.roda,cli.saida,kernel,,,,,sem cenário
 cli.mod.listar,cli,src/hefesto_dualsense4unix/cli/app.py,cli.roda,cli.saida,kernel,,,,,sem cenário
-cli.mod.novo,cli,src/hefesto_dualsense4unix/cli/app.py,cli.roda,cli.saida,kernel,,,,,sem cenário
+cli.mod.novo,cli,src/hefesto_dualsense4unix/cli/app.py,cli.roda,cli.saida,kernel,,,extensao-nasce-desenha-e-ensaia,,
 cli.mod.permissoes,cli,src/hefesto_dualsense4unix/cli/app.py,cli.roda,cli.saida,kernel,,,,,sem cenário
 cli.mod.remover,cli,src/hefesto_dualsense4unix/cli/app.py,cli.roda,cli.saida,kernel,,,,,sem cenário
 cli.mod.sem-caixa,cli,src/hefesto_dualsense4unix/cli/app.py,cli.roda,cli.saida,kernel,,,,,sem cenário
-cli.mod.validar,cli,src/hefesto_dualsense4unix/cli/app.py,cli.roda,cli.saida,kernel,,,,,sem cenário
+cli.mod.validar,cli,src/hefesto_dualsense4unix/cli/app.py,cli.roda,cli.saida,kernel,,,extensao-nasce-desenha-e-ensaia,,
 cli.mod.voltar,cli,src/hefesto_dualsense4unix/cli/app.py,cli.roda,cli.saida,kernel,,,,,sem cenário
 cli.mouse.off,cli,src/hefesto_dualsense4unix/cli/app.py,cli.roda,cli.saida,kernel,,,,,sem cenário
 cli.mouse.on,cli,src/hefesto_dualsense4unix/cli/app.py,cli.roda,cli.saida,kernel,,,,,sem cenário

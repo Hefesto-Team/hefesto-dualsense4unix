@@ -199,7 +199,8 @@ def com_o_lugar(params: Mapping[str, Any], em: int | None) -> dict[str, Any]:
 
 
 def linha_de_comando(valores: Mapping[str, Any]) -> list[str]:
-    return [*str(valores["comando"]).split("."), *map(str, valores.get("mais", ()))]
+    corte = ("timeout", "--preserve-status", str(valores["corta_s"])) if "corta_s" in valores else ()
+    return [*corte, "hefesto-dualsense4unix", *str(valores["comando"]).split("."), *map(str, valores.get("mais", ()))]
 
 
 class Pedidos:
@@ -233,7 +234,7 @@ class Pedidos:
 
     def _cli(self, passo: Passo) -> None:
         linha = linha_de_comando(passo.valores)
-        texto = _casa().da_pessoa("sh", "-c", '"$@" 2>&1; echo "saiu $?"', "sh", "hefesto-dualsense4unix", *linha,
+        texto = _casa().da_pessoa("sh", "-c", '"$@" 2>&1; echo "saiu $?"', "sh", *linha,
                                 prazo_s=passo.por_s or PRAZO_DA_LINHA_S)
         dito, _, saiu = texto.rstrip().rpartition("saiu ")
         Respostas.anotar("cli.saida", passo.em, do_texto(int(saiu), dito, str(passo.valores.get("acha", ""))),

@@ -30,7 +30,7 @@ CONTROLES = "docs/data/mapa-controles.csv"
 COLUNAS = ("chave", "classe", "onde", "estimulo", "olho", "nivel", "transportes", "modos", "cenarios",
            "origem_da_resposta", "falta")
 COLUNAS_DOS_PASSOS = ("passo", "montagem", "minutos", "hoje", "nivel", "chaves", "medida", "sobra", "porque")
-TETO_DESCOBERTO = 1926
+TETO_DESCOBERTO = 1924
 MODO_DE_PARTIDA = "dualsense"
 GESTO_DO_MODO = "servico.modo"
 SUPOSTA = "suposta"

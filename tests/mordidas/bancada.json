@@ -1988,10 +1988,17 @@
    "para": "            \"modos_de_aba\": [] and [{\"id\": RELE,",
    "antigos": [],
    "sairam": []
+  },
+  {
+   "o_que": "o comando que serve até ser parado sai no prazo pedido",
+   "arquivo": "scripts/bancada/pedidos.py",
+   "de": " if \"corta_s\" in valores else ()",
+   "para": " if False else ()",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 134200,
-  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova"
+  "valor": 134262,
+  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado"
  }
 }

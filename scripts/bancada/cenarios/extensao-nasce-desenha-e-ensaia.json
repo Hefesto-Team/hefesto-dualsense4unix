@@ -1,0 +1,18 @@
+{
+ "id": "extensao-nasce-desenha-e-ensaia",
+ "prova": ["cli.mod.novo", "cli.mod.validar", "cli.mod.desenhar", "cli.mod.ensaio"],
+ "nivel": "kernel",
+ "mesa": [],
+ "roteiro": [
+  {"faz": "cli.roda", "valores": {"comando": "mod.novo", "mais": ["ensaiada", "--em", "/tmp/ensaiada"], "acha": "criada em"}},
+  {"canal": "cli.saida", "igual": "criada em"},
+  {"faz": "cli.roda", "valores": {"comando": "mod.validar", "mais": ["/tmp/ensaiada"]}},
+  {"canal": "cli.saida", "igual": "saiu 0"},
+  {"faz": "cli.roda", "valores": {"comando": "mod.desenhar", "mais": ["/tmp/ensaiada", "--saida", "/tmp/ensaiada.html"], "acha": "está em /tmp/ensaiada"}},
+  {"canal": "cli.saida", "igual": "está em /tmp/ensaiada"},
+  {"faz": "cli.roda", "valores": {"comando": "mod.ensaio", "mais": ["/tmp/ensaiada", "--socket", "/tmp/ensaiada.sock"], "corta_s": 6, "acha": "\"diario\": \"pronta\", \"id\": \"ensaiada\""}},
+  {"canal": "cli.saida", "igual": "\"diario\": \"pronta\", \"id\": \"ensaiada\""},
+  {"faz": "cli.roda", "valores": {"comando": "mod.ensaio", "mais": ["/tmp/ensaiada", "--socket", "/tmp/ensaiada.sock"], "corta_s": 6}},
+  {"canal": "cli.saida", "igual": "saiu 0"}
+ ]
+}

@@ -1829,7 +1829,8 @@ def test_pedidos_a_linha_de_comando_guarda_a_saida_e_o_codigo(
     monkeypatch.setattr(pedidos_casa, "da_pessoa", lambda *c, prazo_s, **_: (ditos.append(c), prazos.append(prazo_s))[2:] or "alvo\nsaiu 2\n")
     pedidos.Pedidos().fazer(Passo("cli.roda", None, {"comando": "controller.list", "mais": [1]}))
     assert ditos[0][-4:] == ("hefesto-dualsense4unix", "controller", "list", "1")
-    pedidos.Pedidos().fazer(Passo("cli.roda", None, {"comando": "doctor"}, 400))
+    pedidos.Pedidos().fazer(Passo("cli.roda", None, {"comando": "doctor", "corta_s": 6}, 400))
+    assert ditos[1][-4:] == ("--preserve-status", "6", "hefesto-dualsense4unix", "doctor")
     assert prazos == [pedidos.PRAZO_DA_LINHA_S, 400]
     assert [x.valor for x in pedidos_respostas.ler("cli.saida", None, 0.0)] == ["saiu 2"] * 2
 
