@@ -199,7 +199,7 @@ CSS = CSS_GLIFO + """  .g2-grade{display:grid;grid-template-columns:44px minmax(
   .criar .seg-criar label:hover:not(:has(input:checked)),.criar .meu:hover{border-color:var(--comment);
     color:var(--texto-suave)}
   .criar .seg-criar label:has(input:focus-visible){outline:2px solid var(--cyan,#8be9fd);outline-offset:2px}
-  .g2-criar .g2-partir{width:190px;flex:0 0 auto;height:30px}
+  .g2-criar .g2-partir{width:auto;min-width:190px;flex:0 0 auto;height:30px}
   .criar .nome-criar{height:30px;width:max(150px,9em);flex:0 0 auto;padding:0 11px;border-radius:7px;
     border:1px solid var(--linha);background:var(--app-bg);color:var(--fg);
     font:500 12.5px 'Space Grotesk',system-ui,sans-serif}

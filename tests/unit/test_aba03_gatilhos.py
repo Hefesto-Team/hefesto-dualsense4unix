@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import pathlib
 import re
 from typing import Any
@@ -411,17 +412,23 @@ O_QUE_NAO_CABE = r"""(function(){
   if(estilo) estilo.setAttribute('data-estilo', 'Retrô/Emulador');
   if(rotulos.some(function(r){ return caixa(r).width > Math.max.apply(0, rotulos.map(function(o){ return caixa(o.firstElementChild).width; })) + 1; }))
     fora.push('coluna dos rótulos');
-  document.querySelectorAll('.g2-fam[data-fam]').forEach(function(f){
-    var s = f.nextElementSibling;
-    if(caixa(f).right > caixa(s).left + parseFloat(getComputedStyle(s).paddingLeft) + 1) fora.push(f.dataset.fam); });
+  document.querySelectorAll('select').forEach(function(s){
+    var f = s.previousElementSibling, fam = f && f.matches('.g2-fam') ? f : null, era = [s.selectedIndex, fam && fam.dataset.fam];
+    if(!caixa(s).width) return;
+    [].forEach.call(s.options, function(o, i){
+      var g = o.parentElement.label;
+      s.selectedIndex = i;
+      if(fam && FAMILIAS.indexOf(g) < 0) fam.removeAttribute('data-fam'); else if(fam) fam.dataset.fam = g;
+      if(fam && fam.dataset.fam && caixa(fam).right > caixa(s).left + parseFloat(getComputedStyle(s).paddingLeft) + 1) fora.push(g);
+      if(s.scrollWidth > s.clientWidth + 1 || s.scrollHeight > s.clientHeight + 1) fora.push(o.text); });
+    s.selectedIndex = era[0];
+    if(fam && era[1]) fam.dataset.fam = era[1]; else if(fam) fam.removeAttribute('data-fam'); });
   document.querySelectorAll('body *:not(script):not(style):not(option):not(optgroup)').forEach(function(e){
     var cs = getComputedStyle(e), r = caixa(e), dentro = e.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     if(e.closest('svg') || cs.display === 'none' || cs.visibility === 'hidden' || r.width < 1) return;
     if(/auto|scroll/.test(cs.overflowY) && e.scrollHeight > e.clientHeight + 1) fora.push('rola ' + e.className);
     tinta.font = cs.font;
     if(e.placeholder && tinta.measureText(e.placeholder).width > dentro + 1) fora.push(e.placeholder);
-    if(e.matches('select') && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1))
-      fora.push(e.selectedOptions[0].text);
     var t = {left: 1e9, top: 1e9, right: -1e9, bottom: -1e9}, nome = '', g = document.createRange();
     e.childNodes.forEach(function(n){
       if(n.nodeType !== 3 || n.nodeValue.trim().length < 2) return;
@@ -440,12 +447,13 @@ O_QUE_NAO_CABE = r"""(function(){
       if(getComputedStyle(p).overflowX !== 'visible') sai = Math.max(sai, fura(t, caixa(p)));
     var borda = parseFloat(cs.borderLeftWidth), encosta = borda && Math.min(t.left - r.left, r.right - t.right) - borda < 2;
     if(sai > 1 || encosta || (cs.overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1)) fora.push(nome); });
-  return JSON.stringify({largura: innerWidth, textos: textos, fora: fora});
-})()"""
+  return JSON.stringify({largura: innerWidth, textos: textos, fora: fora.filter(function(x, i){ return fora.indexOf(x) === i; })});
+})()""".replace("FAMILIAS", json.dumps(list(imersao.FAMILIAS_DA_PAGINA)))
 
 
 @pytest.mark.parametrize(("pagina", "textos", "cortados"), [
-    (PAGINA, 40, ["Rajada que sobe"]), ("04-iluminacao.html", 30, []), ("calibrar-sensores.html", 30, [])])
+    (PAGINA, 40, ["Do estilo · Metralhadora", "Motor que sobe", "Rajada de recuo", "Rajada que esquenta", "Rajada que sobe"]),
+    ("04-iluminacao.html", 30, []), ("calibrar-sensores.html", 30, [])])
 def test_na_menor_janela_nenhum_texto_passa_da_caixa_do_botao_nem_do_quadro(
         monkeypatch: pytest.MonkeyPatch, pagina: str, textos: int, cortados: list[str]) -> None:
     gerar.garantir()
@@ -459,4 +467,4 @@ def test_na_menor_janela_nenhum_texto_passa_da_caixa_do_botao_nem_do_quadro(
     monkeypatch.setattr(tela, "_a_view_de", a_metade)
     lido = tela._no_webkit(onde.PUBLICADO / pagina, (606, 404), [O_QUE_NAO_CABE])[0]
     assert lido["largura"] == 1212 and lido["textos"] >= textos, lido
-    assert lido["fora"] == cortados, lido
+    assert sorted(lido["fora"]) == sorted(cortados), sorted(lido["fora"])
