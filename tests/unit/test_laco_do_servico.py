@@ -7947,6 +7947,9 @@ async def test_as_perguntas_guardadas_nao_leem_o_disco_no_laco(
 ) -> None:
     servidor, sub = _o_servico_com_o_som(tmp_path, portas, monkeypatch, mesa, modo)
     await asyncio.to_thread(sub.retratar)
+    no_laco: list[bool] = []
+    sub.governador._amostra, sub.governador._medidor = None, SimpleNamespace(
+        amostrar=lambda: no_laco.append(escrita_inteira.no_fio_do_laco()) or {})
     monotonico, relogio, passou = time.monotonic, time.time, [0.0]
     monkeypatch.setattr(time, "monotonic", lambda: monotonico() + passou[0])
     monkeypatch.setattr(time, "time", lambda: relogio() + passou[0])
@@ -7959,10 +7962,15 @@ async def test_as_perguntas_guardadas_nao_leem_o_disco_no_laco(
                 passou[0] += 120.0
                 estado = await servidor._handle_daemon_state_full({})
                 await servidor._handle_controller_list({})
+            assert await _aguardar_condicao(lambda: bool(no_laco) and not sub.governador._medindo_fora)
+            await servidor._handle_daemon_state_full({})
+            assert await _aguardar_condicao(lambda: len(no_laco) > 1), "a amostra vencida não se mediu de novo"
     finally:
         ih.le_so_do_guardado.reset(marca)
     assert not lidas, "a pergunta guardada leu o disco no laço:\n" + "\n".join(
         dict.fromkeys(lidas))
+    assert no_laco and not any(no_laco), f"o ar do adaptador foi medido no laço {sum(no_laco)} vez(es)"
+    assert servidor._insumos_do_orcamento[1]["ar"] == {}, "a amostra guardada não chegou à pergunta"
     assert _fontes_do_estado(estado).get(_OS_QUATRO[2]) == "mix", estado.get("controllers")
 
 
