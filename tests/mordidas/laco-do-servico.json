@@ -679,7 +679,7 @@
   {
    "o_que": "o fio do leitor nasce pelo executor do laço, e não na volta do serviço",
    "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
-   "de": "        if not (no_fio_do_laco() and correr_fora_do_laco(fio.start)):\n",
+   "de": "        if not (no_fio_do_laco() and correr_fora_do_laco(lambda: self._partir(fio))):\n",
    "para": "        if True:\n",
    "antigos": []
   },
@@ -731,6 +731,13 @@
    "de": "        finally:\n            self._medindo_fora = False\n",
    "para": "        finally:\n            pass\n",
    "antigos": []
+  },
+  {
+   "o_que": "o fio que não conseguiu nascer deixa de contar como por nascer, e o start seguinte cria outro",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "            self._gorou = fio\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -740,7 +747,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 328204,
-  "porque": "os 25 antigos somam 292 255 letras; a junção só tirou o que se repetia. Em 21/12 o arquivo ganhou as réguas do jogo de cada controle, do disco no laço, do retrato em dia e da cadeia no diário (298 123 letras). Na conferência do mesmo dia, a régua do retrato passou a subir o start, rodar uma volta e conferir o stop, e a do jogo ganhou o atalho de fora da Steam (300 315 letras). Ainda em 21/12, as réguas dos fios do serviço em repouso (o teto, o dono de cada fio, o OpenBLAS num fio só, o ambiente limpo, o executor cheio e o doctor) somaram 309 897 letras. Na conferência da mesma noite, o doctor ganhou a régua que conta os controles ligados pela lista do serviço e cai para quatro sem resposta (311 783 letras). Em 22/12, as réguas da partida com o disco frio (uma fase por etapa da subida, o prazo do systemd de mentira, a primeira fase antes do typer e a fonte só dos prazos) somaram 316 501 letras. Na conferência do mesmo dia, os imports do topo do run passaram a contar na fase dos imports da subida (316 890 letras). Em 23/12  a régua do cursor do toque que nasce antes do login e volta com a ACL (319 029 letras). Em 24/12, o fio único das linhas repetidas do diário (os prazos, a falha, a saída do processo) e o Timer na régua dos donos (324 400 letras). No mesmo dia, o nome do fio do giroscópio e os fios que moram no serviço (325 950 letras). Ainda em 24/12, a régua do fio do leitor que nasce fora do laço, nos dois leitores e nas três ordens (327 538 letras). E a régua das perguntas guardadas ganhou o medidor que anota o fio de cada amostra do ar (328 204 letras)."
+  "valor": 328661,
+  "porque": "os 25 antigos somam 292 255 letras; a junção só tirou o que se repetia. Em 21/12 o arquivo ganhou as réguas do jogo de cada controle, do disco no laço, do retrato em dia e da cadeia no diário (298 123 letras). Na conferência do mesmo dia, a régua do retrato passou a subir o start, rodar uma volta e conferir o stop, e a do jogo ganhou o atalho de fora da Steam (300 315 letras). Ainda em 21/12, as réguas dos fios do serviço em repouso (o teto, o dono de cada fio, o OpenBLAS num fio só, o ambiente limpo, o executor cheio e o doctor) somaram 309 897 letras. Na conferência da mesma noite, o doctor ganhou a régua que conta os controles ligados pela lista do serviço e cai para quatro sem resposta (311 783 letras). Em 22/12, as réguas da partida com o disco frio (uma fase por etapa da subida, o prazo do systemd de mentira, a primeira fase antes do typer e a fonte só dos prazos) somaram 316 501 letras. Na conferência do mesmo dia, os imports do topo do run passaram a contar na fase dos imports da subida (316 890 letras). Em 23/12  a régua do cursor do toque que nasce antes do login e volta com a ACL (319 029 letras). Em 24/12, o fio único das linhas repetidas do diário (os prazos, a falha, a saída do processo) e o Timer na régua dos donos (324 400 letras). No mesmo dia, o nome do fio do giroscópio e os fios que moram no serviço (325 950 letras). Ainda em 24/12, a régua do fio do leitor que nasce fora do laço, nos dois leitores e nas três ordens (327 538 letras). E a régua das perguntas guardadas ganhou o medidor que anota o fio de cada amostra do ar (328 204 letras). Na conferência da mesma noite, a régua do fio do leitor ganhou a ordem do fio que não consegue nascer (328 661 letras)."
  }
 }

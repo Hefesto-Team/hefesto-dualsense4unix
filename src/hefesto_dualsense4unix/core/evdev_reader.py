@@ -765,18 +765,27 @@ class NascimentoDoFio:
     def __init__(self) -> None:
         self._vez = threading.Lock()
         self._por_nascer: Any = None
+        self._gorou: Any = None
 
     def nascer(self, fio: threading.Thread) -> None:
         self._por_nascer = fio
-        if not (no_fio_do_laco() and correr_fora_do_laco(fio.start)):
+        if not (no_fio_do_laco() and correr_fora_do_laco(lambda: self._partir(fio))):
+            self._partir(fio)
+
+    def _partir(self, fio: threading.Thread) -> None:
+        try:
             fio.start()
+        except BaseException:
+            self._gorou = fio
+            logger.warning("fio_do_leitor_nao_nasceu", fio=fio.name, exc_info=True)
+            raise
 
     def espera(self, fio: Any) -> bool:
-        return fio is not None and self._por_nascer is fio
+        return fio is not None and self._por_nascer is fio and self._gorou is not fio
 
     def largar(self, fio: Any) -> bool:
         with self._vez:
-            if not self.espera(fio):
+            if fio is None or self._por_nascer is not fio:
                 return False
             self._por_nascer = None
             return True

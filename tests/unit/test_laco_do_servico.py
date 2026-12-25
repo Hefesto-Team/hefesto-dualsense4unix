@@ -3750,7 +3750,7 @@ async def test_a_parada_do_leitor_nao_espera_o_fio_no_laco(leitor: Any) -> None:
     assert esperas[True] <= TETO_DO_VAO_S and esperas[False] >= 1.0
 
 
-@pytest.mark.parametrize("ordem", ["liga", "liga_e_para", "liga_duas_vezes"])
+@pytest.mark.parametrize("ordem", ["liga", "liga_e_para", "liga_duas_vezes", "gora"])
 @pytest.mark.parametrize("qual", ["entrada", "movimento"])
 async def test_o_fio_do_leitor_nasce_fora_do_laco(
     qual: str, ordem: str, monkeypatch: pytest.MonkeyPatch
@@ -3762,10 +3762,14 @@ async def test_o_fio_do_leitor_nasce_fora_do_laco(
     leitor._run = lambda: (correram.append(qual), leitor._stop_flag.wait(5.0))
     leitor._jack_status = 1
     solta = threading.Event()
+    gorados: list[threading.Thread] = []
 
     def _nascer_quando_soltarem(fio: threading.Thread) -> None:
         if not escrita_inteira.no_fio_do_laco():
             solta.wait(5.0)
+        if ordem == "gora" and not gorados and not fio.name.startswith("asyncio_"):
+            gorados.append(fio)
+            raise RuntimeError("can't start new thread")
         _nascer_devagar(fio)
 
     monkeypatch.setattr(threading.Thread, "start", _nascer_quando_soltarem)
@@ -3783,13 +3787,17 @@ async def test_o_fio_do_leitor_nasce_fora_do_laco(
         assert await _aguardar_condicao(lambda: primeiro.ident is not None and not primeiro.is_alive())
         assert not correram, "o fio largado antes de nascer correu"
         assert leitor.start()
+    if ordem == "gora":
+        assert await _aguardar_condicao(lambda: leitor.start() and leitor._thread is not primeiro), (
+            "o fio que não nasceu não deu lugar a outro")
+        assert gorados == [primeiro]
     assert await _aguardar_condicao(lambda: bool(correram))
     await asyncio.sleep(TETO_DO_VAO_S)
     atual = leitor._thread
     vivos = [f for f in {primeiro, atual} if f.is_alive()]
     leitor.stop()
     assert correram == [qual] and vivos == [atual], (correram, vivos)
-    assert (atual is primeiro) == (ordem != "liga_e_para")
+    assert (atual is primeiro) == (ordem in ("liga", "liga_duas_vezes"))
 
 
 async def test_o_estado_guardado_traz_o_que_a_leitura_achou(
