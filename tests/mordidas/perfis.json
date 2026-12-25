@@ -588,6 +588,12 @@
       "de": "    return bool(abrem) and not any(_e_jogo_do_caderno(classe) for classe in abrem)\n",
       "para": "    return bool(abrem)\n",
       "antigos": []
+    },
+    {
+      "o_que": "a chave pública do programa é a que assina as receitas publicadas",
+      "arquivo": "src/hefesto_dualsense4unix/mods/vitrine.py",
+      "de": "CHAVE_PUBLICA = \"RWTyFRrFpe6l076rdFeE3UmTEhpyMbVgJ8TL7rbiRDT9xpAeZ3a9+r7F\"",
+      "para": "CHAVE_PUBLICA = \"RWRsvpXda7nQaYoylSuh7T/EnLZkT+oVI+Snnok9KNqlRsrhojRS+rOF\""
     }
   ],
   "nao_mordem": [
@@ -605,7 +611,7 @@
     }
   ],
   "teto_de_letras": {
-    "valor": 68271,
-    "porque": "as réguas da NA-LISTA-DE-PERFIS-SO-ENTRA-JOGO-01 (o atalho do lançador não vira perfil nem último jogo; o perfil semeado errado sai com cópia e o editado fica; o jogo conhecido que registra link ganha perfil; da extensão só entram os jogos, pela porta, pelo leitor, no emulador e com o nome do mod) e o caso da O-PERFIL-ATIVO-QUE-SAIU-DA-PASTA-SAI-DE-CENA-01 somam às 57 944 letras que a área tinha; nenhuma outra área do serviço tem folga para elas Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 68271 letras."
+    "valor": 69022,
+    "porque": "as réguas da NA-LISTA-DE-PERFIS-SO-ENTRA-JOGO-01 (o atalho do lançador não vira perfil nem último jogo; o perfil semeado errado sai com cópia e o editado fica; o jogo conhecido que registra link ganha perfil; da extensão só entram os jogos, pela porta, pelo leitor, no emulador e com o nome do mod) e o caso da O-PERFIL-ATIVO-QUE-SAIU-DA-PASTA-SAI-DE-CENA-01 somam às 57 944 letras que a área tinha; nenhuma outra área do serviço tem folga para elas Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 68271 letras.; e a chave do programa confere a assinatura publicada das receitas, da A-CHAVE-DAS-RECEITAS-NO-PROGRAMA-E-A-DO-REPOSITORIO-01"
   }
 }

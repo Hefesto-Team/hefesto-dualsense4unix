@@ -23,7 +23,7 @@ from hefesto_dualsense4unix.utils.maquina import _CHAVE_DE_LANCADOR
 logger = get_logger(__name__)
 
 ENDERECO = "https://raw.githubusercontent.com/Hefesto-Team/hefesto-vitrine/main/"
-CHAVE_PUBLICA = "RWRsvpXda7nQaYoylSuh7T/EnLZkT+oVI+Snnok9KNqlRsrhojRS+rOF"
+CHAVE_PUBLICA = "RWTyFRrFpe6l076rdFeE3UmTEhpyMbVgJ8TL7rbiRDT9xpAeZ3a9+r7F"
 ARQUIVO_DO_CATALOGO = "vitrine.json"
 ARQUIVO_DA_ASSINATURA = "vitrine.json.minisig"
 PASTA_DA_VITRINE = "vitrine"

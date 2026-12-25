@@ -837,6 +837,24 @@ def test_a_ponte_da_comunidade_cria_o_perfil_e_poe_o_jogo_na_lista_do_steam_inpu
     assert lista.read_text().startswith("# minha\n7\n") and lista.read_text().split()[-1] == "42"
 
 
+def test_a_chave_do_programa_e_a_que_assina_as_receitas_publicadas() -> None:
+    import base64
+
+    from hefesto_dualsense4unix.mods.minisign import conferir_ed25519
+    from hefesto_dualsense4unix.profiles import perfis_da_comunidade as pc
+
+    publica = base64.b64decode(pc.CHAVE_PUBLICA)
+    assinada = base64.b64decode(
+        "RUTyFRrFpe6l0+ZZErTUy43yBGcfdrmQbSm1Q87ZYYFqov9tyWVRRPumB2z+"
+        "tdakuY3IG45Afw2Oe29Q+k2URUqduMwg3GlcWwY=")
+    da_data = base64.b64decode(
+        "ivh9pG8VGV5Na7XHw94fgFoZtmc8u4tNzsHtEXYsX3kElqwF90r9j0RA2jv7"
+        "iRSi3NN8s7fKcqlFZ24rmFsaBg==")
+    data = b"indice 2026-12-25T10:25:13Z"
+    assert assinada[2:10] == publica[2:10]
+    assert conferir_ed25519(publica[10:], assinada[10:] + data, da_data)
+
+
 def test_a_escolha_do_modo_no_jogo_carimba_a_ponte_uma_vez(monkeypatch: pytest.MonkeyPatch) -> None:
     from hefesto_dualsense4unix.profiles.schema import (
         MatchCriteria,
