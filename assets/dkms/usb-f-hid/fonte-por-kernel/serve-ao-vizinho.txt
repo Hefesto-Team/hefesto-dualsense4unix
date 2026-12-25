@@ -1,0 +1,3 @@
+O f_hid não fala com aparelho: é a função HID de um gadget virtual, e o módulo é um arquivo só. Quando nenhuma série
+aplica no fonte de um kernel novo, ou o fonte dele não se acha, o fonte conferido do kernel mais próximo serve, se
+compilar sem aviso nem erro contra os cabeçalhos do kernel novo.

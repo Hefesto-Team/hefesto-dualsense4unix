@@ -592,6 +592,13 @@
    "de": "    if \"${pasta}/roda\" 2>/dev/null; then\n",
    "para": "    if true; then\n",
    "antigos": []
+  },
+  {
+   "o_que": "a reinstalação repõe o módulo no outro kernel que o tinha",
+   "arquivo": "scripts/dkms_lib.sh",
+   "de": "        if sudo dkms install \"${_pkg}/${_ver}\" -k \"${_outro}\" --force >/dev/null 2>&1; then",
+   "para": "        if true; then",
+   "antigos": []
   }
  ],
  "nao_mordem": [

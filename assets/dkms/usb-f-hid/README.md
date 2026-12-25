@@ -154,8 +154,12 @@ contrato proíbe `modprobe` e `rmmod`.
   próprias em `fonte-por-kernel/`: o de fábrica mudou o buffer da resposta, e a
   série da raiz não entra nele. Fora do cache, o
   `preparar-o-fonte.py` (o `PRE_BUILD`) acha o `f_hid.c` de fábrica do kernel
-  que roda, confere pelo `srcversion` e aplica a série; quando não acha ou a
-  série não aplica, o DKMS pula, o de fábrica assume e o doctor diz o motivo. O
+  que roda, confere pelo `srcversion` e aplica a série. Quando não acha ou a
+  série não aplica, tenta o fonte conferido do kernel mais próximo, que entra
+  só se compilar sem aviso nem erro (o veredito `vizinho`; só este módulo o
+  aceita, pelo `fonte-por-kernel/serve-ao-vizinho.txt`, porque ele não fala com
+  aparelho). Se nem esse serve, o DKMS pula, o de fábrica assume, o doctor diz
+  o motivo e os pads sobem pelo uhid, em que o jogo não perde os controles. O
   ritual do rebase está no `BASELINE`, e a régua é
   [`test_o_usb_f_hid_fecha_a_resposta.py`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/c0d5ee7b0f/tests/unit/test_o_usb_f_hid_fecha_a_resposta.py).
 

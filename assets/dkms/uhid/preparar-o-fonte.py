@@ -24,7 +24,8 @@ AQUI = Path(__file__).resolve().parent
 PULA = 77
 NENHUM_KERNEL = "^/"
 FALHA_VALE = 600
-BEM = ("cache", "fabrica")
+BEM = ("cache", "fabrica", "vizinho")
+SERVE_AO_VIZINHO = "serve-ao-vizinho.txt"
 STABLE = "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/{caminho}?h={tag}"
 INCLUDE_LOCAL = re.compile(r'^\s*#\s*include\s+"([^"/]+)"', re.M)
 MAIS_PONTOS = 40
@@ -565,6 +566,55 @@ def _lido(veredito: Path, kver: str) -> tuple[str, str, str, float]:
     return linhas[0], linhas[1], linhas[2], idade
 
 
+def _builds_conferidos(kver: str) -> list[str]:
+    por_kernel = AQUI / "fonte-por-kernel"
+    raiz = por_kernel / "raiz.txt"
+    builds = {p.name for p in por_kernel.iterdir() if p.is_dir()}
+    builds.update(raiz.read_text(encoding="utf-8").split() if raiz.is_file() else [])
+    alvo = _versao(_build(kver))
+    antes = sorted((b for b in builds if _versao(b) <= alvo), key=_versao, reverse=True)
+    return antes + sorted((b for b in builds if _versao(b) > alvo), key=_versao)
+
+
+def _compila_limpo(ksrc: str, modulo: str, pasta: Path) -> bool:
+    shutil.copyfile(AQUI / "Makefile", pasta / "Makefile")
+    feito = subprocess.run(
+        ["make", "-C", ksrc, f"M={pasta}", "modules"],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False,
+        env={**os.environ, "LC_ALL": "C"},
+    )
+    if feito.returncode != 0 or re.search(r"\.[ch]:\d+:\d+: (warning|error):", feito.stdout):
+        return False
+    return any((pasta / f"{nome}.ko").is_file() for nome in (modulo.replace("-", "_"), modulo))
+
+
+def _do_vizinho(kver: str, ksrc: str, modulo: str, destino: Path) -> str | None:
+    if not (AQUI / "fonte-por-kernel" / SERVE_AO_VIZINHO).is_file():
+        return None
+    if not (Path(ksrc) / "Makefile").is_file():
+        return None
+    vistos: set[str] = set()
+    for build in _builds_conferidos(kver):
+        with tempfile.TemporaryDirectory(dir=destino, prefix=".vizinho-") as tmp:
+            pasta = Path(tmp)
+            for arquivo in (*AQUI.glob("*.c"), *AQUI.glob("*.h")):
+                shutil.copyfile(arquivo, pasta / arquivo.name)
+            if not _do_cache(f"{build}-generic", modulo, pasta):
+                continue
+            fontes = {a.name: a.read_bytes() for p in ("*.c", "*.h") for a in pasta.glob(p)}
+            assinatura = hashlib.sha256(b"".join(fontes[n] for n in sorted(fontes))).hexdigest()
+            if assinatura in vistos:
+                continue
+            vistos.add(assinatura)
+            if not _compila_limpo(ksrc, modulo, pasta):
+                continue
+        for nome, conteudo in fontes.items():
+            (destino / nome).write_bytes(conteudo)
+        return (f"hefesto-{modulo}: o fonte conferido de {build} compila limpo em {kver} "
+                "e serve até a série ganhar o rebase deste kernel")
+    return None
+
+
 def _decidir(kver: str, ksrc: str, modulo: str, destino: Path) -> tuple[str, str]:
     do_cache = _do_cache(kver, modulo, destino)
     if do_cache:
@@ -572,6 +622,10 @@ def _decidir(kver: str, ksrc: str, modulo: str, destino: Path) -> tuple[str, str
     try:
         return "fabrica", _do_kernel(kver, ksrc, modulo, destino)
     except VereditoError as motivo:
+        if motivo.estado in ("nao-aplica", "sem-fonte"):
+            do_vizinho = _do_vizinho(kver, ksrc, modulo, destino)
+            if do_vizinho:
+                return "vizinho", do_vizinho
         return motivo.estado, motivo.frase
 
 
