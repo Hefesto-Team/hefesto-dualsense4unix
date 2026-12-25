@@ -38,7 +38,8 @@ CONTRATO_DO_IOCTL = "GADGET_HID_WRITE_GET_REPORT"
 PARAMETROS_DO_F_HID = "/sys/module/usb_f_hid/parameters"
 
 EFEITO_SEM_A_MARCA = {
-    "get_report_sized": "o jogo no Proton espera 5 s por pedido de feature",
+    "get_report_sized": "os controles virtuais ficam sem porta USB própria, "
+                        "e o jogo perde o som e a vibração fina deles",
     "get_report_refuses": "o pedido de feature que o pad recusa volta zeros",
     "hid_version_0111": "o jogo que lê pelo SDL sem o hidraw troca os botões",
 }

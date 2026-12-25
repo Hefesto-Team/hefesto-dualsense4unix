@@ -5814,7 +5814,7 @@ check_hefesto_usb_f_hid_dkms() {
         pass "a função HID dos pads USB virtuais é a do Hefesto, com todas as marcas: a resposta do pedido de feature fecha no tamanho certo, e o que o pad recusa volta recusado"
         return
     fi
-    local efeito="a função HID dos pads USB virtuais é a de fábrica: o jogo no Proton espera 5 s por pedido de feature e perde os controles"
+    local efeito="a função HID dos pads USB virtuais é a de fábrica: os controles virtuais ficam sem porta USB própria, e o jogo perde o som e a vibração fina deles"
     if [[ "${faltam}" == "hid_version_0111" ]]; then
         efeito="a função HID dos pads USB virtuais é uma do Hefesto mais velha, sem a marca ${faltam}: o jogo que lê o controle pelo SDL sem o hidraw recebe os botões trocados"
     elif [[ " ${faltam} " != *" get_report_sized "* ]]; then
