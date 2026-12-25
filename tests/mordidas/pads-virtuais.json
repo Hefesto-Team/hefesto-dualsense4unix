@@ -974,6 +974,20 @@
    "de": "    if isinstance(dita, str) and dita:\n        return dita\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "o carimbo do diário do núcleo passa pelo leitor único, que aceita o fuso sem dois-pontos",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/o_cabo_em_espera.py",
+   "de": "        lido = diario_do_usb.carimbo_do_kernel(carimbo)\n",
+   "para": "        lido = time.mktime(time.strptime(carimbo[:19], \"%Y-%m-%dT%H:%M:%S\"))\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a primeira linha do pedaço lido do diário do núcleo vem cortada e não chega ao leitor do carimbo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/o_cabo_em_espera.py",
+   "de": "    if cortado:\n        del linhas[:1]\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -987,7 +1001,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 724000,
+  "valor": 725000,
   "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara"
  }
 }

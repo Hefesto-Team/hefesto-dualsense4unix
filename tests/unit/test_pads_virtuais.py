@@ -19345,9 +19345,13 @@ EM_TODA_MESA_V42 = pytest.mark.parametrize(
 class _PortaQueFalha:
     def __init__(self, monkeypatch, tmp_path, mascara):
         from hefesto_dualsense4unix.daemon import battery_journal
-        from hefesto_dualsense4unix.integrations import bluez_dbus, exame_da_mesa
+        from hefesto_dualsense4unix.integrations import bluez_dbus, diario_do_usb, exame_da_mesa
 
         self.pasta, self.pedidos, self.iniciadas, self.recusa = tmp_path, [], [], False
+        self.carimbos, ler = [], diario_do_usb.carimbo_do_kernel
+        monkeypatch.setattr(
+            diario_do_usb, "carimbo_do_kernel", lambda q: self.carimbos.append(q) or ler(q)
+        )
         self.log = tmp_path / "kernel.log"
         self.log.touch()
         (tmp_path / "hid").mkdir()
@@ -19397,11 +19401,13 @@ class _PortaQueFalha:
         if pelo_aparelho is not None:
             self.mesa[MACS_V42.index(mac)]["battery_state"] = pelo_aparelho
 
-    def falha(self, porta="1-4", ha_s=0.0):
+    def falha(self, porta="1-4", ha_s=0.0, dois_pontos=True):
         quando = dt.datetime.now().astimezone() - dt.timedelta(seconds=ha_s)
+        carimbo = quando.isoformat(timespec="seconds")
+        carimbo = carimbo if dois_pontos else carimbo[:-3] + carimbo[-2:]
         with self.log.open("a", encoding="utf-8") as log:
             log.write(
-                f"{quando.isoformat(timespec='seconds')} [USB-71] usb {porta}: device descriptor "
+                f"{carimbo} [USB-71] usb {porta}: device descriptor "
                 f"read/64, error -71 · lugar pci-0000:01:00.0-usb-0:4\n"
             )
 
@@ -19431,9 +19437,10 @@ def test_o_cabo_que_carrega_e_nao_sobe_solta_o_radio_uma_vez(
         mac, "Charging" if not pelo_aparelho else "Discharging",
         pelo_aparelho=charging if pelo_aparelho else None,
     )
-    cena.falha()
+    cena.falha(dois_pontos=pelo_aparelho)
     with structlog.testing.capture_logs() as diario:
         assert cena.volta() == [("desconectar", mac)]
+    assert (":" in cena.carimbos[-1][-5:]) == pelo_aparelho
     ditos = [
         (linha["uniq"], linha["porta"])
         for linha in diario
@@ -19535,3 +19542,16 @@ def test_o_modo_nativo_e_a_regra_que_falta_seguram_o_radio(
     cena.daemon.is_native_mode = lambda: False
     falta.clear()
     assert cena.volta() == [("desconectar", mac)]
+
+
+def test_a_linha_cortada_do_diario_do_nucleo_nao_chega_ao_leitor_do_carimbo(monkeypatch, tmp_path):
+    cena, corte = _PortaQueFalha(monkeypatch, tmp_path, MASCARAS[0]), 5
+    cena.falha("1-6")
+    cortada = cena.log.read_bytes()
+    cena.log.write_bytes(b"")
+    cena.falha()
+    inteira = cena.log.read_bytes()
+    miolo = o_cabo_em_espera.FIM_DO_DIARIO_DO_NUCLEO_BYTES + corte - len(cortada) - len(inteira)
+    cena.log.write_bytes(cortada + b"#" * (miolo - 1) + b"\n" + inteira)
+    assert [falha.porta for falha in o_cabo_em_espera.falhas_de_enumeracao(0.0)] == ["1-4"]
+    assert len(cena.carimbos) == 1

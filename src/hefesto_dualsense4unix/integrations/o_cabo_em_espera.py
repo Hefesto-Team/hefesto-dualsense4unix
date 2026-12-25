@@ -5,7 +5,6 @@ import re
 import time
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -145,6 +144,7 @@ def _uniq_do_hid(caminho: Path) -> str | None:
 def falhas_de_enumeracao(
     agora: float, *, relogio: Callable[[], float] = time.time
 ) -> list[FalhaDeEnumeracao]:
+    from hefesto_dualsense4unix.integrations import diario_do_usb
     from hefesto_dualsense4unix.integrations import exame_da_mesa as exame
 
     log = exame.log_do_kernel_watch()
@@ -152,21 +152,23 @@ def falhas_de_enumeracao(
         return []
     try:
         with open(log, "rb") as arquivo:
-            arquivo.seek(0, os.SEEK_END)
-            arquivo.seek(max(0, arquivo.tell() - FIM_DO_DIARIO_DO_NUCLEO_BYTES))
+            cortado = max(0, arquivo.seek(0, os.SEEK_END) - FIM_DO_DIARIO_DO_NUCLEO_BYTES)
+            arquivo.seek(cortado)
             linhas = arquivo.read().decode("utf-8", errors="replace").splitlines()
     except OSError:
         return []
+    if cortado:
+        del linhas[:1]
     hoje = relogio()
     falhas: list[FalhaDeEnumeracao] = []
     for linha in linhas:
         carimbo, tag, mensagem = linha.partition(f" {exame.TAG_DO_STORM} ")
         if not tag:
             continue
-        try:
-            idade = hoje - datetime.fromisoformat(carimbo).timestamp()
-        except ValueError:
+        lido = diario_do_usb.carimbo_do_kernel(carimbo)
+        if lido is None:
             continue
+        idade = hoje - lido
         if abs(idade) > 2 * JANELA_DO_PAR_PELA_CARGA_S:
             continue
         porta = exame.porta_do_evento(mensagem)
