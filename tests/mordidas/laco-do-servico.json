@@ -791,8 +791,8 @@
   {
    "o_que": "a leitura que passa do prazo não quebra a resposta no Python 3.10",
    "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
-   "de": "            with contextlib.suppress(TimeoutError, asyncio.TimeoutError):\n                await no_prazo(leitura",
-   "para": "            with contextlib.suppress(TimeoutError):\n                await no_prazo(leitura",
+   "de": "            with contextlib.suppress(TimeoutError, asyncio.TimeoutError):\n                await no_prazo(leitura.sem_leitura_correndo(), timeout=restante)\n",
+   "para": "            with contextlib.suppress(TimeoutError):\n                await no_prazo(leitura.sem_leitura_correndo(), timeout=restante)\n",
    "antigos": []
   }
  ],
