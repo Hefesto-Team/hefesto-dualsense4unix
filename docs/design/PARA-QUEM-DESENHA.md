@@ -116,8 +116,7 @@ mudar. As escolhas visuais da casa podem e devem ser questionadas.
    inteiro.
 7. **Nada pisca mais que três vezes por segundo.** A luz do controle já segue esse teto, por causa da epilepsia
    fotossensível, e a tela deve seguir o mesmo (**a confirmar** como regra escrita para a tela). O movimento é curto
-   (de 120 a 240 ms) e se desliga onde o sistema pede menos movimento (`prefers-reduced-motion`). **A confirmar:** se
-   toda tela já respeita essa preferência.
+   (de 120 a 240 ms) e se desliga, em toda tela, onde o sistema pede menos movimento (`prefers-reduced-motion`).
 
 ### Regras do produto (o porquê é fixo, a forma pode mudar)
 
@@ -143,14 +142,16 @@ mudar. As escolhas visuais da casa podem e devem ser questionadas.
 Estas escolhas foram feitas sem pessoa de design no projeto. São justamente o que se quer avaliar.
 
 - **A paleta.** O Escuro deriva da paleta Dracula: fundo `#21222c`, painel `#282a36`, texto `#f8f8f2`, destaques em
-  verde, ciano, roxo, rosa, laranja e amarelo. O Claro foi derivado dela à mão.
+  verde, ciano, roxo, rosa, laranja e amarelo. O Claro foi derivado dela à mão. O verde marca o que
+  está ligado, o que foi aceito e o botão que confirma (Aplicar, Ativar); o rótulo dos campos não é verde.
 - **A logo.** Um anel com gradiente de ciano a roxo e rosa, uma chama, uma bigorna e um martelo. Ela aparece num disco
   no cabeçalho, no ícone do aplicativo e na bandeja.
 - **O nome em duas cores:** «Hefesto» em rosa e o «4» de «DualSense4Unix» em verde.
-- **As fontes.** Space Grotesk no texto e JetBrains Mono nos números e leituras ao vivo.
+- **As fontes.** Space Grotesk no texto e JetBrains Mono nos números e leituras ao vivo. Os poucos
+  símbolos que as duas não têm (✓, ◆, ▸ e outros) vêm de um recorte da DejaVu Sans.
 - **O vermelho.** A regra de hoje é não usar vermelho em tela nova: ele lê como alarme, e o laranja marca o que foi
-  recusado. Ainda há vermelho em alguns lugares antigos: o botão Parar, o selo de falha na Sistema e o rádio lento.
-  Uma proposta coerente para erro e perigo é bem-vinda.
+  recusado. Nenhum botão é vermelho. Ainda há vermelho em alguns lugares antigos: o selo de falha na Sistema, o ponto
+  do que está fora do ar e a barra do giroscópio. Uma proposta coerente para erro e perigo é bem-vinda.
 - **A inicial maiúscula** em todo texto, até nos botões, e o resto em minúsculas.
 - **As medidas.** Altura de 36 px para as escolhas e de 34 px para os botões de ação, espaço de 14 px entre os
   blocos e 14 px dentro de cada quadro.
@@ -165,7 +166,7 @@ Estas escolhas foram feitas sem pessoa de design no projeto. São justamente o q
   **A confirmar:** a versão mínima do WebKitGTK que se garante.
 - **Nada vem da rede.** Fontes, imagens e ícones moram no produto. Nenhuma página pede recurso fora da máquina.
 - **As fontes têm de ser livres** (SIL Open Font License ou equivalente), de preferência variáveis e em `.ttf`, com o
-  arquivo da licença junto. Hoje são as duas de `src/hefesto_dualsense4unix/interface/assets/fontes`; a origem e
+  arquivo da licença junto. Hoje são as três de `src/hefesto_dualsense4unix/interface/assets/fontes`; a origem e
   a licença de cada uma estão em [ORIGEM.md](https://github.com/Hefesto-Team/hefesto-dualsense4unix/blob/dev/src/hefesto_dualsense4unix/interface/assets/fontes/ORIGEM.md).
 - **SVG limpo.** Os ícones do sistema saem da logo pelo librsvg, que ignora `transform-box` e `transform-origin`.
   Então: sem esses dois atributos, sem filtros (`<filter>`), sem imagem embutida, com o texto convertido em contorno e
@@ -190,13 +191,13 @@ repositório: gera-se de novo a cada rodada, sempre do código de hoje.
 | `LEIA-PRIMEIRO.md` | este guia |
 | `manifesto.json` | uma linha por arquivo: o caminho no pacote, o tipo, de onde ele saiu no código e como abri-lo no Figma |
 | `variaveis/` | as variáveis de cor, tipo, espaço, raio, sombra e movimento em JSON no formato DTCG (W3C Design Tokens): `escuro.tokens.json` e `claro.tokens.json`, um por modo, para a importação nativa do Figma, e `hefesto.tokens.json`, os dois modos num arquivo só, para o plugin Tokens Studio |
-| `telas/` | as 15 telas em Escuro e em Claro: PNG em 1x e 2x, o SVG (`telas/svg/`) e o HTML autossuficiente de cada uma; o `indice.json` diz o nome, a aba, o que a tela faz e o tamanho da janela de cada uma; `telas/volta/` recebe as telas redesenhadas |
+| `telas/` | cada tela em Escuro e em Claro: PNG em 1x e 2x, o SVG (`telas/svg/`) e o HTML autossuficiente de cada uma; o `indice.json` diz o nome, a aba, o que a tela faz e o tamanho da janela de cada uma |
 | `marca/logo/` | a logo em SVG, em PNG de 16 a 512 px (`png/`) e a imagem de divulgação do projeto (`referencia/`) |
 | `marca/icones/` | os ícones do aplicativo e da bandeja |
 | `marca/glifos/` | os glifos: o símbolo de cada peça do controle (botões, direcional, gatilhos, sensores) |
-| `marca/controles/` | os desenhos dos controles (DualSense, Edge, Xbox, Nintendo Pro, 8BitDo, genérico, teclado e mouse) e o mapa de peças do DualSense |
+| `marca/controles/` | os desenhos dos controles (DualSense, Edge, Xbox, Nintendo Pro, 8BitDo, genérico, teclado e mouse) e o mapa de peças do DualSense; o `LEIA.md` da pasta diz o papel de cada um, porque dois nomes parecidos são dois papéis |
 | `marca/fontes/` | as fontes e as licenças |
-| `volta/` | o `LEIA.md` que diz como devolver, e o lugar das suas notas, referências e comentários: esta pasta se lê, nunca se aplica |
+| `volta/` | o `LEIA.md` que diz como devolver, e o lugar do que volta sem se aplicar sozinho: as suas notas, referências e comentários, e as telas redesenhadas em `volta/telas/` |
 
 O nome exato de cada arquivo está no `manifesto.json`. O `.zip` se chama `hefesto-design-<versão>.zip`, com a versão
 do produto de que saiu.
@@ -205,7 +206,8 @@ do produto de que saiu.
 
 1. **Descompacte o `.zip`** numa pasta. Este guia é o `LEIA-PRIMEIRO.md` dele, e o `volta/LEIA.md` resume a devolução.
 2. **Instale as fontes** de `marca/fontes/` no computador (ou confira que o Figma já as tem: as duas estão no Google
-   Fonts). No navegador, o Figma precisa do instalador de fontes dele para usar fonte local.
+   Fonts; a `DejaVuSans-simbolos.ttf` só vem no pacote). No navegador, o Figma precisa do instalador de fontes dele
+   para usar fonte local.
 3. **Importe as variáveis** de `variaveis/`. No painel de variáveis locais (Variables), crie uma coleção e arraste
    `escuro.tokens.json` e `claro.tokens.json` juntos: cada arquivo vira um modo da mesma coleção
    ([ajuda do Figma](https://help.figma.com/hc/en-us/articles/15343816063383-Modes-for-variables)). Numa coleção que
@@ -253,11 +255,12 @@ As telas não voltam sozinhas: cada tela é gerada pelo código, e a proposta vi
 voltam como proposta, numa linha de aviso para quem mantém o código: a variável nova, o glifo, o desenho e a fonte
 novos, o glifo que saiu da caixa de 32 × 32 e o controle que perdeu o nome de uma camada.
 
-- Ponha a proposta de cada tela em `telas/volta/`, em PNG 2x ou PDF, um arquivo por tela e por tema. O nome começa
-  pelo nome da tela no pacote, por exemplo `01-jogar-escuro.png` e `01-jogar-claro.png`.
+- Ponha a proposta de cada tela em `volta/telas/` (crie a pasta), em PNG 2x ou PDF, um arquivo por tela e por tema.
+  O nome começa pelo nome da tela no pacote, por exemplo `01-jogar-escuro.png` e `01-jogar-claro.png`.
 - Desenhe também os estados da seção 2 que a proposta muda, um arquivo por estado:
   `01-jogar-escuro-sem-controle.png`.
-- Ponha em `volta/` as notas: o endereço do arquivo no Figma e o que muda em cada tela, em poucas linhas.
+- Ponha em `volta/`, ao lado da pasta das telas, as notas: o endereço do arquivo no Figma e o que muda em cada tela,
+  em poucas linhas.
 
 ## 8. O que acontece depois da volta
 
@@ -271,6 +274,5 @@ novos, o glifo que saiu da caixa de 32 × 32 e o controle que perdeu o nome de u
 
 ## 9. O que ainda está a confirmar
 
-- Se todas as telas respeitam `prefers-reduced-motion` (seção 3).
 - A versão mínima do WebKitGTK que se garante (seção 4).
 - Como os glifos se recolorem no tema Claro: hoje o traço deles é fixo em `#f8f8f2`, a cor do texto do Escuro.

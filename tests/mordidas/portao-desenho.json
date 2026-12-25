@@ -365,11 +365,53 @@
       "de": "  .icone-rot.on{background:var(--sel-bg,rgba(189,147,249,0.16))}\n",
       "para": "  .icone-rot.on{background:var(--sel-bg,rgba(189,147,249,.30))}\n",
       "antigos": []
+    },
+    {
+      "o_que": "o desenho de controle que nenhuma tela usa, e sai no pacote sem dono, é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+      "de": "_ARTE_DO_ACIONADOR = {\"pro\": \"nintendo-pro.svg\", \"8bitdo\": \"8bitdo-sn30-pro.svg\"}\n",
+      "para": "_ARTE_DO_ACIONADOR = {\"pro\": \"nintendo-pro.svg\", \"8bitdo\": \"nintendo-pro.svg\"}\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o guia de quem desenha que diz de novo, noutro lugar, quantas telas o pacote leva é acusado",
+      "arquivo": "docs/design/PARA-QUEM-DESENHA.md",
+      "de": "| `telas/` | cada tela em Escuro e em Claro: PNG em 1x e 2x, o SVG (`telas/svg/`) e o HTML autossuficiente de cada uma; o `indice.json` diz o nome, a aba, o que a tela faz e o tamanho da janela de cada uma |\n",
+      "para": "| `telas/` | as 15 telas em Escuro e em Claro: PNG em 1x e 2x, o SVG (`telas/svg/`) e o HTML autossuficiente de cada uma; o `indice.json` diz o nome, a aba, o que a tela faz e o tamanho da janela de cada uma |\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o pacote que sai com uma segunda volta, dentro da pasta das telas, é acusado",
+      "arquivo": "scripts/design_telas.py",
+      "de": "    saida.append(_entrada(arquivo_do_indice, destino, \"indice-das-telas\",\n                          str(INTERFACE / \"paginas\"), FIGMA_DO_INDICE))\n",
+      "para": "    saida.append(_entrada(arquivo_do_indice, destino, \"indice-das-telas\",\n                          str(INTERFACE / \"paginas\"), FIGMA_DO_INDICE))\n    (alvo / \"volta\").mkdir()\n    (alvo / \"volta/LEIA.md\").write_text(\"# As telas que voltam\\n\", encoding=\"utf-8\")\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a tela devolvida na pasta que saiu do pacote, e que a volta calaria, é recusada",
+      "arquivo": "scripts/design_telas.py",
+      "de": "    if (pacote / VOLTA_QUE_SAIU).exists():\n",
+      "para": "    if False:\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a tela redesenhada que volta sem a pasta das telas ao lado, e que a volta calaria, é acusada",
+      "arquivo": "scripts/pacote_de_design.py",
+      "de": "    return (base / pasta).is_dir() or (base / \"volta\" / pasta).is_dir()\n",
+      "para": "    return (base / pasta).is_dir()\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o papel de cada desenho de controle que sai trocado no LEIA da pasta é acusado",
+      "arquivo": "scripts/design_marca.py",
+      "de": "    linhas = [f\"| `{nome}` | {'; '.join(papeis[nome])} |\" for nome in nomes]\n",
+      "para": "    linhas = [f\"| `{nome}` | desenho de controle |\" for nome in nomes]\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 65727,
-    "porque": "24/12/2026: as réguas da letra da casa (as faces e as pilhas de toda página, e a letra e o símbolo de todo texto lidos no WebKit contra o charset das fontes embarcadas, com o leitor do cmap da TTF) entraram com oito mordidas e nenhum teste da área prova a mesma coisa; o teto trava no piso medido Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 65147 letras. No mesmo dia entra o navegador do retratista, com uma mordida: 65727 letras."
+    "valor": 67872,
+    "porque": "24/12/2026: as réguas da letra da casa (as faces e as pilhas de toda página, e a letra e o símbolo de todo texto lidos no WebKit contra o charset das fontes embarcadas, com o leitor do cmap da TTF) entraram com oito mordidas e nenhum teste da área prova a mesma coisa; o teto trava no piso medido Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 65147 letras. No mesmo dia entra o navegador do retratista, com uma mordida: 65727 letras. Ainda em 25/12/2026 entram as réguas do pacote de quem desenha (o número de telas num lugar só, uma volta só, e o dono e o papel de cada desenho de controle), com seis mordidas: 67872 letras."
   }
 }

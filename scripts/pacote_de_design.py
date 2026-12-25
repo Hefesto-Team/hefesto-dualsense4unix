@@ -40,13 +40,15 @@ O pacote volta no mesmo formato em que saiu. A volta lê as mesmas pastas e os m
 
 ## No pacote
 
-1. Edite dentro das pastas, sem renomear nem mover: `variaveis/`, `telas/`, `marca/logo/`, `marca/icones/`,
+1. Edite dentro das pastas, sem renomear nem mover: `variaveis/`, `marca/logo/`, `marca/icones/`,
    `marca/glifos/`, `marca/controles/` e `marca/fontes/`.
 2. As variáveis voltam em JSON no formato DTCG, com os mesmos nomes de arquivo, de coleção, de modo e de variável.
    Variável nova pode entrar e volta como proposta; a que some do arquivo fica como está no código.
 3. Os vetores voltam em SVG, com o nome do arquivo que substituem e o mesmo nome das camadas. Arquivo novo entra na
    pasta do seu tipo e volta como proposta.
-4. Notas, referências e comentários vão nesta pasta `volta/`: ela se lê, não se aplica.
+4. O resto volta por esta pasta `volta/`, que se lê e não se aplica: as notas, as referências e os comentários aqui
+   mesmo, e as telas redesenhadas em `volta/telas/` (crie a pasta), em PNG ou PDF, com o nome da tela no começo do
+   arquivo, por exemplo `01-jogar-claro.png`. A tela do Hefesto muda pelo mockup escolhido, nunca direto da imagem.
 5. Arquivo fora destas pastas é recusado na volta. Arquivos de sistema (`__MACOSX`, `.DS_Store`, `Thumbs.db`)
    são ignorados.
 6. Feche num `.zip` a pasta inteira (com o `manifesto.json`) e devolva.
@@ -275,6 +277,10 @@ def _mudados_no_pacote(base: Path) -> list[str]:
     return linhas
 
 
+def _voltou(base: Path, pasta: str) -> bool:
+    return (base / pasta).is_dir() or (base / "volta" / pasta).is_dir()
+
+
 def importar(raiz: Path, pacote: Path, aplicar: bool = False,
              partes: list[tuple[Any, str]] | None = None) -> tuple[list[str], list[str]]:
     with tempfile.TemporaryDirectory(prefix="pacote-de-design-") as temporaria:
@@ -286,8 +292,8 @@ def importar(raiz: Path, pacote: Path, aplicar: bool = False,
             raise PacoteRecusado(f"o pacote não existe: {pacote}")
         no_pacote = _mudados_no_pacote(base)
         if partes is None:
-            partes = carregar_partes(not (base / "telas").is_dir())
-        presentes = [modulo for modulo, pasta in partes if (base / pasta).is_dir()]
+            partes = carregar_partes(not _voltou(base, "telas/"))
+        presentes = [modulo for modulo, pasta in partes if _voltou(base, pasta)]
         mudancas = [linha for modulo in presentes for linha in _da_parte(modulo, "importar", raiz, base, False)]
         recusas = [linha for linha in mudancas if linha.startswith(RECUSA)]
         if recusas:

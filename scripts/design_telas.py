@@ -22,7 +22,8 @@ INTERFACE = Path("src/hefesto_dualsense4unix/interface")
 MODOS = ("escuro", "claro")
 ESCALAS = (1, 2)
 PASTA = "telas"
-VOLTA = "volta"
+VOLTA = "volta/telas"
+VOLTA_QUE_SAIU = f"{PASTA}/volta"
 INDICE = "indice.json"
 EXTENSAO_DO_TEMA = "gerenciador-de-tema"
 PASTA_DA_EXTENSAO = "hefesto-mod-tema"
@@ -81,14 +82,6 @@ FAZ_DA_PENDENTE = ("A Jogar antes de acabar os Primeiros passos: a faixa no topo
 OPACIDADE_ACESA = 0.6
 FATIA_DA_JANELA = 0.15
 PRAZO_DO_PDFTOCAIRO_S = 120
-FIGMA_DA_VOLTA = "Ponha aqui os PNG ou PDF das telas redesenhadas, com o nome da tela."
-
-LEIA_DA_VOLTA = """# As telas que voltam
-
-Ponha nesta pasta as telas redesenhadas, em PNG ou PDF, com o nome da tela no começo do arquivo
-(por exemplo `01-jogar-claro.png`). A volta só as lista: a tela do Hefesto muda pelo mockup escolhido,
-nunca direto da imagem.
-"""
 
 ESPERA_DOIS_QUADROS = ("() => new Promise(r => requestAnimationFrame("
                        "() => requestAnimationFrame(() => r(true))))")
@@ -378,18 +371,25 @@ def _embutir_fontes(html: str, fontes: dict[str, str]) -> str:
     return _URL_DA_FONTE.sub(trocar, html)
 
 
-def _paginas(raiz: Path, pasta: Path, monta: Any) -> dict[str, str]:
-    from hefesto_dualsense4unix.interface import gerar
+def telas_do_pacote(raiz: Path) -> dict[str, str]:
+    from hefesto_dualsense4unix.interface import gerar, monta
 
-    gerar.gerar(pasta)
     origem = {nome: str(INTERFACE / ORIGEM_DO_PADRAO.get(modulo, f"{modulo}.py"))
               for modulo, nome in gerar.PAGINAS.items()}
     for arquivo in sorted((raiz / INTERFACE / "paginas").glob("*.html")):
-        if arquivo.name in origem or arquivo.name in monta.PAGINAS_QUE_SAIRAM:
-            continue
-        shutil.copyfile(arquivo, pasta / arquivo.name)
-        origem[arquivo.name] = str(INTERFACE / "paginas" / arquivo.name)
+        if arquivo.name not in origem and arquivo.name not in monta.PAGINAS_QUE_SAIRAM:
+            origem[arquivo.name] = str(INTERFACE / "paginas" / arquivo.name)
     return dict(sorted(origem.items()))
+
+
+def _paginas(raiz: Path, pasta: Path) -> dict[str, str]:
+    from hefesto_dualsense4unix.interface import gerar
+
+    prontas = gerar.gerar(pasta)
+    origem = telas_do_pacote(raiz)
+    for nome in origem.keys() - set(prontas):
+        shutil.copyfile(raiz / origem[nome], pasta / nome)
+    return origem
 
 
 def _aba(pagina: Path, abas: dict[str, str]) -> str:
@@ -496,7 +496,7 @@ def retratar(raiz: Path, destino: Path, trabalho: Path) -> list[dict[str, str]]:
     pasta = interface / "paginas"
     pasta.mkdir(parents=True)
     (interface / "assets").symlink_to(raiz / INTERFACE / "assets")
-    origens = _paginas(raiz, pasta, monta)
+    origens = _paginas(raiz, pasta)
     jogar = (pasta / "01-jogar.html").read_text(encoding="utf-8")
     casa, apelidos = tema.tokens_do_root(jogar), tema.apelidos_do_root(jogar)
     aceito = tema.validar((trabalho / "claro.css").read_text(encoding="utf-8"),
@@ -559,11 +559,6 @@ def retratar(raiz: Path, destino: Path, trabalho: Path) -> list[dict[str, str]]:
                    ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     saida.append(_entrada(arquivo_do_indice, destino, "indice-das-telas",
                           str(INTERFACE / "paginas"), FIGMA_DO_INDICE))
-    leia = alvo / VOLTA / "LEIA.md"
-    leia.parent.mkdir(parents=True, exist_ok=True)
-    leia.write_text(LEIA_DA_VOLTA, encoding="utf-8")
-    saida.append(_entrada(leia, destino, "volta-das-telas", str(INTERFACE / "paginas"),
-                          FIGMA_DA_VOLTA))
     return saida
 
 
@@ -595,7 +590,10 @@ def _telas_conhecidas(pacote: Path) -> list[str]:
 
 
 def importar(raiz: Path, pacote: Path, aplicar: bool) -> list[str]:
-    pasta = pacote / PASTA / VOLTA
+    if (pacote / VOLTA_QUE_SAIU).exists():
+        raise ValueError(f"a pasta {VOLTA_QUE_SAIU}/ saiu do pacote: ponha as telas redesenhadas em "
+                         f"{VOLTA}/, ao lado das notas, e apague {VOLTA_QUE_SAIU}/")
+    pasta = pacote / VOLTA
     if not pasta.is_dir():
         return []
     conhecidas = [t for t in _telas_conhecidas(pacote) if t]
@@ -607,7 +605,7 @@ def importar(raiz: Path, pacote: Path, aplicar: bool) -> list[str]:
         tipo = _tamanho_do_png(arquivo) if sufixo == ".png" else _paginas_do_pdf(arquivo)
         tela = next((t for t in conhecidas if arquivo.stem.startswith(t)), "")
         para = f", para a tela {tela}" if tela else ", sem tela conhecida no nome"
-        linhas.append(f"{PASTA}/{VOLTA}/{arquivo.name}: {tipo}{para}; fica no pacote, a tela "
+        linhas.append(f"{VOLTA}/{arquivo.name}: {tipo}{para}; fica no pacote, a tela "
                       "muda pelo mockup escolhido")
     return linhas
 

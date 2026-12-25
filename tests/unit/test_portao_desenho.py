@@ -1,4 +1,3 @@
-import ast
 import base64
 import csv
 import hashlib
@@ -321,19 +320,19 @@ def fora_do_contrato(texto):
     return achados
 
 
-def _citados_na_aba08():
-    nomes = set()
-    for no in ast.parse((RAIZ / "src/hefesto_dualsense4unix/interface/aba08.py").read_text(encoding="utf-8")).body:
-        alvo = no.targets[0] if isinstance(no, ast.Assign) else getattr(no, "target", None)
-        if getattr(alvo, "id", "") in ("ARTE_DOS_EXTERNOS", "_ARTE_DO_ACIONADOR"):
-            nomes |= set(ast.literal_eval(no.value).values())
-    return nomes
+def test_todo_desenho_citado_pelo_produto_existe_e_todo_desenho_do_pacote_tem_dono():
+    papeis = MARCA.papeis_dos_controles(RAIZ)
+    assert sorted(papeis) == sorted(p.name for p in _desenhos())
+    assert set(BOTOES_DE_CADA_MAPA) <= set(papeis)
+    donos = "".join(p.read_text(encoding="utf-8") for p in (RAIZ / "src").rglob("*.py"))
+    assert [nome for nome in papeis if f'"{nome}"' not in donos] == []
 
 
-def test_todo_desenho_citado_pelo_produto_existe():
-    citados = {m.silhueta[0] for m in modos.MODOS} | _citados_na_aba08()
-    assert len(citados) >= 8
-    assert sorted(n for n in {*citados, *BOTOES_DE_CADA_MAPA} if not (PASTA / n).is_file()) == []
+def test_o_guia_diz_uma_vez_so_quantas_telas_o_pacote_leva():
+    guia = (RAIZ / PACOTE.GUIA).read_text(encoding="utf-8")
+    telas = TELAS.telas_do_pacote(RAIZ)
+    assert re.findall(r"\b(\d+) telas\b", guia) == [str(len(telas))]
+    assert sorted(re.findall(r"^\| `([\w-]+\.html)` \|", guia, re.M)) == list(telas)
 
 
 AS_LETRAS_FICAM_NO_CENTRO = "AS-LETRAS-DOS-BOTOES-FICAM-NO-CENTRO-01"
@@ -641,6 +640,10 @@ def test_as_partes_da_arvore_vao_e_voltam_sem_mudar_nada(tmp_path):
     arquivo_zip = PACOTE.exportar(RAIZ, tmp_path / "saida", partes=partes)
     assert PACOTE.importar(RAIZ, arquivo_zip, aplicar=False, partes=partes) == ([], [])
     pasta = tmp_path / "saida" / arquivo_zip.stem
+    papeis = dict(re.findall(r"^\| `([^`]+\.svg)` \| (.+) \|$", (pasta / MARCA.LEIA_DOS_CONTROLES).read_text(encoding="utf-8"), re.M))
+    controles = pasta / "marca/controles"
+    assert sorted(papeis) == sorted(p.relative_to(controles).as_posix() for p in controles.rglob("*.svg"))
+    assert papeis["8bitdo.svg"] != papeis["8bitdo-sn30-pro.svg"]
     for arquivo in sorted((pasta / "variaveis").rglob("*.json")):
         corpo = json.loads(arquivo.read_text(encoding="utf-8"))
         token = _primeira_cor(corpo)
@@ -819,12 +822,44 @@ def test_a_jogar_do_pacote_sai_acesa_pela_carga_e_todo_png_tem_o_svg_irmao_a_pen
 
 def test_a_volta_reconhece_a_jogar_dos_primeiros_passos_pelo_nome(tmp_path):
     telas = tmp_path / TELAS.PASTA
-    (telas / TELAS.VOLTA).mkdir(parents=True)
+    volta = tmp_path / TELAS.VOLTA
+    for pasta in (telas, volta):
+        pasta.mkdir(parents=True)
     (telas / TELAS.INDICE).write_text(json.dumps({"telas": [
         {"nome": "01-jogar", TELAS.PENDENTE: {"nome": f"01-jogar-{TELAS.PENDENTE}"}}]}), encoding="utf-8")
-    (telas / TELAS.VOLTA / f"01-jogar-{TELAS.PENDENTE}-claro.pdf").write_bytes(b"%PDF-1.4\n")
+    (volta / f"01-jogar-{TELAS.PENDENTE}-claro.pdf").write_bytes(b"%PDF-1.4\n")
     (linha,) = TELAS.importar(RAIZ, tmp_path, aplicar=False)
     assert linha.endswith(f"para a tela 01-jogar-{TELAS.PENDENTE}; fica no pacote, a tela muda pelo mockup escolhido")
+
+
+def test_a_tela_volta_por_um_lugar_so_e_a_pasta_que_saiu_e_recusada(tmp_path):
+    raiz, _, pasta = _aberto(tmp_path)
+    partes = [*PARTES, (TELAS, "telas/")]
+    (pasta / "volta/telas").mkdir()
+    (pasta / "volta/telas/01-jogar-claro.pdf").write_bytes(b"%PDF-1.4\n")
+    _, (linha,) = PACOTE.importar(raiz, _fechar(pasta), partes=partes)
+    assert linha.startswith("volta/telas/01-jogar-claro.pdf: PDF")
+    (pasta / "telas/volta").mkdir(parents=True)
+    (pasta / "telas/volta/01-jogar-claro.pdf").write_bytes(b"%PDF-1.4\n")
+    with pytest.raises(PACOTE.PacoteRecusado, match="volta/telas/, ao lado das notas"):
+        PACOTE.importar(raiz, _fechar(pasta), partes=partes)
+
+
+@pytest.mark.skipif(SEM_MOTOR, reason="sem Chrome ou sem pdftocairo: o SVG da tela não tem motor")
+def test_o_pacote_com_as_telas_sai_com_uma_volta_so(tmp_path, monkeypatch):
+    trabalho = tmp_path / "trabalho"
+    (trabalho / TELAS.LAR).mkdir(parents=True)
+    (trabalho / "claro.css").write_text(CLARO_DO_MAPA, encoding="utf-8")
+    monkeypatch.setenv("HOME", str(trabalho / TELAS.LAR))
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "estado"))
+    monkeypatch.setattr(TELAS, "ESCALAS", (1,))
+    monkeypatch.setattr(TELAS, "MODOS", ("escuro",))
+    monkeypatch.setattr(TELAS, "_paginas", lambda raiz, pasta: {gerar._rodar("aba01", pasta).name: "aba01.py"})
+    parte = SimpleNamespace(__name__="telas", exportar=lambda _raiz, destino: TELAS.retratar(RAIZ, destino, trabalho))
+    pasta = PACOTE.exportar(_arvore(tmp_path), tmp_path / "saida", partes=[(parte, "telas/")]).with_suffix("")
+    assert (pasta / "telas/indice.json").is_file()
+    assert [p.relative_to(pasta).as_posix() for p in pasta.rglob("volta")] == ["volta"]
+    assert [p.name for p in (pasta / "volta").iterdir()] == ["LEIA.md"]
 
 
 DONOS_DAS_CORES = (

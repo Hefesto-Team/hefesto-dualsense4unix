@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import ast
 import copy
 import hashlib
 import io
 import json
 import math
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -27,6 +29,19 @@ SIMBOLICO = "assets/simbolico/hefesto-dualsense4unix-symbolic.svg"
 ICONE = "assets/appimage/Hefesto-Dualsense4Unix.png"
 GLIFOS = "assets/glyphs"
 CONTROLES = "assets/control-svg"
+MODOS = "src/hefesto_dualsense4unix/core/modos.py"
+CONEXOES = "src/hefesto_dualsense4unix/interface/aba08.py"
+PAPEL_DE_CADA_TABELA = {"_ARTE_DO_ACIONADOR": "arte do acionador, na Conexões",
+                        "ARTE_DOS_EXTERNOS": "ícone do aparelho de fora, na lista da Conexões"}
+LEIA_DOS_CONTROLES = "marca/controles/LEIA.md"
+TEXTO_DOS_CONTROLES = """# Os desenhos dos controles
+
+Cada desenho tem o seu papel nas telas. Dois nomes parecidos são dois papéis, não uma cópia: mude cada um no seu
+arquivo, sem trocar um pelo outro.
+
+| arquivo | papel |
+| --- | --- |
+"""
 DS_LIMPO = "src/hefesto_dualsense4unix/interface/ds_limpo.svg"
 TINTA = "src/hefesto_dualsense4unix/interface/centro-da-tinta.json"
 POSICAO = "src/hefesto_dualsense4unix/interface/posicao-dos-glifos.json"
@@ -751,6 +766,28 @@ def _controles(raiz: Path) -> list[tuple[Path, str]]:
     return [*itens, (raiz / DS_LIMPO, "marca/controles/mapa/ds_limpo.svg")]
 
 
+def papeis_dos_controles(raiz: Path) -> dict[str, list[str]]:
+    papeis: dict[str, list[str]] = {}
+    for no in ast.parse((raiz / CONEXOES).read_text(encoding="utf-8")).body:
+        alvo = getattr(no.targets[0], "id", "") if isinstance(no, ast.Assign) else ""
+        if alvo in PAPEL_DE_CADA_TABELA:
+            for arquivo in ast.literal_eval(no.value).values():
+                papeis.setdefault(arquivo, []).append(PAPEL_DE_CADA_TABELA[alvo])
+    for modo in runpy.run_path(str(raiz / MODOS))["MODOS"]:
+        papeis.setdefault(modo.silhueta[0], []).append(f"silhueta do modo {modo.rotulo}, na Jogar")
+    return papeis
+
+
+def _leia_dos_controles(raiz: Path) -> str:
+    papeis = papeis_dos_controles(raiz)
+    nomes = sorted(p.name for p in (raiz / CONTROLES).glob("*.svg"))
+    if sem_dono := [nome for nome in nomes if nome not in papeis]:
+        raise LookupError(f"desenho de controle que nenhuma tela usa: {', '.join(sem_dono)}")
+    linhas = [f"| `{nome}` | {'; '.join(papeis[nome])} |" for nome in nomes]
+    linhas.append(f"| `mapa/{Path(DS_LIMPO).name}` | o DualSense das telas, com o nome de cada peça |")
+    return TEXTO_DOS_CONTROLES + "\n".join(linhas) + "\n"
+
+
 def _exportar_svg(raiz: Path, destino: Path, origem: Path, caminho: str, tipo: str, falhas: list[str]) -> dict:
     texto = origem.read_text(encoding="utf-8")
     limpo = limpar(texto, 512)
@@ -795,6 +832,8 @@ def exportar(raiz: Path, destino: Path) -> list[dict]:
         itens.append(_copiar(raiz, destino, raiz / dado, f"marca/glifos/{Path(dado).name}", "dado", FIGMA_TEXTO))
     for origem, caminho in _controles(raiz):
         itens.append(_exportar_svg(raiz, destino, origem, caminho, "controle", falhas))
+    (destino / LEIA_DOS_CONTROLES).write_text(_leia_dos_controles(raiz), encoding="utf-8")
+    itens.append(_item(LEIA_DOS_CONTROLES, "guia", CONTROLES, FIGMA_TEXTO))
     pasta = raiz / FONTES[0]
     for arquivo in sorted(pasta.iterdir()):
         if arquivo.suffix.lower() in EXT_FONTE:
