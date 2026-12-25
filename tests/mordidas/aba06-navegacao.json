@@ -204,6 +204,13 @@
       "de": "            if t == ag.SCRIPT else f'<option value=\"{t}\">{o}</option>' for t, o in ops)",
       "para": "            if t == ag.SCRIPT else f\"<option>{o}</option>\" for t, o in ops)",
       "antigos": []
+    },
+    {
+      "o_que": "nenhuma lista da Navegação tem dois identificadores iguais",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba06.py",
+      "de": "    return juntos + [(g, ops) for g, ops in ACOES_GESTO if not g]",
+      "para": "    return juntos + [(g, ops) for g, ops in ACOES_GESTO]",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

@@ -391,6 +391,10 @@ def test_nenhuma_opcao_da_navegacao_sai_sem_identificador(mod) -> None:
     sem = [(d.get("data-gesto") or d.get("data-linha"), texto)
            for d, ops in listas for valor, texto in ops if not valor]
     assert not sem, f"{len(sem)} opções da Navegação saem sem `value`: {sem[:5]}"
+    repetidos = [(d.get("data-linha") or d.get("data-gesto"), valor)
+                 for d, ops in listas for valor in sorted({v for v, _t in ops if v})
+                 if [v for v, _t in ops].count(valor) > 1]
+    assert not repetidos, f"a mesma lista traz duas opções com o mesmo `value`: {repetidos[:5]}"
     pintadas = "".join(mod._blocos_dos_gestos().values())
     assert pintadas.count("<option") >= 12
     assert not re.findall(r"<option\b(?![^>]*\bvalue=)[^>]*>[^<]*", pintadas)
