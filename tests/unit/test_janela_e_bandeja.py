@@ -1336,9 +1336,9 @@ def na_janela():
         assert chegou
         return chegou.pop()
 
-    def abrir(pagina, tamanho=None):
+    def abrir(pagina, tamanho=None, oculta=True):
         chegou = []
-        tela = jn.JanelaDaAba(arquivo=gerar.PASTA / pagina, titulo_esperado="", oculta=True, tamanho=tamanho,
+        tela = jn.JanelaDaAba(arquivo=gerar.PASTA / pagina, titulo_esperado="", oculta=oculta, tamanho=tamanho,
                               ao_carregar=lambda: chegou.append(1))
         telas.append(tela)
         esperar(chegou)
@@ -1452,9 +1452,20 @@ def test_a_janela_nasce_maior_com_o_texto_grande_e_ainda_dentro_da_tela(texto_do
     assert texto_do_sistema(120) == 120
     folgada = _janela_na_tela((1920, 1200))
     assert folgada["vista"] == folgada["pedida"] == (1515, 1012 + folgada["barra"])
-    assert folgada["piso"] == (757, 506 + folgada["barra"])
+    assert folgada["piso"] == (758, 505 + folgada["barra"])
     justa = _janela_na_tela((1366, 736))
     assert justa["vista"] == justa["pedida"] == (1366, 736 - justa["barra"])
+
+
+def test_o_texto_grande_ligado_com_a_janela_no_menor_tamanho_a_faz_crescer(na_janela, texto_do_sistema, monkeypatch):
+    monkeypatch.setattr(jn, "janela_proibida_na_tela", lambda: False)
+    assert texto_do_sistema(96) == 96
+    aberta = na_janela.abrir(gerar.BASE, (606, 404), oculta=False)
+    assert (aberta.tela.vista()[0], aberta.tela.tamanho_aplicado) == (606, 50)
+    for ponto, largura in ((120, 758), (96, 606)):
+        assert texto_do_sistema(ponto) == ponto
+        assert aberta.tela.janela.get_size_request()[0] == largura
+        assert aberta.tela.janela.get_allocated_width() >= largura
 
 
 def test_o_recorte_da_foto_segue_o_texto_grande_do_sistema(texto_do_sistema, tmp_path):

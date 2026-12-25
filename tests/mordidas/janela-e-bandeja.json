@@ -707,7 +707,7 @@
   {
    "o_que": "o texto grande ligado com a janela aberta refaz o encaixe",
    "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
-   "de": "tela.connect(\"notify::resolution\", self._a_vista_mudou)",
+   "de": "tela.connect(\"notify::resolution\", self._o_texto_do_sistema_mudou)",
    "para": "tela.connect(\"notify::resolution\", lambda *_a: None)",
    "antigos": []
   },
@@ -744,6 +744,20 @@
    "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
    "de": "        self.view.connect(\"destroy\", soltar)\n",
    "para": "        pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o texto grande ligado com a janela aberta refaz o menor tamanho dela",
+   "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
+   "de": "            self.janela.set_size_request(*medida[\"piso\"])\n",
+   "para": "            medida.clear()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o menor tamanho da janela conta o texto grande do sistema",
+   "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
+   "de": "    piso = (menor[0], menor[1] + altura_da_barra)\n",
+   "para": "    piso = (606, 404 + altura_da_barra)\n",
    "antigos": []
   }
  ]

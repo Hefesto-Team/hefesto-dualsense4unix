@@ -491,8 +491,9 @@ def tamanho_da_janela(barra: Any, area: tuple[int, int] | None,
     altura_da_barra = int(barra.get_preferred_height()[1])
     desenho = vista_na_tela(LARGURA_DO_DESENHO, PISO_DA_VISTA)
     largura, altura = pedido or (desenho[0], desenho[1] + altura_da_barra)
-    piso = (desenho[0] * MENOR_QUE_CEDE // 100,
-            desenho[1] * MENOR_QUE_CEDE // 100 + altura_da_barra)
+    menor = vista_na_tela(LARGURA_DO_DESENHO * MENOR_QUE_CEDE // 100,
+                          PISO_DA_VISTA * MENOR_QUE_CEDE // 100)
+    piso = (menor[0], menor[1] + altura_da_barra)
     if area is not None and pedido is None:
         largura, altura = min(largura, area[0]), min(altura, area[1] - altura_da_barra)
         piso = (min(piso[0], area[0]), min(piso[1], area[1]))
@@ -1045,11 +1046,17 @@ class JanelaDaAba:
     def _a_vista_mudou(self, *_args: Any) -> None:
         self.aplicar_o_tamanho()
 
+    def _o_texto_do_sistema_mudou(self, *_args: Any) -> None:
+        if self._barra is not None:
+            medida = tamanho_da_janela(self._barra, area_util(self.janela))
+            self.janela.set_size_request(*medida["piso"])
+        self.aplicar_o_tamanho()
+
     def _vigiar_o_texto_do_sistema(self) -> None:
         tela = Gdk.Screen.get_default()
         if tela is None:
             return
-        vigia = tela.connect("notify::resolution", self._a_vista_mudou)
+        vigia = tela.connect("notify::resolution", self._o_texto_do_sistema_mudou)
 
         def soltar(_view: Any) -> None:
             if tela.handler_is_connected(vigia):
