@@ -1133,6 +1133,13 @@ def _atalho(menu: Path, nome: str, resto: str) -> None:
         f"[Desktop Entry]\nName={nome}\nCategories=Game;\n{resto}\n", encoding="utf-8")
 
 
+def _troca(janela: dict[str, str]) -> tuple[AutoSwitcher, StateStore]:
+    controle, store = FakeController(), StateStore()
+    controle.connect()
+    return AutoSwitcher(manager=ProfileManager(controller=controle, store=store),
+                        window_reader=lambda: janela, store=store), store
+
+
 def test_o_atalho_do_lancador_nao_vira_perfil_e_o_jogo_que_ele_abre_vira(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from hefesto_dualsense4unix.daemon.subsystems import identidade_do_jogo as ij
@@ -1148,10 +1155,7 @@ def test_o_atalho_do_lancador_nao_vira_perfil_e_o_jogo_que_ele_abre_vira(
     assert loader.semear_perfis_dos_jogos(home=tmp_path).criados == ("jogo_de_mentira.json",)
     monkeypatch.setattr(ij, "_jogos_do_caderno", lambda: loader._ler_as_fontes_dos_jogos(tmp_path)[0])
     assert [ij.e_janela_de_jogo(None, c) for c in ("abre-jogos", "jogo-de-mentira")] == [False, True]
-    controle, store = FakeController(), StateStore()
-    controle.connect()
-    sw = AutoSwitcher(manager=ProfileManager(controller=controle, store=store),
-                      window_reader=lambda: {}, store=store)
+    sw, store = _troca({})
     for vez, (classe, ultimo) in enumerate((("abre-jogos", None), ("jogo-de-mentira", "Jogo de Mentira"))):
         for t in (vez, vez + 0.6):
             sw._tick({"wm_class": classe, "wm_name": "J"}, t)
@@ -1170,10 +1174,14 @@ def test_o_perfil_semeado_do_lancador_sai_com_copia_e_o_editado_fica(tmp_path: P
     semeado = (pasta / "abre_jogos.json").read_bytes()
     loader.save_profile(loader.load_profile("Outro Abre").model_copy(update={"priority": 70}))
     session.lembrar_o_ultimo_jogo("Abre Jogos")
+    sw, store = _troca({"wm_class": "terminal"})
+    sw.manager.activate("Abre Jogos", origin="system")
     loader.semear_perfis_dos_jogos(home=tmp_path)
     assert sorted(a.name for a in pasta.glob("*abre*.json")) == ["outro_abre.json"]
     assert [c.read_bytes() for c in (pasta / ".historico/abre_jogos").glob("*.json")] == [semeado]
     assert (session._ultimo_jogo_cru(), loader.perfis_de_jogo_semeados()) == (None, {})
+    sw._tick(sw._ler_fora_do_laco(), 0.0)
+    assert store.active_profile is None
 
 
 def test_o_jogo_sem_perfil_proprio_liga_o_modo_jogo_e_a_janela_de_fora_o_solta() -> None:

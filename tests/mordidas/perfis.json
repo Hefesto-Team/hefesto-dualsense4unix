@@ -497,6 +497,13 @@
       "de": "    _o_ultimo_jogo_sem_perfil_se_esquece(directory)\n",
       "para": "",
       "antigos": []
+    },
+    {
+      "o_que": "o perfil ativo que saiu da pasta sai de cena",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/jogo_desinstalado.py",
+      "de": "            return _saiu_da_pasta(ativo)\n",
+      "para": "            return False\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [
@@ -514,7 +521,7 @@
     }
   ],
   "teto_de_letras": {
-    "valor": 60950,
-    "porque": "as duas réguas da NA-LISTA-DE-PERFIS-SO-ENTRA-JOGO-01 (o atalho do lançador não vira perfil nem último jogo; o perfil semeado errado sai com cópia e o editado fica) somam 2 971 letras às 57 944 que a área tinha; nenhuma outra área do serviço tem folga para elas"
+    "valor": 61250,
+    "porque": "as duas réguas da NA-LISTA-DE-PERFIS-SO-ENTRA-JOGO-01 (o atalho do lançador não vira perfil nem último jogo; o perfil semeado errado sai com cópia e o editado fica) e o caso da O-PERFIL-ATIVO-QUE-SAIU-DA-PASTA-SAI-DE-CENA-01, dentro da segunda, somam 3 272 letras às 57 944 que a área tinha; nenhuma outra área do serviço tem folga para elas"
   }
 }

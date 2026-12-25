@@ -280,6 +280,15 @@ def assinatura_da_semeadura() -> tuple[object, ...]:
     return (*assinatura_das_bibliotecas(), _DOS_ATALHOS(), _DA_MAQUINA())
 
 
+def _saiu_da_pasta(nome: str) -> bool:
+    from hefesto_dualsense4unix.profiles.loader import arquivo_do_perfil
+
+    try:
+        return arquivo_do_perfil(nome) is None
+    except Exception:
+        return False
+
+
 class VigiaDoPadrao:
     def __init__(self) -> None:
         self._chave: tuple[object, ...] | None = None
@@ -302,7 +311,7 @@ class VigiaDoPadrao:
         self._falhou_em = None
         alvo = [p for p in perfis if str(getattr(p, "name", "") or "") == ativo]
         if not alvo:
-            return False
+            return _saiu_da_pasta(ativo)
         return bool(fora_do_disco(alvo, foto_do_catalogo(), janela))
 
     def prazo(self) -> float | None:
