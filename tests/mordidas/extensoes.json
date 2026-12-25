@@ -768,7 +768,10 @@
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
    "de": "    return _tem_pilula(origem, vivas)\n",
    "para": "    return False\n",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_extensoes.py::test_a_pilula_que_sai_do_modo_dela_solta_o_corpo_e_devolve_a_luz"
+   ]
   },
   {
    "o_que": "a extensão sem modo de aba não passa por cima da pílula de outra",
