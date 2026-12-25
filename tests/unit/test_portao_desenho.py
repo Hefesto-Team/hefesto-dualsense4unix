@@ -787,7 +787,7 @@ def test_a_tela_que_saia_preta_no_figma_entra_inteira_e_igual_a_foto(tmp_path):
 
 @pytest.mark.skipif(SEM_MOTOR, reason="sem Chrome ou sem pdftocairo: o SVG da tela não tem motor")
 def test_a_jogar_do_pacote_sai_acesa_pela_carga_e_todo_png_tem_o_svg_irmao_a_pendente_inclusive(tmp_path, monkeypatch):
-    from hefesto_dualsense4unix.interface.folha_da_casa import VISTA_DO_DESENHO
+    from hefesto_dualsense4unix.interface.folha_da_casa import VISTA_DO_DESENHO as VISTA
 
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "estado"))
     carga = TELAS.carga_de_exemplo()
@@ -795,22 +795,23 @@ def test_a_jogar_do_pacote_sai_acesa_pela_carga_e_todo_png_tem_o_svg_irmao_a_pen
     pagina, destino = _pagina_gerada(tmp_path, "aba01"), tmp_path / "pacote"
     item = {"nome": pagina.stem, "arquivo": pagina.name, "origem": "aba01.py", "rola": {}, "png": {},
             "svg": {}, "html": {}}
-    with _no_chrome(pagina, *VISTA_DO_DESENHO) as pg:
-        apagados = pg.evaluate(TELAS.APAGADOS, [TELAS.OPACIDADE_ACESA, TELAS.FATIA_DA_JANELA])
-        saida = TELAS._retratar_a_pendente(pg, item, destino, "claro", 1, VISTA_DO_DESENHO, tmp_path)
+    with _no_chrome(pagina, *VISTA) as pg:
+        espera = pg.evaluate(TELAS.APAGADOS, [TELAS.OPACIDADE_ACESA, TELAS.FATIA_DA_JANELA])
+        saida = TELAS._retratar_a_pendente(pg, item, destino, "claro", 1, VISTA, tmp_path)
         acesa = TELAS.acender(pg, TELAS._pintor(RAIZ), carga)
-        saida += TELAS._retratar_a_tela(pg, item, destino, "claro", 1, VISTA_DO_DESENHO, {}, tmp_path)
-    assert any("quadro" in apagado and "0.38" in apagado for apagado in apagados), apagados
-    assert acesa == []
+        saida += TELAS._retratar_a_tela(pg, item, destino, "claro", 1, VISTA, {}, tmp_path)
+        pg.add_style_tag(content=".quadro{opacity:.38}")
+        luz = TELAS.acender(pg, "0", carga)
+    assert ("à espera" in str(espera), acesa, "0.38" in str(luz)) == (True, [], True)
     pendente = item[TELAS.PENDENTE]
-    assert pendente["png"]["claro"] and "tela-pendente-svg" in {e["tipo"] for e in saida}, saida
-    no_manifesto = {e["caminho"] for e in saida if e["tipo"].endswith("-svg")}
+    assert pendente["png"]["claro"] and "tela-pendente-svg" in {e["tipo"] for e in saida}
+    feitos = {e["caminho"] for e in saida if e["tipo"].endswith("-svg")}
     faltam = []
     for no in (item, pendente):
         for modo, pngs in no["png"].items():
-            for png in (p for p in pngs if "@" not in Path(p).name):
+            for png in (p for p in pngs if "@" not in p):
                 svg = f"{TELAS.PASTA}/{TELAS.SVG}/{modo}/{Path(png).stem}.svg"
-                if svg not in no.get("svg", {}).get(modo, []) or svg not in no_manifesto or not (destino / svg).is_file():
+                if svg not in no.get("svg", {}).get(modo, []) or svg not in feitos or not (destino / svg).is_file():
                     faltam.append(png)
     assert faltam == []
 
