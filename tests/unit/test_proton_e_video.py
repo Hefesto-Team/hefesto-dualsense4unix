@@ -1459,6 +1459,7 @@ def _preso_na_marcada_sem_anterior(steam: dict[str, Any], tmp_path: Path, *,
     rede.mapa[f"https://exemplo.invalid/{MEIO}.sha512sum"] = \
         f"{hashlib.sha512(meio).hexdigest()}  x\n".encode()
     release_do_meio = {"tag_name": "GE-Proton11-10", "name": "GE-Proton11-10 Released",
+                       "published_at": "2026-01-02T00:00:00Z",
                        "assets": [
                            {"name": f"{MEIO}.tar.gz", "browser_download_url": url_do_meio},
                            {"name": f"{MEIO}.sha512sum",
@@ -1637,6 +1638,22 @@ def test_preso_na_marcada_sem_anterior_o_atualizar_vai_para_a_mais_nova_sem_marc
     mapa = pp.extract_compat_tool_mapping(steam["vdf"].read_text(encoding="utf-8"))
     assert set(mapa.values()) == {MEIO}
     assert _tarballs(cache) == [MEIO]
+
+
+@pytest.mark.parametrize("sozinho", [False, True])
+def test_quem_sai_da_marcada_sem_anterior_tambem_espera_a_quarentena(
+        subida: dict[str, Any], tmp_path: Path, sozinho: bool) -> None:
+    _preso_na_marcada_sem_anterior(subida, tmp_path)
+    at.mudar_a_escolha(sozinho=sozinho)
+    antes, nova = subida["retrato"](), "GE-Proton11-13-x86_64"
+    recente = _release_do_ge(subida["rede"], tmp_path, nova, 1)
+    _marcar_a_nova(subida, lista=[recente])
+    subida["passo"]("--atualizar")
+    assert subida["retrato"]() == antes
+    assert nova not in _tarballs(subida["cache"])
+    _marcar_a_nova(subida, lista=[recente, _release_do_ge(subida["rede"], tmp_path, MEIO, 10)])
+    assert f"voltou {MEIO}" in subida["passo"]("--atualizar")
+    assert _versoes_do_mapa(subida) == {MEIO}
 
 
 def test_preso_na_marcada_sem_anterior_o_botao_da_tela_sai_dela(

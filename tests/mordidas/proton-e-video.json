@@ -182,8 +182,14 @@
   {
    "o_que": "a versão guardada no cache sem a data de publicação não fura a quarentena",
    "arquivo": "src/hefesto_dualsense4unix/integrations/proton_pin.py",
-   "de": "        return (passou_a_quarentena(publicada_em, corte_da_quarentena(agora))\n                and pode_subir_sozinho(\"proton\", agora, publicada_em=publicada_em))\n",
-   "para": "        return pode_subir_sozinho(\"proton\", agora, publicada_em=publicada_em)\n"
+   "de": "        if not passou_a_quarentena(publicada_em, corte_da_quarentena(agora)):\n            return False\n",
+   "para": ""
+  },
+  {
+   "o_que": "quem está preso na versão marcada pelo autor não fura a quarentena para sair dela, e recua à mais nova que passou",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/proton_pin.py",
+   "de": "        recuar = primeira or _preso_na_marcada(_ler_registro(cache), pino_que_vale(conf, compat))\n",
+   "para": "        recuar = primeira\n"
   }
  ],
  "nao_mordem": [],
