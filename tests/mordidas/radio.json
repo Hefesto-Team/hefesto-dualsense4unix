@@ -568,12 +568,6 @@
    "de": "        if self._silencio_andando and self._passo >= PASSO_DE_QUEM_VEM_ANDANDO:\n",
    "para": "        if self._silencio_andando:\n",
    "antigos": []
-  }
- ],
- "nao_mordem": [
-  {
-   "arquivo": "tests/unit/test_radio.py::test_a_ponte_do_som_calada_fica_de_pe_no_prazo_e_cede_a_quem_espera_vaga",
-   "porque": "o prazo da ponte calada (PONTE_CALADA_FICA_S) saiu em 6f40714652: a ponte que levou som fica de pé calada enquanto o controle está ligado"
   },
   {
    "o_que": "o mouse devagar, que só fala a cada ponto andado, não conta engasgo",
@@ -588,6 +582,12 @@
    "de": "            self._contar_o_silencio(t)\n            return\n        vinha_andando",
    "para": "            return\n        vinha_andando",
    "antigos": []
+  }
+ ],
+ "nao_mordem": [
+  {
+   "arquivo": "tests/unit/test_radio.py::test_a_ponte_do_som_calada_fica_de_pe_no_prazo_e_cede_a_quem_espera_vaga",
+   "porque": "o prazo da ponte calada (PONTE_CALADA_FICA_S) saiu em 6f40714652: a ponte que levou som fica de pé calada enquanto o controle está ligado"
   }
  ],
  "teto_de_letras": {

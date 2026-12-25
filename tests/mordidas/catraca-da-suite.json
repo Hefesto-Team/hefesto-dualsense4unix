@@ -261,12 +261,6 @@
    "de": "  python3 -I \"$LEITOR_DO_JOGO\" --ha-jogo --proc \"${HEFESTO_RAIZ_PROC:-/proc}\" > /dev/null 2>&1 && return 0\n",
    "para": "",
    "antigos": []
-  }
- ],
- "nao_mordem": [
-  {
-   "arquivo": "tests/unit/test_o_smoke_nao_toca_a_casa_de_quem_roda.py",
-   "porque": "o antigo herdava da suíte a HEFESTO_DUALSENSE4UNIX_SKIP_PRESET_SEED, o ensaio não escrevia nada e a mordida do HOME passava; o novo tira essa chave e morde"
   },
   {
    "o_que": "o jogo que só o serviço reconhece também conta como jogo aberto",
@@ -274,6 +268,12 @@
    "de": "  python3 -I \"$LEITOR_DO_JOGO\" --ha-jogo --proc \"${HEFESTO_RAIZ_PROC:-/proc}\" > /dev/null 2>&1 && return 0\n",
    "para": "",
    "antigos": []
+  }
+ ],
+ "nao_mordem": [
+  {
+   "arquivo": "tests/unit/test_o_smoke_nao_toca_a_casa_de_quem_roda.py",
+   "porque": "o antigo herdava da suíte a HEFESTO_DUALSENSE4UNIX_SKIP_PRESET_SEED, o ensaio não escrevia nada e a mordida do HOME passava; o novo tira essa chave e morde"
   }
  ],
  "teto_de_letras": {
