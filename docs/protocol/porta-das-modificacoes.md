@@ -1750,7 +1750,7 @@ nos avisos (««X» também escolhe o lado dos botões, e vale o da «Y».»). Q
 - cada texto (`--fg`, `--texto-suave`, `--texto-mudo`, `--comment`, `--rot-campo`) passa de 4,5:1 e cada acento
   (`--green`, `--cyan`, `--purple`, `--orange`, `--pink`, `--red`, `--yellow`) de 3:1 contra cada fundo
   (`--app-bg`, `--panel`, `--elevated`). O token que o tema não diz fica com o valor da casa, e o `--rot-campo`
-  que ele não diz segue o `--green` dele.
+  que ele não diz segue o `--texto-suave` dele.
 
 O tema reprovado não liga: o `mod ligar` e a chave da aba Experimental recusam com a frase do pior par
 («O tema de «X» não liga. O texto ficaria ilegível: «--rot-campo» sobre «--app-bg» dá 1,20:1, e o mínimo é

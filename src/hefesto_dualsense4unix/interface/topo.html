@@ -17,7 +17,7 @@
     --pink:#ff79c6; --purple:#bd93f9; --red:#ff5555; --yellow:#f1fa8c;
     --sel-bg:rgba(189,147,249,0.16);
     --logo-fundo:none; --logo-aro:transparent;
-    --rot-campo:var(--green);
+    --rot-campo:var(--texto-suave);
     --linha:#53576f;
     --rot-linha:var(--linha);
     --led-aceso:var(--fg); --led-apagado:color-mix(in srgb, var(--fg) 20%, var(--panel));
@@ -269,14 +269,11 @@
   }
   .r-aplicar{background:var(--green);color:var(--app-bg)}
   .r-salvar{border-color:var(--purple)!important;color:var(--purple);background:transparent}
-  .r-importar{border-color:var(--orange)!important;color:var(--orange);background:transparent}
-  .r-exportar{border-color:var(--comment)!important;color:var(--fg);background:transparent}
+  .r-importar,.r-exportar{border-color:var(--comment)!important;color:var(--fg);background:transparent}
   .rodape .r-aplicar:hover{background:#7dfb9b;background:color-mix(in srgb,var(--green) 75%,#fff)}
   .rodape .r-salvar:hover{background:rgba(189,147,249,.18);
     background:color-mix(in srgb,var(--purple) 18%,transparent)}
-  .rodape .r-importar:hover{background:rgba(255,184,108,.18);
-    background:color-mix(in srgb,var(--orange) 18%,transparent)}
-  .rodape .r-exportar:hover{background:rgba(136,150,196,.2);
+  .rodape .r-importar:hover,.rodape .r-exportar:hover{background:rgba(136,150,196,.2);
     background:color-mix(in srgb,var(--comment) 20%,transparent)}
 
   .marca{color:var(--orange)}

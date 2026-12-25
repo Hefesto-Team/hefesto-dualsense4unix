@@ -145,6 +145,27 @@
       "de": "CHROME = navegador_das_telas()\n",
       "para": "CHROME = Path(\"/usr/bin/google-chrome\")\n",
       "antigos": []
+    },
+    {
+      "o_que": "o rótulo dos campos que volta ao verde do Aplicar é acusado em toda aba",
+      "arquivo": "src/hefesto_dualsense4unix/interface/topo.html",
+      "de": "    --rot-campo:var(--texto-suave);\n",
+      "para": "    --rot-campo:var(--green);\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o Importar que volta ao laranja do aviso é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/topo.html",
+      "de": "  .r-importar,.r-exportar{border-color:var(--comment)!important;color:var(--fg);background:transparent}\n",
+      "para": "  .r-importar{border-color:var(--orange)!important;color:var(--orange);background:transparent}\n  .r-exportar{border-color:var(--comment)!important;color:var(--fg);background:transparent}\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o Importar que fica laranja só debaixo do mouse é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/topo.html",
+      "de": "  .rodape .r-importar:hover,.rodape .r-exportar:hover{background:rgba(136,150,196,.2);\n",
+      "para": "  .rodape .r-importar:hover{background:rgba(255,184,108,.18)}\n  .rodape .r-exportar:hover{background:rgba(136,150,196,.2);\n",
+      "antigos": []
     }
   ],
   "nao_mordem": []

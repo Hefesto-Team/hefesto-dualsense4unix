@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import runpy
 import subprocess
@@ -14,9 +15,10 @@ from typing import Any
 import pytest
 
 from hefesto_dualsense4unix.daemon.subsystems import padroes_de_vibracao as padroes
-from hefesto_dualsense4unix.interface import aba05, pacotes
+from hefesto_dualsense4unix.interface import aba05, pacotes, tokens_do_topo
 from hefesto_dualsense4unix.interface.pacotes import a05_vibracao as a05
 from hefesto_dualsense4unix.interface.pacotes.camada import CAMADA
+from hefesto_dualsense4unix.mods import tema as temas
 from hefesto_dualsense4unix.profiles import formas_de_haptica as formas
 from hefesto_dualsense4unix.profiles import loader as loader_module
 from hefesto_dualsense4unix.profiles.loader import save_profile
@@ -29,7 +31,9 @@ from hefesto_dualsense4unix.profiles.schema import (
     RumbleConfig,
 )
 from hefesto_dualsense4unix.utils import xdg_paths
+from tests.unit import apoio_o_mapa_das_conexoes_cabe_na_aba as vizinha
 from tests.unit.apoio_cada_motor_tem_o_seu_multiplicador import _Handlers
+from tests.unit.test_aba01_jogar import CLARO
 from tests.unit.test_aba02_controles import SEM_NAVEGADOR, navegador_das_telas
 
 PAGINA = "05-vibracao.html"
@@ -601,6 +605,42 @@ def test_o_controle_tem_a_altura_do_da_iluminacao_e_o_nome_fica_sem_a_linha_mode
     for a, b in zip(vib["des"], luz["des"], strict=True):
         assert abs(a - b) <= TOLERANCIA_DA_ALTURA_PX, (
             f"o controle da Vibração tem {a:.0f} px e o da Iluminação {b:.0f} px")
+
+
+CADA_COR_DIZ_UMA_COISA = "CADA-COR-DA-TELA-DIZ-UMA-COISA-SO-01"
+COM_RODAPE = ("01-jogar.html", "03-gatilhos.html", "04-iluminacao.html", PAGINA, "06-navegacao.html",
+              "07-lancadores.html", "08-conexoes.html", "09-sistema.html", "10-perfis.html")
+LER_AS_CORES = r"""(function(folha){
+  const tema = document.createElement('style'); tema.textContent = folha; document.head.append(tema);
+  const parado = document.createElement('style'); parado.textContent = '*{transition:none!important}'; document.head.append(parado);
+  const regras = [...document.styleSheets].flatMap(f => [...f.cssRules]).filter(r => r.selectorText);
+  const cor = v => { const i = document.createElement('i'); i.style.color = v; document.body.append(i);
+    const c = getComputedStyle(i).color; i.remove(); return c; };
+  const rotulos = regras.filter(r => r.style.color.includes('--rot-campo'))
+    .flatMap(r => [...document.querySelectorAll(r.selectorText)]).map(e => getComputedStyle(e).color);
+  const botao = c => { const b = document.querySelector('.rodape ' + c), s = getComputedStyle(b);
+    const passar = regras.filter(r => r.selectorText.includes(':hover') && b.matches(r.selectorText.replaceAll(':hover', '')));
+    return {letra: s.color, fundo: s.backgroundColor, borda: s.borderTopColor, passar: passar.map(r => r.style.background)}; };
+  const lido = {rotulos: [...new Set(rotulos)], quantos: rotulos.length, aplicar: botao('.r-aplicar'), importar: botao('.r-importar'),
+    exportar: botao('.r-exportar'), suave: cor('var(--texto-suave)'), verde: cor('var(--green)')};
+  tema.remove(); parado.remove();
+  return JSON.stringify(lido);
+})"""
+
+
+@pytest.mark.parametrize("pagina", COM_RODAPE)
+def test_o_verde_e_do_aplicar_o_rotulo_e_suave_e_o_importar_e_o_par_do_exportar(pagina: str) -> None:
+    topo = tokens_do_topo.TOPO.read_text(encoding="utf-8")
+    claro = temas.validar(CLARO, casa=temas.tokens_do_root(topo), apelidos=temas.apelidos_do_root(topo)).folha
+    lidos = vizinha._no_webkit(pagina, (1212, 809), [f"{LER_AS_CORES}({json.dumps(f)})" for f in ("", claro)])
+    assert lidos[0]["verde"] != lidos[1]["verde"], f"o tema claro não entrou em {pagina}: {lidos}"
+    for lido in lidos:
+        assert lido["aplicar"]["fundo"] == lido["verde"], (CADA_COR_DIZ_UMA_COISA, lido)
+        assert lido["quantos"], f"{pagina} sem rótulo de campo: a régua mediria o vazio"
+        assert set(lido["rotulos"]) <= {lido["suave"]}, (CADA_COR_DIZ_UMA_COISA, lido)
+        assert lido["suave"] != lido["aplicar"]["fundo"], (CADA_COR_DIZ_UMA_COISA, lido)
+        assert lido["importar"]["passar"], f"{pagina}: o Importar não responde ao mouse"
+        assert lido["importar"] == lido["exportar"], (CADA_COR_DIZ_UMA_COISA, lido)
 
 
 PRIMEIRA_VISITA = """

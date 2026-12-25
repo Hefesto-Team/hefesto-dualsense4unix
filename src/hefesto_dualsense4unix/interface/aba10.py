@@ -109,7 +109,7 @@ CSS = CSS_GLIFO + """  .perfis{flex:1;min-height:0;display:grid;grid-template-co
              color:inherit;cursor:pointer;border-radius:5px;align-self:center}
   .icone-rot:hover{background:rgba(255,255,255,.09)}
   .icone-rot:active{background:rgba(255,255,255,.15)}
-  .icone-rot.on{background:var(--sel-bg,rgba(189,147,249,.30))}
+  .icone-rot.on{background:var(--sel-bg,rgba(189,147,249,0.16))}
   .procura{-webkit-appearance:none;appearance:none;width:0;padding:0;border:none;
            background:var(--panel);color:var(--fg);font:inherit;font-weight:400;
            font-size:11px;border-radius:5px;min-width:0;

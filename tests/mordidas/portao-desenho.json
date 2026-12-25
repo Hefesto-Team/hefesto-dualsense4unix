@@ -358,6 +358,13 @@
       "de": "        executable_path=executavel,\n",
       "para": "        executable_path=\"/usr/bin/google-chrome\",\n",
       "antigos": []
+    },
+    {
+      "o_que": "a reserva de uma variável do tema que diverge do valor dela é acusada em toda tela",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba10.py",
+      "de": "  .icone-rot.on{background:var(--sel-bg,rgba(189,147,249,0.16))}\n",
+      "para": "  .icone-rot.on{background:var(--sel-bg,rgba(189,147,249,.30))}\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

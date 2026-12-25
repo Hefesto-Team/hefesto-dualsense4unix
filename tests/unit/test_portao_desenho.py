@@ -869,8 +869,7 @@ def test_nenhuma_cor_dos_donos_repete_a_variavel_do_tema_como_literal():
         if re.split(r"[\s:=]", linha, maxsplit=1)[0] not in HEX_PELO_NOME:
             soltas.append(f"{rel}:{numero} {nome}")
     assert soltas == [], f"cor escrita à mão onde a variável do tema existe ({A_COR_QUE_NAO_E_DO_TEMA}): {soltas}"
-    nomes = tuple(Path(d).name for d in DONOS_DAS_CORES)
-    assert [a for a in cat.achados if a.startswith("o reserva de var(") and any(n in a for n in nomes)] == []
+    assert [a for a in cat.achados if a.startswith("o reserva de var(")] == []
 
 
 @recolhe_a_pagina
