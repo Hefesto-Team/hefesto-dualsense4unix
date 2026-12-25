@@ -139,11 +139,35 @@
    "de": "        elif _valor(lido.texto) != \"1\":\n",
    "para": "        elif str(vdf) not in registro:\n",
    "antigos": []
+  },
+  {
+   "o_que": "com a atualização automática desligada o vigia e o install não sobem o Proton",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/proton_pin.py",
+   "de": "    pode = _quem_pode_subir(conf, compat, cache)\n",
+   "para": "    pode = None\n"
+  },
+  {
+   "o_que": "a subida sozinha do Proton espera o prazo de dias da escolha",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
+   "de": "            and prazo_vencido(escolha, agora) and sobe_sozinha_em(publicada_em, escolha) <= agora)\n",
+   "para": "            and sobe_sozinha_em(publicada_em, escolha) <= agora)\n"
+  },
+  {
+   "o_que": "a primeira instalação que a Steam aberta segurou ainda traz a GE-Proton mais nova",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/proton_pin.py",
+   "de": "_ler_registro(cache), \"primeira\": feita.versao})\n",
+   "para": "_ler_registro(cache)})\n"
+  },
+  {
+   "o_que": "a marca do autor lida agora não se perde quando a mais nova espera o gesto",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/proton_pin.py",
+   "de": "    nome, url, url_da_soma = achada\n    registro = _ler_registro(cache)\n",
+   "para": "    nome, url, url_da_soma = achada\n"
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 194000,
-  "porque": "os 14 antigos somam 192 357 letras; a junção só tirou o que se repetia, levou a exigência do GTK para dentro dos testes que a pedem e trocou as fixtures automáticas dos apoios por usefixtures nos testes que as pediam"
+  "valor": 198000,
+  "porque": "os 14 antigos somam 192 357 letras; a junção só tirou o que se repetia, levou a exigência do GTK para dentro dos testes que a pedem e trocou as fixtures automáticas dos apoios por usefixtures nos testes que as pediam; em 24/12 os quatro testes da chave «Atualização automática» no Proton subiram o teto em 4 mil, já sem os usefixtures que a fixture da Steam repetia"
  }
 }

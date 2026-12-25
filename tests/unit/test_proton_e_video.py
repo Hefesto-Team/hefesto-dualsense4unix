@@ -959,7 +959,8 @@ class _Rede:
 
 
 @pytest.fixture
-def steam(lar_p2: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+def steam(lar_p2: Path, trava_da_rede_p2: Any, tmp_path: Path,
+          monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     raiz = lar_p2 / ".steam" / "steam"
     (raiz / "config").mkdir(parents=True)
     (raiz / "steamapps").mkdir()
@@ -1017,8 +1018,6 @@ def _a_velha_pela_rede(steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -
     return pedidos
 
 
-@pytest.mark.usefixtures("lar_p2")
-@pytest.mark.usefixtures("trava_da_rede_p2")
 def test_o_proton_sobe_troca_os_jogos_apaga_a_velha_na_mesma_passada_e_ela_volta_pela_rede(
         steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
     pedidos = _a_velha_pela_rede(steam, monkeypatch)
@@ -1038,8 +1037,6 @@ def test_o_proton_sobe_troca_os_jogos_apaga_a_velha_na_mesma_passada_e_ela_volta
     assert set(mapa.values()) == {VELHA}
 
 
-@pytest.mark.usefixtures("lar_p2")
-@pytest.mark.usefixtures("trava_da_rede_p2")
 def test_o_proton_que_nao_sobe_nao_apaga_nada(steam: dict[str, Any],
                                               monkeypatch: pytest.MonkeyPatch) -> None:
     def _nao_extrai(*_a: object, **_k: object) -> None:
@@ -1055,23 +1052,11 @@ def test_o_proton_que_nao_sobe_nao_apaga_nada(steam: dict[str, Any],
     assert VELHA in _tarballs(steam["cache"])
 
 
-@pytest.mark.usefixtures("lar_p2")
-@pytest.mark.usefixtures("trava_da_rede_p2")
 def test_o_vigia_tambem_apaga_a_anterior_na_mesma_passada_e_o_voltar_a_baixa(
         steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
     cache, compat = steam["cache"], steam["compat"]
     _a_velha_pela_rede(steam, monkeypatch)
-    rede = steam["rede"]
-
-    def baixar(url: str, destino: Path) -> None:
-        destino.write_bytes(rede.ler(url))
-
-    baixada = pp.baixar_a_ultima_do_ge(cache, forcar=True, baixar=baixar)
-    assert baixada.estado == "baixada"
-    conf = pp._load_conf(None)
-    assert pp.instalar_a_ultima_do_cache(conf, compat_dir=compat, cache_dir=cache).estado \
-        == "instalada"
-    pp.lock_proton_for_all_games(conf=conf, todos=True)
+    _subir_a_nova(steam)
     pp.apagar_as_sobras()
     assert _tarballs(cache) == [NOVA]
     assert pp._ler_registro(cache).get("anterior") == VELHA
@@ -1102,8 +1087,6 @@ def _subir_a_nova(steam: dict[str, Any]) -> None:
     pp.lock_proton_for_all_games(conf=conf, todos=True)
 
 
-@pytest.mark.usefixtures("lar_p2")
-@pytest.mark.usefixtures("trava_da_rede_p2")
 def test_a_anterior_sai_do_cache_logo_e_ainda_volta_pela_rede(
         steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
     cache, compat = steam["cache"], steam["compat"]
@@ -1120,8 +1103,6 @@ def test_a_anterior_sai_do_cache_logo_e_ainda_volta_pela_rede(
     assert sorted(p.name for p in compat.iterdir()) == [VELHA]
 
 
-@pytest.mark.usefixtures("lar_p2")
-@pytest.mark.usefixtures("trava_da_rede_p2")
 def test_a_anterior_sem_rede_recusa_e_nao_mexe_em_nada(
         steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
     cache, compat = steam["cache"], steam["compat"]
@@ -1141,8 +1122,6 @@ def test_a_anterior_sem_rede_recusa_e_nao_mexe_em_nada(
     assert at.anteriores_a_mostrar(lista)["proton"]["anterior"] == "11-7"
 
 
-@pytest.mark.usefixtures("lar_p2")
-@pytest.mark.usefixtures("trava_da_rede_p2")
 def test_a_volta_sem_rede_nao_escreve_na_tela_e_o_fato_vai_ao_log(
         steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
     from structlog.testing import capture_logs
@@ -1178,8 +1157,6 @@ def test_a_volta_sem_rede_nao_escreve_na_tela_e_o_fato_vai_ao_log(
                 if e["event"] == "proton_nao_voltou_do_cache"] == [VELHA], eventos
 
 
-@pytest.mark.usefixtures("lar_p2")
-@pytest.mark.usefixtures("trava_da_rede_p2")
 def test_o_endereco_de_cada_versao_baixada_fica_no_registro(steam: dict[str, Any]) -> None:
     cache = steam["cache"]
     _subir_a_nova(steam)
@@ -1192,8 +1169,6 @@ def test_o_endereco_de_cada_versao_baixada_fica_no_registro(steam: dict[str, Any
     assert list(guardados) == [f"GE-Proton11-{n}-x86_64" for n in (13, 14, 15)]
 
 
-@pytest.mark.usefixtures("lar_p2")
-@pytest.mark.usefixtures("trava_da_rede_p2")
 def test_a_anterior_sem_endereco_fica_no_cache(steam: dict[str, Any]) -> None:
     cache = steam["cache"]
     _subir_a_nova(steam)
@@ -1203,8 +1178,6 @@ def test_a_anterior_sem_endereco_fica_no_cache(steam: dict[str, Any]) -> None:
     assert _tarballs(cache) == [NOVA, VELHA]
 
 
-@pytest.mark.usefixtures("lar_p2")
-@pytest.mark.usefixtures("trava_da_rede_p2")
 def test_o_download_seguinte_nao_apaga_a_soma_da_anterior(steam: dict[str, Any]) -> None:
     cache = steam["cache"]
     _subir_a_nova(steam)
@@ -1216,8 +1189,6 @@ def test_o_download_seguinte_nao_apaga_a_soma_da_anterior(steam: dict[str, Any])
         assert depois.get(chave) == antes.get(chave), chave
 
 
-@pytest.mark.usefixtures("lar_p2")
-@pytest.mark.usefixtures("trava_da_rede_p2")
 def test_a_extracao_viva_nao_e_sobra_e_o_apagar_espera_a_trava(
         steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
     compat, cache = steam["compat"], steam["cache"]
@@ -1246,8 +1217,6 @@ def test_a_extracao_viva_nao_e_sobra_e_o_apagar_espera_a_trava(
     assert pp.pinned_proton_installed(VELHA, compat)
 
 
-@pytest.mark.usefixtures("lar_p2")
-@pytest.mark.usefixtures("trava_da_rede_p2")
 def test_a_versao_que_reprova_na_ficha_nao_se_extrai_de_novo(
         steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
 
@@ -1271,8 +1240,6 @@ def test_a_versao_que_reprova_na_ficha_nao_se_extrai_de_novo(
     assert extraidas == [NOVA, NOVA]
 
 
-@pytest.mark.usefixtures("lar_p2")
-@pytest.mark.usefixtures("trava_da_rede_p2")
 def test_o_vigia_com_jogo_aberto_nao_baixa(steam: dict[str, Any],
                                           monkeypatch: pytest.MonkeyPatch) -> None:
 
@@ -1423,8 +1390,6 @@ def _marcar_a_nova(steam: dict[str, Any], *, lista: list[dict[str, Any]]) -> Non
     steam["rede"].mapa[pp.GE_RELEASES_API] = json.dumps([marcada, *lista]).encode()
 
 
-@pytest.mark.usefixtures("lar_p2")
-@pytest.mark.usefixtures("trava_da_rede_p2")
 def test_a_versao_que_o_autor_marca_nao_sobe_e_a_instalada_volta_a_anterior(
         steam: dict[str, Any], capsys: pytest.CaptureFixture[str]) -> None:
 
@@ -1451,8 +1416,6 @@ def test_a_versao_que_o_autor_marca_nao_sobe_e_a_instalada_volta_a_anterior(
                                          cache_dir=cache).estado in ("segurada", "marcada")
 
 
-@pytest.mark.usefixtures("lar_p2")
-@pytest.mark.usefixtures("trava_da_rede_p2")
 def test_a_escolha_feita_na_steam_depois_do_pino_fica_e_volta_com_o_pino_mais_novo(
         steam: dict[str, Any]) -> None:
     vdf = steam["vdf"]
@@ -1512,8 +1475,137 @@ def _preso_na_marcada_sem_anterior(steam: dict[str, Any], tmp_path: Path, *,
     assert sorted(p.name for p in compat.iterdir()) == [NOVA]
 
 
-@pytest.mark.usefixtures("lar_p2")
-@pytest.mark.usefixtures("trava_da_rede_p2")
+def _release_do_ge(rede: _Rede, tmp: Path, nome: str, dias: float) -> dict[str, Any]:
+    url = f"https://exemplo.invalid/{nome}"
+    if f"{url}.tar.gz" not in rede.mapa:
+        corpo = _tarball_p2(tmp / nome, nome)
+        rede.mapa[f"{url}.tar.gz"] = corpo
+        rede.mapa[f"{url}.sha512sum"] = f"{hashlib.sha512(corpo).hexdigest()}  x\n".encode()
+    return {"name": nome, "published_at": time.strftime(
+        "%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - dias * at.DIA_S)), "assets": [
+        {"name": f"{nome}{fim}", "browser_download_url": f"{url}{fim}"}
+        for fim in (".tar.gz", ".sha512sum")]}
+
+
+@pytest.fixture
+def subida(steam: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+           capsys: pytest.CaptureFixture[str]) -> dict[str, Any]:
+    rede = steam["rede"]
+    pedidos: list[str] = []
+
+    def ler(url: str) -> bytes:
+        pedidos.append(url)
+        return rede.ler(url)
+
+    def publicar(nome: str, dias: float, *outras: dict[str, Any]) -> None:
+        release = _release_do_ge(rede, tmp_path, nome, dias)
+        rede.mapa[pp.GE_ULTIMA_API] = json.dumps(release).encode()
+        rede.mapa[pp.GE_RELEASES_API] = json.dumps([release, *outras]).encode()
+
+    def passo(*args: str) -> str:
+        capsys.readouterr()
+        assert pp.main(list(args)) == 0
+        return capsys.readouterr().out
+
+    def retrato() -> tuple[str, list[str]]:
+        return (hashlib.md5(steam["vdf"].read_bytes()).hexdigest(),
+                sorted(p.name for p in steam["compat"].iterdir()))
+
+    monkeypatch.setattr(pp, "baixar_a_ultima_do_ge", functools.partial(
+        pp.baixar_a_ultima_do_ge, ler=ler,
+        baixar=lambda url, destino: destino.write_bytes(ler(url))))
+    publicar(NOVA, 10)
+    passo("--manter", "--offline")
+    return {**steam, "pedidos": pedidos, "publicar": publicar, "passo": passo, "retrato": retrato}
+
+
+def _versoes_do_mapa(steam: dict[str, Any]) -> set[str]:
+    return set(pp.extract_compat_tool_mapping(steam["vdf"].read_text(encoding="utf-8")).values())
+
+
+@pytest.mark.parametrize("comando", ["--manter", "--atualizar"])
+@pytest.mark.parametrize("no_cache", [False, True])
+def test_com_a_chave_desligada_a_versao_so_sobe_pelo_gesto(
+        subida: dict[str, Any], comando: str, no_cache: bool) -> None:
+    if no_cache:
+        assert pp.baixar_a_ultima_do_ge(subida["cache"], forcar=True).estado == "baixada"
+        pp._gravar_registro(subida["cache"], {**pp._ler_registro(subida["cache"]),
+                                              "consultada_em": 0})
+    antes = subida["retrato"]()
+    assert subida["passo"](comando).count(f"atualizar: espera_o_gesto {NOVA}") == 1
+    assert subida["retrato"]() == antes
+    assert (NOVA in _tarballs(subida["cache"])) is no_cache
+
+    subida["pedidos"].clear()
+    subida["vdf"].write_text(_vdf({"10": VELHA, "20": VELHA, "30": "proton_11"}), encoding="utf-8")
+    subida["passo"]("--manter")
+    assert subida["pedidos"] == []
+    assert _versoes_do_mapa(subida) == {VELHA}
+
+    assert _rodar(_so_o_proton(), ["proton"]) == 0, at.ler_o_andamento()
+    assert _versoes_do_mapa(subida) == {NOVA}
+
+
+@pytest.mark.parametrize("comando", ["--manter", "--atualizar"])
+@pytest.mark.parametrize(("escolha", "perguntada_ha", "publicada_ha", "sobe"), [
+    ({"sozinho": True}, 8, 10, True),
+    ({"sozinho": True}, 6, 10, False),
+    ({"sozinho": True}, 8, 1, False),
+    ({"sozinho": True, "quarentena": 0}, 8, 1, True),
+    ({"sozinho": True, "marcadas": {"proton": False}}, 8, 10, False),
+    ({"sozinho": False}, 8, 10, False)])
+def test_o_vigia_da_steam_e_o_do_atualizador_dao_a_mesma_resposta(
+        subida: dict[str, Any], monkeypatch: pytest.MonkeyPatch, comando: str,
+        escolha: dict[str, Any], perguntada_ha: float, publicada_ha: float, sobe: bool) -> None:
+    subida["publicar"](NOVA, publicada_ha)
+    at.gravar_a_escolha(at.Escolha(
+        dias=7, perguntada_em=time.time() - perguntada_ha * at.DIA_S, **escolha))
+    guardada = at.ler_a_escolha()
+    soltas: list[str] = []
+    monkeypatch.setattr(at, "pecas", _so_o_proton)
+    assert at._conferir_e_soltar(lambda ids: bool(soltas.extend(ids)), time.time)
+    assert soltas == (["proton"] if sobe else [])
+    assert at.ler_a_escolha() == guardada
+
+    dito = subida["passo"](comando)
+    assert (f"atualizar: instalada {NOVA}" in dito) is sobe, dito
+    assert (f"atualizar: espera_o_gesto {NOVA}" in dito) is not sobe, dito
+    subida["passo"]("--manter", "--offline")
+    assert _versoes_do_mapa(subida) == {NOVA if sobe else VELHA}
+
+
+@pytest.mark.parametrize("a_steam", ["fechada", "aberta no começo"])
+def test_a_primeira_instalacao_traz_a_mais_nova_que_passou_da_quarentena(
+        subida: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        a_steam: str) -> None:
+    shutil.rmtree(subida["compat"])
+    subida["publicar"](NOVA, 1, _release_do_ge(subida["rede"], tmp_path, MEIO, 10))
+    if a_steam != "fechada":
+        monkeypatch.setattr(pp, "_steam_gate", lambda: "steam_aberta")
+        assert f"espera_a_steam {MEIO}" in subida["passo"]("--atualizar")
+        _proton_de_mentira_p10(subida["compat"] / VELHA)
+        monkeypatch.setattr(pp, "_steam_gate", lambda: None)
+        assert f"instalada {MEIO}" in subida["passo"]("--atualizar", "--offline")
+    else:
+        assert f"instalada {MEIO}" in subida["passo"]("--atualizar")
+    subida["passo"]("--manter", "--offline")
+    assert _versoes_do_mapa(subida) == {MEIO}
+
+
+def test_a_marcada_pelo_autor_volta_a_que_ja_rodava_com_a_chave_desligada(
+        subida: dict[str, Any], tmp_path: Path) -> None:
+    cache = subida["cache"]
+    _subir_a_nova(subida)
+    pp._gravar_registro(cache, {**pp._ler_registro(cache), "consultada_em": 0,
+                                "marcadas_pelo_autor": [MAIS_VELHA]})
+    mais_nova = "GE-Proton11-13-x86_64"
+    _marcar_a_nova(subida, lista=[_release_do_ge(subida["rede"], tmp_path, mais_nova, 10)])
+    dito = subida["passo"]("--manter")
+    assert f"espera_o_gesto {mais_nova}" in dito and f"voltou {VELHA}" in dito, dito
+    assert _versoes_do_mapa(subida) == {VELHA}
+    assert pp.marcadas_no_registro(pp._ler_registro(cache)) == {MAIS_VELHA, NOVA}
+
+
 def test_preso_na_marcada_sem_anterior_o_atualizar_vai_para_a_mais_nova_sem_marca(
         steam: dict[str, Any], tmp_path: Path, capsys: pytest.CaptureFixture[str],
         monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1533,8 +1625,6 @@ def test_preso_na_marcada_sem_anterior_o_atualizar_vai_para_a_mais_nova_sem_marc
     assert _tarballs(cache) == [MEIO]
 
 
-@pytest.mark.usefixtures("lar_p2")
-@pytest.mark.usefixtures("trava_da_rede_p2")
 def test_preso_na_marcada_sem_anterior_o_botao_da_tela_sai_dela(
         steam: dict[str, Any], tmp_path: Path) -> None:
     cache, compat = steam["cache"], steam["compat"]
@@ -1549,8 +1639,6 @@ def test_preso_na_marcada_sem_anterior_o_botao_da_tela_sai_dela(
     assert _tarballs(cache) == [MEIO]
 
 
-@pytest.mark.usefixtures("lar_p2")
-@pytest.mark.usefixtures("trava_da_rede_p2")
 def test_o_pre_lancamento_nao_sobe(steam: dict[str, Any], tmp_path: Path) -> None:
     cache = steam["cache"]
     _preso_na_marcada_sem_anterior(steam, tmp_path, pre=True)
@@ -1561,8 +1649,6 @@ def test_o_pre_lancamento_nao_sobe(steam: dict[str, Any], tmp_path: Path) -> Non
     assert NOVA in pp.marcadas_no_registro(pp._ler_registro(cache))
 
 
-@pytest.mark.usefixtures("lar_p2")
-@pytest.mark.usefixtures("trava_da_rede_p2")
 def test_sem_como_rodar_a_ficha_a_nova_nao_sobe_nem_fica_na_steam(
         steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
 
@@ -1579,8 +1665,6 @@ def test_sem_como_rodar_a_ficha_a_nova_nao_sobe_nem_fica_na_steam(
     assert sorted(p.name for p in compat.iterdir()) == [VELHA]
 
 
-@pytest.mark.usefixtures("lar_p2")
-@pytest.mark.usefixtures("trava_da_rede_p2")
 def test_a_velha_que_um_jogo_fora_do_pino_usa_fica_e_o_pacote_dela_sai(
         steam: dict[str, Any]) -> None:
     vdf, compat, cache = steam["vdf"], steam["compat"], steam["cache"]
@@ -1594,8 +1678,6 @@ def test_a_velha_que_um_jogo_fora_do_pino_usa_fica_e_o_pacote_dela_sai(
     assert _tarballs(cache) == [NOVA]
 
 
-@pytest.mark.usefixtures("lar_p2")
-@pytest.mark.usefixtures("trava_da_rede_p2")
 def test_a_velha_em_uso_agora_fica(steam: dict[str, Any]) -> None:
     import subprocess
     import sys
@@ -1615,8 +1697,6 @@ def test_a_velha_em_uso_agora_fica(steam: dict[str, Any]) -> None:
     assert _tarballs(cache) == [NOVA]
 
 
-@pytest.mark.usefixtures("lar_p2")
-@pytest.mark.usefixtures("trava_da_rede_p2")
 def test_a_nova_reprovada_na_ficha_sai_do_cache_e_nao_se_baixa_de_novo(
         steam: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
 
@@ -1644,8 +1724,6 @@ def test_a_nova_reprovada_na_ficha_sai_do_cache_e_nao_se_baixa_de_novo(
     assert sorted(p.name for p in compat.iterdir()) == [VELHA]
 
 
-@pytest.mark.usefixtures("lar_p2")
-@pytest.mark.usefixtures("trava_da_rede_p2")
 def test_a_sem_marca_reprovada_na_ficha_nao_se_extrai_a_cada_passada_e_a_marcada_segue(
         steam: dict[str, Any], tmp_path: Path, capsys: pytest.CaptureFixture[str],
         monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1674,8 +1752,6 @@ def test_a_sem_marca_reprovada_na_ficha_nao_se_extrai_a_cada_passada_e_a_marcada
     assert MEIO not in _tarballs(cache)
 
 
-@pytest.mark.usefixtures("lar_p2")
-@pytest.mark.usefixtures("trava_da_rede_p2")
 @pytest.mark.parametrize("caminho", ["linha de comando", "botão da tela"])
 def test_preso_na_marcada_sem_anterior_e_de_cache_vazio_baixa_a_sem_marca_e_troca(
         steam: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,

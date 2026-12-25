@@ -481,27 +481,6 @@ def test_a_linha_mostra_a_idade_e_a_dica_a_data_de_subir_sozinha():
     assert ">4 dias</span>" in tela.html_do_mapa(passou)
 
 
-@_com_lar_i3
-def test_o_vigia_do_proton_espera_a_quarentena_e_a_janela_baixa(tmp_path):
-    release = {"published_at": _iso(time.time() - at.DIA_S), "assets": [
-        {"name": "GE-Proton11-12-x86_64.tar.gz", "browser_download_url": "https://x/t.tar.gz"},
-        {"name": "GE-Proton11-12-x86_64.sha512sum", "browser_download_url": "https://x/s"}]}
-    baixados = []
-
-    def ler(url):
-        if url == pp.GE_ULTIMA_API:
-            return json.dumps(release).encode()
-        raise OSError("a soma não vem no teste")
-
-    feito = pp.baixar_a_ultima_do_ge(tmp_path / "cache", ler=ler,
-                                     baixar=lambda url, _d: baixados.append(url))
-    assert feito.estado == "em_quarentena"
-    assert "GE-Proton11-12-x86_64 sobe sozinha em" in feito.detalhe
-    pedida = pp.baixar_a_ultima_do_ge(tmp_path / "cache", ler=ler, forcar=True,
-                                      baixar=lambda url, _d: baixados.append(url))
-    assert pedida.estado == "nao_consultado" and "sha512" in pedida.detalhe
-
-
 def _release_de_fora(dias, tag):
     publicada = {} if dias is None else {"published_at": _iso(time.time() - dias * at.DIA_S)}
     return {"tag_name": tag, **publicada, "assets": [
