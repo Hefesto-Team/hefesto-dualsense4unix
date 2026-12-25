@@ -6,6 +6,7 @@ import importlib.util
 import json
 import math
 import os
+import queue
 import random
 import re
 import shutil
@@ -17,6 +18,7 @@ import threading
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from types import ModuleType
 from typing import Any, ClassVar
@@ -59,6 +61,16 @@ class Silencios:
         self.diz = diz
         self.ultimo: dict[str, float] = {}
         self.contas: dict[str, int] = {}
+        self.da_volta: dict[str, list[float]] = {}
+
+    def juntar(self, quem: str, t: float) -> None:
+        self.da_volta.setdefault(quem, []).append(t)
+
+    def fechar_a_volta(self) -> None:
+        for quem, chegadas in self.da_volta.items():
+            for t in sorted(chegadas):
+                self.chegou(quem, t)
+        self.da_volta.clear()
 
     def chegou(self, quem: str, t: float) -> None:
         antes = self.ultimo.get(quem, t)
@@ -122,29 +134,56 @@ class Medidor(jogo.LeitorEvdev):
         self.mede = mede
         self.entradas: dict[int, tuple[str, str]] = {}
         self.roubo = o_roubo()
+        self.achados: queue.SimpleQueue[Callable[[], object]] = queue.SimpleQueue()
+        self.sino, self.toca = os.pipe()
+        self.procurando = False
         self.maquina = [testemunhas()] if olhos.na_maquina_virtual() else []
         gc.collect()
         gc.freeze()
         gc.disable()
 
     def revistar(self) -> None:
-        if self.mede != "entrada":
-            super().revistar()
-        conhecidas = {no for no, _ in self.entradas.values()}
-        for no, quem in entradas_fisicas():
-            if no not in conhecidas:
-                try:
-                    self.entradas[abrir_a_entrada(no)] = (no, quem)
-                except (OSError, SystemExit) as erro:
-                    self.diz("recusa", nome=quem, valor=str(erro))
+        if not self.procurando:
+            self.procurando = True
+            threading.Thread(target=self.procurar, args=(
+                {a.path for a, _ in self._abertos.values()}, {no for no, _ in self.entradas.values()}), daemon=True).start()
         self.silencios.contar(time.monotonic())
         antes, self.roubo = self.roubo, o_roubo()
         self.diz("roubo", valor=round((self.roubo[0] - antes[0]) / max(1, self.roubo[1] - antes[1]), 3))
 
+    def procurar(self, conhecidos: set[str], conhecidas: set[str]) -> None:
+        try:
+            if self.mede != "entrada":
+                for aparelho, papel in self.os_novos(conhecidos):
+                    self.achar(partial(self.entrar, aparelho, papel))
+            for no, quem in entradas_fisicas():
+                if no not in conhecidas:
+                    try:
+                        self.achar(partial(self.entradas.__setitem__, abrir_a_entrada(no), (no, quem)))
+                    except (OSError, SystemExit) as erro:
+                        self.achar(partial(self.diz, "recusa", nome=quem, valor=str(erro)))
+        finally:
+            self.achar(partial(setattr, self, "procurando", False))
+
+    def achar(self, achado: Callable[[], object]) -> None:
+        self.achados.put(achado)
+        os.write(self.toca, b"!")
+
+    def receber(self) -> None:
+        os.read(self.sino, 1)
+        self.achados.get()()
+
+    def bater(self) -> None:
+        self.silencios.fechar_a_volta()
+        super().bater()
+
     def fds(self) -> list[int]:
-        return [*super().fds(), *self.entradas, *self.maquina]
+        return [*super().fds(), *self.entradas, *self.maquina, self.sino]
 
     def ler(self, fd: int) -> None:
+        if fd == self.sino:
+            self.receber()
+            return
         if fd in self.maquina:
             disse = os.read(fd, 256 * ATRASO_DA_MAQUINA.size)
             if not disse:
@@ -170,7 +209,7 @@ class Medidor(jogo.LeitorEvdev):
                 carimbos.append(quando)
         for t in horas_da_chegada(carimbos, time.monotonic()) if carimbos else ():
             self.silencios.chegou(self.entradas[fd][1], t)
-            self.silencios.chegou("fonte", t)
+            self.silencios.juntar("fonte", t)
 
     def _ja_apertado(self, aparelho: Any, pad: jogo.Pad) -> None:
         if pad.nosso:
@@ -183,7 +222,7 @@ class Medidor(jogo.LeitorEvdev):
         if e.type == 0 and e.code == 0:
             if pad:
                 self.silencios.chegou(f"pad{pad.jogador}", t)
-            self.silencios.chegou("jogo", t)
+            self.silencios.juntar("jogo", t)
         elif e.type != 2 and not (e.type == 3 and e.code < 16):
             super()._evento(aparelho, papel, e, t)
 

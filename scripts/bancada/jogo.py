@@ -16,7 +16,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -341,7 +341,10 @@ class LeitorEvdev(Leitor):
         return "pad" if 0x130 in teclas and 0 in eixos else ""
 
     def revistar(self) -> None:
-        conhecidos = {a.path for a, _ in self._abertos.values()}
+        for aparelho, papel in self.os_novos({a.path for a, _ in self._abertos.values()}):
+            self.entrar(aparelho, papel)
+
+    def os_novos(self, conhecidos: set[str]) -> Iterator[tuple[Any, str]]:
         novos = [no for no in self._evdev.list_devices() if no not in conhecidos]
         for no in sorted(novos, key=lambda n: (por_ultimo(nome_do_no(n)), int(re.sub(r"\D", "", n) or 0))):
             with contextlib.suppress(OSError):
@@ -351,9 +354,13 @@ class LeitorEvdev(Leitor):
                     aparelho.close()
                     continue
                 fcntl.ioctl(aparelho.fd, *_RELOGIO_MONOTONICO)
-                self._abertos[aparelho.fd] = (aparelho, papel)
-                if papel == "pad":
-                    self._ja_apertado(aparelho, self.abrir_pad(no, nome_do_no(no)))
+                yield aparelho, papel
+
+    def entrar(self, aparelho: Any, papel: str) -> None:
+        with contextlib.suppress(OSError):
+            self._abertos[aparelho.fd] = (aparelho, papel)
+            if papel == "pad":
+                self._ja_apertado(aparelho, self.abrir_pad(aparelho.path, nome_do_no(aparelho.path)))
         self.da_tela = sum(p == "tela" for _, p in self._abertos.values())
 
     def fds(self) -> list[int]:

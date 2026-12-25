@@ -5,6 +5,7 @@
  "mesa": [{"lugar": 1, "transporte": "radio"}, {"lugar": 2, "transporte": "cabo"}],
  "reproduz": "O-PEDIDO-DA-TELA-NAO-PARA-OS-QUATRO-CONTROLES-02",
  "roteiro": [
+  {"faz": "casa.arranca", "valores": {"ficha": "mouse-e-teclado", "o_que": "o cursor sai pelo processo à parte com a fonte de cada controle"}},
   {"faz": "casa.arranca", "valores": {"ficha": "entrada-do-controle", "o_que": "o mouse e o teclado voltam ao tique do laço"}},
   {"faz": "controle.sai", "em": 2},
   {"faz": "servico.sobe"},

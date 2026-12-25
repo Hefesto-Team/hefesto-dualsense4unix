@@ -1995,10 +1995,24 @@
    "de": " if \"corta_s\" in valores else ()",
    "para": " if False else ()",
    "antigos": []
+  },
+  {
+   "o_que": "o silêncio do jogo conta pela hora do evento, não pela ordem da leitura",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "            for t in sorted(chegadas):",
+   "para": "            for t in chegadas:",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle que volta se abre fora do fio que lê",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "            threading.Thread(target=self.procurar, args=(\n                {a.path for a, _ in self._abertos.values()}, {no for no, _ in self.entradas.values()}), daemon=True).start()",
+   "para": "            self.procurar({a.path for a, _ in self._abertos.values()}, {no for no, _ in self.entradas.values()})",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 134262,
-  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado"
+  "valor": 136562,
+  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras)."
  }
 }

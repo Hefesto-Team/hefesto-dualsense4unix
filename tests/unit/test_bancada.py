@@ -1183,6 +1183,46 @@ def test_m4m5_o_silencio():
     assert d == [("pausa", "pad1", 1.004), ("conta", "pad1", 3)]
 
 
+def test_m4m5_o_silencio_do_jogo_segue_a_hora_e_nao_a_ordem_da_leitura():
+    d = []
+    vigia = m4m5.Silencios(lambda tipo, **v: d.append((tipo, v.get("valor"), v.get("t"))))
+    vigia.juntar("jogo", 1.0)
+    vigia.fechar_a_volta()
+    for t in (1.088, *(1.0 + n * 0.004 for n in range(1, 22))):
+        vigia.juntar("jogo", t)
+    vigia.fechar_a_volta()
+    assert d == []
+    vigia.juntar("jogo", 1.12)
+    vigia.fechar_a_volta()
+    assert d == [("pausa", 1.088, 1.12)]
+
+
+def test_m4m5_o_controle_que_volta_nao_para_a_leitura(monkeypatch):
+    solta, entrou, procuras = threading.Event(), [], []
+
+    def os_novos(medidor, conhecidos):
+        procuras.append(conhecidos)
+        solta.wait(5)
+        yield "aparelho", "pad"
+
+    monkeypatch.setattr(m4m5.olhos, "na_maquina_virtual", lambda: False)
+    monkeypatch.setattr(m4m5, "entradas_fisicas", lambda: [])
+    monkeypatch.setattr(m4m5.Medidor, "os_novos", os_novos)
+    monkeypatch.setattr(m4m5.Medidor, "entrar", lambda medidor, *quem: entrou.append((*quem, threading.current_thread())))
+    monkeypatch.setattr(m4m5.gc, "disable", lambda: None)
+    monkeypatch.setattr(m4m5.gc, "freeze", lambda: None)
+    medidor = m4m5.Medidor("partida")
+    comecou = time.monotonic()
+    medidor.revistar()
+    medidor.revistar()
+    assert time.monotonic() - comecou < 1 and entrou == [] and medidor.procurando
+    solta.set()
+    medidor.ler(medidor.sino)
+    medidor.ler(medidor.sino)
+    assert entrou == [("aparelho", "pad", threading.current_thread())]
+    assert len(procuras) == 1 and not medidor.procurando and medidor.sino in medidor.fds()
+
+
 def test_m4m5_a_troca_de_jogador():
     um = ("botao", "cross", 1, 1.0)
     bom = _m4m5_placar(um, ("botao", "circle", 2, 1.1), ("botao", "l1", 1, 1.2))
