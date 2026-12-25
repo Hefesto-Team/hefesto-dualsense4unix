@@ -6821,6 +6821,12 @@ def test_com_o_f_hid_de_fabrica_o_pad_sobe_pelo_uhid(monkeypatch, tmp_path, ja_m
         assert pad_usb.quem_ficou_no_uhid(linhas) == {3: "f_hid_de_fabrica"}
 
 
+def test_a_bancada_do_gadget_nao_le_o_f_hid_deste_computador(monkeypatch, tmp_path):
+    monkeypatch.setattr(pad_usb, "marcas_do_f_hid_que_faltam", lambda *_a: ("get_report_sized",))
+    EnsaioDoGadget(monkeypatch, tmp_path)
+    assert uhid._o_f_hid_derruba_o_jogo(SimpleNamespace(identity=IDENTIDADE_P3, player=3)) is False
+
+
 class TestAMemoriaDoPadUsbNaoAtravessaOTeste:
     antes: ClassVar[dict[str, Any]] = {}
 

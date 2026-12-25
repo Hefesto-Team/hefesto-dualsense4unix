@@ -80,6 +80,8 @@ class EnsaioDoGadget:
         )
         monkeypatch.setattr(uhid_gamepad, "CONTRATO_QUE_FALTA", lambda: list(self.falta))
         monkeypatch.setattr(pad_usb, "escrever_get_report", escrever)
+        monkeypatch.setattr(pad_usb, "medir_a_marca_do_f_hid", lambda *_a: True)
+        monkeypatch.setattr(pad_usb, "_MARCAS_QUE_FALTAM", [()])
         monkeypatch.setattr(pad_usb, "_INTERFACE_DO_APARELHO", {})
         monkeypatch.setattr(pad_usb, "_CONTRATO_QUE_FALTOU", [])
         monkeypatch.setattr(pad_usb, "_FALHAS_DA_PORTA", {})

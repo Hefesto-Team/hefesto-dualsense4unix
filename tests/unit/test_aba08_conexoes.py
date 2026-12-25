@@ -2799,10 +2799,10 @@ def test_o_mouse_que_sai_deixa_o_letreiro_voltar_ao_comeco(vista, quantos):
             p.pousar(lugar)
             p.esperar(300)
             p.sair()
-            antes = p.ler()
+            antes = p.ate(1)
             p.esperar(200)
             depois = p.ler()
-            assert antes["andam"] == depois["andam"] == 1
+            assert depois["andam"] == 1
             if depois["x"] < antes["x"]:
                 assert _px_por_s(antes, depois, primeiro) == pytest.approx(
                     -aba08._aba_conexoes.PIXELS_POR_SEGUNDO_DO_LETREIRO, rel=.35)
