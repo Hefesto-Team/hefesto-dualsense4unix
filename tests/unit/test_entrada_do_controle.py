@@ -9635,9 +9635,7 @@ class _BancaEp:
         os.write(self.no_pad, struct.pack("llHHi", 0, 0, tipo, codigo, valor))
 
     def _ligar(self, pad):
-        fim = time.monotonic() + 5
-        while not ep.PROCESSO.pronto() and time.monotonic() < fim:
-            time.sleep(0.005)
+        assert ep.PROCESSO.esperar()
         assert pad.ligar_a_entrega("no", self.abrir) and pad.entrega_viva("no")
         self.pads.append(pad)
         return pad
@@ -9888,6 +9886,7 @@ def test_enquanto_o_processo_nasce_o_servico_segue_entregando(banca_ep):
     pad.recolher_a_entrega()
     ep.PROCESSO.quadro[0] = 0
     assert not pad.ligar_a_entrega("no", banca_ep.abrir) and pad._entrega is None
+    assert len(banca_ep.abertas) == 1
     _quadro_ep(pad, lx=77)
     pad.forward_motion(bytes(range(25)))
     assert banca_ep.saiu()[-1][0] == 77

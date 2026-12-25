@@ -20,6 +20,7 @@ logger = get_logger(__name__)
 ESPERA_DO_SOLTAR_S: Final = 0.1
 PASSO_DA_ESPERA_S: Final = 0.0005
 RECUO_DA_QUEDA_S: Final = 5.0
+ESPERA_DO_PRONTO_S: Final = 3.0
 
 _CORPO_TODO: Final = (1 << (8 * filho.CORPO)) - 1
 
@@ -61,6 +62,14 @@ class _Processo:
     def pronto(self) -> bool:
         return self.garantir() and self.quadro is not None and (
             self.quadro[filho.ESTADO] == filho.ABERTO)
+
+    def esperar(self) -> bool:
+        prazo = time.monotonic() + ESPERA_DO_PRONTO_S
+        while not self.pronto():
+            if not self.vivo() or time.monotonic() > prazo:
+                return False
+            time.sleep(PASSO_DA_ESPERA_S * 10)
+        return True
 
     def garantir(self) -> bool:
         with self.trava:
@@ -310,6 +319,8 @@ class PadAParte:
             self._passa = novo
 
     def ligar_a_entrega(self, fonte: str, abrir_o_no: Callable[[str], int]) -> bool:
+        if not PROCESSO.pronto():
+            return False
         try:
             fd = abrir_o_no(fonte)
         except OSError as exc:

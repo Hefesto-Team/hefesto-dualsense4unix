@@ -711,8 +711,8 @@
   {
    "o_que": "o serviço entrega até o processo à parte dizer que está pronto",
    "arquivo": "src/hefesto_dualsense4unix/integrations/entrega_a_parte.py",
-   "de": "if not PROCESSO.pronto() or",
-   "para": "if not PROCESSO.garantir() or",
+   "de": "        if not PROCESSO.pronto():\n            return False\n        try:",
+   "para": "        try:",
    "antigos": []
   }
  ],

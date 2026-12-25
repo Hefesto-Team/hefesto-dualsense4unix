@@ -334,8 +334,8 @@
   {
    "o_que": "sem o controle aberto, o cursor segue pelo serviço",
    "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_mouse.py",
-   "de": "        if self._entrega is None:\n            return False\n        self._donos_da_entrega",
-   "para": "        if self._entrega is None:\n            return True\n        self._donos_da_entrega",
+   "de": "            entrega = self._entrega\n        if entrega is None:\n            return False\n",
+   "para": "            entrega = self._entrega\n        if entrega is None:\n            return True\n",
    "antigos": []
   },
   {
@@ -351,11 +351,32 @@
    "de": "        device.abrir_a_fonte = lambda uniq: abrir_a_fonte_do_controle(daemon, uniq)\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "abrir a fonte do cursor não segura o fio da entrada",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_mouse.py",
+   "de": "name=\"hefesto-fontes\", daemon=True).start()",
+   "para": "name=\"hefesto-fontes\", daemon=True).run()",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle que chega não tira o cursor do processo à parte",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_mouse.py",
+   "de": "        if abertas is None:\n            self._pedir_as_fontes(donos, now)\n",
+   "para": "        if abertas is None:\n            self.recolher_a_entrega()\n            self._pedir_as_fontes(donos, now)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a fonte que abre depois de recolher se fecha",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_mouse.py",
+   "de": "            if self._abrindo is pedido:",
+   "para": "            if True:",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 305500,
-  "porque": "os 19 antigos somam 296 277 letras. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com as peças do Edge no computador e o mouse e o teclado virtuais com um escritor por vez, na troca, na parada e no PS que digita, 299 616 letras. Em 24/12, a régua do movimento do cursor numa escrita só e a da cor guardada que não serve a outro fio, 301 098 letras. Em 24/12, as réguas do cursor pelo processo à parte: andar, parar, calar e voltar (304 124 letras)."
+  "valor": 307500,
+  "porque": "os 19 antigos somam 296 277 letras. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com as peças do Edge no computador e o mouse e o teclado virtuais com um escritor por vez, na troca, na parada e no PS que digita, 299 616 letras. Em 24/12, a régua do movimento do cursor numa escrita só e a da cor guardada que não serve a outro fio, 301 098 letras. Em 24/12, as réguas do cursor pelo processo à parte: andar, parar, calar e voltar (304 124 letras). Em 25/12, a régua da fonte do cursor que abre devagar, também na chegada de outro controle (306 556 letras)."
  }
 }

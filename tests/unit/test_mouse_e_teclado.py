@@ -7476,9 +7476,17 @@ class _CursorAParte:
     def mandar(self, lx: int) -> None:
         os.write(self.fisico, bytes((1, lx, 128, 128, 128, 0, 0, 0, 8)) + bytes(55))
 
-    def dizer(self, lx: int) -> None:
+    def dizer(self, lx: int, *outros: str) -> None:
+        donos = [self.dono, *outros]
         self.mouse.dispatch(lx=lx, ly=128, rx=128, ry=128, l2=0, r2=0, buttons=frozenset(),
-                            maos=[(lx, 128, 128, 128)], donos=[self.dono], now=time.monotonic())
+                            maos=[(lx, 128, 128, 128)] * len(donos), donos=donos, now=time.monotonic())
+
+    def ligar(self, lx: int, *outros: str) -> None:
+        fim = time.monotonic() + 5
+        while self.mouse._donos_da_entrega != (self.dono, *outros) and time.monotonic() < fim:
+            self.dizer(lx, *outros)
+            time.sleep(0.005)
+        assert self.mouse._entrega is not None
 
     def andou(self, por: float) -> int:
         with contextlib.suppress(BlockingIOError):
@@ -7496,9 +7504,6 @@ class _CursorAParte:
 @pytest.fixture
 def cursor_a_parte(monkeypatch):
     monkeypatch.setattr(ep, "PROCESSO", ep._Processo())
-    fim = time.monotonic() + 5
-    while not ep.PROCESSO.pronto() and time.monotonic() < fim:
-        time.sleep(0.005)
     cursor = _CursorAParte()
     yield cursor
     cursor.mouse.recolher_a_entrega()
@@ -7510,8 +7515,8 @@ def cursor_a_parte(monkeypatch):
 def test_o_cursor_anda_e_para_pelo_controle_sem_esperar_o_servico(cursor_a_parte) -> None:
     c = cursor_a_parte
     c.mandar(250)
-    c.dizer(250)
-    assert c.mouse._entrega is not None and c.ate(lambda n: n > 0)
+    c.ligar(250)
+    assert c.ate(lambda n: n > 0)
     c.mandar(6)
     c.mouse._entrega.bater()
     assert c.ate(lambda n: n < 0)
@@ -7523,7 +7528,7 @@ def test_o_cursor_anda_e_para_pelo_controle_sem_esperar_o_servico(cursor_a_parte
 def test_o_cursor_para_quando_o_servico_se_cala(cursor_a_parte) -> None:
     c = cursor_a_parte
     c.mandar(250)
-    c.dizer(250)
+    c.ligar(250)
     assert c.ate(lambda n: n > 0)
     fim = time.monotonic() + 0.9
     while time.monotonic() < fim:
@@ -7546,12 +7551,51 @@ def test_sem_o_controle_aberto_o_cursor_segue_pelo_servico(cursor_a_parte, monke
 def test_recolher_o_cursor_devolve_a_fonte_e_o_movimento_ao_servico(cursor_a_parte) -> None:
     c, abertas = cursor_a_parte, []
     c.mouse.abrir_a_fonte = lambda _d: abertas.append(os.dup(c.fonte)) or abertas[-1]
-    c.dizer(250)
+    c.ligar(250)
     os.fstat(abertas[0])
     sub_mouse.soltar_o_mouse(SimpleNamespace(_mouse_device=c.mouse))
     with pytest.raises(OSError):
         os.fstat(abertas[0])
     assert c.mouse._entrega is None
+
+
+def test_quem_abre_devagar_nao_segura_o_cursor_nem_na_chegada_de_outro_controle(cursor_a_parte, monkeypatch) -> None:
+    c, porta, andou, abertas = cursor_a_parte, threading.Event(), [], []
+
+    def abrir(_dono: str) -> int:
+        assert porta.wait(5)
+        abertas.append(os.dup(c.fonte))
+        return abertas[-1]
+
+    c.mouse.abrir_a_fonte = abrir
+    with monkeypatch.context() as m:
+        m.setattr(c.mouse, "_emit_move", lambda *a: andou.append(a))
+        c.dizer(250)
+        assert andou and c.mouse._entrega is None
+    porta.set()
+    c.ligar(250)
+    porta.clear()
+    c.mouse._entrega_outra_vez = 0.0
+    antes = c.mouse._entrega
+    c.dizer(250, "bb")
+    c.mandar(250)
+    assert c.mouse._entrega is antes and c.ate(lambda n: n > 0)
+    porta.set()
+    c.ligar(250, "bb")
+    assert c.mouse._entrega is not antes
+    porta.clear()
+    c.mouse._entrega_outra_vez = 0.0
+    c.dizer(250)
+    c.mouse.recolher_a_entrega()
+    porta.set()
+    fim = time.monotonic() + 5
+    while len(abertas) < 4 and time.monotonic() < fim:
+        time.sleep(0.005)
+    time.sleep(0.05)
+    for fd in abertas:
+        with pytest.raises(OSError):
+            os.fstat(fd)
+    assert len(abertas) == 4
 
 
 def test_o_mouse_ligado_abre_a_fonte_de_cada_controle(monkeypatch) -> None:

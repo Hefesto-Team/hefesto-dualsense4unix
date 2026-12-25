@@ -647,37 +647,70 @@ class UinputMouseDevice:
     abrir_a_fonte: Callable[[str], int | None] | None = None
     _entrega: Any = None
     _donos_da_entrega: tuple[str | None, ...] = ()
-    _fontes_da_entrega: tuple[int, ...] = ()
+    _fontes_da_entrega: dict[str | None, int] = field(default_factory=dict)
     _entrega_outra_vez: float = -math.inf
+    _abrindo: object | None = None
+    _abertas: tuple[tuple[str | None, ...], dict[str | None, int]] | None = None
+    _trava_das_fontes: Any = field(default_factory=threading.Lock, repr=False, compare=False)
 
     def recolher_a_entrega(self) -> None:
+        with self._trava_das_fontes:
+            self._abrindo, abertas, self._abertas = None, self._abertas, None
+        for fonte in abertas[1].values() if abertas else ():
+            os.close(fonte)
         entrega, self._entrega = self._entrega, None
         self._donos_da_entrega = ()
         if entrega is not None:
             entrega.soltar()
 
-    def _ligar_a_entrega(self, donos: tuple[str | None, ...], now: float) -> bool:
-        self.recolher_a_entrega()
-        fd = getattr(self._device, _FD_DO_UINPUT, None)
-        if now < self._entrega_outra_vez or self.abrir_a_fonte is None or not isinstance(fd, int):
-            return False
+    def _pedir_as_fontes(self, donos: tuple[str | None, ...], now: float) -> None:
+        if (self._abrindo is not None or now < self._entrega_outra_vez
+                or self.abrir_a_fonte is None):
+            return
         self._entrega_outra_vez = now + 1.0
-        fontes: list[int] = []
-        quais: list[int] = []
-        for dono in donos:
-            fonte = self.abrir_a_fonte(dono) if dono else None
-            if fonte is not None:
-                fontes.append(fonte)
-            quais.append(len(fontes) if fonte is not None else 0)
-        if fontes:
-            self._entrega = entrega_a_parte.abrir(
-                filho.OP_CURSOR, 0, filho.PASSO.pack(0, 1.0, 0.0, 1.0, 1.0, 1.0),
-                fd, fontes, self.recolher_a_entrega)
+        self._abrindo = pedido = object()
+        threading.Thread(
+            target=self._abrir_as_fontes, args=(pedido, donos, self.abrir_a_fonte),
+            name="hefesto-fontes", daemon=True).start()
+
+    def _abrir_as_fontes(
+        self, pedido: object, donos: tuple[str | None, ...],
+        abrir: Callable[[str], int | None],
+    ) -> None:
+        abertas: dict[str | None, int] = {}
+        if entrega_a_parte.PROCESSO.esperar():
+            for dono in filter(None, donos):
+                fonte = abrir(dono)
+                if fonte is not None:
+                    abertas[dono] = fonte
+        with self._trava_das_fontes:
+            if self._abrindo is pedido:
+                self._abrindo, self._abertas = None, (donos, abertas)
+                return
+        for fonte in abertas.values():
+            os.close(fonte)
+
+    def _ligar_a_entrega(self, donos: tuple[str | None, ...], now: float) -> None:
+        with self._trava_das_fontes:
+            abertas, self._abertas = self._abertas, None
+        if abertas is None:
+            self._pedir_as_fontes(donos, now)
+            return
+        ditos, fontes = abertas
+        fd = getattr(self._device, _FD_DO_UINPUT, None)
+        if not fontes or not isinstance(fd, int):
+            for fonte in fontes.values():
+                os.close(fonte)
+            return
+        self.recolher_a_entrega()
+        self._entrega = entrega_a_parte.abrir(
+            filho.OP_CURSOR, 0, filho.PASSO.pack(0, 1.0, 0.0, 1.0, 1.0, 1.0),
+            fd, tuple(fontes.values()), self.recolher_a_entrega)
         if self._entrega is None:
-            return False
-        self._donos_da_entrega, self._fontes_da_entrega = donos, tuple(quais)
-        logger.info("cursor_a_parte_ligado", maos=len(donos), fontes=len(fontes))
-        return True
+            return
+        self._donos_da_entrega = ditos
+        self._fontes_da_entrega = {dono: i for i, dono in enumerate(fontes, 1)}
+        logger.info("cursor_a_parte_ligado", maos=len(ditos), fontes=len(fontes))
 
     def _andar_a_parte(
         self, maos: list[tuple[str | None, tuple[int, int, int, int]]],
@@ -693,10 +726,11 @@ class UinputMouseDevice:
             entrega = None
         if entrega is None and not mexe:
             return False
-        if (entrega is None or donos != self._donos_da_entrega) and not self._ligar_a_entrega(
-                donos, now):
+        if entrega is None or donos != self._donos_da_entrega:
+            self._ligar_a_entrega(donos, now)
+            entrega = self._entrega
+        if entrega is None:
             return False
-        entrega = self._entrega
         sticks = sum(1 << i for i, e in enumerate((EIXO_ESQUERDO, EIXO_DIREITO))
                      if e in self._eixos_do_cursor)
         entrega.bater()
@@ -706,9 +740,9 @@ class UinputMouseDevice:
         regra = filho.PASSO.pack(
             mexe, 1.0 / max(1, self.poll_hz), self.mouse_speed * MOUSE_PX_PER_SEC_STEP,
             ajuste.zona_morta, ajuste.curva, self._fator)
-        regra += b"".join(
-            filho.MAO.pack(qual, sticks, *(parado if qual else eixos))
-            for qual, (_, eixos) in zip(self._fontes_da_entrega, maos, strict=True))
+        for dono, eixos in maos:
+            qual = self._fontes_da_entrega.get(dono, 0)
+            regra += filho.MAO.pack(qual, sticks, *(parado if qual else eixos))
         return bool(entrega.dizer(filho.OP_PASSO, regra))
 
     def _emit_scroll(self, pares: list[tuple[int, int]], now: float) -> None:
