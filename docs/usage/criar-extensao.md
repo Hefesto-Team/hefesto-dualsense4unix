@@ -87,15 +87,22 @@ de estilo da tela. Na janela partida em abas, `--aba <nome>` escolhe a que nasce
 
 ### Ensaiar na porta de verdade
 
-    hefesto-dualsense4unix mod ensaio hefesto-mod-minha-luz --socket /tmp/ensaio.sock --eventos eventos.jsonl > pedidos.jsonl &
+Na pasta da extensão, abra o ensaio e espere a linha `"diario": "pronta"`:
+
+    touch /tmp/eventos.jsonl
+    hefesto-dualsense4unix mod ensaio --socket /tmp/ensaio.sock --eventos /tmp/eventos.jsonl &
+
+No mesmo terminal, abra a extensão (a porta confere de quem ela descende); o `Ctrl+C` a fecha e o `kill %1` fecha o
+ensaio:
+
     HEFESTO_MOD_SOCKET=/tmp/ensaio.sock HEFESTO_MOD_FICHA=ficha-de-ensaio python3 servidor.py
 
 O ensaio abre a porta do Hefesto com controles de mentira, longe do serviço e dos aparelhos, e escreve cada pedido na
 saída, uma linha em JSON cada, com o resultado ou a recusa. As permissões são as do manifesto (ou as de
 `--permissao`). `--mesa` escolhe os controles, e `--modos` o modo de cada um, em rodízio: `dualsense`, `xbox`,
-`navegacao` (mouse e teclado), `nativo` ou `steam_input`. A extensão se abre no mesmo terminal do ensaio, porque a
-porta confere de quem ela descende. O arquivo de eventos é seguido ao vivo, uma linha por vez, na ordem; a de botão e a
-de movimento esperam a extensão assinar o tópico, e as de baixo esperam com elas:
+`navegacao` (mouse e teclado), `nativo` ou `steam_input`. O arquivo de eventos já existe quando o ensaio abre e é
+seguido ao vivo, uma linha por vez, na ordem; a de botão e a de movimento esperam a extensão assinar o tópico, e as de
+baixo esperam com elas:
 
     {"jogador": 1, "botao": "cross"}
     {"jogador": 1, "botao": "cross", "apertado": false}
