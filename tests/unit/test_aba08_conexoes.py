@@ -2815,6 +2815,20 @@ def test_o_mouse_que_sai_deixa_o_letreiro_voltar_ao_comeco(vista, quantos):
     _no_letreiro(vista, passos)
 
 
+def test_o_ponteiro_que_pousa_no_primeiro_instante_da_volta_nao_a_perde():
+    def passos(p):
+        p.pintar()
+        p.acabar()
+        p.js(PINTAR % "cs[0].querySelector('h4 .t').append('novo');" + ";" + PONTO % "meio" + """;
+          Promise.resolve().then(function(){ document.dispatchEvent(new PointerEvent('pointermove',
+            {clientX: __ponto[0], clientY: __ponto[1]})); }); ''""")
+        assert p.ate(0)["transform"] == "none"
+        p.js("document.dispatchEvent(new PointerEvent('pointerout')); ''")
+        assert p.ate(1)["voo"] is not None
+
+    _no_letreiro(VISTA, passos)
+
+
 @JANELAS_DO_LETREIRO
 def test_o_ponteiro_nas_pontas_acelera_o_letreiro_e_no_meio_ele_para(vista):
     def passos(p):

@@ -2066,6 +2066,7 @@ SCRIPT_DO_LETREIRO = r"""
       a.voo.onfinish = null;
       a.voo.cancel();
       lugar = resto(Math.round(a.de + a.px * feito), ciclo());
+      deve = deve || (a.por === 'volta' && !lugar && feito < .5);
       if(t) pousar();
     }
     function andar(px, vezes, por){
