@@ -1250,7 +1250,6 @@ def _install_broker_host(
         *(_funcao(texto, f) for f in ("_criar_o_broker", "_ligar_o_broker", "install_broker_host")),
         f'sudo() {{ printf "%s\\n" "$*" >> "{diario}"; return 0; }}',
         "warn() { :; }",
-        "_instalar_o_acionador_raiz() { :; }",
         '_render_broker_units() { cp "$1" "$2" "$3/"; }',
         "SKIP_UDEV=0",
         "install_broker_host",
