@@ -224,6 +224,13 @@
    "de": "            anotar_a_falha(\"maquina_nao_gravada\", mudanca.pedidos)\n",
    "para": "            pass\n",
    "antigos": []
+  },
+  {
+   "o_que": "o Freestyle desligado só diz guardado depois de gravar",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "resposta[\"guardado\"] and no_disco is ",
+   "para": "no_disco is ",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

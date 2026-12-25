@@ -1686,18 +1686,18 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             resposta = await self._handle_profile_switch({"name": NOME_DO_PADRAO})
         else:
             soltar_a_trava_da_mao(self.store, "freestyle_desligado")
-            resposta = await self._o_que_volta_sem_o_freestyle()
+            resposta = await self._o_que_volta_sem_o_freestyle({})
         resposta["status"] = "ok"
         resposta["freestyle_ligado"] = o_freestyle_manda(self.store)
-        resposta["guardado"] = (
-            await asyncio.to_thread(load_freestyle_ligado) is resposta["freestyle_ligado"]
-        )
+        no_disco = await asyncio.to_thread(load_freestyle_ligado)
+        resposta["guardado"] = resposta["guardado"] and no_disco is resposta["freestyle_ligado"]
         logger.info(
             "freestyle_set", ligado=resposta["freestyle_ligado"], guardado=resposta["guardado"]
         )
         return resposta
 
-    async def _o_que_volta_sem_o_freestyle(self) -> dict[str, Any]:
+    @diz_se_guardou
+    async def _o_que_volta_sem_o_freestyle(self, _params: dict[str, Any]) -> dict[str, Any]:
         from hefesto_dualsense4unix.profiles.autoswitch import jogo_do_wrapper_vivo
         from hefesto_dualsense4unix.profiles.manager import perfil_do_appid
         from hefesto_dualsense4unix.utils.session import a_escolha_do_usuario

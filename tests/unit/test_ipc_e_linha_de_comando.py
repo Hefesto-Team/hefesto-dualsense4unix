@@ -819,21 +819,20 @@ def test_a_escrita_que_falha_depois_do_pedido_responde_que_nao_guardou(
     módulo, gravar = FAMÍLIAS[família]
     h = _Handlers()
     h.daemon.pause = h.daemon.resume = gravar
+    h.profile_manager.apagar_o_freestyle = lambda *_a, **_k: gravar()
 
-    async def dois() -> list[bool]:
-        porta = threading.Event()
-        escrita_inteira.gravar_sem_parar_o_laco("porta", lambda: porta.wait(5))
-        asyncio.get_running_loop().call_later(0.1, porta.set)
-        feitos = await asyncio.gather(h._handle_daemon_pause({}), h._handle_daemon_resume({}))
-        porta.set()
-        return [r["guardado"] for r in feitos]
+    async def pedir() -> set[bool]:
+        escrita_inteira.gravar_sem_parar_o_laco("fila", lambda: time.sleep(0.1))
+        return {r["guardado"] for r in await asyncio.gather(
+            h._handle_daemon_pause({}), h._handle_daemon_resume({}),
+            h._handle_freestyle_set({"ligado": False}))}
 
     for alvo, nome, valor in ((módulo, "escrever_inteiro", _nao_escreve),
                               (escrita_inteira, "PRAZO_DA_PROMESSA_S", 0.01)):
-        assert asyncio.run(dois()) == [True, True]
+        assert asyncio.run(pedir()) == {True}
         with monkeypatch.context() as m:
             m.setattr(alvo, nome, valor)
-            assert asyncio.run(dois()) == [False, False], nome
+            assert asyncio.run(pedir()) == {False}, nome
             assert escrita_inteira.esperar_a_fila(10.0)
 
 
