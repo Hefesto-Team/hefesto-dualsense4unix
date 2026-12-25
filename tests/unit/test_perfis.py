@@ -942,6 +942,55 @@ def test_o_modo_do_perfil_espera_a_trava_do_gesto_manual_e_entra_uma_vez(
     assert feitos == [("dualsense", "profile")] and d._mode_pendente is None
 
 
+def _secao_do_modo(chave: str) -> dict[str, Any]:
+    return {"native": {"kind": "native"},
+            "navegacao": {"kind": "desktop", "arranjo": "navegacao"}}.get(
+        chave, {"kind": "gamepad", "gamepad_flavor": chave, "caminho": chave})
+
+
+def _o_daemon_no_modo(chave: str) -> Daemon:
+    d = Daemon(controller=FakeController(), config=DaemonConfig())
+    if chave == "native":
+        d._native_mode = True
+        d.store.set_native_mode_active(True, origin="manual")
+    elif chave == "navegacao":
+        d._arranjo_do_perfil = "navegacao"
+    else:
+        d._gamepad_device = SimpleNamespace(flavor=chave)
+        d.config.gamepad_emulation_enabled = True
+        d.config.gamepad_caminho = d.config.gamepad_flavor = chave
+    return d
+
+
+@pytest.mark.parametrize(("em_vigor", "guardado"), [
+    ("dualsense", "xbox"), ("xbox", "dualsense"), ("native", "xbox"), ("navegacao", "dualsense")])
+def test_ligar_e_desligar_o_freestyle_nao_troca_o_modo_e_o_perfil_que_entra_o_guarda(
+    monkeypatch: pytest.MonkeyPatch, em_vigor: str, guardado: str,
+) -> None:
+    from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
+    from hefesto_dualsense4unix.profiles.manager import gerente_do_daemon
+    from hefesto_dualsense4unix.profiles.schema import ProfileModeConfig
+
+    for nome, regra in ((loader.NOME_DO_PADRAO, {"type": "any"}),
+                        ("Avatar", {"type": "criteria", "window_class": ["steam_app_9948488"]})):
+        loader.save_profile(Profile.model_validate(
+            {"name": nome, "match": regra, "mode": _secao_do_modo(guardado)}), origem="régua")
+    session.save_last_profile("Avatar")
+    d = _o_daemon_no_modo(em_vigor)
+    pedidos: list[Any] = []
+    monkeypatch.setattr(d, "apply_profile_mode", lambda mode, **_k: pedidos.append(mode) or "aplicado")
+    server = IpcServer(controller=d.controller, store=d.store,
+                       profile_manager=gerente_do_daemon(d, store=d.store), daemon=d)
+
+    assert asyncio.run(server._handle_freestyle_set({"ligado": True}))["freestyle_ligado"] is True
+    assert asyncio.run(server._handle_freestyle_set({"ligado": False}))["freestyle_ligado"] is False
+
+    vale = ProfileModeConfig.model_validate(_secao_do_modo(em_vigor))
+    assert pedidos == [vale, vale]
+    assert loader.load_profile(loader.NOME_DO_PADRAO).mode == vale
+    assert loader.load_profile("Avatar").mode == vale
+
+
 def test_o_freestyle_desligado_nao_entra_pelo_lancamento_nem_pelo_reaplicar() -> None:
     from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
     from hefesto_dualsense4unix.profiles.manager import OFreestyleDesligadoError, ProfileManager

@@ -283,6 +283,19 @@ def modo_vigente(daemon: DaemonProtocol) -> str:
     return MODO_NINTENDO if mascara == MODO_NINTENDO else ponte
 
 
+def secao_do_modo_vigente(daemon: DaemonProtocol) -> dict[str, Any]:
+    from hefesto_dualsense4unix.integrations.virtual_pad import modo_do_par, par_do_modo
+
+    if modo_vigente(daemon) == MODO_NATIVO:
+        return {"kind": "native"}
+    if ponte_atual(daemon) == PONTE_MOUSE_TECLADO:
+        return {"kind": "desktop", "arranjo": getattr(daemon, "arranjo_do_desktop", None)}
+    em_voo = _o_p1_em_voo(daemon) if getattr(daemon, "_gamepad_device", None) is None else None
+    modo = modo_do_par(em_voo[1], em_voo[0]) if em_voo is not None else mascara_atual(daemon)
+    caminho, mascara = par_do_modo(modo)
+    return {"kind": "gamepad", "caminho": caminho, "mascara": mascara}
+
+
 LE_A_STEAM = "steam"
 LE_O_HEFESTO = "hefesto"
 QUEM_LE_O_CONTROLE: dict[str, str] = {
@@ -2233,6 +2246,7 @@ __all__ = [
     "ponte_atual",
     "proxima_ponte",
     "quem_le_o_controle",
+    "secao_do_modo_vigente",
     "start_hotkey_manager",
     "start_mic_do_jogo",
     "start_mic_hotkey",
