@@ -28,7 +28,8 @@ PASTAS_DO_PACOTE = (
     "variaveis/", "telas/", "marca/logo/", "marca/icones/", "marca/glifos/", "marca/controles/", "marca/fontes/",
     "volta/",
 )
-PARTES = (("design_tokens", "variaveis/"), ("design_telas", "telas/"), ("design_marca", "marca/"))
+TELAS = "telas/"
+PARTES = (("design_tokens", "variaveis/"), ("design_telas", TELAS), ("design_marca", "marca/"))
 LIXO_DE_SISTEMA = ("__MACOSX",)
 ARQUIVOS_DE_SISTEMA = (".DS_Store", "Thumbs.db", "desktop.ini")
 DATA_FIXA = (1980, 1, 1, 0, 0, 0)
@@ -278,7 +279,7 @@ def _mudados_no_pacote(base: Path) -> list[str]:
 
 
 def _voltou(base: Path, pasta: str) -> bool:
-    return (base / pasta).is_dir() or (base / "volta" / pasta).is_dir()
+    return (base / pasta).is_dir() or (pasta == TELAS and (base / "volta" / TELAS).is_dir())
 
 
 def importar(raiz: Path, pacote: Path, aplicar: bool = False,
@@ -292,7 +293,7 @@ def importar(raiz: Path, pacote: Path, aplicar: bool = False,
             raise PacoteRecusado(f"o pacote não existe: {pacote}")
         no_pacote = _mudados_no_pacote(base)
         if partes is None:
-            partes = carregar_partes(not _voltou(base, "telas/"))
+            partes = carregar_partes(not _voltou(base, TELAS))
         presentes = [modulo for modulo, pasta in partes if _voltou(base, pasta)]
         mudancas = [linha for modulo in presentes for linha in _da_parte(modulo, "importar", raiz, base, False)]
         recusas = [linha for linha in mudancas if linha.startswith(RECUSA)]

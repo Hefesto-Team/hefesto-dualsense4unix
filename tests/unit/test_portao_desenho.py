@@ -849,6 +849,26 @@ def test_a_tela_volta_por_um_lugar_so_e_a_pasta_que_saiu_e_recusada(tmp_path):
         PACOTE.importar(raiz, _fechar(pasta), partes=partes)
 
 
+def test_o_que_volta_na_pasta_volta_se_le_e_nunca_se_aplica(tmp_path, monkeypatch):
+    raiz, _, pasta = _aberto(tmp_path)
+    for parte in ("variaveis", "marca"):
+        shutil.move(pasta / parte, pasta / "volta" / parte)
+    chamadas = []
+    espias = [(SimpleNamespace(__name__=p, importar=lambda *_, p=p: chamadas.append(p) or [p]), p) for _, p in PACOTE.PARTES]
+    antes = _retrato(raiz)
+    no_pacote, mudancas = PACOTE.importar(raiz, _fechar(pasta), aplicar=True, partes=espias)
+    assert (chamadas, mudancas, _retrato(raiz)) == ([], [], antes)
+    assert "novo no pacote: volta/marca/logo/hefesto-logo.svg" in no_pacote
+    monkeypatch.setattr(MARCA, "_importar_glifos", lambda _raiz, marca, *_: chamadas.append(marca))
+    for nome in ("controles", "simbolico", "fontes", "logo"):
+        monkeypatch.setattr(MARCA, f"_importar_{nome}", lambda *_: None)
+    MARCA.importar(raiz, pasta, True)
+    assert chamadas == []
+    shutil.move(pasta / "volta/marca", pasta / "marca")
+    MARCA.importar(raiz, pasta.parent, True)
+    assert chamadas == [pasta / "marca"]
+
+
 @pytest.mark.skipif(SEM_MOTOR, reason="sem Chrome ou sem pdftocairo: o SVG da tela não tem motor")
 def test_o_pacote_com_as_telas_sai_com_uma_volta_so(tmp_path, monkeypatch):
     trabalho = tmp_path / "trabalho"

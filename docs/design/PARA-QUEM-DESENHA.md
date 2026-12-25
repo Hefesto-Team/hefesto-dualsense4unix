@@ -151,7 +151,8 @@ Estas escolhas foram feitas sem pessoa de design no projeto. São justamente o q
   símbolos que as duas não têm (✓, ◆, ▸ e outros) vêm de um recorte da DejaVu Sans.
 - **O vermelho.** A regra de hoje é não usar vermelho em tela nova: ele lê como alarme, e o laranja marca o que foi
   recusado. Nenhum botão é vermelho. Ainda há vermelho em alguns lugares antigos: o selo de falha na Sistema, o ponto
-  do que está fora do ar e a barra do giroscópio. Uma proposta coerente para erro e perigo é bem-vinda.
+  do que está fora do ar, a barra do giroscópio e o traço da força enquanto grava, na Experimental. Uma proposta
+  coerente para erro e perigo é bem-vinda.
 - **A inicial maiúscula** em todo texto, até nos botões, e o resto em minúsculas.
 - **As medidas.** Altura de 36 px para as escolhas e de 34 px para os botões de ação, espaço de 14 px entre os
   blocos e 14 px dentro de cada quadro.

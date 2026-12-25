@@ -846,7 +846,7 @@ def exportar(raiz: Path, destino: Path) -> list[dict]:
 
 
 def _achar_marca(pacote: Path) -> Path | None:
-    for candidato in (pacote / "marca", *sorted(pacote.glob("*/marca"))):
+    for candidato in (pacote / "marca", *sorted(p for p in pacote.glob("*/marca") if p.parent.name != "volta")):
         if candidato.is_dir():
             return candidato
     return None
