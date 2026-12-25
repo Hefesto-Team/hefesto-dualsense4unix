@@ -53,7 +53,8 @@ embarcar e recortar, e o texto inteiro está em `LICENCA-DejaVu.txt`. O `topo.ht
 recorte duas vezes, com o nome de cada família da casa e o `unicode-range` só do que ela não
 desenha: os 13 na Space Grotesk e 8 na JetBrains Mono, que já desenha ▸ ▾ ◆ ◎ ●. Assim toda
 pilha que começa pela letra da casa acha o símbolo sem mudar de pilha, e a forma é a mesma em
-todo computador.
+todo computador. As duas faces do recorte declaram só os pesos 400–500: o arquivo tem um peso
+só, e assim o símbolo no texto em negrito sai engrossado pelo WebKit (com 400–700 ele afinava).
 
 Gerado em 24/12/2026 pelo `pyftsubset` do fontTools 4.55.3, do `DejaVuSans.ttf` 2.37
 (SHA-256 `ae7b7855e115a5966d8b1b3f80f254ccc117ec86f9965e202ee2940453837280`):

@@ -1248,6 +1248,8 @@ def test_toda_pagina_leva_as_faces_e_as_pilhas_da_casa(tela):
     doc = (onde.PUBLICADO / tela).read_text(encoding="utf-8")
     assert FACE.findall(doc) == FACE.findall(caixa_da_janela.letra_da_casa()), (
         f"{tela} não leva as faces da casa ({O_MAPA_LEVA_A_LETRA_DA_CASA})")
+    finos = [face for face in FACE.findall(doc) if "simbolos.ttf" in face and "font-weight:400 500;" not in face]
+    assert finos == [], f"{tela} afina o símbolo do texto em negrito ({OS_SIMBOLOS_VEM_COM_O_PRODUTO}): {finos}"
     pilhas = re.findall(r"--(?:f|m|font-[\w-]+):\s*([^;}]+)", "".join(re.findall(r"<style[^>]*>(.*?)</style>", doc, re.S)))
     fora = [p for p in pilhas if not p.startswith(tuple(f"'{nome}'" for nome in caixa_da_janela.LETRAS_DA_CASA))]
     assert fora == [], f"{tela} pede outra letra antes da casa ({O_MAPA_LEVA_A_LETRA_DA_CASA}): {fora}"

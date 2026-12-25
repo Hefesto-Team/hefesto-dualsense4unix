@@ -311,7 +311,7 @@
       "antigos": []
     },
     {
-      "o_que": "o botão e o campo que saem na letra e no tamanho do sistema, sem herdar a letra da página, são acusados",
+      "o_que": "o botão e o campo que saem na letra do sistema, sem herdar a letra da página, são acusados",
       "arquivo": "src/hefesto_dualsense4unix/interface/base-comum.css",
       "de": ":where(button,input,select,textarea){font-family:inherit}\n",
       "para": "",
@@ -327,7 +327,7 @@
     {
       "o_que": "o símbolo da letra de texto que nenhuma fonte embarcada desenha, e vira caixa vazia no PC sem ele, é acusado",
       "arquivo": "src/hefesto_dualsense4unix/interface/topo.html",
-      "de": "  @font-face{font-family:'Space Grotesk';font-style:normal;font-weight:400 700;font-display:swap;src:url('../assets/fontes/DejaVuSans-simbolos.ttf') format('truetype');unicode-range:U+21B3,U+21BA,U+22EE,U+25B8,U+25BE,U+25C6,U+25CB,U+25CE,U+25CF,U+25D0,U+25F7,U+2713,U+27F3}\n",
+      "de": "  @font-face{font-family:'Space Grotesk';font-style:normal;font-weight:400 500;font-display:swap;src:url('../assets/fontes/DejaVuSans-simbolos.ttf') format('truetype');unicode-range:U+21B3,U+21BA,U+22EE,U+25B8,U+25BE,U+25C6,U+25CB,U+25CE,U+25CF,U+25D0,U+25F7,U+2713,U+27F3}\n",
       "para": "",
       "antigos": []
     },
@@ -344,11 +344,18 @@
       "de": "GLIFO_DO_RETORNO = _so_o_desenho(glifo(\"mic\", tam=12))",
       "para": "GLIFO_DO_RETORNO = \"\\U0001F399\"",
       "antigos": []
+    },
+    {
+      "o_que": "o recorte dos símbolos que se declara também para o negrito, e afina o símbolo do texto em negrito, é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/topo.html",
+      "de": "font-family:'Space Grotesk';font-style:normal;font-weight:400 500;font-display:swap;src:url('../assets/fontes/DejaVuSans-simbolos.ttf')",
+      "para": "font-family:'Space Grotesk';font-style:normal;font-weight:400 700;font-display:swap;src:url('../assets/fontes/DejaVuSans-simbolos.ttf')",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 64904,
-    "porque": "24/12/2026: as réguas da letra da casa (as faces e as pilhas de toda página, e a letra e o símbolo de todo texto lidos no WebKit contra o charset das fontes embarcadas, com o leitor do cmap da TTF) entraram com sete mordidas e nenhum teste da área prova a mesma coisa; o teto trava no piso medido"
+    "valor": 65131,
+    "porque": "24/12/2026: as réguas da letra da casa (as faces e as pilhas de toda página, e a letra e o símbolo de todo texto lidos no WebKit contra o charset das fontes embarcadas, com o leitor do cmap da TTF) entraram com oito mordidas e nenhum teste da área prova a mesma coisa; o teto trava no piso medido"
   }
 }
