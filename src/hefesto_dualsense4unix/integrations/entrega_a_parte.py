@@ -30,7 +30,8 @@ def _faixa(inicio: int, fim: int) -> int:
 
 EIXOS: Final = _faixa(0, 4)
 GATILHOS: Final = _faixa(4, 6)
-BOTOES: Final = _faixa(7, 9) | 0x02 << (8 * 9)
+TOQUE: Final = 0x02 << (8 * 9)
+BOTOES: Final = _faixa(7, 9) | TOQUE
 JANELA: Final = _faixa(15, 40)
 DIGITAL: Final = _faixa(7, 10)
 
@@ -56,6 +57,10 @@ class _Processo:
 
     def vivo(self) -> bool:
         return self.porta is not None
+
+    def pronto(self) -> bool:
+        return self.garantir() and self.quadro is not None and (
+            self.quadro[filho.ESTADO] == filho.ABERTO)
 
     def garantir(self) -> bool:
         with self.trava:
@@ -236,7 +241,7 @@ def abrir(
     ao_cair: Callable[[], None],
 ) -> Canal | None:
     with PROCESSO.trava:
-        if not PROCESSO.garantir() or not PROCESSO.livres:
+        if not PROCESSO.pronto() or not PROCESSO.livres:
             for fonte in fontes:
                 os.close(fonte)
             return None
@@ -251,7 +256,8 @@ def abrir(
 
 
 def regra(corpo: bytes, passa: OQuePassa, mudados: int, janela: bool) -> bytes:
-    direto = (passa.mascara & ~mudados) | (JANELA if janela else 0)
+    direto = passa.mascara & ~mudados
+    direto = direto | JANELA if janela else direto & ~TOQUE
     n = int.from_bytes(corpo, "little") & ~(direto & ~DIGITAL)
     return (n.to_bytes(filho.CORPO, "little") + direto.to_bytes(filho.CORPO, "little")
             + passa.curva)

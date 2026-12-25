@@ -599,7 +599,7 @@
   {
    "o_que": "o botão que o serviço acrescenta chega ao jogo por cima do que passa direto",
    "arquivo": "src/hefesto_dualsense4unix/integrations/entrega_a_parte.py",
-   "de": "    direto = (passa.mascara & ~mudados)",
+   "de": "    direto = passa.mascara & ~mudados",
    "para": "    direto = passa.mascara",
    "antigos": []
   },
@@ -686,11 +686,39 @@
    "de": "        elif not self._vpad.entrega_viva(caminho):",
    "para": "        elif False:",
    "antigos": []
+  },
+  {
+   "o_que": "o clique do touchpad desligado na tela não passa direto",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrega_a_parte.py",
+   "de": "if janela else direto & ~TOQUE",
+   "para": "if janela else direto",
+   "antigos": []
+  },
+  {
+   "o_que": "a janela passa direto pela regra da tela, não por sair igual uma vez",
+   "arquivo": "src/hefesto_dualsense4unix/core/physical_report_reader.py",
+   "de": "direta=a_janela_sai_inteira(self._uniq_aberto))",
+   "para": "direta=janela_que_sai(self._uniq_aberto, window) == window)",
+   "antigos": []
+  },
+  {
+   "o_que": "com a mira pesando no giroscópio, a janela não passa direto",
+   "arquivo": "src/hefesto_dualsense4unix/core/roteador_de_movimento.py",
+   "de": " and PESO_DA_MIRA.ganho(uniq) >= 1.0",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o serviço entrega até o processo à parte dizer que está pronto",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrega_a_parte.py",
+   "de": "if not PROCESSO.pronto() or",
+   "para": "if not PROCESSO.garantir() or",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 361000,
-  "porque": "os 25 antigos somam 321 465 letras e a junção 326 104: os nomes trocados nas colisões custam o resto. Em 23/12, a régua da volta atrasada passou a injetar a medida do processador em vez de depender do relógio da máquina e a ler pelo vigia o quadro onde o fio da entrada estava (328 325 letras). Em 23/12, as réguas da captura que se solta fora do laço e do acionador preso que se solta fora dele (330 793 letras). Em 24/12, as réguas do botão segurado na abertura do leitor (339 807 letras). Em 24/12, as réguas de quem alterna, trava ou dispara atalho com o botão segurado na volta: os modos que alternam por controle, no jogo e no computador (349 409 letras). Em 24/12, as réguas da entrega por processo à parte: o gesto com o serviço ocupado, a queda, o encerramento e os modos Xbox e Nintendo (359 653 letras)."
+  "valor": 363000,
+  "porque": "os 25 antigos somam 321 465 letras e a junção 326 104: os nomes trocados nas colisões custam o resto. Em 23/12, a régua da volta atrasada passou a injetar a medida do processador em vez de depender do relógio da máquina e a ler pelo vigia o quadro onde o fio da entrada estava (328 325 letras). Em 23/12, as réguas da captura que se solta fora do laço e do acionador preso que se solta fora dele (330 793 letras). Em 24/12, as réguas do botão segurado na abertura do leitor (339 807 letras). Em 24/12, as réguas de quem alterna, trava ou dispara atalho com o botão segurado na volta: os modos que alternam por controle, no jogo e no computador (349 409 letras). Em 24/12, as réguas da entrega por processo à parte: o gesto com o serviço ocupado, a queda, o encerramento e os modos Xbox e Nintendo (359 653 letras). Em 25/12, as réguas do que a tela desliga (touchpad, giroscópio e mira) e do nascimento do processo à parte (361 779 letras)."
  }
 }

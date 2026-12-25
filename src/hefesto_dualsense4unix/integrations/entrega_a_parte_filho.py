@@ -483,6 +483,7 @@ def main(argv: list[str]) -> int:
     gc.collect()
     gc.freeze()
     gc.disable()
+    quadro[ESTADO] = ABERTO
     Entrega(porta, quadro).correr()
     return 0
 

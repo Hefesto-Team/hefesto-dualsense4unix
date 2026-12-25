@@ -12,7 +12,7 @@ from hefesto_dualsense4unix.core.ds_output_report import BT_INPUT_CRC_SEED, bt_c
 from hefesto_dualsense4unix.core.evdev_reader import NascimentoDoFio
 from hefesto_dualsense4unix.core.relogio_da_conexao import MOVIMENTO, RELOGIO
 from hefesto_dualsense4unix.core.ritmo_do_fio import TETO_DA_VOLTA_DO_LEITOR_S
-from hefesto_dualsense4unix.core.roteador_de_movimento import janela_que_sai
+from hefesto_dualsense4unix.core.roteador_de_movimento import a_janela_sai_inteira, janela_que_sai
 from hefesto_dualsense4unix.core.virtual_motion import DESTINO_JOGO, REGISTRO
 from hefesto_dualsense4unix.integrations import usb_pai
 from hefesto_dualsense4unix.utils.escrita_inteira import juntar_sem_parar_o_laco
@@ -1311,8 +1311,9 @@ class PhysicalReportReader:
         self._last_window = window
         self._last_carimbo = window[_CARIMBO_NA_JANELA]
         try:
-            sai = janela_que_sai(self._uniq_aberto, window)
-            self._vpad.forward_motion(sai, direta=sai == window)
+            self._vpad.forward_motion(
+                janela_que_sai(self._uniq_aberto, window),
+                direta=a_janela_sai_inteira(self._uniq_aberto))
             self._windows_emitted += 1
         except Exception as exc:
             logger.warning("motion_reader_forward_failed", err=str(exc))

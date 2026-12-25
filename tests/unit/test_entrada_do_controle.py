@@ -9601,10 +9601,10 @@ class TestOReleaseLedsAchaOAlvoPeloMac:
         assert mesa_e25.backend.enviar_release_leds(uniq=dois) == {}
 
 
-def _relato_ep(lx=128, l2=0, b0=8, b1=0, b2=0):
+def _relato_ep(lx=128, l2=0, b0=8, b1=0, b2=0, giro=0, dedo=0x80):
     cru = bytearray(64)
     cru[0], cru[1:5], cru[5] = 1, bytes((lx, 128, 128, 128)), l2
-    cru[8:11] = bytes((b0, b1, b2))
+    cru[8:11], cru[16], cru[33], cru[37] = bytes((b0, b1, b2)), giro, dedo, 0x80
     return bytes(cru)
 
 
@@ -9635,6 +9635,9 @@ class _BancaEp:
         os.write(self.no_pad, struct.pack("llHHi", 0, 0, tipo, codigo, valor))
 
     def _ligar(self, pad):
+        fim = time.monotonic() + 5
+        while not ep.PROCESSO.pronto() and time.monotonic() < fim:
+            time.sleep(0.005)
         assert pad.ligar_a_entrega("no", self.abrir) and pad.entrega_viva("no")
         self.pads.append(pad)
         return pad
@@ -9714,6 +9717,7 @@ def test_o_toque_curto_que_o_processo_nao_entrega_continua_do_servico(banca_ep):
 def test_o_ps_segurado_nao_passa_direto_os_outros_botoes(banca_ep):
     pad = banca_ep.dualsense()
     _quadro_ep(pad)
+    banca_ep.saiu(0.2)
     banca_ep.mandar(lx=10)
     com_o_ps = banca_ep.mandar(lx=20, b0=0x28, b2=1)
     assert [(c[0], c[7], c[9]) for c in com_o_ps] == [(20, 8, 0)]
@@ -9793,6 +9797,7 @@ def test_o_encerramento_do_servico_para_o_processo_da_entrega(monkeypatch):
 def test_no_modo_xbox_o_processo_escreve_os_eventos_e_o_servico_nao_repete(banca_ep):
     pad = banca_ep.uinput("xbox")
     _quadro_ep(pad)
+    banca_ep.saiu(0.2)
     banca_ep.mandar()
     with pad._escrita_trava:
         assert banca_ep.mandar(lx=200, l2=90) == [(3, ecodes.ABS_X, 200), (3, ecodes.ABS_Z, 90)]
@@ -9808,6 +9813,7 @@ def test_no_modo_nintendo_o_gatilho_solta_depois_do_meio_do_curso(banca_ep, a_pa
     pad = banca_ep.uinput("nintendo")
     if a_parte:
         _quadro_ep(pad)
+        banca_ep.saiu(0.2)
         banca_ep.mandar()
         ditos = [banca_ep.mandar(l2=n) for n in (255, 20, 0)]
     else:
@@ -9851,3 +9857,37 @@ def test_a_entrega_a_parte_so_liga_com_o_jogo_aberto_e_o_controle_falando():
     leitor._mudo = True
     leitor._entregar_a_parte("no")
     assert chamados == ["recolhida", "ligada", "recolhida"]
+
+
+@pytest.mark.parametrize("desligado", ["toque", "giro", "mira", None])
+def test_o_que_a_tela_desliga_nao_chega_ao_jogo_nem_num_relato_so(banca_ep, desligado):
+    pad = banca_ep.dualsense()
+    leitor = prr.PhysicalReportReader(lambda: None, pad, jogo_aberto=lambda: True)
+    leitor._uniq_aberto = uniq = "aa:bb:cc:00:00:01"
+    mira = rot.PESO_DA_MIRA
+    try:
+        REGISTRO.definir_jogo(True)
+        REGISTRO.definir_touchpad(uniq, ligado=desligado != "toque")
+        REGISTRO.definir(uniq, giroscopio=desligado != "giro")
+        if desligado == "mira":
+            mira.desligar("prova", uniq)
+        _quadro_ep(pad)
+        leitor._emit(_relato_ep()[16:41], 1.0)
+        banca_ep.saiu(0.2)
+        with pad._lock:
+            saiu = banca_ep.mandar(lx=60, b2=2, giro=9, dedo=1)[-1]
+    finally:
+        REGISTRO.limpar()
+        mira.ligar("prova", uniq)
+    assert saiu[0] == 60
+    assert (saiu[9], saiu[15], saiu[32]) == ((2, 9, 1) if desligado is None else (0, 0, 0x80))
+
+
+def test_enquanto_o_processo_nasce_o_servico_segue_entregando(banca_ep):
+    pad = banca_ep.dualsense()
+    pad.recolher_a_entrega()
+    ep.PROCESSO.quadro[0] = 0
+    assert not pad.ligar_a_entrega("no", banca_ep.abrir) and pad._entrega is None
+    _quadro_ep(pad, lx=77)
+    pad.forward_motion(bytes(range(25)))
+    assert banca_ep.saiu()[-1][0] == 77

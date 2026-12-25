@@ -7496,6 +7496,9 @@ class _CursorAParte:
 @pytest.fixture
 def cursor_a_parte(monkeypatch):
     monkeypatch.setattr(ep, "PROCESSO", ep._Processo())
+    fim = time.monotonic() + 5
+    while not ep.PROCESSO.pronto() and time.monotonic() < fim:
+        time.sleep(0.005)
     cursor = _CursorAParte()
     yield cursor
     cursor.mouse.recolher_a_entrega()

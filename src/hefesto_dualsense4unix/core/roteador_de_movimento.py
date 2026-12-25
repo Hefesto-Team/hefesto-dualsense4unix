@@ -323,6 +323,10 @@ def pesar_a_janela(janela: bytes, ganho: float) -> bytes:
     return _GIRO.pack(*eixos) + janela[_GIRO.size:]
 
 
+def a_janela_sai_inteira(uniq: str | None) -> bool:
+    return all(REGISTRO.o_que_vai_ao_jogo(uniq)) and PESO_DA_MIRA.ganho(uniq) >= 1.0
+
+
 def janela_que_sai(uniq: str | None, janela: bytes) -> bytes:
     return pesar_a_janela(REGISTRO.filtrar(uniq, janela), PESO_DA_MIRA.ganho(uniq))
 
@@ -1247,6 +1251,7 @@ __all__ = [
     "ArranjoRecusadoError",
     "PesoDaMira",
     "ZeroDoControle",
+    "a_janela_sai_inteira",
     "angulo_do_tique",
     "arranjo_da_peca",
     "ativo",

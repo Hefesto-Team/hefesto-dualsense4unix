@@ -99,18 +99,18 @@ class RegistroDeSensores:
         with self._lock:
             return self._estado.get(chave_de_sensor(uniq), EstadoDosSensores())
 
-    def filtrar(self, uniq: str | None, janela: bytes) -> bytes:
+    def o_que_vai_ao_jogo(self, uniq: str | None) -> tuple[bool, bool, bool]:
         estado = self.estado(uniq)
-        giro = estado.giroscopio and not self.roteado(uniq)
-        toque = self.destino_do_toque(uniq) == DESTINO_JOGO
-        if giro and estado.acelerometro and toque:
-            return janela
-        return janela_com_sensores(
-            janela,
-            giroscopio=giro,
-            acelerometro=estado.acelerometro,
-            toque=toque,
+        return (
+            estado.giroscopio and not self.roteado(uniq),
+            estado.acelerometro,
+            self.destino_do_toque(uniq) == DESTINO_JOGO,
         )
+
+    def filtrar(self, uniq: str | None, janela: bytes) -> bytes:
+        giro, acelerometro, toque = self.o_que_vai_ao_jogo(uniq)
+        return janela_com_sensores(
+            janela, giroscopio=giro, acelerometro=acelerometro, toque=toque)
 
     def definir_roteados(
         self,
