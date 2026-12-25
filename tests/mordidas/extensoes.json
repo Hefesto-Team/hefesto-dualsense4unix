@@ -869,8 +869,8 @@
   {
    "o_que": "o gatilho volta a chegar à extensão com um nome que o guia não tem",
    "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
-   "de": "{uniq: pelo_id(botoes) for uniq, botoes in lidos.items()}",
-   "para": "lidos",
+   "de": "        apertados = {uniq: pelo_id(botoes) for uniq, botoes in lidos.items()}\n",
+   "para": "        apertados = lidos\n",
    "antigos": []
   },
   {
