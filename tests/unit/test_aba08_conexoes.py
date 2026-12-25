@@ -3493,6 +3493,36 @@ def test_a_sala_inteira_cabe_nas_duas_abas_de_um_a_cinco_adaptadores(como_a_jane
         assert lidos[4 + 6 * i]["linhas"] == n * m + k and lidos[4 + 6 * i]["quantos"] == str(n)
 
 
+A_TRILHA_DA_FAIXA = r"""(function(){
+  var c = document.querySelector('#descobrir-a-faixa .df-cx'), vis = function(e){ return e.getClientRects().length > 0; };
+  document.head.insertAdjacentHTML('beforeend', '<style>.df-cx *{transition:none !important}</style>');
+  return JSON.stringify(['receptor', 'wifi'].flatMap(function(de){ return ['tire', 'ponha', 'medindo-com'].map(function(passo){
+    c.dataset.passo = passo; c.querySelector('.df-de').dataset.de = de;
+    var q = Array.from(c.querySelectorAll('.df-gesto')).find(vis).getBoundingClientRect();
+    return {passos: Array.from(c.querySelectorAll('.df-passo')).map(function(p){
+        var t = document.createRange(); t.selectNodeContents(Array.from(p.querySelectorAll('span')).find(vis));
+        return [Math.round(p.getBoundingClientRect().top), t.getBoundingClientRect().right <= p.getBoundingClientRect().right]; }),
+      rola: Array.from(c.querySelectorAll('*')).filter(function(e){
+        return vis(e) && /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1; }).length,
+      desenho: Array.from(c.querySelectorAll('.df-seta, .df-receptor, .df-chave')).filter(vis).map(function(e){
+        return (e.getBoundingClientRect().left - q.left) / q.width; })};
+  }); }));
+})()"""
+
+
+def test_os_passos_da_faixa_cabem_e_o_desenho_dela_fica_no_lugar_na_janela_pequena(como_a_janela):
+    _a_08()
+    padrao, pequena = (json.loads(_no_webkit(PAGINA_aprovado, vista, [A_TRILHA_DA_FAIXA])[0])
+                       for vista in (VISTA, (606, 404)))
+    assert len(padrao) == len(pequena) == 6
+    for grande, menor in zip(padrao, pequena, strict=True):
+        for lido, por_linha in ((grande, [4]), (menor, [2, 2])):
+            topos = [topo for topo, _cabe in lido["passos"]]
+            assert [topos.count(topo) for topo in sorted(set(topos))] == por_linha
+            assert all(cabe for _topo, cabe in lido["passos"]) and lido["rola"] == 0
+        assert grande["desenho"] and menor["desenho"] == pytest.approx(grande["desenho"], abs=0.01)
+
+
 def test_as_abas_do_radio_trocam_pelo_clique_pela_seta_e_pelo_conectar_e_ficam_na_repintura():
     _a_08()
     campos = {k: v for k, v in cx.campos_da_secao(a_sala_de(2, 1, 1)).items() if isinstance(v, (str, list))}

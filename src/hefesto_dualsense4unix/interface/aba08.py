@@ -1312,10 +1312,11 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .df-cx{width:560px}
   .df-quem{font-size:12.5px;color:var(--texto-suave);min-width:0;overflow:hidden;
            text-overflow:ellipsis;white-space:nowrap}
-  .df-trilha{display:flex;gap:6px;padding:12px 18px 0;flex:none}
-  .df-passo{flex:1;display:flex;align-items:center;gap:7px;height:30px;padding:0 10px;min-width:0;
+  .df-trilha{display:grid;gap:6px;padding:12px 18px 0;flex:none;font-size:12px;
+             grid-template-columns:repeat(auto-fit,minmax(clamp(20%,(1em - 12.5px)*999,40%),1fr))}
+  .df-passo{display:flex;align-items:center;gap:7px;height:30px;padding:0 10px;min-width:0;
             border-radius:7px;border:1px solid var(--border-sutil);color:var(--texto-suave);
-            font-size:12px;white-space:nowrap}
+            white-space:nowrap}
   .df-passo .n{width:18px;height:18px;border-radius:50%;border:1px solid currentColor;flex:none;
                display:flex;align-items:center;justify-content:center;font-size:10.5px;
                font-style:normal}
@@ -1337,9 +1338,9 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .df-gesto .df-furo{stroke:var(--comment)}
   .df-gesto .df-receptor{stroke:var(--cyan);transition:transform .25s cubic-bezier(.22,.61,.36,1)}
   .df-gesto .df-seta{stroke:var(--purple);transition:transform .2s ease-out,opacity .2s}
-  .df-cx:is([data-passo="tire"],[data-passo="medindo-sem"]) .df-receptor{transform:translateX(18px)}
-  .df-cx:is([data-passo="ponha"],[data-passo="medindo-com"],[data-passo="achou"],[data-passo="nada"]) .df-receptor{transform:translateX(-22px)}
-  .df-cx[data-passo="ponha"] .df-seta{transform:translateX(170px) scaleX(-1)}
+  .df-cx:is([data-passo="tire"],[data-passo="medindo-sem"]) .df-receptor{transform:translateX(15%)}
+  .df-cx:is([data-passo="ponha"],[data-passo="medindo-com"],[data-passo="achou"],[data-passo="nada"]) .df-receptor{transform:translateX(-18.3333%)}
+  .df-cx[data-passo="ponha"] .df-seta{transform:translateX(141.6667%) scaleX(-1)}
   .df-cx:not([data-passo="tire"],[data-passo="ponha"]) .df-seta{opacity:0}
   .df-giro{position:absolute;right:8px;top:8px;width:30px;height:30px;opacity:0;
            background:var(--giro) center/contain no-repeat}
@@ -1608,7 +1609,7 @@ CSS_DAS_ONDAS_DE_FORA = """
   .df-cx:not(:has(> .df-de[data-de="wifi"])) .wifi{display:none !important}
   .df-gesto .df-chave{stroke:var(--cyan);transition:transform .25s cubic-bezier(.22,.61,.36,1)}
   .df-cx:is([data-passo="ponha"],[data-passo="medindo-com"],[data-passo="achou"]) .df-chave{
-    transform:translateX(30px)}
+    transform:translateX(25%)}
 """
 CSS_DA_SECAO_DO_RADIO += CSS_DAS_ONDAS_DE_FORA
 
