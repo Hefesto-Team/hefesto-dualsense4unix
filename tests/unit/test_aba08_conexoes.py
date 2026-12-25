@@ -2689,7 +2689,7 @@ def _no_letreiro(vista, passos, reduzido=False):
         esperar(500)
         assert ler()["calmo"] == reduzido
         passos(SimpleNamespace(js=js, esperar=esperar, ler=ler, ate=ate, mouse=mouse, clicar=clicar,
-                               acabar=lambda: (js(ACABAR_A_VOLTA), ate(0))[1],
+                               acabar=lambda: (js(ACABAR_A_VOLTA), ate(0), esperar(150), ler())[-1],
                                pintar=lambda mexer="": js(PINTAR % mexer),
                                pousar=lambda lugar: (mouse(*json.loads(js(PONTO % lugar))), esperar(80)),
                                sair=lambda: (mouse(-2.0, 4.0, Gdk.EventType.LEAVE_NOTIFY), esperar(80))))
@@ -2862,6 +2862,10 @@ def test_no_movimento_reduzido_cada_aviso_tem_uma_vez_e_as_pontas_trocam_sem_des
             p.js(FOCAR % i)
             lidos.append(p.ler())
             assert lidos[-1]["a_vista"] == [ids[i]] == [lidos[-1]["foco"]]
+        p.pousar("meio")
+        p.pintar("cs[0].before(cs[3]);")
+        lidos.append(p.ler())
+        assert lidos[-1]["a_vista"] == [ids[1]]
         assert {(x["transform"], x["andam"], len(x["a_vista"])) for x in lidos} == {("none", 0, 1)}
 
     _no_letreiro(VISTA, passos, reduzido=True)

@@ -431,7 +431,10 @@
    "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
    "de": "      } else lugar = do_x(x);",
    "para": "      } else lugar = 0;",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_aba08_conexoes.py::test_a_mudanca_de_largura_nao_tira_os_avisos_do_lugar"
+   ]
   },
   {
    "o_que": "a lista aberta volta à altura quando a janela cresce",
@@ -445,7 +448,10 @@
    "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
    "de": "  .lt-trilho{{padding-left:{FOLGA_DO_LETREIRO_PX}px}}",
    "para": "  .lt-trilho{{padding-left:100%}}",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_aba08_conexoes.py::test_a_faixa_dos_avisos_nunca_nasce_vazia"
+   ]
   },
   {
    "o_que": "o Equilibrar e o Conectar crescem com a letra do piso",
@@ -490,7 +496,10 @@
    "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
    "de": "    if not _ha_controle_no_radio(cena):\n        return set()\n",
    "para": "",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_aba08_conexoes.py::test_a_repintura_dos_avisos_segue_de_onde_estava"
+   ]
   },
   {
    "o_que": "o tentar de novo some quando ninguém está no rádio",
@@ -610,6 +619,26 @@
    "de": "      deve = deve || texto !== era;",
    "para": "      deve = true;",
    "antigos": []
+  },
+  {
+   "o_que": "no menos movimento a repintura deixa sob o mouse o aviso que estava lá",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "      vez = Math.max(0, onde.map(function(c){ return c.id; }).indexOf(na_vez && na_vez.id));",
+   "para": "      vez = 0;",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_aba08_conexoes.py::test_no_movimento_reduzido_o_aviso_da_vez_fica_sob_o_mouse_nas_repinturas"
+   ]
+  },
+  {
+   "o_que": "com o mouse no meio, o letreiro para na volta",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "dentro = e || letreiro().contains(document.activeElement);",
+   "para": "dentro = false;",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_aba08_conexoes.py::test_o_letreiro_fica_parado_sob_o_mouse_nas_repinturas_e_segue_quando_ele_sai"
+   ]
   }
  ],
  "nao_mordem": [],
