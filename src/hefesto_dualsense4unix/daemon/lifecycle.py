@@ -4476,8 +4476,7 @@ FIOS_DE_PASSAGEM: tuple[FiosDeUmDono, ...] = (
     FiosDeUmDono(("quem-pediu-a-pa", "de-quem-foi-a-s"), "quem pediu a parada e a subida", 0),
     FiosDeUmDono(("hefesto-lido-fo",), "a leitura do sysfs fora do laço", 0),
     FiosDeUmDono(("hefesto-herdado",), "os descritores herdados que ninguém pediu", 0),
-
-
+    FiosDeUmDono(("hefesto-fontes",), "a abertura das fontes do cursor", 0),
     FiosDeUmDono(("hefesto-consult",), "a consulta do som na eleição do microfone", 0),
     FiosDeUmDono(("receptores-2-4g",), "o vigia dos receptores sem fio", 0),
 )
