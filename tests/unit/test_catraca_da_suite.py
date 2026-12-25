@@ -30,6 +30,11 @@ CSV = RAIZ / "docs" / "data" / "mapa-da-suite.csv"
 TETO_DE_ARQUIVOS = 40
 
 
+@pytest.fixture(autouse=True)
+def _o_pytest_de_dentro_nao_herda_o_filtro(monkeypatch):
+    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
+
+
 def _roteiro(nome):
     molde = importlib.util.spec_from_file_location(nome, RAIZ / "scripts" / f"{nome}.py")
     modulo = importlib.util.module_from_spec(molde)
@@ -516,7 +521,7 @@ def test_o_lote_parado_alem_do_relogio_e_cortado_como_travado(tmp_path):
 
 def _da_suite(tmp_path, marca, **extra):
     ambiente = {**os.environ, "RAIZ_DO_TMP": str(tmp_path), "JOGO_ABERTO": "", "JOGO_ABERTO_PADRAO": marca}
-    for chave in ("LISTAR_O_WEBKIT", "LISTAR_A_SUITE", "SUITE_INTEIRA"):
+    for chave in ("LISTAR_O_WEBKIT", "LISTAR_A_SUITE", "LISTAR_OS_LOTES", "SUITE_INTEIRA"):
         ambiente.pop(chave, None)
     return {**ambiente, **extra}
 
@@ -569,6 +574,56 @@ def test_o_pedido_explicito_monta_a_suite_inteira(tmp_path, pedido):
     esperado = sorted(str(p.relative_to(RAIZ)) for p in (RAIZ / "tests").rglob("test_*.py"))
     assert feito.stdout.split() == esperado
     assert len(esperado) > 20
+
+
+def _partilha(script, *args, **ambiente):
+    ambiente = {**os.environ, "FAIXAS": "4", "LISTAR_OS_LOTES": "1", **ambiente}
+    feito = _run(["bash", str(script), *(args or ["--tudo"])], cwd=RAIZ, env=ambiente, timeout=60)
+    assert feito.returncode == 0, feito.stderr
+    return [(int(peso), nos.split()) for _, peso, nos in (linha.split("\t") for linha in feito.stdout.splitlines())]
+
+
+def _arvore_com_pesos(tmp_path, pesos, **corpos):
+    script = _arvore_da_suite(tmp_path)
+    _escreve(tmp_path / "arvore", {f"tests/{nome}.py": corpo for nome, corpo in corpos.items()})
+    (tmp_path / "arvore/docs/data").mkdir(parents=True)
+    tabela = tmp_path / "arvore/docs/data/pesos-da-suite.csv"
+    tabela.write_text("arquivo,segundos\n" + "".join(f"tests/{nome}.py,{peso}\n" for nome, peso in pesos.items()))
+    return script, tabela
+
+
+def test_os_arquivos_sem_janela_se_partem_por_peso(tmp_path):
+    pesos = {f"test_s{i:02}": 5 + i % 7 * 5 for i in range(28)} | {"test_j0": 100, "test_j1": 40}
+    script, _ = _arvore_com_pesos(tmp_path, pesos, **{n: "WebKit = 1\n" if "_j" in n else UM for n in pesos})
+    lotes = _partilha(script)
+    assert sorted(no for _, nos in lotes for no in nos) == sorted(f"tests/{n}.py" for n in [*pesos, "test_um"])
+    somas = [sum(pesos.get(Path(no).stem, 100) for no in nos) for _, nos in lotes]
+    assert max(somas) == 100, "um lote passou do teto de peso"
+    assert [peso for peso, _ in lotes] == somas == sorted(somas, reverse=True)
+    assert [100, ["tests/test_um.py"]] in map(list, lotes), "o arquivo sem peso não entrou pelo mais pesado"
+    sem_janela = [soma for soma, (_, nos) in zip(somas, lotes, strict=True) if "_j" not in nos[0]]
+    assert len(sem_janela) == 7 and max(sem_janela) - min(sem_janela) < 35
+    assert all(len(nos) == 1 for _, nos in lotes if "_j" in "".join(nos))
+    dois = ["tests/test_s00.py::test_um", "tests/test_s00.py::test_x", "tests/test_s01.py"]
+    assert _partilha(script, *dois) == [(15, ["tests/test_s01.py", *dois[:2]])]
+
+
+def test_nenhum_lote_previsto_passa_da_metade_do_teto():
+    lotes = _partilha(SCRIPT)
+    assert sorted(no for _, nos in lotes for no in nos) == _arquivos_de_teste()
+    teto = int(re.search(r"HEFESTO_TETO_DO_LOTE_S:-(\d+)", SCRIPT.read_text())[1])
+    assert max(peso for peso, _ in lotes) <= teto / 2
+
+
+def test_a_corrida_verde_regrava_o_peso_do_que_rodou(tmp_path):
+    script, tabela = _arvore_com_pesos(tmp_path, {"test_dois": 7, "test_saiu": 5, "test_um": 9}, test_dois=UM)
+    for nome, fora in (("dbus-run-session", 1), ("xvfb-run", 3)):
+        _programa(tmp_path / "bin", nome, f'#!/bin/bash\nshift {fora}\nexec "$@"\n').chmod(0o755)
+    ambiente = _da_suite(tmp_path, "nenhum", GRAVAR_OS_PESOS="1", HEFESTO_PY=sys.executable,
+                         PATH=f"{tmp_path / 'bin'}:{os.environ['PATH']}")
+    feito = _run(["bash", str(script), "tests/test_um.py"], cwd=RAIZ, env=ambiente, timeout=120)
+    assert re.fullmatch(r"1 arquivos, 1 testes verdes, \d+ s; processamento: \S+ \S+\n", feito.stdout), feito.stdout
+    assert tabela.read_text() == "arquivo,segundos\ntests/test_dois.py,7\ntests/test_um.py,1\n"
 
 
 JOGO_ABERTO = RAIZ / "scripts" / "jogo-aberto.sh"

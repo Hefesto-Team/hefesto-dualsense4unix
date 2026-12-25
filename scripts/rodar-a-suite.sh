@@ -4,10 +4,13 @@ RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$RAIZ" || exit 2
 PY="${HEFESTO_PY:-$RAIZ/.venv/bin/python}"; [ -x "$PY" ] || PY="$(command -v python3)"
 FAIXAS="${FAIXAS:-4}"
+PESOS="$RAIZ/docs/data/pesos-da-suite.csv"
 
 PLUGIN_DO_LOTE='import os
 MARCA = os.environ.pop("MARCA_DO_LOTE", "")
 CONTA = os.environ.pop("CONTA_DO_LOTE", "")
+PESAR = os.environ.pop("GRAVAR_OS_PESOS", "")
+SEGUNDOS = {}
 os.environ.pop("PULADOS_EM", None)
 AQUI = os.getcwd()
 RAIZ = [AQUI]
@@ -33,7 +36,13 @@ def razao(report):
 def pytest_collectreport(report):
     if report.skipped:
         anotar(".pulados.tsv", report.nodeid, razao(report))
+def pytest_sessionfinish():
+    for arquivo, segundos in SEGUNDOS.items():
+        anotar(".pesos", arquivo, f"{segundos:.1f}")
 def pytest_runtest_logreport(report):
+    if PESAR:
+        arquivo = report.nodeid.partition("::")[0]
+        SEGUNDOS[arquivo] = SEGUNDOS.get(arquivo, 0) + report.duration
     if report.skipped and not hasattr(report, "wasxfail"):
         anotar(".pulados.tsv", report.nodeid, razao(report))
     elif report.when == "call" or report.failed:
@@ -98,6 +107,55 @@ pytest_vigiado() {
   return "$rc"
 }
 
+partir_por_peso() {
+  local pesos="$PESOS"
+  [ -f "$pesos" ] || pesos=/dev/null
+  LC_ALL=C awk -F, -v raiz="$RAIZ/" -v pasta="$PASTA" -v k="$1" '
+    function arquivo(no) { sub(/::.*/, "", no); return index(no, raiz) == 1 ? substr(no, length(raiz) + 1) : no }
+    function pesa(a) { return a in peso ? peso[a] : maior }
+    function ordenar(v, p, n,   i, j, x) {
+      for (i = 2; i <= n; i++) { x = v[i]; for (j = i - 1; j > 0 && p[v[j]] < p[x]; j--) v[j + 1] = v[j]; v[j + 1] = x }
+    }
+    BEGIN { maior = 1 }
+    FILENAME == ARGV[1] { if ($2 > 0) { peso[$1] = $2 + 0; if (peso[$1] > maior) maior = peso[$1] } next }
+    FILENAME == ARGV[2] { janela[$0]; next }
+    { a = arquivo($0) }
+    $0 in janela { lotes++; sai[lotes] = lotes; carga[lotes] = pesa(a); nos[lotes] = $0 "\n"; next }
+    { if (!(a in dele)) { fila[++n] = a; cada[a] = pesa(a) } dele[a] = dele[a] $0 "\n" }
+    END {
+      ordenar(fila, cada, n)
+      for (cabe = !n; !cabe; k++) {
+        cabe = 1
+        for (i = 1; i <= k; i++) { monte[i] = 0; leva[i] = "" }
+        for (i = 1; i <= n; i++) {
+          leve = 1
+          for (j = 2; j <= k; j++) if (monte[j] < monte[leve]) leve = j
+          monte[leve] += cada[fila[i]]; leva[leve] = leva[leve] dele[fila[i]]
+          if (monte[leve] > maior) cabe = 0
+        }
+      }
+      for (i = 1; i < k && n; i++) if (monte[i]) { lotes++; sai[lotes] = lotes; carga[lotes] = monte[i]; nos[lotes] = leva[i] }
+      ordenar(sai, carga, lotes)
+      for (i = 1; i <= lotes; i++) {
+        nome = sprintf("lote-%03d", i - 1); corpo = nos[sai[i]]
+        printf "%s", corpo > (pasta "/" nome); close(pasta "/" nome)
+        gsub(/\n/, " ", corpo); sub(/ $/, "", corpo)
+        printf "%s\t%d\t%s\n", nome, carga[sai[i]], corpo
+      }
+    }' "$pesos" "$PASTA/janela" "$PASTA/todos"
+}
+
+gravar_os_pesos() {
+  [ -f "$PESOS" ] || echo "arquivo,segundos" > "$PESOS"
+  cat "$PASTA"/lote-*.pesos > "$PASTA/pesos"
+  { echo "arquivo,segundos"
+    LC_ALL=C awk -F '[,\t]' '
+      FILENAME == ARGV[1] { s = int($2 + 0.5); if (s < 1) s = 1; if (s > peso[$1]) peso[$1] = s; next }
+      FNR > 1 && !($1 in peso) { peso[$1] = $2 }
+      END { for (a in peso) if ((getline linha < a) >= 0) print a "," peso[a] }' "$PASTA/pesos" "$PESOS" | LC_ALL=C sort
+  } > "$PASTA/tabela" && cp "$PASTA/tabela" "$PESOS"
+}
+
 rodar_um() {
   local lote="$1" rc tmp="${1/lote-/t}" teto="${HEFESTO_TETO_DO_LOTE_S:-600}" relogio
   relogio="${HEFESTO_RELOGIO_DO_LOTE_S:-$((teto * 4))}"
@@ -133,11 +191,11 @@ case "${1:-}" in -*) echo "uso: scripts/rodar-a-suite.sh <arquivo de teste...> |
 if [ "$#" -eq 0 ] && [ -z "$TUDO" ] && [ -z "${LISTAR_O_WEBKIT:-}" ]; then
   echo "rodar-a-suite: sem arquivo de teste, nada roda; a suíte inteira pede --tudo (ou SUITE_INTEIRA=1)" >&2; exit 2
 fi
-if [ "$#" -eq 0 ] && [ -z "${LISTAR_O_WEBKIT:-}${LISTAR_A_SUITE:-}" ] && bash "$RAIZ/scripts/jogo-aberto.sh"; then
+if [ "$#" -eq 0 ] && [ -z "${LISTAR_O_WEBKIT:-}${LISTAR_A_SUITE:-}${LISTAR_OS_LOTES:-}" ] && bash "$RAIZ/scripts/jogo-aberto.sh"; then
   echo "rodar-a-suite: há jogo aberto; a suíte inteira espera o jogo fechar (com arquivos de teste, roda)" >&2; exit 3
 fi
 VEZ="${VEZ_DA_SUITE:-$RAIZ/docs/process/ferramentas-da-leva/vez-do-pytest.sh}"
-if [ "$#" -gt 0 ] && [ -f "$VEZ" ] && [ -z "${VEZ_COM_AS_VAGAS:-}${LISTAR_O_WEBKIT:-}${LISTAR_A_SUITE:-}" ] && ! readlink "/proc/$$/fd/9" 2> /dev/null | grep -q '/vaga-[0-9]*$'; then
+if [ "$#" -gt 0 ] && [ -f "$VEZ" ] && [ -z "${VEZ_COM_AS_VAGAS:-}${LISTAR_O_WEBKIT:-}${LISTAR_A_SUITE:-}${LISTAR_OS_LOTES:-}" ] && ! readlink "/proc/$$/fd/9" 2> /dev/null | grep -q '/vaga-[0-9]*$'; then
   exec bash "$VEZ" bash scripts/rodar-a-suite.sh "$@"
 fi
 RAIZ_DO_TMP="${RAIZ_DO_TMP:-/tmp}"
@@ -158,8 +216,8 @@ xargs -d '\n' grep -lE 'WebKit|hefesto_vivo|webview' < "$PASTA/todos" > "$PASTA/
 grep '::' "$PASTA/todos" | while IFS= read -r no; do ! grep -qE 'WebKit|hefesto_vivo|webview' "${no%%::*}" || printf '%s\n' "$no"; done >> "$PASTA/janela"
 [ -z "${LISTAR_A_SUITE:-}" ] || { cat "$PASTA/todos"; rm -rf --one-file-system "$PASTA"; exit 0; }
 [ -z "${LISTAR_O_WEBKIT:-}" ] || { cat "$PASTA/janela"; rm -rf --one-file-system "$PASTA"; exit 0; }
-grep -vxFf "$PASTA/janela" "$PASTA/todos" | split -l 25 -d -a 3 - "$PASTA/lote-"
-split -l 1 -d -a 3 "$PASTA/janela" "$PASTA/lote-j"
+partir_por_peso "$([ "$#" -gt 0 ] && echo 1 || echo "$FAIXAS")" > "$PASTA/partilha" || { echo "rodar-a-suite: a partilha dos lotes falhou" >&2; exit 2; }
+[ -z "${LISTAR_OS_LOTES:-}" ] || { cat "$PASTA/partilha"; rm -rf --one-file-system "$PASTA"; exit 0; }
 calar_os_portais
 inicio=$(date +%s)
 find "$PASTA" -name 'lote-*' | sort | XDG_DATA_HOME="$PASTA/dados" XDG_RUNTIME_DIR="$PASTA/r" PYTHONPATH="$RAIZ/src" \
@@ -169,5 +227,6 @@ rc=$?
 times > "$PASTA/tempo"
 passaram=$(cat "$PASTA"/lote-*.log | grep -oE '[0-9]+ passed' | awk '{s += $1} END {print s + 0}')
 echo "$(wc -l < "$PASTA/todos") arquivos, $passaram testes verdes, $(($(date +%s) - inicio)) s; processamento: $(tail -1 "$PASTA/tempo")"
+[ "$rc" != 0 ] || [ -z "${GRAVAR_OS_PESOS:-}" ] || gravar_os_pesos
 if [ "$rc" = 0 ]; then rm -rf --one-file-system "$PASTA"; else echo "logs em $PASTA"; fi
 exit "$rc"

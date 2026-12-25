@@ -184,6 +184,41 @@
    "de": "o ⋮ tem também **Ligar movimento e toque**\n",
    "para": "o ⋮ tem mais um item\n",
    "antigos": []
+  },
+  {
+   "o_que": "os arquivos sem janela se partem por peso, e não de 25 em 25 pelo nome",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "partir_por_peso \"$([ \"$#\" -gt 0 ] && echo 1 || echo \"$FAIXAS\")\" > \"$PASTA/partilha\" || { echo \"rodar-a-suite: a partilha dos lotes falhou\" >&2; exit 2; }\n",
+   "para": "grep -vxFf \"$PASTA/janela\" \"$PASTA/todos\" | split -l 25 -d -a 3 - \"$PASTA/lote-\"\nsplit -l 1 -d -a 3 \"$PASTA/janela\" \"$PASTA/lote-j\"\nfor lote in \"$PASTA\"/lote-*; do printf '%s\\t0\\t%s\\n' \"${lote##*/}\" \"$(paste -sd' ' \"$lote\")\"; done > \"$PASTA/partilha\"\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o arquivo sem peso entra pelo mais pesado, e não por quase nada",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "return a in peso ? peso[a] : maior",
+   "para": "return a in peso ? peso[a] : 1",
+   "antigos": []
+  },
+  {
+   "o_que": "os lotes saem do mais pesado para o mais leve",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "      ordenar(sai, carga, lotes)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a corrida verde regrava o peso do que rodou",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "|| [ -z \"${GRAVAR_OS_PESOS:-}\" ] || gravar_os_pesos",
+   "para": "|| true",
+   "antigos": []
+  },
+  {
+   "o_que": "nenhum lote previsto passa da metade do teto de processamento",
+   "arquivo": "docs/data/pesos-da-suite.csv",
+   "de": "tests/unit/test_radio.py,113",
+   "para": "tests/unit/test_radio.py,413",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -193,7 +228,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 65128,
-  "porque": "a prova de mordida que diz o teste que caiu e o detector de jogo somam na mesma régua; em 25/12/2026, o guia que cala o gesto da tela somou 941 letras; no mesmo dia, o caso passou a medir os dois guias que citam o gesto: 65128"
+  "valor": 68420,
+  "porque": "a prova de mordida que diz o teste que caiu e o detector de jogo somam na mesma régua; em 25/12/2026, o guia que cala o gesto da tela somou 941 letras; no mesmo dia, o caso passou a medir os dois guias que citam o gesto: 65128; ainda no mesmo dia, a partilha dos lotes por peso ganhou a régua dela (três testes e a árvore com pesos de mentira) e somou 3292 letras: 68420"
  }
 }
