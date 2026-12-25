@@ -1,199 +1,199 @@
 {
-  "mordidas": [
-    {
-      "o_que": "a pasta da suíte de mais de um dia some",
-      "arquivo": "scripts/rodar-a-suite.sh",
-      "de": "-mmin +1440",
-      "para": "-mmin +99999999",
-      "antigos": [
-        "tests/unit/test_a_pasta_da_suite_que_reprovou_tem_prazo.py"
-      ]
-    },
-    {
-      "o_que": "a suíte não espera a permissão dos nós de verdade nem os olha",
-      "arquivo": "tests/conftest.py",
-      "de": "    a_acl_do_login._os_que_faltam = _os_que_faltam_sem_o_dev\n    try:\n",
-      "para": "    try:\n",
-      "antigos": [
-        "tests/unit/test_a_suite_nao_espera_a_acl_do_login.py"
-      ],
-      "sairam": [
-        "tests/unit/test_catraca_da_suite.py::test_o_run_da_suite_nao_pergunta_ao_logind"
-      ]
-    },
-    {
-      "o_que": "a captura vazia é recusada",
-      "arquivo": "src/hefesto_dualsense4unix/testing/fake_controller.py",
-      "de": "        if not lines:\n            raise ValueError(f\"capture vazio: {p}\")",
-      "para": "        if False:\n            raise ValueError(f\"capture vazio: {p}\")",
-      "antigos": [
-        "tests/unit/test_fake_controller_capture.py"
-      ]
-    },
-    {
-      "o_que": "o lar isolado do teste fica na pasta combinada",
-      "arquivo": "tests/conftest.py",
-      "de": "    xdg_root = tmp_path / \".xdg\"",
-      "para": "    xdg_root = tmp_path / \".xdg-outro\"",
-      "antigos": [
-        "tests/unit/test_home_tambem_vazava_01_a_cauda_do_berco_de_tmp.py"
-      ]
-    },
-    {
-      "o_que": "a chave do ensaio em zero deixa o ensaio desligado",
-      "arquivo": "src/hefesto_dualsense4unix/utils/xdg_paths.py",
-      "de": "    return os.environ.get(FAKE_ENV_VAR) == \"1\"",
-      "para": "    return bool(os.environ.get(FAKE_ENV_VAR))",
-      "antigos": [
-        "tests/unit/test_o_fake_em_zero_e_desligado.py"
-      ]
-    },
-    {
-      "o_que": "a segunda volta do lote acha o teste parametrizado de id com espaço ou acento",
-      "arquivo": "scripts/rodar-a-suite.sh",
-      "de": "grep -oE '^(FAILED|ERROR) [^ []+' \"$lote.log\" | cut -d' ' -f2 | awk '!visto[$0]++'",
-      "para": "grep -oE '^(FAILED|ERROR) [^ ]+' \"$lote.log\" | cut -d' ' -f2",
-      "antigos": []
-    },
-    {
-      "o_que": "a aba que saiu da barra é acusada",
-      "arquivo": "scripts/check_a_tela_citada_existe.py",
-      "de": "for aba in ABA_CITADA.findall(texto) if aba not in abas]",
-      "para": "for aba in ABA_CITADA.findall(texto) if False]",
-      "antigos": [
-        "tests/unit/test_o_que_o_texto_cita_existe.py"
-      ]
-    },
-    {
-      "o_que": "o guia dos emuladores cita o gesto da tela",
-      "arquivo": "docs/usage/emuladores-pelo-dsu.md",
-      "de": "clique em **Ligar movimento e toque**.",
-      "para": "ligue o item.",
-      "antigos": []
-    },
-    {
-      "o_que": "o gesto que a tela ganhou e o guia não cita é acusado",
-      "arquivo": "scripts/check_a_tela_citada_existe.py",
-      "de": "    (GUIA_DOS_EMULADORES, \"desenho_da_experimental.py\", \"ROTULO_DO_MOVIMENTO\"),\n",
-      "para": "",
-      "antigos": []
-    },
-    {
-      "o_que": "o rótulo que sumiu da tela é acusado, e não passa calado",
-      "arquivo": "scripts/check_a_tela_citada_existe.py",
-      "de": "        if not rotulo:\n",
-      "para": "        if rotulo is None:\n",
-      "antigos": []
-    },
-    {
-      "o_que": "o ensaio rápido roda num lar próprio e a semente dos perfis não cai na casa de quem roda",
-      "arquivo": "run.sh",
-      "de": "    export HOME=\"$LAR\" XDG_RUNTIME_DIR=\"$LAR/runtime\"",
-      "para": "    export XDG_RUNTIME_DIR=\"$LAR/runtime\"",
-      "antigos": []
-    },
-    {
-      "o_que": "o ensaio rápido conta o tempo do primeiro tique, e não do arranque, e prova que o serviço rodou",
-      "arquivo": "run.sh",
-      "de": "        if daemon.store.counter(\"poll.tick\") or task.done():\n            break\n",
-      "para": "        break\n",
-      "antigos": []
-    },
-    {
-      "o_que": "o lote que passa do teto de processamento é cortado e diz o corte",
-      "arquivo": "scripts/rodar-a-suite.sh",
-      "de": "    if [ \"$cpu\" -ge \"$teto\" ]; then echo \"pelo teto de $teto s de processamento\" > \"$corte\"\n",
-      "para": "    if false; then echo \"pelo teto de $teto s de processamento\" > \"$corte\"\n",
-      "antigos": [],
-      "sairam": [
-        "tests/unit/test_catraca_da_suite.py::test_o_lote_cortado_pelo_teto_diz_o_corte_e_quantos_reprovaram"
-      ]
-    },
-    {
-      "o_que": "o relógio do lote vem de quem chama",
-      "arquivo": "scripts/rodar-a-suite.sh",
-      "de": "  relogio=\"${HEFESTO_RELOGIO_DO_LOTE_S:-$((teto * 4))}\"\n",
-      "para": "  relogio=$((teto * 4))\n",
-      "antigos": [],
-      "sairam": [
-        "tests/unit/test_catraca_da_suite.py::test_o_teto_do_lote_vem_de_quem_chama_e_o_lote_que_cabe_diz_o_nome"
-      ]
-    },
-    {
-      "o_que": "a chamada que só lista arquivos não pede vaga ao semáforo",
-      "arquivo": "scripts/rodar-a-suite.sh",
-      "de": "${VEZ_COM_AS_VAGAS:-}${LISTAR_O_WEBKIT:-}${LISTAR_A_SUITE:-}",
-      "para": "${VEZ_COM_AS_VAGAS:-}",
-      "antigos": []
-    },
-    {
-      "o_que": "quem só procura o jogo pelo nome não conta como jogo aberto",
-      "arquivo": "scripts/jogo-aberto.sh",
-      "de": "      pgrep\\ * | sh\\ -*c | bash\\ -*c | dash\\ -*c | zsh\\ -*c) ;;\n",
-      "para": "",
-      "antigos": []
-    },
-    {
-      "o_que": "a prova da mordida pede a vaga do semáforo sozinha",
-      "arquivo": "scripts/troca_de_area.py",
-      "de": "    pedir_a_vaga(raiz)\n",
-      "para": "",
-      "antigos": [],
-      "sairam": [
-        "tests/unit/test_catraca_da_suite.py::test_a_prova_da_mordida_pede_a_vaga_uma_vez_so"
-      ]
-    },
-    {
-      "o_que": "a prova da mordida que já roda numa vaga não pede outra",
-      "arquivo": "scripts/troca_de_area.py",
-      "de": "    if vez.is_file() and not pedida and not ja_na_vaga():\n",
-      "para": "    if vez.is_file() and not pedida:\n",
-      "antigos": []
-    },
-    {
-      "o_que": "a marca de quem já pediu a vaga não desce aos testes que a prova roda",
-      "arquivo": "scripts/troca_de_area.py",
-      "de": "    pedida = os.environ.pop(NA_VAGA, \"\")\n",
-      "para": "    pedida = os.environ.get(NA_VAGA, \"\")\n",
-      "antigos": []
-    },
-    {
-      "o_que": "a base vermelha da prova de mordida ganha uma segunda volta antes da recusa",
-      "arquivo": "scripts/troca_de_area.py",
-      "de": "for volta in (\"sem arrancar nada já reprova\", \"a segunda volta da base também reprova\"):",
-      "para": "for volta in (\"sem arrancar nada já reprova\",):",
-      "antigos": []
-    },
-    {
-      "o_que": "a base vermelha diz o nome do teste e a linha do erro",
-      "arquivo": "scripts/troca_de_area.py",
-      "de": "            print(f\"  {nome}: {erro}\")\n",
-      "para": "            continue\n",
-      "antigos": []
-    },
-    {
-      "o_que": "o teste instável da base sai na lista do fim",
-      "arquivo": "scripts/troca_de_area.py",
-      "de": "        print(f\"instável: {nome} (caiu na base e passou na segunda volta)\")\n",
-      "para": "        continue\n",
-      "antigos": []
-    },
-    {
-      "o_que": "o guia das abas cita o gesto da extensão que configura o emulador",
-      "arquivo": "docs/usage/abas.md",
-      "de": "o ⋮ tem também **Ligar movimento e toque**\n",
-      "para": "o ⋮ tem mais um item\n",
-      "antigos": []
-    }
-  ],
-  "nao_mordem": [
-    {
-      "arquivo": "tests/unit/test_o_smoke_nao_toca_a_casa_de_quem_roda.py",
-      "porque": "o antigo herdava da suíte a HEFESTO_DUALSENSE4UNIX_SKIP_PRESET_SEED, o ensaio não escrevia nada e a mordida do HOME passava; o novo tira essa chave e morde"
-    }
-  ],
-  "teto_de_letras": {
-    "valor": 64990,
-    "porque": "a prova de mordida que diz o teste que caiu e o detector de jogo somam na mesma régua; em 25/12/2026, o guia que cala o gesto da tela somou 941 letras"
+ "mordidas": [
+  {
+   "o_que": "a pasta da suíte de mais de um dia some",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "-mmin +1440",
+   "para": "-mmin +99999999",
+   "antigos": [
+    "tests/unit/test_a_pasta_da_suite_que_reprovou_tem_prazo.py"
+   ]
+  },
+  {
+   "o_que": "a suíte não espera a permissão dos nós de verdade nem os olha",
+   "arquivo": "tests/conftest.py",
+   "de": "    a_acl_do_login._os_que_faltam = _os_que_faltam_sem_o_dev\n    try:\n",
+   "para": "    try:\n",
+   "antigos": [
+    "tests/unit/test_a_suite_nao_espera_a_acl_do_login.py"
+   ],
+   "sairam": [
+    "tests/unit/test_catraca_da_suite.py::test_o_run_da_suite_nao_pergunta_ao_logind"
+   ]
+  },
+  {
+   "o_que": "a captura vazia é recusada",
+   "arquivo": "src/hefesto_dualsense4unix/testing/fake_controller.py",
+   "de": "        if not lines:\n            raise ValueError(f\"capture vazio: {p}\")",
+   "para": "        if False:\n            raise ValueError(f\"capture vazio: {p}\")",
+   "antigos": [
+    "tests/unit/test_fake_controller_capture.py"
+   ]
+  },
+  {
+   "o_que": "o lar isolado do teste fica na pasta combinada",
+   "arquivo": "tests/conftest.py",
+   "de": "    xdg_root = tmp_path / \".xdg\"",
+   "para": "    xdg_root = tmp_path / \".xdg-outro\"",
+   "antigos": [
+    "tests/unit/test_home_tambem_vazava_01_a_cauda_do_berco_de_tmp.py"
+   ]
+  },
+  {
+   "o_que": "a chave do ensaio em zero deixa o ensaio desligado",
+   "arquivo": "src/hefesto_dualsense4unix/utils/xdg_paths.py",
+   "de": "    return os.environ.get(FAKE_ENV_VAR) == \"1\"",
+   "para": "    return bool(os.environ.get(FAKE_ENV_VAR))",
+   "antigos": [
+    "tests/unit/test_o_fake_em_zero_e_desligado.py"
+   ]
+  },
+  {
+   "o_que": "a segunda volta do lote acha o teste parametrizado de id com espaço ou acento",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "grep -oE '^(FAILED|ERROR) [^ []+' \"$lote.log\" | cut -d' ' -f2 | awk '!visto[$0]++'",
+   "para": "grep -oE '^(FAILED|ERROR) [^ ]+' \"$lote.log\" | cut -d' ' -f2",
+   "antigos": []
+  },
+  {
+   "o_que": "a aba que saiu da barra é acusada",
+   "arquivo": "scripts/check_a_tela_citada_existe.py",
+   "de": "for aba in ABA_CITADA.findall(texto) if aba not in abas]",
+   "para": "for aba in ABA_CITADA.findall(texto) if False]",
+   "antigos": [
+    "tests/unit/test_o_que_o_texto_cita_existe.py"
+   ]
+  },
+  {
+   "o_que": "o guia dos emuladores cita o gesto da tela",
+   "arquivo": "docs/usage/emuladores-pelo-dsu.md",
+   "de": "clique em **Ligar movimento e toque**.",
+   "para": "ligue o item.",
+   "antigos": []
+  },
+  {
+   "o_que": "o gesto que a tela ganhou e o guia não cita é acusado",
+   "arquivo": "scripts/check_a_tela_citada_existe.py",
+   "de": "    (GUIA_DOS_EMULADORES, \"desenho_da_experimental.py\", \"ROTULO_DO_MOVIMENTO\"),\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o rótulo que sumiu da tela é acusado, e não passa calado",
+   "arquivo": "scripts/check_a_tela_citada_existe.py",
+   "de": "        if not rotulo:\n",
+   "para": "        if rotulo is None:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o ensaio rápido roda num lar próprio e a semente dos perfis não cai na casa de quem roda",
+   "arquivo": "run.sh",
+   "de": "    export HOME=\"$LAR\" XDG_RUNTIME_DIR=\"$LAR/runtime\"",
+   "para": "    export XDG_RUNTIME_DIR=\"$LAR/runtime\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o ensaio rápido conta o tempo do primeiro tique, e não do arranque, e prova que o serviço rodou",
+   "arquivo": "run.sh",
+   "de": "        if daemon.store.counter(\"poll.tick\") or task.done():\n            break\n",
+   "para": "        break\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o lote que passa do teto de processamento é cortado e diz o corte",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "    if [ \"$cpu\" -ge \"$teto\" ]; then echo \"pelo teto de $teto s de processamento\" > \"$corte\"\n",
+   "para": "    if false; then echo \"pelo teto de $teto s de processamento\" > \"$corte\"\n",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_catraca_da_suite.py::test_o_lote_cortado_pelo_teto_diz_o_corte_e_quantos_reprovaram"
+   ]
+  },
+  {
+   "o_que": "o relógio do lote vem de quem chama",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "  relogio=\"${HEFESTO_RELOGIO_DO_LOTE_S:-$((teto * 4))}\"\n",
+   "para": "  relogio=$((teto * 4))\n",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_catraca_da_suite.py::test_o_teto_do_lote_vem_de_quem_chama_e_o_lote_que_cabe_diz_o_nome"
+   ]
+  },
+  {
+   "o_que": "a chamada que só lista arquivos não pede vaga ao semáforo",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "${VEZ_COM_AS_VAGAS:-}${LISTAR_O_WEBKIT:-}${LISTAR_A_SUITE:-}",
+   "para": "${VEZ_COM_AS_VAGAS:-}",
+   "antigos": []
+  },
+  {
+   "o_que": "quem só procura o jogo pelo nome não conta como jogo aberto",
+   "arquivo": "scripts/jogo-aberto.sh",
+   "de": "      pgrep\\ * | sh\\ -*c | bash\\ -*c | dash\\ -*c | zsh\\ -*c) ;;\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a prova da mordida pede a vaga do semáforo sozinha",
+   "arquivo": "scripts/troca_de_area.py",
+   "de": "    pedir_a_vaga(raiz)\n",
+   "para": "",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_catraca_da_suite.py::test_a_prova_da_mordida_pede_a_vaga_uma_vez_so"
+   ]
+  },
+  {
+   "o_que": "a prova da mordida que já roda numa vaga não pede outra",
+   "arquivo": "scripts/troca_de_area.py",
+   "de": "    if vez.is_file() and not pedida and not ja_na_vaga():\n",
+   "para": "    if vez.is_file() and not pedida:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a marca de quem já pediu a vaga não desce aos testes que a prova roda",
+   "arquivo": "scripts/troca_de_area.py",
+   "de": "    pedida = os.environ.pop(NA_VAGA, \"\")\n",
+   "para": "    pedida = os.environ.get(NA_VAGA, \"\")\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a base vermelha da prova de mordida ganha uma segunda volta antes da recusa",
+   "arquivo": "scripts/troca_de_area.py",
+   "de": "for volta in (\"sem arrancar nada já reprova\", \"a segunda volta da base também reprova\"):",
+   "para": "for volta in (\"sem arrancar nada já reprova\",):",
+   "antigos": []
+  },
+  {
+   "o_que": "a base vermelha diz o nome do teste e a linha do erro",
+   "arquivo": "scripts/troca_de_area.py",
+   "de": "            print(f\"  {nome}: {erro}\")\n",
+   "para": "            continue\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o teste instável da base sai na lista do fim",
+   "arquivo": "scripts/troca_de_area.py",
+   "de": "        print(f\"instável: {nome} (caiu na base e passou na segunda volta)\")\n",
+   "para": "        continue\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o guia das abas cita o gesto da extensão que configura o emulador",
+   "arquivo": "docs/usage/abas.md",
+   "de": "o ⋮ tem também **Ligar movimento e toque**\n",
+   "para": "o ⋮ tem mais um item\n",
+   "antigos": []
   }
+ ],
+ "nao_mordem": [
+  {
+   "arquivo": "tests/unit/test_o_smoke_nao_toca_a_casa_de_quem_roda.py",
+   "porque": "o antigo herdava da suíte a HEFESTO_DUALSENSE4UNIX_SKIP_PRESET_SEED, o ensaio não escrevia nada e a mordida do HOME passava; o novo tira essa chave e morde"
+  }
+ ],
+ "teto_de_letras": {
+  "valor": 65128,
+  "porque": "a prova de mordida que diz o teste que caiu e o detector de jogo somam na mesma régua; em 25/12/2026, o guia que cala o gesto da tela somou 941 letras; no mesmo dia, o caso passou a medir os dois guias que citam o gesto: 65128"
+ }
 }

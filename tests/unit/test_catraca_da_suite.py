@@ -1157,8 +1157,11 @@ def test_o_guia_dos_emuladores_cita_o_gesto_da_tela():
     ("", "à mão", [ROTULO + ": falta o rótulo ROTULO_DO_MOVIMENTO, que {} tem de citar"]),
 ])
 def test_o_guia_que_cala_o_gesto_da_tela_e_acusado(tmp_path, na_tela, no_guia, ruins):
-    raiz = _arvore(tmp_path, {GUIA: no_guia, ROTULO: f'ROTULO_DO_MOVIMENTO = "{na_tela}"'})
-    assert tela_citada.achados(raiz, [GUIA]) + tela_citada.gestos_sem_guia(raiz) == [r.format(GUIA) for r in ruins]
+    guias = (tela_citada.GUIA_DAS_ABAS, GUIA)
+    raiz = _arvore(tmp_path, dict.fromkeys(guias, no_guia) | {ROTULO: f'ROTULO_DO_MOVIMENTO = "{na_tela}"'})
+    for guia in guias:
+        achou = tela_citada.achados(raiz, [guia]) + tela_citada.gestos_sem_guia(raiz)
+        assert [a for a in achou if guia in a] == [r.format(guia) for r in ruins]
 
 
 arquivo_citado = _roteiro("check_o_arquivo_citado_existe")
