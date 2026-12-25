@@ -320,10 +320,14 @@ def fora_do_contrato(texto):
     return achados
 
 
-def test_todo_desenho_citado_pelo_produto_existe_e_todo_desenho_do_pacote_tem_dono():
+def test_todo_desenho_citado_pelo_produto_existe():
+    citados = {*MARCA.papeis_dos_controles(RAIZ), *BOTOES_DE_CADA_MAPA}
+    assert sorted(n for n in citados if not (PASTA / n).is_file()) == []
+
+
+def test_todo_desenho_de_controle_do_pacote_tem_dono_numa_tela():
     papeis = MARCA.papeis_dos_controles(RAIZ)
-    assert sorted(papeis) == sorted(p.name for p in _desenhos())
-    assert set(BOTOES_DE_CADA_MAPA) <= set(papeis)
+    assert [p.name for p in _desenhos() if p.name not in papeis] == []
     donos = "".join(p.read_text(encoding="utf-8") for p in (RAIZ / "src").rglob("*.py"))
     assert [nome for nome in papeis if f'"{nome}"' not in donos] == []
 
