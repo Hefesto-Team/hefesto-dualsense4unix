@@ -139,6 +139,7 @@ CSS = """  .hef-rd{position:absolute;width:0;height:0;opacity:0;pointer-events:n
   .miolo > .pp-intro.pronto{display:none}
   .miolo:has(> .pp-intro:not(.pronto)){cursor:not-allowed}
   .miolo:has(> .pp-intro:not(.pronto)) > .quadro{position:relative;pointer-events:none;user-select:none}
+  .miolo:has(> .pp-intro:not(.pronto)) > .quadro *{pointer-events:none!important}
   .miolo:has(> .pp-intro:not(.pronto)) > .quadro::after{content:"";position:absolute;inset:0;border-radius:inherit;
     background:color-mix(in srgb,var(--app-bg) 15%,transparent)}
   .degrau.sem-dono{border-style:dashed;color:var(--fg);cursor:not-allowed}

@@ -720,6 +720,9 @@ LER_A_JOGAR = r"""(function(chips){
   }
   try {
     var saida = {espera: ler()};
+    document.body.classList.add('nativo');
+    saida.espera.cliques = saida.espera.cliques.concat(ler().cliques);
+    document.body.classList.remove('nativo');
     document.querySelector('.miolo > .pp-intro').classList.add('pronto');
     saida.pronta = ler();
     saida.chips = chips.map(function(c){

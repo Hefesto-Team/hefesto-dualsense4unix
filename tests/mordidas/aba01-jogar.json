@@ -181,6 +181,13 @@
       "de": "            f\"color:color-mix(in srgb,{cor} {letra}%,var(--fg))}}\\n\")\n",
       "para": "            f\"color:#ffd9b0}}\\n\")\n",
       "antigos": []
+    },
+    {
+      "o_que": "no modo Nativo, o clique volta a chegar aos quadros que esperam os Primeiros passos",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba01.py",
+      "de": "  .miolo:has(> .pp-intro:not(.pronto)) > .quadro *{pointer-events:none!important}\n",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": []
