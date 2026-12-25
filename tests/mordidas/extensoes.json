@@ -220,7 +220,7 @@
    "o_que": "a validação do tema custa linear",
    "arquivo": "src/hefesto_dualsense4unix/mods/tema.py",
    "de": "        if fecha < 0:\n            break",
-   "para": "        if fecha < 0:\n            i = abre + 2\n            continue",
+   "para": "        if fecha < 0:\n            pedacos.append(texto[i:abre + 2])\n            i = abre + 2\n            continue",
    "antigos": [
     "tests/unit/test_a_validacao_do_tema_custa_linear.py"
    ]
