@@ -42,7 +42,7 @@ FIXTURE = RAIZ / "tests/fixtures/state_full_quatro_controles.json"
 
 
 STATUS = ("● hefesto-dualsense4unix.service - Hefesto\n"
-          "     Loaded: loaded\n"
+          "     Loaded: loaded (/usr/lib/systemd/user/hefesto-dualsense4unix.service; enabled; preset: enabled)\n"
           "     Active: active (running)")
 
 
@@ -97,7 +97,7 @@ def test_o_diario_citado_nao_denuncia(servico: dict[str, Any], modo: str,
                                       capsys: pytest.CaptureFixture[str]) -> None:
     servico["modo"] = modo
     painel = _painel()
-    assert "Registro do serviço" in painel and "uniq=aa:bb:cc" in painel
+    assert "Registro do serviço" in painel and "uniq=aa:bb:cc" in painel and "; enabled;" in painel
     hv._json({"mesa": {CAMPO: painel}}, pagina=PAGINA)
     erro = capsys.readouterr().err
     assert "[texto banido]" not in erro

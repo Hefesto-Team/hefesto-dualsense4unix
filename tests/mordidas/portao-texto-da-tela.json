@@ -53,6 +53,12 @@
       "arquivo": "src/hefesto_dualsense4unix/interface/frases_banidas.py",
       "de": "(\"Pro Controller\", \"Steam Controller\")",
       "para": "(\"Pro Controller\", \"Xbox Controller\")"
+    },
+    {
+      "o_que": "o estado que o systemd escreve é citação, como o diário: o funil não o lê como frase do produto",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a09_sistema.py",
+      "de": "        status = citar(str(_daemon.systemctl_status_text(_unidade())).strip())\n",
+      "para": "        status = _daemon.systemctl_status_text(_unidade())\n"
     }
   ],
   "nao_mordem": []

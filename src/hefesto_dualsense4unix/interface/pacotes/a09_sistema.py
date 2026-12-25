@@ -363,9 +363,11 @@ def _linha_de_identidade(c: dict[str, Any], mesa: list[dict[str, Any]]) -> str:
 
 def _repouso_do_painel(state: dict[str, Any] | None,
                        mesa: list[dict[str, Any]] | None = None) -> str:
+    from hefesto_dualsense4unix.interface.frases_banidas import citar
+
     partes: list[str] = []
     try:
-        status = _daemon.systemctl_status_text(_unidade())
+        status = citar(str(_daemon.systemctl_status_text(_unidade())).strip())
     except Exception as erro:
         status = f"Não consegui perguntar ao systemd: {erro}"
     partes.append(str(status).strip())
