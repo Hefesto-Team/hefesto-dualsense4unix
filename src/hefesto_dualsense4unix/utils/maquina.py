@@ -43,9 +43,12 @@ from hefesto_dualsense4unix.profiles.schema import (
 )
 from hefesto_dualsense4unix.profiles.slug import slugify
 from hefesto_dualsense4unix.utils.escrita_inteira import (
+    PedidoQueGrava,
+    anotar_a_falha,
     escrever_inteiro,
     gravar_sem_parar_o_laco,
     no_fio_do_laco,
+    quem_pede,
 )
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.lugar import (
@@ -1618,6 +1621,7 @@ def gravar_maquina_com_descartes(
 class _Mudanca(NamedTuple):
     declaracao: dict[str, Any]
     substituir: tuple[str, ...]
+    pedidos: tuple[PedidoQueGrava, ...] = ()
 
 
 @dataclass
@@ -1641,6 +1645,7 @@ def _prometer_a_mudanca(mudanca: _Mudanca) -> ResultadoDaGravacao:
     if bruto is None:
         return ResultadoDaGravacao(False, ())
     conta = _a_conta_da_mudanca(bruto, mudanca)
+    mudanca = mudanca._replace(pedidos=quem_pede())
     with _TRAVA_DO_PROMETIDO:
         prometida = _O_QUE_VAI_AO_DISCO.get(str(caminho))
         if prometida is None:
@@ -1668,11 +1673,14 @@ def _cumprir_as_mudancas_sob_a_trava() -> None:
                 del _O_QUE_VAI_AO_DISCO[chave]
                 return
             mudanca = prometida.mudancas.pop(0)
+        gravou = False
         try:
-            _gravar_a_mudanca_sob_a_trava(mudanca)
+            gravou = _gravar_a_mudanca_sob_a_trava(mudanca).gravou
         except Exception as exc:
             logger.warning(
                 "maquina_nao_gravada", campos=sorted(mudanca.declaracao), err=str(exc)[:200])
+        if not gravou:
+            anotar_a_falha("maquina_nao_gravada", mudanca.pedidos)
 
 
 def _o_documento_que_se_pode_mudar(*, do_disco: bool = False) -> dict[str, Any] | None:

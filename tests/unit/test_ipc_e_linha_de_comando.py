@@ -24,7 +24,7 @@ from hefesto_dualsense4unix.profiles import loader as loader_module
 from collections.abc import Iterator, AsyncIterator, Mapping
 from hefesto_dualsense4unix.app import ipc_bridge, ipc_bridge as bridge
 from hefesto_dualsense4unix.cli import (
-    cmd_profile, cmd_tray, ipc_client as ipc_client_mod, chamada_ao_servico, cmd_native, cmd_coop,
+    cmd_profile, cmd_tray, chamada_ao_servico, cmd_native, cmd_coop,
     cmd_mic, ipc_client,
 )
 from types import SimpleNamespace
@@ -47,7 +47,7 @@ from hefesto_dualsense4unix.daemon.ipc_handlers import (
     IpcHandlersMixin, diz_se_guardou, CAMADA_DA_EXTENSAO,
 )
 from hefesto_dualsense4unix.daemon.state_store import StateStore
-from hefesto_dualsense4unix.utils import session, xdg_paths
+from hefesto_dualsense4unix.utils import maquina, session, xdg_paths
 from hefesto_dualsense4unix.cli.ipc_client import IpcError, IpcClient
 from unittest.mock import MagicMock, patch
 from pydualsense.pydualsense import DSAudio, DSLight, DSTrigger
@@ -60,12 +60,12 @@ from tests.unit.test_extensoes import VALOR, filho  # noqa: F401
 from hefesto_dualsense4unix.core.events import EventBus
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from hefesto_dualsense4unix.mods.porta import Porta
+from tests.unit.apoio_o_prazo_de_cada_metodo_tem_um_dono import _ServicoLento
 from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 from contextlib import asynccontextmanager
-from hefesto_dualsense4unix.tui.widgets import BatteryMeter, StickPreview, TriggerBar
+from hefesto_dualsense4unix.tui.widgets import BatteryMeter, StickPreview, TriggerBar, _bar
 from hefesto_dualsense4unix.core import backend_pydualsense
 from hefesto_dualsense4unix.utils import escrita_inteira
-import hefesto_dualsense4unix.app.ipc_bridge as bridge
 import re
 
 
@@ -105,7 +105,6 @@ def ipc(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, Any]]]:
                   timeout: float | None = None) -> Any:
         chamadas.append((method, dict(params or {})))
         return {"active_profile": (params or {}).get("name")}
-
 
     monkeypatch.setattr(bridge, "_run_call", _run_call)
     return chamadas
@@ -285,19 +284,20 @@ class _Backend:
         return lambda *_a, **_k: None
 
 
+def _salvar_o_ensaio() -> None:
+    loader_module.save_profile(loader_module.perfil_do_molde("mouse", "Ensaio", prioridade=1), enxuto=True)
+
+
 @pytest.fixture
 def cena(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Any]]:
-    from hefesto_dualsense4unix.profiles.loader import save_profile
-    from hefesto_dualsense4unix.profiles.schema import MatchManual, Profile
-
     _Backend.construidos = 0
     monkeypatch.setattr(backend_pydualsense, "PyDualSenseController", _Backend)
     gravadas: list[str] = []
     monkeypatch.setattr(cmd_profile, "_gravar_a_escolha_sem_o_daemon", gravadas.append)
-    save_profile(Profile(name="Ensaio", match=MatchManual(), priority=1), enxuto=True)
+    _salvar_o_ensaio()
     pasta = Path(tempfile.mkdtemp(prefix="hf", dir="/tmp"))
     caminho = pasta / "s.sock"
-    monkeypatch.setattr(ipc_client_mod, "ipc_socket_path", lambda: caminho)
+    monkeypatch.setattr(ipc_client, "ipc_socket_path", lambda: caminho)
     estado: dict[str, Any] = {"caminho": caminho, "gravadas": gravadas, "servidor": None}
 
     def subir(modo: str) -> None:
@@ -632,11 +632,15 @@ def lar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return casa
 
 
+_NO_LAR = pytest.mark.usefixtures("lar")
+
+
+def _nao_escreve(*_a: object, **_k: object) -> Path:
+    raise OSError("sem escrita")
+
+
 @pytest.fixture
 def pasta_sem_escrita(monkeypatch: pytest.MonkeyPatch) -> None:
-    def _nao_escreve(*_a: object, **_k: object) -> Path:
-        raise OSError("pasta de configuração sem escrita")
-
     monkeypatch.setattr(session, "config_dir", _nao_escreve)
     monkeypatch.setattr(xdg_paths, "config_dir", _nao_escreve)
 
@@ -738,6 +742,9 @@ PEDIDOS: dict[str, tuple[str, dict[str, Any]]] = {
 }
 
 
+_CADA_PEDIDO = pytest.mark.parametrize("método", sorted(PEDIDOS))
+
+
 def _pedir(método: str, pre: bool = False) -> dict[str, Any]:
     nome, params = PEDIDOS[método]
     h = _Handlers()
@@ -746,15 +753,15 @@ def _pedir(método: str, pre: bool = False) -> dict[str, Any]:
     return asyncio.run(getattr(h, nome)(params))
 
 
-@pytest.mark.usefixtures("lar")
-@pytest.mark.parametrize("método", sorted(PEDIDOS))
+@_NO_LAR
+@_CADA_PEDIDO
 def test_com_a_pasta_boa_o_pedido_responde_guardado_verdadeiro(método: str) -> None:
     resposta = _pedir(método, pre=True)
     assert resposta["guardado"] is True
 
 
-@pytest.mark.usefixtures("lar")
-@pytest.mark.parametrize("método", sorted(PEDIDOS))
+@_NO_LAR
+@_CADA_PEDIDO
 def test_sem_escrita_o_pedido_responde_guardado_falso_e_avisa(
     método: str, pasta_sem_escrita: None
 ) -> None:
@@ -764,9 +771,9 @@ def test_sem_escrita_o_pedido_responde_guardado_falso_e_avisa(
     assert any(linha["log_level"] == "warning" for linha in registro)
 
 
-@pytest.mark.usefixtures("lar")
+@_NO_LAR
 @pytest.mark.skipif(os.geteuid() == 0, reason="o root escreve em pasta só de leitura")
-@pytest.mark.parametrize("método", sorted(PEDIDOS))
+@_CADA_PEDIDO
 def test_com_a_pasta_so_de_leitura_de_verdade_o_pedido_diz_que_nao_guardou(método: str) -> None:
     pasta = xdg_paths.config_dir(ensure=True)
     if método == "daemon.resume":
@@ -781,7 +788,7 @@ def test_com_a_pasta_so_de_leitura_de_verdade_o_pedido_diz_que_nao_guardou(méto
     assert resposta["guardado"] is False
 
 
-@pytest.mark.usefixtures("lar")
+@_NO_LAR
 def test_o_pedido_que_nao_gravou_nada_nao_inventa_falha() -> None:
     h = _Handlers()
     h.daemon.set_coop_enabled = lambda enabled, **_k: True
@@ -789,20 +796,48 @@ def test_o_pedido_que_nao_gravou_nada_nao_inventa_falha() -> None:
     assert resposta["guardado"] is True
 
 
-@pytest.mark.usefixtures("lar")
-def test_a_falha_de_um_pedido_nao_vaza_para_o_seguinte(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+@_NO_LAR
+def test_a_falha_de_um_pedido_nao_vaza_para_o_seguinte(monkeypatch: pytest.MonkeyPatch) -> None:
     with monkeypatch.context() as m:
-        def _nao_escreve(*_a: object, **_k: object) -> Path:
-            raise OSError("sem escrita")
-
         m.setattr(session, "config_dir", _nao_escreve)
         assert _pedir("coop.set")["guardado"] is False
     assert _pedir("coop.set")["guardado"] is True
 
 
-@pytest.mark.usefixtures("lar")
+FAMÍLIAS: dict[str, tuple[Any, Any]] = {
+    "bandeira": (session, lambda: session.save_paused_state(True)),
+    "perfil": (loader_module, _salvar_o_ensaio),
+    "máquina": (maquina, lambda: maquina.gravar_o_computador({"migrado": True})),
+}
+
+
+@_NO_LAR
+@pytest.mark.parametrize("família", FAMÍLIAS)
+def test_a_escrita_que_falha_depois_do_pedido_responde_que_nao_guardou(
+    família: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    módulo, gravar = FAMÍLIAS[família]
+    h = _Handlers()
+    h.daemon.pause = h.daemon.resume = gravar
+
+    async def dois() -> list[bool]:
+        porta = threading.Event()
+        escrita_inteira.gravar_sem_parar_o_laco("porta", lambda: porta.wait(5))
+        asyncio.get_running_loop().call_later(0.1, porta.set)
+        feitos = await asyncio.gather(h._handle_daemon_pause({}), h._handle_daemon_resume({}))
+        porta.set()
+        return [r["guardado"] for r in feitos]
+
+    for alvo, nome, valor in ((módulo, "escrever_inteiro", _nao_escreve),
+                              (escrita_inteira, "PRAZO_DA_PROMESSA_S", 0.01)):
+        assert asyncio.run(dois()) == [True, True]
+        with monkeypatch.context() as m:
+            m.setattr(alvo, nome, valor)
+            assert asyncio.run(dois()) == [False, False], nome
+            assert escrita_inteira.esperar_a_fila(10.0)
+
+
+@_NO_LAR
 def test_o_que_o_handler_ja_disse_sobre_o_guardado_fica() -> None:
     class _H:
         @diz_se_guardou
@@ -813,7 +848,7 @@ def test_o_que_o_handler_ja_disse_sobre_o_guardado_fica() -> None:
     assert asyncio.run(_H()._handle({}))["guardado"] == "do-handler"
 
 
-@pytest.mark.usefixtures("lar")
+@_NO_LAR
 def test_o_pedido_que_nao_devolve_dicionario_passa_intacto() -> None:
     class _H:
         @diz_se_guardou
@@ -823,7 +858,7 @@ def test_o_pedido_que_nao_devolve_dicionario_passa_intacto() -> None:
     assert asyncio.run(_H()._handle({})) == [1]
 
 
-@pytest.mark.usefixtures("lar")
+@_NO_LAR
 def test_a_aba_sistema_chama_as_funcoes_do_modulo() -> None:
     for funcao in ("invoke_systemctl", "daemon_status", "read_daemon_pid", "is_service_active",
                    "systemctl_status_text", "find_repo_file", "daemon_pid_alive"):
@@ -831,13 +866,16 @@ def test_a_aba_sistema_chama_as_funcoes_do_modulo() -> None:
     assert not hasattr(daemon_actions, "DaemonActionsMixin")
 
 
+_DIZ = pytest.mark.parametrize(("guardado", "diz"), [(False, True), (True, False)])
+
+
 def _saida() -> tuple[Console, io.StringIO]:
     buffer = io.StringIO()
     return Console(file=buffer, width=200, force_terminal=False), buffer
 
 
-@pytest.mark.usefixtures("lar")
-@pytest.mark.parametrize(("guardado", "diz"), [(False, True), (True, False)])
+@_NO_LAR
+@_DIZ
 def test_a_linha_de_comando_diz_que_vale_so_ate_reiniciar(
     monkeypatch: pytest.MonkeyPatch, guardado: bool, diz: bool
 ) -> None:
@@ -852,8 +890,8 @@ def test_a_linha_de_comando_diz_que_vale_so_ate_reiniciar(
     assert ("vale só até reiniciar" in buffer.getvalue()) is diz
 
 
-@pytest.mark.usefixtures("lar")
-@pytest.mark.parametrize(("guardado", "diz"), [(False, True), (True, False)])
+@_NO_LAR
+@_DIZ
 def test_o_modo_nativo_pela_linha_de_comando_diz_o_mesmo(
     monkeypatch: pytest.MonkeyPatch, guardado: bool, diz: bool
 ) -> None:
@@ -867,7 +905,7 @@ def test_o_modo_nativo_pela_linha_de_comando_diz_o_mesmo(
     assert ("vale só até reiniciar" in buffer.getvalue()) is diz
 
 
-@pytest.mark.usefixtures("lar")
+@_NO_LAR
 def test_o_perfil_ativado_pela_linha_de_comando_diz_o_mesmo(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -896,7 +934,6 @@ def mock_ipc(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         if callable(resp):
             return resp(method, params)
         return resp
-
 
     monkeypatch.setattr(bridge, "_run_call", fake_run_call)
     return registry
@@ -1148,6 +1185,9 @@ def _chamada(**como: Any) -> Iterator[None]:
         yield
 
 
+_GLIB_LIMPA = pytest.mark.usefixtures("_reset_glib_and_executor")
+
+
 @pytest.fixture
 def _reset_glib_and_executor():
     _FakeGLib.reset()
@@ -1158,9 +1198,8 @@ def _reset_glib_and_executor():
         bridge._EXECUTOR = None
 
 
-@pytest.mark.usefixtures("_reset_glib_and_executor")
+@_GLIB_LIMPA
 def test_call_async_nao_bloqueia():
-
     bloqueio = threading.Event()
 
     def _run_call_lento(*_args, **_kwargs):
@@ -1179,9 +1218,8 @@ def test_call_async_nao_bloqueia():
     assert duracao < 0.3
 
 
-@pytest.mark.usefixtures("_reset_glib_and_executor")
+@_GLIB_LIMPA
 def test_call_async_callback_sucesso():
-
     resultado_esperado = {"connected": True, "transport": "USB"}
     recebido: list = []
 
@@ -1197,9 +1235,8 @@ def test_call_async_callback_sucesso():
     assert recebido == [resultado_esperado]
 
 
-@pytest.mark.usefixtures("_reset_glib_and_executor")
+@_GLIB_LIMPA
 def test_call_async_callback_falha_ipc_error():
-
     erros: list = []
 
     def on_success(_val: object) -> bool:
@@ -1221,9 +1258,8 @@ def test_call_async_callback_falha_ipc_error():
     assert isinstance(erros[0], IpcError)
 
 
-@pytest.mark.usefixtures("_reset_glib_and_executor")
+@_GLIB_LIMPA
 def test_call_async_callback_falha_file_not_found():
-
     erros: list = []
 
     def on_failure(exc: Exception) -> bool:
@@ -1239,9 +1275,8 @@ def test_call_async_callback_falha_file_not_found():
     assert isinstance(erros[0], FileNotFoundError)
 
 
-@pytest.mark.usefixtures("_reset_glib_and_executor")
+@_GLIB_LIMPA
 def test_call_async_timeout_honrado():
-
     falhas: list = []
 
     def on_failure(exc: Exception) -> bool:
@@ -1260,9 +1295,8 @@ def test_call_async_timeout_honrado():
     assert duracao < 1.0
 
 
-@pytest.mark.usefixtures("_reset_glib_and_executor")
+@_GLIB_LIMPA
 def test_run_in_thread_entrega_resultado():
-
     recebido: list = []
 
     with patch.dict("sys.modules", {"gi.repository": _make_fake_glib_module()}):
@@ -1276,9 +1310,8 @@ def test_run_in_thread_entrega_resultado():
     assert recebido == [["a", "b"]]
 
 
-@pytest.mark.usefixtures("_reset_glib_and_executor")
+@_GLIB_LIMPA
 def test_run_in_thread_on_failure_em_excecao():
-
     erros: list = []
 
     def _boom() -> object:
@@ -1457,7 +1490,6 @@ def _desfecho(corpo: Any) -> str:
 def test_o_gesto_que_grava_tem_o_prazo_de_quem_grava(
     mesa: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-
     linhas, curtos, gravaram = [], [], set()
     for metodo, params in GESTOS:
         ms, fsyncs, corpo, trocas = _rodar_o_gesto(mesa, metodo, params, monkeypatch)
@@ -1501,7 +1533,6 @@ DEMORA_DO_LACO_S = 1.2
 
 
 def test_todo_metodo_do_registro_tem_o_prazo_da_sua_classe(mesa: Any) -> None:
-
     registro = set(mesa.server._handlers)
     proprios = set(ipc_bridge.TETOS) | {ipc_bridge.METODO_QUE_ESPERA_A_EXTENSAO}
     curtas = ipc_bridge.PERGUNTAS | ipc_bridge.ARRASTOS
@@ -1527,8 +1558,6 @@ def test_todo_metodo_do_registro_tem_o_prazo_da_sua_classe(mesa: Any) -> None:
 def test_o_gesto_sem_disco_nao_e_recusado_quando_o_servico_demora(
     tmp_path: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from tests.unit.apoio_o_prazo_de_cada_metodo_tem_um_dono import _ServicoLento
-
     caminho = tmp_path / "s"
     monkeypatch.setattr(ipc_client, "ipc_socket_path", lambda: caminho)
     servico = _ServicoLento(caminho, DEMORA_DO_LACO_S)
@@ -1555,8 +1584,6 @@ def test_no_laco_da_tela_o_gesto_tem_o_prazo_curto_e_sai_mudo(
     tmp_path: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from gi.repository import GLib
-
-    from tests.unit.apoio_o_prazo_de_cada_metodo_tem_um_dono import _ServicoLento
 
     caminho = tmp_path / "s"
     monkeypatch.setattr(ipc_client, "ipc_socket_path", lambda: caminho)
@@ -2380,7 +2407,6 @@ async def test_o_par_de_verdade_do_soquete_e_este_processo(servidor_i13: IpcServ
 async def test_a_extensao_pela_porta_sai_com_o_pid_do_par(
     servidor_i13: IpcServer, curto: Path
 ) -> None:
-
     async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
         return await servidor_i13._handlers[metodo](pedido)
 
@@ -2424,7 +2450,6 @@ def test_o_nome_do_interpretador_e_o_script_ou_o_modulo(
 
 
 def test_o_par_do_soquete_ilegivel_vale_none_sem_levantar() -> None:
-
     sem_soquete = SimpleNamespace(get_extra_info=lambda _chave: None)
     assert ipc_server._o_par_do_soquete(sem_soquete) is None
     fechado = socket.socket(socket.AF_UNIX)
@@ -2435,7 +2460,7 @@ def test_o_par_do_soquete_ilegivel_vale_none_sem_levantar() -> None:
 
 @pytest.fixture
 def sem_socket(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(ipc_client_mod, "ipc_socket_path", lambda: tmp_path / "nao-existe.sock")
+    monkeypatch.setattr(ipc_client, "ipc_socket_path", lambda: tmp_path / "nao-existe.sock")
 
 
 @pytest.mark.usefixtures("sem_socket")
@@ -2448,7 +2473,6 @@ def sem_socket(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 def test_so_o_socket_ausente_ou_recusado_diz_que_o_servico_parou(
     monkeypatch: pytest.MonkeyPatch, erro: OSError, comando: list[str]
 ) -> None:
-
     def _falha(*_a: object, **_k: object) -> None:
         raise erro
 
@@ -2524,7 +2548,7 @@ class _Servico(_Servidor):
 def servico(monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
     pasta = Path(tempfile.mkdtemp(prefix="hf", dir="/tmp"))
     caminho = pasta / "s.sock"
-    monkeypatch.setattr(ipc_client_mod, "ipc_socket_path", lambda: caminho)
+    monkeypatch.setattr(ipc_client, "ipc_socket_path", lambda: caminho)
     subidos: list[_Servico] = []
 
     def subir(n: int, l2: int = 0) -> _Servico:
@@ -2591,10 +2615,7 @@ def test_o_doctor_quiet_nao_imprime_o_que_esta_certo() -> None:
 
 
 def test_o_doctor_e_a_lista_de_perfis_falam_json() -> None:
-    from hefesto_dualsense4unix.profiles.loader import save_profile
-    from hefesto_dualsense4unix.profiles.schema import MatchManual, Profile
-
-    save_profile(Profile(name="Ensaio", match=MatchManual(), priority=1), enxuto=True)
+    _salvar_o_ensaio()
 
     doctor = json.loads(runner.invoke(app, ["doctor", "--perfis", "--json"]).stdout)
     assert doctor and {"bloco", "tag", "mensagem"} <= set(doctor[0])
@@ -3454,8 +3475,6 @@ def test_color_for_battery_faixas():
 
 
 def test_bar_progresso():
-    from hefesto_dualsense4unix.tui.widgets import _bar
-
     assert _bar(0) == BLOCO_VAZIO * LARGURA_BARRA
     assert _bar(255) == BLOCO_CHEIO * LARGURA_BARRA
     mid = _bar(128)
@@ -3464,8 +3483,6 @@ def test_bar_progresso():
 
 
 def test_bar_e_a_tabela_de_codepoints():
-    from hefesto_dualsense4unix.tui.widgets import _bar
-
     assert {ord(c) for c in _bar(0)} == {0x2591}
     assert {ord(c) for c in _bar(255)} == {0x2588}
     assert {ord(c) for c in _bar(128)} == {0x2588, 0x2591}
@@ -3488,7 +3505,6 @@ def _as_folhas_da_linha_de_comando() -> set[str]:
 
 
 def _os_caminhos_do_resumo(pagina: str) -> set[str]:
-
     resumo = pagina.split("\n## Resumo\n", 1)[1].split("\n## ", 1)[0]
     caminhos: set[str] = set()
     for linha in resumo.splitlines():

@@ -45,10 +45,13 @@ from hefesto_dualsense4unix.profiles.steam_app import (
     steam_appid_from_wm_class,
 )
 from hefesto_dualsense4unix.utils.escrita_inteira import (
+    PedidoQueGrava,
+    anotar_a_falha,
     escrever_inteiro,
     gesto_de_agora,
     gravar_sem_parar_o_laco,
     no_fio_do_laco,
+    quem_pede,
 )
 from hefesto_dualsense4unix.utils.leitura_pela_assinatura import LeituraPelaAssinatura
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -2394,6 +2397,7 @@ class _PerfilPrometido:
     origem: str | None
     enxuto: bool
     cru: dict[str, Any]
+    pedidos: tuple[PedidoQueGrava, ...]
     base: tuple[_Assinatura, dict[str, Any]] | None
     contexto: Context
 
@@ -2410,8 +2414,9 @@ def _prometer_o_perfil(path: Path, profile: Profile, origem: str | None, enxuto:
     lida = _BASES_LIDAS.por_arquivo.get(os.path.realpath(path))
     with _TRAVA_DO_PROMETIDO:
         antes = _PERFIS_PROMETIDOS.get(str(path))
+        pedidos = (() if antes is None else antes.pedidos) + quem_pede()
         _PERFIS_PROMETIDOS[str(path)] = _PerfilPrometido(
-            profile.model_copy(deep=True), origem, enxuto, cru,
+            profile.model_copy(deep=True), origem, enxuto, cru, pedidos,
             lida if antes is None else antes.base, copy_context())
     _guardar_a_base(path, _SEM_ASSINATURA, cru)
     gravar_sem_parar_o_laco(f"perfil:{path}", partial(_cumprir_o_perfil, path))
@@ -2442,6 +2447,7 @@ def _cumprir_o_perfil(path: Path) -> None:
         except Exception as exc:
             _LISTA_PELA_FICHA[0] = None
             logger.warning("perfil_nao_gravado", arquivo=path.name, err=str(exc))
+            anotar_a_falha("perfil_nao_gravado", prometido.pedidos)
         finally:
             _por_a_base(real, daqui)
             with _TRAVA_DO_PROMETIDO:

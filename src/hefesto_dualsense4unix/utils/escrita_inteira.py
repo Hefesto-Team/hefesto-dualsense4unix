@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import asyncio
 import atexit
+import contextlib
 import os
 import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import Future
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -150,6 +151,58 @@ def juntar_sem_parar_o_laco(fio: threading.Thread | None, juntar: Callable[[], o
     return fio.is_alive() and correr_fora_do_laco(juntar)
 
 
+PRAZO_DA_PROMESSA_S = 1.0
+
+
+@dataclass(eq=False)
+class PedidoQueGrava:
+    falhas: list[str] = field(default_factory=list)
+    promessas: list[Future[None]] = field(default_factory=list)
+    respondido: bool = False
+
+    async def guardou(self) -> bool:
+        if self.promessas:
+            esperas = [asyncio.wrap_future(promessa) for promessa in self.promessas]
+            for espera in esperas:
+                espera.add_done_callback(_ouvir_o_desfecho)
+            feitas, faltam = await asyncio.wait(esperas, timeout=PRAZO_DA_PROMESSA_S)
+            if faltam:
+                logger.warning(
+                    "gravacao_sem_desfecho", faltam=len(faltam), prazo_s=PRAZO_DA_PROMESSA_S)
+            if faltam or any(feita.exception() for feita in feitas):
+                self.falhas.append("gravacao_sem_desfecho")
+        return not self.falhas
+
+
+def _ouvir_o_desfecho(espera: asyncio.Future[None]) -> None:
+    if not espera.cancelled() and (erro := espera.exception()) is not None:
+        logger.warning("gravacao_nao_cumprida", err=str(erro), err_type=type(erro).__name__)
+
+
+_PEDIDO_QUE_GRAVA: ContextVar[PedidoQueGrava | None] = ContextVar("pedido_que_grava", default=None)
+
+
+@contextlib.contextmanager
+def contando_as_falhas_de_gravacao() -> Iterator[PedidoQueGrava]:
+    pedido = PedidoQueGrava()
+    marca = _PEDIDO_QUE_GRAVA.set(pedido)
+    try:
+        yield pedido
+    finally:
+        pedido.respondido = True
+        _PEDIDO_QUE_GRAVA.reset(marca)
+
+
+def quem_pede() -> tuple[PedidoQueGrava, ...]:
+    pedido = _PEDIDO_QUE_GRAVA.get()
+    return () if pedido is None or pedido.respondido else (pedido,)
+
+
+def anotar_a_falha(evento: str, pedidos: Iterable[PedidoQueGrava]) -> None:
+    for pedido in pedidos:
+        pedido.falhas.append(evento)
+
+
 @dataclass
 class _Pedido:
     trabalho: Callable[[], None]
@@ -224,7 +277,10 @@ def gravar_sem_parar_o_laco(
     if not no_fio_do_laco():
         trabalho()
         return None
-    return _GRAVADOR.agendar(chave, trabalho)
+    futuro = _GRAVADOR.agendar(chave, trabalho)
+    for pedido in quem_pede():
+        pedido.promessas.append(futuro)
+    return futuro
 
 
 def esperar_a_fila(prazo_s: float = 10.0) -> bool:

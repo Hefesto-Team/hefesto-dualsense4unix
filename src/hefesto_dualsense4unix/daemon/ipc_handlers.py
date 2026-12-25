@@ -42,7 +42,10 @@ from hefesto_dualsense4unix.profiles.schema import (
     MOTOR_PCT_PADRAO,
     RUMBLE_CUSTOM_MULT_MAX,
 )
-from hefesto_dualsense4unix.utils.escrita_inteira import correr_fora_do_laco
+from hefesto_dualsense4unix.utils.escrita_inteira import (
+    contando_as_falhas_de_gravacao,
+    correr_fora_do_laco,
+)
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 
@@ -120,12 +123,10 @@ _Handler = TypeVar("_Handler", bound=Callable[..., Any])
 def diz_se_guardou(handler: _Handler) -> _Handler:
     @functools.wraps(handler)
     async def com_o_guardado(self: Any, params: dict[str, Any]) -> Any:
-        from hefesto_dualsense4unix.utils.session import contando_as_falhas_de_gravacao
-
-        with contando_as_falhas_de_gravacao() as falhas:
+        with contando_as_falhas_de_gravacao() as pedido:
             resposta = await handler(self, params)
-        if isinstance(resposta, dict) and "guardado" not in resposta:
-            resposta["guardado"] = not falhas
+            if isinstance(resposta, dict) and "guardado" not in resposta:
+                resposta["guardado"] = await pedido.guardou()
         return resposta
 
     return cast(_Handler, com_o_guardado)

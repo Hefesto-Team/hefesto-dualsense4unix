@@ -81,7 +81,7 @@
     {
       "o_que": "quem lê no laço vê a troca antes do disco",
       "arquivo": "src/hefesto_dualsense4unix/utils/session.py",
-      "de": "    if prometido is not None:\n        return prometido[1]\n",
+      "de": "    if prometido is not None:\n        return prometido.texto\n",
       "para": "",
       "antigos": [],
       "sairam": []

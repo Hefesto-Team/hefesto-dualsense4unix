@@ -30,8 +30,8 @@
   {
    "o_que": "a escolha que não chegou ao disco responde guardado falso",
    "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
-   "de": "            resposta[\"guardado\"] = not falhas\n",
-   "para": "            resposta[\"guardado\"] = True\n",
+   "de": "                resposta[\"guardado\"] = await pedido.guardou()\n",
+   "para": "                resposta[\"guardado\"] = True\n",
    "antigos": [
     "tests/unit/test_as_acoes_do_app_perdem_o_mixin_e_toda_escolha_diz_se_guardou.py"
    ]
@@ -167,6 +167,62 @@
    "arquivo": "src/hefesto_dualsense4unix/core/led_control.py",
    "de": "        bits = ler(uniq, incluir_coop=True) if callable(ler) and uniq else None\n",
    "para": "        bits = ler(uniq) if callable(ler) and uniq else None\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pedido espera a gravação dele antes de dizer que guardou",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "await pedido.guardou()\n",
+   "para": "not pedido.falhas\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a promessa vai à lista do pedido que a fez",
+   "arquivo": "src/hefesto_dualsense4unix/utils/escrita_inteira.py",
+   "de": "        pedido.promessas.append(futuro)\n",
+   "para": "        pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a gravação sem desfecho no prazo não vira guardado",
+   "arquivo": "src/hefesto_dualsense4unix/utils/escrita_inteira.py",
+   "de": "            if faltam or any(",
+   "para": "            if any(",
+   "antigos": []
+  },
+  {
+   "o_que": "a falha adiada da bandeira chega aos pedidos dela",
+   "arquivo": "src/hefesto_dualsense4unix/utils/session.py",
+   "de": "            anotar_a_falha(\"bandeira_nao_gravada\", prometido.pedidos)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a bandeira seguinte na fila leva junto quem pediu antes",
+   "arquivo": "src/hefesto_dualsense4unix/utils/session.py",
+   "de": "antes.pedidos + pedidos)\n",
+   "para": "pedidos)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a falha adiada do perfil chega aos pedidos dele",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+   "de": "            anotar_a_falha(\"perfil_nao_gravado\", prometido.pedidos)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o perfil seguinte na fila leva junto quem pediu antes",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+   "de": "(() if antes is None else antes.pedidos) + quem_pede()\n",
+   "para": "quem_pede()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a falha adiada da declaração da máquina chega ao pedido dela",
+   "arquivo": "src/hefesto_dualsense4unix/utils/maquina.py",
+   "de": "            anotar_a_falha(\"maquina_nao_gravada\", mudanca.pedidos)\n",
+   "para": "            pass\n",
    "antigos": []
   }
  ],
