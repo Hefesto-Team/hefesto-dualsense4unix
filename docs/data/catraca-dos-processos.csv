@@ -120,6 +120,7 @@ processo,src/hefesto_dualsense4unix/integrations/audio_control.py,_rodar_pelo_re
 processo,src/hefesto_dualsense4unix/integrations/audio_ks_dualsense.py,_pactl
 processo,src/hefesto_dualsense4unix/integrations/bluez_dbus.py,_o_bluez_tem_dono
 processo,src/hefesto_dualsense4unix/integrations/bluez_dbus.py,busctl
+processo,src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py,aplicar_por_processo
 processo,src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py,configurar_por_processo
 processo,src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py,fixar_por_processo
 processo,src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py,ler_por_processo
