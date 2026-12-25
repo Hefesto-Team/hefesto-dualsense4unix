@@ -25,7 +25,7 @@ from hefesto_dualsense4unix.interface import (
     aba09, atualizacoes as tela_pergunta, pacotes, sistema as aba_sistema, sistema as tela,
 )
 from hefesto_dualsense4unix.interface.pacotes import (
-    a09_sistema, a09_sistema as a09_todo, atualizacoes as gestos, Contexto,
+    a09_sistema, a09_sistema as a09_todo, atualizacoes as gestos, Contexto, em_fundo,
 )
 from hefesto_dualsense4unix.app.actions import (
     ambiente_na_tela, atualizador as at, daemon_actions as da, footer_actions,
@@ -44,7 +44,7 @@ from hefesto_dualsense4unix.interface.movimento_da_casa import DA_CASA, folha_do
 from hefesto_dualsense4unix.profiles import schema
 from hefesto_dualsense4unix.profiles.loader import save_profile
 from hefesto_dualsense4unix.utils import area_de_transferencia
-from hefesto_dualsense4unix.utils.maquina import gravar_maquina
+from hefesto_dualsense4unix.utils.maquina import gravar_maquina, gravar_o_nome_do_controle
 from types import SimpleNamespace
 
 
@@ -1019,6 +1019,38 @@ def test_salvar_o_registro_grava_o_painel_mascarado(monkeypatch, casa):
     assert mac not in texto
     assert ponte.pedidos and ponte.pedidos[0][0] == "Onde guardar o registro"
     assert ponte.pedidos[0][1].endswith("hefesto-registro.txt")
+
+
+def test_o_registro_sai_com_o_modelo_e_o_jogador_e_o_painel_fica_com_o_nome(monkeypatch, casa):
+    monkeypatch.setattr(em_fundo, "ler_o_bluez", lambda: ((), ()))
+    monkeypatch.setattr(em_fundo, "LER_NA_HORA", True)
+    monkeypatch.setattr(em_fundo, "_FUNDO", {})
+    monkeypatch.setattr(a09_todo, "_diario", lambda: "o serviço subiu")
+    monkeypatch.setattr(a09_todo._daemon, "systemctl_status_text", lambda _u: "unidade ativa")
+    nomes = ("Lua Nova", "Sol Posto", "Mar Alto", "Rio Manso")
+    modelos = ("White", "Cosmic Red", "Controle Pro", "Controle")
+    mesa = [{**m, "uniq": f"aa:bb:cc:00:00:0{m['jogador']}"} for m in _mesa_de(4)]
+    controles = [{"uniq": m["uniq"], "connected": True, "transport": m["transporte"],
+                  "player_slot": m["jogador"]} for m in mesa]
+    controles[1]["nome_declarado"], controles[2]["modelo"] = modelos[1:3]
+    for m, nome in zip(mesa, nomes, strict=True):
+        assert gravar_o_nome_do_controle(m["uniq"], nome)
+    painel = a09_todo._repouso_do_painel({"controllers": controles}, mesa)
+    monkeypatch.setattr(a09_todo, "_faixa_lenta", lambda *_a: (None, None, None, None, painel))
+    copiado = []
+    monkeypatch.setattr(area_de_transferencia, "por", lambda t: copiado.append(t) or True)
+    mesa_cheia = Contexto(state={"controllers": controles}, mesa=mesa, conectados=controles)
+    for ctx in (mesa_cheia, _ctx({"controllers": []})):
+        a09_todo.copiar_registro(ctx, {}, None)
+        a09_todo.salvar_registro(ctx, {}, _Ponte(casa / "guardado.txt"))
+        copiado.append((casa / "guardado.txt").read_text(encoding="utf-8"))
+        assert a09_todo._texto_do_registro(ctx) == painel
+    vias = ("USB", "BT", "BT", "BT")
+    for texto, ditos in [(painel, nomes), *((c, modelos) for c in copiado)]:
+        linhas = [ln.split(" · ")[:3] for ln in texto.splitlines() if ln.startswith("  P")]
+        assert linhas == [[f"  P{n}", dito, via]
+                          for n, (dito, via) in enumerate(zip(ditos, vias, strict=True), start=1)]
+    assert len(copiado) == 4 and not [n for n in nomes for c in copiado if n in c]
 
 
 def test_salvar_o_registro_cancelado_nao_grava_nada(casa):

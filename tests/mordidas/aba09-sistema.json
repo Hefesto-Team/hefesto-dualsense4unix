@@ -117,11 +117,32 @@
       "de": "        pacotes.fios.quem_espera(lambda: _pedir_o_tique(self, montar=True))\n",
       "para": "",
       "antigos": []
+    },
+    {
+      "o_que": "o registro copiado e o salvo levam o nome dado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a09_sistema.py",
+      "de": "_LINHA_PARA_FORA.get(linha, linha) for",
+      "para": "linha for",
+      "antigos": []
+    },
+    {
+      "o_que": "o registro copiado diz o modelo do primeiro controle em todos",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a09_sistema.py",
+      "de": "_linha_de_identidade(c, _modelo(c, mesa or []))",
+      "para": "_linha_de_identidade(c, _modelo(vivos[0], mesa or []))",
+      "antigos": []
+    },
+    {
+      "o_que": "o registro copiado e o salvo levam o endereço que a tela conhece",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a09_sistema.py",
+      "de": "mascarar_com_o_que_a_tela_sabe(\"\\n\".join(linhas), ctx)",
+      "para": "\"\\n\".join(linhas)",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 100500,
-    "porque": "os seis antigos somavam 104 154 letras em 127 testes, que cobrem três coisas da mesma aba: os botões e o painel, as correções do sistema e a pergunta da atualização, mais o roteiro na tela de 11 mil letras; juntos, sem os recados dos assert e sem os imports repetidos, ficam em 99951; descer ao teto comum pede tirar teste que nenhum outro morde no lugar; em 24/12 o teste que deixou de ler o systemd de quem roda subiu o teto em 500"
+    "valor": 102500,
+    "porque": "os seis antigos somavam 104 154 letras em 127 testes, que cobrem três coisas da mesma aba: os botões e o painel, as correções do sistema e a pergunta da atualização, mais o roteiro na tela de 11 mil letras; juntos, sem os recados dos assert e sem os imports repetidos, ficam em 99951; descer ao teto comum pede tirar teste que nenhum outro morde no lugar; em 24/12 o teste que deixou de ler o systemd de quem roda subiu o teto em 500; em 25/12 o teste do registro copiado sem o nome dado, com quatro controles, subiu em 2000"
   }
 }

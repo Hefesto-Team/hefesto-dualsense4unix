@@ -31,10 +31,13 @@ from hefesto_dualsense4unix.utils import maquina as _maquina
 from hefesto_dualsense4unix.utils import pedido_ao_servico
 from hefesto_dualsense4unix.utils.escrita_inteira import escrever_inteiro
 from hefesto_dualsense4unix.utils.marca_do_parar import lembrar_o_parar
+from hefesto_dualsense4unix.utils.nome_do_controle import SEM_NOME
 
 from . import (
+    TRAVESSAO,
     Contexto,
     fios,
+    identidade_de,
     jogador_de,
     na_fila,
     perfil,
@@ -352,13 +355,21 @@ def _nome_do_plastico(c: dict[str, Any], mesa: list[dict[str, Any]]) -> str:
     return como_se_chama(c.get("uniq"), c.get("nome_declarado") or casa.get("nome"))
 
 
-def _linha_de_identidade(c: dict[str, Any], mesa: list[dict[str, Any]]) -> str:
+def _modelo(c: dict[str, Any], mesa: list[dict[str, Any]]) -> str:
+    modelo = identidade_de(c, mesa)
+    so_a_via = identidade_de({"transport": c.get("transport")})
+    return SEM_NOME if modelo in (TRAVESSAO, so_a_via) else modelo
+
+
+_LINHA_PARA_FORA: dict[str, str] = {}
+
+
+def _linha_de_identidade(c: dict[str, Any], nome: str) -> str:
     numero = jogador_de(c)
     serial = str(c.get("serial") or "")
     via = palavra_do_transporte(c.get("transport"))
-    quem = " · ".join(p for p in (f"P{numero}" if numero else "",
-                                 _nome_do_plastico(c, mesa), via) if p)
-    return f"{quem} · {serial or SEM_SERIAL_LIDO}"
+    quem = " · ".join(p for p in (f"P{numero}" if numero else "", nome, via) if p)
+    return f"  {quem} · {serial or SEM_SERIAL_LIDO}"
 
 
 def _repouso_do_painel(state: dict[str, Any] | None,
@@ -377,7 +388,10 @@ def _repouso_do_painel(state: dict[str, Any] | None,
     if vivos:
         partes.append("")
         partes.append(ROTULO_DA_IDENTIDADE)
-        partes += [f"  {_linha_de_identidade(c, mesa or [])}" for c in vivos]
+        for c in vivos:
+            na_tela = _linha_de_identidade(c, _nome_do_plastico(c, mesa or []))
+            _LINHA_PARA_FORA[na_tela] = _linha_de_identidade(c, _modelo(c, mesa or []))
+            partes.append(na_tela)
     partes += ["", ROTULO_DO_DIARIO, _diario()]
     return "\n".join(partes).strip()
 
@@ -1637,13 +1651,18 @@ def _texto_do_registro(ctx: Contexto) -> str:
     return _no_painel(repouso)
 
 
+def _para_fora(texto: str, ctx: Contexto) -> str:
+    linhas = (_LINHA_PARA_FORA.get(linha, linha) for linha in texto.split("\n"))
+    return mascarar_com_o_que_a_tela_sabe("\n".join(linhas), ctx)
+
+
 @gesto("09-sistema.html", "copiar-registro",
        grava="põe o registro na área de transferência")
 def copiar_registro(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     texto = _texto_do_registro(ctx)
     if not texto or texto == _tela.NAO_DEU:
         raise RuntimeError("O registro ainda está vazio — não há o que copiar.")
-    texto = mascarar_com_o_que_a_tela_sabe(texto, ctx)
+    texto = _para_fora(texto, ctx)
     if not _por_na_area_de_transferencia(texto):
         raise RuntimeError("Não consegui usar a área de transferência.")
 
@@ -1777,7 +1796,7 @@ def salvar_registro(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
                                  sugestao=str(Path.home() / "hefesto-registro.txt"))
     if not escolhido:
         return
-    texto = mascarar_com_o_que_a_tela_sabe(texto, ctx)
+    texto = _para_fora(texto, ctx)
     try:
         Path(escolhido).write_text(texto + "\n", encoding="utf-8")
     except OSError as erro:
