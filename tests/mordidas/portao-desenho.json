@@ -371,7 +371,10 @@
       "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
       "de": "_ARTE_DO_ACIONADOR = {\"pro\": \"nintendo-pro.svg\", \"8bitdo\": \"8bitdo-sn30-pro.svg\"}\n",
       "para": "_ARTE_DO_ACIONADOR = {\"pro\": \"nintendo-pro.svg\", \"8bitdo\": \"nintendo-pro.svg\"}\n",
-      "antigos": []
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_portao_desenho.py::test_todo_desenho_citado_pelo_produto_existe_e_todo_desenho_do_pacote_tem_dono"
+      ]
     },
     {
       "o_que": "o guia de quem desenha que diz de novo, noutro lugar, quantas telas o pacote leva é acusado",
