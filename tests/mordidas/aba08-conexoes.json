@@ -705,6 +705,16 @@
    "de": "  .radio .outros .onda-detalhe{top:auto;bottom:calc(100% + 4px)}\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "o adaptador aberto fica embaixo, na largura toda",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "  .radio .sala > .lugar.aberto{grid-column:1 / -1;order:1}\n",
+   "para": "",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_aba08_conexoes.py::test_os_adaptadores_nascem_em_sanfona_um_sobre_o_outro"
+   ]
   }
  ],
  "nao_mordem": [],
