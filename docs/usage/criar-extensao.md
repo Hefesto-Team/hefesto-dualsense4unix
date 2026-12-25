@@ -75,7 +75,8 @@ extensão, a linha mais nova primeiro.
 | `GOLPES_POR_PADRAO`, `DURACAO_MAXIMA_MS`, `PADROES_POR_EXTENSAO`, `PRAZO_DO_PREPARO_S` | os tetos do contrato: golpes por padrão, a duração de um golpe, os padrões por extensão e o prazo do `preparar` |
 
 `python3 hefesto_mod.py versao` diz a versão do kit. Quando o Hefesto traz um kit novo, a cópia velha
-da pasta é a que o `mod validar` acusa.
+da pasta é a que o `mod validar` acusa. O kit 5 muda a espera do `porta.pedir`: a tarefa cancelada no instante em que a
+resposta chega para, também no Python 3.10 e no 3.11.
 
 ### Ver a janela sem instalar
 

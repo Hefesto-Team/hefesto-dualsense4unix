@@ -823,6 +823,20 @@
    "de": "        raise InstalacaoRecusadaError(f\"No hefesto-mod.json, {exc}.\") from exc\n",
    "para": "        raise InstalacaoRecusadaError(f\"O hefesto-mod.json tem {exc}.\") from exc\n",
    "antigos": []
+  },
+  {
+   "o_que": "o kit das extensões não espera pelo wait_for",
+   "arquivo": "src/hefesto_dualsense4unix/mods/kit/hefesto_mod.py",
+   "de": "await _com_prazo(espera, PRAZO_DO_PEDIDO_S)",
+   "para": "await asyncio.wait_for(espera, PRAZO_DO_PEDIDO_S)",
+   "antigos": []
+  },
+  {
+   "o_que": "o pedido do kit não troca o cancelamento pela resposta",
+   "arquivo": "src/hefesto_dualsense4unix/mods/kit/hefesto_mod.py",
+   "de": "        espera.cancel()\n    if not feitos:\n",
+   "para": "        espera.cancel()\n        if espera.done() and not espera.cancelled():\n            return espera.result()\n    if not feitos:\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -836,7 +850,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 921500,
-  "porque": "os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 921 197 letras."
+  "valor": 923000,
+  "porque": "os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 922 870 letras."
  }
 }

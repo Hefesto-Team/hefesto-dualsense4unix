@@ -16947,6 +16947,54 @@ def test_toda_recusa_do_bloco_lancador_e_uma_oracao_so(tmp_path):
     assert not faltam, ("recusa do censo sem caso em _BLOCOS_RECUSADOS", faltam)
 
 
+def _porta_calada():
+    async def drain():
+        pass
+
+    leitor = asyncio.StreamReader()
+    return leitor, kit.Porta(leitor, SimpleNamespace(write=lambda _: None, drain=drain))
+
+
+async def _cancelar_o_pedido(voltas):
+    leitor, porta = _porta_calada()
+    tarefa = asyncio.ensure_future(porta.pedir("controles.lista"))
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    leitor.feed_data(b'{"jsonrpc": "2.0", "id": 1, "result": {"ok": true}}\n')
+    for _ in range(voltas):
+        await asyncio.sleep(0)
+    ainda_corria = tarefa.cancel()
+    await asyncio.wait({tarefa})
+    porta._lendo.cancel()
+    return ainda_corria, tarefa.cancelled()
+
+
+def test_o_pedido_cancelado_na_volta_em_que_a_resposta_chega_cancela():
+    vistos = [asyncio.run(_cancelar_o_pedido(voltas)) for voltas in range(8)]
+    assert all(cancelou is ainda_corria for ainda_corria, cancelou in vistos), vistos
+    assert {ainda_corria for ainda_corria, _ in vistos} == {True, False}
+
+
+def test_o_pedido_sem_resposta_vence_no_prazo(monkeypatch):
+    monkeypatch.setattr(kit, "PRAZO_DO_PEDIDO_S", 0.05)
+
+    async def cena():
+        _, porta = _porta_calada()
+        with pytest.raises(asyncio.TimeoutError):
+            await porta.pedir("controles.lista")
+        porta._lendo.cancel()
+        return porta._esperando
+
+    assert asyncio.run(cena()) == {}
+
+
+def test_o_kit_nao_espera_pelo_wait_for():
+    fontes = [ARQUIVO_DO_KIT, *ARQUIVO_DO_KIT.parent.rglob("*.py.molde")]
+    assert len(fontes) > 1
+    assert [f.name for f in fontes for no in ast.walk(ast.parse(f.read_text(encoding="utf-8")))
+            if "wait_for" in (getattr(no, "attr", ""), getattr(no, "name", ""))] == []
+
+
 class TestInstalarLigarEODiario:
     def test_novo_validar_instalar_ligar_e_diario_num_lar_de_mentira(self, lar_e28, tmp_path):
         pasta = _nova(tmp_path)

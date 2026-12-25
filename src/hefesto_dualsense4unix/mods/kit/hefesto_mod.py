@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-VERSAO_DO_KIT = 4
+VERSAO_DO_KIT = 5
 API_DA_PORTA = 2
 CODIGO_DO_PEDIDO_INVALIDO = -32003
 CODIGO_DA_SECAO = -32013
@@ -201,6 +201,16 @@ def ler_as_opcoes(ambiente: Ambiente) -> dict[str, Any]:
     return lido if isinstance(lido, dict) else {}
 
 
+async def _com_prazo(espera: asyncio.Future[Any], prazo_s: float) -> Any:
+    try:
+        feitos, _ = await asyncio.wait({espera}, timeout=prazo_s)
+    finally:
+        espera.cancel()
+    if not feitos:
+        raise asyncio.TimeoutError
+    return espera.result()
+
+
 class Porta:
     def __init__(self, leitor: asyncio.StreamReader, escritor: asyncio.StreamWriter) -> None:
         self._leitor = leitor
@@ -267,7 +277,7 @@ class Porta:
         try:
             self._escritor.write(json.dumps(linha).encode() + b"\n")
             await self._escritor.drain()
-            resposta = await asyncio.wait_for(espera, PRAZO_DO_PEDIDO_S)
+            resposta = await _com_prazo(espera, PRAZO_DO_PEDIDO_S)
         finally:
             self._esperando.pop(ident, None)
         if "error" in resposta:
@@ -774,7 +784,7 @@ class PortaDeEnsaio:
             with contextlib.suppress(ProcessLookupError):
                 processo.terminate()
             try:
-                await asyncio.wait_for(processo.wait(), PRAZO_DA_SAIDA_S)
+                await _com_prazo(asyncio.ensure_future(processo.wait()), PRAZO_DA_SAIDA_S)
             except (TimeoutError, asyncio.TimeoutError):
                 with contextlib.suppress(ProcessLookupError):
                     processo.kill()
