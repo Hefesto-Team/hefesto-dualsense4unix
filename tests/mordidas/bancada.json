@@ -2009,10 +2009,24 @@
    "de": "            threading.Thread(target=self.procurar, args=(\n                {a.path for a, _ in self._abertos.values()}, {no for no, _ in self.entradas.values()}), daemon=True).start()",
    "para": "            self.procurar({a.path for a, _ in self._abertos.values()}, {no for no, _ in self.entradas.values()})",
    "antigos": []
+  },
+  {
+   "o_que": "o aperto dado com o controle fora do ar conta como perda do serviço",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": "            if self.com_a_fonte_fora(lugar, t):\n                continue\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle que volta e nunca mais responde passa por fora do ar",
+   "arquivo": "scripts/bancada/extra_m4m5.py",
+   "de": " <= t <= f + PRAZO_DO_APERTO_S and (",
+   "para": " <= t and (",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 136562,
-  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras)."
+  "valor": 137236,
+  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras).; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê, e o aperto dado com o controle fora do ar (136 474 letras)."
  }
 }

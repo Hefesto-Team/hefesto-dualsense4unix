@@ -32,6 +32,8 @@ PASSO_DA_TESTEMUNHA_S = 0.002
 ATRASO_DA_MAQUINA = struct.Struct("<dd")
 LIMIAR_MS = 16.0
 PRAZO_DO_APERTO_S = 1.0
+FONTE_FORA_S = 0.05
+APERTO_MAIS_LONGO_S = 0.2
 DO_LUGAR = {1: ("cross", "l1", "dpad_up"), 2: ("circle", "r1", "dpad_down"),
             3: ("square", "l3", "dpad_left"), 4: ("triangle", "r3", "dpad_right")}
 O_LUGAR_DO_BOTAO = {b: n for n, meus in DO_LUGAR.items() for b in meus}
@@ -319,12 +321,19 @@ class Placar:
         sobram = list(self.vieram)
         falta = []
         for lugar, botao, t in self.mandados:
+            if self.com_a_fonte_fora(lugar, t):
+                continue
             veio = next((x for x in sobram if x[1] == botao and -0.01 <= x[2] - t <= PRAZO_DO_APERTO_S), None)
             if veio:
                 sobram.remove(veio)
             else:
                 falta.append((lugar, botao, round(t, 3)))
         return falta
+
+    def com_a_fonte_fora(self, lugar: int, t: float) -> bool:
+        return any(f - i > FONTE_FORA_S and i - APERTO_MAIS_LONGO_S <= t <= f + PRAZO_DO_APERTO_S and (t <= f or not any(
+            O_LUGAR_DO_BOTAO.get(b) == lugar and f < veio <= t for _, b, veio in self.vieram))
+            for i, f in self.pausas.get(f"fis{lugar}", []))
 
     def perdidos(self) -> int:
         return len(self.sumidos())

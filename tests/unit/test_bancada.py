@@ -1239,6 +1239,22 @@ def test_m4m5_o_aperto_perdido_e_o_preso():
     assert placar.voltou(1, 4.0) and not placar.voltou(1, 6.0) and not placar.voltou(2, 4.0)
 
 
+def test_m4m5_o_aperto_com_o_controle_fora_do_ar_nao_e_perda_do_servico():
+    fora = ("pausa", "fis1", 0, 10.2, 10.0)
+    volta = ("botao", "l1", 1, 11.0)
+    placar = _m4m5_placar(fora, volta)
+    placar.mandados += [(1, "cross", 9.9), (1, "cross", 10.1), (1, "cross", 10.7)]
+    assert placar.perdidos() == 0
+    placar.mandados += [(1, "cross", 9.7), (1, "cross", 11.2), (2, "circle", 10.1)]
+    assert [(lugar, t) for lugar, _, t in placar.sumidos()] == [(1, 9.7), (1, 11.2), (2, 10.1)]
+    muda = _m4m5_placar(fora)
+    muda.mandados += [(1, "cross", 11.1), (1, "cross", 11.3)]
+    assert muda.perdidos() == 1
+    curta = _m4m5_placar(("pausa", "fis1", 0, 10.03, 10.0), volta)
+    curta.mandados += [(1, "cross", 10.01)]
+    assert curta.perdidos() == 1
+
+
 def test_m4m5_o_fisico_apertado(monkeypatch):
     visto, medidor = [], object.__new__(m4m5.Medidor)
     monkeypatch.setattr(m4m5.jogo.LeitorEvdev, "_ja_apertado", lambda s, a, pad: visto.append(pad.nosso))
