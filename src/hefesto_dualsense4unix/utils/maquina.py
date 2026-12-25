@@ -2625,10 +2625,10 @@ def _a_face_para_o_disco(face: Any) -> Any:
 
 def _com_o_identificador_das_faces(documento: dict[str, Any]) -> dict[str, Any]:
     mapa = documento.get("mapa")
-    faces = mapa.get("faces") if isinstance(mapa, dict) else None
-    if not isinstance(faces, list):
+    if not isinstance(mapa, dict) or not isinstance(mapa.get("faces"), list):
         return documento
-    return {**documento, "mapa": {**mapa, "faces": [_a_face_para_o_disco(f) for f in faces]}}
+    faces = [_a_face_para_o_disco(face) for face in mapa["faces"]]
+    return {**documento, "mapa": {**mapa, "faces": faces}}
 
 
 def _escrever(documento: dict[str, Any]) -> None:

@@ -270,7 +270,8 @@ class VigiaDoCabo:
             perto = [f for f in vistas if abs(f.quando - desde) <= JANELA_DO_PAR_PELA_CARGA_S]
             if perto:
                 portas.update(falha.porta for falha in perto)
-                achados.append((uniq, min(perto, key=lambda f, d=desde: abs(f.quando - d))))
+                _, i = min((abs(falha.quando - desde), i) for i, falha in enumerate(perto))
+                achados.append((uniq, perto[i]))
         if len(achados) > len(portas):
             return []
         for uniq, _falha in achados:
