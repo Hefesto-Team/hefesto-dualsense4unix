@@ -17143,6 +17143,8 @@ class TestOEnsaioServeAPortaDeVerdade:
             await ensaio.apertar(ensaio.controles[0]["uniq"], "l2")
             with pytest.raises(ValueError, match="botão desconhecido"):
                 await ensaio.apertar(ensaio.controles[0]["uniq"], "x")
+            with pytest.raises(ValueError, match=f"{MODO_AUTOMATICO}, {MODO_PERSONALIZADO} ou "):
+                await ensaio.entregar(ensaio.controles[0]["uniq"], "luz", "minha")
             vistos = []
             while len(vistos) < 4:
                 vistos.append((await asyncio.wait_for(porta.eventos.get(), 5))["params"]["dados"])
@@ -17220,6 +17222,96 @@ class TestOEnsaioNaoTocaNoServicoDeQuemUsa:
                            (("--eventos", str(tmp_path / "nada")), "Não há o arquivo")):
             feito = _rodar(*base, *mais)
             assert feito.exit_code == 1 and dito in feito.output.replace("\n", " ")
+
+
+PASSAM_EM_TODA_SECAO: dict[str, dict[str, Any]] = {
+    "luz.pulso": {"parar": True},
+    "corpo.ligar": {"ate_ms": 1000},
+    "alto_falante.ligar": {"ate_ms": 1000},
+    "mira.ligada": {"ligada": True},
+    "vibracao.escala": {"escala": 1},
+}
+
+
+def _pedidos_da_secao():
+    pedidos = [(m, P1_E19, p) for m, (_canal, p) in sorted(ESCREVEM.items())]
+    pedidos += [(m, P1_E19, p) for tabela in (SOLTAM, PASSAM_EM_TODA_SECAO)
+                for m, p in sorted(tabela.items())]
+    return pedidos + [(m, "todos", ESCREVEM[m][1]) for m in ("mira.peso", "mira.ligada")]
+
+
+def _o_desfecho(resposta):
+    erro = resposta.get("error")
+    return None if erro is None else (erro["code"], erro["message"], erro.get("data"))
+
+
+class TestAPortaDeMentiraCobraASecaoComoAPorta:
+    def test_as_tabelas_do_kit_sao_as_da_porta(self):
+        assert tv.SECAO_DO_CANAL == kit.SECAO_DO_CANAL
+        assert porta_mod._NOME_DA_SECAO == kit._NOME_DA_SECAO
+        assert {m: c for m, (c, _p) in ESCREVEM.items()} == kit.CANAL_DO_METODO
+        assert kit.CODIGO_DA_SECAO == CODE_NAO_ESCREVEU and kit.MODO_AUTOMATICO == MODO_AUTOMATICO
+
+    @pytest.mark.parametrize("com_pilula", [True, False])
+    @pytest.mark.parametrize("pilula", [MODO_AUTOMATICO, MODO_PERSONALIZADO, OUTRA, DELA])
+    def test_cada_metodo_tem_a_mesma_recusa_na_porta_e_na_mentira(
+            self, monkeypatch, pilula, com_pilula):
+        pedidos = _pedidos_da_secao()
+        mesa = _MesaE19(monkeypatch, com_pilula=com_pilula)
+        mesa.fonte.relogio = partial(next, itertools.count(0.0, 9.0))
+
+        async def na_porta(pedir, _porta):
+            mesa.ler(_perfil(pilula))
+            return [_o_desfecho(await pedir(m, {"uniq": u, **p})) for m, u, p in pedidos]
+
+        async def na_mentira():
+            controles = [{"uniq": u, "jogador": i + 1, "transporte": "usb"}
+                         for i, u in enumerate((P1_E19, P2_E19, P3, P4))]
+            async with kit.PortaDeMentira(controles, com_pilula=com_pilula) as mentira:
+                for uniq, secoes in mentira.secoes.items():
+                    for secao in secoes:
+                        mentira.entregar(uniq, secao, *([] if pilula == DELA else [pilula]))
+                porta = await kit.abrir_a_porta(kit.ambiente_do_hefesto(mentira.ambiente()))
+                feitos = []
+                for metodo, uniq, params in pedidos:
+                    try:
+                        await porta.pedir(metodo, {"uniq": uniq, **params})
+                        feitos.append(None)
+                    except kit.RecusaDaPorta as recusa:
+                        feitos.append((recusa.codigo, str(recusa), recusa.dados))
+                porta.fechar()
+                return feitos
+
+        da_porta, da_mentira = _pela_porta_e19(mesa, na_porta), asyncio.run(na_mentira())
+        assert list(zip(pedidos, da_mentira, strict=True)) == list(
+            zip(pedidos, da_porta, strict=True))
+        cala = pilula != DELA and (com_pilula or pilula == OUTRA)
+        assert sum(d is not None for d in da_porta) == (
+            len(pedidos) - len(PASSAM_EM_TODA_SECAO) if cala else 0)
+
+    def test_so_a_secao_entregue_daquele_controle_aceita(self):
+        async def cena():
+            async with kit.PortaDeMentira("quatro-mista", com_pilula=True) as mentira:
+                um, dois = (c["uniq"] for c in mentira.controles[:2])
+                mentira.entregar(um, "luz")
+                porta = await kit.abrir_a_porta(kit.ambiente_do_hefesto(mentira.ambiente()))
+                feitos = [await _pedir_no_ensaio(porta, m, {"uniq": u, **ESCREVEM[m][1]})
+                          for m, u in (("luz.set", um), ("luz.set", dois), ("vibracao.set", um))]
+                porta.fechar()
+                return [getattr(f, "codigo", None) for f in feitos]
+
+        assert asyncio.run(cena()) == [None, CODE_NAO_ESCREVEU, CODE_NAO_ESCREVEU]
+
+    @pytest.mark.parametrize("modos", [[], [{"id": "luz", "rotulo": "Luz", "dica": "A extensão governa a seção.",
+                                              "abas": ["05"]}]])
+    def test_a_mentira_le_a_pilula_do_manifesto_ao_lado_do_kit(self, tmp_path, modos):
+        pasta = _nova(tmp_path)
+        arquivo = pasta / "hefesto-mod.json"
+        arquivo.write_text(json.dumps({**json.loads(arquivo.read_text(encoding="utf-8")),
+                                       "modos_de_aba": modos}), encoding="utf-8")
+        assert _rodar("validar", str(pasta)).exit_code == 0
+        assert _carregar(pasta / "hefesto_mod.py", f"kit_{len(modos)}_da_pasta"
+                         ).PortaDeMentira().com_pilula is bool(modos)
 
 
 SERVIDOR_DE_FORA = textwrap.dedent("""

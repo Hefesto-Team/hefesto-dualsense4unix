@@ -70,6 +70,7 @@ extensão, a linha mais nova primeiro.
 | `importacoes_de_dentro`, `ImportacaoDeDentro` | a régua da fronteira: cada importação de `hefesto_dualsense4unix` fora do kit na pasta, com arquivo e linha (`[]` quando não há) |
 | `API_DA_PORTA`, `VERSAO_DO_KIT` | a versão da porta que o kit fala e a do próprio kit |
 | `recusa_do_gatilho`, `recusa_do_padrao`, `CODIGO_DO_PEDIDO_INVALIDO` | a frase com que a porta recusaria um `gatilho.set` ou um padrão de `haptica.registrar` e `som.registrar` (`None` quando ela aceita), e o código da recusa; a `PortaDeMentira` recusa os mesmos pedidos |
+| `SECAO_DO_CANAL`, `CANAL_DO_METODO`, `CODIGO_DA_SECAO` | a seção da tela em que cada método escreve e o código da recusa quando ela não está com a extensão; a `PortaDeMentira` cobra a mesma tabela |
 | `MODOS_DO_GATILHO`, `FIM_DEPOIS_DO_INICIO`, `MODOS_DE_DEPURACAO_DO_GATILHO` | os modos do gatilho com a faixa de cada parâmetro, os modos em que o fim vem depois do início e os modos de depuração que o `Custom` recusa |
 | `GOLPES_POR_PADRAO`, `DURACAO_MAXIMA_MS`, `PADROES_POR_EXTENSAO`, `PRAZO_DO_PREPARO_S` | os tetos do contrato: golpes por padrão, a duração de um golpe, os padrões por extensão e o prazo do `preparar` |
 

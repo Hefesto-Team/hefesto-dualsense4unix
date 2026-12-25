@@ -18,9 +18,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-VERSAO_DO_KIT = 3
+VERSAO_DO_KIT = 4
 API_DA_PORTA = 2
 CODIGO_DO_PEDIDO_INVALIDO = -32003
+CODIGO_DA_SECAO = -32013
 GOLPES_POR_PADRAO = 16
 DURACAO_MAXIMA_MS = 4000.0
 PADROES_POR_EXTENSAO = 32
@@ -35,6 +36,30 @@ COMANDO_DO_HEFESTO = "hefesto-dualsense4unix"
 PRAZO_DO_COMANDO_S = 60.0
 PRAZO_DA_SAIDA_S = 5.0
 LIMITE_DO_DIARIO = 1 << 24
+SECAO_DO_CANAL = {
+    "gatilho": "gatilhos",
+    "luz": "luz", "leds": "luz", "luz.pulso": "luz", "luz_do_mic": "luz",
+    "vibracao": "vibracao", "haptica": "vibracao", "corpo": "vibracao",
+    "alto_falante": "controles", "mira": "controles", "som": "controles",
+}
+CANAL_DO_METODO = {
+    "gatilho.set": "gatilho", "luz.set": "luz", "luz.pulso": "luz.pulso", "leds.set": "leds",
+    "luz_do_mic.set": "luz_do_mic", "vibracao.set": "vibracao", "haptica.tocar": "haptica",
+    "som.tocar": "som", "corpo.ligar": "corpo", "alto_falante.ligar": "alto_falante",
+    "mira.peso": "mira", "mira.ligada": "mira", "vibracao.escala": "mira",
+}
+MODO_AUTOMATICO = "automatico"
+_PREFIXO_DA_EXTENSAO = "extensao:"
+_NOME_DA_SECAO = {
+    "controles": "Controles", "gatilhos": "Gatilhos", "luz": "Iluminação", "vibracao": "Vibração",
+}
+_PASSA_EM_TODA_SECAO: dict[str, Callable[[dict[str, Any]], bool]] = {
+    "luz.pulso": lambda p: bool(p.get("parar")),
+    "corpo.ligar": lambda p: not p.get("som_no_corpo") and p.get("gatilhos") is None,
+    "alto_falante.ligar": lambda p: p.get("fonte") is None and p.get("volume") is None,
+    "mira.ligada": lambda p: p.get("ligada") is True,
+    "vibracao.escala": lambda p: p.get("escala") == 1,
+}
 MESAS_DE_ENSAIO: dict[str, tuple[tuple[int, str], ...]] = {
     "p1-cabo": ((1, "usb"),),
     "p1-radio": ((1, "bt"),),
@@ -77,6 +102,8 @@ _POR_POSICAO = ("MultiPositionFeedback", "MultiPositionVibration")
 
 __all__ = [
     "API_DA_PORTA",
+    "CANAL_DO_METODO",
+    "CODIGO_DA_SECAO",
     "CODIGO_DO_PEDIDO_INVALIDO",
     "DURACAO_MAXIMA_MS",
     "FIM_DEPOIS_DO_INICIO",
@@ -86,6 +113,7 @@ __all__ = [
     "MODOS_DO_GATILHO",
     "PADROES_POR_EXTENSAO",
     "PRAZO_DO_PREPARO_S",
+    "SECAO_DO_CANAL",
     "VERSAO_DO_KIT",
     "Ambiente",
     "ComandoDoHefestoError",
@@ -468,13 +496,27 @@ def controles_da_mesa(mesa: str) -> list[dict[str, Any]]:
     return [_controle_de_mentira(jogador, via) for jogador, via in MESAS_DE_ENSAIO[mesa]]
 
 
+def _a_pasta_declara_a_pilula() -> bool:
+    try:
+        lido = json.loads(Path(__file__).with_name("hefesto-mod.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(lido, dict) and bool(lido.get("modos_de_aba"))
+
+
 class PortaDeMentira:
     FICHA = "ficha-de-mentira"
+    DELA = f"{_PREFIXO_DA_EXTENSAO}mentira"
 
-    def __init__(self, controles: list[dict[str, Any]] | str | None = None) -> None:
+    def __init__(self, controles: list[dict[str, Any]] | str | None = None, *,
+                 com_pilula: bool | None = None) -> None:
         if controles is None:
             controles = [_controle_de_mentira(i + 1, "usb" if i < 2 else "bt") for i in range(4)]
         self.controles = controles_da_mesa(controles) if isinstance(controles, str) else controles
+        self.com_pilula = _a_pasta_declara_a_pilula() if com_pilula is None else com_pilula
+        self.secoes: dict[str, dict[str, str]] = {
+            str(c.get("uniq")): dict.fromkeys(_NOME_DA_SECAO, MODO_AUTOMATICO)
+            for c in self.controles}
         self.pedidos: list[tuple[str, dict[str, Any]]] = []
         self.respostas: dict[str, Any] = {}
         self.recusas: dict[str, tuple[int, str]] = {}
@@ -515,6 +557,11 @@ class PortaDeMentira:
     def pedidos_de(self, metodo: str) -> list[dict[str, Any]]:
         return [params for nome, params in self.pedidos if nome == metodo]
 
+    def entregar(self, uniq: str, secao: str, modo: str = DELA) -> None:
+        if secao not in _NOME_DA_SECAO:
+            raise ValueError(f"seção desconhecida: {secao}")
+        self.secoes.setdefault(uniq, dict.fromkeys(_NOME_DA_SECAO, MODO_AUTOMATICO))[secao] = modo
+
     async def enviar(self, metodo: str, params: dict[str, Any]) -> None:
         linha = json.dumps({"jsonrpc": "2.0", "method": metodo, "params": params}).encode() + b"\n"
         for escritor in self._escritores:
@@ -534,6 +581,32 @@ class PortaDeMentira:
             return f"{metodo}: no máximo {PADROES_POR_EXTENSAO} padrões por extensão"
         vistos.add(params["id"])
         return None
+
+    def _a_pilula_cala(self, modo: str | None) -> bool:
+        if modo == self.DELA:
+            return False
+        return self.com_pilula or (modo or "").startswith(_PREFIXO_DA_EXTENSAO)
+
+    def _recusa_da_secao(self, metodo: str, params: dict[str, Any]) -> RecusaDaPorta | None:
+        canal = CANAL_DO_METODO.get(metodo)
+        passa = _PASSA_EM_TODA_SECAO.get(metodo)
+        if canal is None or (passa is not None and passa(params)):
+            return None
+        secao, uniq = SECAO_DO_CANAL[canal], str(params.get("uniq"))
+        de_todos = canal == "mira" and uniq == "todos"
+        modos = [s[secao] for s in self.secoes.values()] if de_todos else [
+            self.secoes.get(uniq, {}).get(secao)]
+        if not all(self._a_pilula_cala(modo) for modo in modos):
+            return None
+        de_outra = bool(modos) and all(
+            (modo or "").startswith(_PREFIXO_DA_EXTENSAO) for modo in modos)
+        dados = {"canal": "controles", "secao": secao, "motivo": "secao"} if canal == "mira" else {
+            "canal": canal, "secao": secao, "modo": modos[0], "motivo": "secao"}
+        return RecusaDaPorta(
+            f"a seção {_NOME_DA_SECAO[secao]} deste controle está no modo de outra extensão"
+            if de_outra else
+            f"a seção {_NOME_DA_SECAO[secao]} deste controle não está no modo da extensão",
+            CODIGO_DA_SECAO, dados)
 
     def _resultado(self, metodo: str, params: dict[str, Any]) -> Any:
         if metodo in self.respostas:
@@ -573,9 +646,12 @@ class PortaDeMentira:
                     frase = self._recusa_do_contrato(metodo, params)
                     if frase is not None:
                         raise RecusaDaPorta(frase, CODIGO_DO_PEDIDO_INVALIDO)
+                    if (da_secao := self._recusa_da_secao(metodo, params)) is not None:
+                        raise da_secao
                     resposta["result"] = self._resultado(metodo, params)
                 except RecusaDaPorta as recusa:
-                    resposta["error"] = {"code": recusa.codigo, "message": str(recusa)}
+                    resposta["error"] = {"code": recusa.codigo, "message": str(recusa),
+                                         **({"data": recusa.dados} if recusa.dados else {})}
                 escritor.write(json.dumps(resposta).encode() + b"\n")
                 await escritor.drain()
         except (ConnectionError, asyncio.IncompleteReadError) as erro:
