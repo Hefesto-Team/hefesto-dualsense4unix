@@ -148,9 +148,11 @@ contrato proíbe `modprobe` e `rmmod`.
   USB gadget. O envio ao linux-usb não foi feito: é decisão a tomar.
 
 - **No kernel que roda.** Este `f_hid.c` é o cache dos kernels conferidos
-  (`fonte-por-kernel/raiz.txt`, a mesma lista do `KERNELS_VALIDADOS` do
+  (o `fonte-por-kernel/raiz.txt` e as pastas ao lado dele, a lista do `KERNELS_VALIDADOS` do
   `patch/BASELINE`): hoje, o 7.1.5-76070105 e o 7.2.6-76070206 (o `f_hid.c` de
-  fábrica dos dois é o mesmo byte a byte). Fora do cache, o
+  fábrica dos dois é o mesmo byte a byte). O 7.3.9-76070309 tem pasta e série
+  próprias em `fonte-por-kernel/`: o de fábrica mudou o buffer da resposta, e a
+  série da raiz não entra nele. Fora do cache, o
   `preparar-o-fonte.py` (o `PRE_BUILD`) acha o `f_hid.c` de fábrica do kernel
   que roda, confere pelo `srcversion` e aplica a série; quando não acha ou a
   série não aplica, o DKMS pula, o de fábrica assume e o doctor diz o motivo. O
