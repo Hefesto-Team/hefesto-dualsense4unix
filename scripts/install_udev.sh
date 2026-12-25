@@ -3,6 +3,8 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ASSETS="$HERE/assets"
+# shellcheck source=scripts/lib/recibo_do_install.sh
+source "$HERE/scripts/lib/recibo_do_install.sh"
 
 DISABLE_USB_AUDIO=0
 
@@ -77,6 +79,49 @@ for f in \
     [[ -f "$f" ]] || { echo "ERRO: asset ausente: $f" >&2; exit 1; }
 done
 
+criar_as_regras_e_os_alvos() {
+    local regra
+    cria_arquivo sudo "$1" /etc/udev/rules.d/73-hefesto-ps5-controller.rules 644 || return 1
+    cria_arquivo sudo "$2" /etc/udev/rules.d/72-hefesto-touchpad-motion-uaccess.rules 644 || return 1
+    for regra in \
+        71-uinput.rules \
+        71-uhid.rules \
+        72-ps5-controller-autosuspend.rules \
+        76-dualsense-touchpad-libinput-ignore.rules \
+        77-dualsense-leds.rules \
+        78-dualsense-motion-not-joystick.rules \
+        79-external-controller-leds.rules \
+        80-motion-joydev-hide.rules \
+        81-hefesto-usb-power.rules \
+        81-hefesto-usb-host-power.rules \
+        82-nintendo-pro-nosniff.rules \
+        83-hefesto-bond-snapshot.rules \
+        84-nintendo-pro-variant.rules \
+        85-hefesto-o-cabo-assume.rules \
+    ; do
+        cria_arquivo sudo "$ASSETS/$regra" "/etc/udev/rules.d/$regra" 644 || return 1
+    done
+    if [[ "${DISABLE_USB_AUDIO}" -eq 1 ]]; then
+        cria_arquivo sudo "$ASSETS/75-ps5-controller-disable-usb-audio.rules" \
+            /etc/udev/rules.d/75-ps5-controller-disable-usb-audio.rules 644 || return 1
+    fi
+    cria_arquivo sudo "$HERE/scripts/bt_nosniff_now.sh" \
+        /usr/local/lib/hefesto-dualsense4unix/bt_nosniff_now.sh 755 || return 1
+    cria_arquivo sudo "$HERE/scripts/bt_bonds_snapshot.sh" \
+        /usr/local/lib/hefesto-dualsense4unix/bt_bonds_snapshot.sh 755 || return 1
+    cria_arquivo sudo "$ASSETS/systemd/hefesto-bt-bonds-snapshot.service" \
+        /etc/systemd/system/hefesto-bt-bonds-snapshot.service 644 || return 1
+    cria_pasta sudo /var/lib/hefesto-dualsense4unix/bt-bonds 700 || return 1
+    cria_arquivo sudo "$ASSETS/hefesto-dualsense4unix.conf" \
+        /etc/modules-load.d/hefesto-dualsense4unix.conf 644
+}
+
+if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
+    criar_as_regras_e_os_alvos "$ASSETS/73-hefesto-ps5-controller.rules" \
+        "$ASSETS/72-hefesto-touchpad-motion-uaccess.rules"
+    exit 0
+fi
+
 echo "[0/3] grupo dedicado 'hefesto' (a trava do rádio, o diário do rádio e a ponte do Bluetooth)..."
 sudo groupadd -f -r hefesto
 _HEFESTO_USER="${SUDO_USER:-$(id -un)}"
@@ -91,76 +136,43 @@ else
     echo "  aviso: usuário da sessão resolveu root — adicione manualmente: sudo usermod -aG hefesto SEU_USUARIO"
 fi
 
-echo "[1/3] copiando udev rules para /etc/udev/rules.d/..."
+echo "[1/3] copiando as udev rules para /etc/udev/rules.d/, os alvos do RUN+= das regras 82 e 83 e o modules-load..."
+_regra_73="$ASSETS/73-hefesto-ps5-controller.rules"
+_regra_72="$ASSETS/72-hefesto-touchpad-motion-uaccess.rules"
+_abertas=""
 if [[ "$ABRIR_O_NO" -eq 1 ]]; then
-    _regra_aberta="$(mktemp)"
-    if ! bash "$HERE/scripts/regra_do_no_aberta.sh" \
-            "$ASSETS/73-hefesto-ps5-controller.rules" "$_regra_aberta"; then
-        rm -f "$_regra_aberta"
+    _abertas="$(mktemp -d)"
+    if ! bash "$HERE/scripts/regra_do_no_aberta.sh" "$_regra_73" "$_abertas/73" \
+            || ! bash "$HERE/scripts/regra_do_no_aberta.sh" "$_regra_72" "$_abertas/72"; then
+        rm -rf "$_abertas"
         echo "ERRO: a regra aberta não conseguiu reabrir todas as linhas do asset." >&2
-        echo "nada foi instalado. Confira assets/73-hefesto-ps5-controller.rules." >&2
+        echo "nenhuma regra foi instalada. Confira as regras 72 e 73 em assets/." >&2
         exit 1
     fi
-    sudo install -Dm644 "$_regra_aberta"                          /etc/udev/rules.d/73-hefesto-ps5-controller.rules
-    rm -f "$_regra_aberta"
+    _regra_73="$_abertas/73" _regra_72="$_abertas/72"
     echo "  AVISO: o hidraw do DualSense nasce ABERTO; a Steam pode pegá-lo antes do broker"
-else
-    sudo install -Dm644 "$ASSETS/73-hefesto-ps5-controller.rules" /etc/udev/rules.d/73-hefesto-ps5-controller.rules
 fi
-sudo rm -f /etc/udev/rules.d/70-ps5-controller.rules
-sudo install -Dm644 "$ASSETS/71-uinput.rules"                     /etc/udev/rules.d/71-uinput.rules
-sudo install -Dm644 "$ASSETS/71-uhid.rules"                       /etc/udev/rules.d/71-uhid.rules
+_criou=0
+criar_as_regras_e_os_alvos "$_regra_73" "$_regra_72" || _criou=1
+[[ -z "$_abertas" ]] || rm -rf "$_abertas"
+if [[ "$_criou" -ne 0 ]]; then
+    echo "ERRO: as udev rules não foram gravadas por inteiro." >&2
+    exit 1
+fi
 echo "  /dev/uinput e /dev/uhid: só a ACL de quem está na frente (o grupo hefesto deixou de abri-los; o nó que ainda mostrar o grupo o perde no próximo boot)"
-sudo install -Dm644 "$ASSETS/72-ps5-controller-autosuspend.rules" /etc/udev/rules.d/72-ps5-controller-autosuspend.rules
-if [[ "$ABRIR_O_NO" -eq 1 ]]; then
-    _regra_72_aberta="$(mktemp)"
-    if ! bash "$HERE/scripts/regra_do_no_aberta.sh" \
-            "$ASSETS/72-hefesto-touchpad-motion-uaccess.rules" "$_regra_72_aberta"; then
-        rm -f "$_regra_72_aberta"
-        echo "ERRO: a regra aberta não conseguiu reabrir as entradas da 72." >&2
-        exit 1
-    fi
-    sudo install -Dm644 "$_regra_72_aberta" /etc/udev/rules.d/72-hefesto-touchpad-motion-uaccess.rules
-    rm -f "$_regra_72_aberta"
-else
-    sudo install -Dm644 "$ASSETS/72-hefesto-touchpad-motion-uaccess.rules" /etc/udev/rules.d/72-hefesto-touchpad-motion-uaccess.rules
-fi
-sudo install -Dm644 "$ASSETS/76-dualsense-touchpad-libinput-ignore.rules" /etc/udev/rules.d/76-dualsense-touchpad-libinput-ignore.rules
-sudo install -Dm644 "$ASSETS/77-dualsense-leds.rules" /etc/udev/rules.d/77-dualsense-leds.rules
-sudo install -Dm644 "$ASSETS/78-dualsense-motion-not-joystick.rules" /etc/udev/rules.d/78-dualsense-motion-not-joystick.rules
-sudo install -Dm644 "$ASSETS/79-external-controller-leds.rules" /etc/udev/rules.d/79-external-controller-leds.rules
-sudo install -Dm644 "$ASSETS/80-motion-joydev-hide.rules" /etc/udev/rules.d/80-motion-joydev-hide.rules
-sudo install -Dm644 "$ASSETS/81-hefesto-usb-power.rules" /etc/udev/rules.d/81-hefesto-usb-power.rules
-sudo install -Dm644 "$ASSETS/81-hefesto-usb-host-power.rules" /etc/udev/rules.d/81-hefesto-usb-host-power.rules
-sudo install -Dm644 "$ASSETS/82-nintendo-pro-nosniff.rules" /etc/udev/rules.d/82-nintendo-pro-nosniff.rules
-sudo install -Dm644 "$ASSETS/83-hefesto-bond-snapshot.rules" /etc/udev/rules.d/83-hefesto-bond-snapshot.rules
-sudo install -Dm644 "$ASSETS/84-nintendo-pro-variant.rules" /etc/udev/rules.d/84-nintendo-pro-variant.rules
-sudo install -Dm644 "$ASSETS/85-hefesto-o-cabo-assume.rules" /etc/udev/rules.d/85-hefesto-o-cabo-assume.rules
+sudo rm -f /etc/udev/rules.d/70-ps5-controller.rules
 sudo rm -f /etc/udev/rules.d/73-ps5-controller-hotplug.rules \
            /etc/udev/rules.d/74-ps5-controller-hotplug-bt.rules 2>/dev/null || true
-
 if [[ "${DISABLE_USB_AUDIO}" -eq 1 ]]; then
-    echo "[1b/3] (opt-in) instalando 75-...-disable-usb-audio (DualSense pure-HID)..."
-    sudo install -Dm644 "$ASSETS/75-ps5-controller-disable-usb-audio.rules" /etc/udev/rules.d/75-ps5-controller-disable-usb-audio.rules
-else
-    [[ -e /etc/udev/rules.d/75-ps5-controller-disable-usb-audio.rules ]] && \
-        echo "[1b/3] 75-...-disable-usb-audio já presente (mantido)"
+    echo "  (opt-in) 75-...-disable-usb-audio instalada (DualSense pure-HID)"
+elif [[ -e /etc/udev/rules.d/75-ps5-controller-disable-usb-audio.rules ]]; then
+    echo "  75-...-disable-usb-audio já presente (mantido)"
 fi
 
-echo "[1c/3] alvos do RUN+= das regras 82 e 83 (sem eles as regras ficam inertes)..."
-sudo install -Dm755 "$HERE/scripts/bt_nosniff_now.sh" \
-    /usr/local/lib/hefesto-dualsense4unix/bt_nosniff_now.sh
-sudo install -Dm755 "$HERE/scripts/bt_bonds_snapshot.sh" \
-    /usr/local/lib/hefesto-dualsense4unix/bt_bonds_snapshot.sh
-sudo install -Dm644 "$ASSETS/systemd/hefesto-bt-bonds-snapshot.service" \
-    /etc/systemd/system/hefesto-bt-bonds-snapshot.service
-sudo install -d -m700 /var/lib/hefesto-dualsense4unix/bt-bonds
+echo "[2/3] relendo as unidades do systemd..."
 if command -v systemctl >/dev/null 2>&1; then
     sudo systemctl daemon-reload >/dev/null 2>&1 || true
 fi
-
-echo "[2/3] copiando modules-load uinput..."
-sudo install -Dm644 "$ASSETS/hefesto-dualsense4unix.conf" /etc/modules-load.d/hefesto-dualsense4unix.conf
 
 echo "[3/3] carregando uinput + uhid + reload udev + trigger..."
 sudo modprobe uinput 2>/dev/null || echo "  aviso: modprobe uinput falhou (kernel sem suporte CONFIG_INPUT_UINPUT?)"

@@ -37,6 +37,14 @@ _r() {
 
 _LIXO=()
 
+_AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -r "${_AQUI}/lib/recibo_do_install.sh" ]]; then
+    # shellcheck source=scripts/lib/recibo_do_install.sh
+    source "${_AQUI}/lib/recibo_do_install.sh"
+else
+    anota_o_igual() { :; }
+fi
+
 _lixo_add() { _LIXO+=("$1"); }
 
 _lixo_tirar() {
@@ -276,6 +284,7 @@ _gravar_dropin() {
     local asset="$1" destino="$2" nome
     nome="$(basename "${destino}")"
     if [[ -f "${destino}" ]] && _r cmp -s "${asset}" "${destino}" 2>/dev/null; then
+        anota_o_igual "${asset}" "${destino}"
         return 0
     fi
     if [[ -e "${destino}" ]]; then
@@ -285,7 +294,8 @@ _gravar_dropin() {
         fi
         _diz "ATENÇÃO: ${nome} já existia com conteúdo DIFERENTE do nosso e foi reescrito — a versão anterior está em ${_BACKUP_FEITO}"
     fi
-    _r install -Dm644 "${asset}" "${destino}" 2>/dev/null
+    _r install -Dm644 "${asset}" "${destino}" 2>/dev/null || return 1
+    anota_o_igual "${asset}" "${destino}"
 }
 
 _remover_dropin() {

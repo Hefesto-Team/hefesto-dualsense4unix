@@ -1446,6 +1446,7 @@ _ensaio_camada() {
             _faria_root "regenerar o initramfs UMA vez, e só se algum módulo DKMS acima tiver mudado (update-initramfs)"
             ;;
     esac
+    o_que_a_camada_cria "$1"
 }
 
 _ENSAIO_CURAS_DE_HOST=(
@@ -1479,6 +1480,7 @@ fi
 _ensaio_snd_quirk() {
     _faria_root "gravar /etc/modprobe.d/hefesto-dualsense-storm.conf (quirk_flags do snd_usb_audio — cura do storm -71 preservando mic e fone)"
     _faria_root "ativar o quirk a quente em /sys/module/snd_usb_audio/parameters/quirk_flags (sem reboot; sem isto, vale no próximo boot)"
+    anota_efeito arquivo /etc/modprobe.d/hefesto-dualsense-storm.conf
 }
 _ensaio_wireplumber() {
     case "$1" in
@@ -1496,6 +1498,9 @@ _ensaio_wireplumber() {
             _faria "gravar a marca do gesto em ${HOME}/.local/state/hefesto-dualsense4unix/mic-do-dualsense-pedido.conf"
             ;;
     esac
+    local gesto="$1"
+    [[ "${gesto}" != marcar-gesto ]] || gesto=marcar-gesto-do-mic
+    o_que_o_filho_cria "${ROOT_DIR}/scripts/fix_wireplumber_default_source.sh" "--${gesto}"
 }
 
 format_flatpak() {
@@ -3643,6 +3648,7 @@ if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
         _nao_faria "instalar as fontes da identidade visual (--no-fonts) — a interface usa o fallback do CSS"
     else
         _faria "instalar as fontes Space Grotesk e JetBrains Mono (pacote da distro primeiro; só se não houver, download PINADO e conferido por SHA-256) — scripts/install_fonts.sh"
+        anota_efeito pasta "${HOME}/.local/share/fonts/hefesto-dualsense4unix"
     fi
 elif [[ "${NO_FONTS}" -eq 1 ]]; then
     printf '      fontes: pulado (--no-fonts) — a interface usa o fallback do CSS\n'

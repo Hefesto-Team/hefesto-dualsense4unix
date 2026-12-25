@@ -15,6 +15,9 @@ No GNOME e no KDE em Wayland o teclado é o do próprio ambiente: nada se instal
 AJUDA
 }
 
+# shellcheck source=scripts/lib/recibo_do_install.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/recibo_do_install.sh"
+
 readonly OSK_BIN_WAYLAND="wvkbd-mobintl"
 readonly OSK_BIN_X11="onboard"
 readonly OSK_PKG_WAYLAND="wvkbd"
@@ -199,9 +202,6 @@ sudo_rodar() {
 
 gravar_sentinela() {
     local resultado="$1" pacote="$2" binario="$3" motivo="${4:-}"
-    local dir
-    dir="$(dirname "${SENTINELA}")"
-    mkdir -p "${dir}" 2>/dev/null || return 0
     {
         printf '# gravado por scripts/install_osk.sh — NÃO editar à mão.\n'
         printf '# É o que distingue "o install não instalou" de "quem usa removeu depois".\n'
@@ -213,7 +213,7 @@ gravar_sentinela() {
         printf 'gerenciador=%s\n' "$(gerenciador)"
         printf 'motivo=%s\n'    "${motivo}"
         printf 'data=%s\n'      "$(date -Is 2>/dev/null || date)"
-    } > "${SENTINELA}.tmp" 2>/dev/null && mv "${SENTINELA}.tmp" "${SENTINELA}" 2>/dev/null
+    } | DRY_RUN=0 cria_conteudo "${SENTINELA}" 644 2>/dev/null
     return 0
 }
 

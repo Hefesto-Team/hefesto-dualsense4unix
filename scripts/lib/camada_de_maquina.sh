@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 
+if ! declare -F cria_arquivo >/dev/null; then
+    # shellcheck source=scripts/lib/recibo_do_install.sh
+    source "$(dirname "${BASH_SOURCE[0]}")/recibo_do_install.sh"
+fi
+
 declare -F warn >/dev/null 2>&1 || warn() { printf '      aviso: %s\n' "$*"; }
 declare -F step >/dev/null 2>&1 || step() { printf '\n[%s] %s\n' "$1" "$2"; }
 
@@ -205,13 +210,12 @@ install_udev_host() {
 install_osk_host() {
     if [[ "${NO_OSK}" -eq 1 ]]; then
         printf '      teclado na tela pulado (--no-osk) — o L3 do controle só avisa que não tem o que abrir\n'
-        mkdir -p "${HOME}/.local/state/hefesto-dualsense4unix" 2>/dev/null || true
         {
             printf '# gravado por install.sh (--no-osk) — NÃO editar à mão.\n'
             printf 'resultado=pulado\n'
             printf 'motivo=--no-osk\n'
             printf 'data=%s\n' "$(date -Is 2>/dev/null || date)"
-        } > "${HOME}/.local/state/hefesto-dualsense4unix/teclado-na-tela.conf" 2>/dev/null || true
+        } | cria_conteudo "${HOME}/.local/state/hefesto-dualsense4unix/teclado-na-tela.conf" 644 2>/dev/null || true
         return 0
     fi
     if [[ ! -r "${ROOT_DIR}/scripts/install_osk.sh" ]]; then
@@ -240,16 +244,21 @@ install_ucm_dualsense_host() {
     fi
 }
 
+_criar_o_acionador() {
+    cria_arquivo sudo "${ROOT_DIR}/scripts/hefesto_acionador_raiz.sh" \
+        /usr/local/lib/hefesto-dualsense4unix/acionador-raiz 755 || return 1
+    cria_arquivo sudo "${ROOT_DIR}/assets/polkit/org.hefesto.dualsense4unix.acionador.policy" \
+        /usr/share/polkit-1/actions/org.hefesto.dualsense4unix.acionador.policy 644 || return 2
+}
+
 _instalar_o_acionador_raiz() {
-    local _ac_fonte="${ROOT_DIR}/scripts/hefesto_acionador_raiz.sh"
-    local _ac_alvo=/usr/local/lib/hefesto-dualsense4unix/acionador-raiz
-    local _ac_politica="${ROOT_DIR}/assets/polkit/org.hefesto.dualsense4unix.acionador.policy"
-    if ! sudo install -Dm755 -o root -g root "${_ac_fonte}" "${_ac_alvo}" 2>/dev/null; then
-        warn "não consegui instalar ${_ac_alvo} — o teclado ou o pedal novo não vira botão até o próximo install"
+    local _ac_rc=0
+    _criar_o_acionador 2>/dev/null || _ac_rc=$?
+    if [[ "${_ac_rc}" -eq 1 ]]; then
+        warn "não consegui instalar /usr/local/lib/hefesto-dualsense4unix/acionador-raiz — o teclado ou o pedal novo não vira botão até o próximo install"
         return 0
     fi
-    if ! sudo install -Dm644 -o root -g root "${_ac_politica}" \
-            /usr/share/polkit-1/actions/org.hefesto.dualsense4unix.acionador.policy 2>/dev/null; then
+    if [[ "${_ac_rc}" -ne 0 ]]; then
         warn "a política do polkit do acionador NÃO gravada — o pedido da senha sai com a frase genérica do pkexec"
     fi
     printf '      só as teclas autorizadas do teclado ou do pedal viram botão; cada tecla nova pede a senha de administrador uma vez\n'
@@ -262,6 +271,15 @@ _fechar_a_regra_do_no_com_o_broker_de_pe() {
     else
         warn "install_udev.sh falhou ao fechar a regra do nó — a regra segue aberta; rode: sudo bash scripts/install_udev.sh"
     fi
+}
+
+_criar_o_broker() {
+    cria_arquivo sudo "${ROOT_DIR}/src/hefesto_dualsense4unix/broker/hidraw_broker.py" \
+        /usr/local/lib/hefesto-dualsense4unix/hefesto-hidraw-broker 755 || return 1
+    cria_arquivo sudo "$1/hefesto-hidraw-broker.service" \
+        /etc/systemd/system/hefesto-hidraw-broker.service 644 || return 2
+    cria_arquivo sudo "$1/hefesto-hidraw-broker.socket" \
+        /etc/systemd/system/hefesto-hidraw-broker.socket 644 || return 2
 }
 
 install_broker_host() {
@@ -281,6 +299,7 @@ install_broker_host() {
     _broker_bin_dst="/usr/local/lib/hefesto-dualsense4unix/hefesto-hidraw-broker"
     _broker_tmp="$(mktemp -d)"
     _broker_de_pe_antes=0
+    local _broker_rc=0
     systemctl is-active --quiet hefesto-hidraw-broker.socket 2>/dev/null && _broker_de_pe_antes=1
     if [[ ! -f "${_broker_bin_src}" ]]; then
         warn "src/hefesto_dualsense4unix/broker/hidraw_broker.py ausente — broker NÃO instalado"
@@ -290,58 +309,67 @@ install_broker_host() {
             "${_broker_tmp}" \
             "$(( ${ABRIR_O_NO:-0} == 1 ? 0 : 1 ))"; then
         warn "render das units do broker deixou placeholder __SESSION_* sobrando — broker NÃO instalado"
-    elif ! sudo install -Dm755 "${_broker_bin_src}" "${_broker_bin_dst}" 2>/dev/null; then
-        warn "não consegui gravar ${_broker_bin_dst}"
-    elif ! sudo install -Dm644 "${_broker_tmp}/hefesto-hidraw-broker.service" \
-            /etc/systemd/system/hefesto-hidraw-broker.service 2>/dev/null \
-         || ! sudo install -Dm644 "${_broker_tmp}/hefesto-hidraw-broker.socket" \
-            /etc/systemd/system/hefesto-hidraw-broker.socket 2>/dev/null; then
-        warn "não consegui gravar as units do broker em /etc/systemd/system"
     else
-        _instalar_o_acionador_raiz
-        sudo systemctl daemon-reload >/dev/null 2>&1 || true
-        if sudo systemctl enable --now hefesto-hidraw-broker.socket >/dev/null 2>&1; then
-            printf '      hefesto-hidraw-broker.socket habilitado (atende quem está na frente do computador — só o .socket; o .service sobe na 1ª conexão)\n'
-            _broker_owner_file="${HOME}/.local/state/hefesto-dualsense4unix/broker-owner.conf"
-            mkdir -p "$(dirname "${_broker_owner_file}")"
-            {
-                for _bp in "${_broker_bin_dst}" \
-                           /etc/systemd/system/hefesto-hidraw-broker.service \
-                           /etc/systemd/system/hefesto-hidraw-broker.socket; do
-                    printf '%s=%s\n' "${_bp}" "$(sha256sum "${_bp}" 2>/dev/null | awk '{print $1}')"
-                done
-            } > "${_broker_owner_file}"
-            if sudo systemctl enable hefesto-hidraw-broker.service >/dev/null 2>&1; then
-                printf '      hefesto-hidraw-broker.service habilitado no boot\n'
-            else
-                warn "enable do hefesto-hidraw-broker.service falhou — o físico no cabo nasce aberto no boot até o daemon conectar"
-            fi
-            if sudo systemctl is-active --quiet hefesto-hidraw-broker.service && jogo_em_cena; then
-                adiar_para_o_fim_do_jogo broker
-                printf '      com um jogo aberto, o broker novo entra quando o jogo fechar\n'
-            elif sudo systemctl is-active --quiet hefesto-hidraw-broker.service; then
-                _marca=/run/hefesto-hidraw-broker/reinicio-sem-abrir
-                if sudo install -Dm0644 -o root -g root /dev/null "${_marca}" 2>/dev/null \
-                   && sudo systemctl kill -s SIGKILL hefesto-hidraw-broker.service >/dev/null 2>&1 \
-                   && sudo systemctl restart hefesto-hidraw-broker.service >/dev/null 2>&1; then
-                    printf '      hefesto-hidraw-broker reiniciado com o binário novo, sem abrir os nós\n'
-                else
-                    warn "o reinício do broker falhou — o piso abre os nós e o doctor diz o gesto"
-                    sudo "${_broker_bin_dst}" --restore-all-and-exit >/dev/null 2>&1 || true
-                fi
-                sudo rm -f "${_marca}"
-                cumprir_a_troca broker
-            fi
-            _fechar_a_regra_do_no_com_o_broker_de_pe
+        _criar_o_broker "${_broker_tmp}" 2>/dev/null || _broker_rc=$?
+        if [[ "${_broker_rc}" -eq 1 ]]; then
+            warn "não consegui gravar ${_broker_bin_dst}"
+        elif [[ "${_broker_rc}" -ne 0 ]]; then
+            warn "não consegui gravar as units do broker em /etc/systemd/system"
         else
-            warn "enable --now do hefesto-hidraw-broker.socket falhou — habilite manualmente"
+            _ligar_o_broker
         fi
     fi
     rm -rf "${_broker_tmp}"
 }
 
+_ligar_o_broker() {
+    _instalar_o_acionador_raiz
+    sudo systemctl daemon-reload >/dev/null 2>&1 || true
+    if sudo systemctl enable --now hefesto-hidraw-broker.socket >/dev/null 2>&1; then
+        printf '      hefesto-hidraw-broker.socket habilitado (atende quem está na frente do computador — só o .socket; o .service sobe na 1ª conexão)\n'
+        _broker_owner_file="${HOME}/.local/state/hefesto-dualsense4unix/broker-owner.conf"
+        {
+            for _bp in "${_broker_bin_dst}" \
+                       /etc/systemd/system/hefesto-hidraw-broker.service \
+                       /etc/systemd/system/hefesto-hidraw-broker.socket; do
+                printf '%s=%s\n' "${_bp}" "$(sha256sum "${_bp}" 2>/dev/null | awk '{print $1}')"
+            done
+        } | cria_conteudo "${_broker_owner_file}" 644
+        anota_efeito_do_enable /etc/systemd/system "${ROOT_DIR}/assets/systemd/hefesto-hidraw-broker.socket"
+        if sudo systemctl enable hefesto-hidraw-broker.service >/dev/null 2>&1; then
+            printf '      hefesto-hidraw-broker.service habilitado no boot\n'
+            anota_efeito_do_enable /etc/systemd/system "${ROOT_DIR}/assets/systemd/hefesto-hidraw-broker.service"
+        else
+            warn "enable do hefesto-hidraw-broker.service falhou — o físico no cabo nasce aberto no boot até o daemon conectar"
+        fi
+        if sudo systemctl is-active --quiet hefesto-hidraw-broker.service && jogo_em_cena; then
+            adiar_para_o_fim_do_jogo broker
+            printf '      com um jogo aberto, o broker novo entra quando o jogo fechar\n'
+        elif sudo systemctl is-active --quiet hefesto-hidraw-broker.service; then
+            _marca=/run/hefesto-hidraw-broker/reinicio-sem-abrir
+            if sudo install -Dm0644 -o root -g root /dev/null "${_marca}" 2>/dev/null \
+               && sudo systemctl kill -s SIGKILL hefesto-hidraw-broker.service >/dev/null 2>&1 \
+               && sudo systemctl restart hefesto-hidraw-broker.service >/dev/null 2>&1; then
+                printf '      hefesto-hidraw-broker reiniciado com o binário novo, sem abrir os nós\n'
+            else
+                warn "o reinício do broker falhou — o piso abre os nós e o doctor diz o gesto"
+                sudo "${_broker_bin_dst}" --restore-all-and-exit >/dev/null 2>&1 || true
+            fi
+            sudo rm -f "${_marca}"
+            cumprir_a_troca broker
+        fi
+        _fechar_a_regra_do_no_com_o_broker_de_pe
+    else
+        warn "enable --now do hefesto-hidraw-broker.socket falhou — habilite manualmente"
+    fi
+}
+
+_criar_a_trava_do_radio() {
+    cria_arquivo sudo "${ROOT_DIR}/assets/tmpfiles.d/hefesto-dualsense4unix-radio.conf" \
+        /etc/tmpfiles.d/hefesto-dualsense4unix-radio.conf 644
+}
+
 install_trava_do_radio_host() {
-    local _trava_fonte="${ROOT_DIR}/assets/tmpfiles.d/hefesto-dualsense4unix-radio.conf"
     local _trava_conf=/etc/tmpfiles.d/hefesto-dualsense4unix-radio.conf
     local _trava_quem
     if [[ "${SKIP_UDEV}" -eq 1 ]]; then
@@ -364,8 +392,7 @@ install_trava_do_radio_host() {
         warn "o grupo 'hefesto' não existe (quem o cria são as regras udev: sudo bash scripts/install_udev.sh) — a trava comum do rádio NÃO foi criada"
         return 0
     fi
-    if ! sudo install -Dm644 -o root -g root "${_trava_fonte}" \
-            /etc/tmpfiles.d/hefesto-dualsense4unix-radio.conf 2>/dev/null; then
+    if ! _criar_a_trava_do_radio 2>/dev/null; then
         warn "não consegui gravar ${_trava_conf} — a trava comum do rádio NÃO foi criada"
         return 0
     fi
@@ -400,6 +427,29 @@ _ferramentas_que_faltam_ao_nome_do_lugar() {
     done
 }
 
+_criar_a_resiliencia() {
+    local _btres_s _btres_u rc=0
+    for _btres_s in bt_bonds_snapshot.sh bt_bonds_restore.sh bt_bonds_autorestore.sh bt_health_watchdog.sh bt_crash_capture.sh bt_active_mode.sh bt_nosniff_now.sh bt_rebind_orphans.sh; do
+        cria_arquivo sudo "${ROOT_DIR}/scripts/${_btres_s}" \
+            "/usr/local/lib/hefesto-dualsense4unix/${_btres_s}" 755 || rc=1
+    done
+    cria_arquivo sudo "${ROOT_DIR}/assets/systemd/bluetooth-dropin-10-hefesto-resilience.conf" \
+        /etc/systemd/system/bluetooth.service.d/10-hefesto-resilience.conf 644 || rc=1
+    for _btres_u in hefesto-bt-bonds-snapshot.service hefesto-bt-bonds-snapshot.timer \
+                    hefesto-bt-health-watchdog.service hefesto-bt-health-watchdog.timer; do
+        cria_arquivo sudo "${ROOT_DIR}/assets/systemd/${_btres_u}" \
+            "/etc/systemd/system/${_btres_u}" 644 || rc=1
+    done
+    cria_pasta sudo /var/lib/hefesto-dualsense4unix/bt-bonds 700 || true
+    return "${rc}"
+}
+
+_enable_da_resiliencia() {
+    anota_efeito_do_enable /etc/systemd/system \
+        "${ROOT_DIR}/assets/systemd/hefesto-bt-bonds-snapshot.timer" \
+        "${ROOT_DIR}/assets/systemd/hefesto-bt-health-watchdog.timer"
+}
+
 install_bt_resilience_host() {
     if [[ "${SKIP_UDEV}" -eq 1 ]]; then
         printf '      resiliência do bluetoothd pulada (--no-udev) — sem os alvos, as regras 82 e 83 ficam INERTES pelo seu TEST==\n'
@@ -414,29 +464,19 @@ install_bt_resilience_host() {
         return 0
     fi
     _btres_ok=1
-    for _btres_s in bt_bonds_snapshot.sh bt_bonds_restore.sh bt_bonds_autorestore.sh bt_health_watchdog.sh bt_crash_capture.sh bt_active_mode.sh bt_nosniff_now.sh bt_rebind_orphans.sh; do
-        sudo install -Dm755 "${ROOT_DIR}/scripts/${_btres_s}" \
-            "/usr/local/lib/hefesto-dualsense4unix/${_btres_s}" 2>/dev/null || _btres_ok=0
-    done
+    _criar_a_resiliencia 2>/dev/null || _btres_ok=0
     sudo /usr/local/lib/hefesto-dualsense4unix/bt_active_mode.sh 2>/dev/null || true
     local _btres_falta
     _btres_falta="$(_ferramentas_que_faltam_ao_nome_do_lugar | tr '\n' ' ')"
     if [[ -n "${_btres_falta// /}" ]]; then
         warn "falta ${_btres_falta% } no PATH do root — o nome do lugar não chega aos adaptadores (o resto da resiliência vale)"
     fi
-    sudo install -Dm644 "${ROOT_DIR}/assets/systemd/bluetooth-dropin-10-hefesto-resilience.conf" \
-        /etc/systemd/system/bluetooth.service.d/10-hefesto-resilience.conf 2>/dev/null || _btres_ok=0
-    for _btres_u in hefesto-bt-bonds-snapshot.service hefesto-bt-bonds-snapshot.timer \
-                    hefesto-bt-health-watchdog.service hefesto-bt-health-watchdog.timer; do
-        sudo install -Dm644 "${ROOT_DIR}/assets/systemd/${_btres_u}" \
-            "/etc/systemd/system/${_btres_u}" 2>/dev/null || _btres_ok=0
-    done
     sudo rm -f /etc/systemd/system/hefesto-bt-health-watchdog.service.d/10-hefesto-maquina.conf 2>/dev/null || true
     sudo rmdir /etc/systemd/system/hefesto-bt-health-watchdog.service.d 2>/dev/null || true
-    sudo install -d -m700 /var/lib/hefesto-dualsense4unix/bt-bonds 2>/dev/null || true
     sudo systemctl daemon-reload >/dev/null 2>&1 || true
     if sudo systemctl enable --now hefesto-bt-bonds-snapshot.timer \
             hefesto-bt-health-watchdog.timer >/dev/null 2>&1; then
+        _enable_da_resiliencia
         printf '      timers ativos: snapshot de bonds (15 em 15 min) + watchdog de saúde (2 em 2 min)\n'
     else
         warn "enable dos timers de resiliência falhou — habilite manualmente (systemctl enable --now hefesto-bt-*.timer)"
@@ -530,10 +570,15 @@ _gravar_regra_do_sudo() {
         sudo rm -f "${_novo}" 2>/dev/null || true
         return 2
     fi
+    anota_efeito arquivo "${_regra}"
+}
+
+_criar_a_ponte() {
+    cria_arquivo sudo "${ROOT_DIR}/scripts/bt_ponte_privilegiada.sh" \
+        /usr/local/lib/hefesto-dualsense4unix/bt_ponte_privilegiada.sh 755
 }
 
 install_bt_ponte_privilegiada_host() {
-    local _ponte_fonte="${ROOT_DIR}/scripts/bt_ponte_privilegiada.sh"
     local _ponte_alvo=/usr/local/lib/hefesto-dualsense4unix/bt_ponte_privilegiada.sh
     local _ponte_regra=/etc/sudoers.d/49-hefesto-bt-ponte
     local _ponte_usuaria _ponte_tmp
@@ -554,7 +599,7 @@ install_bt_ponte_privilegiada_host() {
         warn "install rodando como root sem SUDO_USER — não sei para quem abrir a ponte; regra do sudoers NÃO gravada (rode ./install.sh como você, sem sudo)"
         return 0
     fi
-    if ! sudo install -Dm755 -o root -g root "${_ponte_fonte}" "${_ponte_alvo}" 2>/dev/null; then
+    if ! _criar_a_ponte 2>/dev/null; then
         warn "não consegui instalar ${_ponte_alvo} — ponte privilegiada indisponível"
         return 0
     fi
@@ -599,8 +644,12 @@ install_bt_ponte_privilegiada_host() {
     fi
 }
 
+_criar_a_placa() {
+    cria_arquivo sudo "${ROOT_DIR}/scripts/hefesto_placa_acordada.sh" \
+        /usr/local/lib/hefesto-dualsense4unix/hefesto_placa_acordada.sh 755
+}
+
 install_placa_acordada_host() {
-    local _placa_fonte="${ROOT_DIR}/scripts/hefesto_placa_acordada.sh"
     local _placa_alvo=/usr/local/lib/hefesto-dualsense4unix/hefesto_placa_acordada.sh
     local _placa_regra=/etc/sudoers.d/49-hefesto-placa
     local _placa_usuaria _placa_tmp
@@ -621,7 +670,7 @@ install_placa_acordada_host() {
         warn "install rodando como root sem SUDO_USER — não sei para quem abrir a placa acordada; regra do sudoers NÃO gravada (rode ./install.sh como você, sem sudo)"
         return 0
     fi
-    if ! sudo install -Dm755 -o root -g root "${_placa_fonte}" "${_placa_alvo}" 2>/dev/null; then
+    if ! _criar_a_placa 2>/dev/null; then
         warn "não consegui instalar ${_placa_alvo} — a placa acordada indisponível"
         return 0
     fi
@@ -677,14 +726,23 @@ _instalar_as_receitas_do_atualizador() {
             && sudo chown -R root:root "${alvo}.novo" \
             && sudo chmod -R go-w "${alvo}.novo" \
             && sudo rm -rf "${alvo}" \
-            && sudo mv "${alvo}.novo" "${alvo}" || rc=1
+            && sudo mv "${alvo}.novo" "${alvo}" \
+            && anota_efeito pasta "${alvo}" || rc=1
     fi
     rm -rf "${tmp}"
     return "${rc}"
 }
 
+_criar_o_atualizador() {
+    cria_arquivo sudo "${ROOT_DIR}/scripts/hefesto_atualizador_raiz.sh" \
+        /usr/local/lib/hefesto-dualsense4unix/atualizador-raiz 755
+}
+
+_criar_os_sufixos() {
+    cria_arquivo sudo "$1" /usr/local/lib/hefesto-dualsense4unix/sufixos-da-casa 644
+}
+
 install_atualizador_raiz_host() {
-    local _at_fonte="${ROOT_DIR}/scripts/hefesto_atualizador_raiz.sh"
     local _at_alvo=/usr/local/lib/hefesto-dualsense4unix/atualizador-raiz
     local _at_regra=/etc/sudoers.d/49-hefesto-atualizador
     local _at_sufixos=/usr/local/lib/hefesto-dualsense4unix/sufixos-da-casa
@@ -706,7 +764,7 @@ install_atualizador_raiz_host() {
         warn "install rodando como root sem SUDO_USER — não sei para quem abrir o atualizador; regra do sudoers NÃO gravada (rode ./install.sh como você, sem sudo)"
         return 0
     fi
-    if ! sudo install -Dm755 -o root -g root "${_at_fonte}" "${_at_alvo}" 2>/dev/null; then
+    if ! _criar_o_atualizador 2>/dev/null; then
         warn "não consegui instalar ${_at_alvo} — o atualizador sem senha indisponível"
         return 0
     fi
@@ -717,7 +775,7 @@ install_atualizador_raiz_host() {
     grep -h '^SUFIXO=' "${ROOT_DIR}"/assets/*-backport/BASELINE 2>/dev/null | cut -d= -f2- \
         | sort -u >"${_at_tmp}"
     if [[ ! -s "${_at_tmp}" ]] \
-        || ! sudo install -Dm644 -o root -g root "${_at_tmp}" "${_at_sufixos}" 2>/dev/null; then
+        || ! _criar_os_sufixos "${_at_tmp}" 2>/dev/null; then
         warn "os sufixos dos backports da casa NÃO gravados em ${_at_sufixos} — o ajudante recusa subir pacote do apt"
     fi
     rm -f "${_at_tmp}"
@@ -855,8 +913,7 @@ install_dkms_hid_nintendo_host() {
     dkms_install_patched_module hefesto-hid-nintendo \
         "$(dkms_pkg_version "${_hidn_src}")" "${_hidn_src}" hid-nintendo
     local _hidn_conf="${ROOT_DIR}/assets/modprobe.d/hefesto-hid-nintendo.conf" _v _v2
-    if sudo install -Dm644 "${ROOT_DIR}/assets/modprobe.d/hefesto-hid-nintendo.conf" \
-            /etc/modprobe.d/hefesto-hid-nintendo.conf 2>/dev/null; then
+    if _criar_as_opcoes_do_modulo hid-nintendo 2>/dev/null; then
         printf '      opções instaladas em /etc/modprobe.d/hefesto-hid-nintendo.conf (bt_probe_retries=%s + skip_tx_on_rate_exceeded=%s)\n' \
             "$(opcao_do_modprobe "${_hidn_conf}" bt_probe_retries)" \
             "$(opcao_do_modprobe "${_hidn_conf}" skip_tx_on_rate_exceeded)"
@@ -900,6 +957,10 @@ install_dkms_hid_nintendo_host() {
     return 0
 }
 
+_criar_as_opcoes_do_modulo() {
+    cria_arquivo sudo "${ROOT_DIR}/assets/modprobe.d/hefesto-$1.conf" "/etc/modprobe.d/hefesto-$1.conf" 644
+}
+
 install_dkms_uhid_host() {
     _pula_por_so_leitura uhid && return 0
     if [[ "${COM_UHID_CONTRAPRESSAO:-0}" -ne 1 ]]; then
@@ -931,8 +992,7 @@ install_dkms_uhid_host() {
     if modulo_pede_reinicio uhid; then
         anotar_reinicio_pendente "o uhid com contrapressão"
     fi
-    if sudo install -Dm644 "${ROOT_DIR}/assets/modprobe.d/hefesto-uhid.conf" \
-            /etc/modprobe.d/hefesto-uhid.conf 2>/dev/null; then
+    if _criar_as_opcoes_do_modulo uhid 2>/dev/null; then
         printf '      contrapressão pedida em /etc/modprobe.d/hefesto-uhid.conf\n'
     else
         warn "não consegui gravar /etc/modprobe.d/hefesto-uhid.conf"
@@ -972,8 +1032,7 @@ install_dkms_hid_playstation_host() {
     dkms_install_patched_module hefesto-hid-playstation \
         "$(dkms_pkg_version "${_hidp_src}")" "${_hidp_src}" hid-playstation
     local _hidp_conf="${ROOT_DIR}/assets/modprobe.d/hefesto-hid-playstation.conf" _v
-    if sudo install -Dm644 "${ROOT_DIR}/assets/modprobe.d/hefesto-hid-playstation.conf" \
-            /etc/modprobe.d/hefesto-hid-playstation.conf 2>/dev/null; then
+    if _criar_as_opcoes_do_modulo hid-playstation 2>/dev/null; then
         printf '      opções instaladas em /etc/modprobe.d/hefesto-hid-playstation.conf (feature_retries=%s + ds4_* do clone no cabo)\n' \
             "$(opcao_do_modprobe "${_hidp_conf}" feature_retries)"
     else
@@ -1282,6 +1341,21 @@ _wifi_usb_agora() {
     bash "${ROOT_DIR}/scripts/wifi_usb.sh" --lista 2>/dev/null || true
 }
 
+_criar_o_vigia_do_wifi() {
+    local _wifi_u rc=0
+    cria_arquivo sudo "${ROOT_DIR}/scripts/wifi_usb.sh" \
+        /usr/local/lib/hefesto-dualsense4unix/wifi_usb.sh 755 || rc=1
+    if [[ -d "${HEFESTO_NM_ETC:-/etc/NetworkManager}" ]]; then
+        cria_arquivo sudo "${ROOT_DIR}/scripts/wifi_usb.sh" \
+            /etc/NetworkManager/dispatcher.d/90-hefesto-wifi-usb 755 || rc=1
+    fi
+    for _wifi_u in hefesto-wifi-usb-vigia.service hefesto-wifi-usb-vigia.timer; do
+        cria_arquivo sudo "${ROOT_DIR}/assets/systemd/${_wifi_u}" \
+            "/etc/systemd/system/${_wifi_u}" 644 || rc=1
+    done
+    return "${rc}"
+}
+
 install_wifi_usb_host() {
     if [[ "${NO_WIFI_USB}" -eq 1 ]]; then
         printf '      pulado (--no-wifi-usb)\n'
@@ -1303,21 +1377,13 @@ install_wifi_usb_host() {
         warn "sudo recusado — o vigia do Wi-Fi USB pulado (re-execute ./install.sh)"
         return 0
     fi
-    local _wifi_ok=1 _wifi_u
-    sudo install -Dm755 "${ROOT_DIR}/scripts/wifi_usb.sh" \
-        /usr/local/lib/hefesto-dualsense4unix/wifi_usb.sh 2>/dev/null || _wifi_ok=0
-    if [[ -d "${HEFESTO_NM_ETC:-/etc/NetworkManager}" ]]; then
-        sudo install -Dm755 -o root -g root "${ROOT_DIR}/scripts/wifi_usb.sh" \
-            /etc/NetworkManager/dispatcher.d/90-hefesto-wifi-usb 2>/dev/null || _wifi_ok=0
-    else
-        printf '      sem NetworkManager nesta máquina — o dispatcher não vai; o vigia faz o reforço sozinho\n'
-    fi
-    for _wifi_u in hefesto-wifi-usb-vigia.service hefesto-wifi-usb-vigia.timer; do
-        sudo install -Dm644 "${ROOT_DIR}/assets/systemd/${_wifi_u}" \
-            "/etc/systemd/system/${_wifi_u}" 2>/dev/null || _wifi_ok=0
-    done
+    local _wifi_ok=1
+    _criar_o_vigia_do_wifi 2>/dev/null || _wifi_ok=0
+    [[ -d "${HEFESTO_NM_ETC:-/etc/NetworkManager}" ]] \
+        || printf '      sem NetworkManager nesta máquina — o dispatcher não vai; o vigia faz o reforço sozinho\n'
     sudo systemctl daemon-reload >/dev/null 2>&1 || true
     if sudo systemctl enable --now hefesto-wifi-usb-vigia.timer >/dev/null 2>&1; then
+        anota_efeito_do_enable /etc/systemd/system "${ROOT_DIR}/assets/systemd/hefesto-wifi-usb-vigia.timer"
         printf '      vigia do Wi-Fi USB ativo (1 em 1 min): scan de fundo desligado e a porta reiniciada no travamento mudo\n'
     else
         warn "enable do hefesto-wifi-usb-vigia.timer falhou — habilite: sudo systemctl enable --now hefesto-wifi-usb-vigia.timer"
@@ -1384,6 +1450,11 @@ install_desempenho_host() {
     return 0
 }
 
+_criar_o_agente() {
+    cria_arquivo sudo "${ROOT_DIR}/assets/systemd/hefesto-bt-agent.service" \
+        /etc/systemd/system/hefesto-bt-agent.service 644
+}
+
 install_bt_agent_host() {
     if [[ "${SKIP_UDEV}" -ne 0 ]]; then
         printf '      pulado (--no-udev)\n'
@@ -1412,11 +1483,11 @@ install_bt_agent_host() {
             printf '      bluez-tools já presente (bt-agent em %s)\n' "$(command -v bt-agent)"
         fi
         if command -v bt-agent >/dev/null 2>&1; then
-            if sudo install -Dm644 "${ROOT_DIR}/assets/systemd/hefesto-bt-agent.service" \
-                    /etc/systemd/system/hefesto-bt-agent.service 2>/dev/null; then
+            if _criar_o_agente 2>/dev/null; then
                 sudo systemctl daemon-reload >/dev/null 2>&1 || true
                 sudo systemctl reset-failed hefesto-bt-agent.service >/dev/null 2>&1 || true
                 if sudo systemctl enable --now hefesto-bt-agent.service >/dev/null 2>&1; then
+                    anota_efeito_do_enable /etc/systemd/system "${ROOT_DIR}/assets/systemd/hefesto-bt-agent.service"
                     printf '      hefesto-bt-agent.service habilitado (agente NoInputNoOutput persistente)\n'
                 else
                     warn "enable --now do hefesto-bt-agent.service falhou — habilite manualmente"
@@ -1429,4 +1500,40 @@ install_bt_agent_host() {
         fi
     fi
     return 0
+}
+
+o_que_a_camada_cria() {
+    local _units="${ROOT_DIR}/assets/systemd"
+    case "$1" in
+        udev) o_que_o_filho_cria "${ROOT_DIR}/scripts/install_udev.sh" ;;
+        osk) anota_efeito arquivo "${HOME}/.local/state/hefesto-dualsense4unix/teclado-na-tela.conf" ;;
+        broker)
+            _criar_o_broker "${_units}"
+            _criar_o_acionador
+            anota_efeito arquivo "${HOME}/.local/state/hefesto-dualsense4unix/broker-owner.conf"
+            anota_efeito_do_enable /etc/systemd/system "${_units}"/hefesto-hidraw-broker.{socket,service}
+            ;;
+        trava-do-radio) _criar_a_trava_do_radio ;;
+        bt-res) _criar_a_resiliencia; _enable_da_resiliencia ;;
+        bt-agent) _criar_o_agente; anota_efeito_do_enable /etc/systemd/system "${_units}/hefesto-bt-agent.service" ;;
+        bt-ponte) _criar_a_ponte; anota_efeito arquivo /etc/sudoers.d/49-hefesto-bt-ponte ;;
+        placa) _criar_a_placa; anota_efeito arquivo /etc/sudoers.d/49-hefesto-placa ;;
+        atualizador)
+            _criar_o_atualizador
+            _criar_os_sufixos /dev/null
+            anota_efeito pasta /usr/local/lib/hefesto-dualsense4unix/receitas
+            anota_efeito arquivo /etc/sudoers.d/49-hefesto-atualizador
+            ;;
+        dkms-nintendo) _criar_as_opcoes_do_modulo hid-nintendo ;;
+        dkms-playstation) _criar_as_opcoes_do_modulo hid-playstation ;;
+        dkms-uhid) _criar_as_opcoes_do_modulo uhid ;;
+        desempenho)
+            anota_efeito arquivo /etc/systemd/system/hefesto-desempenho.service
+            anota_efeito_do_enable /etc/systemd/system "${ROOT_DIR}/assets/desempenho/hefesto-desempenho.service"
+            ;;
+        wifi-usb)
+            _criar_o_vigia_do_wifi
+            anota_efeito_do_enable /etc/systemd/system "${_units}/hefesto-wifi-usb-vigia.timer"
+            ;;
+    esac
 }

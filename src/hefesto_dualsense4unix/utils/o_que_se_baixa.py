@@ -389,4 +389,22 @@ CRIADOS_EM_USO: tuple[Baixado, ...] = (
         apaga=(_O_LAR, ".local/share/hefesto-dualsense4unix/bin/"),
         prazo=_ENQUANTO_INSTALADO,
     ),
+    Baixado(
+        nome="os perfis de fábrica",
+        baixa=("scripts/install_profiles.sh", "readonly MARKER="),
+        raiz="config",
+        caminho="profiles/*.json",
+        apaga=_PURGA_DA_CONFIG,
+        prazo="até o --purge-config, que os leva ao backup",
+        fica_porque="o perfil de fábrica vira o de quem joga na primeira edição",
+    ),
+    Baixado(
+        nome="os retratos dos pareamentos",
+        baixa=("scripts/bt_bonds_snapshot.sh", "bt-bonds"),
+        raiz="sistema",
+        caminho="/var/lib/hefesto-dualsense4unix/bt-bonds.pre-uninstall-*",
+        apaga=("uninstall.sh", 'sudo rm -rf -- "${_copia_antiga}"'),
+        prazo="até o --purge-config",
+        fica_porque="é por eles que os controles pareados voltam sem parear de novo",
+    ),
 )

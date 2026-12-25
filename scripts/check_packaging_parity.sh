@@ -584,7 +584,7 @@ if [[ -f assets/systemd/hefesto-wifi-usb-vigia.service ]]; then
     _wifi_lib="$(sed -e :a -e '/\\$/N; s/\\\n[[:space:]]*/ /; ta' scripts/lib/camada_de_maquina.sh 2>/dev/null \
         | grep -v '^[[:space:]]*#' \
         | grep -vE '^[[:space:]]*(log|echo|printf|warn|info)[[:space:]]' || true)"
-    _wifi_lib_inst="$(grep -E '(^|[[:space:]])install[[:space:]]+-D' <<<"${_wifi_lib}" || true)"
+    _wifi_lib_inst="$(grep -E '(^|[[:space:]])cria_arquivo[[:space:]]+sudo' <<<"${_wifi_lib}" || true)"
     _wifi_un_acao="$(sed -e :a -e '/\\$/N; s/\\\n[[:space:]]*/ /; ta' uninstall.sh 2>/dev/null \
         | grep -v '^[[:space:]]*#' \
         | grep -vE '^[[:space:]]*(log|echo|printf|warn|info)[[:space:]]' || true)"
@@ -651,7 +651,7 @@ if [[ -f assets/tmpfiles.d/hefesto-dualsense4unix-radio.conf ]]; then
     _trava_lib="$(sed -e :a -e '/\\$/N; s/\\\n[[:space:]]*/ /; ta' scripts/lib/camada_de_maquina.sh 2>/dev/null \
         | grep -v '^[[:space:]]*#' \
         | grep -vE '^[[:space:]]*(log|echo|printf|warn|info)[[:space:]]' || true)"
-    _trava_lib_inst="$(grep -E '(^|[[:space:]])install[[:space:]]+-D' <<<"${_trava_lib}" || true)"
+    _trava_lib_inst="$(grep -E '(^|[[:space:]])cria_arquivo[[:space:]]+sudo' <<<"${_trava_lib}" || true)"
     _trava_un="$(sed -e :a -e '/\\$/N; s/\\\n[[:space:]]*/ /; ta' uninstall.sh 2>/dev/null \
         | grep -v '^[[:space:]]*#' \
         | grep -vE '^[[:space:]]*(log|echo|printf|warn|info)[[:space:]]' || true)"

@@ -14,6 +14,9 @@ USO
 AJUDA
 }
 
+# shellcheck source=scripts/lib/recibo_do_install.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/recibo_do_install.sh"
+
 readonly DEST_DIR="${HOME}/.local/share/fonts/hefesto-dualsense4unix"
 readonly PIN_COMMIT="7ff85c87f93ea6cca5f41c69f2e4edcb90240f26"
 readonly RAW_BASE="https://raw.githubusercontent.com/google/fonts/${PIN_COMMIT}"
@@ -128,12 +131,13 @@ instalar_por_download() {
     [[ "${PERMITE_DOWNLOAD}" == "1" ]] || { info "--no-download: pulando o download"; return 1; }
     command -v sha256sum >/dev/null 2>&1 || { warn "sha256sum ausente — não baixo sem poder conferir"; return 1; }
 
-    mkdir -p "${DEST_DIR}"
+    cria_pasta "${DEST_DIR}" || return 1
     local falhou=0
     for entrada in "${FONTES[@]}"; do
         IFS='|' read -r nome caminho soma <<< "${entrada}"
         local destino="${DEST_DIR}/${nome}"
         if [[ -f "${destino}" ]] && printf '%s  %s\n' "${soma}" "${destino}" | sha256sum -c --status 2>/dev/null; then
+            anota_efeito arquivo "${destino}"
             ok "${nome} já instalado e íntegro"
             continue
         fi
@@ -147,15 +151,18 @@ instalar_por_download() {
             warn "SHA-256 NÃO confere para ${nome} — descartado"
             rm -f "${tmp}"; falhou=1; continue
         fi
-        install -m 0644 "${tmp}" "${destino}"
+        if ! cria_arquivo "${tmp}" "${destino}" 644; then
+            warn "não consegui gravar ${destino}"
+            rm -f "${tmp}"; falhou=1; continue
+        fi
         rm -f "${tmp}"
         ok "${nome} instalado"
     done
 
     for entrada in "${LICENCAS[@]}"; do
         IFS='|' read -r nome caminho <<< "${entrada}"
-        [[ -f "${DEST_DIR}/${nome}" ]] && continue
-        baixar "${RAW_BASE}/${caminho}" "${DEST_DIR}/${nome}" || true
+        [[ -f "${DEST_DIR}/${nome}" ]] || baixar "${RAW_BASE}/${caminho}" "${DEST_DIR}/${nome}" || true
+        anota_efeito arquivo "${DEST_DIR}/${nome}"
     done
 
     return "${falhou}"

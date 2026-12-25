@@ -183,6 +183,7 @@ if [[ "${DRY_RUN}" -eq 1 ]]; then
         while [[ "${_ens_argv[0]:-}" == -[nAEHkS] ]]; do _ens_argv=("${_ens_argv[@]:1}"); done
         case "${_ens_argv[0]:-}" in
             diff) command diff "${_ens_argv[@]:1}"; return ;;
+            test) "${_ens_argv[@]}"; return ;;
             systemctl|dkms|flatpak|busctl|udevadm|hciconfig|python3)
                 _ENS_ROOT="(root) " "${_ens_argv[@]}"; return ;;
         esac
@@ -336,7 +337,7 @@ if ler_o_recibo "${FORCA}"; then
 else
     log "sem o recibo do install, que existe desde a versão ${RECIBO_DESDE_A_VERSAO}: sigo pelo caminho velho, a lista escrita à mão"
 fi
-[[ "${REMOVE_UDEV}" -eq 1 ]] || FICAM_A_PEDIDO[/etc/modprobe.d/hefesto-btusb-no-autosuspend.conf]=1
+[[ "${REMOVE_UDEV}" -eq 1 ]] || ficam_com_o_udev
 
 log "parando daemon hefesto-dualsense4unix (se ativo)"
 anotar_o_pedido_ao_servico stop uninstall "o uninstall tira o serviço"
@@ -673,6 +674,9 @@ if [[ "${REMOVE_UDEV}" -eq 1 ]]; then
                    /etc/udev/rules.d/85-hefesto-o-cabo-assume.rules \
                    /etc/modules-load.d/hefesto-dualsense4unix.conf \
                    /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf
+        if mudou_depois_do_install /etc/udev/rules.d/73-hefesto-ps5-controller.rules; then
+            _abrir_a_regra_do_no_que_fica
+        fi
         _nome_velho=/etc/modules-load.d/hefesto.conf
         if [[ -f "${_nome_velho}" ]]; then
             if [[ "$(grep -vE '^[[:space:]]*(#|$)' "${_nome_velho}" 2>/dev/null)" == "uinput" ]]; then
@@ -805,7 +809,7 @@ if sudo -n true 2>/dev/null; then
         /usr/local/lib/hefesto-dualsense4unix/bt_crash_capture.sh \
         /usr/local/lib/hefesto-dualsense4unix/bt_active_mode.sh \
         /usr/local/lib/hefesto-dualsense4unix/bt_rebind_orphans.sh 2>/dev/null || true
-    if [[ -e /etc/sudoers.d/49-hefesto-bt-ponte ]]; then
+    if existe_no_disco /etc/sudoers.d/49-hefesto-bt-ponte; then
         log "removendo a regra da ponte privilegiada do Bluetooth (/etc/sudoers.d/49-hefesto-bt-ponte)"
         sudo rm -f /etc/sudoers.d/49-hefesto-bt-ponte /etc/sudoers.d/.49-hefesto-bt-ponte.novo 2>/dev/null || true
     fi
@@ -814,12 +818,12 @@ if sudo -n true 2>/dev/null; then
         printf '0\n' | sudo bash /usr/local/lib/hefesto-dualsense4unix/hefesto_placa_acordada.sh devolver \
             >/dev/null 2>&1 || true
     fi
-    if [[ -e /etc/sudoers.d/49-hefesto-placa ]]; then
+    if existe_no_disco /etc/sudoers.d/49-hefesto-placa; then
         log "removendo a regra da placa acordada (/etc/sudoers.d/49-hefesto-placa)"
         sudo rm -f /etc/sudoers.d/49-hefesto-placa /etc/sudoers.d/.49-hefesto-placa.novo 2>/dev/null || true
     fi
     sudo rm -f /usr/local/lib/hefesto-dualsense4unix/hefesto_placa_acordada.sh 2>/dev/null || true
-    if [[ -e /etc/sudoers.d/49-hefesto-atualizador ]]; then
+    if existe_no_disco /etc/sudoers.d/49-hefesto-atualizador; then
         log "removendo a regra do atualizador (/etc/sudoers.d/49-hefesto-atualizador)"
         sudo rm -f /etc/sudoers.d/49-hefesto-atualizador /etc/sudoers.d/.49-hefesto-atualizador.novo 2>/dev/null || true
     fi

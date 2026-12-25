@@ -3,8 +3,80 @@
 TAMANHOS_DO_ICONE=(16 22 24 32 48 64 96 128 192 256 512)
 REGISTRO_QUE_FICA="VERSOES-ANTERIORES.txt"
 RECIBO_DESDE_A_VERSAO="0.9.6.1"
-ROOT_PELO_RECIBO=(
+FICAM_COM_O_UDEV=(
+    /etc/udev/rules.d/71-uhid.rules
+    /etc/udev/rules.d/71-uinput.rules
+    /etc/udev/rules.d/72-hefesto-touchpad-motion-uaccess.rules
+    /etc/udev/rules.d/72-ps5-controller-autosuspend.rules
+    /etc/udev/rules.d/73-hefesto-ps5-controller.rules
+    /etc/udev/rules.d/75-ps5-controller-disable-usb-audio.rules
+    /etc/udev/rules.d/76-dualsense-touchpad-libinput-ignore.rules
+    /etc/udev/rules.d/77-dualsense-leds.rules
+    /etc/udev/rules.d/78-dualsense-motion-not-joystick.rules
+    /etc/udev/rules.d/79-external-controller-leds.rules
+    /etc/udev/rules.d/80-motion-joydev-hide.rules
+    /etc/udev/rules.d/81-hefesto-usb-host-power.rules
+    /etc/udev/rules.d/81-hefesto-usb-power.rules
+    /etc/udev/rules.d/82-nintendo-pro-nosniff.rules
+    /etc/udev/rules.d/83-hefesto-bond-snapshot.rules
+    /etc/udev/rules.d/84-nintendo-pro-variant.rules
+    /etc/udev/rules.d/85-hefesto-o-cabo-assume.rules
+    /etc/modules-load.d/hefesto-dualsense4unix.conf
     /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf
+    /usr/local/lib/hefesto-dualsense4unix/bt_nosniff_now.sh
+    /usr/local/lib/hefesto-dualsense4unix/bt_bonds_snapshot.sh
+    /etc/systemd/system/hefesto-bt-bonds-snapshot.service
+    /var/lib/hefesto-dualsense4unix
+)
+ROOT_PELO_RECIBO=(
+    "${FICAM_COM_O_UDEV[@]}"
+    /etc/modprobe.d/hefesto-dualsense-storm.conf
+    /etc/modprobe.d/hefesto-hid-nintendo.conf
+    /etc/modprobe.d/hefesto-hid-playstation.conf
+    /etc/modprobe.d/hefesto-uhid.conf
+    /etc/modprobe.d/hefesto-desempenho-nvidia.conf
+    /etc/modprobe.d/hefesto-desempenho-audio.conf
+    /etc/tmpfiles.d/hefesto-desempenho-aspm.conf
+    /etc/tmpfiles.d/hefesto-dualsense4unix-radio.conf
+    /etc/bluetooth/main.conf.d/hefesto-fastconnectable.conf
+    /etc/bluetooth/main.conf.d/hefesto-justworks.conf
+    /etc/sudoers.d/49-hefesto-bt-ponte
+    /etc/sudoers.d/49-hefesto-placa
+    /etc/sudoers.d/49-hefesto-atualizador
+    /etc/NetworkManager/dispatcher.d/90-hefesto-wifi-usb
+    /usr/share/polkit-1/actions/org.hefesto.dualsense4unix.acionador.policy
+    /usr/local/lib/hefesto-dualsense4unix/acionador-raiz
+    /usr/local/lib/hefesto-dualsense4unix/atualizador-raiz
+    /usr/local/lib/hefesto-dualsense4unix/sufixos-da-casa
+    /usr/local/lib/hefesto-dualsense4unix/receitas
+    /usr/local/lib/hefesto-dualsense4unix/hefesto-hidraw-broker
+    /usr/local/lib/hefesto-dualsense4unix/hefesto_placa_acordada.sh
+    /usr/local/lib/hefesto-dualsense4unix/wifi_usb.sh
+    /usr/local/lib/hefesto-dualsense4unix/bt_ponte_privilegiada.sh
+    /usr/local/lib/hefesto-dualsense4unix/bt_bonds_restore.sh
+    /usr/local/lib/hefesto-dualsense4unix/bt_bonds_autorestore.sh
+    /usr/local/lib/hefesto-dualsense4unix/bt_health_watchdog.sh
+    /usr/local/lib/hefesto-dualsense4unix/bt_crash_capture.sh
+    /usr/local/lib/hefesto-dualsense4unix/bt_active_mode.sh
+    /usr/local/lib/hefesto-dualsense4unix/bt_rebind_orphans.sh
+    /etc/systemd/system/bluetooth.service.d/10-hefesto-resilience.conf
+    /etc/systemd/system/hefesto-bt-bonds-snapshot.timer
+    /etc/systemd/system/hefesto-bt-health-watchdog.service
+    /etc/systemd/system/hefesto-bt-health-watchdog.timer
+    /etc/systemd/system/hefesto-bt-agent.service
+    /etc/systemd/system/hefesto-hidraw-broker.service
+    /etc/systemd/system/hefesto-hidraw-broker.socket
+    /etc/systemd/system/hefesto-desempenho.service
+    /etc/systemd/system/hefesto-wifi-usb-vigia.service
+    /etc/systemd/system/hefesto-wifi-usb-vigia.timer
+    /etc/systemd/system/multi-user.target.wants/hefesto-bt-agent.service
+    /etc/systemd/system/multi-user.target.wants/hefesto-hidraw-broker.service
+    /etc/systemd/system/multi-user.target.wants/hefesto-desempenho.service
+    /etc/systemd/system/sockets.target.wants/hefesto-hidraw-broker.socket
+    /etc/systemd/system/timers.target.wants/hefesto-bt-bonds-snapshot.timer
+    /etc/systemd/system/timers.target.wants/hefesto-bt-health-watchdog.timer
+    /etc/systemd/system/timers.target.wants/hefesto-wifi-usb-vigia.timer
+    /var/lib/hefesto-dualsense4unix/bt-bonds
     /etc/NetworkManager/conf.d/hefesto-wifi-powersave.conf
     /etc/apt/preferences.d/hefesto-bluez
     /etc/apt/preferences.d/hefesto-pipewire
@@ -120,7 +192,7 @@ ler_o_recibo() {
     MUDARAM=()
     [[ -s "${RECIBO_DO_INSTALL}" ]] || return 1
     while IFS=$'\t' read -r tipo raiz caminho sha; do
-        [[ -n "${sha}" && "${caminho}" == /* && "${caminho}/" != */../* ]] || continue
+        sha_vale "${sha}" && [[ "${caminho}" == /* && "${caminho}/" != */../* ]] || continue
         vale["${caminho}"]="${tipo}"$'\t'"$(raiz_do_caminho "${caminho}")"$'\t'"${caminho}"$'\t'"${sha}"
     done < "${RECIBO_DO_INSTALL}"
     [[ "${#vale[@]}" -gt 0 ]] || return 1
@@ -136,11 +208,18 @@ ler_o_recibo() {
     done
 }
 
+ficam_com_o_udev() {
+    local caminho
+    for caminho in "${FICAM_COM_O_UDEV[@]}"; do FICAM_A_PEDIDO["${caminho}"]=1; done
+}
+
 mudou_depois_do_install() { [[ -n "${MUDARAM["$1"]:-}" ]]; }
 
 _o_root_conhece() {
     local caminho
-    for caminho in "${ROOT_PELO_RECIBO[@]}"; do [[ "${caminho}" != "$1" ]] || return 0; done
+    for caminho in "${ROOT_PELO_RECIBO[@]}"; do
+        [[ "${caminho}" != "$1" && ( "${2:-}" != pasta || "${caminho}" != "$1/"* ) ]] || return 0
+    done
     return 1
 }
 
@@ -161,7 +240,7 @@ tirar_pelo_recibo() {
         [[ -z "${MUDARAM["${caminho}"]:-}${FICAM_A_PEDIDO["${caminho}"]:-}" ]] || continue
         if [[ "${raiz}" == udev || "${raiz}" == sistema ]]; then _o_root_conhece "${caminho}" || continue; fi
         _dizer_que_apaga "${caminho}"
-        [[ "${DRY_RUN:-0}" -ne 1 && ( -e "${caminho}" || -L "${caminho}" ) ]] || continue
+        [[ "${DRY_RUN:-0}" -ne 1 ]] && existe_no_disco "${caminho}" || continue
         case "${raiz}:${caminho}" in
             udev:* | sistema:*) ! sudo -n true 2>/dev/null || sudo rm -f "${caminho}" || true ;;
             estado:*/cmdline-owners.conf) ;;
@@ -210,10 +289,17 @@ tirar_as_pastas_do_recibo() {
     done
     for (( i = ${#RECIBO_LIDO[@]} - 1; i >= 0; i-- )); do
         IFS=$'\t' read -r tipo raiz caminho _ <<< "${RECIBO_LIDO[i]}"
-        [[ "${tipo}" == pasta ]] || continue
-        if [[ "${raiz}" == udev || "${raiz}" == sistema ]]; then _o_root_conhece "${caminho}" || continue; fi
+        [[ "${tipo}" == pasta && -z "${FICAM_A_PEDIDO["${caminho}"]:-}" ]] || continue
+        if [[ "${raiz}" == udev || "${raiz}" == sistema ]]; then
+            _o_root_conhece "${caminho}" pasta || continue
+            _dizer_que_apaga "${caminho}"
+            if [[ "${DRY_RUN:-0}" -ne 1 && -d "${caminho}" ]] && sudo -n true 2>/dev/null; then
+                sudo rmdir "${caminho}" 2>/dev/null || true
+            fi
+            continue
+        fi
         _dizer_que_apaga "${caminho}"
-        [[ "${DRY_RUN:-0}" -ne 1 && "${raiz}" != udev && "${raiz}" != sistema ]] || continue
+        [[ "${DRY_RUN:-0}" -ne 1 ]] || continue
         cache="${cache_da_pasta["${caminho}"]:-}"
         if [[ -n "${cache}" && "$(ls -A "${caminho}" 2>/dev/null)" == "${cache##*/}" ]]; then rm -f "${cache}"; fi
         rmdir "${caminho}" 2>/dev/null || true

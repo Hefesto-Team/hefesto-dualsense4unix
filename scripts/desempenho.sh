@@ -24,6 +24,11 @@ else
     SUDO=(sudo)
 fi
 
+# shellcheck source=scripts/lib/recibo_do_install.sh
+source "${_SCRIPT_DIR}/lib/recibo_do_install.sh"
+
+_anotar() { [[ -n "${RAIZ}" ]] || anota_efeito "$@"; }
+
 _dizer() { printf '      %s\n' "$*"; }
 
 _como_root() { "${SUDO[@]}" "$@"; }
@@ -77,7 +82,8 @@ _falta_na_maquina() {
 _instalar_asset() {
     local asset="$1" destino="$2"
     [[ -f "${ASSETS}/${asset}" ]] || { _dizer "aviso: falta ${ASSETS}/${asset}"; return 1; }
-    _como_root install -Dm644 "${ASSETS}/${asset}" "${destino}"
+    _como_root install -Dm644 "${ASSETS}/${asset}" "${destino}" || return 1
+    _anotar arquivo "${destino}"
 }
 
 _aplicar_perfil() {
@@ -100,10 +106,12 @@ _aplicar_perfil() {
     fi
     _como_root install -Dm644 "${tmp}" "${ARQ_UNIT}" || { rm -f "${tmp}"; return 1; }
     rm -f "${tmp}"
+    _anotar arquivo "${ARQ_UNIT}"
     if [[ -z "${RAIZ}" ]]; then
         _como_root systemctl daemon-reload >/dev/null 2>&1 || true
         _como_root systemctl reset-failed hefesto-desempenho.service >/dev/null 2>&1 || true
         if _como_root systemctl enable --now hefesto-desempenho.service >/dev/null 2>&1; then
+            _anotar link "${ARQ_WANTS}"
             _dizer "perfil: aplicado (${gerenciador}; a unit hefesto-desempenho.service pede Performance a cada boot)"
         else
             _dizer "aviso: perfil: a unit foi gravada e o enable falhou — habilite: sudo systemctl enable --now hefesto-desempenho.service"

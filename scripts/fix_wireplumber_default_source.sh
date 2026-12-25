@@ -86,6 +86,14 @@ done
 
 log() { printf '[wp-fix] %s\n' "$*"; }
 
+if [[ -r "${ROOT_DIR}/scripts/lib/recibo_do_install.sh" ]]; then
+    # shellcheck source=scripts/lib/recibo_do_install.sh
+    source "${ROOT_DIR}/scripts/lib/recibo_do_install.sh"
+else
+    cria_pasta() { mkdir -p -- "$1"; }
+    anota_efeito() { :; }
+fi
+
 _tira_a_outra_forma() {
     local dst="$1" nome base
     nome="$(basename "${dst}")"
@@ -105,10 +113,12 @@ _tira_a_outra_forma() {
 _poe_o_dropin() {
     local src="$1" dst="$2"
     if [[ -f "${dst}" ]] && cmp -s "${src}" "${dst}"; then
+        anota_efeito arquivo "${dst}"
         return 3
     fi
-    mkdir -p "$(dirname "${dst}")"
+    cria_pasta "${dst%/*}"
     cp -f "${src}" "${dst}"
+    anota_efeito arquivo "${dst}"
     WP_ALTEROU=1
     return 0
 }
@@ -327,7 +337,7 @@ _pilha_sem_dualsense() {
 remove_configured_dualsense() {
     [[ -f "${STATE_FILE}" ]] || return 0
     if grep -qiE '^default\.configured\.audio\.source(\.[0-9]+)?=.*[Dd]ual[Ss]ense' "${STATE_FILE}" 2>/dev/null; then
-        cp -f "${STATE_FILE}" "${STATE_FILE}.bak" 2>/dev/null || true
+        ! cp -f "${STATE_FILE}" "${STATE_FILE}.bak" 2>/dev/null || anota_efeito arquivo "${STATE_FILE}.bak"
         local tmp
         tmp="$(mktemp "${STATE_FILE}.hefesto.XXXXXX")" || return 1
         if _pilha_sem_dualsense < "${STATE_FILE}" > "${tmp}"; then
@@ -468,7 +478,7 @@ unmute_dualsense_routes() {
         return 0
     }
     command -v systemctl >/dev/null 2>&1 && systemctl --user stop wireplumber 2>/dev/null || true
-    cp -f "$rotas" "${rotas}.hefesto.bak" 2>/dev/null || true
+    ! cp -f "$rotas" "${rotas}.hefesto.bak" 2>/dev/null || anota_efeito arquivo "${rotas}.hefesto.bak"
     sed -i -E '/[Dd]ual[Ss]ense/ s/"mute":true/"mute":false/g' "$rotas"
     log "mute persistido do DualSense removido (backup em ${rotas}.hefesto.bak)"
 }
@@ -513,7 +523,7 @@ _marca_do_gesto_gravar() {
         log "marca do gesto já existe: ${MARCA_MIC_DST} (a data do primeiro pedido fica)"
         return 0
     fi
-    mkdir -p "${MARCA_MIC_DIR}" || { log "AVISO: não consegui criar ${MARCA_MIC_DIR}"; return 1; }
+    cria_pasta "${MARCA_MIC_DIR}" || { log "AVISO: não consegui criar ${MARCA_MIC_DIR}"; return 1; }
     {
         printf '# MARCA DO GESTO — DROPIN-AMBIGUO-01\n'
         printf '#\n'
@@ -529,6 +539,7 @@ _marca_do_gesto_gravar() {
         printf 'gesto=%s\n' "${gesto}"
         printf 'data=%s\n' "$(date -Is 2>/dev/null || date)"
     } > "${MARCA_MIC_DST}" || { log "AVISO: não consegui gravar ${MARCA_MIC_DST}"; return 1; }
+    anota_efeito arquivo "${MARCA_MIC_DST}"
     log "marca do gesto gravada: ${MARCA_MIC_DST} (gesto=${gesto})"
     return 0
 }
@@ -621,6 +632,18 @@ if [[ "${MODE}" != "status" && "${MODE}" != "marcar-gesto" \
         *) log "AVISO: não consegui instalar o ${DROPIN_ACORDADO_NAME} — o sink do"
            log "       controle vai continuar suspendendo, e o começo do som se perde" ;;
     esac
+fi
+
+if [[ "${DRY_RUN:-0}" -eq 1 && "${MODE}" =~ ^(install|disable|nunca-dorme|marcar-gesto)$ ]]; then
+    case "${MODE}" in
+        marcar-gesto) cria_pasta "${MARCA_MIC_DIR}"; anota_efeito arquivo "${MARCA_MIC_DST}"; exit 0 ;;
+        install) _os_dropins=("${DROPIN_DST}") ;;
+        disable) _os_dropins=("${DROPIN_DISABLE_DST}" "${DROPIN_OUTPUT_DST}") ;;
+        nunca-dorme) _os_dropins=("${DROPIN_ACORDADO_DST}") ;;
+    esac
+    cria_pasta "${DROPIN_DIR}"
+    for _dropin in "${_os_dropins[@]}"; do anota_efeito arquivo "${_dropin}"; done
+    exit 0
 fi
 
 case "${MODE}" in

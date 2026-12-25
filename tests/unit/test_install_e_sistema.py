@@ -7337,7 +7337,7 @@ def _linhas_do(verbo, saida):
     return [linha.split("\t")[1:] for linha in saida.splitlines() if linha.startswith(f"{verbo}\t")]
 
 
-RAIZES_DO_SISTEMA = ("/etc/", "/usr/local/", "/var/lib/hefesto-")
+RAIZES_DO_SISTEMA = ("/etc/", "/usr/local/", "/var/lib/hefesto-", "/usr/share/polkit-1/actions/org.hefesto.")
 
 
 def test_o_ensaio_do_install_diz_cada_caminho_que_criaria_e_nao_escreve(ensaio_do_install):
@@ -7389,6 +7389,44 @@ def test_nenhuma_linha_do_install_cria_caminho_fora_dos_verbos_do_recibo():
     assert [linha for linha in criam if not any(e in linha for e in CRIA_FORA_DOS_VERBOS)] == []
     assert [e for e in CRIA_FORA_DOS_VERBOS if not any(e in linha for linha in criam)] == []
     assert len(CRIA_FORA_DOS_VERBOS) <= 19
+
+
+FILHOS_DO_INSTALL = ("lib/camada_de_maquina.sh", "install_udev.sh", "install_fonts.sh", "install_osk.sh",
+                     "install_snd_quirk.sh", "bluez_config.sh", "fix_wireplumber_default_source.sh", "desempenho.sh")
+ANOTADO = "o anota_efeito anota depois de escrito"
+CRIA_FORA_NOS_FILHOS = {
+    "${_arq}": "fica no /run e some com a sessão",
+    "_tmp}": "temporário",
+    "${tmp}": "temporário",
+    "${_saida}": "temporário",
+    "${devolvido}": "temporário",
+    '"${origem}" > "${destino}"': "temporário do bluez_config.sh",
+    "/sys/": "parâmetro do kernel no sysfs",
+    "${_g}/UDC": "o gadget no configfs, que some no desligar",
+    '"$SYSFS"': "parâmetro do kernel no sysfs",
+    "${MAIN_CONF}": "o arquivo é da pessoa; o bluez_config.sh tira o bloco",
+    '"${backup}"': "a cópia do main.conf da pessoa, que fica",
+    "${_novo}": ANOTADO,
+    "${alvo}": ANOTADO,
+    '"$CONF"': ANOTADO,
+    '"${destino}" 2>/dev/null || return 1': ANOTADO,
+    '"${destino}" || return 1': ANOTADO,
+    "cria_pasta() {": "a volta para quando a biblioteca não vem no pacote",
+    '"${dst}"': ANOTADO,
+    ".bak\"": ANOTADO,
+    '"$rotas"': "o arquivo é do WirePlumber",
+    "${MARCA_MIC_DST}": ANOTADO,
+    "${ARQ_UNIT}": ANOTADO,
+    "${ARQ_WANTS}": "o _anotar do desempenho.sh anota depois",
+}
+
+
+def test_os_filhos_do_install_criam_pelos_verbos_do_recibo():
+    criador = re.compile(CRIADOR.pattern.replace("(?:sudo )?", "(?:sudo |_r |as_root |_como_root )?"))
+    criam = [linha for f in FILHOS_DO_INSTALL for linha in map(str.strip, _texto(RAIZ / "scripts" / f).splitlines())
+             if criador.search(linha) and not re.match(r"(warn|_diz|_dizer|log|info) ", linha)]
+    assert [linha for linha in criam if not any(e in linha for e in CRIA_FORA_NOS_FILHOS)] == []
+    assert [e for e in CRIA_FORA_NOS_FILHOS if not any(e in linha for linha in criam)] == []
 
 
 def test_o_que_um_comando_de_fora_cria_ganha_linha_no_recibo():
@@ -7561,6 +7599,7 @@ def test_cada_caminho_que_o_install_criaria_tem_a_linha_do_desinstalar(ensaio_do
         casa, "ler_o_recibo; tirar_pelo_recibo; tirar_as_pastas_do_recibo", tmp_path / "bin", DRY_RUN="1")
     _o_apaga_cobre_o_cria(casa, criaria, dito)
     assert chamadas == "" and {t for _, _, t in criaria} >= {"link", "cache"}
+    assert {"/etc/udev/rules.d/71-uhid.rules", "/etc/sudoers.d/49-hefesto-placa"} <= {c for _, c, _ in criaria}
 
 
 def test_o_par_de_ensaios_do_install_e_do_desinstalar_fecha(ensaio_do_install):
@@ -7718,12 +7757,175 @@ def test_o_desinstalar_nao_espera_a_pergunta_surda_ao_adaptador(tmp_path):
     assert feito.stdout == "segue\n"
 
 
+OS_QUE_O_ROOT_CONHECE = f'source "{LAR_DO_INSTALL}"\nprintf "%s\\n" "${{ROOT_PELO_RECIBO[@]}}"'
+CAMADAS = re.findall(r'(?m)^    "install_\w+_host:([\w-]+)"$', INSTALL.read_text(encoding="utf-8"))
+
+
 def test_todo_arquivo_que_o_install_poe_no_sistema_o_desinstalar_conhece(tmp_path):
     texto = _texto(RAIZ / "install.sh").replace("\\\n", " ")
     linhas = re.findall(r"(?m)^.*(?:\bcria_\w+|\banota_efeito|\blocal |^_PW_\w+=).*$", texto)
     poe = {c for linha in linhas for c in re.findall(r"(?<![\w.}])/(?:etc|var/lib)/[\w./-]*hefesto[\w.-]*", linha)}
-    conhece = _pelo_recibo(tmp_path, f'source "{LAR_DO_INSTALL}"\nprintf "%s\\n" "${{ROOT_PELO_RECIBO[@]}}"')
-    assert len(poe) > 6 and sorted(poe) == sorted(conhece.stdout.split())
+    do_install = len(poe)
+    dito = _pelo_recibo(tmp_path, f'ROOT_DIR="{RAIZ}"; source "{CAMADA_DE_MAQUINA}"\n'
+                        'o_que_o_filho_cria "${ROOT_DIR}/scripts/install_udev.sh" --disable-usb-audio\n'
+                        + "\n".join(f"o_que_a_camada_cria {c}" for c in CAMADAS), DRY_RUN="1")
+    assert dito.returncode == 0, dito.stderr
+    poe |= {c for r, c, t in _linhas_do("CRIA", dito.stdout) if r in ("udev", "sistema") and (
+        t != "pasta" or c.endswith("/receitas"))}
+    conhece = _pelo_recibo(tmp_path, OS_QUE_O_ROOT_CONHECE).stdout.split()
+    assert do_install > 6 and len(poe) > 60 and sorted(poe - set(conhece)) == []
+    filhos = "".join(_texto(RAIZ / "scripts" / f) for f in FILHOS_DO_INSTALL)
+    assert [c for c in conhece if c not in poe and c.rsplit("/", 1)[1] not in filhos] == []
+    assert len(conhece) == len(set(conhece))
+
+
+MAQUINA_DE_MENTIRA = """
+umask 077
+for u in bt-ponte placa atualizador; do printf 'x\\n' > "$TMPDIR/$u"; done
+bash "$ROOT_DIR/scripts/install_udev.sh" > /dev/null
+source "$ROOT_DIR/scripts/lib/camada_de_maquina.sh"
+for u in bt-ponte placa atualizador; do _gravar_regra_do_sudo "$TMPDIR/$u" "/etc/sudoers.d/49-hefesto-$u"; done
+_instalar_as_receitas_do_atualizador /usr/local/lib/hefesto-dualsense4unix/receitas
+for c in broker trava-do-radio bt-res bt-agent bt-ponte placa atualizador dkms-nintendo dkms-uhid \\
+         dkms-playstation wifi-usb; do
+    o_que_a_camada_cria "$c"
+done
+cria_pasta sudo /var/lib/hefesto-dualsense4unix/bt-bonds 700
+fechar_o_recibo
+"""
+
+
+def _numa_maquina_de_mentira(tmp_path, gesto, **ambiente):
+    raiz, lar, arvore, binarios = (tmp_path / n for n in ("raiz", "lar", "arvore", "bin"))
+    if not arvore.exists():
+        for pasta in (lar, arvore, binarios, raiz / "etc/NetworkManager", raiz / "etc/sudoers.d", tmp_path / "tmp"):
+            pasta.mkdir(parents=True)
+        for nome in ("assets", "src"):
+            (arvore / nome).symlink_to(RAIZ / nome)
+        for fonte in [*(RAIZ / "scripts").glob("*.sh"), *(RAIZ / "scripts").glob("*.py"),
+                      *(RAIZ / "scripts/lib").glob("*.sh")]:
+            (alvo := arvore / fonte.relative_to(RAIZ)).parent.mkdir(parents=True, exist_ok=True)
+            alvo.write_text(_DO_SISTEMA.sub(lambda m: f"{raiz}/{m[1]}/", _texto(fonte)))
+        for nome, corpo in {"sudo": 'while [ "${1#-}" != "$1" ]; do shift; done\n'
+                                    'n=$#; while [ "$n" -gt 0 ]; do a=$1; shift; n=$((n - 1)); case "$a" in -o|-g) shift;'
+                                    ' n=$((n - 1)) ;; *) set -- "$@" "$a" ;; esac; done\n'
+                                    'echo "$*" >> "$CHAMADAS"\ncase "$1" in install|rm|rmdir|mv|cp|chmod|test|sha256sum|true)'
+                                    ' exec "$@" ;; esac\n',
+                            **dict.fromkeys(("systemctl", "udevadm", "modprobe", "visudo"), "exit 0\n")}.items():
+            (binarios / nome).write_text(f"#!/bin/sh\n{corpo}")
+            (binarios / nome).chmod(0o755)
+    gesto = _DO_SISTEMA.sub(lambda m: f"{raiz}/{m[1]}/", gesto)
+    feito = subprocess.run(["bash", "-c", f"set -euo pipefail\n{gesto}"], capture_output=True, text=True,
+                           check=False, timeout=120, env={
+                               "PATH": f"{binarios}:/usr/bin:/bin", "HOME": str(lar), "ROOT_DIR": str(arvore),
+                               "TMPDIR": str(tmp_path / "tmp"), "CHAMADAS": str(tmp_path / "chamadas"),
+                               "LC_ALL": "C.UTF-8", "HEFESTO_NM_ETC": str(raiz / "etc/NetworkManager"), **ambiente})
+    assert feito.returncode == 0, feito.stdout + feito.stderr
+    return raiz, lar / ".local/state/hefesto-dualsense4unix/recibo-do-install.tsv", feito.stdout
+
+
+DESINSTALAR_PELO_RECIBO = """
+source "$ROOT_DIR/scripts/lib/recibo_do_install.sh"
+source "$ROOT_DIR/scripts/lib/o_lar_do_install.sh"
+ler_o_recibo
+""" + "".join(re.findall(r"(?m)^ *(sudo rm -rf /usr/local/lib/hefesto-dualsense4unix/receitas .*\n)", _texto(RAIZ / "uninstall.sh")))
+
+
+def test_o_que_os_filhos_criam_no_sistema_e_o_que_o_recibo_diz_e_o_desinstalar_devolve(tmp_path):
+    raiz, recibo, _ = _numa_maquina_de_mentira(tmp_path, MAQUINA_DE_MENTIRA)
+    linhas = [linha.split("\t") for linha in _texto(recibo).splitlines()]
+    no_recibo = {c: t for t, r, c, _ in linhas if r in ("udev", "sistema")}
+    receitas = raiz / "usr/local/lib/hefesto-dualsense4unix/receitas"
+    apareceu = {str(c) for c in raiz.rglob("*") if receitas not in c.parents} - {
+        str(raiz / p) for p in ("etc", "etc/NetworkManager", "etc/sudoers.d")}
+    assert len(apareceu) > 60 and apareceu == set(no_recibo) - {str(raiz)}
+    modos = {c: (raiz / c).stat().st_mode & 0o777 for c in (
+        "etc/udev/rules.d", "etc/udev/rules.d/71-uhid.rules", "etc/sudoers.d/49-hefesto-placa",
+        "usr/local/lib/hefesto-dualsense4unix", "usr/local/lib/hefesto-dualsense4unix/acionador-raiz",
+        "var/lib/hefesto-dualsense4unix", "var/lib/hefesto-dualsense4unix/bt-bonds")}
+    assert list(modos.values()) == [0o755, 0o644, 0o440, 0o755, 0o755, 0o755, 0o700]
+    alheio = raiz / "etc/udev/rules.d/60-de-outro.rules"
+    _gravar(alheio, "de outro\n")
+    with recibo.open("a") as mais:
+        mais.write(f"arquivo\tudev\t{alheio}\t-\npasta\tsistema\t{tmp_path / 'bin'}\t-\n")
+    mudada = raiz / "etc/udev/rules.d/71-uhid.rules"
+    with mudada.open("a") as regra:
+        regra.write("# minha\n")
+    _, _, dito = _numa_maquina_de_mentira(tmp_path, DESINSTALAR_PELO_RECIBO + (
+        "tirar_pelo_recibo; tirar_as_pastas_do_recibo; os_que_mudaram"))
+    assert dito.split() == [str(mudada)]
+    assert {c for c in raiz.rglob("*") if not c.is_dir()} == {alheio, mudada}
+    vazias = sorted(c.name for c in raiz.rglob("*") if c.is_dir() and not list(c.iterdir()))
+    assert vazias == ["NetworkManager", "sudoers.d"]
+
+
+def test_com_as_regras_do_udev_mantidas_os_alvos_delas_ficam(tmp_path):
+    raiz, _, _ = _numa_maquina_de_mentira(tmp_path, MAQUINA_DE_MENTIRA)
+    _numa_maquina_de_mentira(tmp_path, DESINSTALAR_PELO_RECIBO + (
+        "ficam_com_o_udev; tirar_pelo_recibo; tirar_as_pastas_do_recibo"))
+    casa = "usr/local/lib/hefesto-dualsense4unix"
+    ficou = {str(c.relative_to(raiz)) for c in raiz.rglob("*") if not c.is_dir()}
+    regras = {c for c in ficou if c.startswith("etc/udev/rules.d/")}
+    assert len(regras) == 16 and ficou - regras == {
+        f"{casa}/bt_nosniff_now.sh", f"{casa}/bt_bonds_snapshot.sh", "etc/modules-load.d/hefesto-dualsense4unix.conf",
+        "etc/systemd/system/hefesto-bt-bonds-snapshot.service"}
+    assert (raiz / "var/lib/hefesto-dualsense4unix").is_dir()
+
+
+def test_a_regra_do_sudo_numa_pasta_que_a_conta_nao_le_entra_no_recibo_e_sai(tmp_path):
+    abre = 'chmod 755 /etc/sudoers.d 2>/dev/null || true\n'
+    fecha = 'chmod 000 /etc/sudoers.d\nsudo() { chmod 755 /etc/sudoers.d; command sudo "$@"; local r=$?; ' \
+            '[[ ! -d /etc/sudoers.d ]] || chmod 000 /etc/sudoers.d; return "$r"; }\n'
+    regra = "/etc/sudoers.d/49-hefesto-placa"
+    raiz, recibo, _ = _numa_maquina_de_mentira(
+        tmp_path, 'source "$ROOT_DIR/scripts/lib/recibo_do_install.sh"\n'
+                  f'sudo install -Dm440 "$ROOT_DIR/scripts/install_udev.sh" {regra}\n{fecha}'
+                  f'[[ ! -e {regra} ]]\nanota_efeito arquivo {regra}\nfechar_o_recibo\n{abre}')
+    tipo, _, caminho, sha = _texto(recibo).splitlines()[-1].split("\t")
+    assert (tipo, caminho) == ("arquivo", f"{raiz}{regra}") and re.fullmatch("[0-9a-f]{64}", sha)
+    _numa_maquina_de_mentira(tmp_path, fecha + DESINSTALAR_PELO_RECIBO + f"tirar_pelo_recibo\n{abre}")
+    assert not (raiz / regra[1:]).exists()
+    assert _texto(RAIZ / "uninstall.sh").count("if existe_no_disco /etc/sudoers.d/49-hefesto-") == 3
+
+
+@pytest.mark.parametrize("recibo, le", [
+    ("", False), ("arquivo\tbin\tCASA/.local/bin/um", False), ("arquivo\tbin\tCASA/.local/bin/um\t12ab", False),
+    ("arquivo\tbin\tCASA/.local/bin/dois\t-\narquivo\tbin\tCASA/.local/bin/um\t12ab", True),
+    ("formato\t9\nnovidade\tbin\tCASA/.local/bin/um\t-\tmais\n", False)])
+def test_recibo_ausente_cortado_ou_de_outra_versao_limpa_como_a_lista_a_mao(tmp_path, recibo, le):
+    casa = tmp_path / "lar"
+    alvos = [casa / ".local/bin/hefesto-dualsense4unix", casa / ".config/autostart/hefesto-dualsense4unix-tray.desktop"]
+    for alvo in alvos:
+        alvo.parent.mkdir(parents=True)
+        alvo.write_text("x")
+    arquivo = casa / ".local/state/hefesto-dualsense4unix/recibo-do-install.tsv"
+    arquivo.parent.mkdir(parents=True)
+    arquivo.write_text(recibo.replace("CASA", str(casa)))
+    dito, _ = _desinstalar_pelo_recibo(
+        casa, 'ler_o_recibo && echo leu || echo velho\ntirar_pelo_recibo; tirar_o_lar_do_install\n'
+              'tirar_as_pastas_do_recibo; os_que_mudaram', tmp_path / "bin")
+    assert dito.split() == ["leu" if le else "velho"]
+    assert not [a for a in alvos if a.exists()]
+
+
+def test_o_install_que_volta_depois_de_um_recibo_cortado_nao_estraga_a_linha_nova(tmp_path):
+    casa = tmp_path / "lar"
+    recibo = casa / ".local/state/hefesto-dualsense4unix/recibo-do-install.tsv"
+    recibo.parent.mkdir(parents=True)
+    recibo.write_text(f"arquivo\tbin\t{casa}/.local/bin/um\t{'a' * 20}")
+    assert _pelo_recibo(casa, 'cria_conteudo "$HOME/.local/bin/um" 644 <<< um\n'
+                              'cria_conteudo "$HOME/.local/bin/dois" 644 <<< dois').returncode == 0
+    dito, _ = _desinstalar_pelo_recibo(casa, "ler_o_recibo; os_que_mudaram; tirar_pelo_recibo\n"
+                                         "tirar_as_pastas_do_recibo", tmp_path / "bin")
+    assert dito == "" and not (casa / ".local/bin").exists()
+
+
+def test_a_regra_do_no_mudada_a_mao_fica_aberta_quando_o_broker_sai():
+    texto = _texto(RAIZ / "uninstall.sh")
+    ramo = texto[texto.index('log "removendo udev rules + modules-load'):texto.index("_nome_velho=/etc")]
+    assert re.search(r"tirar_do_sistema /etc/udev.*if mudou_depois_do_install /etc/udev/rules\.d/73-hefesto-ps5-controller"
+                     r"\.rules; then\n +_abrir_a_regra_do_no_que_fica\n", ramo, re.S)
+    assert '[[ "${REMOVE_UDEV}" -eq 1 ]] || ficam_com_o_udev\n' in texto
 
 
 def test_sem_recibo_o_desinstalar_diz_que_segue_o_caminho_velho(tmp_path):
@@ -8896,7 +9098,7 @@ def test_o_ensaio_do_install_no_notebook_diz_que_aplicaria_o_desempenho(tmp_path
     roteiro = (f'ROOT_DIR="{RAIZ}"; SKIP_UDEV=0; DESEMPENHO_PEDIDO=""; AUTO_YES=1\n'
                f'ask_yn() {{ echo "{PERGUNTOU}"; REPLY=n; }}\n'
                f'source "{CAMADA_DE_MAQUINA}"\n'
-               "_distro_so_leitura() { return 1; }\n"
+               "DRY_RUN=1\n_distro_so_leitura() { return 1; }\n"
                "_nao_faria() { printf '      não faria:   %s\\n' \"$*\"; }\n"
                f"{funcoes}_ensaio_camada desempenho </dev/null\n")
     ambiente = {"PATH": os.environ["PATH"],

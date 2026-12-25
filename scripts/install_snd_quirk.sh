@@ -29,6 +29,13 @@ for cand in \
     [[ -f "$cand" ]] && { ASSET_CONF="$cand"; break; }
 done
 
+if [[ -r "${_here}/lib/recibo_do_install.sh" ]]; then
+    # shellcheck source=scripts/lib/recibo_do_install.sh
+    source "${_here}/lib/recibo_do_install.sh"
+else
+    anota_o_igual() { :; }
+fi
+
 info() { printf '[snd-quirk] %s\n' "$*"; }
 warn() { printf '[snd-quirk] aviso: %s\n' "$*" >&2; }
 die()  { printf '[snd-quirk] ERRO: %s\n' "$*" >&2; exit 1; }
@@ -46,11 +53,13 @@ as_root() {
 do_apply() {
     if [[ -f "$CONF" ]] && grep -q "$MARKER" "$CONF" 2>/dev/null; then
         info "no-op: cura já presente em ${CONF}"
+        [[ -z "$ASSET_CONF" ]] || anota_o_igual "$ASSET_CONF" "$CONF"
         return 0
     fi
     [[ -n "$ASSET_CONF" ]] || die "asset não encontrado (assets/modprobe/hefesto-dualsense-storm.conf)"
     info "instalando ${CONF} (cura de raiz do storm — preserva mic+fone)"
     as_root install -D -o root -g root -m 0644 "$ASSET_CONF" "$CONF"
+    anota_o_igual "$ASSET_CONF" "$CONF"
     info "feito — vale no próximo load do snd_usb_audio (replug do controle ou reboot)."
     info "para valer AGORA sem reboot: ${BASH_SOURCE[0]} --runtime  e replugue o controle."
 }
