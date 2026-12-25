@@ -741,6 +741,20 @@
    "de": "                1.0 / LIVRE_POR_SEGUNDO, self._fim_do_compasso, chave)",
    "para": "                0.0, self._fim_do_compasso, chave)",
    "antigos": []
+  },
+  {
+   "o_que": "o arrastar da barra de um aparelho sai no compasso de vinte por segundo",
+   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+   "de": "                1.0 / LIVRE_POR_SEGUNDO, self._fim_do_compasso, chave, self._barras,",
+   "para": "                0.0, self._fim_do_compasso, chave, self._barras,",
+   "antigos": []
+  },
+  {
+   "o_que": "o arrastar de uma opção deslizante sai no compasso de vinte por segundo",
+   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+   "de": "                1.0 / LIVRE_POR_SEGUNDO, self._fim_do_compasso, chave, self._opcoes_vivas,",
+   "para": "                0.0, self._fim_do_compasso, chave, self._opcoes_vivas,",
+   "antigos": []
   }
  ],
  "nao_mordem": [

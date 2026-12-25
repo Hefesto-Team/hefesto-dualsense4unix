@@ -19043,27 +19043,27 @@ def test_o_arrastar_sai_no_compasso_e_o_soltar_na_hora_so_a_dona(curto):
         a = await _entrar(curto, "ficha-a", {"ligado": True})
         b = await _entrar(curto, "ficha-b", {"ligado": True})
         try:
+            comeco = asyncio.get_running_loop().time()
             for n in range(30):
                 assert porta.barra("acessorios", "teto", "ap-1", n, soltou=False) is True
                 await asyncio.sleep(1 / 60)
             assert porta.barra("acessorios", "teto", "ap-1", 32, soltou=False) is True
             assert porta.barra("acessorios", "teto", "ap-1", 33, soltou=True) is True
+            chegaram, durou = [], asyncio.get_running_loop().time() - comeco
             await asyncio.sleep(0.3)
-            chegaram = []
             while (evento := await asyncio.to_thread(a.esperar_evento, 0.2)) is not None:
                 chegaram.append(evento["params"])
-            vazou = await asyncio.to_thread(b.esperar_evento, 0.2) is not None
+            assert await asyncio.to_thread(b.esperar_evento, 0.2) is None
             assert porta.barra("ninguem", "teto", "ap-1", 3, soltou=True) is False
-            return chegaram, vazou
+            return chegaram, durou
         finally:
             a.fechar()
             b.fechar()
             await porta.parar()
 
-    chegaram, vazou = asyncio.run(corrida())
-    assert not vazou
+    chegaram, durou = asyncio.run(corrida())
     assert {c["nome"] for c in chegaram} == {"extensao.acao"}
-    assert 3 <= len(chegaram) <= 12
+    assert 3 <= len(chegaram) <= int(durou * pt.LIVRE_POR_SEGUNDO) + 1
     ultimo = {"mod": "acessorios", "acao": "teto", "alvo": "ap-1", "valor": 33, "soltou": True}
     assert chegaram[-1]["dados"] == ultimo
     assert all(c["dados"]["soltou"] is False for c in chegaram[:-1])
@@ -19151,25 +19151,25 @@ def test_arrastar_um_segundo_sai_em_no_maximo_vinte_so_a_dona(curto):
         a = await _entrar(curto, "ficha-a", {"ligado": True})
         b = await _entrar(curto, "ficha-b", {"ligado": True})
         try:
+            comeco = asyncio.get_running_loop().time()
             for n in range(60):
                 assert porta.opcao_viva("acessorios", "forca", n) is True
-                await asyncio.sleep(1 / 60)
+                await asyncio.sleep(1 / 60 if n else 0)
+            chegaram, durou = [], asyncio.get_running_loop().time() - comeco
             await asyncio.sleep(0.3)
-            chegaram = []
             while (evento := await asyncio.to_thread(a.esperar_evento, 0.2)) is not None:
                 chegaram.append(evento["params"])
-            vazou = await asyncio.to_thread(b.esperar_evento, 0.2)
-            assert vazou is None
+            assert await asyncio.to_thread(b.esperar_evento, 0.2) is None
             assert porta.opcao_viva("ninguem", "forca", 3) is False
-            return chegaram
+            return chegaram, durou
         finally:
             a.fechar()
             b.fechar()
             await porta.parar()
 
-    chegaram = asyncio.run(corrida())
+    chegaram, durou = asyncio.run(corrida())
     assert {c["nome"] for c in chegaram} == {"extensao.opcao"}
-    assert 5 <= len(chegaram) <= 21
+    assert 5 <= len(chegaram) <= int(durou * pt.LIVRE_POR_SEGUNDO) + 1
     assert chegaram[-1]["dados"] == {"mod": "acessorios", "id": "forca", "valor": 59}
     valores = [c["dados"]["valor"] for c in chegaram]
     assert valores == sorted(valores) and valores[0] > 0
