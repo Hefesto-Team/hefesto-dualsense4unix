@@ -126,7 +126,9 @@ def plano_do_modo(modo: str) -> list[tuple[str, dict[str, Any]]]:
 def manifesto(permissoes: Sequence[str]) -> dict[str, Any]:
     return {"id": RELE, "nome": "Bancada", "versao": "0.1.0", "api": ">=1,<3", "licenca": "MIT",
             "tipos": ["processo"], "processo": {"executar": ["python3", "mod.py"]},
-            "permissoes": list(permissoes)}
+            "permissoes": list(permissoes),
+            "modos_de_aba": [{"id": RELE, "rotulo": "Bancada", "dica": "A extensão da bancada governa a seção.",
+                              "abas": ["02", "03", "04", "05", "10"]}]}
 
 
 def permissoes_do_produto() -> list[str]:

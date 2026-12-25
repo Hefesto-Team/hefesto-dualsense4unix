@@ -42,7 +42,10 @@ from hefesto_dualsense4unix.profiles.schema import (
     MOTOR_PCT_PADRAO,
     RUMBLE_CUSTOM_MULT_MAX,
 )
-from hefesto_dualsense4unix.utils.escrita_inteira import correr_fora_do_laco
+from hefesto_dualsense4unix.utils.escrita_inteira import (
+    contando_as_falhas_de_gravacao,
+    correr_fora_do_laco,
+)
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 
@@ -120,12 +123,10 @@ _Handler = TypeVar("_Handler", bound=Callable[..., Any])
 def diz_se_guardou(handler: _Handler) -> _Handler:
     @functools.wraps(handler)
     async def com_o_guardado(self: Any, params: dict[str, Any]) -> Any:
-        from hefesto_dualsense4unix.utils.session import contando_as_falhas_de_gravacao
-
-        with contando_as_falhas_de_gravacao() as falhas:
+        with contando_as_falhas_de_gravacao() as pedido:
             resposta = await handler(self, params)
-        if isinstance(resposta, dict) and "guardado" not in resposta:
-            resposta["guardado"] = not falhas
+            if isinstance(resposta, dict) and "guardado" not in resposta:
+                resposta["guardado"] = await pedido.guardou()
         return resposta
 
     return cast(_Handler, com_o_guardado)
@@ -1685,18 +1686,18 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             resposta = await self._handle_profile_switch({"name": NOME_DO_PADRAO})
         else:
             soltar_a_trava_da_mao(self.store, "freestyle_desligado")
-            resposta = await self._o_que_volta_sem_o_freestyle()
+            resposta = await self._o_que_volta_sem_o_freestyle({})
         resposta["status"] = "ok"
         resposta["freestyle_ligado"] = o_freestyle_manda(self.store)
-        resposta["guardado"] = (
-            await asyncio.to_thread(load_freestyle_ligado) is resposta["freestyle_ligado"]
-        )
+        no_disco = await asyncio.to_thread(load_freestyle_ligado)
+        resposta["guardado"] = resposta["guardado"] and no_disco is resposta["freestyle_ligado"]
         logger.info(
             "freestyle_set", ligado=resposta["freestyle_ligado"], guardado=resposta["guardado"]
         )
         return resposta
 
-    async def _o_que_volta_sem_o_freestyle(self) -> dict[str, Any]:
+    @diz_se_guardou
+    async def _o_que_volta_sem_o_freestyle(self, _params: dict[str, Any]) -> dict[str, Any]:
         from hefesto_dualsense4unix.profiles.autoswitch import jogo_do_wrapper_vivo
         from hefesto_dualsense4unix.profiles.manager import perfil_do_appid
         from hefesto_dualsense4unix.utils.session import a_escolha_do_usuario

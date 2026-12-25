@@ -185,6 +185,8 @@ class ExternalIdentityRegistry(GravaAFilaAoSoltar):
             }
 
     def _guardados_locked(self) -> set[str]:
+        if not self._guardados:
+            return set()
         agora = self._agora_do_prazo_locked()
         return {
             key

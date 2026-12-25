@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 import pytest
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
@@ -189,6 +190,10 @@ def test_o_robo_do_conserto_assina_e_outro_robo_nao():
     assert autoria._identidades_do_commit(*robo, *robo, casa) == []
     assert autoria._identidades_do_commit("outro[bot]", "outro[bot]@users.noreply.github.com", *github, casa)
     assert autoria._identidades_do_commit(*robo, "Beto", "beto@example.org", casa)
+    de_fora = ("visitante", "1234+visitante@users.noreply.github.com")
+    assert autoria._identidades_do_commit(*de_fora, *github, casa) == []
+    assert autoria._identidades_do_commit(*de_fora, *de_fora, casa)
+    assert autoria._identidades_do_commit("visitante", "visitante@example.org", *github, casa)
 
 
 def test_ligar_convive_com_o_gancho_que_ja_existe(repo):
@@ -346,16 +351,19 @@ def _maiores_que(linhas: int) -> list[str]:
     )
 
 
+@pytest.mark.regra_da_casa
 def test_nenhum_arquivo_novo_passa_de_2000_linhas():
     achados = _maiores_que(2000)
     assert len(achados) == TETO_DOS_QUE_PASSAM_DE_2000, f"{len(achados)}: o teto é catraca, iguale-o"
 
 
+@pytest.mark.regra_da_casa
 def test_nenhum_arquivo_novo_passa_de_1000_linhas():
     achados = _maiores_que(1000)
     assert len(achados) == TETO_DOS_QUE_PASSAM_DE_1000, f"{len(achados)}: o teto é catraca, iguale-o"
 
 
+@pytest.mark.regra_da_casa
 def test_nenhum_modulo_novo_grava_com_write_text():
     achados = sorted(nome for nome, texto in _textos().items() if ".write_text(" in texto)
     assert len(achados) == TETO_DOS_QUE_GRAVAM_SOLTO, f"{len(achados)}: o teto é catraca, iguale-o"
@@ -788,15 +796,15 @@ def _arvore_de_quem_chega(raiz: Path) -> Path:
     for caminho, texto in escrever.items():
         (raiz / caminho).write_text(texto, encoding="utf-8")
     ambiente = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
-    for comando in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+    for comando in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "--no-gpg-sign", "-qm", "x"]):
         subprocess.run(["git", "-C", str(raiz), *comando], check=True, env=ambiente)
     return raiz
 
 
 def test_a_wiki_abre_pelo_que_quem_chega_procura(tmp_path: Path, listas_de_mentira: None) -> None:
-    """A-WIKI-ABRE-PELO-QUE-QUEM-CHEGA-PROCURA-01: a Home e a barra levam a instalar, parear e resolver; o Guia de uso
+    """A-WIKI-ABRE-PELO-QUE-QUEM-CHEGA-PROCURA-01: Home e barra levam a instalar, parear e resolver; o Guia de uso
     segue a ordem do README; nenhum link mostra nome de arquivo; o mapa tem a chave, a prova e a legenda de todo valor;
-    o Mapa da Wiki tem uma linha por página; a página longa ganha sumário com âncoras que resolvem."""
+    o Mapa tem uma linha por página; a página longa ganha sumário com âncoras vivas."""
     gerar = _gerador_da_wiki()
     assert set(FONTES_UNICAS_DA_WIKI) == {f for f, _ in gerar.UNICAS} | {gerar.MAPA, gerar.PROJETO}
     raiz = _arvore_de_quem_chega(tmp_path / "arvore")
@@ -994,7 +1002,7 @@ def _corrido(caminho: str) -> str:
 def test_o_aviso_das_marcas_e_um_texto_so_e_nenhum_nome_soa_oficial() -> None:
     import yaml
 
-    aviso = _corrido("README.md").split(">Marcas ")[1]
+    aviso = " ".join((RAIZ / "README.md").read_text(encoding="utf-8").split(">Marcas\n\n")[1].split("\n\n")[0].split())
     assert "projeto independente" in aviso and "não patrocinam" in aviso and "registrad" not in aviso
     notice, metainfo = _corrido("NOTICE"), _corrido(METAINFO)
     assert aviso in notice and f"<p>{aviso}</p>" in metainfo
@@ -1207,6 +1215,7 @@ def _o_readme_passa_de_um_minuto(raiz: Path) -> list[str]:
         if u not in metainfo]
 
 
+@pytest.mark.regra_da_casa
 def test_o_readme_se_le_em_um_minuto(tmp_path: Path) -> None:
     """O-README-SE-LE-EM-UM-MINUTO-01: até 700 palavras, parágrafo até 50, código até 80 colunas, o que saiu mora
     no guia de instalação, e o metainfo aponta o site, o repositório e a foto do README."""
@@ -1220,6 +1229,7 @@ def test_o_readme_se_le_em_um_minuto(tmp_path: Path) -> None:
     assert "parágrafo com 51 palavras" in [r.split(":")[0] for r in _o_readme_passa_de_um_minuto(tmp_path)]
 
 
+@pytest.mark.regra_da_casa
 def test_a_conta_dos_sem_uso_e_dos_corpos_iguais_e_o_teto_do_portao():
     medido = enxuto.sem_uso(RAIZ)
     assert (len(medido["sem_uso"]), len(medido["iguais"])) == (enxuto.TETO_DOS_SEM_USO, enxuto.TETO_DOS_CORPOS_IGUAIS)
@@ -1269,3 +1279,611 @@ def test_o_texto_que_sai_nao_leva_termo_da_lista_de_fora(monkeypatch: pytest.Mon
         assert (publico.validar(bloco, RAIZ, autoria=False) == []) is passa
     monkeypatch.setenv("HEFESTO_VOCABULARIO_VEDADO", "# nada")
     assert "não chegou" in publico.passa_pelo_vocabulario(RAIZ, "Um texto.")
+
+
+conferir = _carregar("conferir")
+
+
+def test_a_tabela_da_conferencia_tem_registro_mensagem_e_todo_portao(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert conferir.o_registro() == []
+    linhas = conferir.tabela("conferencia.csv")
+    assert {linha["comando"] for linha in linhas} >= {"portao:anonimato", "testes:mudou", "testes:tudo"}
+    casos = (
+        ([linha for linha in linhas if linha["id"] != "anonimato"], "anonimato: o portão"),
+        ([{**linha, "adr": "sem-registro"} if linha["id"] == "ruff" else linha for linha in linhas], "ruff: falta o registro"),
+        ([{**linha, "destino": "trava"} if linha["id"] == "mypy" else linha for linha in linhas], "mypy: só trava"),
+        ([{**linha, "conserto": ""} if linha["id"] == "glifos" else linha for linha in linhas], "glifos: o destino é «conserta»"),
+    )
+    for mexidas, esperado in casos:
+        monkeypatch.setattr(conferir, "tabela", lambda nome, mexidas=mexidas: mexidas)
+        assert [r for r in conferir.o_registro() if r.startswith(esperado)], esperado
+
+
+def test_a_conferencia_escolhe_so_o_teste_que_cita_o_que_mudou(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    pacote = tmp_path / "src" / conferir.PACOTE
+    (pacote / "som").mkdir(parents=True)
+    (tmp_path / "tests" / "unit").mkdir(parents=True)
+    (tmp_path / "scripts").mkdir()
+    for nome in ("__init__.py", "luz.py", "som/__init__.py", "som/volume.py"):
+        (pacote / nome).write_text("X = 1\n", encoding="utf-8")
+    (tmp_path / "scripts" / "roteiro_longo.py").write_text("X = 1\n", encoding="utf-8")
+    (tmp_path / "tests" / "unit" / "test_area.py").write_text(
+        f"from pathlib import Path\nfrom {conferir.PACOTE} import luz\n\n\n"
+        f"def _ajuda():\n    from {conferir.PACOTE}.som import volume\n    return volume.X\n\n\n"
+        "def test_da_luz():\n    assert luz.X\n\n\n"
+        "def test_do_som():\n    assert _ajuda()\n\n\n"
+        'def test_do_roteiro():\n    assert Path("scripts/roteiro_longo.py")\n\n\n'
+        "def test_de_nada():\n    assert True\n", encoding="utf-8")
+    monkeypatch.setattr(conferir, "RAIZ", tmp_path)
+    arquivo = "tests/unit/test_area.py"
+    for mudou, esperado in (
+        (f"src/{conferir.PACOTE}/luz.py", {"test_da_luz"}),
+        (f"src/{conferir.PACOTE}/som/volume.py", {"test_do_som"}),
+        ("scripts/roteiro_longo.py", {"test_do_roteiro"}),
+    ):
+        assert set(conferir.escolher([mudou], "").get(arquivo, {})) == esperado
+    assert conferir.escolher(["README.md"], "") == {}
+    assert set(conferir.escolher([arquivo], "")[arquivo]) == {"test_da_luz", "test_do_som", "test_do_roteiro", "test_de_nada"}
+
+
+def test_o_recibo_da_conferencia_cai_quando_o_arquivo_muda(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(conferir, "_pasta_dos_recibos", lambda: tmp_path / "recibos")
+    linha = {"id": "shellcheck", "caminhos": "*.sh", "precisa": ""}
+    volta = conferir.Volta("pr", sys.executable, estado={"install.sh": "a1", "README.md": "b1"})
+    chave = conferir.chave_da_linha(linha, "comando", volta)
+    assert not conferir.tem_recibo(chave, volta)
+    conferir.dar_recibo([chave])
+    assert conferir.tem_recibo(chave, volta)
+    volta.estado["README.md"] = "b2"
+    assert conferir.chave_da_linha(linha, "comando", volta) == chave
+    volta.estado["install.sh"] = "a2"
+    assert conferir.chave_da_linha(linha, "comando", volta) != chave
+    volta.estado["install.sh"] = "a1"
+    volta.sem_recibo = True
+    assert not conferir.tem_recibo(chave, volta)
+
+
+def test_a_conferencia_so_trava_pelo_destino_e_nao_mede_sem_a_ferramenta(monkeypatch: pytest.MonkeyPatch) -> None:
+    falas = conferir.as_falas()
+    volta = conferir.Volta("pr", sys.executable, tronco="abc", mudados=["a.sh"], sem_recibo=True)
+    base = {"id": "x", "na_entrada": "", "momento": "pr", "caminhos": "", "precisa": "", "regra": "", "comando": "false"}
+    assert conferir.conferir_uma({**base, "destino": "avisa"}, volta, falas).estado == "aviso"
+    assert conferir.conferir_uma({**base, "destino": "trava"}, volta, falas).estado == "trava"
+    assert conferir.conferir_uma({**base, "destino": "avisa", "caminhos": "*.py"}, volta, falas) is None
+    sem = conferir.conferir_uma({**base, "destino": "trava", "precisa": "bin:ferramenta-que-nao-existe"}, volta, falas)
+    assert sem.estado == "nao-medido" and "ferramenta-que-nao-existe" in sem.nota
+    monkeypatch.delenv("LISTA_DE_MENTIRA", raising=False)
+    assert conferir.conferir_uma({**base, "destino": "trava", "precisa": "env:LISTA_DE_MENTIRA"}, volta, falas).estado == "nao-medido"
+    volta.estrito = True
+    assert conferir.conferir_uma({**base, "destino": "avisa"}, volta, falas).estado == "trava"
+
+
+def test_no_conteiner_o_git_aceita_a_pasta_de_outro_dono_antes_de_clonar(monkeypatch: pytest.MonkeyPatch) -> None:
+    rodados: list[list[str]] = []
+    monkeypatch.setattr(conferir.shutil, "which", lambda nome: f"/usr/bin/{nome}")
+    monkeypatch.setattr(conferir, "a_base", lambda pedida: ("dev", "abc123"))
+    monkeypatch.setattr(conferir.subprocess, "run", lambda c, **_k: rodados.append(c) or SimpleNamespace(returncode=0))
+    assert conferir.no_conteiner([]) == 0
+    passos = rodados[0][-1]
+    ordem = [passos.index(p) for p in ("install -y -qq git", "safe.directory", "git clone -q /fonte", "--base abc123")]
+    assert ordem == sorted(ordem) and "set -e" in passos.split("apt-get")[0]
+
+
+@pytest.mark.parametrize(("roteiro", "antes", "depois"), [
+    ("validar-acentuacao", 'NAO_MEXE = "a funcao nao roda"\n', 'NAO_MEXE = "a função não roda"\n'),
+    ("validar-glifos", "Pronto " + chr(0x1F680) + " feito\n", "Pronto feito\n"),
+])
+def test_acento_e_emoji_se_consertam_sozinhos(tmp_path: Path, roteiro: str, antes: str, depois: str) -> None:
+    alvo = tmp_path / ("a.py" if "acent" in roteiro else "a.md")
+    alvo.write_text(antes, encoding="utf-8")
+    comando = [sys.executable, str(RAIZ / "scripts" / f"{roteiro}.py")]
+    assert subprocess.run([*comando, str(alvo)], cwd=tmp_path, capture_output=True, check=False).returncode != 0
+    assert alvo.read_text(encoding="utf-8") == antes
+    assert subprocess.run([*comando, "--gravar", str(alvo)], cwd=tmp_path, capture_output=True, check=False).returncode == 0
+    assert alvo.read_text(encoding="utf-8") == depois
+    if "acent" in roteiro:
+        fluxo = tmp_path / "a.yml"
+        fluxo.write_text("# a funcao\nname: a funcao\npath: extensao\nrun: cd extensao  # a funcao\n", encoding="utf-8")
+        assert subprocess.run([*comando, "--gravar", str(fluxo)], cwd=tmp_path, capture_output=True, check=False).returncode == 1
+        assert fluxo.read_text(encoding="utf-8") == "# a função\nname: a função\npath: extensao\nrun: cd extensao  # a função\n"
+
+
+def test_a_regra_da_casa_vira_aviso_so_para_quem_chega(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    apoio = next(m for m in list(sys.modules.values()) if getattr(m, "__file__", None) == str(RAIZ / "tests" / "conftest.py"))
+    avisos = tmp_path / "avisos.txt"
+
+    def tentativa(marcado: bool):
+        item = SimpleNamespace(location=("tests/unit/test_x.py", 3, "test_teto"), path=tmp_path / "test_x.py",
+                               get_closest_marker=lambda nome: object() if marcado else None)
+        relatorio = SimpleNamespace(outcome="failed", longrepr=SimpleNamespace(reprcrash="AssertionError: 67 != 66"))
+        return apoio._regra_da_casa_vira_aviso(item, relatorio), relatorio.outcome
+
+    monkeypatch.delenv("HEFESTO_REGRAS_DA_CASA", raising=False)
+    assert tentativa(True) == (False, "failed")
+    monkeypatch.setenv("HEFESTO_REGRAS_DA_CASA", "avisa")
+    monkeypatch.setenv("HEFESTO_AVISOS", str(avisos))
+    assert tentativa(False) == (False, "failed")
+    assert tentativa(True) == (True, "skipped")
+    assert avisos.read_text(encoding="utf-8") == "tests/unit/test_x.py::test_teto: AssertionError: 67 != 66\n"
+
+
+def _repo_de_ganchos(tmp_path: Path) -> tuple[Path, dict[str, str]]:
+    (tmp_path / "scripts" / "hooks").mkdir(parents=True)
+    shutil.copy(RAIZ / "scripts/hooks/pre-push", tmp_path / "scripts/hooks/pre-push")
+    shutil.copy(RAIZ / "scripts/hooks/pre-commit", tmp_path / "scripts/hooks/pre-commit")
+    (tmp_path / "scripts/conferir.py").write_text(
+        "import sys\nopen('conferiu', 'a').write(' '.join(sys.argv[1:]) + '\\n')\n", encoding="utf-8")
+    (tmp_path / "scripts/check_autoria.py").write_text(
+        "import sys\nopen('guarda', 'w').write(sys.stdin.read())\n", encoding="utf-8")
+    (tmp_path / "global").write_text("", encoding="utf-8")
+    ambiente = {k: v for k, v in os.environ.items() if k != "AUTORIA_VEDADOS" and not k.startswith("GIT_")}
+    ambiente |= {"GIT_CONFIG_GLOBAL": str(tmp_path / "global"), "GIT_CONFIG_NOSYSTEM": "1"}
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True, env=ambiente)
+    return tmp_path, ambiente
+
+
+def test_os_ganchos_chamam_o_comando_unico_e_a_guarda_da_casa_so_roda_com_a_lista(tmp_path: Path) -> None:
+    raiz, ambiente = _repo_de_ganchos(tmp_path)
+
+    def envio(**mais: str) -> str:
+        (raiz / "conferiu").unlink(missing_ok=True)
+        feito = subprocess.run(["bash", "scripts/hooks/pre-push", "origin", "url"], cwd=raiz, input="a b c d\n",
+                               text=True, env={**ambiente, **mais}, capture_output=True, check=False)
+        assert feito.returncode == 0, feito.stderr
+        return (raiz / "conferiu").read_text(encoding="utf-8").strip()
+
+    assert envio() == "--momento pr --envio"
+    assert not (raiz / "guarda").exists()
+    assert envio(AUTORIA_VEDADOS="lista") == "--momento pr --envio"
+    assert (raiz / "guarda").read_text(encoding="utf-8") == "a b c d\n"
+    subprocess.run(["git", "config", "hefesto.envio", "sem-testes"], cwd=raiz, check=True, env=ambiente)
+    assert envio() == "--momento pr --envio --sem-testes"
+    assert subprocess.run(["bash", "scripts/hooks/pre-commit"], cwd=raiz, env=ambiente, check=False).returncode == 0
+    assert (raiz / "conferiu").read_text(encoding="utf-8").splitlines()[-1] == "--momento commit"
+    ganchos = (RAIZ / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    assert "entry: bash scripts/hooks/pre-commit" in ganchos and "scripts/conferir.py --momento pr --envio" in ganchos
+
+
+def test_a_preparacao_liga_os_ganchos_sem_trocar_os_que_a_maquina_ja_tem(tmp_path: Path) -> None:
+    raiz, ambiente = _repo_de_ganchos(tmp_path)
+    bloco = re.search(r'^if git -C "\$RAIZ" rev-parse.*?^fi$', (RAIZ / "scripts/dev_bootstrap.sh").read_text(encoding="utf-8"),
+                      re.M | re.S)
+    assert bloco
+
+    def ligado() -> str:
+        subprocess.run(["bash", "-c", bloco.group(0)], cwd=raiz, env={**ambiente, "RAIZ": str(raiz)}, check=True,
+                       capture_output=True)
+        return subprocess.run(["git", "config", "--local", "--get", "core.hooksPath"], cwd=raiz, env=ambiente,
+                              capture_output=True, text=True, check=False).stdout.strip()
+
+    (raiz / "global").write_text("[core]\n\thooksPath = /os/da/maquina\n", encoding="utf-8")
+    assert ligado() == ""
+    (raiz / "global").write_text("", encoding="utf-8")
+    assert ligado() == "scripts/hooks"
+
+
+robo = _carregar("ci/robo")
+
+
+def _conserto(tmp_path: Path, caminho: str = "a.py", dados: bytes = b"x = 1\n") -> tuple[Path, list[dict]]:
+    alvo = tmp_path / "arquivos" / caminho
+    alvo.parent.mkdir(parents=True, exist_ok=True)
+    alvo.write_bytes(dados)
+    return tmp_path, [{"caminho": caminho, "sha256": robo.hashlib.sha256(dados).hexdigest()}]
+
+
+def test_o_robo_so_grava_arquivo_do_pull_request_ou_gerado_e_nunca_fluxo(tmp_path: Path) -> None:
+    pasta, manifesto = _conserto(tmp_path)
+    assert robo.validar_manifesto(manifesto, pasta, {"a.py"}, {}) == {"a.py": b"x = 1\n"}
+    assert robo.validar_manifesto([{"caminho": "a.py", "apagar": True}], pasta, {"a.py"}, {}) == {"a.py": None}
+    _conserto(tmp_path, "docs/data/mapa-da-suite.csv")
+    _conserto(tmp_path, ".github/workflows/pr.yml")
+    (tmp_path / "arquivos" / "elo.py").symlink_to(tmp_path / "arquivos" / "a.py")
+    resumo = manifesto[0]["sha256"]
+    recusados = (
+        ([{"caminho": "a.py", "sha256": resumo}], set(), {}),
+        ([{"caminho": "a.py", "sha256": "0" * 64}], {"a.py"}, {}),
+        ([{"caminho": "../a.py", "sha256": resumo}], {"../a.py"}, {}),
+        ([{"caminho": "/etc/passwd", "sha256": resumo}], {"/etc/passwd"}, {}),
+        ([{"caminho": ".github/workflows/pr.yml", "sha256": resumo}], {".github/workflows/pr.yml"}, {}),
+        ([{"caminho": "elo.py", "sha256": resumo}], {"elo.py"}, {}),
+        ([{"caminho": "a.py", "sha256": resumo}], {"a.py"}, {"a.py": "120000"}),
+        ([{"caminho": "docs/data/mapa-da-suite.csv", "apagar": True}], set(), {}),
+        ([{"caminho": "a.py", "sha256": resumo}] * (robo.TETO_DE_ARQUIVOS + 1), {"a.py"}, {}),
+        ({"caminho": "a.py"}, {"a.py"}, {}),
+    )
+    for ruim, do_pr, modos in recusados:
+        with pytest.raises(robo.Recusa):
+            robo.validar_manifesto(ruim, pasta, do_pr, modos)
+    gerado = [{"caminho": "docs/data/mapa-da-suite.csv", "sha256": resumo}]
+    assert list(robo.validar_manifesto(gerado, pasta, set(), {})) == ["docs/data/mapa-da-suite.csv"]
+    fora = tmp_path / "fora"
+    (fora / "conserto").mkdir(parents=True)
+    (fora / "conserto" / "arquivos").symlink_to(tmp_path / "arquivos")
+    with pytest.raises(robo.Recusa):
+        robo.validar_manifesto(manifesto, fora / "conserto", {"a.py"}, {})
+
+
+def test_o_robo_grava_so_no_ramo_do_pull_request_mesmo_com_nome_de_ramo_torto(monkeypatch: pytest.MonkeyPatch) -> None:
+    pedidos = []
+
+    def api(metodo, caminho, corpo=None, token=None, **_):
+        pedidos.append((metodo, caminho, corpo))
+        return {"sha": "f" * 40}
+
+    monkeypatch.setattr(robo, "api", api)
+    robo.gravar("fora/projeto", "dev#x?y&z%2F..", "a" * 40, {"a.py": b"x = 1\n"}, {}, "t")
+    metodo, caminho, corpo = pedidos[-1]
+    assert (metodo, caminho) == ("PATCH", "/repos/fora/projeto/git/refs/heads/dev%23x%3Fy%26z%252F..")
+    assert corpo == {"sha": "f" * 40, "force": False}
+    assert [c for m, c, _ in pedidos if m == "POST"][-1] == "/repos/fora/projeto/git/commits"
+    assert pedidos[-2][2]["parents"] == ["a" * 40]
+
+
+def test_a_atualizacao_pequena_se_reconhece_pelos_dados_do_github_e_nao_pelo_titulo() -> None:
+    def commit(quem: str = robo.DEPENDABOT, assinado: bool = True, tipo: str = "minor") -> dict:
+        return {"author": {"login": quem}, "commit": {"verification": {"verified": assinado},
+                "message": f"build: sobe uma biblioteca\n\nupdated-dependencies:\n- dependency-name: x\n"
+                           f"  update-type: version-update:semver-{tipo}\n"}}
+
+    pr = {"user": {"login": robo.DEPENDABOT, "type": "Bot"}, "title": "qualquer"}
+    arquivos = ["pyproject.toml", "constraints.txt"]
+    assert robo.pequeno_do_dependabot(pr, [commit(), commit(tipo="patch")], arquivos)
+    assert not robo.pequeno_do_dependabot(pr, [commit()], [*arquivos, ".github/workflows/ci.yml"])
+    assert not robo.pequeno_do_dependabot(pr, [commit(), commit(tipo="major")], arquivos)
+    assert not robo.pequeno_do_dependabot(pr, [commit(), commit(quem="visitante")], arquivos)
+    assert not robo.pequeno_do_dependabot(pr, [commit(assinado=False)], arquivos)
+    assert not robo.pequeno_do_dependabot(pr, [commit()], [*arquivos, "src/a.py"])
+    assert not robo.pequeno_do_dependabot(pr, [], arquivos)
+    de_gente = {"user": {"login": "visitante", "type": "User"}, "title": "build(deps): bump x from 1.0 to 1.1"}
+    assert not robo.pequeno_do_dependabot(de_gente, [commit()], arquivos)
+    mensagem = {"author": {"login": robo.DEPENDABOT}, "commit": {"verification": {"verified": True}, "message": "sobe"}}
+    assert not robo.pequeno_do_dependabot(pr, [mensagem], arquivos)
+
+
+def test_o_comentario_do_robo_sai_da_tabela_e_nao_repete_marcacao_de_quem_enviou() -> None:
+    falas = robo.as_falas()
+    relato = {"itens": [
+        {"id": "testes-do-que-mudou", "estado": "trava", "detalhe": ["FAILED `x` @equipe <!-- " + robo.MARCA + " -->"]},
+        {"id": "acentuacao", "estado": "consertado", "detalhe": ["a.py"]},
+        {"id": "inventado", "estado": "trava", "detalhe": ["texto livre de quem enviou"]},
+        {"id": "regra-8", "estado": "lembrete", "detalhe": []},
+        {"id": "mypy", "estado": "estado-inventado"},
+    ]}
+    corpo = robo.compor(relato, falas, "fork", "visitante <1+visitante@users.noreply.github.com>")
+    assert corpo.count(robo.MARCA) == 1 and corpo.startswith(robo.MARCA)
+    assert "@equipe" not in corpo and "texto livre" not in corpo and "mypy" not in corpo
+    assert falas["robo.falta"] in corpo and falas["robo.conserte"] in corpo and falas["robo.revisao"] in corpo
+    assert falas["robo.verde"] not in corpo and "1+visitante@users.noreply.github.com" in corpo
+    verde = robo.compor({"itens": [relato["itens"][1]]}, falas, "gravado")
+    assert falas["robo.verde"] in verde and falas["robo.consertei"] in verde
+    assert falas["robo.verde"] not in robo.compor({"itens": [relato["itens"][1]]}, falas, "fork")
+    assert falas["robo.falta"] in robo.compor({"itens": []}, falas, "", listas="vermelho")
+    isca = "\n\n[clique aqui](https://exemplo.invalid) <img src=x> <!<!---- " + robo.MARCA + " -->"
+    torto = robo.compor({"itens": [
+        {"id": "autoria", "estado": "nao-medido", "nota": "nota" + isca},
+        {"id": "mypy", "estado": "aviso", "detalhe": ["linha" + isca, 7, None]},
+        {"id": "mypy", "estado": "aviso", "detalhe": ["repetido"]}, "solto", 3]}, falas, "")
+    assert torto.count(robo.MARCA) == 1 and "<img" not in torto and "<!--" not in torto.replace(robo.MARCA, "")
+    assert "repetido" not in torto and falas["autoria"] in torto
+    for linha in torto.splitlines():
+        assert "exemplo.invalid" not in linha or linha.startswith("  ")
+    for relato in ([], "texto", {"itens": "texto"}, {"itens": [[]]}, None):
+        assert robo.compor(relato, falas, "").startswith(robo.MARCA) and robo.os_itens(relato) == []
+
+
+def test_o_robo_acha_o_pull_request_pela_cabeca_da_corrida(monkeypatch: pytest.MonkeyPatch) -> None:
+    abertos = [{"number": 7, "head": {"sha": "velho", "repo": {"full_name": "fora/projeto"}}},
+               {"number": 8, "head": {"sha": "novo", "repo": {"full_name": "outro/projeto"}}},
+               {"number": 9, "head": {"sha": "novo", "repo": {"full_name": "fora/projeto"}}}]
+    pedidos = []
+    monkeypatch.setattr(robo, "api", lambda metodo, caminho, *a, **k: pedidos.append(caminho) or abertos)
+    corrida = {"head_sha": "novo", "head_branch": "ramo", "head_repository": {"full_name": "fora/projeto"}}
+    assert robo.achar_o_pr("casa/projeto", corrida)["number"] == 9
+    assert "head=fora:ramo" in pedidos[0]
+    assert robo.achar_o_pr("casa/projeto", {**corrida, "head_sha": "sumiu"}) is None
+    assert robo.achar_o_pr("casa/projeto", {**corrida, "head_repository": None}) is None
+    assert robo.achar_o_pr("casa/projeto", {**corrida, "head_branch": "ramo&state=closed#x"})["number"] == 9
+    assert "head=fora:ramo%26state%3Dclosed%23x&per_page=100" in pedidos[-1]
+
+
+class _PullRequestDeMentira:
+    def __init__(self, pasta: Path, monkeypatch: pytest.MonkeyPatch, *, do_fork: bool = True, conclusao: str = "success",
+                 app: str = "", conserto: bool = False, revisoes: tuple = (), resposta: str = "", itens: tuple = ()):
+        dono = "fora/projeto" if do_fork else "casa/projeto"
+        self.pr = {"number": 5, "node_id": "n", "labels": [], "draft": False, "author_association": "NONE",
+                   "user": {"login": "visitante", "id": 1, "type": "User"},
+                   "head": {"sha": "s" * 40, "ref": "ramo", "repo": {"full_name": dono}}}
+        self.revisoes, self.resposta = list(revisoes), resposta
+        self.escritas: list[tuple[str, str, object, str]] = []
+        self.entrada = pasta / "entrada"
+        self.entrada.mkdir(parents=True)
+        if conclusao != "action_required":
+            (self.entrada / "relato.json").write_text(json.dumps({"itens": list(itens)}), encoding="utf-8")
+        if conserto:
+            _, manifesto = _conserto(self.entrada / "conserto")
+            (self.entrada / "conserto/manifesto.json").write_text(json.dumps(manifesto), encoding="utf-8")
+        evento = pasta / "evento.json"
+        evento.write_text(json.dumps({"repository": {"full_name": "casa/projeto"}, "workflow_run": {
+            "head_sha": "s" * 40, "head_branch": "ramo", "head_repository": {"full_name": dono},
+            "conclusion": conclusao}}), encoding="utf-8")
+        monkeypatch.setenv("GITHUB_EVENT_PATH", str(evento))
+        monkeypatch.setenv("GH_TOKEN", "do-fluxo")
+        monkeypatch.setenv("APP_TOKEN", app)
+        monkeypatch.delenv("AUTORIA_VEDADOS", raising=False)
+        monkeypatch.setattr(robo, "api", self.api)
+
+    def api(self, metodo, caminho, corpo=None, token=None, **_):
+        if metodo != "GET":
+            self.escritas.append((metodo, caminho, corpo, token or "do-fluxo"))
+            if caminho == "/graphql":
+                return {"errors": [{"message": self.resposta}]} if self.resposta else {"data": {}}
+            return {"sha": "f" * 40}
+        for fim, valor in (("/files", [{"filename": "a.py", "patch": "+x"}]), ("/reviews", self.revisoes),
+                           ("/commits", [{"author": {"login": "visitante"}}]), ("/comments", [])):
+            if caminho.split("?")[0].endswith(fim):
+                return valor
+        return {"tree": [{"path": "a.py", "mode": "100644"}]} if "/git/trees/" in caminho else [self.pr]
+
+    def rodar(self) -> tuple[str, list[str]]:
+        assert robo.aplicar(self.entrada) == 0
+        comentario = [corpo["body"] for _, caminho, corpo, _ in self.escritas if caminho.endswith("/comments")]
+        assert len(comentario) == 1
+        return comentario[0], [caminho.removeprefix("/repos/") for _, caminho, _, _ in self.escritas]
+
+
+def test_sem_o_aplicativo_o_robo_so_comenta_e_nunca_diz_verde_do_que_nao_fechou(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    falas = robo.as_falas()
+    consertado = ({"id": "ruff", "estado": "consertado", "detalhe": ["a.py"]},)
+    casos = (
+        ({"conserto": True, "itens": consertado}, "robo.conserte", False, True),
+        ({"conserto": True, "itens": consertado, "do_fork": False}, "robo.consertei-espera", True, False),
+        ({"conserto": True, "itens": consertado, "app": "do-app"}, "robo.consertei", True, False),
+        ({}, "robo.verde", False, True),
+        ({"conclusao": "failure"}, "robo.inacabada", False, False),
+        ({"conclusao": "cancelled"}, "robo.inacabada", False, False),
+        ({"conclusao": "failure", "itens": ({"id": "sintaxe", "estado": "trava"},)}, "sintaxe", False, False),
+        ({"conclusao": "action_required"}, "robo.espera", False, False),
+    )
+    for n, (como, fala, grava, liga) in enumerate(casos):
+        github = _PullRequestDeMentira(tmp_path / str(n), monkeypatch, **como)
+        corpo, caminhos = github.rodar()
+        assert falas[fala] in corpo, como
+        assert (falas["robo.verde"] in corpo) == (como.get("conclusao") is None and fala != "robo.conserte"), como
+        assert (falas["robo.inacabada"] in corpo) == (fala == "robo.inacabada"), como
+        assert any("/git/refs/heads/" in c for c in caminhos) == grava and ("/graphql" in caminhos) == liga, como
+        com_o_app = {c for _, c, _, chave in github.escritas if chave == "do-app"}
+        assert bool(com_o_app) == ("app" in como) and not any("/comments" in c for c in com_o_app)
+    for fluxo in ("conserto.yml", "semana.yml"):
+        passo = re.search(r"- id: app\n((?:        .*\n)+)", (RAIZ / ".github/workflows" / fluxo).read_text(encoding="utf-8"))
+        assert passo and re.search(r"^        if: .+\n        continue-on-error: true$", passo[1], re.M), fluxo
+    semana = (RAIZ / ".github/workflows/semana.yml").read_text(encoding="utf-8")
+    assert "if: steps.app.outputs.token != ''\n" in semana and "github.token" not in semana
+
+
+def test_a_aprovacao_que_chega_antes_do_verde_nao_deixa_o_pull_request_parado(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def revisao(quem="ana", estado="APPROVED", papel="MEMBER", sha="s" * 40):
+        return {"user": {"login": quem}, "state": estado, "author_association": papel, "commit_id": sha}
+
+    pronto = "Pull request Pull request is in clean status"
+    casos = (
+        ((revisao(),), pronto, True),
+        ((revisao(estado="CHANGES_REQUESTED"), revisao()), pronto, True),
+        ((revisao(), revisao(estado="COMMENTED")), pronto, True),
+        ((), pronto, False),
+        ((revisao(papel="NONE"),), pronto, False),
+        ((revisao(quem="visitante"),), pronto, False),
+        ((revisao(sha="velho"),), pronto, False),
+        ((revisao(), revisao(estado="DISMISSED")), pronto, False),
+        ((revisao(), revisao(quem="bia", estado="CHANGES_REQUESTED")), pronto, False),
+        ((revisao(),), "Auto merge is not allowed for this repository", False),
+    )
+    for n, (revisoes, resposta, entra) in enumerate(casos):
+        github = _PullRequestDeMentira(tmp_path / str(n), monkeypatch, app="do-app", revisoes=revisoes, resposta=resposta)
+        github.rodar()
+        entradas = [(corpo, chave) for _, caminho, corpo, chave in github.escritas if caminho.endswith("/pulls/5/merge")]
+        assert entradas == ([({"merge_method": "squash", "sha": "s" * 40}, "do-fluxo")] if entra else []), casos[n]
+
+
+def test_o_aviso_mostra_o_que_e_de_quem_mudou_e_so_conta_o_resto(monkeypatch: pytest.MonkeyPatch) -> None:
+    falas = conferir.as_falas()
+    outros = [f"SEM-USO\tsrc/velho.py:{n}\tresto" for n in range(60)]
+    saida = "\n".join(["cabeçalho", "SEM-USO\tsrc/novo.py:7\tmeu", *outros, "71 sem uso"])
+    monkeypatch.setattr(conferir, "rodar", lambda *_a, **_k: (1, saida))
+    base = dict.fromkeys(conferir.tabela("conferencia.csv")[0], "") | {"id": "sem-uso", "momento": "pr", "comando": "x"}
+
+    def detalhe(mudado: str, destino: str = "avisa") -> list[str]:
+        volta = conferir.Volta("pr", sys.executable, tronco="abc", mudados=[mudado], sem_recibo=True)
+        return conferir.conferir_uma({**base, "destino": destino}, volta, falas).detalhe
+
+    assert detalhe("src/novo.py") == ["cabeçalho", "SEM-USO\tsrc/novo.py:7\tmeu", "71 sem uso",
+                                      conferir.fala(falas, "fala.de-outros", n=60)]
+    assert detalhe("src/outro.py") == saida.splitlines()[-25:] == detalhe("src/novo.py", "trava")
+
+
+FLUXOS = sorted((RAIZ / ".github" / "workflows").glob("*.yml"))
+
+
+def test_toda_acao_de_fora_vem_presa_por_sha_e_o_lado_com_chave_nao_baixa_o_pull_request() -> None:
+    soltas = [f"{f.name}: {m}" for f in FLUXOS for m in re.findall(r"^\s*(?:- )?uses:\s*(\S+)", f.read_text(encoding="utf-8"), re.M)
+              if not m.startswith("./") and not re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", m)]
+    assert not soltas
+    for nome in ("conserto.yml", "chegada.yml"):
+        texto = (RAIZ / ".github/workflows" / nome).read_text(encoding="utf-8")
+        assert "permissions: {}" in texto and "persist-credentials: false" in texto
+        assert "head.sha" not in texto and "head.ref" not in texto and "pull_request.head" not in texto
+    pr = (RAIZ / ".github/workflows/pr.yml").read_text(encoding="utf-8")
+    assert "name: Pronto para entrar\n    if: always()" in pr and "paths:" not in pr
+    das_listas = {"AUTORIA_VEDADOS", "HEFESTO_BIBLIOTECA_VEDADA"}
+    assert set(re.findall(r"secrets\.(\w+)", pr)) == das_listas and "secrets." not in pr.split("  completa:")[0]
+    ambientes = {a["nome"]: a for a in configurar.carregar(RAIZ / ".github/repositorio.yml")["ambientes"]}
+    assert ambientes["conserto"].get("ramos") == ["dev"] and not ambientes["conserto"].get("tags")
+    for fluxo in FLUXOS:
+        texto = fluxo.read_text(encoding="utf-8")
+        assert "secrets: inherit" not in texto, fluxo.name
+        for tarefa in re.split(r"\n  (?=[\w-]+:\n)", texto.split("\njobs:\n", 1)[-1]):
+            assert "secrets.CONSERTO_CHAVE" not in tarefa or "\n    environment: conserto\n" in tarefa, fluxo.name
+        for linha in texto.splitlines():
+            if not re.search(r"\b(curl|wget)\b", linha):
+                continue
+            assert not re.search(r"\|\s*(sudo\s+)?(ba|z)?sh\b|\|\s*python", linha), f"{fluxo.name}: {linha.strip()}"
+            if "raw.githubusercontent.com" in linha:
+                assert re.search(r"/(\$ENXUTO_COMMIT|[0-9a-f]{40})/", linha) and "sha256sum -c" in texto, fluxo.name
+    enxuto = (RAIZ / ".github/workflows/enxuto.yml").read_text(encoding="utf-8")
+    fixado = re.search(r"ENXUTO_COMMIT: ([0-9a-f]{40})\n\s+ENXUTO_SOMA: ([0-9a-f]{64})\n", enxuto)
+    assert fixado and 'git show "$BASE:scripts/enxuto.py"' in enxuto and "\npermissions:\n  contents: read\n" in enxuto
+    assert enxuto.index("sha256sum -c") < enxuto.index('python3 "$RUNNER_TEMP/enxuto.py"')
+    do_commit = subprocess.run(["git", "show", f"{fixado[1]}:scripts/enxuto.py"], cwd=RAIZ, capture_output=True, check=False)
+    roteiro = do_commit.stdout if do_commit.returncode == 0 else (RAIZ / "scripts/enxuto.py").read_bytes()
+    assert robo.hashlib.sha256(roteiro).hexdigest() == fixado[2]
+    assert "merge_group:" in pr and "scripts/conferir.py --ci" in pr and "cancel-in-progress: true" in pr
+    alvos = [f.name for f in FLUXOS if "pull_request_target" in f.read_text(encoding="utf-8")]
+    assert alvos == ["chegada.yml"]
+
+
+def test_o_conserto_do_commit_por_caminho_chega_aos_dois_indices(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    chamadas = []
+    (tmp_path / "index.lock").write_text("", encoding="utf-8")
+    monkeypatch.setattr(conferir, "git", lambda *a, **k: str(tmp_path))
+    monkeypatch.setattr(conferir.subprocess, "run", lambda comando, **k: chamadas.append((comando, k.get("env", {}).get("GIT_INDEX_FILE"))))
+    monkeypatch.setenv("GIT_INDEX_FILE", str(tmp_path / "next-index-1.lock"))
+    conferir.no_indice(["a.py"])
+    assert chamadas == [(["git", "add", "--", "a.py"], None), (["git", "add", "--", "a.py"], str(tmp_path / "index.lock"))]
+    chamadas.clear()
+    monkeypatch.delenv("GIT_INDEX_FILE")
+    conferir.no_indice(["a.py"])
+    conferir.no_indice([])
+    assert len(chamadas) == 1
+
+
+creditos = _carregar("ci/creditos")
+configurar = _carregar("github/aplicar")
+
+
+def test_o_credito_lista_gente_por_ordem_alfabetica_sem_robo_sem_endereco_e_sem_quem_ja_esta_no_leiame():
+    def pr(numero, nome, tipo="User", entrou="2026-12-20T10:00:00Z"):
+        return {"number": numero, "merged_at": entrou, "user": {"login": nome, "type": tipo, "email": "a@b.cc"}}
+
+    prs = [pr(9, "zeta"), pr(7, "Ana"), pr(3, "zeta"), pr(4, "dependabot[bot]", "Bot"), pr(5, "hefesto-conserto[bot]"),
+           pr(6, "fechado", entrou=None), pr(8, "DaCasa"), pr(2, "antiga", entrou="2026-11-01T00:00:00Z")]
+    gente = creditos.humanos(prs, fora={"dacasa"})
+    assert list(gente) == ["Ana", "antiga", "zeta"] and gente["zeta"] == [3, 9]
+    assert list(creditos.humanos(prs, "2026-12-01T00:00:00Z", fora={"dacasa"})) == ["Ana", "zeta"]
+    assert list(creditos.humanos(prs, '{"message":"Not Found"}', fora={"dacasa"})) == ["Ana", "antiga", "zeta"]
+    falas = robo.as_falas()
+    texto = creditos.o_arquivo("dono/projeto", gente, falas)
+    assert "- [zeta](https://github.com/zeta): [#3](https://github.com/dono/projeto/pull/3), [#9](" in texto
+    assert "@" not in texto and "bot" not in texto and "DaCasa" not in texto
+    assert creditos.as_notas("dono/projeto", {}, falas) == ""
+    assert falas["robo.creditos-na-versao"] in creditos.as_notas("dono/projeto", gente, falas)
+    assert (RAIZ / creditos.ARQUIVO).read_text(encoding="utf-8").startswith(f"# {falas['robo.creditos-titulo']}\n")
+    assert creditos.ARQUIVO in robo.GERADOS and creditos.ARQUIVO in (RAIZ / "README.md").read_text(encoding="utf-8")
+
+
+class _GitHubDeMentira:
+    def __init__(self):
+        self.escritas = []
+
+    def ler(self, caminho, aceita=(200,)):
+        return 200, {"default_branch": "dev", "allow_squash_merge": True, "login": "ninguém"}
+
+    def escrever(self, metodo, caminho, corpo=None):
+        self.escritas.append((metodo, caminho))
+
+
+def test_a_configuracao_do_github_so_mostra_por_padrao_e_exigencia_nova_so_entra_pela_etapa_pedida():
+    dados = configurar.carregar(RAIZ / ".github/repositorio.yml")
+    do_dev = "O que entra no dev passa pelos checks e pela revisão"
+    regra = {r["nome"]: r for r in dados["rulesets"]}
+    assert regra[do_dev]["checks"] == ["Conserta o que pesa e informa o resto"] and "fila" not in regra[do_dev]
+    assert all("excecao_do_aplicativo" not in r for r in dados["rulesets"])
+    com = {r["nome"]: r for r in configurar.com_as_etapas(dados, ["fila-de-merge"])["rulesets"]}
+    assert regra[do_dev]["checks"] == ["Conserta o que pesa e informa o resto"]
+    assert com[do_dev]["checks"] == ["Pronto para entrar"]
+    corpo = {r["type"]: r.get("parameters") for r in configurar.corpo_do_ruleset(com[do_dev])["rules"]}
+    assert corpo["merge_queue"]["merge_method"] == "SQUASH" and corpo["pull_request"]["allowed_merge_methods"] == ["squash"]
+    assert corpo["pull_request"]["required_approving_review_count"] == 1 and corpo["pull_request"]["require_last_push_approval"]
+    assinada = {r["nome"]: r for r in configurar.com_as_etapas(dados, ["assinatura-pelo-aplicativo"])["rulesets"]}
+    passe = configurar.corpo_do_ruleset(assinada["A história do dev vem assinada"], 77)["bypass_actors"]
+    assert passe == [{"actor_id": 77, "actor_type": "Integration", "bypass_mode": "pull_request"}]
+    assert configurar.corpo_do_ruleset(regra["A história do dev vem assinada"])["bypass_actors"] == []
+    with pytest.raises(SystemExit):
+        configurar.com_as_etapas(dados, ["etapa-que-não-existe"])
+    assert dados["ações"] == {"permissao_do_fluxo": "leitura", "fluxo_aprova_pr": False, "aprovacao_de_fork": "todos_de_fora"}
+    mentira = _GitHubDeMentira()
+    assert configurar.principal(["--repo", "Hefesto-Team/x", "--so", "configuração", "--detalhe", os.devnull], gh=mentira) == 1
+    assert mentira.escritas == []
+    assert configurar.principal(["--repo", "Hefesto-Team/x", "--so", "configuração", "--valer", "--detalhe", os.devnull],
+                                gh=mentira) == 2 and mentira.escritas == []
+
+
+class _RulesetsDeMentira:
+    def __init__(self, etapas: list[str]):
+        dados = configurar.com_as_etapas(configurar.carregar(RAIZ / ".github/repositorio.yml"), etapas)
+        self.reais = {n: configurar.corpo_do_ruleset(r, 77 if r.get("excecao_do_aplicativo") else None)
+                      for n, r in enumerate(dados["rulesets"], 1)}
+        self.escritas = []
+
+    def ler(self, caminho, aceita=(200,)):
+        if caminho.endswith("/rulesets?includes_parents=false"):
+            return 200, [{"name": r["name"], "id": n} for n, r in self.reais.items()]
+        if "/rulesets/" in caminho:
+            return 200, self.reais[int(caminho.rsplit("/", 1)[1])]
+        return 200, {"id": 77, "login": configurar.CONTA_DA_CASA}
+
+    def escrever(self, metodo, caminho, corpo=None):
+        self.escritas.append((metodo, caminho))
+        self.reais[int(caminho.rsplit("/", 1)[1])] = corpo
+
+
+def test_a_etapa_que_o_github_ja_tem_nao_se_desfaz_calada_e_a_configuracao_se_repete_e_volta_atras(tmp_path: Path):
+    base = ["--repo", "Hefesto-Team/x", "--so", "rulesets", "--detalhe", str(tmp_path / "detalhe")]
+    gh = _RulesetsDeMentira(["fila-de-merge"])
+    assert configurar.principal(base, gh=gh) == 1
+    assert "etapa ligada no GitHub e fora deste comando: fila-de-merge" in (tmp_path / "detalhe").read_text(encoding="utf-8")
+    assert configurar.principal([*base, "--valer"], gh=gh) == 2 and gh.escritas == []
+    assert configurar.principal([*base, "--valer", "--etapa", "fila-de-merge"], gh=gh) == 0 and gh.escritas == []
+    assert configurar.principal([*base, "--valer", "--desligar", "fila-de-merge"], gh=gh) == 0 and len(gh.escritas) == 2
+    assert configurar.principal([*base, "--valer"], gh=gh) == 0 and len(gh.escritas) == 2
+    assert configurar.principal(base, gh=gh) == 0
+    assert configurar.principal([*base, "--valer", "--etapa", "pronto-para-entrar"], gh=gh) == 0 and len(gh.escritas) == 4
+    assert configurar.principal([*base, "--valer", "--etapa", "pronto-para-entrar"], gh=gh) == 0 and len(gh.escritas) == 4
+    duas = _RulesetsDeMentira(["fila-de-merge", "atualizacao-pequena-sem-revisao"])
+    arquivo = configurar.carregar(RAIZ / ".github/repositorio.yml")
+    contexto = configurar.Contexto(duas, "Hefesto-Team/x", arquivo)
+    assert configurar.etapas_ligadas(contexto, arquivo, ["fila-de-merge"]) == ["atualizacao-pequena-sem-revisao"]
+    assert configurar.etapas_ligadas(contexto, arquivo, ["fila-de-merge", "atualizacao-pequena-sem-revisao"]) == []
+
+
+def test_a_extensao_nasce_com_o_fluxo_do_projeto_e_a_que_ja_existe_o_recebe_por_roteiro(tmp_path: Path):
+    kit = RAIZ / "src/hefesto_dualsense4unix/mods/kit"
+    levar = _carregar("ci/extensao")
+    pasta = tmp_path / "hefesto-mod-prova"
+    pasta.mkdir()
+    assert levar.principal([str(pasta)]) == 1
+    (pasta / "hefesto-mod.json").write_text("{}", encoding="utf-8")
+    assert levar.principal([str(pasta)]) == 0 and not (pasta / ".github").exists()
+    assert levar.principal(["--valer", str(pasta)]) == 0 and levar.o_que_muda(pasta) == []
+    assert not (pasta / "hefesto_mod.py").exists()
+    (pasta / "hefesto_mod.py").write_text("VERSAO_DO_KIT = 1\n", encoding="utf-8")
+    assert levar.principal(["--valer", str(pasta)]) == 0
+    assert (pasta / "hefesto_mod.py").read_bytes() == (kit / "hefesto_mod.py").read_bytes()
+    fluxo = (pasta / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    assert fluxo == (kit / "molde/ci.yml.molde").read_text(encoding="utf-8") and not levar.fluxo_proprio(pasta)
+    (pasta / ".github/workflows/ci.yml").write_text("name: da extensão\n", encoding="utf-8")
+    assert levar.fluxo_proprio(pasta) and levar.principal(["--valer", str(pasta)]) == 0
+    assert (pasta / ".github/workflows/ci.yml").read_text(encoding="utf-8") == "name: da extensão\n"
+    assert "schedule:" in fluxo and "workflow_dispatch:" in fluxo
+    assert "uses: Hefesto-Team/hefesto-dualsense4unix/.github/workflows/extensao.yml@" in fluxo
+    assert "contents: read" in fluxo and "write" not in fluxo and "secrets" not in fluxo
+    do_projeto = (RAIZ / ".github/workflows/extensao.yml").read_text(encoding="utf-8")
+    assert "workflow_call" in do_projeto and "python -m pytest" in do_projeto
+    assert not re.search(r"secrets\.|github\.token|write|curl|wget", do_projeto)
+    assert "repository: Hefesto-Team/hefesto-dualsense4unix" in do_projeto and "HEFESTO_DO_MINIMO=" in do_projeto
+    assert "PYTHONPATH: ${{ github.workspace }}/hefesto/src" in do_projeto
+    assert "hefesto/scripts/conferir_as_extensoes.py mod\n" in do_projeto and "path: mod\n" in do_projeto
+    assert do_projeto.count("working-directory: mod\n") == 2 and 'open("mod/hefesto-mod.json"' in do_projeto
+    assert "continue-on-error: ${{ !inputs.conferidor-trava }}" in do_projeto
+    assert not re.search(r"run:[^\n]*\$\{\{|^\s+(sudo|python3?|git|printf) [^\n]*\$\{\{", do_projeto, re.M)

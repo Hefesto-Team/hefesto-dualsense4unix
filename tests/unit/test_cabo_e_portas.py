@@ -6198,6 +6198,23 @@ def test_trocar_de_novo_desfaz(disco_c20):
     assert _lido(disco_c20) == antes
 
 
+def test_o_arquivo_de_antes_abre_igual_e_a_primeira_escrita_traz_o_identificador(tmp_path):
+    faces = [{"nome": "Frente do gabinete", "portas": ["1"], "perto": True},
+             {"nome": "Atrás do gabinete", "portas": ["2"]}, {"nome": "Estante", "portas": ["3"]}]
+    alvo = gravar_o_arquivo_de_antes(tmp_path, {"mapa": {"faces": faces}})
+    antes = carregar_maquina().mapa.faces
+    assert [f.nome for f in antes] == [f["nome"] for f in faces]
+    assert maquina.gravar_maquina({"mesa": {"linha_de_visada": "livre"}})
+    gravadas = json.loads(alvo.read_text(encoding="utf-8"))["mapa"]["faces"]
+    assert [(f["nome"], f.get("id")) for f in gravadas] == [
+        ("Frente do gabinete", "frente"), ("Atrás do gabinete", "atras"), ("Estante", None)]
+    assert carregar_maquina().mapa.faces == antes
+    so_o_id = [{c: v for c, v in f.items() if c != "nome" or "id" not in f} for f in gravadas]
+    gravar_o_arquivo_de_antes(tmp_path, {"mapa": {"faces": so_o_id}})
+    assert carregar_maquina().mapa.faces == antes
+    assert {*ee.LUGARES_DA_PORTA, *ee.FACES} == set(maquina.LUGARES_DE_FABRICA.values())
+
+
 def test_o_hub_declarado_vai_com_o_buraco(disco_c20):
     documento = _lido(disco_c20)
     faces = documento["mapa"]["faces"]

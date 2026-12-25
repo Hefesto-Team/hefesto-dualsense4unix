@@ -40,14 +40,18 @@ from hefesto_dualsense4unix.profiles.schema import (
 )
 from hefesto_dualsense4unix.profiles.slug import slugify
 from hefesto_dualsense4unix.profiles.steam_app import (
+    e_janela_de_lancador,
     e_janela_do_cliente_steam,
     steam_appid_from_wm_class,
 )
 from hefesto_dualsense4unix.utils.escrita_inteira import (
+    PedidoQueGrava,
+    anotar_a_falha,
     escrever_inteiro,
     gesto_de_agora,
     gravar_sem_parar_o_laco,
     no_fio_do_laco,
+    quem_pede,
 )
 from hefesto_dualsense4unix.utils.leitura_pela_assinatura import LeituraPelaAssinatura
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -929,8 +933,10 @@ def _classes_de_jogo_do_match(dados: dict[str, object]) -> list[str] | None:
     return [str(classes[0])]
 
 
-def _e_perfil_de_jogo_intocado(dados: dict[str, object]) -> bool:
-    classes = _classes_de_jogo_do_match(dados)
+def _e_perfil_de_jogo_intocado(
+    dados: dict[str, object], classes: list[str] | None = None
+) -> bool:
+    classes = classes or _classes_de_jogo_do_match(dados)
     if classes is None:
         return False
     nome = dados.get("name")
@@ -1296,15 +1302,33 @@ def todo_perfil_no_formato_da_aba_jogar(dest_dir: Path | None = None) -> list[st
 
 
 def _o_freestyle_renasce_se_faltar() -> None:
-    if not (profiles_dir() / ARQUIVO_DO_PADRAO).is_file():
+    alvo = profiles_dir() / ARQUIVO_DO_PADRAO
+    if not alvo.is_file():
+        _prometer_o_freestyle(alvo)
         gravar_sem_parar_o_laco("freestyle-que-falta", _semear_o_freestyle)
 
 
+_FREESTYLE_PROMETIDO: dict[str, dict[str, Any]] = {}
+
+
+def _prometer_o_freestyle(alvo: Path) -> None:
+    fabrica = _seed_source_file(ARQUIVO_DO_PADRAO, _DEFAULT_SEED_SOURCE_DIRS)
+    if fabrica is None or _o_slot_do_usuario_tem_nome_antigo(alvo.parent):
+        return
+    with contextlib.suppress(OSError, ValueError):
+        _FREESTYLE_PROMETIDO[str(alvo)] = json.loads(fabrica.read_text(encoding="utf-8"))
+
+
 def _semear_o_freestyle() -> None:
+    prometidos = dict(_FREESTYLE_PROMETIDO)
     try:
         seed_default_presets()
     except Exception as exc:
         logger.warning("freestyle_nao_renasceu", err=str(exc), err_type=type(exc).__name__)
+    finally:
+        for chave, cru in prometidos.items():
+            if _FREESTYLE_PROMETIDO.get(chave) is cru:
+                _FREESTYLE_PROMETIDO.pop(chave, None)
 
 
 def _maybe_seed_presets() -> None:
@@ -1749,7 +1773,8 @@ def semear_perfis_dos_jogos(
         ja_processados.update(identidade for identidade, _ in novas)
         donos = _donos_dos_jogos(directory, jogos)
         ocupados = {p.name for p in directory.glob("*.json")}
-        for jogo in sorted(jogos, key=lambda j: (j.nome.casefold(), j.appid, j.chave)):
+        semeaveis = [j for j in jogos if not j.programa]
+        for jogo in sorted(semeaveis, key=lambda j: (j.nome.casefold(), j.appid, j.chave)):
             linha = _semear_um_jogo(jogo, directory, ja_processados, donos, ocupados)
             linhas.append(linha)
             if linha.desfecho == "criado":
@@ -1765,6 +1790,7 @@ def semear_perfis_dos_jogos(
                     fh.write(f"{identidade}\t{arquivo}\n")
 
     _declarar_as_classes_de_jogo(directory, jogos)
+    _o_ultimo_jogo_sem_perfil_se_esquece(directory)
     avisos = perfis_que_casam_com_o_cliente_steam(directory)
     _relatar_semeadura(linhas, criados, avisos)
     return ResultadoDaSemeadura(
@@ -1790,11 +1816,15 @@ class _FontesLidas:
     presentes: frozenset[str] = frozenset()
     steam_lida: bool = False
     janelas_lidas: bool = False
+    lancadores: frozenset[str] = frozenset()
+    a_espera: frozenset[str] = frozenset()
 
 
 def _ler_as_fontes_dos_jogos(home: Path | None) -> tuple[list[JogoLocal], _FontesLidas]:
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import extensoes_sem_a_lista
     from hefesto_dualsense4unix.integrations.jogos_locais import (
         appids_instalados_na_steam,
+        chave_de_busca,
         jogos_da_biblioteca_steam,
         leitura_das_janelas,
     )
@@ -1803,14 +1833,20 @@ def _ler_as_fontes_dos_jogos(home: Path | None) -> tuple[list[JogoLocal], _Fonte
     da_steam = jogos_da_biblioteca_steam(home)
     janelas = leitura_das_janelas(home, pastas)
     manifestos = appids_instalados_na_steam(home)
-    jogos = [*da_steam, *janelas.jogos]
-    presentes = {_identidade(j.appid, j.chave, j.jogo) for j in jogos} | set(manifestos or ())
+    pela_steam = {j.appid for j in da_steam if chave_de_busca(j.nome) in janelas.lancadores}
+    jogos = [*(j for j in da_steam if j.appid not in pela_steam), *janelas.jogos]
+    presentes = {_identidade(j.appid, j.chave, j.jogo) for j in jogos if not j.programa}
     return jogos, _FontesLidas(
-        frozenset(presentes) - {""}, manifestos is not None, janelas.lida
+        frozenset(presentes | (set(manifestos or ()) - pela_steam)) - {""},
+        manifestos is not None, janelas.lida,
+        janelas.lancadores.union(*(classes_do_perfil_do_jogo(appid) for appid in pela_steam)),
+        extensoes_sem_a_lista(),
     )
 
 
 def _esquecer_os_jogos_que_sairam(marca: Path, fontes: _FontesLidas) -> None:
+    from hefesto_dualsense4unix.mods.manifesto import loja_da_chave
+
     bruto = _texto_da_marca(marca)
     if not bruto:
         return
@@ -1821,7 +1857,11 @@ def _esquecer_os_jogos_que_sairam(marca: Path, fontes: _FontesLidas) -> None:
         identidade = lidas[0][0] if lidas else ""
         da_janela = identidade.startswith((PREFIXO_DA_CHAVE_DE_JANELA, PREFIXO_DO_JOGO_DE_LANCADOR))
         lida = fontes.janelas_lidas and (da_janela or fontes.steam_lida)
+        lida = lida and loja_da_chave(identidade) not in fontes.a_espera
         if identidade and lida and identidade not in fontes.presentes:
+            if not _o_perfil_do_lancador_sai(marca.parent, identidade, lidas[0][1], fontes):
+                ficam.append(linha)
+                continue
             if identidade not in esquecidas:
                 esquecidas.append(identidade)
             continue
@@ -1839,6 +1879,52 @@ def _esquecer_os_jogos_que_sairam(marca: Path, fontes: _FontesLidas) -> None:
             )
         else:
             logger.info("perfil_de_jogo_esquecido_na_marca", appid=identidade)
+
+
+def _o_perfil_do_lancador_sai(
+    directory: Path, identidade: str, arquivo: str, fontes: _FontesLidas
+) -> bool:
+    if identidade.startswith(PREFIXO_DO_JOGO_DE_LANCADOR):
+        return True
+    classe = identidade.removeprefix(PREFIXO_DA_CHAVE_DE_JANELA)
+    if classe == identidade:
+        classe = classes_do_perfil_do_jogo(identidade)[0]
+    if not arquivo or Path(arquivo).name != arquivo:
+        return True
+    if classe not in fontes.lancadores and not e_janela_de_lancador(classe):
+        return True
+    alvo = directory / arquivo
+    with _anota_o_perfil(alvo), FileLock(str(_lock_path(alvo))):
+        bruto = _bytes_se_existe(alvo)
+        dados = _dados_crus_do_perfil(alvo) if bruto is not None else None
+        if bruto is None or dados is None or not _so_a_semeadura_escreveu(dados, classe):
+            return True
+        copia = _arquivar_versao(alvo.stem, bruto, raiz=directory)
+        if copia is None:
+            return False
+        alvo.unlink()
+    _lock_path(alvo).unlink(missing_ok=True)
+    logger.info("perfil_de_lancador_saiu", arquivo=arquivo, classe=classe, copia=str(copia))
+    return True
+
+
+def _so_a_semeadura_escreveu(dados: dict[str, object], classe: str) -> bool:
+    if dados.get("modificado_em") or dados.get("priority") != PRIORIDADE_DO_PERFIL_DE_JOGO:
+        return False
+    if _forma_do_match(dados.get("match")) != _forma_comparavel([classe], ""):
+        return False
+    return all(k in CHAVES_DO_PERFIL_DE_JOGO or k in CHAVES_DAS_DATAS for k in dados) or (
+        _e_perfil_de_jogo_intocado(dados, [classe])
+    )
+
+
+def _o_ultimo_jogo_sem_perfil_se_esquece(directory: Path) -> None:
+    from hefesto_dualsense4unix.utils.session import _ultimo_jogo_cru, esquecer_o_ultimo_jogo
+
+    with contextlib.suppress(Exception):
+        nome = _ultimo_jogo_cru()
+        if nome and directory == profiles_dir() and arquivo_do_perfil(nome, directory) is None:
+            esquecer_o_ultimo_jogo(nome)
 
 
 def _gravar_a_marca(marca: Path, linhas: Sequence[str]) -> None:
@@ -2311,6 +2397,7 @@ class _PerfilPrometido:
     origem: str | None
     enxuto: bool
     cru: dict[str, Any]
+    pedidos: tuple[PedidoQueGrava, ...]
     base: tuple[_Assinatura, dict[str, Any]] | None
     contexto: Context
 
@@ -2327,8 +2414,9 @@ def _prometer_o_perfil(path: Path, profile: Profile, origem: str | None, enxuto:
     lida = _BASES_LIDAS.por_arquivo.get(os.path.realpath(path))
     with _TRAVA_DO_PROMETIDO:
         antes = _PERFIS_PROMETIDOS.get(str(path))
+        pedidos = (() if antes is None else antes.pedidos) + quem_pede()
         _PERFIS_PROMETIDOS[str(path)] = _PerfilPrometido(
-            profile.model_copy(deep=True), origem, enxuto, cru,
+            profile.model_copy(deep=True), origem, enxuto, cru, pedidos,
             lida if antes is None else antes.base, copy_context())
     _guardar_a_base(path, _SEM_ASSINATURA, cru)
     gravar_sem_parar_o_laco(f"perfil:{path}", partial(_cumprir_o_perfil, path))
@@ -2359,6 +2447,7 @@ def _cumprir_o_perfil(path: Path) -> None:
         except Exception as exc:
             _LISTA_PELA_FICHA[0] = None
             logger.warning("perfil_nao_gravado", arquivo=path.name, err=str(exc))
+            anotar_a_falha("perfil_nao_gravado", prometido.pedidos)
         finally:
             _por_a_base(real, daqui)
             with _TRAVA_DO_PROMETIDO:
@@ -2371,15 +2460,18 @@ def _cumprir_o_perfil(path: Path) -> None:
 
 def _cru_prometido(path: Path) -> dict[str, Any] | None:
     prometido = _PERFIS_PROMETIDOS.get(str(path))
+    if prometido is None and (de_fabrica := _FREESTYLE_PROMETIDO.get(str(path))) is not None:
+        return copy.deepcopy(de_fabrica)
     return None if prometido is None else copy.deepcopy(prometido.cru)
 
 
 def _existe_o_perfil(path: Path) -> bool:
-    return str(path) in _PERFIS_PROMETIDOS or path.exists()
+    chave = str(path)
+    return chave in _PERFIS_PROMETIDOS or chave in _FREESTYLE_PROMETIDO or path.exists()
 
 
 def _arquivos_dos_perfis(pasta: Path) -> list[Path]:
-    prometidos = {Path(chave) for chave in tuple(_PERFIS_PROMETIDOS)}
+    prometidos = {Path(c) for c in (*tuple(_PERFIS_PROMETIDOS), *tuple(_FREESTYLE_PROMETIDO))}
     return sorted({*pasta.glob("*.json"), *(p for p in prometidos if p.parent == pasta)})
 
 
@@ -2725,7 +2817,8 @@ def perfis_para_consulta() -> list[Profile]:
     _maybe_seed_presets()
     _talvez_semear_jogos()
     pasta = str(profiles_dir(ensure=True))
-    ficha = None if _PERFIS_PROMETIDOS else _a_ficha_da_pasta_dos_perfis(pasta)
+    ha_promessa = _PERFIS_PROMETIDOS or _FREESTYLE_PROMETIDO
+    ficha = None if ha_promessa else _a_ficha_da_pasta_dos_perfis(pasta)
     guardada = _LISTA_PELA_FICHA[0]
     if ficha is not None and guardada is not None and guardada[0] == (pasta, ficha):
         return list(guardada[1])

@@ -1393,12 +1393,14 @@ def test_o_lancador_parado_nao_conta_e_o_jogo_que_ele_abre_conta(tmp_path: Path,
     programas = {n: tmp_path / n for n in ("Loja.AppImage", "loja", "emulador")}
     for programa in programas.values():
         programa.write_text("")
-        programa.chmod(0o755)
+    programas["loja"].chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path / "nada"))
     abre_link = "MimeType=x-scheme-handler/loja;\n"
     for nome, mime in (("Loja.AppImage", abre_link), ("loja", abre_link),
                        ("emulador", "MimeType=application/x-rom;\n")):
+        comando = nome if nome == "loja" else f'"{programas[nome]}"'
         (menu / f"{nome}.desktop").write_text(
-            f'[Desktop Entry]\nCategories=Game;\nExec="{programas[nome]}" %u\n{mime}')
+            f"[Desktop Entry]\nCategories=Game;\nExec={comando} %u\n{mime}")
     montada = tmp_path / ".mount_Loja"
     imagem = f"APPIMAGE={programas['Loja.AppImage']}\0APPDIR={montada}\0"
     casos = {
@@ -1406,6 +1408,7 @@ def test_o_lancador_parado_nao_conta_e_o_jogo_que_ele_abre_conta(tmp_path: Path,
         42: (programas["loja"], "", False),
         43: (programas["emulador"], "", True),
         44: (tmp_path / "jogos" / "nativo", imagem, True),
+        45: (tmp_path / "rare", "", False),
     }
     for pid, (exe, ambiente, _) in casos.items():
         pasta = tmp_path / "proc" / str(pid)
@@ -1413,13 +1416,17 @@ def test_o_lancador_parado_nao_conta_e_o_jogo_que_ele_abre_conta(tmp_path: Path,
         (pasta / "exe").symlink_to(exe)
         (pasta / "cmdline").write_text(f"{exe}\0")
         (pasta / "environ").write_text(ambiente)
-    contam = {
-        pid: quem_o_jogo_le.por_que_conta(
-            exe.name, str(exe), pid=pid, meu_pid=1, raiz_proc=str(tmp_path / "proc"),
-            compositores=set)[0]
-        for pid, (exe, _, _) in casos.items()
-    }
-    assert contam == {pid: conta for pid, (_, _, conta) in casos.items()}
+    def contam() -> dict[int, bool]:
+        return {
+            pid: quem_o_jogo_le.por_que_conta(
+                exe.name, str(exe), pid=pid, meu_pid=1, raiz_proc=str(tmp_path / "proc"),
+                compositores=set)[0]
+            for pid, (exe, _, _) in casos.items()
+        }
+
+    assert contam()[42]
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert contam() == {pid: conta for pid, (_, _, conta) in casos.items()}
 
 
 def test_sem_poder_ler_os_descritores_o_prefixo_conta_como_jogo(tmp_path: Path) -> None:

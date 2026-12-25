@@ -63,6 +63,8 @@ FORMAS_DE_VIVER: tuple[str, ...] = ("ExitType=cgroup", "KillMode=process")
 
 PREFIXO_DA_UNIDADE = "app-hefesto-"
 
+MARCA_DO_DESVIO_DO_SUDO = "hefesto-sudo-dos-filhos."
+
 ESPERA_DO_SYSTEMD_RUN_S = 2.0
 
 _NOME_DE_VARIAVEL = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -211,6 +213,19 @@ def ambiente_da_unidade(env: Mapping[str, str]) -> tuple[dict[str, str], tuple[s
     return mantidas, tuple(sorted(fora))
 
 
+def _e_o_desvio(pasta: str) -> bool:
+    nome = os.path.basename(pasta.rstrip("/")).lstrip(".")
+    return nome.startswith(MARCA_DO_DESVIO_DO_SUDO)
+
+
+def fora_do_desvio_do_sudo(env: Mapping[str, str]) -> dict[str, str]:
+    limpo = dict(env)
+    caminho = limpo.get("PATH", "")
+    if MARCA_DO_DESVIO_DO_SUDO in caminho:
+        limpo["PATH"] = ":".join(pasta for pasta in caminho.split(":") if not _e_o_desvio(pasta))
+    return limpo
+
+
 def nome_da_unidade(aplicativo: str, acaso: str | None = None) -> str:
     parte = _PARTE_DO_NOME.sub("_", os.path.basename(aplicativo)).strip("_.") or "app"
     return f"{PREFIXO_DA_UNIDADE}{parte}-{acaso or secrets.token_hex(6)}.service"
@@ -290,6 +305,7 @@ def abrir(
     diario: bool = False,
 ) -> Abertura:
     argv = [argv] if isinstance(argv, str) else list(argv)
+    env = fora_do_desvio_do_sudo(env)
     ctx = contexto if contexto is not None else contexto_atual()
     abrir_direto = popen if popen is not None else subprocess.Popen
 
@@ -603,6 +619,7 @@ class FioDeTrabalho:
 
 __all__ = [
     "FORMAS_DE_VIVER",
+    "MARCA_DO_DESVIO_DO_SUDO",
     "PREFIXO_DA_UNIDADE",
     "VARIAVEIS_DA_UNIDADE",
     "Abertura",
@@ -613,6 +630,7 @@ __all__ = [
     "ambiente_da_unidade",
     "argv_da_unidade",
     "contexto_atual",
+    "fora_do_desvio_do_sudo",
     "motivo_de_herdar",
     "nome_da_unidade",
     "oom_do_gerenciador",

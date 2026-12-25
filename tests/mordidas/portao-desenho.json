@@ -295,7 +295,67 @@
       "de": "border-radius:50%;background:currentColor }\n#mod-janela .mj-gravar.on",
       "para": "border-radius:50%;background:var(--red) }\n#mod-janela .mj-gravar.on",
       "antigos": []
+    },
+    {
+      "o_que": "o Mapa do controle sem as faces da casa, que sai na letra do sistema de cada PC, é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/mapa.py",
+      "de": "<style>{caixa_da_janela.letra_da_casa()}{CSS_BASE}",
+      "para": "<style>{CSS_BASE}",
+      "antigos": []
+    },
+    {
+      "o_que": "o Mapa do controle que pede a letra do sistema antes da letra da casa é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/mapa.py",
+      "de": "    --f:'Space Grotesk',system-ui,sans-serif;",
+      "para": "    --f:ui-sans-serif,system-ui,sans-serif;",
+      "antigos": []
+    },
+    {
+      "o_que": "o botão e o campo que saem na letra do sistema, sem herdar a letra da página, são acusados",
+      "arquivo": "src/hefesto_dualsense4unix/interface/base-comum.css",
+      "de": ":where(button,input,select,textarea){font-family:inherit}\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o código que sai na monoespaçada genérica do sistema, e não na da casa, é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/base-comum.css",
+      "de": ":where(code,kbd,samp){font-family:'JetBrains Mono',ui-monospace,monospace}\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o símbolo da letra de texto que nenhuma fonte embarcada desenha, e vira caixa vazia no PC sem ele, é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/topo.html",
+      "de": "  @font-face{font-family:'Space Grotesk';font-style:normal;font-weight:400 500;font-display:swap;src:url('../assets/fontes/DejaVuSans-simbolos.ttf') format('truetype');unicode-range:U+21B3,U+21BA,U+22EE,U+25B8,U+25BE,U+25C6,U+25CB,U+25CE,U+25CF,U+25D0,U+25F7,U+2713,U+27F3}\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o símbolo da letra de números que nenhuma fonte embarcada desenha é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/topo.html",
+      "de": "  @font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400 500;font-display:swap;src:url('../assets/fontes/DejaVuSans-simbolos.ttf') format('truetype');unicode-range:U+21B3,U+21BA,U+22EE,U+25CB,U+25D0,U+25F7,U+2713,U+27F3}\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o emoji de volta no botão do retorno do microfone, que nenhuma fonte embarcada desenha, é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba02.py",
+      "de": "GLIFO_DO_RETORNO = _so_o_desenho(glifo(\"mic\", tam=12))",
+      "para": "GLIFO_DO_RETORNO = \"\\U0001F399\"",
+      "antigos": []
+    },
+    {
+      "o_que": "o recorte dos símbolos que se declara também para o negrito, e afina o símbolo do texto em negrito, é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/topo.html",
+      "de": "font-family:'Space Grotesk';font-style:normal;font-weight:400 500;font-display:swap;src:url('../assets/fontes/DejaVuSans-simbolos.ttf')",
+      "para": "font-family:'Space Grotesk';font-style:normal;font-weight:400 700;font-display:swap;src:url('../assets/fontes/DejaVuSans-simbolos.ttf')",
+      "antigos": []
     }
   ],
-  "nao_mordem": []
+  "nao_mordem": [],
+  "teto_de_letras": {
+    "valor": 65147,
+    "porque": "24/12/2026: as réguas da letra da casa (as faces e as pilhas de toda página, e a letra e o símbolo de todo texto lidos no WebKit contra o charset das fontes embarcadas, com o leitor do cmap da TTF) entraram com oito mordidas e nenhum teste da área prova a mesma coisa; o teto trava no piso medido Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 65147 letras."
+  }
 }

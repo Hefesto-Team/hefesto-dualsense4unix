@@ -4811,14 +4811,14 @@ def _o_periodo_do_repouso(daemon: Any) -> float:
 
 class _FioDaEntrada:
     __slots__ = (
-        "_acordado", "_acordado_em", "_daemon", "_dito_em", "_em_volta", "_fio", "_laco",
-        "_onde", "_repouso_ate", "_ultima")
+        "_acordado", "_acordado_em", "_comecou", "_daemon", "_dito_em", "_em_volta", "_fio",
+        "_laco", "_onde", "_repouso_ate", "_ultima")
 
     def __init__(self, laco: asyncio.AbstractEventLoop, daemon: Any) -> None:
         self._laco = laco
         self._daemon = daemon
         self._acordado = threading.Event()
-        self._acordado_em = self._ultima = time.monotonic()
+        self._acordado_em = self._comecou = self._ultima = time.monotonic()
         self._dito_em = self._repouso_ate = -math.inf
         self._em_volta: float | None = None
         self._onde: tuple[float, str] | None = None
@@ -4857,16 +4857,19 @@ class _FioDaEntrada:
         parada = getattr(self._daemon, "_stop_event", None)
         return not (isinstance(parada, asyncio.Event) and parada.is_set())
 
+    def _o_passo_que_vem(self) -> float:
+        if getattr(self._daemon, "_retrato_da_navegacao", None) is None:
+            return math.inf
+        passo = _passo_do_cursor(self._daemon).proximo
+        return passo if passo > self._comecou else math.inf
+
     def _correr(self) -> None:
         while self._de_pe():
             agora = time.monotonic()
-            prazo = math.inf
+            prazo, passo = math.inf, self._o_passo_que_vem()
             if agora < self._repouso_ate:
                 prazo = self._ultima + _o_periodo_do_repouso(self._daemon)
-                if getattr(self._daemon, "_retrato_da_navegacao", None) is not None:
-                    passo = _passo_do_cursor(self._daemon).proximo
-                    if passo > self._ultima:
-                        prazo = min(prazo, passo)
+                prazo = min(prazo, passo)
             if self._acordado.wait(min(ESPERA_DO_FIO_DA_ENTRADA_S, max(0.0, prazo - agora))):
                 self._acordado.clear()
                 pedido = self._acordado_em
@@ -4874,11 +4877,13 @@ class _FioDaEntrada:
                 pedido = prazo
             else:
                 continue
-            self._em_volta = inicio = max(pedido, self._ultima + INTERVALO_MINIMO_DA_VOLTA_S)
+            self._em_volta = inicio = max(
+                pedido, min(self._ultima + INTERVALO_MINIMO_DA_VOLTA_S, passo))
             cedo = inicio - time.monotonic()
             if cedo > 0:
                 time.sleep(cedo)
             cpu = time.thread_time()
+            self._comecou = time.monotonic()
             _volta_do_aperto(self._daemon)
             self._ultima, self._em_volta = time.monotonic(), None
             onde, self._onde = self._onde, None
@@ -5014,7 +5019,7 @@ class _PassoDoCursor:
         self.proximo = -math.inf
 
     def vez(self, agora: float, periodo: float) -> bool:
-        if agora < self.proximo - periodo / 8:
+        if agora < self.proximo:
             return False
         self.proximo = max(self.proximo + periodo, agora + periodo / 2)
         return True

@@ -4,6 +4,7 @@ import ast
 import itertools
 import pathlib
 import re
+import statistics
 import sys
 from typing import Any, get_args
 import pytest
@@ -26,6 +27,9 @@ from hefesto_dualsense4unix.integrations import (
 from hefesto_dualsense4unix.integrations.lugar_declarado import declarar_a_maquina
 from hefesto_dualsense4unix.integrations.mesa_de_radio import Adaptador, Mesa, RadioUsb
 from hefesto_dualsense4unix.utils import area_de_transferencia, maquina as utils_maquina
+from tests.unit.test_aba10_perfis import (
+    _desenho, _na_lingua_falsa, _o_que_cada_opcao_manda, _sem_identificador,
+)
 from tests.unit.test_cabo_e_portas import (
     BOOT_1, DONGLE_BT, DUALSENSE, HUB, MOUSE, PCI_A, PCI_B, TECLADO as TECLADO_DO_FIO, Gabinete,
 )
@@ -849,7 +853,7 @@ def test_o_gesto_nao_recusa_calado_na_sugestao(pac, a08, um_vizinho):
 
 def test_a_resposta_do_usuario_continua_gravando(pac, a08, um_vizinho):
     ponte = _Ponte()
-    _clicar(pac, a08, ponte, "Webcam")
+    _clicar(pac, a08, ponte, "webcam")
     assert _declarou(ponte) == [{"mesa": {"radios": {"3554:fa09": {"tipo": "webcam"}}}}]
 
 
@@ -866,7 +870,7 @@ def test_o_toque_no_selo_so_abre_e_o_rotulo_de_fora_da_tela_recusa(pac, a08, um_
     ctx = pac.Contexto(state={}, mesa=[], conectados=[], estados={})
     assert fn(ctx, {"alvo": "3554:fa09", "valor": "", "evento": "click"}, ponte) == {"armou": True}
     with pytest.raises(ValueError):
-        fn(ctx, {"alvo": "046d:08e5", "valor": "Webcam", "evento": "click"}, ponte)
+        fn(ctx, {"alvo": "046d:08e5", "valor": "webcam", "evento": "click"}, ponte)
     assert _declarou(ponte) == []
 
 
@@ -879,7 +883,7 @@ def test_a_pagina_tem_o_selo_e_o_painel_de_cada_vizinho():
         r'<template class="painel-molde" data-painel="o-que-e" data-alvo="([^"]+)"', html))
     assert selos
     assert selos == paineis
-    assert re.search(r'data-gesto="vizinho-o-que-e" data-alvo="[^"]+" value="Webcam"', html)
+    assert re.search(r'data-gesto="vizinho-o-que-e" data-alvo="[^"]+" value="webcam"', html)
 
 
 @pytest.fixture
@@ -2547,335 +2551,326 @@ def test_a_seta_abre_so_a_propria_caixa_e_fecha_as_outras(lido):
 AVISO = r"""(function(){
   var l = document.querySelector('.letreiro'), t = l.querySelector('.lt-trilho');
   var c = l.getBoundingClientRect(), p = t.querySelector('.cartao-dica').getBoundingClientRect();
-  var a = t.getAnimations().filter(function(x){ return x.animationName === 'lt-corre'; })[0];
-  return JSON.stringify({caixa: c.width, esq: p.left - c.left, dir: p.right - c.left,
-                         dentro: Math.min(p.right, c.right) - Math.max(p.left, c.left),
-                         largura: p.width, tempo: a ? a.currentTime : null});
+  return JSON.stringify({caixa: c.width, esq: p.left - c.left, dir: p.right - c.left});
 })()"""
-
-
-FECHAR_E_REABRIR = ("(function(){ document.getElementById('cx8-3').checked = true;"
-                    " void document.querySelector('.letreiro').offsetWidth; return 'fechada'; })()")
-
-
-def _na_entrada(fracao):
-    return r"""(function(){
-  var l = document.querySelector('.letreiro'), t = l.querySelector('.lt-trilho');
-  var a = t.getAnimations().filter(function(x){ return x.animationName === 'lt-corre'; })[0];
-  var dur = a.effect.getComputedTiming().duration;
-  a.currentTime = dur * (parseFloat(getComputedStyle(t).paddingLeft) - FRACAO * l.clientWidth)
-                  / t.offsetWidth;
-  var campo = document.querySelector('[data-campo="dicas"]');
-  window.__hef.pintar({mesa: {dicas: campo.innerHTML.replace('</h4>', '</h4> ')}});
-  return 'repintou';
-})()""".replace("FRACAO", str(fracao))
-
-
-ENTRADAS = (0.6, 0.92)
-
-
-@pytest.fixture(scope="module")
-def avisos():
-    _a_08()
-    passos = [AVISO, FECHAR_E_REABRIR, GESTAO, AVISO]
-    for fracao in ENTRADAS:
-        passos += [_na_entrada(fracao), AVISO]
-    return _no_webkit(PAGINA_aprovado, VISTA, passos)
-
-
-@pytest.mark.parametrize("vez", [0, 3], ids=["ao-abrir-a-aba", "ao-reabrir-a-gestao"])
-def test_a_faixa_dos_avisos_nunca_nasce_vazia(avisos, vez):
-    aviso = avisos[vez]
-    assert aviso["dentro"] >= min(aviso["largura"], aviso["caixa"]) / 2
-
-
-@pytest.mark.parametrize("i", range(len(ENTRADAS)), ids=["cabe", "ainda-entrando"])
-def test_a_repintura_dos_avisos_segue_de_onde_estava(avisos, i):
-    aviso = avisos[5 + 2 * i]
-    assert aviso["esq"] >= (ENTRADAS[i] - 0.1) * aviso["caixa"]
 
 
 @_nas_vistas
 def test_a_faixa_sem_a_animacao_mostra_o_primeiro_aviso(vista):
     _a_08()
+    parar = "document.getAnimations().forEach(a => a.cancel()); return "
     for x in _no_webkit(PAGINA_aprovado, vista, [
-            "document.getAnimations().forEach(a => a.cancel())", AVISO,
-            "document.querySelectorAll('.cartao-dica + *').forEach(c => c.remove())", AVISO])[1::2]:
+            "(function(){" + parar + AVISO + "})()",
+            "(function(){ document.querySelectorAll('.cartao-dica + *').forEach(c => c.remove());" + parar + AVISO + "})()"]):
         assert 0 <= x["esq"] < 30 and x["dir"] <= x["caixa"]
 
 
-REPINTAR_E_LER = r"""(function(){
-  var campo = document.querySelector('[data-campo="dicas"]');
-  window.__hef.pintar({mesa: {dicas: campo.innerHTML.replace('</h4>', '</h4> ')}});
-  Promise.resolve().then(function(){ window.__depois = LER; });
-  return 'repintou';
-})()""".replace("LER", AVISO)
-
-
-def test_a_mudanca_de_largura_nao_tira_os_avisos_do_lugar():
-    _a_08()
-    passos = ["String(document.querySelector('.lt-trilho').getAnimations()[0].playbackRate = 0)", AVISO]
-    for largura in (50, 100, 70):
-        passos += [f"document.querySelector('.dicas').style.width = '{largura}%'", AVISO]
-    lidos = [r for r in _no_webkit(PAGINA_aprovado, VISTA, [*passos, REPINTAR_E_LER, "window.__depois"])
-             if isinstance(r, dict)]
-    assert len({round(x["caixa"]) for x in lidos}) == 3
-    assert [x["esq"] for x in lidos] == pytest.approx([lidos[0]["esq"]] * 5, abs=2)
-
-
-LER = r"""function(){
-  var l = document.querySelector('.letreiro'), t = l.querySelector('.lt-trilho');
-  var cartoes = Array.prototype.slice.call(t.querySelectorAll(':scope > .cartao-dica'));
-  var vez = cartoes.filter(function(c){ return getComputedStyle(c).visibility === 'visible'; });
-  var relogios = t.getAnimations({subtree: true}).map(function(a){
-    return {nome: a.animationName, tempo: a.currentTime, estado: a.playState}; });
-  var andam = relogios.filter(function(r){
-    return r.nome === 'lt-corre' || r.nome === 'lt-relogio' || r.nome.indexOf('lt-vez-') === 0; });
-  var caixa = l.getBoundingClientRect(), meio = caixa.left + caixa.width / 2, onde = {}, no_meio = null;
-  cartoes.forEach(function(c){
-    var r = c.getBoundingClientRect();
-    onde[c.getAttribute('data-dica-id')] = r.left - caixa.left;
-    if(r.left <= meio && meio < r.right) no_meio = c.getAttribute('data-dica-id');
+LER_O_LETREIRO = r"""(function(){
+  var l = document.querySelector('.letreiro'), t = l.querySelector('.lt-trilho'), c = l.getBoundingClientRect();
+  var onde = {}, a_vista = [], foco = document.activeElement.closest('.cartao-dica');
+  t.querySelectorAll('.cartao-dica').forEach(function(k){
+    var r = k.getBoundingClientRect(), id = k.getAttribute('data-dica-id');
+    onde[id] = [r.left - c.left, r.right - c.left];
+    if(getComputedStyle(k).opacity !== '0') a_vista.push(id);
   });
-  return {t: performance.now(), onde: onde, no_meio: no_meio, n: cartoes.length,
-    parado: andam.length > 0 && andam.every(function(r){ return r.estado === 'paused'; }),
-    vez: vez.map(function(c){ return c.getAttribute('data-dica-id'); }), relogios: relogios,
-    reduzido: matchMedia('(prefers-reduced-motion: reduce)').matches};
-}"""
-
-LER_O_LETREIRO = "JSON.stringify((" + LER + ")())"
-
-SEM_O_HOVER = r"""(function(){
-  var tirou = 0;
-  function varrer(regras){
-    for(var i = regras.length - 1; i >= 0; i--){
-      var r = regras[i];
-      if(r.cssRules && !r.selectorText){ varrer(r.cssRules); continue; }
-      if(!r.selectorText || r.selectorText.indexOf('.letreiro:hover') < 0) continue;
-      var resto = r.selectorText.split(',').filter(function(s){ return s.indexOf(':hover') < 0; });
-      tirou++;
-      if(resto.length) r.selectorText = resto.join(','); else r.parentRule
-        ? r.parentRule.deleteRule(i) : r.parentStyleSheet.deleteRule(i);
-    }
-  }
-  Array.prototype.forEach.call(document.styleSheets, function(f){ varrer(f.cssRules); });
-  return String(tirou);
+  var e = window.__ponto && document.elementFromPoint(window.__ponto[0], window.__ponto[1]);
+  var k = e && e.closest('.cartao-dica');
+  var voo = t.getAnimations().filter(function(a){ return a.id === 'lt-volta'; })[0];
+  return JSON.stringify({t: document.timeline.currentTime, voo: voo ? voo.currentTime : null, x: t.getBoundingClientRect().left - l.getBoundingClientRect().left,
+    transform: getComputedStyle(t).transform, camada: getComputedStyle(t).willChange, caixa: c.width, onde: onde,
+    a_vista: a_vista, foco: foco && foco.getAttribute('data-dica-id'), botao: !!(e && e.closest('button,a')),
+    sob: k && k.getAttribute('data-dica-id'), calmo: matchMedia('(prefers-reduced-motion:reduce)').matches,
+    andam: l.getAnimations({subtree: true}).filter(function(a){
+      return a.playState === "running" && a.effect.target.matches(".letreiro,.lt-trilho,.cartao-dica"); }).length});
 })()"""
 
-ONDE_POR_O_MOUSE = r"""(function(nome){
-  var l = document.querySelector('.letreiro');
-  l.scrollIntoView({block: 'center'});
-  var c = l.getBoundingClientRect(), y = c.top + c.height / 2;
-  if(nome === 'botao'){
-    var b = Array.prototype.filter.call(l.querySelectorAll('.cd-botao'), function(e){
-      var r = e.getBoundingClientRect();
-      return r.width && r.left >= c.left && r.right <= c.right && getComputedStyle(e).visibility === 'visible';
-    })[0];
-    if(b){ var r = b.getBoundingClientRect(); return JSON.stringify([r.left + r.width / 2, y]); }
+ACABAR_A_VOLTA = """(function(){ document.querySelector('.lt-trilho').getAnimations().forEach(function(a){
+  a.currentTime = a.effect.getComputedTiming().duration - 60; }); return ''; })()"""
+
+PINTAR = r"""(function(mexer){
+  var campo = document.querySelector('[data-campo="dicas"]'), molde = document.createElement('template');
+  molde.innerHTML = window.__avisos = window.__avisos || campo.innerHTML;
+  mexer(Array.prototype.slice.call(molde.content.querySelectorAll('.cartao-dica')));
+  window.__hef.pintar({mesa: {dicas: molde.innerHTML}});
+  return '';
+})(function(cs){ %s })"""
+
+PONTO = r"""(function(lugar){
+  var l = document.querySelector('.letreiro'), c = l.getBoundingClientRect(), y = c.top + c.height / 2;
+  var faixa = Math.max(48, c.width * .15), de = {esquerda: 8, direita: c.width - faixa + 8, meio: faixa + 20}[lugar];
+  var ate = {esquerda: faixa, direita: c.width, meio: c.width - faixa}[lugar] - 8;
+  var livre = -1, x = 0, botoes = Array.prototype.slice.call(l.querySelectorAll('button,a'));
+  for(var q = c.left + de; q < c.left + ate; q += 3){
+    var perto = Math.min.apply(null, botoes.map(function(b){
+      var r = b.getBoundingClientRect(), d = lugar === 'direita' ? q - r.right : r.left - q;
+      return r.left - 4 < q && q < r.right + 4 ? -1 : d < 0 ? 9999 : d; }));
+    if(perto > livre){ livre = perto; x = q; }
   }
-  if(nome === 'vao'){
-    for(var x = c.left + 3; x < c.right - 3; x += 3){
-      var e = document.elementFromPoint(x, y);
-      if(e && l.contains(e) && !e.closest('.cartao-dica')) return JSON.stringify([x, y]);
-    }
-    return JSON.stringify([c.left + 3, y]);
-  }
-  return JSON.stringify([c.left + c.width / 2, y]);
+  window.__ponto = [x, y];
+  return JSON.stringify(window.__ponto);
 })('%s')"""
 
-REPINTAR_OS_AVISOS = r"""(function(vez){
-  var campo = document.querySelector('[data-campo="dicas"]');
-  var base = window.__avisos = window.__avisos || campo.innerHTML;
-  var molde = document.createElement('template');
-  molde.innerHTML = base;
-  var l = molde.content.querySelector('.letreiro'), t = l.querySelector('.lt-trilho');
-  var cs = Array.prototype.slice.call(t.children);
-  l.removeAttribute('data-lt-parado');
-  if(vez === 1) cs[1].querySelector('h4 .t').textContent += ' de novo, mais perto';
-  if(vez === 2){ t.removeChild(cs[3]); cs = cs.slice(0, 3); }
-  if(vez === 3){ t.appendChild(cs[0]); cs = cs.slice(1).concat([cs[0]]); }
-  cs.forEach(function(c, i){ c.style.setProperty('--lt-i', i); });
-  l.className = 'letreiro lt-n' + cs.length;
-  l.style.setProperty('--lt-n', cs.length);
-  l.style.setProperty('--lt-dur', [43, 46, 35, 41][vez] + 's');
-  var ler = LER, fim = performance.now() + 900, calados = ['pointerover', 'pointermove', 'pointerout',
-    'pointerenter', 'pointerleave', 'mouseover', 'mousemove', 'mouseout', 'mouseenter', 'mouseleave'];
-  function calar(ev){ ev.stopImmediatePropagation(); }
-  calados.forEach(function(n){ window.addEventListener(n, calar, true); });
-  window.__amostras = [];
-  function amostrar(){
-    window.__amostras.push(ler());
-    if(performance.now() < fim) requestAnimationFrame(amostrar);
-    else calados.forEach(function(n){ window.removeEventListener(n, calar, true); });
-  }
-  window.__hef.pintar({mesa: {dicas: molde.innerHTML}});
-  requestAnimationFrame(amostrar);
-  return 'repintou';
-})(%d)""".replace("LER", LER, 1)
 
-PONTOS_SOB_O_MOUSE = ("meio", "botao", "vao")
-REPINTURAS_EM_CADA_PONTO = (1, 3, 2, 1, 3)
-
-
-def _o_letreiro_sob_o_mouse(reduzido):
+def _no_letreiro(vista, passos, reduzido=False):
     exigir_gi_real("abre a aba 8 num WebKit e passa o mouse de verdade sobre o letreiro")
+    _a_08()
     import gi
 
-    gi.require_version("Gtk", "3.0")
-    gi.require_version("Gdk", "3.0")
-    gi.require_version("WebKit2", "4.1")
+    for nome, versao in (("Gtk", "3.0"), ("Gdk", "3.0"), ("WebKit2", "4.1")):
+        gi.require_version(nome, versao)
     from gi.repository import Gdk, GLib, Gtk, WebKit2
 
     if not Gtk.init_check(None)[0]:
         pytest.skip("sem sessão gráfica — o WebKit não abre")
     from hefesto_dualsense4unix.interface import hefesto_vivo
 
-    ajuste = Gtk.Settings.get_default()
+    ajuste, laco = Gtk.Settings.get_default(), GLib.MainLoop()
     animava = ajuste.get_property("gtk-enable-animations")
     ajuste.set_property("gtk-enable-animations", not reduzido)
     view, janela = WebKit2.WebView(), Gtk.OffscreenWindow()
-    janela.set_default_size(*VISTA)
-    view.set_size_request(*VISTA)
+    janela.set_default_size(*vista)
+    view.set_size_request(*vista)
     janela.add(view)
     janela.show_all()
-    lidos = []
-    tirados = []
-    passos: list[tuple[str, Any]] = [
-        ("js", hefesto_vivo.BOOTSTRAP), ("esperar", 1500), ("js", GESTAO), ("esperar", 400),
-        ("sem-hover", None)]
-    for ponto in PONTOS_SOB_O_MOUSE:
-        passos += [("mouse", ponto), ("esperar", 300), ("ler", (ponto, "parado"))]
-        for vez in REPINTURAS_EM_CADA_PONTO:
-            passos += [("js", REPINTAR_OS_AVISOS % vez), ("esperar", 1000),
-                       ("amostras", (ponto, f"repintura-{vez}"))]
-    passos += [("mouse", "fora"), ("esperar", 700), ("ler", ("fora", "fora")),
-               ("mouse", "meio"), ("esperar", 300), ("ler", ("volta", "parado")),
-               ("sair", None), ("esperar", 500), ("ler", ("janela", "saiu")),
-               ("js", REPINTAR_OS_AVISOS % 1), ("esperar", 1000), ("amostras", ("janela", "repintura-1"))]
-    ultimo = []
 
-    def mouse(x, y, tipos=()):
-        ultimo[:] = [x, y]
-        ponteiro = Gdk.Display.get_default().get_default_seat().get_pointer()
+    def esperar(ms):
+        GLib.timeout_add(ms, laco.quit)
+        laco.run()
+
+    def js(codigo):
+        veio = []
+
+        def respondeu(v, res, _u=None):
+            veio.append(v.evaluate_javascript_finish(res).to_string())
+            laco.quit()
+
+        view.evaluate_javascript(codigo, -1, None, None, None, respondeu, None)
+        laco.run()
+        return veio[0]
+
+    def clicar():
+        lugar = json.loads(js("JSON.stringify(window.__ponto)"))
+        js("document.addEventListener('click', e => { e.preventDefault();"
+           " window.__clicado = e.target.closest('button,a'); }, {capture: true, once: true}); ''")
+        mouse(*lugar, Gdk.EventType.BUTTON_PRESS, Gdk.EventType.BUTTON_RELEASE)
+        esperar(80)
+        return js("String(window.__clicado && window.__clicado.closest('.cartao-dica').getAttribute('data-dica-id'))")
+
+    def mouse(x, y, *tipos):
         for tipo in tipos or (Gdk.EventType.ENTER_NOTIFY, Gdk.EventType.MOTION_NOTIFY):
             ev = Gdk.Event.new(tipo)
-            campo = ev.motion if tipo == Gdk.EventType.MOTION_NOTIFY else ev.crossing
-            campo.window, campo.send_event = view.get_window(), 1
+            apertou = tipo in (Gdk.EventType.BUTTON_PRESS, Gdk.EventType.BUTTON_RELEASE)
+            campo = ev.motion if tipo == Gdk.EventType.MOTION_NOTIFY else ev.button if apertou else ev.crossing
+            if apertou:
+                campo.button = 1
+            campo.window, campo.send_event, campo.time = view.get_window(), 1, Gdk.CURRENT_TIME
             campo.x, campo.y, campo.x_root, campo.y_root = x, y, x, y
-            campo.time = Gdk.CURRENT_TIME
-            ev.set_device(ponteiro)
+            ev.set_device(Gdk.Display.get_default().get_default_seat().get_pointer())
             view.event(ev)
 
-    def js(codigo, depois):
-        def respondeu(v, res, _u=None):
-            depois(v.evaluate_javascript_finish(res).to_string())
-        view.evaluate_javascript(codigo, -1, None, None, None, respondeu, None)
+    def ler():
+        return json.loads(js(LER_O_LETREIRO))
 
-    def guardar(r, ponto, quando):
-        lido = json.loads(r)
-        for x in lido if isinstance(lido, list) else [lido]:
-            lidos.append({**x, "ponto": ponto, "quando": quando})
-        seguinte()
+    def ate(andam):
+        antes = ler()
+        for _ in range(400):
+            esperar(25)
+            lido = ler()
+            if lido["andam"] == andam and (andam or (lido["x"] == antes["x"] and lido["t"] > antes["t"])):
+                return lido
+            antes = lido
+        raise AssertionError(f"o letreiro não {'andou' if andam else 'parou'} em 10 s")
 
-    def pousar(r):
-        mouse(*json.loads(r))
-        GLib.idle_add(seguinte)
-
-    def seguinte(*_a: Any):
-        if not passos:
-            Gtk.main_quit()
-            return False
-        tipo, arg = passos.pop(0)
-        if tipo == "esperar":
-            GLib.timeout_add(arg, seguinte)
-        elif tipo == "js":
-            js(arg, seguinte)
-        elif tipo == "sem-hover":
-            js(SEM_O_HOVER, lambda r: (tirados.append(int(r)), seguinte()))
-        elif tipo == "ler":
-            js(LER_O_LETREIRO, lambda r, a=arg: guardar(r, *a))
-        elif tipo == "amostras":
-            js("JSON.stringify(window.__amostras)", lambda r, a=arg: guardar(r, *a))
-        elif tipo == "sair":
-            mouse(-2.0, ultimo[1], tipos=(Gdk.EventType.LEAVE_NOTIFY,))
-            GLib.idle_add(seguinte)
-        elif arg == "fora":
-            mouse(4.0, 4.0)
-            GLib.idle_add(seguinte)
-        else:
-            js(ONDE_POR_O_MOUSE % arg, pousar)
-        return False
-
-    def carregou(_v, evento):
-        if evento == WebKit2.LoadEvent.FINISHED:
-            GLib.idle_add(seguinte)
-
-    view.connect("load-changed", carregou)
-    teto = []
-
-    def estourou():
-        teto.clear()
-        Gtk.main_quit()
-        return False
-
-    teto.append(GLib.timeout_add(90_000, estourou))
+    carga = view.connect("load-changed", lambda _v, e: laco.quit() if e == WebKit2.LoadEvent.FINISHED else None)
+    guarda = GLib.timeout_add(120_000, laco.quit)
     view.load_uri(PAGINA_aprovado.as_uri())
+    laco.run()
+    view.disconnect(carga)
     try:
-        Gtk.main()
+        js(hefesto_vivo.BOOTSTRAP)
+        esperar(500)
+        assert ler()["calmo"] == reduzido
+        passos(SimpleNamespace(js=js, esperar=esperar, ler=ler, ate=ate, mouse=mouse, clicar=clicar,
+                               acabar=lambda: (js(ACABAR_A_VOLTA), ate(0), esperar(150), ler())[-1],
+                               pintar=lambda mexer="": js(PINTAR % mexer),
+                               pousar=lambda lugar: (mouse(*json.loads(js(PONTO % lugar))), esperar(80)),
+                               sair=lambda: (mouse(-2.0, 4.0, Gdk.EventType.LEAVE_NOTIFY), esperar(80))))
     finally:
-        for fonte in teto:
-            GLib.source_remove(fonte)
+        GLib.source_remove(guarda)
         janela.destroy()
         ajuste.set_property("gtk-enable-animations", animava)
-    assert not passos
-    assert tirados and tirados[0] >= 1 + reduzido
-    return lidos
 
 
-def _parado_sob_o_mouse_no_tempo(lidos, reduzido):
-    parados = [p for p in lidos if p["ponto"] in PONTOS_SOB_O_MOUSE]
-    saiu = next(p for p in lidos if p["ponto"] == "fora")
-    assert all(p["reduzido"] == reduzido for p in lidos)
-    soltos = [(p["ponto"], p["quando"], round(p["t"])) for p in parados if not p["parado"]]
-    assert not soltos
-    for ponto in PONTOS_SOB_O_MOUSE:
-        quadros = [p for p in parados if p["ponto"] == ponto]
-        repintados = {p["quando"] for p in quadros if p["quando"].startswith("repintura-")}
-        assert len(repintados) >= 3 and len(quadros) >= 5 * len(REPINTURAS_EM_CADA_PONTO)
-        assert quadros[-1]["t"] - quadros[0]["t"] > 4000
-    assert {p["n"] for p in parados} >= {3, 4}
-    assert not saiu["parado"]
-    voltou = [p for p in lidos if p["ponto"] == "volta"]
-    assert voltou and all(p["parado"] for p in voltou)
-    fora_da_janela = [(p["quando"], round(p["t"])) for p in lidos if p["ponto"] == "janela" and p["parado"]]
-    assert len([p for p in lidos if p["ponto"] == "janela"]) > 5 and not fora_da_janela
-    return parados, saiu
+AMOSTRAR = r"""(function(){
+  var t = document.querySelector('.lt-trilho'), antes = null;
+  window.__passos = [];
+  clearInterval(window.__amostra);
+  window.__amostra = setInterval(function(){
+    var agora = [document.timeline.currentTime, t.getBoundingClientRect().left];
+    var px = antes && agora[1] - antes[1], ms = antes && agora[0] - antes[0];
+    if(ms > 0 && Math.abs(px) < 400) window.__passos.push(px / ms * 1000);
+    if(!antes || ms) antes = agora;
+  }, 8);
+  return '';
+})()"""
+DEPRESSA_NA_PONTA = (aba08._aba_conexoes.PIXELS_POR_SEGUNDO_DO_LETREIRO
+                     * aba08._aba_conexoes.VEZES_MAIS_DEPRESSA_NA_PONTA)
 
 
-def test_o_letreiro_fica_parado_sob_o_mouse_nas_repinturas_e_segue_quando_ele_sai():
-    _a_08()
-    parados, saiu = _parado_sob_o_mouse_no_tempo(_o_letreiro_sob_o_mouse(reduzido=False), False)
-    pulos = [(d["ponto"], d["quando"], a["no_meio"], a["onde"][a["no_meio"]], d["onde"][a["no_meio"]])
-             for a, d in itertools.pairwise(parados)
-             if a["no_meio"] in d["onde"] and a["ponto"] == d["ponto"]
-             and abs(d["onde"][a["no_meio"]] - a["onde"][a["no_meio"]]) >= 1.5]
-    assert not pulos
-    ultimo = parados[-1]["no_meio"]
-    assert ultimo and ultimo in saiu["onde"]
-    assert saiu["onde"][ultimo] < parados[-1]["onde"][ultimo] - 15
+def _px_por_s(antes, depois, quem):
+    return (depois["onde"][quem][0] - antes["onde"][quem][0]) / (depois["t"] - antes["t"]) * 1000
 
 
-def test_no_movimento_reduzido_o_aviso_da_vez_fica_sob_o_mouse_nas_repinturas():
-    _a_08()
-    parados, saiu = _parado_sob_o_mouse_no_tempo(_o_letreiro_sob_o_mouse(reduzido=True), True)
-    assert all(len(p["vez"]) == 1 for p in parados)
-    trocas = [(d["ponto"], d["quando"], a["vez"], d["vez"]) for a, d in itertools.pairwise(parados)
-              if a["vez"][0] in d["onde"] and d["vez"] != a["vez"]]
-    assert not trocas
-    vezes = [r for r in saiu["relogios"] if r["nome"].startswith("lt-vez-")]
-    assert vezes and all(r["estado"] == "running" for r in vezes)
-    assert min(r["tempo"] for r in vezes) > max(
-        r["tempo"] for r in parados[-1]["relogios"] if r["nome"].startswith("lt-vez-"))
+JANELAS_DO_LETREIRO = pytest.mark.parametrize("vista", [VISTA, (606, 404)], ids=["1212", "606"])
+
+
+@JANELAS_DO_LETREIRO
+def test_o_letreiro_da_uma_volta_para_e_so_o_texto_novo_ou_a_vista_o_faz_andar(vista):
+    def passos(p):
+        for quantos in (1, 4):
+            p.pintar(f"cs.slice({quantos}).forEach(function(c){{ c.remove(); }});")
+            antes = p.ate(1)
+            p.esperar(400)
+            depois = p.ler()
+            primeiro = next(iter(antes["onde"]))
+            assert len(antes["onde"]) == quantos and antes["andam"] == depois["andam"] == 1
+            assert _px_por_s(antes, depois, primeiro) == pytest.approx(-aba08._aba_conexoes.PIXELS_POR_SEGUNDO_DO_LETREIRO, rel=.35)
+            assert antes["x"] == pytest.approx(-antes["voo"] * .07, abs=14)
+            parado = p.acabar()
+            p.esperar(200)
+            for lido in (parado, p.ler()):
+                assert lido["andam"] == 0 and lido["camada"] == "auto" and lido["transform"] == "none"
+                assert 0 <= lido["onde"][primeiro][0] - aba08.FOLGA_DO_LETREIRO_PX <= 1
+            igual = f"cs.slice({quantos}).forEach(function(c){{ c.remove(); }}); cs[0].querySelector('h4').append(' ');"
+            p.pintar(igual)
+            assert p.ler()["andam"] == 0
+            p.pintar(igual + "cs[0].querySelector('h4').append('há 3 min');")
+            assert p.ler()["andam"] == 0
+        p.js("document.getElementById('cx8-2').checked = false; ''")
+        p.esperar(500)
+        p.js("document.getElementById('cx8-2').checked = true; ''")
+        p.ate(1)
+
+    _no_letreiro(vista, passos)
+
+
+def test_a_repintura_e_a_largura_nao_tiram_os_avisos_do_lugar_no_meio_da_volta():
+    def passos(p):
+        p.pintar()
+        p.js("document.querySelector('.lt-trilho').getAnimations()[0].currentTime = 4000; ''")
+        antes = p.ler()
+        p.pintar("cs[0].querySelector('h4').append(' ');")
+        depois = p.ler()
+        assert antes["x"] < -275 and depois["andam"] == 1
+        assert depois["x"] == pytest.approx(antes["x"] - (depois["t"] - antes["t"]) * .07, abs=14)
+        p.pousar("meio")
+        parado = p.ate(0)
+        for largura in (50, 100, 70):
+            p.js(f"document.querySelector('.dicas').style.width = '{largura}%'; ''")
+            p.esperar(150)
+            lido = p.ler()
+            assert lido["caixa"] != parado["caixa"] or largura == 100
+            assert lido["x"] == pytest.approx(parado["x"], abs=1)
+
+    _no_letreiro(VISTA, passos)
+
+
+@JANELAS_DO_LETREIRO
+def test_o_ponteiro_nas_pontas_acelera_o_letreiro_e_no_meio_ou_fora_ele_para(vista):
+    def passos(p):
+        p.pintar()
+        p.acabar()
+        for lugar, sentido in (("direita", 1), ("esquerda", -1)):
+            p.pousar("meio")
+            p.ate(0)
+            p.js(AMOSTRAR)
+            p.pousar(lugar)
+            p.esperar(300)
+            passos_dele = json.loads(p.js("JSON.stringify(window.__passos)"))
+            andou = [x for x in passos_dele if x]
+            assert len(andou) > 3 and all(x * sentido > 0 for x in andou)
+            assert statistics.median(andou) * sentido == pytest.approx(DEPRESSA_NA_PONTA, rel=.2)
+            p.sair()
+            solto = p.ate(0)
+            p.esperar(300)
+            assert solto["andam"] == p.ler()["andam"] == 0 and p.ler()["x"] == solto["x"]
+        for vez in range(40):
+            p.mouse(*json.loads(p.js(f"window.__ponto = [__ponto[0] + {(-1) ** vez}, __ponto[1]]; JSON.stringify(__ponto)")))
+            p.esperar(8)
+        assert solto["x"] - p.ler()["x"] > 40 or p.ler()["botao"]
+        no_botao = p.ate(0)
+        assert no_botao["botao"] and no_botao["sob"]
+        assert p.clicar() == p.ler()["sob"] == no_botao["sob"]
+        p.pintar("cs[1].querySelector('h4 .t').append(' de novo, mais perto');")
+        p.esperar(300)
+        lido = p.ler()
+        assert lido["botao"] and not lido["andam"] and lido["sob"] == no_botao["sob"]
+        assert lido["onde"][lido["sob"]] == pytest.approx(no_botao["onde"][lido["sob"]], abs=1)
+        p.sair()
+        p.ate(1)
+        p.pousar("meio")
+        meio = p.ate(0)
+        p.esperar(300)
+        assert meio["andam"] == p.ler()["andam"] == 0 and p.ler()["x"] == meio["x"]
+
+    _no_letreiro(vista, passos)
+
+
+FOCAR = "document.querySelectorAll('.cartao-dica .cd-botao')[%d].focus(); ''"
+
+
+@JANELAS_DO_LETREIRO
+def test_o_foco_traz_o_aviso_inteiro_e_o_letreiro_fica_com_ele(vista):
+    def passos(p):
+        p.pintar()
+        p.acabar()
+        for i, sentido in ((0, 0), (1, -1), (2, -1), (1, 1), (0, 1)):
+            antes = p.ler()
+            p.js(FOCAR % i)
+            depois = p.ate(0)
+            esq, dir_ = depois["onde"][depois["foco"]]
+            botao = json.loads(p.js("""(function(){ var l = document.querySelector('.letreiro').getBoundingClientRect(),
+              r = document.activeElement.getBoundingClientRect(); return JSON.stringify([r.left - l.left, r.right - l.left]); })()"""))
+            assert botao[0] >= 0 and botao[1] <= depois["caixa"]
+            if dir_ - esq + 2 * aba08.FOLGA_DO_LETREIRO_PX < depois["caixa"]:
+                assert esq >= 0 and dir_ <= depois["caixa"]
+                assert (depois["x"] - antes["x"]) * sentido >= 0
+
+    _no_letreiro(vista, passos)
+
+
+def test_no_movimento_reduzido_cada_aviso_tem_uma_vez_e_as_pontas_trocam_sem_deslize():
+    def passos(p):
+        p.js("""(function(){ var velho = window.__devagar = window.setTimeout;
+          window.setTimeout = function(f, ms){ return velho(f, ms >= 1000 ? ms / 20 : ms); }; })(); ''""")
+        p.pintar("cs[0].querySelector('h4 .t').append(' de novo');")
+        vistos, lidos = [], []
+        for _ in range(120):
+            lidos.append(p.ler())
+            vistos += [v for v in lidos[-1]["a_vista"] if vistos[-1:] != [v]]
+            p.esperar(30)
+        ids = list(lidos[0]["onde"])
+        assert vistos == [*ids, ids[0]]
+        p.js("window.setTimeout = window.__devagar; ''")
+        for lugar, seguinte in (("esquerda", 1), ("direita", -1)):
+            p.pousar("meio")
+            antes = p.ler()
+            p.pousar(lugar)
+            lidos.append(p.ler())
+            p.sair()
+            vez = ids.index(antes["a_vista"][0])
+            assert lidos[-1]["a_vista"] == [ids[(vez + seguinte) % len(ids)]]
+        for i in (1, 2, 1):
+            p.js(FOCAR % i)
+            lidos.append(p.ler())
+            assert lidos[-1]["a_vista"] == [ids[i]] == [lidos[-1]["foco"]]
+        p.pousar("meio")
+        p.pintar("cs[0].before(cs[3]);")
+        lidos.append(p.ler())
+        assert lidos[-1]["a_vista"] == [ids[1]]
+        assert {(x["transform"], x["andam"], len(x["a_vista"])) for x in lidos} == {("none", 0, 1)}
+
+    _no_letreiro(VISTA, passos, reduzido=True)
 
 
 def test_as_duas_secoes_nascem_abertas(lido):
@@ -5474,21 +5469,89 @@ def _botoes_da_grade(html):
 def test_o_painel_o_que_e_traz_os_dezessete_tipos_na_ordem_com_o_glifo_de_cada_um():
     grade = cx.grade_do_o_que_e("E1")
     botoes = _botoes_da_grade(grade)
-    assert [b[0] for b in botoes] == [b[3] for b in botoes] == list(TIPOS_NA_PERGUNTA)
-    glifos = {valor: glifo for valor, _classe, glifo, _rotulo in botoes}
+    assert [b[3] for b in botoes] == list(TIPOS_NA_PERGUNTA)
+    assert {b[0]: b[3] for b in botoes} == dict((*utils_maquina.TIPOS_DE_RADIO,
+                                                 utils_maquina.RESPOSTA_NAO_SEI))
+    glifos = {rotulo: glifo for _valor, _classe, glifo, rotulo in botoes}
     assert {k: glifos[k] for k in GLIFO_NA_PERGUNTA} == GLIFO_NA_PERGUNTA
-    assert [c for v, c, _g, _r in botoes if c] == ["ds"] and botoes[3][0] == "Controle"
+    assert [c for v, c, _g, _r in botoes if c] == ["ds"] and botoes[3][3] == "Controle"
     assert len(set(glifos.values())) == len(glifos)
     pagina = _texto(PAGINA_aprovado)
     assert grade in pagina
     assert [g for g in glifos.values() if f'<symbol id="rd-{g}"' not in pagina] == []
 
 
+def test_o_tipo_do_radio_viaja_pelo_identificador_com_o_texto_trocado(pac, a08, um_vizinho):
+    assert _sem_identificador(_desenho("08-conexoes.html")) == []
+    falsa = _na_lingua_falsa(cx.grade_do_o_que_e("3554:fa09"))
+    assert "«Wi-Fi»" in falsa and _sem_identificador(falsa) == []
+    mandados = re.findall(r'<button[^>]*value="([^"]+)"', falsa)
+    ponte = _Ponte()
+    for valor in mandados:
+        _clicar(pac, a08, ponte, valor)
+    gravados = [d["mesa"]["radios"]["3554:fa09"]["tipo"] for d in _declarou(ponte)]
+    assert gravados == [*(t for t in mandados[:-1]), None] and mandados[-1] == "nao_sei"
+    assert set(mandados[:-1]) == {t for t, _r in utils_maquina.TIPOS_DE_RADIO}
+    with pytest.raises(ValueError, match="não é uma das respostas"):
+        _clicar(pac, a08, ponte, "Webcam")
+
+
+class _Anotador:
+    def __init__(self):
+        self.ditos = []
+
+    def responder(self, face):
+        self.ditos.append(face)
+        return SimpleNamespace(gravou=True)
+
+    def gravar(self, *, nome=None, lugar=None):
+        self.ditos.append(lugar)
+
+    def anotar_sem_resposta(self, *, nome=None, lugar=None):
+        self.ditos.append(lugar)
+        return SimpleNamespace(gravou=True)
+
+
+def test_a_face_e_o_lugar_da_entrada_viajam_pelo_identificador(a08, monkeypatch):
+    anotador = _Anotador()
+    monkeypatch.setattr(a08, "_laco", lambda: anotador)
+    monkeypatch.setattr(a08, "_o_mapa", lambda: anotador)
+    monkeypatch.setattr(a08, "_reler_a_declaracao", lambda: None)
+    falsa = _na_lingua_falsa(_desenho("08-conexoes.html"))
+    faces = re.findall(r'<button[^>]*data-gesto="entrada-face"[^>]*value="([^"]+)"', falsa)
+    lugares = _o_que_cada_opcao_manda(
+        re.search(r'<select data-linha="lugar">(.*?)</select>', falsa, re.S).group(1))
+    assert faces == ["frente", "atras", "hub", "escrivaninha"] and lugares[0] == ""
+    from hefesto_dualsense4unix.interface import primeiros_passos
+
+    assert _o_que_cada_opcao_manda(_na_lingua_falsa(primeiros_passos._opcoes_do_lugar())) == lugares
+    for face in faces:
+        a08.entrada_face(None, {"valor": face}, None)
+    for lugar in lugares:
+        a08.mapear_gravar(None, {"forma": {"lugar": lugar}}, None)
+    assert anotador.ditos == [*ee.FACES, None, *ee.LUGARES_DA_PORTA]
+    from hefesto_dualsense4unix.interface.pacotes import primeiros_passos as passos
+
+    monkeypatch.setattr(ee, "o_mapa", lambda: anotador)
+    monkeypatch.setattr(passos, "_repintar", lambda: None)
+    monkeypatch.setitem(passos.TELA, "calada", True)
+    del anotador.ditos[:]
+    for lugar in lugares:
+        passos.anotar_entrada(None, {"forma": {"lugar": lugar}}, None)
+    assert anotador.ditos == [None, *ee.LUGARES_DA_PORTA]
+    for gesto, carga in ((a08.entrada_face, {"valor": ee.FACE_ATRAS}),
+                         (a08.entrada_face, {"valor": "topo"}),
+                         (a08.mapear_gravar, {"forma": {"lugar": ee.LUGAR_TOPO}}),
+                         (passos.anotar_entrada, {"forma": {"lugar": ee.LUGAR_TOPO}})):
+        with pytest.raises(ValueError, match="não é um lugar do gabinete"):
+            gesto(None, carga, None)
+
+
 def test_o_tipo_novo_grava_e_a_declaracao_o_aceita(pac, a08, um_vizinho):
     ponte = _Ponte()
-    _clicar(pac, a08, ponte, "Pessoal")
-    _clicar(pac, a08, ponte, "Outro aparelho")
-    _clicar(pac, a08, ponte, "Receptor 2.4G")
+    _clicar(pac, a08, ponte, "pessoal")
+    _clicar(pac, a08, ponte, "outro")
+    _clicar(pac, a08, ponte, "receptor")
     assert [d["mesa"]["radios"]["3554:fa09"]["tipo"] for d in _declarou(ponte)] == [
         "pessoal", "outro", "receptor"]
     for tipo, _rotulo in utils_maquina.TIPOS_DE_RADIO:
@@ -5508,9 +5571,13 @@ def test_o_outro_aparelho_usa_o_cubo_e_o_nao_sei_o_ponto_de_interrogacao():
     assert 'href="#rd-cubo"' in a08._lista_dos_que_perdem([linha])
 
 
+UM_NO_RADIO = {"lugares": [{"id": "L1"}],
+               "aparelhos": [{"id": "aa:bb:cc:00:00:01", "tipo": "controle", "lugar": "L1"}]}
+
+
 def test_o_radio_declarado_controle_ou_receptor_entra_na_regua_sem_quebrar():
     a08 = cx
-    cena = {"vizinhos": [{"id": "E9", "tipo": "controle"}, {"id": "E8", "tipo": "receptor"}]}
+    cena = {**UM_NO_RADIO, "vizinhos": [{"id": "E9", "tipo": "controle"}, {"id": "E8", "tipo": "receptor"}]}
     linhas = {o.id: (o, rot) for o, rot in a08._os_outros_radios(cena)}
     assert linhas["E9"][0].tipo == "gamepad" and 'href="#rd-ds"' in linhas["E9"][1]
     assert linhas["E8"][0].sem_faixa == a08.faixas_do_ar.NAO_DESCOBERTA
@@ -5529,7 +5596,7 @@ def test_quem_perde_canais_sai_so_com_desenho_e_nome_em_ordem():
 def _descoberta_em_campos(d):
     with unittest.mock.patch.object(cx, "_DESCOBERTA", d), \
             unittest.mock.patch.object(cx, "_WIFI_NO_GESTO", {}):
-        return {k: v for k, v in cx.campos_da_descoberta({"vizinhos": []}).items()}
+        return {k: v for k, v in cx.campos_da_descoberta({**UM_NO_RADIO, "vizinhos": []}).items()}
 
 
 def test_a_fala_muda_aos_20_s_e_o_prazo_deixa_a_causa_nos_campos():
@@ -5541,9 +5608,10 @@ def test_a_fala_muda_aos_20_s_e_o_prazo_deixa_a_causa_nos_campos():
     assert _descoberta_em_campos(d)["descoberta-longa"] == "sim"
     d.andar(t + rsf.ESPERA_DO_GESTO_S, _sem_mapa, False)
     campos = _descoberta_em_campos(d)
-    assert (campos["descoberta-passo"], campos["descoberta-causa"], campos["descoberta-alvo"],
+    assert (campos["descoberta-passo"], campos["descoberta-causa"],
             campos["descoberta-fim"], campos["descoberta-longa"]) == (
-        rsf.PASSO_NADA, rsf.CAUSA_NAO_VOLTOU, CHAVE_DO_DONGLE, "", "")
+        rsf.PASSO_NADA, rsf.CAUSA_NAO_VOLTOU, "", "")
+    assert f'data-alvo="{CHAVE_DO_DONGLE}"' in campos["descoberta-de-novo"]
 
 
 def test_o_wifi_no_prazo_nao_fala_do_encaixe_da_usb(monkeypatch):
@@ -5612,12 +5680,14 @@ def test_o_tentar_de_novo_recomeca_mesmo_com_o_receptor_fora(pac, a08, monkeypat
     monkeypatch.setattr(a08, "_WIFI_NO_GESTO", {})
     monkeypatch.setattr(a08, "_VISTO_NO_GESTO", {CHAVE_DO_DONGLE: visto})
     assert a08._o_receptor_tirado([]) == visto
-    monkeypatch.setattr(a08, "_CENA_NA_TELA", {"vizinhos": [], "descobrindo_ausente": visto})
-    tentar = a08.campos_da_descoberta({"vizinhos": [], "descobrindo_ausente": visto})
+    cena = {**UM_NO_RADIO, "vizinhos": [], "descobrindo_ausente": visto}
+    monkeypatch.setattr(a08, "_CENA_NA_TELA", cena)
+    tentar = a08.campos_da_descoberta(cena)
     assert tentar["descoberta-quem"] == "Teclado"
+    alvo = re.search(r'data-alvo="([^"]+)"', tentar["descoberta-de-novo"]).group(1)
     fn = pac.gesto_da_pagina(PAGINA, "receptor-descobrir")
     fn(pac.Contexto(state={}, mesa=[], conectados=[], estados={}),
-       {"alvo": tentar["descoberta-alvo"], "evento": "click"}, _Ponte())
+       {"alvo": alvo, "evento": "click"}, _Ponte())
     assert (d.passo, d.causa, d.chave) == (rsf.PASSO_TIRE, "", CHAVE_DO_DONGLE)
 
 
@@ -5738,3 +5808,103 @@ def test_o_controle_de_toda_cor_conhecida_aparece_nos_dois_temas(tema):
         assert "white" in contornados
     else:
         assert "white" not in contornados
+
+
+COM_FAIXA = RadioUsb(no="/sys/bus/usb/devices/1-5", vid="3554", pid="fa09", busnum=1, devpath="5")
+SEM_FAIXA = RadioUsb(no="/sys/bus/usb/devices/1-4", vid="1a86", pid="e429", busnum=1, devpath="4")
+CABO, SEM_FIO = "usb", "bt"
+MESAS = [(CABO,), (SEM_FIO,), (CABO, SEM_FIO), (SEM_FIO, CABO), (CABO,) * 3,
+         (CABO, CABO, SEM_FIO), (CABO, SEM_FIO, CABO, SEM_FIO), (SEM_FIO, CABO, CABO, CABO),
+         (CABO,) * 4, (SEM_FIO,) * 4]
+
+
+@pytest.fixture
+def com_receptores(a08_lista, monkeypatch):
+    monkeypatch.setattr(a08_lista, "_mesa_do_radio",
+                        lambda recarregar=False: Mesa(radios=(COM_FAIXA, SEM_FAIXA)))
+    monkeypatch.setattr(a08_lista, "_lido_do_kernel", lambda _no: "Mouse")
+    monkeypatch.setattr(a08_lista, "_e_um_receptor", lambda _no: False)
+    monkeypatch.setattr(a08_lista, "_banda_declarada",
+                        lambda _d, chave: [0, 5] if chave == "3554:fa09" else None)
+    monkeypatch.setattr(a08_lista, "_ler_o_wifi", lambda: [
+        {"no": "", "mhz": 2437, "largura": 20, "chave": "pci:0000:03:00.0"}])
+    monkeypatch.setattr(a08_lista, "_DESCOBERTA", rsf.Descoberta())
+    for memoria in ("_WIFI_NO_GESTO", "_WIFI_MEDIDO", "_VISTO_NO_GESTO"):
+        monkeypatch.setattr(a08_lista, memoria, {})
+    return a08_lista
+
+
+def _pintar(a08, monkeypatch, vias, central=None):
+    pareados = tuple(
+        AparelhoDoBluez(f"/org/bluez/hci1/dev_{n}", "/org/bluez/hci1", c.upper(), pareado=True,
+                        conectado=via == SEM_FIO, classe=0x2508, modalias="usb:v054Cp0CE6d0100")
+        for n, (c, via) in enumerate(zip(QUATRO, vias, strict=False)))
+    _montar(a08, monkeypatch, aparelhos=pareados)
+    estado = _estado({c: 1 for c, _via in zip(QUATRO, vias, strict=False)}, central=central)
+    for c, via in zip(estado["controllers"], vias, strict=True):
+        if via == CABO:
+            c.update(transport=CABO, adaptador=None)
+    estado["radio_ar"] = {ADAPTADORES_DA_TELA[1]: {"canais_evitados": [0, 1, 2]}}
+    return a08.campos_do_radio(_ctx_lista(estado))
+
+
+def _convites(campos):
+    return re.findall(r'data-gesto="receptor-descobrir" data-alvo="([^"]+)"',
+                      campos["espectro-canais"])
+
+
+@pytest.mark.parametrize("vias", MESAS, ids="-".join)
+def test_o_convite_da_faixa_so_aparece_com_controle_no_radio(com_receptores, monkeypatch, vias):
+    campos = _pintar(com_receptores, monkeypatch, vias)
+    convites = ["wifi-pci-0000-03-00-0", "1a86:e429"] if SEM_FIO in vias else []
+    assert sorted(_convites(campos)) == sorted(convites)
+    assert (com_receptores.DESCOBRIR_A_FAIXA in campos["espectro-canais"]) == bool(convites)
+    assert bool(campos["descoberta-de-novo"]) == bool(convites)
+    linha = campos["espectro-canais"].split('data-id="3554:fa09"')[1].split('class="ar-linha"')[0]
+    perdem = re.search(r'data-briga="([^"]*)"', linha).group(1).split()
+    no_radio = [rm.uniq(c) for c, via in zip(QUATRO, vias, strict=False) if via == SEM_FIO]
+    assert linha.count('<span class="nm">') == len(no_radio) and sorted(perdem) == sorted(no_radio)
+
+
+@pytest.mark.parametrize("vias", [(CABO, SEM_FIO), (CABO,)], ids="-".join)
+def test_o_controle_que_ainda_espera_parear_nao_entra_em_quem_perde(
+        com_receptores, monkeypatch, vias):
+    central = {"movimentos": [_esperando(VERMELHO, 1, e_controle=True)], "proposta": None}
+    campos = _pintar(com_receptores, monkeypatch, vias, central)
+    assert f'data-id="{VERMELHO}"' in campos["espectro-canais"]
+    assert bool(_convites(campos)) == (SEM_FIO in vias)
+    linha = campos["espectro-canais"].split('data-id="3554:fa09"')[1].split('class="ar-linha"')[0]
+    no_radio = [rm.uniq(c) for c, via in zip(QUATRO, vias, strict=False) if via == SEM_FIO]
+    assert re.search(r'data-briga="([^"]*)"', linha).group(1).split() == no_radio
+    assert linha.count('<span class="nm">') == len(no_radio)
+
+
+def test_o_convite_segue_o_controle_que_troca_de_transporte_com_a_pagina_aberta(
+        com_receptores, monkeypatch):
+    vistos = [bool(_convites(_pintar(com_receptores, monkeypatch, vias)))
+              for vias in ((CABO,), (SEM_FIO,), (CABO,), (CABO, SEM_FIO), (CABO, CABO))]
+    assert vistos == [False, True, False, True, False]
+
+
+def test_o_clique_no_convite_abre_a_medida_e_sem_controle_no_radio_recusa_dizendo(
+        com_receptores, monkeypatch):
+    a08 = com_receptores
+    descobrir = pacotes.gesto_da_pagina(PAGINA, "receptor-descobrir")
+    ctx = Contexto(state={}, mesa=[], conectados=[], estados={})
+    for alvo in _convites(_pintar(a08, monkeypatch, (CABO, SEM_FIO))):
+        monkeypatch.setattr(a08, "_DESCOBERTA", rsf.Descoberta())
+        _pintar(a08, monkeypatch, (CABO, SEM_FIO))
+        descobrir(ctx, {"alvo": alvo, "evento": "click"}, _Ponte())
+        assert (a08._DESCOBERTA.passo, a08._DESCOBERTA.chave) == (rsf.PASSO_TIRE, alvo)
+        for vias in ((CABO, SEM_FIO), (CABO, CABO)):
+            campos = _pintar(a08, monkeypatch, vias)
+            assert campos["descoberta-passo"] == rsf.PASSO_TIRE
+            if alvo == "1a86:e429":
+                assert alvo not in _convites(campos)
+                assert rsf.FRASE_DO_PASSO[rsf.PASSO_TIRE] in campos["espectro-canais"]
+    monkeypatch.setattr(a08, "_DESCOBERTA", rsf.Descoberta())
+    a08._WIFI_NO_GESTO.clear()
+    _pintar(a08, monkeypatch, (CABO, CABO))
+    with pytest.raises(RuntimeError, match="controle ligado sem fio"):
+        descobrir(ctx, {"alvo": "1a86:e429", "evento": "click"}, _Ponte())
+    assert a08._DESCOBERTA.passo == ""

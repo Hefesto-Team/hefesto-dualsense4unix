@@ -5,7 +5,7 @@
  "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
  "reproduz": "a extensão escreve na luz que ninguém lhe entregou",
  "roteiro": [
-  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py", "de": "    return origem.startswith(PREFIXO_DA_EXTENSAO) and not a_secao_e_da_extensao(\n        origem, canal, uniq, daemon=daemon)\n", "para": "    return False\n"}},
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py", "de": "    return a_pilula_cala(origem, _pilula_do_canal(canal, uniq, daemon, vivas), vivas)\n", "para": "    return False\n"}},
   {"faz": "controle.sai", "em": 2},
   {"faz": "servico.sobe"},
   {"canal": "ipc.controles", "igual": 1, "ate_s": 60},

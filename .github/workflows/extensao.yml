@@ -1,0 +1,93 @@
+name: Extensão
+
+on:
+  workflow_call:
+    inputs:
+      hefesto:
+        description: O ramo ou a versão do Hefesto ao lado do qual a extensão roda
+        type: string
+        default: main
+      pacotes-do-sistema:
+        description: Pacotes do apt que os testes da extensão pedem, separados por espaço
+        type: string
+        default: ""
+      pacotes-do-python:
+        description: Pacotes do pip que os testes da extensão pedem, separados por espaço
+        type: string
+        default: ""
+      variaveis:
+        description: Variáveis de ambiente dos testes, uma NOME=valor por linha
+        type: string
+        default: ""
+      conferidor-trava:
+        description: O conferidor do Hefesto reprova a corrida; sem isto, só avisa
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extensao-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  conferir:
+    name: Confere a extensão
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: mod
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Hefesto-Team/hefesto-dualsense4unix
+          ref: ${{ inputs.hefesto }}
+          path: hefesto
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: O que pesa (comentário, docstring e arquivo de lixo)
+        if: github.event_name == 'pull_request'
+        working-directory: mod
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 "$GITHUB_WORKSPACE/hefesto/scripts/enxuto.py" pr "$BASE"
+      - name: Preparar
+        env:
+          DO_SISTEMA: ${{ inputs.pacotes-do-sistema }}
+          DO_PYTHON: ${{ inputs.pacotes-do-python }}
+          VARIAVEIS: ${{ inputs.variaveis }}
+        run: |
+          if [ -n "$DO_SISTEMA" ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq -- $DO_SISTEMA
+          fi
+          python -m pip install pytest pydantic structlog PyYAML platformdirs filelock numpy $DO_PYTHON
+          printf '%s\n' "$VARIAVEIS" | grep -E '^[A-Z][A-Z0-9_]*=[A-Za-z0-9_.,:/-]*$' >> "$GITHUB_ENV" || true
+      - name: O Hefesto da versão mínima que o manifesto pede
+        run: |
+          minimo="$(python3 -c 'import json, re; v = str(json.load(open("mod/hefesto-mod.json", encoding="utf-8")).get("hefesto", "")); print(v if re.fullmatch(r"\d+(\.\d+){1,3}", v) else "")')"
+          [ -n "$minimo" ] || exit 0
+          git -C hefesto fetch -q --depth 1 origin "refs/tags/v$minimo:refs/tags/v$minimo" || exit 0
+          mkdir -p "$RUNNER_TEMP/minimo"
+          git -C hefesto archive "v$minimo" src pyproject.toml | tar -x -C "$RUNNER_TEMP/minimo"
+          echo "HEFESTO_DO_MINIMO=$RUNNER_TEMP/minimo/src" >> "$GITHUB_ENV"
+      - name: A fronteira e os testes da extensão, com o Hefesto ao lado
+        working-directory: mod
+        env:
+          PYTHONPATH: ${{ github.workspace }}/hefesto/src
+        run: python -m pytest
+      - name: O conferidor do Hefesto (versão, licença, README e manifesto)
+        continue-on-error: ${{ !inputs.conferidor-trava }}
+        run: python hefesto/scripts/conferir_as_extensoes.py mod

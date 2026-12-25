@@ -58,11 +58,13 @@ def _das_areas():
     return {MAPA.arquivo_da_area(area): area for area in MAPA.NOMES_DAS_AREAS}
 
 
+@pytest.mark.regra_da_casa
 def test_as_areas_nao_passam_do_teto():
     assert len(MAPA.NOMES_DAS_AREAS) <= TETO_DE_ARQUIVOS
     assert len(set(MAPA.NOMES_DAS_AREAS)) == len(MAPA.NOMES_DAS_AREAS)
 
 
+@pytest.mark.regra_da_casa
 def test_arquivo_de_teste_novo_so_nasce_como_arquivo_de_area():
     conhecidos = {linha["arquivo"] for linha in _linhas()} | set(_das_areas())
     fora = [a for a in _arquivos_de_teste() if a not in conhecidos]
@@ -314,6 +316,7 @@ def test_o_mapa_nao_ganha_linha():
     assert len(_linhas()) <= LINHAS_DO_MAPA
 
 
+@pytest.mark.regra_da_casa
 def test_os_arquivos_de_teste_so_descem_ate_o_teto():
     vivos = set(_arquivos_de_teste())
     antigos = {linha["arquivo"] for linha in _linhas()} & vivos - set(_das_areas())

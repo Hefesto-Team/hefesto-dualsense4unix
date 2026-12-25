@@ -64,6 +64,7 @@ def test_casa_os_cenarios_se_leem_e_a_cura_existe() -> None:
             assert de in (CASA_RAIZ / arquivo).read_text()
     aqui = {n for n in rodar.MODULOS if (CASA_RAIZ / f"scripts/bancada/{n}.py").is_file()}
     assert not aqui & rodar.juntar().faltam.keys()
+    assert pedidos.manifesto([])["modos_de_aba"]
 
 
 def test_casa_so_mexe_na_vm_e_a_cura_volta(tmp_path: Path, monkeypatch: Any) -> None:
@@ -1507,12 +1508,12 @@ def test_mapa_todo_esqueleto_cobre_o_que_promete(mapa_coisas: list[mapa.Coisa], 
         assert mapa.pares_provados(coisa, regra, ler_cenario(um)) == mapa.pares_de(coisa)
 
 
-def test_mapa_os_64_passos_tem_nivel_medida_e_o_porque() -> None:
+def test_mapa_os_passos_tem_nivel_medida_e_o_porque() -> None:
     texto = mapa.PASSOS.read_text(encoding="utf-8")
     chaves = [linha.split(",")[0] for linha in MAPA.read_text(encoding="utf-8").splitlines()[1:]]
     assert mapa.ruins_dos_passos(texto, chaves) == []
     linhas = texto.splitlines()
-    assert len(linhas) == 65
+    assert len(linhas) == 74
     assert "passos: a numeração pulou" in mapa.ruins_dos_passos("\n".join(linhas[:5] + linhas[6:]), chaves)
     cru = "2,M0,1,mão,humano,botao.nenhum,,,"
     diz = " ".join(mapa.ruins_dos_passos("\n".join([*linhas[:2], cru]), chaves))

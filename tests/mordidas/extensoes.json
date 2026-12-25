@@ -219,8 +219,8 @@
   {
    "o_que": "a validação do tema custa linear",
    "arquivo": "src/hefesto_dualsense4unix/mods/tema.py",
-   "de": "        fecha = texto.find(\"*/\", abre + 2)",
-   "para": "        fecha = None",
+   "de": "        if fecha < 0:\n            break",
+   "para": "        if fecha < 0:\n            pedacos.append(texto[i:abre + 2])\n            i = abre + 2\n            continue",
    "antigos": [
     "tests/unit/test_a_validacao_do_tema_custa_linear.py"
    ]
@@ -734,6 +734,67 @@
    "de": "                            outro.motor_escrito = -1.0\n",
    "para": "                            pass\n",
    "antigos": []
+  },
+  {
+   "o_que": "o arrastar sai no compasso de vinte por segundo",
+   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+   "de": "                1.0 / LIVRE_POR_SEGUNDO, self._fim_do_compasso, chave)",
+   "para": "                0.0, self._fim_do_compasso, chave)",
+   "antigos": []
+  },
+  {
+   "o_que": "o arrastar da barra de um aparelho sai no compasso de vinte por segundo",
+   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+   "de": "                1.0 / LIVRE_POR_SEGUNDO, self._fim_do_compasso, chave, self._barras,",
+   "para": "                0.0, self._fim_do_compasso, chave, self._barras,",
+   "antigos": []
+  },
+  {
+   "o_que": "o arrastar de uma opção deslizante sai no compasso de vinte por segundo",
+   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+   "de": "                1.0 / LIVRE_POR_SEGUNDO, self._fim_do_compasso, chave, self._opcoes_vivas,",
+   "para": "                0.0, self._fim_do_compasso, chave, self._opcoes_vivas,",
+   "antigos": []
+  },
+  {
+   "o_que": "a extensão que não declara modo de aba escreve quando está ligada",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "    return _tem_pilula(origem, vivas)\n",
+   "para": "    return True\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a extensão que declara modo de aba se cala fora da pílula dela",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "    return _tem_pilula(origem, vivas)\n",
+   "para": "    return False\n",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_extensoes.py::test_a_pilula_que_sai_do_modo_dela_solta_o_corpo_e_devolve_a_luz",
+    "tests/unit/test_extensoes.py::test_sem_vista_lida_a_extensao_se_cala",
+    "tests/unit/test_extensoes.py::test_mira_ligada_so_no_modo_da_extensao_e_o_todos_vira_esse_conjunto"
+   ]
+  },
+  {
+   "o_que": "a extensão sem modo de aba não passa por cima da pílula de outra",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "    if pilula is not None and pilula.startswith(PREFIXO_DA_EXTENSAO):\n        return True\n",
+   "para": "    if pilula is not None and pilula.startswith(PREFIXO_DA_EXTENSAO):\n        return False\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a extensão que sai devolve a seção ao perfil",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "        for chave in list(self._vivos):\n            self.soltar(origem, chave[1], chave[0], (chave[2],))\n",
+   "para": "        for _chave in list(self._vivos):\n            pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o efeito da luz do perfil espera a extensão soltar a barra",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "            seguros |= self.de_fora.segurando_a_barra()\n",
+   "para": "            pass\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -747,7 +808,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 897500,
-  "porque": "os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras."
+  "valor": 903500,
+  "porque": "os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras."
  }
 }

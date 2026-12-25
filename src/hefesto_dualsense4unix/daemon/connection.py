@@ -32,6 +32,7 @@ from hefesto_dualsense4unix.core.lightbar_gatilho import (
 from hefesto_dualsense4unix.core.lightbar_gatilho import (
     NOME_DO_GATILHO as NOME_DO_GATILHO_DA_LIGHTBAR,
 )
+from hefesto_dualsense4unix.daemon import battery_journal as _diario_da_bateria
 from hefesto_dualsense4unix.daemon.battery_journal import registrar_queda_da_bateria
 from hefesto_dualsense4unix.daemon.protocols import DaemonProtocol
 from hefesto_dualsense4unix.daemon.subsystems.vigia_do_laco import rodar_no_fundo
@@ -380,6 +381,55 @@ def _o_barramento_hid_mudou(daemon: DaemonProtocol) -> bool:
     return bool(vigia_do_cabo_de(daemon).quer_olhar_de_novo(time.monotonic()))
 
 
+def _a_carga_de(item: Mapping[str, Any]) -> str | None:
+    from hefesto_dualsense4unix.integrations import o_cabo_em_espera as oce
+
+    dita = item.get("battery_state")
+    if isinstance(dita, str) and dita:
+        return dita
+    _pct, status = _diario_da_bateria.ler_no_do_kernel(
+        str(item["uniq"]), raiz=_diario_da_bateria.RAIZ_POWER_SUPPLY
+    )
+    return oce.CARGA_PELO_NUCLEO.get(status or "")
+
+
+def _quem_esta_na_mesa(descrever: Callable[[], Any]) -> tuple[dict[str, str | None], list[str]]:
+    mesa = [item for item in descrever() or () if item.get("connected") and item.get("uniq")]
+    no_radio = {
+        str(item["uniq"]): _a_carga_de(item) for item in mesa if item.get("transport") == "bt"
+    }
+    return no_radio, [str(item["uniq"]) for item in mesa if item.get("transport") == "usb"]
+
+
+def _quem_carrega_sem_subir(
+    daemon: DaemonProtocol, agora: float
+) -> list[tuple[Any, str, str]]:
+    ctrl = getattr(daemon, "controller", None)
+    iniciar = getattr(ctrl, "iniciar_troca_de_transporte", None)
+    descrever = getattr(ctrl, "describe_controllers", None)
+    if not callable(iniciar) or not callable(descrever):
+        return []
+    from hefesto_dualsense4unix.integrations import o_cabo_em_espera as oce
+
+    vigia = vigia_do_cabo_de(daemon)
+    try:
+        no_radio, _no_cabo = _quem_esta_na_mesa(descrever)
+        vigia.observar_a_carga(no_radio, agora)
+        if not vigia.carregou_ha_pouco(agora) or _modo_nativo(daemon):
+            return []
+        if oce.impedimentos_da_troca():
+            return []
+        falhas = oce.falhas_de_enumeracao(agora)
+    except Exception as exc:
+        logger.debug("o_cabo_que_nao_subiu_leitura_falhou", err=str(exc))
+        return []
+    return [
+        (None, uniq, falha.porta)
+        for uniq, falha in vigia.quem_carrega_sem_subir(falhas, no_radio, agora)
+        if iniciar(uniq, motivo="o_cabo_nao_subiu")
+    ]
+
+
 def _quem_passa_para_o_cabo(
     daemon: DaemonProtocol, agora: float
 ) -> list[tuple[Any, str, str]]:
@@ -392,13 +442,7 @@ def _quem_passa_para_o_cabo(
 
     vigia = vigia_do_cabo_de(daemon)
     try:
-        mesa = [item for item in descrever() or () if item.get("connected") and item.get("uniq")]
-        no_radio = {
-            str(item["uniq"]): item.get("battery_state")
-            for item in mesa
-            if item.get("transport") == "bt"
-        }
-        no_cabo = [str(item["uniq"]) for item in mesa if item.get("transport") == "usb"]
+        no_radio, no_cabo = _quem_esta_na_mesa(descrever)
         cabos = oce.cabos_em_espera()
     except Exception as exc:
         logger.debug("o_cabo_em_espera_leitura_falhou", err=str(exc))
@@ -464,17 +508,20 @@ async def _derrubar_os_radios(
             if callable(cancelar):
                 with contextlib.suppress(Exception):
                     cancelar(par, motivo="o_radio_nao_caiu")
-            tenta_de_novo = vigia.recusado(cabo.instancia, agora)
+            tenta_de_novo = cabo is not None and vigia.recusado(cabo.instancia, agora)
             logger.warning(
                 "o_cabo_nao_assumiu",
                 uniq=oce.mascarar(par),
-                instancia=cabo.instancia,
+                instancia=fonte if cabo is None else cabo.instancia,
                 motivo=motivo,
                 tenta_de_novo=tenta_de_novo,
             )
             continue
         vigia.derrubou(par, agora)
         passaram += 1
+        if cabo is None:
+            logger.info("o_cabo_nao_subiu_solta_o_radio", uniq=oce.mascarar(par), porta=fonte)
+            continue
         _relogio.RELOGIO.marcar(par, _relogio.O_CABO_ASSUME)
         logger.info(
             "o_cabo_assume",
@@ -487,7 +534,17 @@ async def _derrubar_os_radios(
 
 def _passar_os_cabos_sem_segurar_a_volta(daemon: DaemonProtocol) -> None:
     agora = time.monotonic()
-    pedidos = _quem_passa_para_o_cabo(daemon, agora)
+    _derrubar_em_fundo(daemon, _quem_passa_para_o_cabo(daemon, agora), agora)
+
+
+def _soltar_quem_carrega_sem_subir(daemon: DaemonProtocol) -> None:
+    agora = time.monotonic()
+    _derrubar_em_fundo(daemon, _quem_carrega_sem_subir(daemon, agora), agora)
+
+
+def _derrubar_em_fundo(
+    daemon: DaemonProtocol, pedidos: Sequence[tuple[Any, str, str]], agora: float
+) -> None:
     if not pedidos:
         return
     em_fundo: set[asyncio.Task[int]] = getattr(daemon, "_trocas_em_fundo", None) or set()
@@ -1508,6 +1565,7 @@ async def _wait_online_or_hotplug(
         await disparar_gatilhos_devidos(daemon)
         await responder_a_chegada(daemon)
         armar_gatilho_da_cor_por_numeracao(daemon)
+        _soltar_quem_carrega_sem_subir(daemon)
         if watch.poll():
             return True
         if isinstance(nos, InputDirWatch) and _ode.armado() and nos.poll():

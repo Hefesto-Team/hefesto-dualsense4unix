@@ -84,6 +84,15 @@ EXTRAS="dev,emulation"
 pip install --upgrade pip
 pip install -c "${RAIZ}/constraints.txt" -c "${RAIZ}/travas-python.txt" -e "${RAIZ}[$EXTRAS]"
 
+if git -C "$RAIZ" rev-parse --git-dir >/dev/null 2>&1; then
+    if [[ -z "$(git -C "$RAIZ" config --get core.hooksPath || true)" ]]; then
+        git -C "$RAIZ" config --local core.hooksPath scripts/hooks
+        echo "      ganchos ligados: o commit se conserta sozinho, e o envio roda python3 scripts/conferir.py"
+    else
+        echo "      ganchos: esta máquina já tem os seus (core.hooksPath); nada mudou"
+    fi
+fi
+
 echo "[4/4] próximo passo: HEFESTO_NA_TELA=1 ./run.sh --dev abre a janela com um controle simulado, num lar provisório;"
 echo "      o ./scripts/install_udev.sh só é preciso para usar um controle de verdade."
 echo "Bootstrap concluído."

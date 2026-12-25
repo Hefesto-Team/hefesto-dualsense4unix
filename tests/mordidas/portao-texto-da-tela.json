@@ -17,6 +17,48 @@
       "antigos": [
         "tests/unit/test_z1_t1_frase_do_desfecho.py"
       ]
+    },
+    {
+      "o_que": "a lista do inglês de interface reprova a frase inglesa na página e no funil",
+      "arquivo": "src/hefesto_dualsense4unix/interface/frases_banidas.py",
+      "de": "_SOLTAS = frozenset(INGLES_NA_TELA)\n",
+      "para": "_SOLTAS = frozenset(INGLES_NA_TELA[:0])\n"
+    },
+    {
+      "o_que": "só o nome da lista do que passa escapa da régua do inglês",
+      "arquivo": "src/hefesto_dualsense4unix/interface/frases_banidas.py",
+      "de": "_PASSA = re.compile(\"«[^»]*»|\" + ",
+      "para": "_PASSA = re.compile(r\"\\S+|«[^»]*»|\" + "
+    },
+    {
+      "o_que": "o leitor do texto visível lê a dica, o rótulo e o título da janela",
+      "arquivo": "src/hefesto_dualsense4unix/interface/frases_banidas.py",
+      "de": "label|alt|data-(?:hef-)?dica(?:-aceso|-apagado)?|data-titulo\"\n    r\"|data-(?:on|off|sim|outro|sistema|extensao|hef-em-voo))",
+      "para": "aria-label|alt)\"\n    r\""
+    },
+    {
+      "o_que": "o leitor lê os atributos de frase que a página troca ao vivo (ligado, desligado, mover, relendo)",
+      "arquivo": "src/hefesto_dualsense4unix/interface/frases_banidas.py",
+      "de": "    r\"|data-(?:on|off|sim|outro|sistema|extensao|hef-em-voo))",
+      "para": "    r\")"
+    },
+    {
+      "o_que": "a palavra inglesa depois da quebra de linha sai da folha, e o funil chega à palavra seguinte",
+      "arquivo": "src/hefesto_dualsense4unix/interface/frases_banidas.py",
+      "de": "    return json.dumps(_borda(trecho).sub(\" \", lido), ensure_ascii=False)\n",
+      "para": "    return _borda(trecho).sub(\" \", texto)\n"
+    },
+    {
+      "o_que": "o nome que saiu do produto sai da lista do que passa",
+      "arquivo": "src/hefesto_dualsense4unix/interface/frases_banidas.py",
+      "de": "(\"Pro Controller\", \"Steam Controller\")",
+      "para": "(\"Pro Controller\", \"Xbox Controller\")"
+    },
+    {
+      "o_que": "o estado que o systemd escreve é citação, como o diário: o funil não o lê como frase do produto",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a09_sistema.py",
+      "de": "        status = citar(str(_daemon.systemctl_status_text(_unidade())).strip())\n",
+      "para": "        status = _daemon.systemctl_status_text(_unidade())\n"
     }
   ],
   "nao_mordem": []

@@ -34,7 +34,7 @@ if (!w.__quieto) {
   return 'armado';
 }
 const correndo = (document.getAnimations ? document.getAnimations() : []).filter(function(a){
-  if (a.playState !== 'running') { return false; }
+  if (a.playState !== 'running' || a.id === 'lt-volta') { return false; }
   const e = a.effect ? a.effect.getComputedTiming() : null;
   return !(e && e.iterations === Infinity);
 }).length;
@@ -79,7 +79,8 @@ LER_O_VERMELHO = r"""(function(){
     return e !== b && x === 'background-color' && /background:(?!var\(--red)/.test(e.getAttribute('style') || '');
   }
   function doPlastico(el, cor){ return daCor(el, 'var(--plastico, transparent)') === cor; }
-  var botoes = Array.from(document.querySelectorAll(BOTOES)).filter(function(b){ return !b.matches('.guia .tom'); }), acesos = [], regras = [];
+  var ESTADOS = '.nj-tog, .est';
+  var botoes = Array.from(document.querySelectorAll(BOTOES + ', ' + ESTADOS)).filter(function(b){ return !b.matches('.guia .tom'); }), acesos = [], regras = [];
   botoes.forEach(function(b){
     [b].concat(Array.from(b.querySelectorAll('*'))).forEach(function(e){ [null, '::before', '::after'].forEach(function(p){
       var s = getComputedStyle(e, p); if(p && s.content === 'none') return;
@@ -113,6 +114,13 @@ LER_O_VERMELHO = r"""(function(){
   Array.from(document.styleSheets).forEach(function(f){ varrer(f.cssRules); });
   return JSON.stringify({botoes: botoes.length, vermelhos: Array.from(new Set(acesos.concat(regras)))});
 })()""".replace("CLASSES_DOS_BOTOES", json.dumps(_classes_dos_botoes()))
+CLARO_DOS_ESTADOS = "--red:#c01f2e;--orange:#a35200;--yellow:#7a6400;--green:#1d7a3c;--texto-mudo:#545a70;"
+LER_A_COR_DO_ESTADO = r"""(function(){
+  return JSON.stringify(Object.fromEntries(Array.from(document.querySelectorAll('[data-prova]')).map(function(e){
+    var alvo = e.querySelector('.tm-recusa, .nj-tog, .est'), ponto = alvo.querySelector('.pino, i'), s = getComputedStyle(alvo);
+    return [e.dataset.prova, [s.color].concat(ponto ? [getComputedStyle(ponto).backgroundColor] : [],
+      alvo.matches('.nj-tog') ? [s.borderTopColor] : [])]; })));
+})()"""
 
 
 @pytest.fixture(scope="module", autouse=True)

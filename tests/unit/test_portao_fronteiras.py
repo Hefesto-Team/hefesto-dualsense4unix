@@ -54,12 +54,38 @@ INVENTARIO = {
         "profiles/estilos_de_jogo.py": "homonimo",
         "profiles/perfis_da_comunidade.py": "homonimo",
     },
+    "heroic": {
+        "app/actions/pecas_do_atualizador.py": "texto",
+        "integrations/camadas_vulkan.py": "funcional",
+        "integrations/censo_dos_lancadores.py": "funcional",
+        "integrations/contratos_de_fora.py": "funcional",
+        "integrations/cura_por_estrada.py": "funcional",
+        "integrations/lista_de_exclusao.py": "funcional",
+        "integrations/proton_pin.py": "funcional",
+        "integrations/quem_o_jogo_le.py": "funcional",
+        "interface/aba09.py": "desenho",
+        "interface/aba10.py": "desenho",
+        "interface/desenho_da_experimental.py": "desenho",
+        "interface/desenho_dos_lancadores.py": "funcional",
+        "utils/memoria_dos_controles.py": "funcional",
+    },
+    "umu": {
+        "app/actions/pecas_do_atualizador.py": "funcional",
+        "daemon/subsystems/identidade_do_jogo.py": "funcional",
+        "integrations/censo_dos_lancadores.py": "funcional",
+        "integrations/identidade_de_janela.py": "funcional",
+        "integrations/proton_pin.py": "funcional",
+        "interface/aba09.py": "desenho",
+        "interface/atualizacoes.py": "desenho",
+        "interface/desenho_da_experimental.py": "desenho",
+        "interface/desenho_dos_lancadores.py": "desenho",
+    },
 }
 
 
 TETO_FUNCIONAL = {
     "imersao": 0, "lutris": 4, "retroarch": 0, "dolphin": 0, "mgba": 0, "kytyps5": 0,
-    "azahar": 0, "itch": 1, "gerenciador-de-tema": 0, "auto-clique": 0,
+    "azahar": 0, "itch": 1, "gerenciador-de-tema": 0, "auto-clique": 0, "heroic": 9, "umu": 5,
 }
 
 

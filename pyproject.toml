@@ -181,3 +181,4 @@ ignore_errors = true
 asyncio_mode = "auto"
 testpaths = ["tests"]
 faulthandler_timeout = 300
+markers = ["regra_da_casa: contagem da casa; para quem chega vira aviso (HEFESTO_REGRAS_DA_CASA=avisa)"]

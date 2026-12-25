@@ -2699,6 +2699,12 @@ def test_uma_leitura_da_mesa_monta_a_tabela_de_cores_uma_vez(
         juntas += [ctl._merged_desired_for_key(k).led for k in MACS]
     assert juntas == soltas * 2
     assert len(feitas) <= 2, f"a mesa de quatro montou a tabela {len(feitas)} vezes numa leitura"
+    contas: list[str] = []
+    resolver = ctl._auto_output_provider
+    monkeypatch.setattr(ctl, "_auto_output_provider", lambda u: contas.append(u) or resolver(u))
+    with ctl._io_lock, ctl.uma_mesa_de_cores():
+        assert [ctl._merged_desired_for_key(k).led for k in MACS * 2] == soltas * 2
+    assert sorted(contas) == [f"aabbcc00000{n}" for n in (1, 2, 3, 4)]
     feitas.clear()
     ctl.reassert_resolved_outputs()
     assert len(feitas) <= 2
@@ -2736,11 +2742,14 @@ def test_a_tabela_da_vez_morre_no_fim_e_nao_vaza_para_outro_fio(
     vistas: list[Any] = []
     with ctl._io_lock, ctl.uma_mesa_de_cores():
         ctl._merged_desired_for_key(MACS[0])
-        outro = threading.Thread(target=lambda: vistas.append(
-            ctl._cores_da_mesa_locked(incluir_coop=True)))
+        ctl._desired_by_uniq["aabbcc000001"] = bp._DesiredOutput(led=(1, 2, 3))
+        outro = threading.Thread(target=lambda: vistas.extend((
+            ctl._resolvido_do_uniq("aabbcc000001").saida.led,
+            ctl._cores_da_mesa_locked(incluir_coop=True))))
         outro.start()
         outro.join()
-    assert len(feitas) == 2, "o outro fio leu a tabela guardada da vez alheia"
+    assert (vistas[0], len(feitas)) == ((1, 2, 3), 2), "o outro fio leu a vez alheia"
+    ctl._desired_by_uniq.clear()
     assert ctl._mesa_da_vez is None
     ctl.set_auto_output_provider(_provider({f"aabbcc00000{n}": 5 - n for n in (1, 2, 3, 4)}))
     with ctl._io_lock:
@@ -6919,7 +6928,7 @@ def _listas_do_ensaio() -> dict[str, list[str]]:
 def test_a_lista_do_ensaio_e_o_vocabulario_do_produto() -> None:
     listas = _listas_do_ensaio()
     assert set(listas) == set(ag.TODOS_OS_GESTOS) - {ag.GESTO_DO_PS}, listas.keys()
-    rotulos = [r for _g, ops in ag.por_grupo() for r in ops]
+    rotulos = [r for _g, ops in ag.por_grupo() for _t, r in ops]
     for gesto, ops in listas.items():
         assert ops == rotulos, f"a lista do {gesto} diverge do vocabulário: {ops}"
         assert "Religar o controle" not in ops
@@ -7016,19 +7025,19 @@ class _PonteDoDaemon:
         return self.arquivo
 
 
-def _clicar(ponte: Any, gesto: str, rotulo: str) -> Any:
+def _clicar(ponte: Any, gesto: str, faz: str) -> Any:
 
     pacotes._carregar_tudo()
     fn = pacotes.gesto_da_pagina(PAGINA, "acao-do-gesto")
     assert fn is not None, "a lista dos gestos voltou a não ter dono"
     ctx = pacotes.Contexto(state={})
-    return fn(ctx, {"linha": gesto, "rotulo": rotulo, "valor": rotulo}, ponte)
+    return fn(ctx, {"linha": gesto, "rotulo": ag.rotulo(faz), "valor": faz}, ponte)
 
 
 def test_escolher_na_tela_muda_o_controle(atendentes: dict[str, list[Any]]) -> None:
     d = _daemon_k18()
     hotkey.start_hotkey_manager(d)
-    _clicar(_PonteDoDaemon(d), "ps_options", "Próximo perfil")
+    _clicar(_PonteDoDaemon(d), "ps_options", ag.PERFIL_SEGUINTE)
     assert mq.carregar_maquina().gestos["ps_options"].faz == ag.PERFIL_SEGUINTE
     assert d._maquina.gestos["ps_options"].faz == ag.PERFIL_SEGUINTE, (
         "o daemon não releu a tabela no mesmo pedido")
@@ -7041,7 +7050,7 @@ def test_a_pagina_de_antes_recusa_como_antes() -> None:
     d = _daemon_k18()
     ponte = _PonteDoDaemon(d)
     with pytest.raises(ValueError):
-        _clicar(ponte, "", "— Nada —")
+        _clicar(ponte, "", ag.NADA)
     assert ponte.declarados == []
 
 
@@ -7168,7 +7177,7 @@ def test_a_tela_recusa_o_script_sem_permissao_e_nao_grava(tmp_path: pathlib.Path
     d = _daemon_k18()
     ponte = _PonteDoDaemon(d, arquivo=str(ruim))
     with pytest.raises(RuntimeError, match="#!"):
-        _clicar(ponte, "ps", "Escolher um script…")
+        _clicar(ponte, "ps", ag.SCRIPT)
     assert ponte.escolhas == ["Escolher um script|*.sh"]
     assert ponte.declarados == []
     assert "ps" not in mq.carregar_maquina().gestos
@@ -7177,14 +7186,14 @@ def test_a_tela_recusa_o_script_sem_permissao_e_nao_grava(tmp_path: pathlib.Path
 def test_cancelar_o_seletor_nao_grava(tmp_path: pathlib.Path) -> None:
     d = _daemon_k18()
     ponte = _PonteDoDaemon(d, arquivo=None)
-    assert _clicar(ponte, "ps", "Escolher um script…") is None
+    assert _clicar(ponte, "ps", ag.SCRIPT) is None
     assert ponte.declarados == []
 
 
 def test_o_script_escolhido_vai_para_a_maquina(tmp_path: pathlib.Path) -> None:
     bom = _script(tmp_path)
     d = _daemon_k18()
-    _clicar(_PonteDoDaemon(d, arquivo=str(bom)), "ps_cima", "Escolher um script…")
+    _clicar(_PonteDoDaemon(d, arquivo=str(bom)), "ps_cima", ag.SCRIPT)
     gesto = mq.carregar_maquina().gestos["ps_cima"]
     assert (gesto.faz, gesto.script) == (ag.SCRIPT, os.path.realpath(bom))
 
@@ -7251,7 +7260,7 @@ def _pintar() -> dict[str, Any]:
 def _o_ps_pintado() -> str:
 
     a06_navegacao._A_MAQUINA = None
-    return a06_navegacao._o_que_o_ps_faz({}, "— Sem tecla —")
+    return a06_navegacao._o_que_o_ps_faz({}, acoes.TOKEN_SEM_TECLA)
 
 
 def test_a_tela_pinta_o_que_a_maquina_diz(tmp_path: pathlib.Path) -> None:
@@ -7260,11 +7269,11 @@ def test_a_tela_pinta_o_que_a_maquina_diz(tmp_path: pathlib.Path) -> None:
         "ps_l3": {"faz": "abrir_o_hefesto"}, "ps": {"faz": "nada"},
         "ps_cima": {"faz": "script", "script": str(bom)}}})
     pintado = _pintar()
-    assert pintado["faz-ps_l3"] == "Abrir o Hefesto"
+    assert pintado["faz-ps_l3"] == ag.ABRIR_O_HEFESTO
     assert "faz-ps" not in pintado, "a tabela voltou a ter a linha do PS sozinho"
-    assert _o_ps_pintado() == "— Nada —"
-    assert pintado["faz-ps_options"] == "Suspender mouse e teclado"
-    assert pintado["script-ps_cima"] == "limpa.sh" and pintado["faz-ps_cima"] == "limpa.sh"
+    assert _o_ps_pintado() == ag.NADA
+    assert pintado["faz-ps_options"] == ag.SUSPENDER
+    assert pintado["script-ps_cima"] == "limpa.sh" and pintado["faz-ps_cima"] == ag.SCRIPT
     assert pintado["script-ps"] == "Escolher um script…"
     chaves = list(pintado)
     assert chaves.index("script-ps_cima") < chaves.index("faz-ps_cima")
@@ -7272,9 +7281,9 @@ def test_a_tela_pinta_o_que_a_maquina_diz(tmp_path: pathlib.Path) -> None:
 
 def test_a_escolha_sobrevive_a_reabrir_a_aba(atendentes: dict[str, list[Any]]) -> None:
     d = _daemon_k18()
-    _clicar(_PonteDoDaemon(d), "ps", "— Nada —")
-    assert _o_ps_pintado() == "— Nada —"
-    assert _o_ps_pintado() == "— Nada —"
+    _clicar(_PonteDoDaemon(d), "ps", ag.NADA)
+    assert _o_ps_pintado() == ag.NADA
+    assert _o_ps_pintado() == ag.NADA
 
 
 def test_o_ensaio_tem_os_enderecos_da_pintura() -> None:
@@ -7283,7 +7292,7 @@ def test_o_ensaio_tem_os_enderecos_da_pintura() -> None:
     for g in ag.TODOS_OS_GESTOS:
         if g != ag.GESTO_DO_PS:
             assert f'data-campo="faz-{g}" data-hef-alvo="valor"' in doc, g
-        assert f'<option data-campo="script-{g}">' in doc, g
+        assert f'<option data-campo="script-{g}" value="{ag.SCRIPT}"' in doc, g
 
 
 MODOS = {
@@ -7369,7 +7378,7 @@ class _PonteComMaquina(PonteDeMentira):
         return True, None
 
 
-ROTULOS = [acoes.rotulo(t) for t in ("__TOGGLE_OSK__", "__OPEN_OSK__", "__CLOSE_OSK__")]
+ROTULOS = ["__TOGGLE_OSK__", "__OPEN_OSK__", "__CLOSE_OSK__"]
 
 
 SEM_TECLADO = {"enabled": True, "osk_disponivel": False}
@@ -7431,4 +7440,23 @@ def test_outra_acao_sem_o_teclado_na_maquina_nao_responde(linha_e_pacotes) -> No
     fn, pacotes = linha_e_pacotes
     _semear("regua")
     ctx = _ctx(pacotes, keyboard_emulation=SEM_TECLADO)
-    fn(ctx, {"linha": "cross", "valor": acoes.rotulo(acoes.padrao()["cross"])}, PonteDeMentira())
+    fn(ctx, {"linha": "cross", "valor": acoes.padrao()["cross"]}, PonteDeMentira())
+
+
+@pytest.mark.parametrize("classe,andar", [
+    (UinputMouseDevice, lambda no: no.emit_touchpad_move(40, -40)),
+    (UinputMouseDevice, lambda no: no.emit_gyro_move(5.0, -5.0)),
+    (UinputMouseDevice, lambda no: no._emit_move([(255, 0)], 0.1)),
+    (CursorDoToque, lambda no: no.mover(40.0, -40.0)),
+], ids=["touchpad", "giro", "analogico", "toque"])
+def test_o_cursor_anda_numa_escrita_so(monkeypatch, classe: Any, andar: Any) -> None:
+    escritas: list[tuple[int, bytes]] = []
+    monkeypatch.setattr(uinput_mouse.os, "write", lambda fd, b: escritas.append((fd, b)))
+    no = classe()
+    no._device = SimpleNamespace(_Device__uinput_fd=77)
+    no._uinput_mod = SimpleNamespace(REL_X=(2, 0), REL_Y=(2, 1))
+    andar(no)
+    [(fd, cru)] = escritas
+    eventos = [e[2:] for e in uinput_mouse._EVENTO.iter_unpack(cru)]
+    assert (fd, [e[:2] for e in eventos]) == (77, [(2, 0), (2, 1), (0, 0)])
+    assert eventos[0][2] > 0 > eventos[1][2] and eventos[2][2] == 0

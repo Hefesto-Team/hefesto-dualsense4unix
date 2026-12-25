@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import threading
 from collections.abc import Mapping
 from typing import NamedTuple
@@ -224,6 +225,7 @@ class RegistroDeSensores:
             self.desligado_fora_do_jogo = DESLIGADO_FORA_DO_JOGO
 
 
+@functools.lru_cache(maxsize=256)
 def chave_de_sensor(uniq: str) -> str:
     return "".join(ch for ch in str(uniq).lower() if ch in "0123456789abcdef")
 

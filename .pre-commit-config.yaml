@@ -2,8 +2,15 @@ repos:
   - repo: local
     hooks:
       - id: conferidores
-        name: formato, acento, glifos e dados pessoais
+        name: a conferência do commit (conserta o que dá)
         entry: bash scripts/hooks/pre-commit
         language: system
         pass_filenames: false
         always_run: true
+      - id: conferencia-do-envio
+        name: a conferência do envio (os testes do que mudou)
+        entry: python3 scripts/conferir.py --momento pr --envio
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

@@ -1970,6 +1970,24 @@
    "arquivo": "scripts/bancada/extra_m4m5.py",
    "de": "max(0.0, fonte, parada)",
    "para": "max(0.0, fonte)"
+  },
+  {
+   "o_que": "o passo da bancada que cita uma chave fora do mapa passa calado",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": " for c in linha[\"chaves\"].split() if c not in conhecidas]",
+   "para": " for c in linha[\"chaves\"].split() if not c]",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_bancada.py::test_mapa_os_64_passos_tem_nivel_medida_e_o_porque"
+   ]
+  },
+  {
+   "o_que": "a extensão da bancada sem pílula escreve em toda seção, e o cenário que espera a recusa deixa de medir",
+   "arquivo": "scripts/bancada/pedidos.py",
+   "de": "            \"modos_de_aba\": [{\"id\": RELE,",
+   "para": "            \"modos_de_aba\": [] and [{\"id\": RELE,",
+   "antigos": [],
+   "sairam": []
   }
  ],
  "teto_de_letras": {

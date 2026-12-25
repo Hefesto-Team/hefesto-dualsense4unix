@@ -10,17 +10,6 @@ from hefesto_dualsense4unix.utils.rotulo_da_entrada import (
 logger = get_logger(__name__)
 
 
-FACE_FRENTE = "Frente do gabinete"
-FACE_ATRAS = "Atrás do gabinete"
-FACE_HUB = "Num hub ou extensão"
-FACE_MESA = "Na escrivaninha"
-
-FACES = (FACE_FRENTE, FACE_ATRAS, FACE_HUB, FACE_MESA)
-
-FACE_QUE_E_PERTO = FACE_FRENTE
-
-FACE_QUE_E_ALTO = FACE_HUB
-
 TITULO_DA_JANELA = "Mapear entrada a entrada"
 PERGUNTA_SENTADA = "Onde fica esta entrada?"
 SEM_SAIR_DA_CADEIRA = "sem sair da cadeira"
@@ -76,11 +65,6 @@ class Pergunta:
 
 
 __all__ = [
-    "FACES",
-    "FACE_ATRAS",
-    "FACE_FRENTE",
-    "FACE_HUB",
-    "FACE_MESA",
     "Pergunta",
 ]
 

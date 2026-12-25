@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import contextlib
+import json
 import re
 import threading
 from functools import cache
@@ -31,6 +33,34 @@ PALAVRAS_BANIDAS: tuple[str, ...] = (
     "reconciliad",
     "compactada",
 )
+
+INGLES_NA_TELA: tuple[str, ...] = (
+    "controller", "controllers", "player", "players", "trigger", "triggers", "vibration",
+    "rumble", "haptics", "lightbar", "lights", "touchpad", "gyroscope", "gyro", "stick",
+    "sticks", "d-pad", "button", "buttons", "cross", "circle", "square", "triangle", "create",
+    "options", "microphone", "mic", "mute", "speaker", "profile", "profiles", "launcher",
+    "launchers", "extension", "extensions", "keyboard", "mouse", "tray", "service", "daemon",
+    "pair", "adapter", "cable", "wireless", "battery", "shortcut", "shortcuts", "default",
+    "restore", "settings", "apply", "save", "calibrate", "update", "effect", "effects",
+    "intensity", "strength", "bow", "weapon", "rigid", "galloping", "machine", "feedback",
+    "resistance", "custom", "on", "off", "enabled", "disabled", "cancel", "close", "back",
+    "next", "loading", "connected", "disconnected", "connect", "disconnect", "yes", "error",
+    "warning", "add", "edit", "color", "brightness", "left", "right", "charging", "dark",
+    "theme", "click", "layout", "check-up", "script", "scripts", "notebook", "kernel",
+    "firmware", "hub", "hubs", "webcam", "dongle", "dongles",
+)
+
+INGLES_QUE_PASSA: dict[str, tuple[str, ...]] = {
+    "modelo de controle": ("Pro Controller", "Steam Controller"),
+    "botão ou peça do controle": ("Create", "Options", "lightbar", "touchpad", "d-pad"),
+    "estilo de jogo": ("Point and click",),
+    "D-01J-PLAYER-ESMAECIDO": ("Player",),
+    "D-REDACAO-DAS-DUAS-PERGUNTAS-DE-RADIO": ("dongle", "dongles"),
+    "uso comum medido em 24/12/2026, que só sai da tela com escolha": (
+        "layout", "sticks", "check-up", "script", "scripts", "notebook", "kernel", "firmware", "hub",
+        "hubs", "mouse", "webcam", "daemon", "mic", "rumble antigo",
+    ),
+}
 
 _COLADO = r"0-9A-Za-zÀ-ÖØ-öø-ÿ_\-"
 
@@ -115,7 +145,8 @@ def sem_o_mudo(pagina: str) -> str:
 _CODIGO = re.compile(r"<code\b[^>]*>.*?</code>", re.S | re.I)
 
 _ATRIBUTO_LIDO = re.compile(
-    r"\b(?:title|placeholder|aria-label|alt)\s*=\s*(\"[^\"]*\"|'[^']*')", re.I
+    r"\b(?:title|placeholder|label|alt|data-(?:hef-)?dica(?:-aceso|-apagado)?|data-titulo"
+    r"|data-(?:on|off|sim|outro|sistema|extensao|hef-em-voo))\s*=\s*(\"[^\"]*\"|'[^']*')", re.I
 )
 
 _TAG = re.compile(r"<(?:\"[^\"]*\"|'[^']*'|[^>\"'])*>", re.S)
@@ -220,13 +251,50 @@ def texto_visivel_no_produto(pagina: str) -> str:
     return _ler(pagina, seletores_escondidos())
 
 
-@cache
-def _borda(palavra: str) -> re.Pattern[str]:
-    p = re.escape(palavra)
+def _com_borda(miolo: str) -> re.Pattern[str]:
     return re.compile(
-        rf"(?<![{_COLADO}])(?<![{_COLADO}]\.){p}(?![{_COLADO}])(?!\.[{_COLADO}])",
+        rf"(?<![{_COLADO}])(?<![{_COLADO}]\.)(?:{miolo})(?![{_COLADO}])(?!\.[{_COLADO}])",
         re.IGNORECASE,
     )
+
+
+@cache
+def _borda(palavra: str) -> re.Pattern[str]:
+    return _com_borda(re.escape(palavra))
+
+
+_PASSA = re.compile("«[^»]*»|" + _com_borda("|".join(
+    re.escape(n) for nomes in INGLES_QUE_PASSA.values() for n in nomes
+)).pattern, re.IGNORECASE)
+_CHAVE_DA_CARGA = re.compile(r'"[\w.:/+-]*"')
+_SOLTA = re.compile(r"[a-z-]+")
+_SOLTAS = frozenset(INGLES_NA_TELA)
+
+
+def _da_carga(texto: str) -> str:
+    with contextlib.suppress(ValueError):
+        lido = json.loads(texto)
+        if isinstance(lido, str):
+            return lido
+    return texto
+
+
+def _ingles_no_lido(lido: str) -> str | None:
+    soltas = _SOLTAS.intersection(_SOLTA.findall(lido.lower()))
+    if not soltas:
+        return None
+    limpo = _PASSA.sub(" ", " ".join(lido.split()))
+    return next((a.group(0) for p in sorted(soltas) if (a := _borda(p).search(limpo))), None)
+
+
+def ingles_em(texto: str) -> str | None:
+    if _CHAVE_DA_CARGA.fullmatch(texto.strip()):
+        return None
+    lido = _da_carga(texto)
+    if "<" not in lido:
+        return _ingles_no_lido(lido)
+    por_alto = _TAG.sub(" ", lido) + " ".join(_ATRIBUTO_LIDO.findall(lido))
+    return _ingles_no_lido(por_alto) and _ingles_no_lido(_ler(lido))
 
 
 def frase_banida_em(texto: str) -> str | None:
@@ -260,13 +328,16 @@ def palavra_banida_em(texto: str) -> str | None:
 
 
 def primeiro_trecho_banido(texto: str) -> str | None:
-    return frase_banida_em(texto) or palavra_banida_em(texto)
+    return frase_banida_em(texto) or palavra_banida_em(texto) or ingles_em(texto)
 
 
 def sem_o_trecho(texto: str, trecho: str) -> str:
     if trecho in FRASES_BANIDAS:
         return texto.replace(trecho, " ")
-    return _borda(trecho).sub(" ", texto)
+    lido = _da_carga(texto)
+    if lido is texto:
+        return _borda(trecho).sub(" ", texto)
+    return json.dumps(_borda(trecho).sub(" ", lido), ensure_ascii=False)
 
 
 CITACOES_QUE_O_FUNIL_LEMBRA = 16

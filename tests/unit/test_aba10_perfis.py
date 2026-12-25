@@ -4,6 +4,7 @@ import contextlib
 import os
 import re
 from collections import Counter
+from html import unescape
 from pathlib import Path
 from typing import Any
 
@@ -35,8 +36,8 @@ def _memoria_limpa(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(a10_perfis, atributo, valor, raising=False)
 
 
-def _desenho() -> str:
-    html = onde.pagina(a10_perfis.PAGINA).read_text(encoding="utf-8")
+def _desenho(pagina: str = a10_perfis.PAGINA) -> str:
+    html = onde.pagina(pagina).read_text(encoding="utf-8")
     html = re.sub(r"<!--.*?-->", "", html, flags=re.S)
     return re.sub(r"<(style|script)\b.*?</\1>", "", html, flags=re.S)
 
@@ -612,7 +613,7 @@ def _ctx_do_freestyle() -> Contexto:
 
 
 def _estilo_que_grava() -> str:
-    return next(e.rotulo for e in estilos_de_jogo.ESTILOS if e.chave not in estilos_de_jogo.SEM_COR)
+    return next(e.chave for e in estilos_de_jogo.ESTILOS if e.chave not in estilos_de_jogo.SEM_COR)
 
 
 def _aberto_no_editor() -> str:
@@ -694,6 +695,51 @@ def test_a_linha_clicada_continua_sendo_o_alvo(alvos: list[str]) -> None:
     a10_perfis.editor_estilo(_ctx_do_freestyle(), {"valor": _estilo_que_grava()}, PonteDeMentira())
     assert alvos == [AVATAR]
     assert loader.load_profile(AVATAR).estilo is not None
+
+
+def _na_lingua_falsa(html: str) -> str:
+    return re.sub(r">([^<>]*\w[^<>]*)<", lambda m: f">«{m.group(1)}»<", html)
+
+
+def _o_que_cada_opcao_manda(html: str) -> list[str]:
+    return [unescape(valor[0]) if (valor := re.findall(r'\bvalue="([^"]*)"', atributos)) else texto.strip()
+            for atributos, texto in re.findall(r"<option([^>]*)>([^<]*)", html)]
+
+
+def _sem_identificador(html: str) -> list[str]:
+    opcoes = [texto for atributos, texto in re.findall(r"<option([^>]*)>([^<]*)", html)
+              if "value=" not in atributos]
+    botoes = [valor[0] for atributos, miolo in re.findall(r"<button([^>]*)>(.*?)</button>", html, re.S)
+              if re.search(r"data-(hef-)?gesto=", atributos)
+              and (valor := re.findall(r'\bvalue="([^"]+)"', atributos))
+              and unescape(valor[0]) == unescape(re.sub(r"<[^>]+>", "", miolo)).strip()]
+    return opcoes + botoes
+
+
+def test_a_pagina_nao_tem_opcao_sem_identificador_nem_botao_que_manda_o_texto() -> None:
+    assert _sem_identificador(_desenho()) == []
+
+
+def test_o_estilo_viaja_pelo_identificador_com_o_texto_da_lista_trocado() -> None:
+    _o_disco()
+    loader.save_profile(Profile(name=AVATAR, match=MatchCriteria(window_class=["avatar"]),
+                                estilo="corrida"), origem="régua")
+    a10_perfis.selecionar(_ctx_do_freestyle(), {"hefPerfil": AVATAR}, PonteDeMentira())
+    carga = a10_perfis.pacote(_ctx_do_freestyle())
+    lista = carga["blocos"][a10_perfis.SELETOR_DOS_ESTILOS]
+    assert carga["editor.estilo"] == "corrida" and '<option value="corrida" selected>' in lista
+    falsa = _na_lingua_falsa(lista)
+    assert falsa.count("«") == lista.count("<option") - 1 and _sem_identificador(falsa) == []
+    mandados = _o_que_cada_opcao_manda(falsa)
+    assert mandados == ["-", *(e.chave for e in estilos_de_jogo.estilos_a_vista())]
+    for chave in mandados[1:]:
+        a10_perfis.editor_estilo(_ctx_do_freestyle(), {"valor": chave, "rotulo": "«»"},
+                                 PonteDeMentira())
+        assert loader.load_profile(AVATAR).estilo == chave
+    a10_perfis.editor_estilo(_ctx_do_freestyle(), {"valor": mandados[0]}, PonteDeMentira())
+    assert loader.load_profile(AVATAR).estilo is None
+    with pytest.raises(RuntimeError, match="não é um dos estilos"):
+        a10_perfis.editor_estilo(_ctx_do_freestyle(), {"valor": "Corrida"}, PonteDeMentira())
 
 
 def test_so_o_freestyle_no_disco_e_recusa(alvos: list[str]) -> None:

@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Iterable, Mapping
+import time
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -35,6 +36,10 @@ _FORMA_DO_CABO = re.compile(
 _RE_HID_UNIQ = re.compile(r"^HID_UNIQ=(.*)$", re.MULTILINE)
 
 CARGA_DE_FORA = frozenset({"carregando", "cheio", "fora_de_faixa", "erro"})
+
+CARGA_PELO_NUCLEO = {"Charging": "carregando", "Full": "cheio", "Discharging": "descarregando"}
+
+FIM_DO_DIARIO_DO_NUCLEO_BYTES = 16384
 
 ESPERA_PARA_SER_ORFAO_S = 5.0
 
@@ -71,6 +76,12 @@ QUEM = "o-cabo-assume"
 class CaboEmEspera:
     instancia: str
     uniq: str | None = None
+
+
+@dataclass(frozen=True)
+class FalhaDeEnumeracao:
+    quando: float
+    porta: str = ""
 
 
 @dataclass(frozen=True)
@@ -128,6 +139,43 @@ def _uniq_do_hid(caminho: Path) -> str | None:
         return None
     achou = _RE_HID_UNIQ.search(texto)
     return achou.group(1).strip() if achou else ""
+
+
+def falhas_de_enumeracao(
+    agora: float, *, relogio: Callable[[], float] = time.time
+) -> list[FalhaDeEnumeracao]:
+    from hefesto_dualsense4unix.integrations import diario_do_usb
+    from hefesto_dualsense4unix.integrations import exame_da_mesa as exame
+
+    log = exame.log_do_kernel_watch()
+    if log is None:
+        return []
+    try:
+        with open(log, "rb") as arquivo:
+            cortado = max(0, arquivo.seek(0, os.SEEK_END) - FIM_DO_DIARIO_DO_NUCLEO_BYTES)
+            arquivo.seek(cortado)
+            linhas = arquivo.read().decode("utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+    if cortado:
+        del linhas[:1]
+    hoje = relogio()
+    falhas: list[FalhaDeEnumeracao] = []
+    for linha in linhas:
+        carimbo, tag, mensagem = linha.partition(f" {exame.TAG_DO_STORM} ")
+        if not tag:
+            continue
+        lido = diario_do_usb.carimbo_do_kernel(carimbo)
+        if lido is None:
+            continue
+        idade = hoje - lido
+        if abs(idade) > 2 * JANELA_DO_PAR_PELA_CARGA_S:
+            continue
+        porta = exame.porta_do_evento(mensagem)
+        if porta and exame.aparelho_da_porta(porta, raiz_usb=exame.RAIZ_USB).presente:
+            continue
+        falhas.append(FalhaDeEnumeracao(quando=agora - idade, porta=porta))
+    return falhas
 
 
 def impedimentos_da_troca(regras: Iterable[str] | None = None) -> list[str]:
@@ -198,6 +246,37 @@ class VigiaDoCabo:
         for uniq in [u for u in self._cargas_vistas if u not in no_radio]:
             self._cargas_vistas.pop(uniq, None)
             self.carga_de_fora_desde.pop(uniq, None)
+
+    def carregou_ha_pouco(self, agora: float) -> bool:
+        return any(
+            desde is not None and agora - desde <= JANELA_DO_PAR_PELA_CARGA_S
+            for desde in self.carga_de_fora_desde.values()
+        )
+
+    def quem_carrega_sem_subir(
+        self,
+        falhas: Iterable[FalhaDeEnumeracao],
+        no_radio: Mapping[str, str | None],
+        agora: float,
+    ) -> list[tuple[str, FalhaDeEnumeracao]]:
+        vistas = list(falhas)
+        achados: list[tuple[str, FalhaDeEnumeracao]] = []
+        portas: set[str] = set()
+        for uniq, desde in self.carga_de_fora_desde.items():
+            if desde is None or uniq not in no_radio:
+                continue
+            if agora - self.derrubado_em.get(uniq, float("-inf")) < TETO_POR_CONTROLE_S:
+                continue
+            perto = [f for f in vistas if abs(f.quando - desde) <= JANELA_DO_PAR_PELA_CARGA_S]
+            if perto:
+                portas.update(falha.porta for falha in perto)
+                _, i = min((abs(falha.quando - desde), i) for i, falha in enumerate(perto))
+                achados.append((uniq, perto[i]))
+        if len(achados) > len(portas):
+            return []
+        for uniq, _falha in achados:
+            self.carga_de_fora_desde[uniq] = None
+        return achados
 
     def observar_os_cabos(self, cabos: Iterable[CaboEmEspera], agora: float) -> list[CaboEmEspera]:
         vivos = {cabo.instancia: cabo for cabo in cabos}
@@ -326,6 +405,7 @@ class VigiaDoCabo:
 
 __all__ = [
     "CARGA_DE_FORA",
+    "CARGA_PELO_NUCLEO",
     "ESPERA_DEPOIS_DA_RECUSA_S",
     "ESPERA_PARA_SER_ORFAO_S",
     "JANELA_DO_PAR_PELA_CARGA_S",
@@ -344,9 +424,11 @@ __all__ = [
     "TETO_POR_CONTROLE_S",
     "CaboEmEspera",
     "Decisao",
+    "FalhaDeEnumeracao",
     "VigiaDoCabo",
     "cabos_em_espera",
     "derrubar_o_radio",
+    "falhas_de_enumeracao",
     "impedimentos_da_troca",
     "mac_com_dois_pontos",
     "mac_de_12",

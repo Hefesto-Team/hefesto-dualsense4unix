@@ -3,6 +3,8 @@ from __future__ import annotations
 import contextlib
 import functools
 import math
+import os
+import struct
 import threading
 import time
 from collections.abc import Callable, Iterable, Sequence
@@ -21,6 +23,10 @@ from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled
 
 logger = get_logger(__name__)
+
+_EVENTO = struct.Struct("llHHi")
+_SYN = (0, 0)
+_FD_DO_UINPUT = "_Device__uinput_fd"
 
 _M = TypeVar("_M", bound=Callable[..., Any])
 
@@ -148,6 +154,18 @@ def _o_no(uinput: Any, capacidades: Any, nome: str) -> Any:
 
         return NoDePapel(nome)
     return uinput.Device(capacidades, name=nome)
+
+
+def _andar_de_uma_vez(no: Any, uinput: Any, ix: int, iy: int) -> None:
+    passos = [(eixo, n) for eixo, n in ((uinput.REL_X, ix), (uinput.REL_Y, iy)) if n]
+    fd = getattr(no, _FD_DO_UINPUT, None)
+    if isinstance(fd, int):
+        os.write(fd, b"".join(
+            _EVENTO.pack(0, 0, tipo, codigo, n) for (tipo, codigo), n in [*passos, (_SYN, 0)]))
+        return
+    for eixo, n in passos:
+        no.emit(eixo, n, syn=False)
+    no.syn()
 
 
 def _build_capabilities() -> list[tuple[Any, ...]]:
@@ -615,12 +633,7 @@ class UinputMouseDevice:
         self._stick_carry_y -= iy
         if ix == 0 and iy == 0:
             return
-        u = self._uinput_mod
-        if ix != 0:
-            self._device.emit(u.REL_X, ix, syn=False)
-        if iy != 0:
-            self._device.emit(u.REL_Y, iy, syn=False)
-        self._device.syn()
+        _andar_de_uma_vez(self._device, self._uinput_mod, ix, iy)
 
     def _emit_scroll(self, pares: list[tuple[int, int]], now: float) -> None:
         step_v = sum(_compute_scroll_step(y) for _x, y in pares)
@@ -655,12 +668,7 @@ class UinputMouseDevice:
         self._tp_carry_y -= iy
         if ix == 0 and iy == 0:
             return
-        u = self._uinput_mod
-        if ix != 0:
-            self._device.emit(u.REL_X, ix, syn=False)
-        if iy != 0:
-            self._device.emit(u.REL_Y, iy, syn=False)
-        self._device.syn()
+        _andar_de_uma_vez(self._device, self._uinput_mod, ix, iy)
 
     @_um_escritor_por_vez
     def emit_gyro_move(self, px_x: float, px_y: float, now: float | None = None) -> None:
@@ -678,12 +686,7 @@ class UinputMouseDevice:
         self._giro_carry_y -= iy
         if ix == 0 and iy == 0:
             return
-        u = self._uinput_mod
-        if ix != 0:
-            self._device.emit(u.REL_X, ix, syn=False)
-        if iy != 0:
-            self._device.emit(u.REL_Y, iy, syn=False)
-        self._device.syn()
+        _andar_de_uma_vez(self._device, self._uinput_mod, ix, iy)
 
 
 NOME_DO_CURSOR_DO_TOQUE = "Hefesto - DualSense4Unix Touch Cursor"
@@ -815,12 +818,7 @@ class CursorDoToque:
         self._carry_y -= iy
         if ix == 0 and iy == 0:
             return
-        u = self._uinput_mod
-        if ix != 0:
-            self._device.emit(u.REL_X, ix, syn=False)
-        if iy != 0:
-            self._device.emit(u.REL_Y, iy, syn=False)
-        self._device.syn()
+        _andar_de_uma_vez(self._device, self._uinput_mod, ix, iy)
 
     @_um_escritor_por_vez
     def clicar(self, peca: str, apertado: bool, agora: float | None = None) -> None:

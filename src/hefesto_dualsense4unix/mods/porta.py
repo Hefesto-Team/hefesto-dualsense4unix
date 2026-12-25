@@ -17,7 +17,7 @@ import struct
 import tempfile
 import time
 from collections import deque
-from collections.abc import Awaitable, Callable, Coroutine, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Coroutine, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -627,27 +627,40 @@ _NOME_DA_SECAO = {
 }
 
 
+def _modos_ditos(secao: str) -> dict[str, Any]:
+    from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import modos_da_aba_ditos
+
+    return {chave_de_sensor(c["uniq"]): c["secoes"].get(secao) for c in modos_da_aba_ditos()
+            if isinstance(c.get("uniq"), str) and isinstance(c.get("secoes"), dict)}
+
+
+def _frase_da_secao(secao: str, modos: Iterable[Any]) -> str:
+    ditos = list(modos)
+    de_outra = bool(ditos) and all(str(m).startswith("extensao:") for m in ditos)
+    return (f"a seção {_NOME_DA_SECAO[secao]} deste controle "
+            f"{'está no modo de outra extensão' if de_outra else 'não está no modo da extensão'}")
+
+
 def _recusa_da_secao(canal: str, uniq: str) -> RecusaError:
-    from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import (
-        SECAO_DO_CANAL,
-        modos_da_aba_ditos,
-    )
+    from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import SECAO_DO_CANAL
 
     secao = SECAO_DO_CANAL[canal]
-    chave = chave_de_sensor(uniq)
-    modo = next((c["secoes"].get(secao) for c in modos_da_aba_ditos()
-                 if isinstance(c.get("uniq"), str) and isinstance(c.get("secoes"), dict)
-                 and chave_de_sensor(c["uniq"]) == chave), None)
+    modo = _modos_ditos(secao).get(chave_de_sensor(uniq))
     return RecusaError(
-        CODE_NAO_ESCREVEU,
-        f"a seção {_NOME_DA_SECAO[secao]} deste controle não está no modo da extensão",
+        CODE_NAO_ESCREVEU, _frase_da_secao(secao, [modo]),
         {"canal": canal, "secao": secao, "modo": modo, "motivo": "secao"}, conta=False)
 
 
-def _recusa_dos_controles() -> RecusaError:
+def _recusa_sem_o_tato_vivo() -> RecusaError:
+    return RecusaError(CODE_NAO_ESCREVEU, "o tato vivo não subiu", conta=False)
+
+
+def _recusa_dos_controles(alvo: str) -> RecusaError:
+    modos = _modos_ditos("controles")
     return RecusaError(
         CODE_NAO_ESCREVEU,
-        f"a seção {_NOME_DA_SECAO['controles']} deste controle não está no modo da extensão",
+        _frase_da_secao("controles", modos.values() if alvo == TODOS_OS_CONTROLES
+                        else [modos.get(chave_de_sensor(alvo))]),
         {"canal": "controles", "secao": "controles", "motivo": "secao"}, conta=False)
 
 
@@ -669,9 +682,6 @@ def _canal_da_porta_calada(dados: dict[str, Any], metodo: str) -> str:
         return canal
     return metodo
 
-
-def _a_secao_cala(fonte: Any, origem: str, canal: str, uniq: str) -> bool:
-    return fonte is None or bool(fonte.secao_cala(origem, canal, uniq))
 
 ACESO_DO_AO_VIVO_S = 2.0
 CONTROLES_DO_AO_VIVO = 4
@@ -2034,11 +2044,11 @@ class Porta:
             raise RecusaError(
                 CODE_NAO_ESCREVEU,
                 f"este jogo usa {barra}: o peso da mira pede a chave do jogo ligada")
-        no_modo = self._no_modo_da_extensao(sessao)
-        alvos = sorted(no_modo) if alvo == TODOS_OS_CONTROLES else [
-            a for a in (chave_de_sensor(alvo),) if a in no_modo]
+        ouvem = self._controles_que_ouvem(sessao)
+        alvos = sorted(ouvem) if alvo == TODOS_OS_CONTROLES else [
+            a for a in (chave_de_sensor(alvo),) if a in ouvem]
         if not alvos:
-            raise _recusa_dos_controles()
+            raise _recusa_dos_controles(alvo)
         try:
             for um in alvos:
                 PESO_DA_MIRA.pedir(sessao.mod_id, um, float(ganho), ate_ms)
@@ -2048,17 +2058,15 @@ class Porta:
         self._anotar_a_escrita(sessao.mod_id, "mira", "" if alvo == TODOS_OS_CONTROLES else alvo)
         return {"status": "ok"}
 
-    @staticmethod
-    def _no_modo_da_extensao(sessao: _Credencial) -> frozenset[str]:
+    def _controles_que_ouvem(self, sessao: _Credencial) -> frozenset[str]:
         from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import (
             SECAO_DO_CANAL,
-            modos_da_aba_ditos,
+            a_pilula_cala,
         )
 
-        return frozenset(
-            chave_de_sensor(c["uniq"]) for c in modos_da_aba_ditos()
-            if isinstance(c.get("uniq"), str) and isinstance(c.get("secoes"), dict)
-            and c["secoes"].get(SECAO_DO_CANAL["mira"]) == _origem(sessao))
+        vivas = self.vivas()
+        return frozenset(uniq for uniq, modo in _modos_ditos(SECAO_DO_CANAL["mira"]).items()
+                         if not a_pilula_cala(_origem(sessao), modo, vivas))
 
     def _anticheat_do_jogo(self, jogo: str) -> str:
         from hefesto_dualsense4unix.integrations.prontuario_dos_jogos import jogos_instalados
@@ -2155,22 +2163,28 @@ class Porta:
     def _soltar_fora_do_modo(self, carga: Any) -> None:
         if not isinstance(carga, dict) or not isinstance(carga.get("secoes"), dict):
             return
-        modo = carga["secoes"].get("controles")
+        from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import a_pilula_cala
+
+        modo, vivas = carga["secoes"].get("controles"), self.vivas()
+
+        def perdeu(dono: str) -> bool:
+            return a_pilula_cala(f"extensao:{dono}", modo, vivas)
+
         uniq = carga.get("uniq")
         for dono in PESO_DA_MIRA.donos():
-            if modo != f"extensao:{dono}":
+            if perdeu(dono):
                 PESO_DA_MIRA.soltar(dono, uniq if isinstance(uniq, str) else None)
         if not isinstance(uniq, str) or not uniq:
             return
         for dono in PESO_DA_MIRA.donos_do_giro():
-            if modo != f"extensao:{dono}":
+            if perdeu(dono):
                 PESO_DA_MIRA.ligar(dono, uniq)
         fonte = self._fonte()
         if fonte is not None:
             fonte.soltar_fora_da_secao(uniq)
         chave = chave_de_sensor(uniq)
         for dono, escalado in sorted(self._escalas):
-            if chave_de_sensor(escalado) == chave and modo != f"extensao:{dono}":
+            if chave_de_sensor(escalado) == chave and perdeu(dono):
                 ESCALA_DA_VIBRACAO.pedir(dono, escalado, 1.0)
                 self._escalas.discard((dono, escalado))
 
@@ -2330,8 +2344,13 @@ class Porta:
         if not sessao.comandos:
             raise RecusaError(
                 CODE_INVALID_PARAMS, "o manifesto não declara lancador.comandos")
+        from hefesto_dualsense4unix.integrations.censo_dos_lancadores import (
+            guardar_os_jogos_da_porta,
+        )
+
         jogos = jogos_do_lancador(params, sessao.comandos)
         self._jogos_dos_lancadores[sessao.mod_id] = jogos
+        guardar_os_jogos_da_porta(sessao.mod_id, jogos)
         return {"recebidos": len(jogos)}
 
     async def _abrir_do_lancador(self, sessao: _Credencial,
@@ -2389,11 +2408,11 @@ class Porta:
             raise RecusaError(
                 CODE_NAO_ESCREVEU,
                 f"este jogo usa {barra}: desligar o giroscópio pede a chave do jogo ligada")
-        no_modo = self._no_modo_da_extensao(sessao)
-        alvos = sorted(no_modo) if alvo == TODOS_OS_CONTROLES else [
-            a for a in (chave_de_sensor(alvo),) if a in no_modo]
+        ouvem = self._controles_que_ouvem(sessao)
+        alvos = sorted(ouvem) if alvo == TODOS_OS_CONTROLES else [
+            a for a in (chave_de_sensor(alvo),) if a in ouvem]
         if not alvos:
-            raise _recusa_dos_controles()
+            raise _recusa_dos_controles(alvo)
         for um in alvos:
             PESO_DA_MIRA.desligar(sessao.mod_id, um)
         self._vigiar_o_peso()
@@ -2408,8 +2427,8 @@ class Porta:
         if not _numero(escala) or not 0 <= escala <= 1:
             raise RecusaError(CODE_INVALID_PARAMS, "vibracao.escala pede a escala de 0 a 1")
         chave = chave_de_sensor(uniq)
-        if escala < 1 and chave not in self._no_modo_da_extensao(sessao):
-            raise _recusa_dos_controles()
+        if escala < 1 and chave not in self._controles_que_ouvem(sessao):
+            raise _recusa_dos_controles(uniq)
         ESCALA_DA_VIBRACAO.pedir(sessao.mod_id, uniq, float(escala))
         self._escalas = {(d, u) for d, u in self._escalas
                          if d != sessao.mod_id or chave_de_sensor(u) != chave}
@@ -2448,8 +2467,8 @@ class Porta:
             float(corpo),
             None if gatilhos is None else str(gatilhos["tipo"]),
             0.0 if gatilhos is None else float(gatilhos["forca"]))
-        if (pedido.som_no_corpo > 0 or pedido.tipo is not None) and _a_secao_cala(
-                fonte, _origem(sessao), "corpo", uniq):
+        if (pedido.som_no_corpo > 0 or pedido.tipo is not None) and fonte.secao_cala(
+                _origem(sessao), "corpo", uniq):
             raise _recusa_da_secao("corpo", uniq)
         try:
             fonte.corpo.pedir(_origem(sessao), uniq, pedido, ate_ms)
@@ -2533,8 +2552,8 @@ class Porta:
                 str(modo), _FRASE_DO_MODO_QUE_CALA["nativo"]), {"canal": "som", "modo": modo},
                 conta=False)
         pedido = PedidoDoAltoFalante(pedida, None if volume is None else float(volume))
-        if (pedida is not None or volume is not None) and _a_secao_cala(
-                fonte, _origem(sessao), "alto_falante", uniq):
+        if (pedida is not None or volume is not None) and fonte.secao_cala(
+                _origem(sessao), "alto_falante", uniq):
             raise _recusa_da_secao("alto_falante", uniq)
         try:
             fonte.alto_falante.pedir(_origem(sessao), uniq, pedido, ate_ms)
@@ -3025,14 +3044,16 @@ class Porta:
             raise RecusaError(
                 CODE_O_JOGO_ESCREVE, "o jogo está escrevendo a luz deste controle"
             )
-        if not pedido.get("parar") and _a_secao_cala(
-                self._fonte(), _origem(sessao), "luz.pulso", uniq):
-            raise _recusa_da_secao("luz.pulso", uniq)
+        fonte = self._fonte()
+        if not pedido.get("parar"):
+            if fonte is None:
+                raise _recusa_sem_o_tato_vivo()
+            if fonte.secao_cala(_origem(sessao), "luz.pulso", uniq):
+                raise _recusa_da_secao("luz.pulso", uniq)
         if self._pulsador is None:
             raise RecusaError(CODE_NAO_ESCREVEU, "não escreveu: o motor da luz não subiu")
         try:
             resposta = self._pulsador(uniq, pedido)
-            fonte = self._fonte()
             if fonte is not None:
                 fonte.pulsos.pop(uniq, None)
                 if not pedido.get("parar") and resposta.get("aplicado"):
@@ -3163,7 +3184,7 @@ class Porta:
             pedido = {**pedido, CAMPO_DA_EXTENSAO: _origem(sessao)}
         fonte = self._fonte()
         if fonte is None:
-            raise _recusa_da_secao(canal, uniq)
+            raise _recusa_sem_o_tato_vivo()
         vagas = _vagas_do_pedido(canal, params)
         soltar_a_camada = self._soltar_a_camada_da_extensao(canal, uniq, params)
         if soltar_a_camada is not None:

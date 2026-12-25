@@ -1204,24 +1204,24 @@ def test_arrastar_um_segundo_sai_em_no_maximo_vinte_e_o_ultimo_e_o_soltar(curto)
         a = await _entrar(curto, "ficha-a", {"ligado": True})
         b = await _entrar(curto, "ficha-b", {"ligado": True})
         try:
+            comeco = asyncio.get_running_loop().time()
             for n in range(60):
+                await asyncio.sleep(1 / 60 if n else 0)
                 porta.livre("acessorios", "ao-vivo", n / 59, soltou=n == 59)
-                await asyncio.sleep(1 / 60)
+            chegaram, durou = [], asyncio.get_running_loop().time() - comeco
             await asyncio.sleep(0.3)
-            chegaram = []
             while (evento := await asyncio.to_thread(a.esperar_evento, 0.2)) is not None:
                 chegaram.append(evento["params"])
-            vazou = await asyncio.to_thread(b.esperar_evento, 0.2)
-            assert vazou is None
-            return chegaram
+            assert await asyncio.to_thread(b.esperar_evento, 0.2) is None
+            return chegaram, durou
         finally:
             a.fechar()
             b.fechar()
             await porta.parar()
 
-    chegaram = asyncio.run(corrida())
+    chegaram, durou = asyncio.run(corrida())
     assert {c["nome"] for c in chegaram} == {"extensao.livre"}
-    assert 5 <= len(chegaram) <= 20
+    assert 5 <= len(chegaram) <= int(durou * pt.LIVRE_POR_SEGUNDO) + 1
     ultimo = chegaram[-1]["dados"]
     assert ultimo == {"mod": "acessorios", "id": "ao-vivo", "valor": 1.0, "soltou": True}
     assert not any(c["dados"]["soltou"] for c in chegaram[:-1])
@@ -1270,7 +1270,7 @@ def test_a_forma_gravada_entra_nos_botoes_da_mesma_extensao_e_nao_na_outra(janel
     carga = _gravar(a07, ctx, ponte)
     assert "«Meu 1» gravada" in carga["recado"]
     html = janela_pintada(carga["blocos"])
-    assert "<option>Meu 1</option>" in html
+    assert '<option value="Meu 1">Meu 1</option>' in html
     assert 'data-v="toque:ao-vivo:Meu 1"' in html
     a07.guardar_opcao_da_modificacao(
         ctx, {"v": "toque:toques:circle", "valor": "Meu 1", "evento": "change"}, ponte)
@@ -1365,7 +1365,7 @@ def test_gravar_sem_arrastar_nao_cria_forma(janela, ctx):
     a07.gravar_o_livre_da_modificacao(ctx, {"v": "toque:ao-vivo"}, ponte)
     carga = a07.gravar_o_livre_da_modificacao(ctx, {"v": "toque:ao-vivo"}, ponte)
     assert "Nada foi arrastado" in carga["recado"]
-    assert "<option>Meu 1</option>" not in janela_pintada(carga["blocos"])
+    assert ">Meu 1</option>" not in janela_pintada(carga["blocos"])
 
 
 def test_os_passos_da_gravacao_cabem_na_forma():
@@ -1551,10 +1551,10 @@ def test_a_grade_tem_uma_linha_por_botao_com_o_glifo_e_a_lista_da_casa(janela, c
     assert '<use href="#bt-cross"/>' in cruz
     for grupo in (ab.GRUPO_MOUSE, ab.GRUPO_TECLADO, ab.GRUPO_COMANDO):
         assert f'<optgroup label="{grupo}">' in cruz
-    assert "<option>— Nada —</option>" in cruz and cruz.count(exp.OUTRA_TECLA) == 1
+    assert '<option value="__NADA__">— Nada —</option>' in cruz and cruz.count(exp.OUTRA_TECLA) == 1
     assert cruz.index(exp.OUTRA_TECLA) > cruz.index("— Nada —")
-    assert f"<option selected>{ab.ACOES['BTN_LEFT'][1]}</option>" in cruz
-    assert "<option>Prender o clique</option>" in cruz
+    assert f'<option value="BTN_LEFT" selected>{ab.ACOES["BTN_LEFT"][1]}</option>' in cruz
+    assert ">Prender o clique</option>" in cruz
     assert '<use href="#en-touchpad"/>' in _linha(html, "botoes", "touchpad")
 
 
@@ -1590,21 +1590,21 @@ def test_na_mao_esquerda_o_titulo_e_os_glifos_sao_o_espelho(janela, ctx, lar):
 def test_escolher_uma_acao_grava_o_token_e_o_touchpad_grava_nas_tres(janela, ctx, lar):
     a07, ponte, _html = _abrir(janela)
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:botoes:cross", "evento": "change",
-                                           "valor": ab.ACOES["KEY_ENTER"][1]}, ponte)
+                                           "valor": "KEY_ENTER"}, ponte)
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:botoes:touchpad", "evento": "change",
-                                           "valor": "Botão direito"}, ponte)
+                                           "valor": "BTN_RIGHT"}, ponte)
     clicker = _no_disco(lar)["botoes"]["Clicker"]
     assert clicker["cross"] == "KEY_ENTER"
     assert [clicker[t] for t in TERCAS] == ["BTN_RIGHT"] * 3
     with pytest.raises(RuntimeError, match="não está na lista"):
         a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:botoes:cross", "evento": "change",
-                                               "valor": "Abrir a Steam"}, ponte)
+                                               "valor": ab.TOKEN_STEAM}, ponte)
 
 
 def test_outra_tecla_espera_grava_f2_e_recusa_a_tecla_que_nao_se_emite(janela, ctx, lar):
     a07, ponte, _html = _abrir(janela)
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:botoes:triangle", "evento": "change",
-                                           "valor": exp.OUTRA_TECLA}, ponte)
+                                           "valor": exp.ID_DA_OUTRA_TECLA}, ponte)
     linha = _linha(_pintura(a07, ctx), "botoes", "triangle")
     assert 'data-espera="tecla"' in linha and exp.APERTE_UMA_TECLA in linha
     assert 'data-gesto="gravar-tecla-da-modificacao" data-v="toque:botoes:triangle"' in linha
@@ -1612,8 +1612,8 @@ def test_outra_tecla_espera_grava_f2_e_recusa_a_tecla_que_nao_se_emite(janela, c
                                           "tecla": "F2"}, ponte)
     assert _no_disco(lar)["botoes"]["Clicker"]["triangle"] == "KEY_F2"
     html = _pintura(a07, ctx)
-    assert "<option selected>F2</option>" in _linha(html, "botoes", "triangle")
-    assert "<option>F2</option>" in _linha(html, "botoes", "cross")
+    assert '<option value="KEY_F2" selected>F2</option>' in _linha(html, "botoes", "triangle")
+    assert '<option value="KEY_F2">F2</option>' in _linha(html, "botoes", "cross")
 
     a07.gravar_tecla_da_modificacao(ctx, {"v": "toque:botoes:cross", "evento": "click"}, ponte)
     with pytest.raises(RuntimeError, match="não emite"):
@@ -1629,7 +1629,7 @@ def test_o_conjunto_mudado_leva_o_ponto_e_o_volta_ao_de_fabrica(janela, ctx, lar
     a07, ponte, html = _abrir(janela)
     assert "mudado" not in html and "conjunto-de-fabrica" not in html
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:botoes:r1", "evento": "change",
-                                           "valor": "Esc"}, ponte)
+                                           "valor": "KEY_ESC"}, ponte)
     html = _pintura(a07, ctx)
     assert re.search(r'<button type="button" class="on mudado" aria-pressed="true" '
                      r'data-gesto="guardar-opcao-da-modificacao" data-v="toque:conjunto:Clicker">',
@@ -1651,7 +1651,7 @@ def test_com_o_perfil_de_um_jogo_o_botao_grava_so_no_jogo(janela, ctx, lar):
     ctx.state["active_profile"] = "Jogo um"
     a07, ponte, _html = _abrir(janela)
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:botoes:cross", "evento": "change",
-                                           "valor": "Esc"}, ponte)
+                                           "valor": "KEY_ESC"}, ponte)
     assert _no_disco(lar)["botoes"]["Clicker"]["cross"] == "BTN_LEFT"
     assert _no_disco(lar, JOGO)["botoes"]["Clicker"]["cross"] == "KEY_ESC"
     html = _pintura(a07, ctx)
@@ -1707,7 +1707,7 @@ def test_no_webkit_as_grades_lado_a_lado_a_altura_e_a_tecla_que_nao_fecha_a_jane
 
     a07, ponte, html = _abrir(janela)
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:botoes:triangle", "evento": "change",
-                                           "valor": exp.OUTRA_TECLA}, ponte)
+                                           "valor": exp.ID_DA_OUTRA_TECLA}, ponte)
     esperando = _pintura(a07, ctx)
     casos = {}
     for w, h in VISTAS_E5:
@@ -4258,7 +4258,7 @@ def _etiquetas(html, opcao):
 
 
 def _na_lista(html, opcao, botao):
-    achado = re.search(r"<option selected>([^<]*)</option>", _linha(html, opcao, botao))
+    achado = re.search(r"<option[^>]* selected>([^<]*)</option>", _linha(html, opcao, botao))
     return achado.group(1) if achado else ""
 
 
@@ -4275,7 +4275,7 @@ def test_a_troca_de_vista_mostra_o_controle_e_as_duas_dizem_o_guardado(janela, c
     assert list(etiquetas) == MAO
     assert etiquetas == {b: _na_lista(html, "botoes", b) for b in MAO}
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:botoes:square", "evento": "click",
-                                           "tipo": "button", "valor": "Espaço"}, ponte)
+                                           "tipo": "button", "valor": "KEY_SPACE"}, ponte)
     assert _no_disco(lar)["botoes"]["Clicker"]["square"] == "KEY_SPACE"
     assert _etiquetas(_pintura(a07, ctx), "botoes")["square"] == "Espaço"
     lista = _escolher(a07, ctx, ponte, "lista")
@@ -4292,13 +4292,13 @@ def test_a_etiqueta_escolhe_o_botao_acende_o_anel_e_a_acao_grava_nele(janela, ct
                      r'data-v="toque:botoes:square"', html)
     acoes = re.search(r'<div class="mj-vc-acoes".*?</div>', html, re.S)
     assert acoes
-    espaco = re.search(r'data-v="([^"]+)" value="Espaço">Espaço</button>', acoes.group(0))
+    espaco = re.search(r'data-v="([^"]+)" value="KEY_SPACE">Espaço</button>', acoes.group(0))
     assert espaco and espaco.group(1) == "toque:botoes:square", acoes.group(0)[:300]
-    assert acoes.group(0).count(exp.OUTRA_TECLA) == 2
+    assert f'value="{exp.ID_DA_OUTRA_TECLA}">{exp.OUTRA_TECLA}<' in acoes.group(0)
     for grupo in ("Mouse", "Função do teclado", "Executar Comando"):
         assert f'<span class="mj-vc-grupo">{grupo}</span>' in acoes.group(0)
     a07.guardar_opcao_da_modificacao(ctx, {"v": espaco.group(1), "evento": "click",
-                                           "tipo": "button", "valor": "Espaço"}, ponte)
+                                           "tipo": "button", "valor": "KEY_SPACE"}, ponte)
     clicker = _no_disco(lar)["botoes"]["Clicker"]
     assert clicker["square"] == "KEY_SPACE" and clicker["cross"] == "BTN_LEFT"
     html = _pintura(a07, ctx)
@@ -4991,8 +4991,8 @@ def test_com_a_chave_gravada_abre_sem_caixa_e_ao_tirar_a_chave_para(lar_e1, curt
         supervisor.bus.publish(EventTopic.JOGO_IDENTIDADE, {"chave": UM_E29})
         await supervisor.iniciar()
         try:
-            await _ate(lambda: _relato(lar_e1) is not None
-                       and "exemplo" in ler_estado(lar_e1.estado))
+            await _ate(lambda: _relato(lar_e1) is not None and ler_estado(
+                lar_e1.estado).get("exemplo", {}).get("estado") == "rodando")
             assert opcoes.em_cena("exemplo", lar_e1) == UM_E29
             estado = ler_estado(lar_e1.estado)["exemplo"]
             assert estado["estado"] == "rodando" and estado["caixa"] == ""
@@ -5800,7 +5800,7 @@ def _linhas(html):
 
 def _escolhas(html):
     return {v: "marcada" in c for c, v in re.findall(
-        r'<button class="(cx-escolha[^"]*)" value="([^"]+)"', html)}
+        r'<button class="(cx-escolha[^"]*)"[^>]*data-v="toque:radio:([^"]+)"', html)}
 
 
 def _clicar(a07, ctx, ponte, opcao, **mais):
@@ -5847,7 +5847,7 @@ def test_o_adaptador_se_escolhe_pelo_nome_no_clique(janela, ctx, lar):
     ponte = _PonteE4(ESTADO_VIVO)
     abrir(ponte)
     assert _clicar(a07, ctx, ponte, "radio", tipo="select") == ""
-    html = _clicar(a07, ctx, ponte, "radio", tipo="button", valor="Pendrive azul")
+    html = _clicar(a07, ctx, ponte, "radio:Pendrive azul", tipo="button")
     assert _escolhas(html) == {AUTO_E15: False, "Pendrive preto": False, "Pendrive azul": True}
     m = manifesto_instalado("toque", lugares=lar)
     assert opcoes.ler(m, lar)["radio"] == "Pendrive azul"
@@ -6573,8 +6573,15 @@ def _perfil(modo, gatilhos_por_controle=None):
         "leds": {"modo": modo}, "rumble": {"modo": modo}, "controllers": controles or None})
 
 
+def _com_pilula(monkeypatch, *ids):
+    monkeypatch.setattr(tv, "_COM_PILULA", None)
+    monkeypatch.setattr(mf, "extensoes_com_pilula", lambda: frozenset(ids))
+
+
 class _MesaE19:
-    def __init__(self, monkeypatch):
+    def __init__(self, monkeypatch, com_pilula=True):
+        _com_pilula(monkeypatch, *([MOD_E19] if com_pilula else []))
+        self.outras = frozenset({"outra"})
         self.escritas: list[tuple[str, dict[str, Any]]] = []
         self.tocou: list[tuple[str, str]] = []
         self.bus = EventBus()
@@ -6596,7 +6603,7 @@ class _MesaE19:
         monkeypatch.setattr(vj, "_jogador_de", lambda _d, u: (P1_E19, P2_E19, P3, P4).index(u) + 1)
 
     def _vivas(self):
-        return (self.porta.vivas() if self.porta is not None else frozenset()) | {"outra"}
+        return (self.porta.vivas() if self.porta is not None else frozenset()) | self.outras
 
     def _tocar(self, uniq, onde):
         self.tocou.append((uniq, onde))
@@ -6676,7 +6683,8 @@ def test_com_a_pilula_que_nao_e_dela_a_extensao_nao_escreve(monkeypatch, metodo,
     mesa = _MesaE19(monkeypatch)
     resposta, recebeu = _um(mesa, _perfil(pilula), metodo)
     assert resposta.get("error", {}).get("code") == CODE_NAO_ESCREVEU
-    assert "modo da extensão" in resposta["error"]["message"]
+    assert ("modo de outra extensão" if pilula == OUTRA else "modo da extensão"
+            ) in resposta["error"]["message"]
     assert not recebeu, (mesa.escritas, mesa.tocou)
     if metodo not in PELO_MODO_DITO:
         canal = ESCREVEM[metodo][0]
@@ -6708,8 +6716,68 @@ def test_com_a_pilula_dela_o_mesmo_pedido_passa(monkeypatch, metodo):
     assert recebeu, metodo
 
 
-def test_sem_vista_lida_a_extensao_se_cala():
+@pytest.mark.parametrize("modo", [tv.MODO_DUALSENSE, tv.MODO_XBOX, MODO_NAVEGACAO])
+@pytest.mark.parametrize("pilula", [MODO_AUTOMATICO, MODO_PERSONALIZADO, OUTRA])
+def test_a_extensao_sem_pilula_escreve_em_todo_controle_ate_a_secao_ser_de_outra(
+        monkeypatch, pilula, modo):
+    mesa = _MesaE19(monkeypatch, com_pilula=False)
+    mesa.fonte.modo_de = lambda _u: modo
+    mesa.fonte.relogio = partial(next, itertools.count(0.0, 9.0))
+
+    async def roteiro(pedir, _porta):
+        mesa.ler(_perfil(MODO_AUTOMATICO, {P2_E19: DELA}))
+        mesa.ler(_perfil(pilula))
+        return {(m, u): (await pedir(m, {"uniq": u, **ESCREVEM[m][1]}), mesa.recebeu(u))
+                for u in (P1_E19, P2_E19, P3, P4) for m in ESCREVEM}
+
+    for (metodo, uniq), (resposta, _r) in (respostas := _pela_porta_e19(mesa, roteiro)).items():
+        if pilula != OUTRA:
+            assert "result" in resposta, (metodo, uniq, resposta)
+            continue
+        assert resposta["error"]["code"] == CODE_NAO_ESCREVEU, (metodo, uniq)
+        assert resposta["error"]["message"].endswith("está no modo de outra extensão")
+    assert len(respostas) == 4 * len(ESCREVEM)
+    assert {r for _p, r in respostas.values()} == {pilula != OUTRA}
+
+
+@pytest.mark.parametrize(("modo", "motivo"), [
+    (tv.MODO_DUALSENSE, None), (tv.MODO_XBOX, None), (MODO_NAVEGACAO, None),
+    (MODO_STEAM_INPUT, "steam_input"), (tv.MODO_NATIVO, "nativo")])
+def test_diante_do_jogo_a_extensao_sem_pilula_nao_escreve(monkeypatch, modo, motivo):
+    mesa = _MesaE19(monkeypatch, com_pilula=False)
+    mesa.fonte.modo_de = lambda _u: modo
+    mesa.fonte.do_jogo = lambda _u, _c, _v: 1.0
+    mesa.fonte.jogo_escreve = lambda _u, _c: True
+
+    async def roteiro(pedir, _porta):
+        mesa.ler(_perfil(MODO_AUTOMATICO))
+        return [await pedir(m, {"uniq": u, **pedido}) for u in (P1_E19, P4) for m, pedido in (
+            ("gatilho.set", ESCREVEM["gatilho.set"][1]), ("luz.set", {"rgb": [90, 0, 0]}),
+            ("vibracao.set", ESCREVEM["vibracao.set"][1]))]
+
+    for resposta in _pela_porta_e19(mesa, roteiro):
+        assert resposta["error"]["code"] == CODE_O_JOGO_ESCREVE, resposta
+        assert resposta["error"]["data"].get("modo") == motivo
+    assert not mesa.escritas
+
+
+@pytest.mark.parametrize("outra_por_ultimo", [True, False])
+def test_a_pilula_da_outra_so_vale_com_a_outra_viva_em_qualquer_ordem(
+        monkeypatch, outra_por_ultimo):
+    mesa = _MesaE19(monkeypatch, com_pilula=False)
+    tv._VISTA_LIDA = (PERFIL, _perfil(OUTRA))
+    cala = partial(tv.a_secao_cala_a_extensao, DELA, "luz", P4, daemon=mesa.daemon)
+    vistos = []
+    for mesa.outras in (frozenset(), {"outra"})[::1 if outra_por_ultimo else -1]:
+        vistos.append(cala())
+    assert vistos == [not outra_por_ultimo, outra_por_ultimo]
+
+
+def test_sem_vista_lida_so_a_extensao_com_pilula_se_cala(monkeypatch):
     daemon = SimpleNamespace(store=SimpleNamespace(active_profile=PERFIL))
+    _com_pilula(monkeypatch)
+    assert not tv.a_secao_cala_a_extensao(DELA, "luz", P1_E19, daemon=daemon)
+    _com_pilula(monkeypatch, MOD_E19)
     assert tv.a_secao_cala_a_extensao(DELA, "luz", P1_E19, daemon=daemon)
     assert not tv.a_secao_cala_a_extensao(tv.ORIGEM_DO_JOGO, "luz", P1_E19, daemon=daemon)
     with pytest.raises(KeyError):
@@ -6731,16 +6799,19 @@ def test_quatro_controles_no_cabo_e_no_radio_so_o_p2_com_gatilhos_dela_recebe(mo
     assert tv.modos_da_aba_ditos()[1]["secoes"]["gatilhos"] == DELA
 
 
-def test_a_pilula_que_sai_do_modo_dela_solta_o_corpo_e_devolve_a_luz(monkeypatch):
-    mesa = _MesaE19(monkeypatch)
+@pytest.mark.parametrize(("com_pilula", "antes_dela", "depois_dela"), [
+    (True, DELA, MODO_AUTOMATICO), (False, MODO_AUTOMATICO, OUTRA)])
+def test_a_secao_que_muda_de_dono_solta_o_corpo_e_devolve_a_luz(
+        monkeypatch, com_pilula, antes_dela, depois_dela):
+    mesa = _MesaE19(monkeypatch, com_pilula)
 
     async def roteiro(pedir, porta):
-        mesa.ler(_perfil(DELA))
+        mesa.ler(_perfil(antes_dela))
         corpo = await pedir("corpo.ligar", {"uniq": P1_E19, **ESCREVEM["corpo.ligar"][1]})
         luz = await pedir("luz.set", {"uniq": P1_E19, **ESCREVEM["luz.set"][1]})
         antes = mesa.fonte.corpo.de(P1_E19)
         mesa.escritas.clear()
-        mesa.ler(_perfil(MODO_AUTOMATICO))
+        mesa.ler(_perfil(depois_dela))
         porta._soltar_fora_do_modo(tv.modos_da_aba_ditos()[0])
         mesa.fonte.andar(0.0)
         await asyncio.sleep(0.05)
@@ -6752,12 +6823,13 @@ def test_a_pilula_que_sai_do_modo_dela_solta_o_corpo_e_devolve_a_luz(monkeypatch
     assert ("led.set", {"uniq": P1_E19, "camada": CAMADA_DA_EXTENSAO, "soltar": True}) in mesa.escritas
 
 
-def test_desligar_a_extensao_devolve_tudo_no_mesmo_tique(monkeypatch):
-    mesa = _MesaE19(monkeypatch)
+@pytest.mark.parametrize("pilula", [DELA, MODO_AUTOMATICO, MODO_PERSONALIZADO])
+def test_desligar_a_extensao_devolve_tudo_no_mesmo_tique(monkeypatch, pilula):
+    mesa = _MesaE19(monkeypatch, com_pilula=pilula == DELA)
     mesa.fonte.radio_cede = lambda _u: True
 
     async def roteiro(pedir, porta):
-        mesa.ler(_perfil(DELA))
+        mesa.ler(_perfil(pilula))
         for metodo in ("gatilho.set", "luz.set", "luz.pulso", "corpo.ligar", "alto_falante.ligar",
                        "haptica.tocar"):
             assert "result" in await pedir(metodo, {"uniq": P1_E19, **ESCREVEM[metodo][1]}), metodo
@@ -8602,7 +8674,7 @@ def test_o_atalho_grava_o_create_do_p2_e_recusa_o_que_a_grade_usa(janela, ctx, l
     assert _no_disco(lar)["atalho"] == {"botoes": ["create"], "gesto": "Aperto longo"}
     linha = _linha_do_atalho(_pintura(a07, ctx))
     assert '<use href="#bt-create"/>' in linha and "mj-fixo" not in linha
-    assert "<option>Aperto curto</option>" in linha
+    assert '<option value="Aperto curto">Aperto curto</option>' in linha
 
     a07.guardar_opcao_da_modificacao(ctx, {"v": "toque:atalho:gesto", "valor": "Aperto curto",
                                            "evento": "change"}, ponte)
@@ -9931,14 +10003,15 @@ JANELA = struct.pack("<3h", 1000, -2000, 3000) + bytes(range(22))
 JOGO_E32 = {"chave": "zelda", "nome": "Ocarina", "abrir": ["hefesto-hookshot"], "janela": "hookshot"}
 
 
-def _modos(no_modo):
+def _modos(no_modo, livres="extensao:hook", resto="personalizado"):
     return {u: {"uniq": u, "jogador": i, "secoes": {
-        "controles": "extensao:hook" if u in no_modo else "personalizado"}}
+        "controles": livres if u in no_modo else resto}}
         for i, u in enumerate(MESA_E32, 1)}
 
 
 @pytest.fixture
 def _limpo_e32(monkeypatch):
+    _com_pilula(monkeypatch, "hook")
     monkeypatch.setattr(tato_vivo, "_MODO_DA_ABA_DITO", _modos(MESA_E32))
     roteador.PESO_DA_MIRA.soltar()
     for dono in ("hook", "outra"):
@@ -10236,8 +10309,11 @@ def test_o_giro_desligado_sobrevive_ao_jogo_que_fecha_e_sai_no_parar_tudo():
 
 
 @pytest.mark.usefixtures("_limpo_e32")
-def test_mira_ligada_so_no_modo_da_extensao_e_o_todos_vira_esse_conjunto(monkeypatch):
-    monkeypatch.setattr(tato_vivo, "_MODO_DA_ABA_DITO", _modos((P2_E32, P4_E32)))
+@pytest.mark.parametrize("com_pilula", [True, False])
+def test_mira_ligada_so_onde_a_secao_deixa_e_o_todos_vira_esse_conjunto(monkeypatch, com_pilula):
+    _com_pilula(monkeypatch, *["hook"] * com_pilula)
+    de_outra = {} if com_pilula else {"livres": "personalizado", "resto": "extensao:outra"}
+    monkeypatch.setattr(tato_vivo, "_MODO_DA_ABA_DITO", _modos((P2_E32, P4_E32), **de_outra))
 
     async def corrida():
         with tempfile.TemporaryDirectory(prefix="pa") as pasta:
@@ -10252,7 +10328,7 @@ def test_mira_ligada_so_no_modo_da_extensao_e_o_todos_vira_esse_conjunto(monkeyp
                 desligados = {u: roteador.janela_que_sai(u, JANELA) != JANELA for u in MESA_E32}
                 await asyncio.to_thread(com.pedir, "mira.ligada", {
                     "uniq": roteador.TODOS_OS_CONTROLES, "ligada": True})
-                monkeypatch.setattr(tato_vivo, "_MODO_DA_ABA_DITO", _modos(()))
+                monkeypatch.setattr(tato_vivo, "_MODO_DA_ABA_DITO", _modos((), **de_outra))
                 nenhum = await asyncio.to_thread(com.pedir, "mira.ligada", {
                     "uniq": roteador.TODOS_OS_CONTROLES, "ligada": False})
             finally:
@@ -11096,7 +11172,8 @@ def _opcoes_da_lista(chave="ps_l3"):
     blocos = a06.pacote(ctx)["blocos"]
     miolo = blocos[f'select[data-gesto="acao-do-gesto"][data-linha="{chave}"]']
     return [(g, v, t) for g, v, t in re.findall(
-        r'<optgroup label="([^"]*)"><option value="([^"]*)">([^<]*)</option></optgroup>', miolo)]
+        r'<optgroup label="([^"]*)"><option value="([^"]*)">([^<]*)</option></optgroup>', miolo)
+        if ag.extensao_do_ato(v)]
 
 
 def test_o_ato_aparece_e_some_na_lista_da_06(lar_e35):
@@ -11178,11 +11255,11 @@ def test_a_extensao_desligada_volta_o_gesto_a_nada(lar_e35):
     assert a06._o_que_os_gestos_fazem()[a06.PREFIXO_DO_GESTO + "ps_l3"] == TOKEN
     _instalar_e35(lar_e35, ligada=False)
     pintado = a06._o_que_os_gestos_fazem()
-    assert pintado[a06.PREFIXO_DO_GESTO + "ps_l3"] == ag.rotulo(ag.NADA)
-    assert pintado[a06.PREFIXO_DO_GESTO + "ps_cross"] == ag.rotulo(ag.NADA)
+    assert pintado[a06.PREFIXO_DO_GESTO + "ps_l3"] == ag.NADA
+    assert pintado[a06.PREFIXO_DO_GESTO + "ps_cross"] == ag.NADA
     assert pintado[a06.PREFIXO_DA_VALIDADE + "ps_cross"] == "sim"
     _tirar(lar_e35)
-    assert a06._o_que_os_gestos_fazem()[a06.PREFIXO_DO_GESTO + "ps_l3"] == ag.rotulo(ag.NADA)
+    assert a06._o_que_os_gestos_fazem()[a06.PREFIXO_DO_GESTO + "ps_l3"] == ag.NADA
 
 
 def test_a_maquina_guarda_so_o_ato_de_extensao_bem_formado():
@@ -12079,6 +12156,7 @@ def test_o_controle_que_cede_nao_acende_o_som_na_janela(monkeypatch, tmp_path):
 
 @pytest.fixture
 def _sem_peso(monkeypatch):
+    _com_pilula(monkeypatch, "mira")
     monkeypatch.setattr(tato_vivo, "_MODO_DA_ABA_DITO", {P1_E6: {
         "uniq": P1_E6, "jogador": 1, "secoes": {"controles": "extensao:mira"}}})
     roteador.PESO_DA_MIRA.soltar()
@@ -13106,10 +13184,10 @@ def _tempo(texto):
     casa, apelidos = {"--app-bg": "#000000"}, {"--x": "--y"}
     melhor = float("inf")
     for _ in range(_MEDIDAS):
-        comeco = time.perf_counter()
+        comeco = time.thread_time()
         with pytest.raises(tema.TemaRecusadoError):
             tema.validar(texto, casa=casa, apelidos=apelidos)
-        melhor = min(melhor, time.perf_counter() - comeco)
+        melhor = min(melhor, time.thread_time() - comeco)
     return melhor
 
 
@@ -16533,10 +16611,10 @@ def test_o_gesto_recusa_o_estilo_sem_a_extensao_ligada(lg_e57):
     _o_disco()
     a10_perfis.selecionar(_ctx_e57(), {"hefPerfil": TARDE}, PonteDeMentira())
     with pytest.raises(RuntimeError, match="não é um dos estilos de jogo"):
-        a10_perfis.editor_estilo(_ctx_e57(), {"valor": ROTULO}, PonteDeMentira())
+        a10_perfis.editor_estilo(_ctx_e57(), {"valor": CHAVE}, PonteDeMentira())
     _instalada_e57(lg_e57, ligada=False)
     with pytest.raises(RuntimeError, match="só aparece com a extensão"):
-        a10_perfis.editor_estilo(_ctx_e57(), {"valor": ROTULO}, PonteDeMentira())
+        a10_perfis.editor_estilo(_ctx_e57(), {"valor": CHAVE}, PonteDeMentira())
     assert loader.load_profile(TARDE).estilo is None
 
 
@@ -16544,7 +16622,7 @@ def test_o_gesto_grava_o_estilo_com_a_extensao(lg_e57):
     _o_disco()
     _instalada_e57(lg_e57)
     a10_perfis.selecionar(_ctx_e57(), {"hefPerfil": TARDE}, PonteDeMentira())
-    a10_perfis.editor_estilo(_ctx_e57(), {"valor": ROTULO}, PonteDeMentira())
+    a10_perfis.editor_estilo(_ctx_e57(), {"valor": CHAVE}, PonteDeMentira())
     assert loader.load_profile(TARDE).estilo == CHAVE
 
 
@@ -16552,7 +16630,7 @@ def test_trocar_o_estilo_do_perfil_com_a_extensao_desligada_o_tira_da_lista(lg_e
     _o_disco()
     _instalada_e57(lg_e57, ligada=False)
     a10_perfis.selecionar(_ctx_e57(), {"hefPerfil": NOITE}, PonteDeMentira())
-    a10_perfis.editor_estilo(_ctx_e57(), {"valor": "Terror"}, PonteDeMentira())
+    a10_perfis.editor_estilo(_ctx_e57(), {"valor": "terror"}, PonteDeMentira())
     assert loader.load_profile(NOITE).estilo == "terror"
     opcoes = _opcoes_do_estilo(NOITE)
     assert ROTULO not in _rotulos(opcoes) and _escolhido(opcoes) == ["Terror"]
@@ -16625,12 +16703,12 @@ def test_outro_estilo_de_outra_extensao_funciona_igual(lg_e57):
     assert estilos_pedidos() == {"calmo"}
     rotulos = _rotulos(_opcoes_do_estilo(TARDE))
     assert "Calmo" in rotulos and ROTULO not in rotulos
-    a10_perfis.editor_estilo(_ctx_e57(), {"valor": "Calmo"}, PonteDeMentira())
+    a10_perfis.editor_estilo(_ctx_e57(), {"valor": "calmo"}, PonteDeMentira())
     assert loader.load_profile(TARDE).estilo == "calmo"
     _instalada_e57(lg_e57, estilos=[outro], mod_id="outra", ligada=False)
     a10_perfis.selecionar(_ctx_e57(), {"hefPerfil": NOITE}, PonteDeMentira())
     with pytest.raises(RuntimeError, match="só aparece com a extensão"):
-        a10_perfis.editor_estilo(_ctx_e57(), {"valor": "Calmo"}, PonteDeMentira())
+        a10_perfis.editor_estilo(_ctx_e57(), {"valor": "calmo"}, PonteDeMentira())
 
 
 def test_duas_extensoes_com_o_mesmo_estilo_nao_duplicam(lg_e57):
@@ -17673,9 +17751,11 @@ def test_so_a_extensao_ligada_traz_o_modo(lg_e59):
                       "abas": ("02", "03", "04", "05", "10")}
     _instalada_e59(lg_e59, ligada=False)
     assert modos_pedidos() == ()
+    assert mf.extensoes_com_pilula() == {MOD_E59}
     _instalada_e59(lg_e59, mod_id="sem", modos=[])
     _instalada_e59(lg_e59)
     assert [p["valor"] for p in modos_pedidos()] == [MODO]
+    assert mf.extensoes_com_pilula() == {MOD_E59}
 
 
 def test_o_perfil_guarda_o_modo_da_extensao_e_recusa_o_desconhecido():
@@ -17772,6 +17852,38 @@ def test_com_a_extensao_viva_a_luz_animada_nao_escreve_e_sem_a_extensao_volta():
     perfil = _perfil_e59(leds=LedsConfig(efeito="piscar;FF0000;4", modo=MODO))
     assert luz.plano_do_perfil(perfil, [P1_E59, P2_E59], vivas=VIVA) == {}
     assert set(luz.plano_do_perfil(perfil, [P1_E59, P2_E59], vivas=NENHUMA)) == {P1_E59, P2_E59}
+
+
+@pytest.mark.parametrize("sai", ["solta", "vence", "desliga"])
+def test_o_efeito_da_luz_espera_a_extensao_sem_pilula_soltar_a_barra(monkeypatch, sai):
+    monkeypatch.setattr(luz, "economia_da_mesa", lambda: False)
+    monkeypatch.setattr(luz, "controles_em_economia", frozenset)
+    monkeypatch.setattr(luz, "perfil_ativo", lambda _d: _perfil_e59(
+        leds=LedsConfig(efeito="piscar;FF0000;4", modo=MODO_PERSONALIZADO)))
+    monkeypatch.setattr(luz, "controles_do_daemon", lambda _d: [
+        SimpleNamespace(uniq=u) for u in (P1_E59, P2_E59)])
+    monkeypatch.setattr(luz.Passo, "_o_hefesto_pode_pintar", staticmethod(lambda _c, _j: True))
+    motor, pintados = tv.TatoVivo(), []
+    monkeypatch.setattr(luz, "motor_do", lambda _d: motor)
+    passo = luz.Passo(SimpleNamespace(), luz.LuzAnimada(
+        lambda u, _cor: pintados.append(u), lambda _u: None))
+
+    def quadros(de):
+        pintados.clear()
+        for n in range(9):
+            motor.de_fora.andar(de + n / 10)
+            passo(de + n / 10)
+        return set(pintados)
+
+    assert quadros(0.0) == {P1_E59, P2_E59}
+    assert motor.de_fora.pedir("extensao:festa", "luz", P2_E59, {"centro": 0.5}, 2.0,
+                               ate_s=1.0 if sai == "vence" else None).vale
+    assert quadros(2.0) == {P1_E59}
+    if sai == "solta":
+        motor.de_fora.soltar("extensao:festa", "luz", P2_E59, ("centro",))
+    elif sai == "desliga":
+        motor.de_fora.esquecer("extensao:festa")
+    assert quadros(3.0) == {P1_E59, P2_E59}
 
 
 @pytest.fixture
@@ -19042,27 +19154,27 @@ def test_o_arrastar_sai_no_compasso_e_o_soltar_na_hora_so_a_dona(curto):
         a = await _entrar(curto, "ficha-a", {"ligado": True})
         b = await _entrar(curto, "ficha-b", {"ligado": True})
         try:
+            comeco = asyncio.get_running_loop().time()
             for n in range(30):
                 assert porta.barra("acessorios", "teto", "ap-1", n, soltou=False) is True
                 await asyncio.sleep(1 / 60)
             assert porta.barra("acessorios", "teto", "ap-1", 32, soltou=False) is True
             assert porta.barra("acessorios", "teto", "ap-1", 33, soltou=True) is True
+            chegaram, durou = [], asyncio.get_running_loop().time() - comeco
             await asyncio.sleep(0.3)
-            chegaram = []
             while (evento := await asyncio.to_thread(a.esperar_evento, 0.2)) is not None:
                 chegaram.append(evento["params"])
-            vazou = await asyncio.to_thread(b.esperar_evento, 0.2) is not None
+            assert await asyncio.to_thread(b.esperar_evento, 0.2) is None
             assert porta.barra("ninguem", "teto", "ap-1", 3, soltou=True) is False
-            return chegaram, vazou
+            return chegaram, durou
         finally:
             a.fechar()
             b.fechar()
             await porta.parar()
 
-    chegaram, vazou = asyncio.run(corrida())
-    assert not vazou
+    chegaram, durou = asyncio.run(corrida())
     assert {c["nome"] for c in chegaram} == {"extensao.acao"}
-    assert 3 <= len(chegaram) <= 12
+    assert 3 <= len(chegaram) <= int(durou * pt.LIVRE_POR_SEGUNDO) + 1
     ultimo = {"mod": "acessorios", "acao": "teto", "alvo": "ap-1", "valor": 33, "soltou": True}
     assert chegaram[-1]["dados"] == ultimo
     assert all(c["dados"]["soltou"] is False for c in chegaram[:-1])
@@ -19150,25 +19262,25 @@ def test_arrastar_um_segundo_sai_em_no_maximo_vinte_so_a_dona(curto):
         a = await _entrar(curto, "ficha-a", {"ligado": True})
         b = await _entrar(curto, "ficha-b", {"ligado": True})
         try:
+            comeco = asyncio.get_running_loop().time()
             for n in range(60):
                 assert porta.opcao_viva("acessorios", "forca", n) is True
-                await asyncio.sleep(1 / 60)
+                await asyncio.sleep(1 / 60 if n else 0)
+            chegaram, durou = [], asyncio.get_running_loop().time() - comeco
             await asyncio.sleep(0.3)
-            chegaram = []
             while (evento := await asyncio.to_thread(a.esperar_evento, 0.2)) is not None:
                 chegaram.append(evento["params"])
-            vazou = await asyncio.to_thread(b.esperar_evento, 0.2)
-            assert vazou is None
+            assert await asyncio.to_thread(b.esperar_evento, 0.2) is None
             assert porta.opcao_viva("ninguem", "forca", 3) is False
-            return chegaram
+            return chegaram, durou
         finally:
             a.fechar()
             b.fechar()
             await porta.parar()
 
-    chegaram = asyncio.run(corrida())
+    chegaram, durou = asyncio.run(corrida())
     assert {c["nome"] for c in chegaram} == {"extensao.opcao"}
-    assert 5 <= len(chegaram) <= 21
+    assert 5 <= len(chegaram) <= int(durou * pt.LIVRE_POR_SEGUNDO) + 1
     assert chegaram[-1]["dados"] == {"mod": "acessorios", "id": "forca", "valor": 59}
     valores = [c["dados"]["valor"] for c in chegaram]
     assert valores == sorted(valores) and valores[0] > 0

@@ -10,8 +10,10 @@ import os
 import re
 import shutil
 import stat
+import struct
 import subprocess
 import sys
+import unicodedata
 import zipfile
 from collections import defaultdict
 from contextlib import contextmanager
@@ -26,7 +28,7 @@ from tests.unit.apoio_a_conexoes_cabe_na_tela import LER_O_VERMELHO
 from hefesto_dualsense4unix.core import modos
 from hefesto_dualsense4unix.core.nomes_dos_botoes import PECA_DO_BOTAO
 from hefesto_dualsense4unix.integrations import cor_do_plastico
-from hefesto_dualsense4unix.interface import aba01, aba08, onde, pagina_do_mapa
+from hefesto_dualsense4unix.interface import aba01, aba08, caixa_da_janela, gerar, onde, pagina_do_mapa
 from hefesto_dualsense4unix.interface.pacotes import a08_conexoes
 from hefesto_dualsense4unix.mods import tema as temas
 from hefesto_dualsense4unix.utils.color_contrast import razao_contraste
@@ -748,8 +750,6 @@ def test_o_svg_da_tela_sai_sem_o_filtro_que_o_figma_perde_e_pinta_de_preto():
 
 
 def _pagina_gerada(tmp_path, modulo):
-    from hefesto_dualsense4unix.interface import gerar
-
     (tmp_path / "assets").symlink_to(RAIZ / TELAS.INTERFACE / "assets")
     return gerar._rodar(modulo, tmp_path / "paginas")
 
@@ -787,7 +787,7 @@ def test_a_tela_que_saia_preta_no_figma_entra_inteira_e_igual_a_foto(tmp_path):
 
 @pytest.mark.skipif(SEM_MOTOR, reason="sem Chrome ou sem pdftocairo: o SVG da tela não tem motor")
 def test_a_jogar_do_pacote_sai_acesa_pela_carga_e_todo_png_tem_o_svg_irmao_a_pendente_inclusive(tmp_path, monkeypatch):
-    from hefesto_dualsense4unix.interface.folha_da_casa import VISTA_DO_DESENHO
+    from hefesto_dualsense4unix.interface.folha_da_casa import VISTA_DO_DESENHO as VISTA
 
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "estado"))
     carga = TELAS.carga_de_exemplo()
@@ -795,22 +795,23 @@ def test_a_jogar_do_pacote_sai_acesa_pela_carga_e_todo_png_tem_o_svg_irmao_a_pen
     pagina, destino = _pagina_gerada(tmp_path, "aba01"), tmp_path / "pacote"
     item = {"nome": pagina.stem, "arquivo": pagina.name, "origem": "aba01.py", "rola": {}, "png": {},
             "svg": {}, "html": {}}
-    with _no_chrome(pagina, *VISTA_DO_DESENHO) as pg:
-        apagados = pg.evaluate(TELAS.APAGADOS, [TELAS.OPACIDADE_ACESA, TELAS.FATIA_DA_JANELA])
-        saida = TELAS._retratar_a_pendente(pg, item, destino, "claro", 1, VISTA_DO_DESENHO, tmp_path)
+    with _no_chrome(pagina, *VISTA) as pg:
+        espera = pg.evaluate(TELAS.APAGADOS, [TELAS.OPACIDADE_ACESA, TELAS.FATIA_DA_JANELA])
+        saida = TELAS._retratar_a_pendente(pg, item, destino, "claro", 1, VISTA, tmp_path)
         acesa = TELAS.acender(pg, TELAS._pintor(RAIZ), carga)
-        saida += TELAS._retratar_a_tela(pg, item, destino, "claro", 1, VISTA_DO_DESENHO, {}, tmp_path)
-    assert any("quadro" in apagado and "0.38" in apagado for apagado in apagados), apagados
-    assert acesa == []
+        saida += TELAS._retratar_a_tela(pg, item, destino, "claro", 1, VISTA, {}, tmp_path)
+        pg.add_style_tag(content=".quadro{opacity:.38}")
+        luz = TELAS.acender(pg, "0", carga)
+    assert ("à espera" in str(espera), acesa, "0.38" in str(luz)) == (True, [], True)
     pendente = item[TELAS.PENDENTE]
-    assert pendente["png"]["claro"] and "tela-pendente-svg" in {e["tipo"] for e in saida}, saida
-    no_manifesto = {e["caminho"] for e in saida if e["tipo"].endswith("-svg")}
+    assert pendente["png"]["claro"] and "tela-pendente-svg" in {e["tipo"] for e in saida}
+    feitos = {e["caminho"] for e in saida if e["tipo"].endswith("-svg")}
     faltam = []
     for no in (item, pendente):
         for modo, pngs in no["png"].items():
-            for png in (p for p in pngs if "@" not in Path(p).name):
+            for png in (p for p in pngs if "@" not in p):
                 svg = f"{TELAS.PASTA}/{TELAS.SVG}/{modo}/{Path(png).stem}.svg"
-                if svg not in no.get("svg", {}).get(modo, []) or svg not in no_manifesto or not (destino / svg).is_file():
+                if svg not in no.get("svg", {}).get(modo, []) or svg not in feitos or not (destino / svg).is_file():
                     faltam.append(png)
     assert faltam == []
 
@@ -872,7 +873,7 @@ def test_nenhuma_cor_dos_donos_repete_a_variavel_do_tema_como_literal():
 
 
 @recolhe_a_pagina
-def _no_webkit(pagina, passos, tema="escuro"):
+def _no_webkit(pagina, passos, tema="escuro", letra_da_gtk=None):
     exigir_gi_real("lê a página num WebKit")
     import gi
 
@@ -883,6 +884,9 @@ def _no_webkit(pagina, passos, tema="escuro"):
     if not Gtk.init_check(None)[0]:
         pytest.skip("sem sessão gráfica: o WebKit não abre")
     pagina = onde.PUBLICADO / pagina if isinstance(pagina, str) else pagina
+    ajustes = Gtk.Settings.get_default()
+    letra_de_antes = ajustes.get_property("gtk-font-name")
+    ajustes.set_property("gtk-font-name", letra_da_gtk or letra_de_antes)
     lido, fila, ucm = [], list(passos), WebKit2.UserContentManager()
     if tema == "claro":
         ucm.add_style_sheet(WebKit2.UserStyleSheet(_claro_como_o_produto_aplica(), WebKit2.UserContentInjectedFrames.TOP_FRAME,
@@ -916,6 +920,7 @@ def _no_webkit(pagina, passos, tema="escuro"):
     finally:
         GLib.source_remove(guarda)
         janela.destroy()
+        ajustes.set_property("gtk-font-name", letra_de_antes)
     assert len(lido) == len(passos), f"o WebKit não leu {pagina.name}"
     return [json.loads(x) for x in lido]
 
@@ -1233,3 +1238,87 @@ def test_o_led_do_jogador_se_le_no_tema_e_a_barra_de_luz_segue_a_propria_cor(tel
 def test_nenhum_botao_de_nenhuma_aba_e_vermelho(tela, tema):
     lido = _no_webkit(tela, [LER_O_VERMELHO], tema)[0]
     assert lido["botoes"] and not lido["vermelhos"], f"{tela} no {tema}: {lido}"
+
+
+O_MAPA_LEVA_A_LETRA_DA_CASA = "O-MAPA-DO-CONTROLE-LEVA-A-LETRA-DA-CASA-01"
+FACE = re.compile(r"@font-face\s*\{[^{}]*\}")
+
+
+@pytest.mark.parametrize("tela", sorted(gerar.PAGINAS.values()))
+def test_toda_pagina_leva_as_faces_e_as_pilhas_da_casa(tela):
+    doc = (onde.PUBLICADO / tela).read_text(encoding="utf-8")
+    assert FACE.findall(doc) == FACE.findall(caixa_da_janela.letra_da_casa()), (
+        f"{tela} não leva as faces da casa ({O_MAPA_LEVA_A_LETRA_DA_CASA})")
+    finos = [face for face in FACE.findall(doc) if "simbolos.ttf" in face and "font-weight:400 500;" not in face]
+    assert finos == [], f"{tela} afina o símbolo do texto em negrito ({OS_SIMBOLOS_VEM_COM_O_PRODUTO}): {finos}"
+    pilhas = re.findall(r"--(?:f|m|font-[\w-]+):\s*([^;}]+)", "".join(re.findall(r"<style[^>]*>(.*?)</style>", doc, re.S)))
+    fora = [p for p in pilhas if not p.startswith(tuple(f"'{nome}'" for nome in caixa_da_janela.LETRAS_DA_CASA))]
+    assert fora == [], f"{tela} pede outra letra antes da casa ({O_MAPA_LEVA_A_LETRA_DA_CASA}): {fora}"
+
+
+OS_BOTOES_HERDAM_A_LETRA = "OS-BOTOES-DA-PAGINA-HERDAM-A-LETRA-DA-CASA-01"
+LER_AS_PILHAS = r"""(function(){ var pilhas = {};
+  var anota = function(estilo, texto, el){ var p = pilhas[estilo.fontFamily] = pilhas[estilo.fontFamily] || [{}, el.tagName + '.' + el.className];
+    Array.from(texto).forEach(function(c){ p[0][c] = 1; }); };
+  var andar = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), no;
+  while ((no = andar.nextNode())) if (/\S/.test(no.nodeValue) && !no.parentElement.closest('script,style,template,svg'))
+    anota(getComputedStyle(no.parentElement), no.nodeValue, no.parentElement);
+  document.querySelectorAll('body *:not(script,style,template,svg,svg *)').forEach(function(el){
+    if (el.matches('input,select,textarea')) anota(getComputedStyle(el), el.value + (el.placeholder || ''), el);
+    ['::before', '::after'].forEach(function(qual){ var estilo = getComputedStyle(el, qual), entre = /^"(.*)"$/.exec(estilo.content);
+      if (entre) anota(estilo, entre[1], el); }); });
+  return JSON.stringify(Object.keys(pilhas).map(function(k){ return [k, Object.keys(pilhas[k][0]).join(''), pilhas[k][1]]; })); })()"""
+
+
+OS_SIMBOLOS_VEM_COM_O_PRODUTO = "OS-SIMBOLOS-DA-TELA-VEM-COM-O-PRODUTO-01"
+
+
+def _pontos_da_ttf(dados):
+    def le(formato, lugar):
+        return struct.unpack_from(">" + formato, dados, lugar)
+
+    cmap = next(le("I", 20 + 16 * i)[0] for i in range(le("H", 4)[0]) if dados[12 + 16 * i:16 + 16 * i] == b"cmap")
+    pontos = set()
+    for i in range(le("H", cmap + 2)[0]):
+        sub = cmap + le("I", cmap + 8 + 8 * i)[0]
+        if le("H", sub)[0] == 12:
+            for k in range(le("I", sub + 12)[0]):
+                de, ate, glifo = le("III", sub + 16 + 12 * k)
+                pontos.update(c for c in range(de, ate + 1) if glifo + c - de)
+        elif le("H", sub)[0] == 4:
+            n = le("H", sub + 6)[0] // 2
+            for s in range(n):
+                ate, de, delta, desvio = (le("H", sub + coluna + 2 * s)[0] for coluna in (14, 16 + 2 * n, 16 + 4 * n, 16 + 6 * n))
+                for c in range(de, min(ate, 0xFFFE) + 1):
+                    glifo = le("H", sub + 16 + 6 * n + 2 * s + desvio + 2 * (c - de))[0] if desvio else c
+                    if glifo and (glifo + delta) & 0xFFFF:
+                        pontos.add(c)
+    return pontos
+
+
+def _o_que_cada_letra_da_casa_desenha():
+    desenha = defaultdict(set)
+    for face in FACE.findall(caixa_da_janela.letra_da_casa()):
+        pontos = _pontos_da_ttf((onde.PUBLICADO / re.search(r"url\('([^']+)'", face).group(1)).read_bytes())
+        faixa = re.search(r"unicode-range:([^;}]+)", face)
+        if faixa:
+            pontos &= {int(ponto, 16) for ponto in re.findall(r"U\+(\w+)", faixa.group(1))}
+        desenha[re.search(r"font-family:'([^']+)'", face).group(1)] |= pontos
+    return desenha
+
+
+@pytest.mark.parametrize("tela", sorted(gerar.PAGINAS.values()))
+def test_todo_texto_de_toda_pagina_se_desenha_com_as_fontes_da_casa(tela):
+    desenha = _o_que_cada_letra_da_casa_desenha()
+    lido = _no_webkit(tela, [LER_AS_PILHAS], letra_da_gtk="Noto Serif 14")[0]
+    fora, sem_desenho = [], []
+    for pilha, letras, quem in lido:
+        nomes = [nome.strip(" '\"") for nome in pilha.split(",")]
+        tem = set().union(*(desenha.get(nome, ()) for nome in nomes))
+        falta = "".join(sorted(c for c in letras if unicodedata.category(c)[0] not in "ZC" and (ord(c) not in tem or ord(c) >= 0x1F000)))
+        if nomes[0] not in desenha:
+            fora.append(f"{quem} [{pilha}]")
+        elif falta:
+            sem_desenho.append(f"{quem} [{pilha}] {falta}")
+    assert lido and fora == [], f"{tela} tem texto na letra do sistema ({OS_BOTOES_HERDAM_A_LETRA}): {fora}"
+    assert sem_desenho == [], f"{tela} mostra símbolo que nenhuma fonte embarcada desenha ({OS_SIMBOLOS_VEM_COM_O_PRODUTO}): {sem_desenho}"

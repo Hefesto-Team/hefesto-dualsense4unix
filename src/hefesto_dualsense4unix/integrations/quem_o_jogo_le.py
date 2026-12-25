@@ -348,22 +348,47 @@ def _programa_do_exec(comando: str) -> str:
         return ""
     if partes and os.path.basename(partes[0]) == "env":
         partes = [p for p in partes[1:] if "=" not in p and not p.startswith("-")]
-    achado = shutil.which(partes[0]) if partes else None
+    return partes[0] if partes else ""
+
+
+def _no_disco(programa: str) -> str:
+    achado = programa if os.path.isabs(programa) else shutil.which(programa)
     return os.path.realpath(achado) if achado else ""
 
 
+ESQUEMA_DE_LINK = "x-scheme-handler/"
+
+
 @functools.lru_cache(maxsize=1)
-def _programas_que_abrem_links(menu: tuple[tuple[str, int], ...]) -> frozenset[str]:
-    programas: set[str] = set()
+def _programas_que_abrem_links(
+    menu: tuple[tuple[str, int], ...]
+) -> frozenset[tuple[str, str]]:
+    programas: set[tuple[str, str]] = set()
     for pasta, _ in menu:
         for entrada in _entradas(pasta):
             if not entrada.endswith(".desktop"):
                 continue
             texto = _bruto(os.path.join(pasta, entrada)).decode("utf-8", "replace")
-            campos = dict(re.findall(r"^(MimeType|Exec)=(.*)$", texto.partition("\n[")[0], re.M))
-            if "x-scheme-handler/" in campos.get("MimeType", ""):
-                programas.add(_programa_do_exec(campos.get("Exec", "")))
-    return frozenset(programas - {"", os.path.realpath(shutil.which("flatpak") or "/")})
+            campos = dict(re.findall(
+                r"^(MimeType|Exec|StartupWMClass)=(.*)$", texto.partition("\n[")[0], re.M))
+            if ESQUEMA_DE_LINK in campos.get("MimeType", ""):
+                classe = campos.get("StartupWMClass", "").strip() or entrada[:-len(".desktop")]
+                programas.add((_programa_do_exec(campos.get("Exec", "")), classe))
+    return frozenset(programas)
+
+
+def _e_jogo_do_caderno(classe: str) -> bool:
+    if not __package__:
+        return False
+    try:
+        from hefesto_dualsense4unix.integrations.jogos_locais import (
+            jogo_da_janela,
+            jogos_de_janela_prontos,
+        )
+
+        return jogo_da_janela(classe, jogos_de_janela_prontos()) is not None
+    except Exception:
+        return False
 
 
 def _abre_links(raiz_proc: str, pid: int) -> bool:
@@ -382,7 +407,10 @@ def _abre_links(raiz_proc: str, pid: int) -> bool:
     for do_menu in _pastas_do_menu():
         with contextlib.suppress(OSError):
             menu.append((do_menu, os.stat(do_menu).st_mtime_ns))
-    return bool(dele & _programas_que_abrem_links(tuple(menu)))
+    dele -= {"", _no_disco("flatpak")}
+    abrem = [classe for programa, classe in _programas_que_abrem_links(tuple(menu))
+             if programa and _no_disco(programa) in dele]
+    return bool(abrem) and not any(_e_jogo_do_caderno(classe) for classe in abrem)
 
 
 @functools.lru_cache(maxsize=1)
@@ -692,9 +720,9 @@ def _programas_declarados() -> frozenset[str]:
     if not __package__:
         return frozenset()
     try:
-        from hefesto_dualsense4unix.integrations.censo_dos_lancadores import o_que_se_declarou
+        from hefesto_dualsense4unix.profiles.steam_app import janelas_de_lancador
 
-        return o_que_se_declarou().janelas_do_programa
+        return janelas_de_lancador()
     except Exception:
         return frozenset()
 

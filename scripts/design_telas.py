@@ -69,7 +69,7 @@ FIGMA_DO_HTML = ("No plugin html.to.design, aba File, solte este .html (ou um .z
                  "com a largura da janela do indice.json: a tela vira camadas editáveis.")
 FIGMA_DO_SVG = ("Arraste o SVG para o Figma (ou abra no Boxy SVG): a tela entra inteira, em vetor, "
                 "no tamanho da janela, sem filtro nem composição que o importador perde.")
-FIGMA_DA_PENDENTE = ("A Jogar com os Primeiros passos por acabar, o único estado apagado de "
+FIGMA_DA_PENDENTE = ("A Jogar com os Primeiros passos por acabar, o único estado travado de "
                      "propósito; as outras fotos saem acesas.")
 FIGMA_DO_INDICE = ("Não se importa: diz o nome, a aba, o que a tela faz e o tamanho da janela "
                    "de cada quadro.")
@@ -77,7 +77,7 @@ SVG = "svg"
 JOGAR = "01-jogar"
 PENDENTE = "primeiros-passos"
 FAZ_DA_PENDENTE = ("A Jogar antes de acabar os Primeiros passos: a faixa no topo e os "
-                   "quadros apagados, sem clique.")
+                   "quadros legíveis e travados, sem clique.")
 OPACIDADE_ACESA = 0.6
 FATIA_DA_JANELA = 0.15
 PRAZO_DO_PDFTOCAIRO_S = 120
@@ -136,6 +136,10 @@ APAGADOS = """([opacidade, fatia]) => {
     if (r.width * r.height < vista * fatia) continue;
     const s = getComputedStyle(el);
     if (s.display === 'none' || s.visibility === 'hidden') continue;
+    if (el.matches('.miolo:has(> .pp-intro:not(.pronto)) > .quadro')) {
+      fora.push('quadro à espera dos Primeiros passos');
+      continue;
+    }
     let o = 1, cinza = false;
     for (let p = el; p && p.nodeType === 1; p = p.parentElement) {
       const c = getComputedStyle(p);

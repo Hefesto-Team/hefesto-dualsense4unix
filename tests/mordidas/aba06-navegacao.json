@@ -155,6 +155,62 @@
       "de": "if x.b in valores or (do_jogo and x.b in DO_EDGE):",
       "para": "if x.b in valores:",
       "antigos": []
+    },
+    {
+      "o_que": "cada opção das listas de ação e de gesto sai com o identificador",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba06.py",
+      "de": "        op = _opcoes(ops, escolhido)\n        partes.append",
+      "para": "        op = \"\".join(f\"<option>{o}</option>\" for _v, o in ops)\n        partes.append",
+      "antigos": []
+    },
+    {
+      "o_que": "a linha de botão grava a ação pelo identificador, e não pelo texto da opção",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a06_navegacao.py",
+      "de": "    token = str(o.get(\"valor\") or \"\").strip()\n    if botao == \"ps\":",
+      "para": "    token = str(o.get(\"rotulo\") or \"\").strip()\n    if botao == \"ps\":",
+      "antigos": []
+    },
+    {
+      "o_que": "o gesto do PS grava o ato pelo identificador, e não pelo texto da opção",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a06_navegacao.py",
+      "de": "    if _declarar_o_gesto(qual, valor, p):",
+      "para": "    if _declarar_o_gesto(qual, str(o.get(\"rotulo\") or valor).strip(), p):",
+      "antigos": []
+    },
+    {
+      "o_que": "a função do teclado se escolhe pelo identificador, e não pelo texto da opção",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a06_navegacao.py",
+      "de": "    escolhido = str(o.get(\"valor\") or \"\").strip()\n    if escolhido not in _ESCOLHA:",
+      "para": "    escolhido = str(o.get(\"rotulo\") or \"\").strip()\n    if escolhido not in _ESCOLHA:",
+      "antigos": []
+    },
+    {
+      "o_que": "a lista do botão é pintada com o identificador da ação gravada",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a06_navegacao.py",
+      "de": "        return acoes.TOKEN_NADA\n    return token\n",
+      "para": "        return acoes.TOKEN_NADA\n    return acoes.rotulo(token)\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a lista do gesto é pintada com o identificador do ato gravado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a06_navegacao.py",
+      "de": "        fora[PREFIXO_DO_GESTO + chave] = escolha.faz\n",
+      "para": "        fora[PREFIXO_DO_GESTO + chave] = ag.rotulo(escolha.faz)\n",
+      "antigos": []
+    },
+    {
+      "o_que": "as opções que o serviço manda à lista do gesto levam o identificador",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a06_navegacao.py",
+      "de": "            if t == ag.SCRIPT else f'<option value=\"{t}\">{o}</option>' for t, o in ops)",
+      "para": "            if t == ag.SCRIPT else f\"<option>{o}</option>\" for t, o in ops)",
+      "antigos": []
+    },
+    {
+      "o_que": "nenhuma lista da Navegação tem dois identificadores iguais",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba06.py",
+      "de": "    return juntos + [(g, ops) for g, ops in ACOES_GESTO if not g]",
+      "para": "    return juntos + [(g, ops) for g, ops in ACOES_GESTO]",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

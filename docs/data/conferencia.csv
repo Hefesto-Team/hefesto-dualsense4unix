@@ -1,0 +1,42 @@
+id,o_que,destino,na_entrada,trava_por,momento,caminhos,precisa,comando,conserto,regra,adr
+enxuto,"comentário, docstring e arquivo de lixo saem do que mudou",conserta,,,commit,,,,{py} scripts/enxuto.py {alcance},10,codigo-sem-comentario
+ruff,formato e erros que o ruff sabe corrigir,conserta,,,commit,src/*.py tests/*.py pyproject.toml,bin:ruff,portao:ruff,{py} -m ruff check --fix --quiet --exit-zero {arquivos:src/*.py tests/*.py},10,conferencia-para-quem-chega
+sintaxe,erro de sintaxe ou nome que não existe,trava,,teste,pr,src/*.py tests/*.py,bin:ruff,"{py} -m ruff check --quiet --select E9,F63,F7,F82 src tests",,,conferencia-para-quem-chega
+acentuacao,português com acentuação,conserta,,,commit,,,portao:acentuacao,{py} scripts/validar-acentuacao.py --gravar {arquivos},,acentuacao-e-glifos
+glifos,nenhum emoji em código nem texto,conserta,,,commit,,,portao:glifos,{py} scripts/validar-glifos.py --gravar {arquivos},,acentuacao-e-glifos
+mapa-da-suite,o mapa dos testes acompanha os arquivos de teste,conserta,,,pr,tests/* scripts/mapa_da_suite.py docs/data/mapa-da-suite*.csv,,{py} scripts/mapa_da_suite.py --conferir,{py} scripts/mapa_da_suite.py,,conferencia-para-quem-chega
+mapa-da-bancada,o mapa da bancada acompanha as ferramentas dela,conserta,,,pr,scripts/bancada/* docs/data/mapa-da-bancada.csv docs/data/passos-da-bancada.csv,,portao:mapa-da-bancada,{py} scripts/bancada/mapa.py gerar,7,conferencia-para-quem-chega
+icones,os ícones gerados acompanham o desenho,conserta,,,pr,assets/* scripts/gerar_icones.sh,bin:rsvg-convert,portao:icones,bash scripts/gerar_icones.sh,7,conferencia-para-quem-chega
+anonimato,"nome de pessoa, caminho de máquina ou rastro pessoal",trava,,dado pessoal,commit,,,portao:anonimato,,,dado-pessoal-fica-fora
+endereco-de-radio,endereço de controle de verdade,trava,,dado pessoal,commit,,,portao:endereco-de-radio,,,dado-pessoal-fica-fora
+numero-de-serie,número de série de aparelho,trava,,dado pessoal,commit,,,portao:numero-de-serie,,,dado-pessoal-fica-fora
+biblioteca-pessoal,termo da lista guardada em segredo (biblioteca),trava,,segredo,commit,,env:HEFESTO_BIBLIOTECA_VEDADA|file:~/.config/hefesto/biblioteca-vedada,portao:biblioteca-pessoal,,6,dado-pessoal-fica-fora
+vocabulario-vedado,termo da lista guardada em segredo (vocabulário),trava,,segredo,commit,,env:HEFESTO_VOCABULARIO_VEDADO|file:~/.config/hefesto/vocabulario-vedado,portao:vocabulario-vedado,,,dado-pessoal-fica-fora
+autoria,termo da lista guardada em segredo (autoria),trava,,segredo,pr,,env:AUTORIA_VEDADOS|git:autoria.vedados,portao:autoria,,,dado-pessoal-fica-fora
+shellcheck,erro de shell no instalador e nos roteiros,trava,,pacote,pr,*.sh,bin:shellcheck,portao:shellcheck,,4,conferencia-para-quem-chega
+mypy,tipos em src/,avisa,,,pr,src/* pyproject.toml,bin:mypy,portao:mypy,,,conferencia-para-quem-chega
+versão,o número da versão é o mesmo em todo lugar,avisa,trava,pacote,pr,,,portao:versao,,7,conferencia-para-quem-chega
+empacotamento,arquivo novo entra em todo pacote,avisa,trava,pacote,pr,,,portao:empacotamento,,4,conferencia-para-quem-chega
+contrato-ipc,o documento do socket acompanha o serviço,avisa,,,pr,,,portao:contrato-ipc,,7,conferencia-para-quem-chega
+tela-citada,o documento cita aba e botão que a tela tem,avisa,,,pr,,,portao:tela-citada,,3,conferencia-para-quem-chega
+arquivo-citado,"caminho, teste e prova citados existem",avisa,,,pr,,,portao:arquivo-citado,,2,conferencia-para-quem-chega
+sem-uso,definição sem uso e corpo repetido em src/,avisa,,,pr,src/* scripts/enxuto.py,,portao:sem-uso,,10,conferencia-para-quem-chega
+registro,toda regra tem registro e quem a cumpra,avisa,,,pr,docs/data/conferencia.csv docs/data/mensagens.csv docs/ADR.md scripts/portoes.sh,,{py} scripts/conferir.py --registro,,7,regra-nova-com-registro-e-robo
+testes-do-que-mudou,os testes que citam o que mudou,trava,,teste,pr,src/* tests/* scripts/* assets/* install.sh uninstall.sh run.sh pyproject.toml packaging/* docs/data/*,bin:xvfb-run bin:dbus-run-session,testes:mudou,,8,conferencia-para-quem-chega
+suite,a suíte inteira,trava,,teste,entrada,,bin:xvfb-run bin:dbus-run-session,testes:tudo,,,conferencia-para-quem-chega
+pacotes-e-distribuicoes,os pacotes montam e o instalador roda em cada distribuição,trava,,pacote,entrada,,,github:ci.yml,,4 6,conferencia-para-quem-chega
+dependências,biblioteca nova com falha de segurança alta,trava,,segurança,pr,,,github:pr.yml,,,conferencia-para-quem-chega
+regra-1,cure na origem,avisa,,,pr,commit:fix,,,,1,as-dez-regras
+regra-2,"decida para todo controle, toda conexão e todo modo",avisa,,,pr,src/hefesto_dualsense4unix/core/* src/hefesto_dualsense4unix/integrations/* src/hefesto_dualsense4unix/daemon/* docs/data/mapa-controles.csv,,,,2,as-dez-regras
+regra-3,faça o aparelho obedecer à tela,avisa,,,pr,src/hefesto_dualsense4unix/interface/* src/hefesto_dualsense4unix/app/*,,,,3,as-dez-regras
+regra-4,ponha e tire do sistema só pelo instalador,avisa,,,pr,install.sh uninstall.sh assets/* packaging/*,,,,4,as-dez-regras
+regra-5,ensine o sistema em vez de brigar com ele,avisa,,,pr,assets/* src/hefesto_dualsense4unix/integrations/*,,,,5,as-dez-regras
+regra-8,faça o teste morder,avisa,,,pr,tests/*,,,,8,as-dez-regras
+regra-9,não pese o PC de quem usa,avisa,,,pr,docs/data/catraca-dos-processos.csv src/hefesto_dualsense4unix/integrations/proton* src/hefesto_dualsense4unix/mods/*,,,,9,as-dez-regras
+gancho-de-push,o ramo de quem chega sai para o fork dela sem a lista da casa,sai,,,,,,,,,conferencia-para-quem-chega
+mensagem-do-commit,"tipo(escopo): descrição, em português",avisa,,,,,,,,,conferencia-para-quem-chega
+linha-de-ferramenta,a mensagem do commit não credita ferramenta,conserta,,,,,,,,,so-pessoa-assina
+assinatura,o commit de quem chega entra por squash assinado pelo GitHub,sai,,,,,,,,,conferencia-para-quem-chega
+autor-no-mailmap,quem chega entra no .mailmap com o endereço noreply,conserta,,,,,,,,,so-pessoa-assina
+regras-da-casa,"teto de número exato, arquivo de teste novo e tamanho do README",avisa,,,,,,,,10,conferencia-para-quem-chega
+ferramentas-da-casa,"pré-voo, fecho, mordidas e recibo de clique",sai,,,,,,,,,conferencia-para-quem-chega

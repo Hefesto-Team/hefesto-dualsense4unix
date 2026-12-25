@@ -1895,6 +1895,7 @@ function listaDeBotoes(itens, aoEscolher, comIcone) {
     b.className = 'btn';
     if (comIcone) b.appendChild(icone(comIcone(it)));
     b.append(typeof it === 'string' ? it : it.rotulo);
+    if (it.valor) b.value = it.valor;
     b.addEventListener('click', () => aoEscolher(it));
     corpo.appendChild(b);
   }
@@ -1959,11 +1960,13 @@ document.getElementById('b-conectar').addEventListener('click', () => {
   abrirPainel('Procurando', corpo, true);
 });
 
-const FACES = ['Frente do gabinete', 'Traseira', 'Num hub ou extensão', 'Na escrivaninha'];
+const FACES = [['Frente do gabinete', 'frente'], ['Traseira', 'atras'],
+               ['Num hub ou extensão', 'hub'], ['Na escrivaninha', 'escrivaninha']]
+  .map(([rotulo, valor]) => ({ rotulo, valor }));
 function ensinarOnde(lug) {
   abrirPainel('Onde fica esta entrada?',
-    listaDeBotoes(FACES, face => { lug.face = face; fecharPainel(); pintar(); },
-      f => /hub|extens/.test(f) ? 'i-hub' : 'i-placa'));
+    listaDeBotoes(FACES, face => { lug.face = face.rotulo; fecharPainel(); pintar(); },
+      f => f.valor === 'hub' ? 'i-hub' : 'i-placa'));
 }
 
 function quemVemPraCa(lug) {
@@ -1988,7 +1991,7 @@ function batizarRadio(radio) {
   const itens = [['Wi-Fi','wifi','i-wifi'], ['Fone','fone','i-fone'],
                  ['Teclado','teclado','i-teclado'], ['Mouse','mouse','i-mouse'],
                  ['Webcam','webcam','i-webcam'], ['Outro','outro','i-radio']]
-    .map(([rotulo, tipo, ic]) => ({ rotulo, tipo, ic }));
+    .map(([rotulo, tipo, ic]) => ({ rotulo, tipo, ic, valor: tipo }));
   abrirPainel('O que é este rádio?',
     listaDeBotoes(itens, it => {
       radio.nome = it.rotulo; radio.tipo = it.tipo; fecharPainel(); pintar();

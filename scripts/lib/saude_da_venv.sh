@@ -36,14 +36,9 @@ venv_aberta_ao_sistema() {
     printf 'a .venv enxerga todos os pacotes de Python do sistema, e não só o gi e o cairo\n'
 }
 
-criar_a_venv() {
-    local copias=()
-    if [[ "${1:-}" == --copies ]]; then
-        copias=(--copies)
-        shift
-    fi
+ligar_o_sistema_na_venv() {
     local venv="$1" python="$2" origem="${3:-}" site
-    "${python}" -m venv ${copias[@]+"${copias[@]}"} "${venv}" || return 1
+    [[ -d "${venv}" ]] || return 1
     "${python}" -I -c '
 import importlib.util, os, sys
 venv, origem = sys.argv[1], sys.argv[2]
@@ -55,16 +50,47 @@ for nome in ("gi", "cairo"):
     else:
         achado = importlib.util.find_spec(nome)
         if achado is None or not achado.submodule_search_locations:
+            print("falta", nome)
             continue
         alvo = list(achado.submodule_search_locations)[0]
     link = os.path.join(sistema, nome)
+    if os.path.realpath(os.path.dirname(alvo)) == os.path.realpath(sistema):
+        continue
+    if os.path.islink(link) and os.readlink(link) == alvo:
+        continue
     if os.path.lexists(link):
         os.remove(link)
     os.symlink(alvo, link)
+    print("ligado", nome)
 ' "${venv}" "${origem}" || return 1
     for site in "${venv}"/lib/python[0-9]*/site-packages; do
         [[ -d "${site}" ]] && printf '../../../sistema\n' > "${site}/hefesto_do_sistema.pth"
     done
+    return 0
+}
+
+_nomes_do_dito() {
+    local verbo="$1" linha nomes=""
+    while read -r linha; do
+        if [[ "${linha}" == "${verbo} "* ]]; then
+            nomes+="${nomes:+ }${linha#"${verbo} "}"
+        fi
+    done <<< "$2"
+    printf '%s' "${nomes}"
+}
+
+criar_a_venv() {
+    local copias=()
+    if [[ "${1:-}" == --copies ]]; then
+        copias=(--copies)
+        shift
+    fi
+    local venv="$1" python="$2" origem="${3:-}" dito falta
+    "${python}" -m venv ${copias[@]+"${copias[@]}"} "${venv}" || return 1
+    dito="$(ligar_o_sistema_na_venv "${venv}" "${python}" "${origem}")" || return 1
+    falta="$(_nomes_do_dito falta "${dito}")"
+    [[ -z "${falta}" ]] || printf 'a .venv nasce sem %s: o Python do sistema (%s) não o tem — instale o pacote dele e rode de novo\n' \
+        "${falta}" "${python}" >&2
     return 0
 }
 

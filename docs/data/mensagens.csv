@@ -1,0 +1,79 @@
+id,pt
+enxuto,"Regra 10 (encolha sem perder função): o comentário, a docstring e o arquivo de lixo saíram sozinhos; o programa não mudou."
+ruff,"O ruff corrigiu o que sabia. O que sobrou está na lista abaixo, com arquivo e linha; para ver na sua máquina: `.venv/bin/ruff check src tests`."
+sintaxe,"O arquivo não compila ou usa um nome que não existe; o programa quebraria ao rodar. Veja o arquivo e a linha abaixo e confira com `.venv/bin/ruff check --select E9,F63,F7,F82 src tests`."
+acentuacao,"O projeto escreve português com acento. As palavras da lista foram corrigidas sozinhas; se alguma sobrou abaixo, ela está num trecho que o robô não mexe: acerte à mão ou rode `python3 scripts/validar-acentuacao.py --gravar <arquivo>`."
+glifos,"O projeto não usa emoji em código nem em texto. Os que vieram saíram sozinhos; se algum for mesmo preciso num teste, escreva `chr(0x...)`."
+mapa-da-suite,"`docs/data/mapa-da-suite.csv` é gerado a partir dos testes e foi refeito. Se sobrou diferença, o gerador não aceitou um arquivo de teste novo: o teste fica onde está, e quem mantém o leva para o arquivo da área."
+mapa-da-bancada,`docs/data/mapa-da-bancada.csv` é gerado e foi refeito com `python3 scripts/bancada/mapa.py gerar`.
+icones,Os ícones são gerados do desenho e foram refeitos com `bash scripts/gerar_icones.sh`.
+anonimato,"Entrou no repositório um nome de pessoa, um caminho da sua máquina ou outro dado pessoal, e ele ficaria público para sempre. Troque pelo que a linha abaixo indica e confira com `bash scripts/check_anonymity.sh`."
+endereco-de-radio,"Entrou o endereço de um controle de verdade. Em teste e em documento use só as faixas de mentira `aa:bb:cc`, `02:fe:` e `e8:47:3a`; confira com `python3 scripts/check_endereco_de_radio.py`."
+numero-de-serie,Entrou o número de série de um aparelho. Troque por um valor inventado e confira com `python3 scripts/check_numero_de_serie.py`.
+biblioteca-pessoal,O texto traz um termo da lista que o projeto guarda em segredo. A linha abaixo diz o arquivo; troque o termo por um nome genérico.
+vocabulario-vedado,O texto traz um termo da lista que o projeto guarda em segredo. A linha abaixo diz o arquivo; troque o termo por um nome genérico.
+autoria,O texto traz um termo da lista que o projeto guarda em segredo. A linha abaixo diz o arquivo; troque o termo por um nome genérico.
+shellcheck,Um roteiro de shell tem um erro que quebraria a instalação. O arquivo e a linha estão abaixo; confira com `shellcheck -S error <arquivo>`.
+mypy,"Há um tipo que não confere. Não impede a entrada; o arquivo e a linha estão abaixo, e `.venv/bin/mypy src/hefesto_dualsense4unix` mostra na sua máquina."
+versão,"O número da versão está diferente entre os arquivos que o repetem. Quem mantém acerta ao fechar a versão; se você não mexeu em versão, não é com você."
+empacotamento,"Um arquivo novo ainda não está em todos os pacotes (deb, rpm, Arch, Nix, Flatpak, AppImage). A lista abaixo diz onde falta; quem mantém completa antes de a mudança entrar no `dev`."
+contrato-ipc,"O documento `docs/protocol/ipc-unix-socket.md` ficou diferente dos pedidos que o serviço atende. Acrescente lá o pedido novo, ou quem mantém acrescenta."
+tela-citada,Um documento cita uma aba ou um botão que a tela não tem. A linha abaixo diz qual; acerte o nome no documento.
+arquivo-citado,"Um documento cita um caminho ou um teste que não existe, ou uma linha de `docs/data/mapa-controles.csv` afirma sem teste que prove. A lista abaixo diz qual."
+sem-uso,"Regra 10 (encolha sem perder função): sobrou em `src/` uma definição que ninguém chama, ou um corpo repetido. A lista abaixo diz qual; se só o teste a usa, ela pode sair com o teste."
+registro,"Uma regra da tabela `docs/data/conferencia.csv` está sem registro em `docs/ADR.md`, sem mensagem ou sem quem a cumpra. Regra nova entra com a ADR curta e o roteiro que a corrige; sem roteiro, entra como aviso. Isto é com quem mantém."
+testes-do-que-mudou,Um teste que cita o que você mudou reprovou. O nome do teste e o erro estão abaixo; para repetir só ele: `bash scripts/rodar-a-suite.sh <arquivo do teste>`.
+suite,Um teste da suíte inteira reprovou. O nome do teste e o erro estão abaixo; para repetir: `bash scripts/rodar-a-suite.sh <arquivo do teste>`.
+pacotes-e-distribuicoes,"Os pacotes e o instalador em cada distribuição rodam no GitHub, uma vez, antes de a mudança entrar no `dev`. Não há o que rodar na sua máquina."
+dependências,A revisão das bibliotecas roda no GitHub: reprova a biblioteca nova que tem falha de segurança alta conhecida.
+regra-1,Regra 1 (cure na origem): esta mudança corrige um defeito. Para quem revisa: a correção está onde o defeito nasce e vale para todos os chamadores? Ela explica também o que já funcionava?
+regra-2,"Regra 2 (decida para todo controle, toda conexão e todo modo): a mudança mexe no que fala com o controle. Ela deve valer no cabo e no Bluetooth, do primeiro ao quarto controle e nos modos DualSense, Xbox, mouse e teclado. Exemplo de teste: `tests/unit/test_pads_virtuais.py`."
+regra-3,"Regra 3 (faça o aparelho obedecer à tela): a mudança mexe na janela. Todo botão da tela precisa de um gesto ligado, e só se grava o que a tela mostra. Exemplo: `tests/unit/test_portao_fronteiras.py`."
+regra-4,Regra 4 (ponha e tire do sistema só pelo instalador): o que entra pelo `install.sh` tem de sair pelo `uninstall.sh`. Confira com `./install.sh --dry-run`.
+regra-5,"Regra 5 (ensine o sistema em vez de brigar com ele): a mudança mexe no som, no udev, no Bluetooth ou na Steam. Ela deve preservar o que a pessoa já tinha configurado. Exemplo: `tests/unit/test_steam.py`."
+regra-8,"Regra 8 (faça o teste morder): a mudança mexe em teste. Para quem revisa: tirando a correção, o teste reprova? Ele mede um comportamento que quebra o uso de alguém?"
+regra-9,Regra 9 (não pese o PC de quem usa): o que o produto baixa ou cria precisa de dono e de prazo para sair. Exemplo: `tests/unit/test_proton_e_video.py`.
+regras-da-casa,"Aviso para quem mantém, não impede a entrada: uma contagem da casa mudou (arquivo de teste novo, tamanho de arquivo ou do README). Quem mantém acerta depois."
+mensagem-do-commit,"A mensagem do commit segue `tipo(escopo): descrição`, em português. Não impede a entrada: o título do pull request vira a mensagem final, e quem mantém o acerta."
+linha-de-ferramenta,A mensagem do commit não credita ferramenta; a linha sai sozinha no gancho `commit-msg`.
+autor-no-mailmap,Quem contribui entra no `.mailmap` com o nome público do GitHub e o endereço `noreply`; o robô propõe a linha.
+fala.cabecalho,"Conferência do Hefesto: {mudados} arquivo(s) mudado(s) desde {base}, {nucleos} núcleo(s)."
+fala.sem-base,Não achei o ramo `dev` para comparar: confiro a árvore inteira.
+fala.consertado,consertado
+fala.ok,ok
+fala.recibo,"ok (já conferido, nada mudou)"
+fala.aviso,aviso
+fala.trava,FALTA
+fala.lembrete,para quem revisa
+fala.nao-medido,não medido
+fala.falta-ferramenta,"falta `{o_que}` nesta máquina; rode `bash scripts/dev_bootstrap.sh --with-tray`, que diz o que instalar. O GitHub confere no pull request."
+fala.de-outros,"Mais {n} linha(s) falam de arquivos que esta mudança não tocou: são de antes, e não são com você."
+fala.falta-lista,a lista fica em segredo e só o GitHub a tem; ele confere no pull request.
+fala.so-no-github,roda só no GitHub ({onde}).
+fala.verde,Tudo verde em {segundos} s. Pode enviar.
+fala.verde-com-conserto,"Tudo verde em {segundos} s. O que foi consertado está nos arquivos: confira com `git diff`, grave com `git commit -am ""style: o conserto da conferência""` e envie."
+fala.vermelho,"{quantos} item(ns) impedem a entrada. Cada um diz acima o arquivo, a causa e o comando."
+fala.fora-do-ar,Queda de rede ou do próprio GitHub não aparece aqui: esta conferência só vê a sua máquina.
+fala.parcial,`{arquivo}` tem mudança fora do commit: o conserto dele fica para a conferência do envio.
+fala.push-consertou,"A conferência consertou arquivos depois do último commit. Grave-os com `git commit -am ""style: o conserto da conferência""` e envie de novo."
+robo.ola,"Obrigado pela contribuição, @{autor}!"
+robo.espera,"Os testes deste pull request esperam uma pessoa da equipe liberar a corrida; é assim para todo mundo que chega de fora. Enquanto isso, o mesmo conferidor roda na sua máquina e conserta o que dá: `python3 scripts/conferir.py`."
+robo.equipe,Há um pull request de fora à espera da liberação dos testes.
+robo.verde,"Tudo verde. Com uma aprovação da equipe, entra sozinho."
+robo.consertei,Consertei sozinho e gravei um commit neste pull request (rode `git pull` antes de continuar):
+robo.consertei-espera,A corrida do commit do robô espera um clique da equipe em «Approve workflows to run».
+robo.conserte,"Há conserto automático para o que segue, e ele não está gravado neste ramo. Rode `python3 scripts/conferir.py` na sua máquina, grave o resultado e envie:"
+robo.falta,"Falta, para entrar:"
+robo.inacabada,"a corrida não fechou verde, e o motivo não está nesta lista: a revisão das bibliotecas reprovou, ou uma etapa caiu antes do fim. Ele está na aba «Checks» deste pull request; na sua máquina, `python3 scripts/conferir.py` dá a resposta das outras partes."
+robo.avisos,Avisos para quem mantém (não impedem a entrada):
+robo.revisao,Perguntas para quem revisa:
+robo.nao-medido,Não medido nesta corrida:
+robo.mailmap,"Linha proposta para o `.mailmap`, com o endereço `noreply` do GitHub (nunca o e-mail pessoal): `{linha}`"
+robo.entrou,"Entrou no `dev`. Obrigado, @{autor}! O seu nome vai nas notas da próxima versão e na lista de quem contribuiu."
+robo.dependabot-grande,Esta atualização muda a versão principal de uma biblioteca ou mexe nos fluxos do GitHub: espera a aprovação de uma pessoa da equipe.
+robo.rodape,Este comentário se atualiza a cada envio. Queda de rede ou do GitHub não aparece aqui.
+robo.creditos-titulo,Quem já contribuiu com o Hefesto
+robo.creditos-abre,"Lista refeita pelo robô a cada semana, em ordem alfabética: o nome público no GitHub e os pull requests que entraram, além de quem faz o projeto, que está no README. Não se edita à mão."
+robo.creditos-na-versao,Quem contribuiu nesta versão
+robo.creditos-commit,"docs(créditos): a lista de quem contribuiu, refeita"
+robo.creditos-em-dia,A lista de quem contribuiu já está em dia.

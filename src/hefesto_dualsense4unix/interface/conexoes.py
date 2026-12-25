@@ -170,7 +170,7 @@ def _o_cartao_da_dica(dica: Any, n: int, icone: Callable[[str], str]) -> str:
     return (
         f'<section class="cartao-dica nivel-{_e(dica.nivel)}{" calada" if dica.calada else ""}" '
         f'role="region" aria-label="{_e(PALAVRA_DO_NIVEL[dica.nivel])}: {_e(nome)}" '
-        f'data-dica-id="{_e(dica.chave)}" style="--lt-i:{n}"><div class="cd-cab">'
+        f'data-dica-id="{_e(dica.chave)}"><div class="cd-cab">'
         f'<span class="cd-ic">{icone(dica.icone)}</span><h4 id="dica-{n}-t"{no_titulo}>'
         f'<span class="t">{_e(dica.titulo)}</span></h4>{x}</div>'
         f"{detalhe}{desenho}"
@@ -178,29 +178,19 @@ def _o_cartao_da_dica(dica: Any, n: int, icone: Callable[[str], str]) -> str:
 
 
 PIXELS_POR_SEGUNDO_DO_LETREIRO = 70
-LARGURA_DE_REFERENCIA_DO_LETREIRO = 1150
 SEGUNDOS_DE_CADA_AVISO_PARADO = 6
-
-
-def _largura_do_aviso(dica: Any) -> int:
-    letras = len(dica.titulo) + len(dica.detalhe or "") + len(dica.de) + len(dica.para)
-    return 7 * letras + 7 * len(dica.acao.rotulo) + 150
-
-
-def segundos_do_letreiro(visiveis: Sequence[Any]) -> int:
-    trilho = LARGURA_DE_REFERENCIA_DO_LETREIRO + sum(_largura_do_aviso(d) for d in visiveis)
-    return max(10, round(trilho / PIXELS_POR_SEGUNDO_DO_LETREIRO))
+FAIXA_DA_PONTA_DO_LETREIRO = 0.15
+PISO_DA_FAIXA_DA_PONTA_PX = 48
+VEZES_MAIS_DEPRESSA_NA_PONTA = 4
 
 
 def html_das_dicas(painel: Any, icone: Callable[[str], str] = lambda _nome: "") -> str:
     if not painel.visiveis:
         return ""
-    n = len(painel.visiveis)
     avisos = "".join(
         _o_cartao_da_dica(d, i, icone) for i, d in enumerate(painel.visiveis))
-    return (f'<div class="dicas"><div class="letreiro lt-n{n}" data-hef-volta role="marquee" '
-            f'aria-label="Avisos" style="--lt-dur:{segundos_do_letreiro(painel.visiveis)}s;'
-            f'--lt-n:{n}"><div class="lt-trilho">{avisos}</div></div></div>')
+    return (f'<div class="dicas"><div class="letreiro" data-hef-volta role="marquee" '
+            f'aria-label="Avisos"><div class="lt-trilho">{avisos}</div></div></div>')
 
 
 PERGUNTA_DO_VIZINHO = "— O que é? —"

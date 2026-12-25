@@ -8579,3 +8579,14 @@ def test_a_luz_do_kernel_que_chega_junto_do_motor_nao_deixa_buraco(
     volta = [t for t, quem, c in linha.quadros if quem == "nosso" and c[2] and t > atrasado - 0.001]
     assert volta[0] - atrasado < 0.02
     assert len(volta) < 10
+
+
+def test_a_cor_de_cada_controle_conta_os_lugares_uma_vez(monkeypatch: Any) -> None:
+    reg = id_mod.ControllerIdentityRegistry()
+    mesa = ["aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02"]
+    reg.sync_connected(mesa)
+    contas: list[int] = []
+    contar = reg._assentos_locked
+    monkeypatch.setattr(reg, "_assentos_locked", lambda *a: contas.append(1) or contar(*a))
+    assert [reg.numero_da_lampada(u) for u in mesa] == [1, 2]
+    assert len(contas) == 2

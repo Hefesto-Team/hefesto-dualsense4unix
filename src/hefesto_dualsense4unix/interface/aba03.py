@@ -114,22 +114,23 @@ GLIFO_DA_INTENSIDADE = glifo_do_controle()
 
 FORCA_DA_CENA = {"p1": {"l2": 96, "r2": 200}, "p2": {"l2": 0, "r2": 0}}
 
-CSS = CSS_GLIFO + """  .g2-grade{display:grid;grid-template-columns:44px 132px repeat(N_COLS,minmax(0,1fr));
+CSS = CSS_GLIFO + """  .g2-grade{display:grid;grid-template-columns:44px minmax(132px,max-content) repeat(N_COLS,minmax(0,1fr));
     column-gap:14px;row-gap:16px;align-items:center;padding:8px 4px 6px}
   .g2-cab{display:flex;justify-content:center;min-height:36px}
-  .g2-forca{display:flex;justify-content:center;align-items:flex-end;gap:22px;height:58px;
-    box-sizing:border-box;padding:4px 0 2px;border-radius:7px;border:1px solid var(--border-forte)}
+  .g2-forca{display:flex;justify-content:center;align-items:flex-end;gap:22px;height:max(58px,calc(2em + 33px));
+    font-size:11px;box-sizing:border-box;padding:4px 0 2px;border-radius:7px;border:1px solid var(--border-forte)}
   .g2-forca .escada{display:flex;flex-direction:column;align-items:center;gap:3px}
   .g2-forca .degraus{display:flex;align-items:flex-end;gap:3px;height:36px}
   .g2-forca .degraus i{display:block;width:6px;border-radius:2px;background:var(--border-forte)}
-  .g2-forca .escada b{font:600 11px/13px 'Space Grotesk',system-ui,sans-serif;color:var(--fg)}
+  .g2-forca .escada b{font:600 11px/13px 'Space Grotesk',system-ui,sans-serif;color:var(--fg);
+    line-height:max(13px,calc(2em - 12px))}
   .g2-forca[data-conectado="nao"]{border:1px dashed var(--border-sutil)}
   .g2-forca[data-conectado="nao"] .degraus i{background:var(--border-sutil)}
   .g2-cab > .cabeca,.g2-cab > .cabeca > span{display:flex;width:100%}
   .g2-cab .chip{width:100%;height:36px;box-sizing:border-box;display:flex;align-items:center;
     justify-content:center;border-radius:7px;font:600 12.5px 'Space Grotesk',system-ui,sans-serif;
     padding:0 11px;white-space:nowrap}
-  .g2-cab .chip .pt{margin:0 6px}
+  .g2-cab .chip .pt{margin:0 calc(11px - .5em)}
   .g2-cab[data-conectado="nao"] .chip{color:var(--fg);border:1px solid var(--border-sutil)}
   .g2-gl{grid-row:span 1;display:flex;align-items:center;justify-content:center;color:var(--fg);
     align-self:stretch;border-right:1px solid var(--border-sutil)}
@@ -152,9 +153,10 @@ CSS = CSS_GLIFO + """  .g2-grade{display:grid;grid-template-columns:44px 132px r
   .g2-imersao:hover,.g2-partir:hover{border-color:var(--comment)}
   .g2-sep{grid-column:1 / -1;height:1px;background:var(--border-sutil);margin:2px 0}
   .g2-grade > .g2-canto{grid-column:2;display:flex;flex-direction:column;align-items:flex-start;
-    justify-content:center;gap:3px;height:auto;min-width:0;align-self:stretch}
+    justify-content:center;gap:3px;height:auto;width:0;min-width:100%;align-self:stretch}
   .g2-canto .g2-estilo{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;column-gap:8px;
-    width:100%;font:500 12px/16px 'Space Grotesk',system-ui,sans-serif;color:var(--fg);cursor:help}
+    width:100%;font:500 12px/16px 'Space Grotesk',system-ui,sans-serif;color:var(--fg);cursor:help;
+    line-height:max(16px,calc(2em - 12px))}
   .g2-canto .g2-estilo > span{white-space:nowrap}
   .g2-canto .g2-estilo-nome{color:var(--purple);font-weight:600;margin-left:auto}
   .g2-canto .g2-estilo-nome::after{content:attr(data-estilo)}
@@ -197,8 +199,8 @@ CSS = CSS_GLIFO + """  .g2-grade{display:grid;grid-template-columns:44px 132px r
   .criar .seg-criar label:hover:not(:has(input:checked)),.criar .meu:hover{border-color:var(--comment);
     color:var(--texto-suave)}
   .criar .seg-criar label:has(input:focus-visible){outline:2px solid var(--cyan,#8be9fd);outline-offset:2px}
-  .g2-criar .g2-partir{width:190px;flex:0 0 auto;height:30px}
-  .criar .nome-criar{height:30px;width:150px;flex:0 0 auto;padding:0 11px;border-radius:7px;
+  .g2-criar .g2-partir{width:auto;min-width:190px;flex:0 0 auto;height:30px}
+  .criar .nome-criar{height:30px;width:max(150px,9em);flex:0 0 auto;padding:0 11px;border-radius:7px;
     border:1px solid var(--linha);background:var(--app-bg);color:var(--fg);
     font:500 12.5px 'Space Grotesk',system-ui,sans-serif}
   .criar .nome-criar::placeholder{color:var(--fg)}
@@ -229,7 +231,8 @@ CSS = CSS_GLIFO + """  .g2-grade{display:grid;grid-template-columns:44px 132px r
 """
 CSS = CSS.replace("repeat(N_COLS,", f"repeat({len(MESA)},")
 CSS += "".join(
-    f'\n  .g2-fam[data-fam="{f}"] + .g2-imersao{{padding-left:{29 + round(len(f) * 6.6)}px}}'
+    f'\n  .g2-fam[data-fam="{f}"] + .g2-imersao{{padding-left:max({29 + round(len(f) * 6.6)}px,'
+    f'calc(24px + {round(len(f) * .58, 2)}em))}}'
     for f in FAMILIAS_DA_PAGINA)
 CSS += "".join(
     f"\n  .g2-forca .degraus i:nth-child({n}){{height:{round(36 * n / DEGRAUS_DA_FORCA)}px}}"

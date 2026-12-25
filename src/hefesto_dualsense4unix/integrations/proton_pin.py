@@ -2193,6 +2193,9 @@ PRAZO_DA_CONSULTA_S = 30
 TRAVA_DA_CONSULTA = ".ultima-do-ge.trava"
 
 
+PodeSubir = Callable[[str, float], bool]
+
+
 @dataclass(frozen=True)
 class Atualizacao:
     estado: str
@@ -2234,7 +2237,7 @@ def marcadas_no_registro(registro: dict[str, object]) -> frozenset[str]:
 
 
 def _a_mais_nova_sem_marca(ler: Callable[[str], bytes], marcadas: list[str],
-                           ) -> dict[str, object] | None:
+                           corte: float | None = None) -> dict[str, object] | None:
     lista = json.loads(ler(GE_RELEASES_API).decode("utf-8"))
     for release in lista if isinstance(lista, list) else []:
         if not isinstance(release, dict):
@@ -2242,9 +2245,10 @@ def _a_mais_nova_sem_marca(ler: Callable[[str], bytes], marcadas: list[str],
         dela = a_ultima_do_ge(release)
         if dela is None:
             continue
-        if not marcada_pelo_autor(release):
+        if marcada_pelo_autor(release):
+            marcadas.append(dela[0])
+        elif _passou_do_corte(release, corte):
             return release
-        marcadas.append(dela[0])
     return None
 
 
@@ -2255,16 +2259,16 @@ def _anotar_as_marcadas(cache: Path, marcadas: Sequence[str]) -> None:
         _gravar_registro(cache, {**registro, "marcadas_pelo_autor": sorted(juntas)[-20:]})
 
 
-def _sobe_sozinha_em(release: dict[str, object]) -> float:
-    from hefesto_dualsense4unix.app.actions.atualizador import data_do_github, sobe_sozinha_em
+def _publicada_em(release: dict[str, object]) -> float:
+    from hefesto_dualsense4unix.app.actions.atualizador import data_do_github
 
-    return sobe_sozinha_em(data_do_github(str(release.get("published_at") or "")))
+    return data_do_github(str(release.get("published_at") or ""))
 
 
 def _passou_do_corte(release: dict[str, object], corte: float | None) -> bool:
-    from hefesto_dualsense4unix.app.actions.atualizador import data_do_github, passou_a_quarentena
+    from hefesto_dualsense4unix.app.actions.atualizador import passou_a_quarentena
 
-    return passou_a_quarentena(data_do_github(str(release.get("published_at") or "")), corte)
+    return passou_a_quarentena(_publicada_em(release), corte)
 
 
 def _ler_registro(cache: Path) -> dict[str, object]:
@@ -2312,6 +2316,8 @@ def baixar_a_ultima_do_ge(
     agora: Callable[[], float] = time.time,
     forcar: bool = False,
     corte: float | None = None,
+    pode: PodeSubir | None = None,
+    recuar: bool = False,
 ) -> Atualizacao:
     import fcntl
 
@@ -2326,29 +2332,34 @@ def baixar_a_ultima_do_ge(
         except BlockingIOError:
             return Atualizacao("em_andamento", "", "outro processo está baixando")
         return _baixar_com_a_trava(cache, ler=ler, baixar=baixar, agora=agora, forcar=forcar,
-                                   corte=corte)
+                                   corte=corte, pode=pode, recuar=recuar)
     finally:
         os.close(fd)
 
 
 def _baixar_com_a_trava(cache: Path, *, ler: Callable[[str], bytes],
                         baixar: Callable[[str, Path], None], agora: Callable[[], float],
-                        forcar: bool, corte: float | None = None) -> Atualizacao:
+                        forcar: bool, corte: float | None = None,
+                        pode: PodeSubir | None = None, recuar: bool = False) -> Atualizacao:
     registro = _ler_registro(cache)
     try:
         consultada = float(str(registro.get("consultada_em", 0) or 0))
     except ValueError:
         consultada = 0.0
     nome_antigo = str(registro.get("name", ""))
-    if (not forcar and nome_antigo and agora() - consultada < INTERVALO_DA_CONSULTA_S
-            and (cache / f"{nome_antigo}.tar.gz").is_file()):
+    if (not forcar and agora() - consultada < INTERVALO_DA_CONSULTA_S
+            and (registro.get("espera") or (nome_antigo
+                 and (cache / f"{nome_antigo}.tar.gz").is_file()))):
         return Atualizacao("em_cache", nome_antigo, "consultada há pouco")
     marcadas: list[str] = []
     try:
         release = json.loads(ler(GE_ULTIMA_API).decode("utf-8"))
-        if isinstance(release, dict) and marcada_pelo_autor(release):
-            marcadas.extend(a[0] for a in [a_ultima_do_ge(release)] if a)
-            release = _a_mais_nova_sem_marca(ler, marcadas)
+        recuo = corte if recuar else None
+        if isinstance(release, dict) and (marcada_pelo_autor(release)
+                                          or not _passou_do_corte(release, recuo)):
+            marcadas.extend(a[0] for a in [a_ultima_do_ge(release)]
+                            if a and marcada_pelo_autor(release))
+            release = _a_mais_nova_sem_marca(ler, marcadas, recuo)
         achada = a_ultima_do_ge(release) if isinstance(release, dict) else None
     except Exception as exc:
         return Atualizacao("nao_consultado", nome_antigo, str(exc) or type(exc).__name__)
@@ -2359,17 +2370,18 @@ def _baixar_com_a_trava(cache: Path, *, ler: Callable[[str], bytes],
     if achada is None or not isinstance(release, dict):
         return Atualizacao("nao_consultado", nome_antigo, "a release não traz o tarball x86_64")
     nome, url, url_da_soma = achada
+    registro = _ler_registro(cache)
     reprovada = reprovada_no_registro(registro) if nome == nome_antigo else ""
     if reprovada:
         _gravar_registro(cache, {**registro, "consultada_em": agora()})
         return Atualizacao("reprovou", nome, reprovada)
     if nome != nome_antigo and not _passou_do_corte(release, corte):
         return Atualizacao("em_quarentena", nome_antigo, f"{nome} ainda na quarentena")
-    if not forcar and nome != nome_antigo:
-        sobe_em = _sobe_sozinha_em(release)
-        if sobe_em > agora():
-            quando = time.strftime("%d/%m", time.localtime(sobe_em))
-            return Atualizacao("em_quarentena", nome_antigo, f"{nome} sobe sozinha em {quando}")
+    publicada_em = _publicada_em(release)
+    if pode is not None and not pode(nome, publicada_em):
+        _gravar_registro(cache, {**registro, "consultada_em": agora(), "espera": nome,
+                                 **({"publicada_em": publicada_em} if nome == nome_antigo else {})})
+        return Atualizacao("espera_o_gesto", nome)
     tarball = cache / f"{nome}.tar.gz"
     sha256_guardado = str(registro.get("sha256", ""))
     if nome == nome_antigo and tarball.is_file() and sha256_guardado:
@@ -2378,7 +2390,8 @@ def _baixar_com_a_trava(cache: Path, *, ler: Callable[[str], bytes],
         except OSError as exc:
             return Atualizacao("falhou", nome, f"o tarball do cache não se lê: {exc}")
         if igual:
-            _gravar_registro(cache, {**registro, "consultada_em": agora()})
+            _gravar_registro(cache, {**registro, "publicada_em": publicada_em,
+                                     "consultada_em": agora()})
             return Atualizacao("em_cache", nome)
     try:
         esperado = ler(url_da_soma).decode("utf-8").split()[0].lower()
@@ -2387,7 +2400,7 @@ def _baixar_com_a_trava(cache: Path, *, ler: Callable[[str], bytes],
     parcial = cache / f"{nome}.tar.gz.hefesto-download"
     try:
         if tarball.is_file() and _sha512_do_arquivo(tarball) == esperado:
-            _gravar_registro(cache, {"name": nome, "url": url,
+            _gravar_registro(cache, {"name": nome, "url": url, "publicada_em": publicada_em,
                                      "sha256": sha256_of_file(tarball), "consultada_em": agora()})
             return Atualizacao("em_cache", nome)
         baixar(url, parcial)
@@ -2397,7 +2410,7 @@ def _baixar_com_a_trava(cache: Path, *, ler: Callable[[str], bytes],
         sha256 = sha256_of_file(parcial)
         parcial.replace(tarball)
         _gravar_registro(cache, {"name": nome, "url": url, "sha256": sha256,
-                                 "consultada_em": agora()})
+                                 "publicada_em": publicada_em, "consultada_em": agora()})
     except OSError as exc:
         return Atualizacao("falhou", nome, str(exc))
     return Atualizacao("baixada", nome)
@@ -2409,6 +2422,7 @@ def instalar_a_ultima_do_cache(
     compat_dir: Path,
     cache_dir: Path,
     steam_barra: Callable[[], str | None] | None = None,
+    pode: PodeSubir | None = None,
 ) -> Atualizacao:
     registro = _ler_registro(cache_dir)
     nome, sha = str(registro.get("name", "")), str(registro.get("sha256", ""))
@@ -2423,7 +2437,7 @@ def instalar_a_ultima_do_cache(
         return Atualizacao("reprovou", nome, reprovada)
     with trava_do_compat(compat_dir):
         return _instalar_sob_a_trava(conf, registro, nome, sha, compat_dir=compat_dir,
-                                     cache_dir=cache_dir, steam_barra=steam_barra)
+                                     cache_dir=cache_dir, steam_barra=steam_barra, pode=pode)
 
 
 def reprovada_no_registro(registro: dict[str, object]) -> str:
@@ -2439,7 +2453,8 @@ def reprovada_no_registro(registro: dict[str, object]) -> str:
 
 def _instalar_sob_a_trava(conf: dict[str, str], registro: dict[str, object], nome: str, sha: str,
                           *, compat_dir: Path, cache_dir: Path,
-                          steam_barra: Callable[[], str | None] | None) -> Atualizacao:
+                          steam_barra: Callable[[], str | None] | None,
+                          pode: PodeSubir | None) -> Atualizacao:
     from hefesto_dualsense4unix.integrations import qualificar_proton as qp
 
     extraida = conferida = False
@@ -2452,6 +2467,8 @@ def _instalar_sob_a_trava(conf: dict[str, str], registro: dict[str, object], nom
             return Atualizacao("reprovou", nome, f"a rodada reprovou: {vetada}")
         if pinned_proton_installed(nome, compat_dir):
             return Atualizacao("reprovou", nome, "instalada e fora da ficha")
+        if pode is not None and not pode(nome, _publicada_no_registro(registro)):
+            return Atualizacao("espera_o_gesto", nome)
         barra = (steam_barra or _steam_gate)()
         if barra:
             return Atualizacao("espera_a_steam", nome, _PORQUE_A_STEAM_BARRA.get(barra, barra))
@@ -2544,7 +2561,42 @@ def _voltar_para(velha: str, sha: str, url: str, *, compat: Path, cache: Path,
     return ""
 
 
-def _para_onde_sair(registro: dict[str, object], vale: str) -> tuple[str, str, str] | None:
+def _publicada_no_registro(registro: dict[str, object]) -> float:
+    try:
+        return float(str(registro.get("publicada_em") or 0))
+    except ValueError:
+        return 0.0
+
+
+def _quem_pode_subir(conf: dict[str, str], compat: Path, cache: Path) -> PodeSubir:
+    from hefesto_dualsense4unix.app.actions.atualizador import (
+        corte_da_quarentena,
+        passou_a_quarentena,
+        pode_subir_sozinho,
+    )
+    from hefesto_dualsense4unix.integrations import qualificar_proton as qp
+
+    def pode(nome: str, publicada_em: float) -> bool:
+        registro = _ler_registro(cache)
+        vale = pino_que_vale(conf, compat)
+        if qp.ordem_da_versao(nome) <= qp.ordem_da_versao(vale) or registro.get("primeira") == nome:
+            return True
+        agora = time.time()
+        if not passou_a_quarentena(publicada_em, corte_da_quarentena(agora)):
+            return False
+        outra = {**registro, "name": ""} if registro.get("name") == nome else registro
+        return (_preso_na_marcada(outra, vale)
+                or pode_subir_sozinho("proton", agora, publicada_em=publicada_em))
+
+    return pode
+
+
+def _preso_na_marcada(registro: dict[str, object], vale: str) -> bool:
+    return vale in marcadas_no_registro(registro) and _para_onde_sair(registro, vale) is None
+
+
+def _para_onde_sair(registro: dict[str, object], vale: str, pode: PodeSubir | None = None,
+                    ) -> tuple[str, str, str] | None:
     from hefesto_dualsense4unix.integrations import qualificar_proton as qp
 
     fora = {vale, str(registro.get("segurada", "")), *marcadas_no_registro(registro)}
@@ -2555,16 +2607,18 @@ def _para_onde_sair(registro: dict[str, object], vale: str) -> tuple[str, str, s
          str(registro.get("anterior_url", "")), False),
     ]
     boas = [(nome, sha, url) for nome, sha, url, reprovada in candidatas
-            if nome and sha and nome not in fora and not reprovada]
+            if nome and sha and nome not in fora and not reprovada
+            and (pode is None or pode(nome, _publicada_no_registro(registro)))]
     return max(boas, key=lambda c: qp.ordem_da_versao(c[0]), default=None)
 
 
-def sair_da_marcada(conf: dict[str, str], *, compat_dir: Path, cache_dir: Path) -> Atualizacao:
+def sair_da_marcada(conf: dict[str, str], *, compat_dir: Path, cache_dir: Path,
+                    pode: PodeSubir | None = None) -> Atualizacao:
     registro = _ler_registro(cache_dir)
     vale = pino_que_vale(conf, compat_dir)
     if vale not in marcadas_no_registro(registro):
         return Atualizacao("em_dia", vale)
-    alvo = _para_onde_sair(registro, vale)
+    alvo = _para_onde_sair(registro, vale, pode)
     if alvo is None:
         return Atualizacao("marcada", vale, "marcada pelo autor e sem versão sem marca no cache")
     velha = alvo[0]
@@ -2820,12 +2874,28 @@ def _atualizar_o_proton(conf: dict[str, str], args: argparse.Namespace, prefixo:
     if not forcar and _jogo_aberto():
         _dizer_a_atualizacao(prefixo, Atualizacao("espera_o_jogo"), quieto=quieto)
         return
+    from hefesto_dualsense4unix.app.actions import atualizador as at
+
+    pode = _quem_pode_subir(conf, compat, cache)
+    sem_nenhum = not any(compat.glob("GE-Proton*/proton"))
+    primeira = forcar and sem_nenhum
+    feita = Atualizacao("sem_candidata")
     if not args.offline:
-        _dizer_a_atualizacao(prefixo, baixar_a_ultima_do_ge(cache, forcar=forcar), quieto=quieto)
-    _dizer_a_atualizacao(prefixo, instalar_a_ultima_do_cache(conf, compat_dir=compat,
-                                                             cache_dir=cache), quieto=quieto)
-    _dizer_a_atualizacao(prefixo, sair_da_marcada(conf, compat_dir=compat, cache_dir=cache),
-                         quieto=quieto)
+        recuar = primeira or _preso_na_marcada(_ler_registro(cache), pino_que_vale(conf, compat))
+        feita = baixar_a_ultima_do_ge(
+            cache, forcar=forcar, pode=None if primeira else pode, recuar=recuar,
+            corte=at.corte_da_quarentena(time.time()) if recuar else None)
+        _dizer_a_atualizacao(prefixo, feita, quieto=quieto)
+        if primeira and feita.estado in ("baixada", "em_cache"):
+            _gravar_registro(cache, {**_ler_registro(cache), "primeira": feita.versao})
+    posta = instalar_a_ultima_do_cache(conf, compat_dir=compat, cache_dir=cache,
+                                       pode=None if sem_nenhum else pode)
+    if posta.estado == "instalada" and at.ler_a_escolha().sozinho:
+        at.mudar_a_escolha(subiu_em={"proton": time.time()})
+    if posta != feita or posta.estado != "espera_o_gesto":
+        _dizer_a_atualizacao(prefixo, posta, quieto=quieto)
+    _dizer_a_atualizacao(prefixo, sair_da_marcada(conf, compat_dir=compat, cache_dir=cache,
+                                                  pode=pode), quieto=quieto)
 
 
 def _jogo_aberto() -> bool:
@@ -3156,8 +3226,9 @@ def main(argv: list[str] | None = None) -> int:
     group.add_argument(
         "--atualizar",
         action="store_true",
-        help="consulta a GE-Proton mais nova publicada, baixa para o cache conferindo o sha512 "
-             "do release e, com a Steam fechada, a extrai e a fixa se passar na ficha",
+        help="consulta a GE-Proton mais nova publicada; com a «Atualização automática» ligada, ou "
+             "sem GE-Proton nenhuma, baixa conferindo o sha512 e, com a Steam fechada, a fixa se "
+             "passar na ficha",
     )
     group.add_argument(
         "--apagar-as-sobras",

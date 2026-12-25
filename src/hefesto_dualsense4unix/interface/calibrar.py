@@ -173,7 +173,7 @@ CSS = """
        background:var(--panel);padding:11px 12px 10px;display:flex;
        flex-direction:column;gap:8px;min-width:0}
   .ctr-topo{display:flex;align-items:center;gap:9px;min-width:0}
-  .ctr .nome{font-size:12.5px;color:var(--fg);line-height:15px;white-space:nowrap;
+  .ctr .nome{font-size:12.5px;color:var(--fg);line-height:max(15px,calc(2em - 12px));white-space:nowrap;
              overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;min-width:0}
   .ctr .nome .l1{display:flex;align-items:center;gap:6px;min-width:0;margin-bottom:2px}
   .ctr .nome .l1 b{flex:0 1 auto;min-width:0}
@@ -204,6 +204,7 @@ CSS = """
   .leitura{border-top:1px solid var(--border-sutil);padding-top:9px;
            display:flex;flex-direction:column;gap:8px}
   .lin{display:flex;align-items:center;gap:7px;font-family:var(--m);font-size:11px}
+  .lin + .lin{margin-top:calc(11px - 1em)}
   .lin > .r{flex:0 0 82px;color:var(--fg)}
   .lin > .v{flex:0 0 52px;text-align:right;color:var(--texto-suave)}
   .lin > .g{flex:1;height:4px;border-radius:2px;background:var(--border-sutil);
@@ -246,6 +247,7 @@ CSS = """
         padding:9px 12px 12px;border-radius:0 0 9px 9px;
         border:2px solid var(--plastico,var(--border-forte));border-top:0;
         background:var(--panel);position:relative}
+  .mira > .desl{margin-top:calc(18px - 1.5em)}
   .mira::before{content:"";position:absolute;left:12px;right:12px;top:0;
                 border-top:1px solid var(--border-sutil)}
   .desl{display:grid;grid-template-columns:1fr auto;align-items:center;
@@ -260,7 +262,7 @@ CSS = """
   .desl .lista,.desl .inverter{grid-row:2;grid-column:1 / -1}
   .desl .lista{width:100%;height:24px;padding:0 8px;border-radius:6px;
                border:1px solid var(--border-forte);background:var(--app-bg);
-               color:var(--fg);font-family:inherit;font-size:12px;cursor:pointer}
+               color:var(--fg);font-family:inherit;font-size:12px;line-height:calc(2em / 3 + 8px);cursor:pointer}
   .desl .lista:hover{border-color:var(--comment)}
   .desl .lista option{background:var(--panel);color:var(--fg)}
   .inverter{display:grid;grid-template-columns:1fr;gap:6px}

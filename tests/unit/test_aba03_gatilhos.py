@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import pathlib
 import re
 from typing import Any
@@ -9,13 +10,14 @@ import pytest
 from hefesto_dualsense4unix.app.actions.trigger_specs import PRESETS
 from hefesto_dualsense4unix.app.textos_de_aplicacao import NADA_ACONTECEU
 from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import TETO_POR_CONTROLE
-from hefesto_dualsense4unix.interface import onde, pacotes
+from hefesto_dualsense4unix.interface import gerar, onde, pacotes
 from hefesto_dualsense4unix.interface.pacotes import a03_gatilhos, perfil
 from hefesto_dualsense4unix.interface.pacotes import meus_efeitos as guardados
 from hefesto_dualsense4unix.profiles import efeitos_de_imersao as imersao
 from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.profiles.estilos_de_jogo import POR_CHAVE
 from hefesto_dualsense4unix.profiles.schema import Profile
+from tests.unit import apoio_a_conexoes_cabe_na_tela as tela
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 TRANSPORTES = ("usb", "bt")
@@ -398,3 +400,71 @@ def test_o_nome_do_controle_tem_a_largura_da_coluna_e_a_tela_nao_rola() -> None:
     assert not m["rola"] and not m["lateral"], m
     assert m["vazios"] and all(
         v[0].endswith("Desconectado") and v[1] == "visible" and v[2] > 0 for v in m["vazios"])
+
+
+O_QUE_NAO_CABE = r"""(function(){
+  function caixa(e){ return e.getBoundingClientRect(); }
+  function fura(a, b){ return Math.max(b.left - a.left, a.right - b.right, b.top - a.top, a.bottom - b.bottom); }
+  function acima(e){ for(e = e.parentElement; e !== document.body && !caixa(e).width;) e = e.parentElement; return e; }
+  document.head.appendChild(document.createElement('style')).textContent = 'select{-webkit-appearance:none}';
+  var fora = [], textos = 0, tinta = document.createElement('canvas').getContext('2d');
+  var estilo = document.querySelector('.g2-estilo-nome'), rotulos = [].slice.call(document.querySelectorAll('.g2-rot'));
+  if(estilo) estilo.setAttribute('data-estilo', 'Retrô/Emulador');
+  if(rotulos.some(function(r){ return caixa(r).width > Math.max.apply(0, rotulos.map(function(o){ return caixa(o.firstElementChild).width; })) + 1; }))
+    fora.push('coluna dos rótulos');
+  document.querySelectorAll('select').forEach(function(s){
+    var f = s.previousElementSibling, fam = f && f.matches('.g2-fam') ? f : null, era = [s.selectedIndex, fam && fam.dataset.fam];
+    if(!caixa(s).width) return;
+    [].forEach.call(s.options, function(o, i){
+      var g = o.parentElement.label;
+      s.selectedIndex = i;
+      if(fam && FAMILIAS.indexOf(g) < 0) fam.removeAttribute('data-fam'); else if(fam) fam.dataset.fam = g;
+      if(fam && fam.dataset.fam && caixa(fam).right > caixa(s).left + parseFloat(getComputedStyle(s).paddingLeft) + 1) fora.push(g);
+      if(s.scrollWidth > s.clientWidth + 1 || s.scrollHeight > s.clientHeight + 1) fora.push(o.text); });
+    s.selectedIndex = era[0];
+    if(fam && era[1]) fam.dataset.fam = era[1]; else if(fam) fam.removeAttribute('data-fam'); });
+  document.querySelectorAll('body *:not(script):not(style):not(option):not(optgroup)').forEach(function(e){
+    var cs = getComputedStyle(e), r = caixa(e), dentro = e.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    if(e.closest('svg') || cs.display === 'none' || cs.visibility === 'hidden' || r.width < 1) return;
+    if(/auto|scroll/.test(cs.overflowY) && e.scrollHeight > e.clientHeight + 1) fora.push('rola ' + e.className);
+    tinta.font = cs.font;
+    if(e.placeholder && tinta.measureText(e.placeholder).width > dentro + 1) fora.push(e.placeholder);
+    var t = {left: 1e9, top: 1e9, right: -1e9, bottom: -1e9}, nome = '', g = document.createRange();
+    e.childNodes.forEach(function(n){
+      if(n.nodeType !== 3 || n.nodeValue.trim().length < 2) return;
+      nome += n.nodeValue.trim();
+      g.selectNodeContents(n);
+      [].forEach.call(g.getClientRects(), function(q){
+        if(q.width >= .5) t = {left: Math.min(t.left, q.left), top: Math.min(t.top, q.top),
+                               right: Math.max(t.right, q.right), bottom: Math.max(t.bottom, q.bottom)}; }); });
+    if(t.right < t.left) return;
+    textos++;
+    var pai = acima(e);
+    var sai = Math.max(r.left - t.left, t.right - r.right, caixa(pai).left - t.left, t.right - caixa(pai).right,
+                       fura(t, caixa(e.closest('button, .btn, select, a, label') || e)),
+                       pai === document.body ? 0 : fura(caixa(pai), caixa(acima(pai))));
+    for(var p = pai; p !== document.body && !/auto|scroll/.test(getComputedStyle(p).overflow); p = p.parentElement)
+      if(getComputedStyle(p).overflowX !== 'visible') sai = Math.max(sai, fura(t, caixa(p)));
+    var borda = parseFloat(cs.borderLeftWidth), encosta = borda && Math.min(t.left - r.left, r.right - t.right) - borda < 2;
+    if(sai > 1 || encosta || (cs.overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1)) fora.push(nome); });
+  return JSON.stringify({largura: innerWidth, textos: textos, fora: fora.filter(function(x, i){ return fora.indexOf(x) === i; })});
+})()""".replace("FAMILIAS", json.dumps(list(imersao.FAMILIAS_DA_PAGINA)))
+
+
+@pytest.mark.parametrize(("pagina", "textos", "cortados"), [
+    (PAGINA, 40, ["Do estilo · Metralhadora", "Motor que sobe", "Rajada de recuo", "Rajada que esquenta", "Rajada que sobe"]),
+    ("04-iluminacao.html", 30, []), ("calibrar-sensores.html", 30, [])])
+def test_na_menor_janela_nenhum_texto_passa_da_caixa_do_botao_nem_do_quadro(
+        monkeypatch: pytest.MonkeyPatch, pagina: str, textos: int, cortados: list[str]) -> None:
+    gerar.garantir()
+    abrir = tela._a_view_de
+
+    def a_metade(tamanho: tuple[int, int]) -> tuple[Any, Any, bool]:
+        view, janela, destruir = abrir(tamanho)
+        view.set_zoom_level(0.5)
+        return view, janela, destruir
+
+    monkeypatch.setattr(tela, "_a_view_de", a_metade)
+    lido = tela._no_webkit(onde.PUBLICADO / pagina, (606, 404), [O_QUE_NAO_CABE])[0]
+    assert lido["largura"] == 1212 and lido["textos"] >= textos, lido
+    assert sorted(lido["fora"]) == sorted(cortados), sorted(lido["fora"])

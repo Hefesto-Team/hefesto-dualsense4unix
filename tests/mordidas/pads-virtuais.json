@@ -897,6 +897,97 @@
    "de": "        if (recusa, identity, no) not in self._recusas_ditas:\n",
    "para": "        if True:\n",
    "antigos": []
+  },
+  {
+   "o_que": "o cabo que carrega e não sobe solta o rádio: a espera da volta olha quem carrega sem subir",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/connection.py",
+   "de": "        _soltar_quem_carrega_sem_subir(daemon)\n        if watch.poll():\n",
+   "para": "        if watch.poll():\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a carga de quem está no rádio vem do aparelho e, na falta, do power_supply do núcleo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/connection.py",
+   "de": "    return oce.CARGA_PELO_NUCLEO.get(status or \"\")\n",
+   "para": "    return None\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a falha de enumeração só conta na janela da borda da carga",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/o_cabo_em_espera.py",
+   "de": "            perto = [f for f in vistas if abs(f.quando - desde) <= JANELA_DO_PAR_PELA_CARGA_S]\n",
+   "para": "            perto = vistas\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a falha de uma porta que tem aparelho não é cabo que não subiu",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/o_cabo_em_espera.py",
+   "de": "        if porta and exame.aparelho_da_porta(porta, raiz_usb=exame.RAIZ_USB).presente:\n            continue\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "só solta o rádio quem passou a carregar, não quem já chegou carregando",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/o_cabo_em_espera.py",
+   "de": "                self.carga_de_fora_desde[uniq] = agora if anterior == \"descarregando\" else None\n",
+   "para": "                self.carga_de_fora_desde[uniq] = agora\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o rádio se solta uma vez por plugue: a borda da carga se gasta na decisão",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/o_cabo_em_espera.py",
+   "de": "        for uniq, _falha in achados:\n            self.carga_de_fora_desde[uniq] = None\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o rádio que acabou de cair não cai de novo com a energia oscilando no mesmo plugue",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/o_cabo_em_espera.py",
+   "de": "            if agora - self.derrubado_em.get(uniq, float(\"-inf\")) < TETO_POR_CONTROLE_S:\n                continue\n            perto",
+   "para": "            perto",
+   "antigos": []
+  },
+  {
+   "o_que": "dois que passam a carregar com uma porta só falhando ficam no rádio",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/o_cabo_em_espera.py",
+   "de": "        if len(achados) > len(portas):\n            return []\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o Modo Nativo segura o rádio de quem carrega sem subir",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/connection.py",
+   "de": "        if not vigia.carregou_ha_pouco(agora) or _modo_nativo(daemon):\n",
+   "para": "        if not vigia.carregou_ha_pouco(agora):\n",
+   "antigos": []
+  },
+  {
+   "o_que": "sem a regra que religa o cabo, o rádio de quem carrega sem subir fica",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/connection.py",
+   "de": "        if oce.impedimentos_da_troca():\n            return []\n        falhas",
+   "para": "        falhas",
+   "antigos": []
+  },
+  {
+   "o_que": "a carga que o aparelho diz vale antes da do núcleo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/connection.py",
+   "de": "    if isinstance(dita, str) and dita:\n        return dita\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o carimbo do diário do núcleo passa pelo leitor único, que aceita o fuso sem dois-pontos",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/o_cabo_em_espera.py",
+   "de": "        lido = diario_do_usb.carimbo_do_kernel(carimbo)\n",
+   "para": "        lido = time.mktime(time.strptime(carimbo[:19], \"%Y-%m-%dT%H:%M:%S\"))\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a primeira linha do pedaço lido do diário do núcleo vem cortada e não chega ao leitor do carimbo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/o_cabo_em_espera.py",
+   "de": "    if cortado:\n        del linhas[:1]\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -910,7 +1001,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 716000,
-  "porque": "os testes do número do controle de fora e da espera dentro do prazo"
+  "valor": 725000,
+  "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara"
  }
 }

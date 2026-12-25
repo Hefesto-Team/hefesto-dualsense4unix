@@ -5,12 +5,39 @@ cd "$RAIZ" || exit 2
 PY="${HEFESTO_PY:-$RAIZ/.venv/bin/python}"; [ -x "$PY" ] || PY="$(command -v python3)"
 FAIXAS="${FAIXAS:-4}"
 
-MARCA_DO_LOTE='import os
+PLUGIN_DO_LOTE='import os
 MARCA = os.environ.pop("MARCA_DO_LOTE", "")
+CONTA = os.environ.pop("CONTA_DO_LOTE", "")
+os.environ.pop("PULADOS_EM", None)
+AQUI = os.getcwd()
+RAIZ = [AQUI]
+def pytest_configure(config):
+    RAIZ[0] = str(config.rootpath)
 def pytest_runtest_logstart(nodeid, location):
     if MARCA:
         with open(MARCA, "w") as f:
-            f.write(nodeid)'
+            f.write(nodeid)
+def anotar(sufixo, no, *mais):
+    if not CONTA:
+        return
+    arquivo, dois, resto = no.partition("::")
+    caminho = os.path.normpath(os.path.join(RAIZ[0], arquivo))
+    if os.path.isfile(caminho):
+        perto = os.path.relpath(caminho, AQUI)
+        no = (caminho if perto.startswith("..") else perto) + dois + resto
+    with open(CONTA + sufixo, "a", encoding="utf-8", errors="replace") as f:
+        f.write("\t".join([no, *mais]) + "\n")
+def razao(report):
+    texto = report.longrepr[2] if isinstance(report.longrepr, tuple) else str(report.longrepr)
+    return " ".join(texto.removeprefix("Skipped: ").split())[:200]
+def pytest_collectreport(report):
+    if report.skipped:
+        anotar(".pulados.tsv", report.nodeid, razao(report))
+def pytest_runtest_logreport(report):
+    if report.skipped and not hasattr(report, "wasxfail"):
+        anotar(".pulados.tsv", report.nodeid, razao(report))
+    elif report.when == "call" or report.failed:
+        anotar(".rodados", report.nodeid)'
 
 processamento_da_arvore() {
   cat /proc/[0-9]*/stat 2> /dev/null | awk -v raiz="$1" -v hz="$(getconf CLK_TCK)" '
@@ -37,13 +64,31 @@ cortar_o_grupo() {
   kill -KILL -- "-$1" 2> /dev/null
 }
 
+os_argumentos() {
+  local linha palavras
+  ARGUMENTOS=()
+  while read -r linha || [ -n "$linha" ]; do
+    case "$linha" in *::*) ARGUMENTOS+=("$linha") ;; *) read -r -a palavras <<< "$linha"; ARGUMENTOS+=(${palavras[@]+"${palavras[@]}"}) ;; esac
+  done < "$1"
+}
+
+guardar_a_conta() {
+  local casa="$RAIZ/docs/process/ferramentas-da-leva/vaga-remota.sh"
+  if [ -n "${PULADOS_EM:-}" ]; then
+    [ ! -f "$lote.pulados.tsv" ] || cp "$lote.pulados.tsv" "$PULADOS_EM/${lote##*/}.tsv"
+  elif [ -f "$casa" ]; then
+    VEZ_REMOTA='' VEZ_SEM_REMOTA=1 bash "$casa" --guardar-pulados "$lote" "$PY" > /dev/null 2>&1
+  fi
+  rm -f "$lote.rodados"
+}
+
 pytest_vigiado() {
   local vigia rc
   rm -f "$lote.corte" "$lote.marca"
-  mkdir -p "$tmp/.marca" && printf '%s\n' "$MARCA_DO_LOTE" > "$tmp/.marca/hefesto_marca_do_lote.py"
-  # shellcheck disable=SC2046
-  TMPDIR="$tmp" MARCA_DO_LOTE="$lote.marca" PYTHONPATH="$tmp/.marca${PYTHONPATH:+:$PYTHONPATH}" \
-    setsid -w "$PY" -m pytest -q -p no:cacheprovider -p hefesto_marca_do_lote $(cat "$1") > "$2" 2>&1 &
+  mkdir -p "$tmp/.marca" && printf '%s\n' "$PLUGIN_DO_LOTE" > "$tmp/.marca/hefesto_marca_do_lote.py"
+  os_argumentos "$1"
+  TMPDIR="$tmp" MARCA_DO_LOTE="$lote.marca" CONTA_DO_LOTE="$lote" PYTHONPATH="$tmp/.marca${PYTHONPATH:+:$PYTHONPATH}" \
+    setsid -w "$PY" -m pytest -q -p no:cacheprovider -p hefesto_marca_do_lote ${ARGUMENTOS[@]+"${ARGUMENTOS[@]}"} > "$2" 2>&1 &
   PYTEST_DO_LOTE=$!
   vigiar "$PYTEST_DO_LOTE" "$lote.corte" > /dev/null 2>&1 &
   vigia=$!
@@ -60,9 +105,11 @@ rodar_um() {
   TMP_DO_LOTE=$tmp
   trap 'rm -rf --one-file-system "$TMP_DO_LOTE"' EXIT
   trap '[ -z "${PYTEST_DO_LOTE:-}" ] || cortar_o_grupo "$PYTEST_DO_LOTE"; exit 143' TERM INT
+  rm -f "$lote.pulados.tsv" "$lote.rodados"
   pytest_vigiado "$lote" "$lote.log"
   rc=$?
   if [ "$rc" = 124 ]; then
+    guardar_a_conta
     rm -rf --one-file-system "$tmp"
     echo "CORTADO $(cat "$lote.corte"), antes do resumo: $lote.log"
     echo "testes reprovados até o corte: $(grep -aoE '^[.sxFE]+' "$lote.log" | tr -cd 'FE' | wc -c); parou em: $(cat "$lote.marca" 2> /dev/null) $(grep -aoE '\[ *[0-9]+%\]' "$lote.log" | tail -n 1)"
@@ -75,9 +122,11 @@ rodar_um() {
       && { rc=0; sed 's/^/INSTÁVEL, passou na segunda vez: /' "$lote.outra-vez"; }
   fi
   rm -rf --one-file-system "$tmp"; rm -f "$lote.corte" "$lote.marca"
+  guardar_a_conta
   [ "$rc" = 0 ] || [ "$rc" = 5 ] || { echo "FALHA $lote.log (código $rc)"; grep -am40 '^E ' "$lote.log" | cut -c1-300; grep -E '^(FAILED|ERROR) ' "$lote.log" || grep -m1 -B6 -A14 'Fatal Python error' "$lote.log" || tail -n 15 "$lote.log"; return 1; }
 }
 if [ "${1:-}" = --lote ]; then rodar_um "$2"; exit; fi
+if [ "${1:-}" = --plugin ]; then printf '%s\n' "$PLUGIN_DO_LOTE"; exit; fi
 TUDO="${SUITE_INTEIRA:-}"
 if [ "${1:-}" = --tudo ] && [ "$#" -eq 1 ]; then TUDO=1; shift; fi
 case "${1:-}" in -*) echo "uso: scripts/rodar-a-suite.sh <arquivo de teste...> | --tudo" >&2; exit 2 ;; esac
@@ -105,7 +154,8 @@ calar_os_portais() {
 }
 
 if [ "$#" -gt 0 ]; then printf '%s\n' "$@"; else find tests -name 'test_*.py'; fi | sort > "$PASTA/todos"
-xargs -d '\n' grep -lE 'WebKit|hefesto_vivo|webview' < "$PASTA/todos" > "$PASTA/janela"
+xargs -d '\n' grep -lE 'WebKit|hefesto_vivo|webview' < "$PASTA/todos" > "$PASTA/janela" 2> /dev/null
+grep '::' "$PASTA/todos" | while IFS= read -r no; do ! grep -qE 'WebKit|hefesto_vivo|webview' "${no%%::*}" || printf '%s\n' "$no"; done >> "$PASTA/janela"
 [ -z "${LISTAR_A_SUITE:-}" ] || { cat "$PASTA/todos"; rm -rf --one-file-system "$PASTA"; exit 0; }
 [ -z "${LISTAR_O_WEBKIT:-}" ] || { cat "$PASTA/janela"; rm -rf --one-file-system "$PASTA"; exit 0; }
 grep -vxFf "$PASTA/janela" "$PASTA/todos" | split -l 25 -d -a 3 - "$PASTA/lote-"

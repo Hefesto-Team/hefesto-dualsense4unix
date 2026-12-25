@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import configparser
 import contextlib
+import functools
 import os
 import re
 import shlex
@@ -14,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from hefesto_dualsense4unix.integrations.quem_o_jogo_le import ESQUEMA_DE_LINK
 from hefesto_dualsense4unix.integrations.steam_launch_options import (
     _PAR_ACF,
     _desescapar_acf,
@@ -96,6 +98,7 @@ class JogoLocal:
     jogo: str = ""
     titulo: str = ""
     janelas: tuple[str, ...] = ()
+    programa: bool = False
 
     @property
     def rotulo(self) -> str:
@@ -383,6 +386,7 @@ def catalogo_de_jogos(
 class LeituraDosJogos:
     jogos: list[JogoLocal]
     lida: bool
+    lancadores: frozenset[str] = frozenset()
 
 
 def jogo_local_do_lancador(lancador: str, jogo: JogoDoLancador) -> JogoLocal | None:
@@ -413,8 +417,7 @@ def _leitura_dos_lancadores(lar: Path | None) -> LeituraDosJogos:
 
 
 _CATEGORIA_QUE_NAO_E_JOGO = "packagemanager"
-
-_CLIENTES_DE_LOJA = frozenset({"rare"})
+_CATEGORIA_DE_EMULADOR = "emulator"
 
 
 LANCADOR_DIRETO = "Instalado aqui"
@@ -456,14 +459,41 @@ def _chave_do_atalho_sem_classe(
         return ""
     if _e_atalho_para_outro_programa(comando):
         return ""
-    chave = arquivo.stem.strip()
-    if e_janela_de_lancador(chave) or chave.casefold() in _CLIENTES_DE_LOJA:
-        return ""
-    return chave
+    return arquivo.stem.strip()
 
 
-def _leitura_dos_atalhos(pastas: Sequence[Path] | None) -> LeituraDosJogos:
+def _e_atalho_de_lancador(arquivo: Path, categorias: set[str], classe: str) -> bool:
+    return (
+        _CATEGORIA_QUE_NAO_E_JOGO in categorias
+        or any(e_janela_de_lancador(nome) for nome in (classe, arquivo.stem))
+    )
+
+
+def _jogos_conhecidos(
+    lar: Path | None, jogos: Sequence[JogoLocal]
+) -> tuple[frozenset[str], bool]:
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import nomes_da_ultima_leitura
+
+    de_fora = {atalho.appid for atalho in atalhos_de_fora(lar)}
+    da_steam = [j.nome for j in jogos_da_biblioteca_steam(lar) if j.appid not in de_fora]
+    nomes = (*da_steam, *nomes_da_ultima_leitura(lar), *(j.nome for j in jogos))
+    return (
+        frozenset({chave_de_busca(nome) for nome in nomes}
+                  | {j.chave.casefold() for j in jogos}) - {""},
+        leitura_das_pastas_steamapps(lar)[1],
+    )
+
+
+def _leitura_dos_atalhos(
+    pastas: Sequence[Path] | None, lar: Path | None = None, jogos: Sequence[JogoLocal] = ()
+) -> LeituraDosJogos:
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import o_que_se_declarou
+
     achados: dict[str, JogoLocal] = {}
+    declarado = o_que_se_declarou()
+    lancadores = set(declarado.programas)
+    conhecidos = functools.cache(lambda: _jogos_conhecidos(lar, jogos))
+    das_extensoes = {chave_de_busca(nome) for nome in declarado.nomes}
     lidos, lida = _atalhos_de_jogo(pastas)
     for arquivo, texto in lidos:
         cfg = configparser.ConfigParser(strict=False, interpolation=None)
@@ -483,26 +513,38 @@ def _leitura_dos_atalhos(pastas: Sequence[Path] | None) -> LeituraDosJogos:
                       for c in entrada.get("Categories", "").split(";")}
         if "game" not in categorias:
             continue
+        nome = _nome_do_desktop(texto)
+        chaves = {(classe or arquivo.stem.strip()).casefold(), chave_de_busca(nome)} - {""}
+        if _e_atalho_de_lancador(arquivo, categorias, classe):
+            lancadores |= chaves
+            continue
+        dele = chaves | {arquivo.stem.strip().casefold()}
+        programa = _CATEGORIA_DE_EMULADOR in categorias or bool(dele & declarado.programas)
+        if ESQUEMA_DE_LINK in entrada.get("MimeType", "") or (
+                not programa and dele & das_extensoes):
+            sabidos, alcancou = conhecidos()
+            if not dele & sabidos:
+                lida = lida and alcancou
+                lancadores |= chaves
+                continue
+        if programa:
+            lancadores |= chaves
         if not classe:
             classe = _chave_do_atalho_sem_classe(
                 arquivo, texto, frozenset(categorias),
                 entrada.get("Exec", ""))
         if not classe:
             continue
-        if _CATEGORIA_QUE_NAO_E_JOGO in categorias:
-            continue
-        if classe.casefold() in _CLIENTES_DE_LOJA:
-            continue
         if steam_appid_de_texto(classe) is not None:
             continue
-        nome = _nome_do_desktop(texto)
         if not nome:
             continue
         achados.setdefault(classe.casefold(), JogoLocal(
             appid="", nome=nome, fonte="desktop",
-            lancador=LANCADOR_DIRETO, chave=classe))
+            lancador=LANCADOR_DIRETO, chave=classe, programa=programa))
     return LeituraDosJogos(
-        sorted(achados.values(), key=lambda j: (chave_de_busca(j.nome), j.chave)), lida)
+        sorted(achados.values(), key=lambda j: (chave_de_busca(j.nome), j.chave)), lida,
+        frozenset(lancadores))
 
 
 def jogos_com_janela(
@@ -517,13 +559,13 @@ def leitura_das_janelas(
     pastas: Sequence[Path] | None = None,
 ) -> LeituraDosJogos:
     lancadores = _leitura_dos_lancadores(lar)
-    atalhos = _leitura_dos_atalhos(pastas)
+    atalhos = _leitura_dos_atalhos(pastas, lar, lancadores.jogos)
     jogos = list(lancadores.jogos)
     vistos = {j.chave.casefold() for j in jogos}
     jogos += [j for j in atalhos.jogos if j.chave.casefold() not in vistos]
     return LeituraDosJogos(
         sorted(jogos, key=lambda j: (chave_de_busca(j.nome), j.chave)),
-        lancadores.lida and atalhos.lida)
+        lancadores.lida and atalhos.lida, atalhos.lancadores - vistos)
 
 
 def jogo_da_janela(

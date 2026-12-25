@@ -1,0 +1,23 @@
+name: Entrada no dev
+
+on:
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: entrada-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  completa:
+    name: A conferência inteira
+    if: vars.ENTRADA_NO_PUSH == 'ligada'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+    secrets:
+      AUTORIA_VEDADOS: ${{ secrets.AUTORIA_VEDADOS }}
+      HEFESTO_BIBLIOTECA_VEDADA: ${{ secrets.HEFESTO_BIBLIOTECA_VEDADA }}

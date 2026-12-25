@@ -498,8 +498,8 @@ CSS_BASE = """
     @RAIZ_DA_CASA@ --branco:#ffffff;
     --luz-apagada:#3f4350; @LEDS_DA_CASA@
     --sem-plastico:#3a3f4b;
-    --f:ui-sans-serif,system-ui,"Cantarell","Segoe UI",Roboto,sans-serif;
-    --m:ui-monospace,"JetBrains Mono","Fira Mono","DejaVu Sans Mono",monospace;
+    --f:'Space Grotesk',system-ui,sans-serif;
+    --m:'JetBrains Mono',ui-monospace,monospace;
   }
   *{box-sizing:border-box;margin:0;padding:0}
   body{background:var(--fundo-da-pagina);color:var(--fg);font-family:var(--f);
@@ -984,7 +984,7 @@ def main():
 <head>
 <meta charset="utf-8">
 <title>Hefesto — o mapa do controle</title>
-<style>{CSS_BASE}{monta.css_do_desenho_em_contorno(".mc .ds")}{caixa_da_janela.moldura()}{CSS_TELA}
+<style>{caixa_da_janela.letra_da_casa()}{CSS_BASE}{monta.css_do_desenho_em_contorno(".mc .ds")}{caixa_da_janela.moldura()}{CSS_TELA}
 {css_das_pecas(sorted({x.peca for x in a13.BOTOES_DA_PAGINA if x.peca in pecas}), pecas_sem_tinta(ds))}
 </style>
 </head>

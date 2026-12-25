@@ -11,6 +11,8 @@ VARIAVEIS_DA_MOLDURA = ("--recuo-do-corpo", "--piso-da-vista", "--teto-da-vista"
 
 TAMANHO_DA_JANELA = ("width", "height", "max-width", "max-height")
 
+LETRAS_DA_CASA = ("Space Grotesk", "JetBrains Mono")
+
 
 def _folha_do_topo(topo: str) -> str:
     estilo = topo.split("<style>", 1)[1].split("</style>", 1)[0]
@@ -34,9 +36,10 @@ def _regra(css: str, seletor: str) -> dict[str, str]:
 def letra_da_casa(topo: str | None = None) -> str:
     css = _folha_do_topo(TOPO.read_text(encoding="utf-8") if topo is None else topo)
     faces = re.findall(r"@font-face\s*\{[^{}]*\}", css)
-    if len(faces) != 2:
-        raise SystemExit(f"ERRO: o topo.html tem {len(faces)} `@font-face`, e as páginas "
-                         "avulsas levam as duas letras das abas.")
+    familias = {familia for face in faces for familia in re.findall(r"font-family:\s*'([^']+)'", face)}
+    if familias != set(LETRAS_DA_CASA):
+        raise SystemExit(f"ERRO: o topo.html tem `@font-face` de {sorted(familias)}, e as páginas "
+                         f"avulsas levam as faces das duas letras das abas, {' e '.join(LETRAS_DA_CASA)}.")
     return "".join(f"\n  {face}" for face in faces)
 
 

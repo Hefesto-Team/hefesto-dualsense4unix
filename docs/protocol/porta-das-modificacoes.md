@@ -163,16 +163,16 @@ O `mira.peso` (ensaio) multiplica o giro de um controle, ou de todos, pelo ganho
 deflexão do analógico e o cursor que o giro move; na máscara DualSense, os três eixos do giro que o pad virtual
 recebe. Sem pedido, a janela do movimento passa byte a byte. Com mais de um pedido, vale o menor ganho. O ganho
 volta a 1 no prazo, quando a extensão sai da porta, no «Parar tudo», quando o jogo fecha e quando a seção Controles
-do controle deixa de estar no modo da extensão; só vale no controle cuja seção Controles está no modo da extensão
-(`todos` são esses), e sem nenhum recusa (`-32013`). Num jogo com anticheat (pela lista do appid e pelos marcadores da pasta do jogo na biblioteca Steam), o pedido recusa
+do controle deixa de ouvir a extensão; só vale no controle cuja seção Controles ouve a extensão, pela regra das duas
+classes em «O modo de aba» (`todos` são esses), e sem nenhum recusa (`-32013`). Num jogo com anticheat (pela lista do appid e pelos marcadores da pasta do jogo na biblioteca Steam), o pedido recusa
 (`-32013`) até a chave «Peso
 da mira» do jogo estar gravada, com o aviso do risco à conta visto, em `peso_da_mira_dos_jogos.json`.
 
 O `mira.ligada` (desde 14/11/2026) liga e desliga o giroscópio de um controle, ou de `todos`, enquanto a extensão <!-- ref-externa: método da porta das extensões, não do daemon -->
-vale, com as guardas do `mira.peso`: só no controle cuja seção Controles está no modo da extensão (`todos` são esses,
+vale, com as guardas do `mira.peso`: só no controle cuja seção Controles ouve a extensão (`todos` são esses,
 e sem nenhum volta `-32013`) e, num jogo com anticheat, só com a chave «Peso da mira» do jogo ligada. Com `ligada: false`, o ganho daquele controle é zero nas duas máscaras (os três eixos do giro que o pad
 virtual recebe saem zerados, e o analógico e o cursor que o giro move ficam parados); o acelerômetro passa. O giro
-volta com `ligada: true`, quando a seção Controles sai do modo da extensão, quando a extensão sai da porta e no
+volta com `ligada: true`, quando a seção Controles deixa de ouvir a extensão, quando a extensão sai da porta e no
 «Parar tudo»; o jogo que fecha não o religa. O `vibracao.escala` (desde 14/11/2026) multiplica, de 0 a 1, a
 força de tudo o que vai ao motor daquele controle, o jogo e as extensões, no funil único da força
 (`forca_para` em `src/hefesto_dualsense4unix/daemon/ipc_rumble_policy.py`): nunca tira o pedido do jogo, só a
@@ -680,8 +680,8 @@ cabe recebe `-32014`, nunca o silêncio. A ordem é sempre a mesma: o modo, o ma
   passa só para quem acendeu), e o padrão dos motores do `corpo.ligar` toca ali também, com o tipo e a força dela,
   nunca o padrão do perfil. A seção em automático segue como acima. No Steam Input a Steam pinta a barra e as luzes, e toda escrita recusa com `data.modo: "steam_input"` e a frase do
   Steam Input. A recusa do modo não conta nas recusas da extensão (nem no «Barrada»). Sem jogo em cena a escrita
-  sai: não há a quem ceder. A recusa da seção (a pílula que não é da extensão) leva `data.motivo: "secao"` e a
-  `secao`. Desde 22/12/2026, a recusa pelo modo ou pela seção deixa a linha `mods_porta_calada` no diário do serviço
+  sai: não há a quem ceder. A recusa da seção (a regra das duas classes em «O modo de aba») leva
+  `data.motivo: "secao"`, a `secao` e o `modo` que vale nela. Desde 22/12/2026, a recusa pelo modo ou pela seção deixa a linha `mods_porta_calada` no diário do serviço
   (`mod`, a `cor` do controle, `canal`, `motivo` em `modo=<modo>` ou `secao=<secao>`, `estado`), uma vez quando
   começa ou muda e outra quando acaba (o mesmo pedido passa ou a extensão sai), por extensão, controle e canal.
 - **O mais forte.** Em cada canal sai o pedido mais forte, do jogo ou de uma extensão, sem soma e sem dono fixo.
@@ -813,6 +813,7 @@ regra do perfil é uma só, na semeadura e no «Criar» da aba Experimental (`pr
   emulador são os `atalhos`, os `comandos` e as `janelas` do bloco, as mesmas do perfil «todos os jogos», e a
   `janela` que o leitor repete em mais de um jogo também é do emulador;
 - o jogo sem janela própria e sem título fica no «todos os jogos», que segue valendo para a ROM sem título.
+- desde 24/12/2026, só o jogo ganha perfil sozinho: o programa que a extensão declara e o nome dela não viram perfil.
 
 Entre os perfis que casam a janela, vence o que o Hefesto criou sozinho para o jogo, antes da prioridade, e
 entre dois títulos que casam vence o mais longo.
@@ -1028,8 +1029,8 @@ traz permissão ou aviso novo deixa o ⋮ aberto já com a lista, e o próximo c
 não abre a extensão cujo aviso ainda não teve o «sim».
 
 A chave de uma extensão ligada diz o que o serviço fez com a extensão (o `mods-estado.json`): «Ligada» em verde quando
-roda, «Ligando» e «Voltando» em amarelo, «Caiu» e «Recusada» em vermelho. A dica traz o motivo e a última linha
-do diário; na vermelha, o caminho de volta (desligar e ligar). O canto da coluna «Agora» diz o mesmo quando a
+roda, «Ligando» e «Voltando» em amarelo, «Caiu» e «Recusada» em laranja. A dica traz o motivo e a última linha
+do diário; na laranja, o caminho de volta (desligar e ligar). O canto da coluna «Agora» diz o mesmo quando a
 conexão não responde. A função `instalar(…, aviso_visto=…)` recusa com
 `AvisoParaVerError` antes de gravar quando o aviso visto é outro.
 
@@ -1645,6 +1646,22 @@ cai, o efeito volta no mesmo tique. Desligada ou desinstalada, a aba mostra o pe
 pedido. O que a extensão escreve na seção passa pela porta, como qualquer escrita (`escrever:<canal>`); o tópico
 `modo.aba` diz onde o modo da extensão vale.
 
+Quem escreve em cada seção se decide por controle e por canal (`SECAO_DO_CANAL`), igual no cabo e no rádio, de P1 a
+P4, nos modos DualSense, Xbox e mouse e teclado:
+
+| a seção daquele controle | a extensão que declara modo de aba | a que não declara, ligada na Experimental |
+| --- | --- | --- |
+| em Automático ou em Personalizado | não escreve (`-32013`, «não está no modo da extensão») | escreve |
+| com a pílula dela | escreve | não tem pílula |
+| com a pílula de outra extensão conectada | não escreve (`-32013`, «está no modo de outra extensão») | não escreve (a mesma recusa) |
+| com o jogo mais forte no canal | não escreve (`-32011`) | não escreve (`-32011`) |
+
+Quando a extensão solta o canal, é desligada ou cai, ou quando a seção passa à pílula de outra, o aparelho volta ao que
+a seção mostra. O efeito de luz do perfil espera enquanto a extensão segura a barra com o `luz.set` e volta quando ela
+solta. A pílula de uma extensão desligada ou fora da porta vale como Personalizado. O Modo Nativo e o Steam Input
+decidem antes, como em «O mais forte». 24/12/2026: a regra de 14/12 (a seção cala a extensão) vale para a extensão que
+declara modo de aba; a que não declara escreve quando está ligada na Experimental.
+
 ## O gesto da extensão (o que o manifesto declara)
 
 Desde 05/12/2026, a extensão com processo e a permissão `gesto`
@@ -1856,7 +1873,7 @@ Além dos códigos do IPC principal (`-32700`, `-32600`, `-32601`, e `-32003` pa
 | `-32010` | falta a permissão (a mensagem nomeia: «falta a permissão ler:botoes») |
 | `-32011` | o pedido é mais fraco que o pedido vivo no canal, do jogo ou de outra extensão (`data.vence`), ou o controle está no Modo Nativo (no canal que o jogo usa) ou no Steam Input (`data.modo`), ou o jogo manda a háptica própria àquele controle (`haptica.tocar` e `vibracao.set`, `data.motivo: "haptica_do_jogo"`); no `luz_do_mic.set`, apagar a luz com o microfone aberto (`data: {vence: "microfone", canal: "luz_do_mic"}`); no `acessivel.ligar`, o Modo Nativo ou o Steam Input (`data: {canal: "acessivel", modo}`) e a outra extensão com o modo valendo (`data: {canal: "acessivel", vence: "extensao:<id>"}`) | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `-32012` | quem é você: ficha desconhecida, processo estranho ou primeira palavra errada |
-| `-32013` | o serviço não conseguiu aplicar a escrita; no `acessivel.ligar`, o mouse e o teclado virtuais não abriram | <!-- ref-externa: método da porta das extensões, não do daemon -->
+| `-32013` | o serviço não conseguiu aplicar a escrita, ou a seção não ouve a extensão (`data.motivo: "secao"`); no `acessivel.ligar`, o mouse e o teclado virtuais não abriram | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `-32014` | o teto de efeitos daquele controle está cheio, a conexão passou de 200 pedidos por segundo («pedidos demais»), a extensão já tem 4 conexões abertas ou o `aparelho.abrir` passou de 4 por segundo |
 | `-32015` | pelo rádio, sem vaga para o som daquele controle |
 

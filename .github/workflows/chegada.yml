@@ -1,0 +1,36 @@
+name: Chegada
+
+on:
+  pull_request_target:
+    types: [opened, closed]
+
+permissions: {}
+
+concurrency:
+  group: chegada-${{ github.event.pull_request.number }}-${{ github.event.action }}
+  cancel-in-progress: false
+
+jobs:
+  receber:
+    name: Recebe quem chega de fora
+    if: vars.CHEGADA == 'ligada'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ci
+            docs/data
+            .github/CODEOWNERS
+          sparse-checkout-cone-mode: false
+      - name: A saudação (só o ramo padrão é lido; o código do pull request não é baixado)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I scripts/ci/robo.py chegada

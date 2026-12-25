@@ -363,11 +363,25 @@
    "de": "declaracao_das_portas[outro] = {\"lugar\": None}\n",
    "para": "declaracao_das_portas[outro] = {\"lugar\": None, \"nos\": []}\n",
    "antigos": []
+  },
+  {
+   "o_que": "o arquivo da máquina é escrito sem o identificador das faces de fábrica",
+   "arquivo": "src/hefesto_dualsense4unix/utils/maquina.py",
+   "de": "        json.dumps(_com_o_identificador_das_faces(documento),\n",
+   "para": "        json.dumps(documento,\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a face gravada só com o identificador abre sem nome",
+   "arquivo": "src/hefesto_dualsense4unix/utils/maquina.py",
+   "de": "        if not corpo.get(\"nome\") and isinstance(ident, str) and ident in LUGARES_DE_FABRICA:\n",
+   "para": "        if False:\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 276700,
-  "porque": "os 21 antigos somam 260 959 letras; a junção só tirou o que se repetia. Em 24/12/2026 a USB-C partida em dois controladores entra nas quatro topologias, medida e ocupada por qualquer metade, e os barramentos que trocam de número entram com um e dois controladores: 269 397 letras. No mesmo dia entram a USB-C gravada em duas entradas, a fora de alcance medida, o adaptador na outra metade e a base que volta depois da primeira leitura: 274 369 letras. No mesmo dia entram as entradas em que a metade USB 3 e a USB 2 têm números trocados, medidas nas três ordens: 276 673 letras."
+  "valor": 277784,
+  "porque": "os 21 antigos somam 260 959 letras; a junção só tirou o que se repetia. Em 24/12/2026 a USB-C partida em dois controladores entra nas quatro topologias, medida e ocupada por qualquer metade, e os barramentos que trocam de número entram com um e dois controladores: 269 397 letras. No mesmo dia entram a USB-C gravada em duas entradas, a fora de alcance medida, o adaptador na outra metade e a base que volta depois da primeira leitura: 274 369 letras. No mesmo dia entram as entradas em que a metade USB 3 e a USB 2 têm números trocados, medidas nas três ordens: 276 673 letras. Em 24/12/2026 entra o arquivo de antes que abre igual e ganha o identificador da face na primeira escrita: 277 784 letras."
  }
 }

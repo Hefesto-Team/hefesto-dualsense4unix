@@ -2089,6 +2089,18 @@ class PyDualSenseController(FilaDaSubida, IController):
     def _resolvido_do_uniq(
         self, uniq: str | None, *, incluir_coop: bool = True
     ) -> _ResolvidoDoDaemon:
+        vez = self._mesa_da_vez
+        if vez is None or vez[0] != threading.get_ident():
+            return self._resolver_o_uniq(uniq, incluir_coop=incluir_coop)
+        feito = vez[2].get((uniq, incluir_coop))
+        if feito is None:
+            feito = vez[2][uniq, incluir_coop] = self._resolver_o_uniq(
+                uniq, incluir_coop=incluir_coop)
+        return feito
+
+    def _resolver_o_uniq(
+        self, uniq: str | None, *, incluir_coop: bool
+    ) -> _ResolvidoDoDaemon:
         override = self._desired_by_uniq.get(uniq) if uniq is not None else None
         base = self._desired_default
         self._assentar_mesa_locked()
@@ -2208,14 +2220,16 @@ class PyDualSenseController(FilaDaSubida, IController):
         pecas.sort(key=lambda peca: (peca[0], peca[1]))
         return [peca for _, _, peca in pecas]
 
-    _mesa_da_vez: tuple[int, dict[bool, dict[str, Any]]] | None = None
+    _mesa_da_vez: tuple[
+        int, dict[bool, dict[str, Any]], dict[tuple[str | None, bool], _ResolvidoDoDaemon]
+    ] | None = None
 
     @contextlib.contextmanager
     def uma_mesa_de_cores(self) -> Iterator[None]:
         if self._mesa_da_vez is not None:
             yield
             return
-        self._mesa_da_vez = (threading.get_ident(), {})
+        self._mesa_da_vez = (threading.get_ident(), {}, {})
         try:
             yield
         finally:

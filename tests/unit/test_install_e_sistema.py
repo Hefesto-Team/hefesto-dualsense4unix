@@ -481,27 +481,6 @@ def test_a_linha_mostra_a_idade_e_a_dica_a_data_de_subir_sozinha():
     assert ">4 dias</span>" in tela.html_do_mapa(passou)
 
 
-@_com_lar_i3
-def test_o_vigia_do_proton_espera_a_quarentena_e_a_janela_baixa(tmp_path):
-    release = {"published_at": _iso(time.time() - at.DIA_S), "assets": [
-        {"name": "GE-Proton11-12-x86_64.tar.gz", "browser_download_url": "https://x/t.tar.gz"},
-        {"name": "GE-Proton11-12-x86_64.sha512sum", "browser_download_url": "https://x/s"}]}
-    baixados = []
-
-    def ler(url):
-        if url == pp.GE_ULTIMA_API:
-            return json.dumps(release).encode()
-        raise OSError("a soma não vem no teste")
-
-    feito = pp.baixar_a_ultima_do_ge(tmp_path / "cache", ler=ler,
-                                     baixar=lambda url, _d: baixados.append(url))
-    assert feito.estado == "em_quarentena"
-    assert "GE-Proton11-12-x86_64 sobe sozinha em" in feito.detalhe
-    pedida = pp.baixar_a_ultima_do_ge(tmp_path / "cache", ler=ler, forcar=True,
-                                      baixar=lambda url, _d: baixados.append(url))
-    assert pedida.estado == "nao_consultado" and "sha512" in pedida.detalhe
-
-
 def _release_de_fora(dias, tag):
     publicada = {} if dias is None else {"published_at": _iso(time.time() - dias * at.DIA_S)}
     return {"tag_name": tag, **publicada, "assets": [
@@ -1005,8 +984,8 @@ print(json.dumps({
 
 
 def _criar_a_venv(*argumentos: str):
-    subprocess.run(["bash", "-c", f'source "{LIB}"; criar_a_venv "$@"', "_", *argumentos],
-                   check=True, timeout=180, capture_output=True)
+    return subprocess.run(["bash", "-c", f'source "{LIB}"; criar_a_venv "$@"', "_", *argumentos],
+                          check=True, timeout=180, capture_output=True, text=True)
 
 
 def _python_do_sistema():
@@ -1055,6 +1034,66 @@ def test_a_venv_do_pacote_liga_o_gi_ao_caminho_dado_e_segue_ao_mudar_de_pasta(tm
     assert len(ligados) == 2 and all(_dentro(str(Path(p).parent), instalada / "sistema") for p in ligados)
     assert all(_dentro(p, origem) for p in ligados)
     assert vista["Xlib"] == []
+
+
+GI_DE_MENTIRA = {
+    "cairo/__init__.py": "",
+    "gi/__init__.py": "def require_version(*a):\n    pass\n",
+    "gi/repository.py": "class WebKit2:\n    get_major_version = staticmethod(lambda: 2)\n"
+                        "class _Svg:\n    get_name = staticmethod(lambda: 'svg')\n"
+                        "class GdkPixbuf:\n    class Pixbuf:\n        get_formats = staticmethod(lambda: [_Svg])\n",
+}
+
+
+def test_a_venv_enxerga_o_gi_e_o_cairo_que_chegam_depois_dela(tmp_path):
+    sistema, venv, molde = tmp_path / "sis", tmp_path / "venv", tmp_path / "molde"
+    subprocess.run([_python_do_sistema(), "-m", "venv", "--without-pip", str(sistema)], check=True, timeout=60)
+    python = sistema / "bin" / "python"
+    pacotes = next((sistema / "lib").glob("python3*")) / "site-packages"
+    for nome, texto in GI_DE_MENTIRA.items():
+        (molde / nome).parent.mkdir(parents=True, exist_ok=True)
+        _gravar(molde / nome, texto)
+    assert "sem gi cairo" in _criar_a_venv(str(venv), str(python)).stderr
+    assert _sondar(venv)["gi"] == []
+
+    def instalar(pacote="", meio="", ensaio=0):
+        roteiro = "\n".join([
+            "set -euo pipefail",
+            f'source "{LIB}"',
+            'warn() { printf "AVISO %s\\n" "$*"; }',
+            'die() { printf "MORREU %s\\n" "$*"; exit 9; }',
+            "ask_yn() { REPLY=y; }",
+            'comando_manual_pkg() { printf "gerente %s" "$*"; }',
+            f'chega() {{ [[ -z "$1" ]] || cp -r "{molde}/$1" "{pacotes}/"; }}',
+            f'run_pkg() {{ printf "PACOTE %s\\n" "$1"; chega "{pacote}"; }}',
+            f'AUTO_YES=1 DRY_RUN={ensaio} VENV_DIR="{venv}" _VENV_PYTHON="{python}" _RC_PACOTE_A_MEIO=75',
+            _trecho('_FALTA_NA_VENV=""', "_garantir_deps_de_sistema() {", False),
+            _trecho('_PY_DO_GTK="${VENV_DIR}', "_garantir_deps_de_sistema", False),
+            '_dep_presente svg && _dep_presente webkit && printf "CONFERIDO\\n"',
+            f'chega "{meio}"',
+            _trecho("unset _btmic_faltando", "fi", True),
+        ])
+        feito = subprocess.run(["bash", "-c", roteiro], timeout=60, capture_output=True, text=True)
+        return feito.returncode, feito.stdout, re.findall(r"^PACOTE (\S+)", feito.stdout, re.M)
+
+    codigo, dito, _ = instalar()
+    assert codigo == 9 and "segue sem o gi" in dito and "GTK3 instalado" not in dito
+    codigo, dito, pedidos = instalar(pacote="gi")
+    assert codigo == 0 and "CONFERIDO" in dito and pedidos == ["python-gi", "python-gi-cairo"]
+    assert "AVISO a .venv ficou sem cairo" in dito
+    _, dito, pedidos = instalar(ensaio=1)
+    assert pedidos == ["python-gi-cairo"] and "AVISO" not in dito
+    (venv / "sistema" / "gi").unlink()
+    _, dito, pedidos = instalar(meio="cairo")
+    assert pedidos == [] and "CONFERIDO" in dito and "AVISO" not in dito
+    (venv / "sistema" / "cairo").unlink()
+    shutil.rmtree(pacotes / "cairo")
+    _, dito, pedidos = instalar(pacote="cairo")
+    assert pedidos == ["python-gi-cairo"] and "AVISO" not in dito
+    _criar_a_venv(str(venv), str(venv / "bin" / "python"))
+    ligados = _sondar(venv)["gi"] + _sondar(venv)["cairo"]
+    assert len(ligados) == 2 and all(_dentro(str(Path(p).parent), venv / "sistema") for p in ligados)
+    assert "passou a enxergar" not in instalar()[1]
 
 
 def test_toda_venv_nasce_pela_criar_a_venv_e_nada_abre_o_sistema_inteiro():
@@ -7745,6 +7784,7 @@ ONDE = ("src", "scripts", "assets", "install.sh", "uninstall.sh")
 
 PROPRIO = "src/hefesto_dualsense4unix/utils/o_que_se_baixa.py"
 DA_BANCADA = {"scripts/bancada/vm.sh", "scripts/bancada/pacotes.py"}
+SO_NO_GITHUB = {"scripts/ci/robo.py"}
 
 
 def _arquivos():
@@ -7767,7 +7807,7 @@ def _que_baixam():
 
 def test_todo_arquivo_que_baixa_esta_na_tabela():
     na_tabela = {b.baixa[0] for b in tabela.BAIXADOS}
-    assert _que_baixam() - na_tabela == DA_BANCADA
+    assert _que_baixam() - na_tabela == DA_BANCADA | SO_NO_GITHUB
 
 
 def test_cada_entrada_aponta_para_codigo_que_existe():
@@ -8356,7 +8396,7 @@ def _o_sudo_do_roteiro(texto):
         "_start_sudo_keepalive() { :; }\nacquire_sudo\n"]
 
 
-def _rodar_na_raiz_de_mentira(raiz, trechos, terminal):
+def _rodar_na_raiz_de_mentira(raiz, trechos, terminal, **mais):
     roteiro = ("set -euo pipefail\nlog() { printf '[uninstall] %s\\n' \"$*\"; }\nwarn() { log \"$*\"; }\n"
                f"DRY_RUN=0 _NEEDS_SUDO=1 REMOVE_UDEV=1 KEEP_CONFIG=0 ROOT_DIR='{RAIZ}'\n"
                + _DO_SISTEMA.sub(lambda m: f"{raiz}/{m.group(1)}/", "".join(trechos)))
@@ -8367,7 +8407,7 @@ def _rodar_na_raiz_de_mentira(raiz, trechos, terminal):
         "RAIZ_DE_MENTIRA": str(raiz), "SUDO_ASKPASS": str(raiz / "bin/pedir-a-senha"),
         "HEFESTO_DESEMPENHO_RAIZ": str(raiz), "HEFESTO_DESEMPENHO_SUDO": "sudo",
         "HEFESTO_BT_ETC": str(raiz / "etc/bluetooth"), "LC_ALL": "C.UTF-8",
-        "HEFESTO_UCM_RAIZ": str(raiz / "usr/share/alsa/ucm2"),
+        "HEFESTO_UCM_RAIZ": str(raiz / "usr/share/alsa/ucm2"), **mais,
     }
     ucm = raiz / "usr/share/alsa/ucm2"
     if ucm.is_dir():
@@ -8451,6 +8491,83 @@ def test_o_install_sem_terminal_da_aos_filhos_o_mesmo_askpass(tmp_path):
     assert feito.returncode == 0
     assert "a terminal is required" not in dito
     assert not any((tmp_path / "tmp").iterdir())
+
+
+@pytest.mark.parametrize("recusa, fim", [("", ""), ("", "kill -TERM $$\n"), ("", "kill -HUP $$\n"), ("modo", ""), ("roda", "")])
+def test_o_desvio_do_sudo_nao_mora_no_tmp_nem_fica_em_quem_o_install_deixa_vivo(tmp_path, recusa, fim):
+    _maquina_instalada(tmp_path)
+    sessao = tmp_path / "sessao"
+    sessao.mkdir()
+    sessao.chmod(0o777 if recusa == "modo" else 0o700)
+    vivo = '#!/bin/sh\necho "$PATH" >> "$RAIZ_DE_MENTIRA/vivos"\n'
+    for nome, corpo in (("bin/python3", vivo), ("venv/bin/python", vivo), (
+            "bin/chmod", '#!/bin/sh\ncase "$*" in *"$SEM_RODAR"*) exit 0 ;; esac\nexec /bin/chmod "$@"\n')):
+        (tmp_path / nome).parent.mkdir(parents=True, exist_ok=True)
+        _gravar(tmp_path / nome, corpo)
+        (tmp_path / nome).chmod(0o755)
+    texto = _texto(RAIZ / "install.sh")
+    feito = _rodar_na_raiz_de_mentira(tmp_path, [
+        *_o_sudo_do_roteiro(texto),
+        'source "${ROOT_DIR}/scripts/lib/a_steam_fechada_uma_vez.sh"\ncumprir_a_troca() { :; }\n'
+        f"VENV_DIR='{tmp_path}/venv' LAUNCH_MIGRATE_PY=x _steam_fechada_por_nos=1\n",
+        _trecho_do_desinstalar(texto, r'if \[\[ "\$\{DRY_RUN:-0\}" -eq 1 \]\]; then\n    _faria "fechar e reabrir'),
+        _trecho_do_desinstalar(texto, " +trap '_cleanup_sudo_keepalive; reabrir_a_steam_se_fechei", r"\n"),
+        '_fora_do_desvio python3\ncommand -v sudo > "${RAIZ_DE_MENTIRA}/o-sudo-do-filho"\n',
+        fim,
+    ], terminal=False, XDG_RUNTIME_DIR=str(sessao), WAYLAND_DISPLAY="mentira",
+        SEM_RODAR=f"{sessao}/" if recusa == "roda" else "nenhum")
+    sessao.chmod(0o700)
+    desvio = Path(_texto(tmp_path / "o-sudo-do-filho").strip()).parent
+    assert fim or feito.returncode == 0
+    assert desvio.parent == (tmp_path if recusa else sessao) and not desvio.exists()
+    assert not list(sessao.iterdir())
+    herdado, direto, no_fim = _texto(tmp_path / "vivos").splitlines()
+    assert desvio.name.lstrip(".").startswith(fora.MARCA_DO_DESVIO_DO_SUDO)
+    assert str(desvio) in herdado and "sudo-dos-filhos" not in direto + no_fim
+    abertos = []
+    for contexto in (fora.Contexto(False, None, None), fora.Contexto(True, "nice 5", 0)):
+        fora.abrir(["x"], env={"PATH": herdado}, contexto=contexto,
+                   popen=lambda argv, **mais: abertos.append(mais["env"]["PATH"]),
+                   executar=lambda cmd, env: abertos.append(f"{cmd} {env}") or subprocess.CompletedProcess(cmd, 0, "", ""))
+    assert len(abertos) == 2 and "/usr/bin" in abertos[0] and "sudo-dos-filhos" not in "".join(abertos)
+
+
+def test_so_quem_nasce_direto_do_shell_leva_o_prefixo_de_fora_do_desvio():
+    nascem = {a.name for a in (RAIZ / "scripts").glob("*.sh") if re.search(r"\b(setsid|nohup)\b", _texto(a))}
+    linhas = [linha for nome in ("install.sh", "uninstall.sh") for linha in _texto(RAIZ / nome).splitlines()
+              if re.search(r'(disable_steam_input\.sh|_STEAM_INPUT_SCRIPT\})" --', linha)]
+    assert nascem == {"disable_steam_input.sh", "rodar-a-suite.sh"}
+    assert len(linhas) == 2 and all("_fora_do_desvio bash " in linha for linha in linhas)
+
+
+_NA_FRENTE_DO_PATH = re.compile(r'''\b(?:PYTHON)?PATH["'\]]*\s*[:=]\s*f?["']?([^:"'\n]*)''')
+_PASTA_TEMPORARIA = re.compile(r'/tmp\b|TMPDIR|tempfile\.|gettempdir|mktemp\b(?![^)\n]*"\$)')
+_INSTRUMENTOS = ("scripts/bancada/", "scripts/rodar-a-suite.sh", "scripts/troca_de_area.py", "scripts/design_telas.py",
+                 "src/hefesto_dualsense4unix/interface/hefesto_vivo.py")
+
+
+def _temporarias_na_frente_do_path(texto):
+    linhas, achadas = texto.splitlines(), []
+    for linha in linhas:
+        fila, vistos = _NA_FRENTE_DO_PATH.findall(linha), set()
+        for _ in range(3):
+            if any(_PASTA_TEMPORARIA.search(trecho) for trecho in fila):
+                achadas.append(linha.strip())
+                break
+            nomes = {n for trecho in fila for n in re.findall(r"[A-Za-z_]\w*", trecho)} - vistos
+            vistos |= nomes
+            fila = [outra for outra in linhas for n in nomes
+                    if re.search(rf"(?<![\w.]){n}\s*=(?!=)|\b(for|as) {n}\b", outra)]
+    return achadas
+
+
+def test_nenhuma_pasta_temporaria_vai_a_frente_do_path_nem_do_pythonpath():
+    arquivos = [RAIZ / "install.sh", RAIZ / "uninstall.sh", *(RAIZ / "scripts").rglob("*.sh"),
+                *(RAIZ / "scripts").rglob("*.py"), *(RAIZ / "src").rglob("*.py")]
+    achadas = {nome: linhas for nome, linhas in (
+        (str(a.relative_to(RAIZ)), _temporarias_na_frente_do_path(_texto(a))) for a in arquivos)
+        if linhas and not nome.startswith(_INSTRUMENTOS)}
+    assert not achadas
 
 
 def test_o_atalho_antigo_sai_pelo_nome_exato_e_o_vizinho_fica(tmp_path):

@@ -18,6 +18,7 @@ from hefesto_dualsense4unix.integrations.entrada_a_entrada import (
     LUGAR_TOPO,
     LUGAR_TRASEIRA,
     LUGARES_DA_PORTA,
+    identificador_do_lugar,
 )
 from hefesto_dualsense4unix.integrations.registro_da_instalacao import (
     GRAVADA,
@@ -481,7 +482,8 @@ def parte_das_atualizacoes(v: Vista) -> str:
 
 def _opcoes_do_lugar() -> str:
     return '<option value="">Escolha o lugar</option>' + "".join(
-        f'<option value="{_e(lugar)}">{_e(lugar)}</option>' for lugar in LUGARES_DA_PORTA)
+        f'<option value="{identificador_do_lugar(lugar)}">{_e(lugar)}</option>'
+        for lugar in LUGARES_DA_PORTA)
 
 
 def miolo_das_entradas(v: Vista, fim: str) -> str:

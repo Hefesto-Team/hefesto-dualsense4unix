@@ -9,6 +9,7 @@ from hefesto_dualsense4unix.core import acoes_do_gesto as _acoes_do_gesto
 from hefesto_dualsense4unix.core.acoes_de_botao import (
     EIXO_DIREITO,
     EIXO_ESQUERDO,
+    TOKEN_CURSOR,
     por_grupo,
 )
 from hefesto_dualsense4unix.core.acoes_de_botao import (
@@ -46,6 +47,10 @@ from pacotes.a06_navegacao import (
     PREFIXO_DA_VALIDADE,
     PREFIXO_DO_GESTO,
     PREFIXO_DO_SCRIPT,
+    TECLADO_DESATIVADO,
+    TECLADO_SEMPRE,
+    TECLADO_SO_DENTRO,
+    TECLADO_SO_FORA,
     campo_da_linha,
     campo_da_pilula,
     campo_do_chip,
@@ -63,13 +68,12 @@ PECAS = {p["id"]: p for p in csv.DictReader(
 
 LINHA_DE_BOTAO = "linha-de-botao"
 
-OPCOES_TECLADO = [
-    "Só dentro do jogo",
-    "Só fora do jogo",
-    "Sempre",
-    "Desativado",
-]
-TECLADO_PADRAO = OPCOES_TECLADO[1]
+OPCOES_TECLADO = {
+    TECLADO_SO_DENTRO: "Só dentro do jogo",
+    TECLADO_SO_FORA: "Só fora do jogo",
+    TECLADO_SEMPRE: "Sempre",
+    TECLADO_DESATIVADO: "Desativado",
+}
 
 PADRAO_DO_PONTE = f"molde:{MOLDES_DE_PERFIL[0].chave}"
 
@@ -118,13 +122,24 @@ def _um(pid, rot=None, nm=None, tam=18):
 
 ACOES_DO_PS = por_grupo("ps")
 ACOES_GESTO = _acoes_do_gesto.por_grupo()
-_PADRAO_DOS_BOTOES = {b: rotulo_da_acao(a) for b, a in _padrao_dos_botoes().items()}
+_PADRAO_DOS_BOTOES = _padrao_dos_botoes()
+
+
+def _opcoes(ops, escolhido):
+    return "".join(f'<option value="{v}"{" selected" if v == escolhido else ""}>{o}</option>'
+                   for v, o in ops)
+
+
+def _com_o_script(lista, chave):
+    valor = f' value="{_acoes_do_gesto.SCRIPT}"'
+    return lista.replace(f"<option{valor}",
+                         f'<option data-campo="{PREFIXO_DO_SCRIPT}{chave}"{valor}')
 
 
 def drop(grupos, escolhido, gesto="", linha="", campo="", classe="campo-linha"):
     partes = []
     for rot, ops in grupos:
-        op = "".join(f'<option{" selected" if o == escolhido else ""}>{o}</option>' for o in ops)
+        op = _opcoes(ops, escolhido)
         partes.append(f'<optgroup label="{rot}">{op}</optgroup>' if rot else op)
     g = f' data-gesto="{gesto}"' if gesto else ""
     ln = f' data-linha="{linha}"' if linha else ""
@@ -133,7 +148,7 @@ def drop(grupos, escolhido, gesto="", linha="", campo="", classe="campo-linha"):
 
 
 def simples(ops, escolhido, gesto, campo, dica):
-    op = "".join(f'<option{" selected" if o == escolhido else ""}>{o}</option>' for o in ops)
+    op = _opcoes(ops.items(), escolhido)
     return (f'<select class="campo-linha" data-gesto="{gesto}" data-campo="{campo}"'
             f' data-hef-alvo="valor" data-dica="{dica}">{op}</select>')
 
@@ -176,7 +191,8 @@ LINHAS = [linha for _, linha, _, _ in COLUNA_1 + COLUNA_2]
 DICA_DO_TOQUE = "O toque no touchpad move o cursor"
 TOQUE_DO_TOUCHPAD = (f'<select class="campo-linha" disabled data-dica="{DICA_DO_TOQUE}"'
                      ' data-linha="touchpad_toque">'
-                     f'<option selected>{rotulo_da_acao("__CURSOR__")}</option></select>')
+                     f'{_opcoes([(TOKEN_CURSOR, rotulo_da_acao(TOKEN_CURSOR))], TOKEN_CURSOR)}'
+                     '</select>')
 
 
 def _grupos_do_ps():
@@ -194,11 +210,8 @@ def _grupos_do_ps():
 
 def _celula_da_acao(linha):
     if linha == "ps":
-        lista = drop(_grupos_do_ps(), _acoes_do_gesto.rotulo(_acoes_do_gesto.PADRAO["ps"]),
-                     gesto=LINHA_DE_BOTAO, linha=linha, campo=f"acao-{linha}")
-        rotulo = _acoes_do_gesto.rotulo(_acoes_do_gesto.SCRIPT)
-        return lista.replace(f"<option>{rotulo}</option>",
-                             f'<option data-campo="{PREFIXO_DO_SCRIPT}ps">{rotulo}</option>')
+        return _com_o_script(drop(_grupos_do_ps(), _acoes_do_gesto.PADRAO["ps"],
+                                  gesto=LINHA_DE_BOTAO, linha=linha, campo=f"acao-{linha}"), linha)
     return drop(por_grupo(linha), _PADRAO_DOS_BOTOES[linha], gesto=LINHA_DE_BOTAO, linha=linha,
                 campo=f"acao-{linha}")
 
@@ -216,19 +229,16 @@ def _tabela(coluna):
             + "\n".join(_linha_de_botao(*x) for x in coluna) + '\n</table>')
 
 
-COMBOS = [(g.numero, g.pecas, _acoes_do_gesto.rotulo(_acoes_do_gesto.PADRAO.get(
-    g.chave, _acoes_do_gesto.NADA))) for g in _acoes_do_gesto.TODOS_OS_GESTOS.values()
-    if g.chave != _acoes_do_gesto.GESTO_DO_PS]
+COMBOS = [(g.numero, g.pecas, _acoes_do_gesto.PADRAO.get(g.chave, _acoes_do_gesto.NADA))
+          for g in _acoes_do_gesto.TODOS_OS_GESTOS.values()
+          if g.chave != _acoes_do_gesto.GESTO_DO_PS]
 _GESTO_DA_LINHA = {g.numero: g.chave for g in _acoes_do_gesto.TODOS_OS_GESTOS.values()}
 _PECA_DA_ESCOLHA = {"create": "share", "l3": "stick_l", "r3": "stick_r"}
 
 
 def drop_do_gesto(chave, faz):
-    lista = drop(ACOES_GESTO, faz, gesto="acao-do-gesto", linha=chave,
-                 campo=PREFIXO_DO_GESTO + chave)
-    rotulo = _acoes_do_gesto.rotulo(_acoes_do_gesto.SCRIPT)
-    return lista.replace(f"<option>{rotulo}</option>",
-                         f'<option data-campo="{PREFIXO_DO_SCRIPT}{chave}">{rotulo}</option>')
+    return _com_o_script(drop(ACOES_GESTO, faz, gesto="acao-do-gesto", linha=chave,
+                              campo=PREFIXO_DO_GESTO + chave), chave)
 
 
 def linha_combo(n, pecas, faz):
@@ -321,7 +331,7 @@ OPCOES = "\n".join([
     _op("Perfil jogo - navegação", _perfil_de_ponto(), " do-hefesto"),
     _op("Touchpad", TOQUE_DO_TOUCHPAD, " do-hefesto"),
     _op("Função do teclado", simples(
-        OPCOES_TECLADO, TECLADO_PADRAO, "teclado", "teclado-estado",
+        OPCOES_TECLADO, TECLADO_SO_FORA, "teclado", "teclado-estado",
         "Quando o controle digita"), " do-hefesto"),
     _op("Velocidade do cursor", trilho(
         DEFAULT_MOUSE_SPEED, MOUSE_SPEED_MIN, MOUSE_SPEED_MAX, "vel-cursor",
@@ -477,8 +487,7 @@ def _ac_num(campo, valor, unidade):
 
 
 def _ac_lista(opcoes, escolhida, campo=None):
-    op = "".join(f'<option value="{v}"{" selected" if v == escolhida else ""}>{r}</option>'
-                 for v, r in opcoes)
+    op = _opcoes(opcoes, escolhida)
     if campo is None:
         return f'<select class="campo-linha" disabled>{op}</select>'
     return (f'<select class="campo-linha" data-gesto="ac-escolhe" data-ac="{campo}" '
@@ -803,7 +812,8 @@ def _conferir(doc):
     exigir(not [m for m in MOLDES_DE_PERFIL if m not in moldes_a_vista()
                 and f">{m.nome}</option>" in corpo],
            "a lista de point and click mostra o molde que só aparece com a extensão que o pede")
-    exigir(all(f"{o}</option>" in corpo for o in OPCOES_TECLADO),
+    exigir(all(re.search(f'<option value="{v}"(?: selected)?>{r}</option>', corpo)
+               for v, r in OPCOES_TECLADO.items()),
            "a Função do teclado perdeu uma das quatro opções")
     if falhas:
         raise SystemExit("ERRO em 06-navegacao:\n  " + "\n  ".join(f"- {f}" for f in falhas))

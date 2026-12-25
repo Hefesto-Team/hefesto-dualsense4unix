@@ -271,16 +271,23 @@ def _estilos_a_vista(guardado: object) -> tuple[Any, ...]:
 
 
 SEM_ESTILO = "—"
+ID_DE_SEM_ESTILO = "-"
+
+
+def _id_do_estilo_na_lista(guardado: object) -> str:
+    from hefesto_dualsense4unix.profiles import estilos_de_jogo as receitas
+
+    chave = receitas.chave_do_catalogo(guardado)
+    na_lista = any(e.chave == chave for e in _estilos_a_vista(guardado))
+    return str(chave) if na_lista else ID_DE_SEM_ESTILO
 
 
 def _html_dos_estilos(guardado: object) -> str:
-    from hefesto_dualsense4unix.profiles import estilos_de_jogo as receitas
-
     vista = _estilos_a_vista(guardado)
-    chave = receitas.chave_do_catalogo(guardado)
-    nenhum = not any(e.chave == chave for e in vista)
-    linhas = [f'<option{" selected" if nenhum else ""}>{SEM_ESTILO}</option>']
-    linhas += [f'<option{" selected" if e.chave == chave else ""}'
+    chave = _id_do_estilo_na_lista(guardado)
+    nenhum = chave == ID_DE_SEM_ESTILO
+    linhas = [f'<option value="{ID_DE_SEM_ESTILO}"{" selected" if nenhum else ""}>{SEM_ESTILO}</option>']
+    linhas += [f'<option value="{_atr(e.chave)}"{" selected" if e.chave == chave else ""}'
                f'{f" data-dica={chr(34)}{_atr(e.dica_na_lista)}{chr(34)}" * bool(e.dica_na_lista)}'
                f'>{_texto(e.rotulo)}</option>' for e in vista]
     return "".join(linhas)
@@ -607,11 +614,11 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
         "travado": bool(ctx.state.get("freestyle_ligado")),
         "sem_dono": {},
     }
-    for chave in ("jogo", "estilo"):
-        fora.setdefault(f"editor.{chave}", "—")
+    fora.setdefault("editor.jogo", "—")
     for chave in CAMPOS_DO_EDITOR_NA_PAGINA:
         if chave in editor:
             fora[f"editor.{chave.replace('_', '.')}"] = editor[chave]
+    fora["editor.estilo"] = _id_do_estilo_na_lista(getattr(alvo, "estilo", None))
     if "jogo" in editor:
         fora["editor.jogo"] = _nome_no_campo(str(editor["jogo"] or ""), foto.nomes)
 
@@ -1106,26 +1113,26 @@ def _com_as_secoes_da_extensao(antes: Any, novo: Any) -> Any:
 def editor_estilo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
     from hefesto_dualsense4unix.profiles import estilos_de_jogo as receitas
 
-    escolhido = str(o.get("valor") or o.get("rotulo") or "").strip()
+    escolhido = str(o.get("valor") or "").strip()
     if not escolhido:
         raise RuntimeError(
             "escolha um estilo de jogo na lista — um estilo de jogo não foi "
             "salvo, e o que vale continua sendo o que está nas abas.")
     nome = _perfil_do_editor(ctx)
     prof = _o_perfil_no_disco(nome)
-    if escolhido == SEM_ESTILO:
+    if escolhido == ID_DE_SEM_ESTILO:
         if getattr(prof, "estilo", None) is not None:
             _gravar(prof.model_copy(update={"estilo": None}), ctx, p)
         return _dizer(f"Sem estilo em “{prof.name}”: o que vale é o que está nas abas.")
     vista = _estilos_a_vista(getattr(prof, "estilo", None))
-    estilo = receitas.POR_ROTULO.get(escolhido)
+    estilo = receitas.POR_CHAVE.get(escolhido)
     if estilo is None:
         raise RuntimeError(
             f"“{escolhido}” não é um dos estilos de jogo do produto. Nada foi "
             f"salvo, e o que vale continua sendo o que está nas abas.")
     if estilo.chave not in {e.chave for e in vista}:
         raise RuntimeError(
-            f"“{escolhido}” só aparece com a extensão que o pede, instalada e ligada. Nada foi "
+            f"“{estilo.rotulo}” só aparece com a extensão que o pede, instalada e ligada. Nada foi "
             f"salvo, e o que vale continua sendo o que está nas abas.")
     if estilo.chave == "personalizado":
         era = receitas.POR_CHAVE.get(str(getattr(prof, "estilo", "") or ""))

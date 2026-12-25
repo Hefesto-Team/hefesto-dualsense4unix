@@ -81,7 +81,7 @@
     {
       "o_que": "quem lê no laço vê a troca antes do disco",
       "arquivo": "src/hefesto_dualsense4unix/utils/session.py",
-      "de": "    if prometido is not None:\n        return prometido[1]\n",
+      "de": "    if prometido is not None:\n        return prometido.texto\n",
       "para": "",
       "antigos": [],
       "sairam": []
@@ -202,6 +202,14 @@
       "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
       "de": "        gravar_sem_parar_o_laco(\"freestyle-que-falta\", _semear_o_freestyle)\n",
       "para": "        _semear_o_freestyle()\n",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o primeiro pedido no laço já lê o Freestyle que falta",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "        _prometer_o_freestyle(alvo)\n",
+      "para": "",
       "antigos": [],
       "sairam": []
     }

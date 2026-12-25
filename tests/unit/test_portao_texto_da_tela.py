@@ -4,6 +4,7 @@ import json
 import pathlib
 import subprocess
 import sys
+from functools import cache
 from types import SimpleNamespace
 from typing import Any, ClassVar
 
@@ -26,6 +27,7 @@ from hefesto_dualsense4unix.app.textos_de_aplicacao import (
     frase_do_desfecho,
 )
 from hefesto_dualsense4unix.interface import frases_banidas as fb
+from hefesto_dualsense4unix.interface import gerar, onde
 from hefesto_dualsense4unix.interface.pacotes import Contexto
 from hefesto_dualsense4unix.interface.pacotes import a09_sistema as a09
 from tests.unit import servico_de_mentira
@@ -40,7 +42,7 @@ FIXTURE = RAIZ / "tests/fixtures/state_full_quatro_controles.json"
 
 
 STATUS = ("● hefesto-dualsense4unix.service - Hefesto\n"
-          "     Loaded: loaded\n"
+          "     Loaded: loaded (/usr/lib/systemd/user/hefesto-dualsense4unix.service; enabled; preset: enabled)\n"
           "     Active: active (running)")
 
 
@@ -95,7 +97,7 @@ def test_o_diario_citado_nao_denuncia(servico: dict[str, Any], modo: str,
                                       capsys: pytest.CaptureFixture[str]) -> None:
     servico["modo"] = modo
     painel = _painel()
-    assert "Registro do serviço" in painel and "uniq=aa:bb:cc" in painel
+    assert "Registro do serviço" in painel and "uniq=aa:bb:cc" in painel and "; enabled;" in painel
     hv._json({"mesa": {CAMPO: painel}}, pagina=PAGINA)
     erro = capsys.readouterr().err
     assert "[texto banido]" not in erro
@@ -175,6 +177,71 @@ def test_as_frases_do_produto_no_diario_nao_sao_citacao(
 def test_o_funil_sem_pagina_continua_devolvendo_o_mesmo_json(limpo: None) -> None:
     carga = {"mesa": {"a": "é", "b": [1, None, "x"]}, "fita": ""}
     assert hv._json(carga) == json.dumps(carga, ensure_ascii=False, default=str)
+
+
+AS_14_PAGINAS = sorted({*gerar.PAGINAS.values(), "mapa-do-radio.html"})
+TETO_DO_INGLES_QUE_PASSA = 26
+ATRIBUTOS_COM_FRASE = (
+    "title", "placeholder", "aria-label", "label", "alt", "data-dica", "data-hef-dica", "data-dica-aceso",
+    "data-dica-apagado", "data-titulo", "data-on", "data-off", "data-sim", "data-outro", "data-sistema",
+    "data-extensao", "data-hef-em-voo")
+O_QUE_PASSA_E_NAO_ESTA_NO_TEXTO_DAS_PAGINAS = {
+    "Steam Controller": "app/actions/external_controllers.py",
+    "scripts": "app/actions/daemon_actions.py",
+    "rumble antigo": "profiles/formas_de_haptica.py",
+    "dongles": "interface/moldes/mapa-das-portas.html",
+    "notebook": "interface/moldes/mapa-das-portas.html",
+    "sticks": "interface/paginas/mapa-do-radio.html",
+    "check-up": "interface/paginas/mapa-do-radio.html",
+}
+
+
+@cache
+def _visivel(pagina: str) -> str:
+    return " ".join(fb.texto_visivel((onde.PUBLICADO / pagina).read_text(encoding="utf-8")).split())
+
+
+@pytest.mark.parametrize("pagina", AS_14_PAGINAS)
+def test_a_pagina_de_hoje_nao_tem_ingles_fora_da_lista(
+        pagina: str, limpo: None, capsys: pytest.CaptureFixture[str]) -> None:
+    visivel = _visivel(pagina)
+    assert len(AS_14_PAGINAS) == 14 and fb.ingles_em(visivel) is None
+    assert fb.ingles_em(f'{visivel} <a data-dica="Apply now">Ok</a>') == "Apply"
+    hv._json({"modo": "Bow", "colunas": {"p1": {"aviso-texto": "Linha\nApply the\tprofile", "html": (
+        '<button type="button" class="on" data-modo="Bow">Arco de flecha</button>')}}}, pagina=pagina)
+    erro = capsys.readouterr().err
+    assert f"[texto banido] 'Apply' em {pagina} · aviso-texto" in erro
+    assert f"[texto banido] 'profile' em {pagina} · aviso-texto" in erro
+    assert erro.count("[texto banido]") == 2
+
+
+def test_o_leitor_le_todo_atributo_que_leva_frase() -> None:
+    for atributo in ATRIBUTOS_COM_FRASE:
+        assert fb.ingles_em(f'<a {atributo}="Save it" data-v="Save" class="save">Ok</a>') == "Save", atributo
+    assert fb.ingles_em('<a value="Save it" data-v="Save" class="save">Ok</a>') is None
+
+
+def test_o_ingles_que_passa_guarda_palavra_da_lista_e_so_encolhe() -> None:
+    nomes = [n for do_motivo in fb.INGLES_QUE_PASSA.values() for n in do_motivo]
+    assert len(nomes) == len(set(nomes)) <= TETO_DO_INGLES_QUE_PASSA
+    for nome in nomes:
+        assert fb.ingles_em(f"O {nome} da tela") is None, nome
+        assert any(fb._borda(p).search(nome) for p in fb.INGLES_NA_TELA), f"{nome!r} não guarda nada"
+    assert fb.ingles_em("O controller da tela, «o Controller citado» e o Pro Controller") == "controller"
+    assert fb.ingles_em("Players") == "Players" and fb.ingles_em("hefesto.service") is None
+
+
+def test_o_ingles_que_passa_ainda_esta_no_produto() -> None:
+    na_tela = " ".join(_visivel(pagina) for pagina in AS_14_PAGINAS)
+    nomes = [n for do_motivo in fb.INGLES_QUE_PASSA.values() for n in do_motivo]
+    assert set(O_QUE_PASSA_E_NAO_ESTA_NO_TEXTO_DAS_PAGINAS) <= set(nomes)
+    for nome in nomes:
+        fonte = O_QUE_PASSA_E_NAO_ESTA_NO_TEXTO_DAS_PAGINAS.get(nome)
+        if fonte is None:
+            assert fb._borda(nome).search(na_tela), f"{nome!r} saiu da tela: sai também da lista do que passa"
+        else:
+            texto = (RAIZ / "src/hefesto_dualsense4unix" / fonte).read_text(encoding="utf-8")
+            assert fb._borda(nome).search(texto) and not fb._borda(nome).search(na_tela), nome
 
 
 class _HostNaMesa:

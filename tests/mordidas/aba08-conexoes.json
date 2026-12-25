@@ -1,466 +1,656 @@
 {
-  "mordidas": [
-    {
-      "o_que": "o hub sem entrada livre no desenho recusa dizendo",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "    if not _logica_do_mapa().perguntar_o_hub():",
-      "para": "    if False:",
-      "antigos": [
-        "tests/unit/test_a_08_mostra_o_desenho_do_controle.py"
-      ]
-    },
-    {
-      "o_que": "o lugar que o gabinete não conhece é recusado ao gravar",
-      "arquivo": "src/hefesto_dualsense4unix/integrations/entrada_a_entrada.py",
-      "de": "def _face_aceita(face: str, maquina: MaquinaConfig) -> bool:\n    if face in FACES or face in LUGARES_DA_PORTA:\n        return True",
-      "para": "def _face_aceita(face: str, maquina: MaquinaConfig) -> bool:\n    return True\n    if face in FACES or face in LUGARES_DA_PORTA:\n        return True",
-      "antigos": [
-        "tests/unit/test_a_08_um_mapear_so.py"
-      ]
-    },
-    {
-      "o_que": "a resposta que não é da lista do produto é recusada",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "    elif rotulo in para_id:\n        tipo = para_id[rotulo]",
-      "para": "    elif True:\n        tipo = para_id.get(rotulo)",
-      "antigos": [
-        "tests/unit/test_a_aba08_sugere_o_aparelho_e_o_usuario_confirma.py"
-      ]
-    },
-    {
-      "o_que": "renomear sem o adaptador da tela recusa dizendo",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "    if not isinstance(lug, dict):\n        raise ValueError(f\"o clique não disse um adaptador",
-      "para": "    if False:\n        raise ValueError(f\"o clique não disse um adaptador",
-      "antigos": [
-        "tests/unit/test_a_aba_08_conexoes_fecha_as_linhas.py"
-      ]
-    },
-    {
-      "o_que": "a animação que fica na tela anda em degraus",
-      "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
-      "de": "animation:ar-respira 1.8s steps(8) infinite alternate",
-      "para": "animation:ar-respira 1.8s infinite alternate",
-      "antigos": [
-        "tests/unit/test_a_conexoes_nao_redesenha_sem_parar.py"
-      ]
-    },
-    {
-      "o_que": "sem proposta o Equilibrar não arma",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "    if not _CENA_NA_TELA.get(\"proposta\"):\n        raise RuntimeError(\"já está equilibrado\")",
-      "para": "    if False:\n        raise RuntimeError(\"já está equilibrado\")",
-      "antigos": [
-        "tests/unit/test_a_conexoes_o_que_a_lista_achou.py"
-      ]
-    },
-    {
-      "o_que": "o controle parado diz que nada toca nele",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "NADA_TOCANDO = \"nada tocando neste controle agora\"",
-      "para": "NADA_TOCANDO = \"sem som neste controle agora\"",
-      "antigos": [
-        "tests/unit/test_a_conexoes_segue_o_desenho_aprovado.py"
-      ]
-    },
-    {
-      "o_que": "o desenho do controle de cor que some contra o fundo ganha o contorno",
-      "arquivo": "src/hefesto_dualsense4unix/interface/base-comum.js",
-      "de": "    const fraco = razao(cor, fundo(el)) < MINIMO, feito",
-      "para": "    const fraco = false, feito",
-      "antigos": []
-    },
-    {
-      "o_que": "a lâmpada do adaptador diz o que faz",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "                   f'data-alvo=\"{lid}\">{_ic(\"lampada\")}{QUEM_FUNCIONA_MELHOR}</button>')",
-      "para": "                   f'data-alvo=\"{lid}\">{_ic(\"lampada\")}</button>')",
-      "antigos": []
-    },
-    {
-      "o_que": "o adaptador aberto escreve o motivo do aviso",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "        f'<span class=\"motivo\">{dica}</span>' for dica in _avisos_do_lugar(lug).values())",
-      "para": "        f'<span class=\"motivo\">{dica}</span>' for dica in ())",
-      "antigos": []
-    },
-    {
-      "o_que": "o adaptador aberto e vazio diz que está vazio",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "    diz = (\"\" if moradores else f\"<span>{NADA_NO_ADAPTADOR}</span>\") + \"\".join(",
-      "para": "    diz = (\"\" if True else f\"<span>{NADA_NO_ADAPTADOR}</span>\") + \"\".join(",
-      "antigos": []
-    },
-    {
-      "o_que": "o corpo do adaptador vazio não sai cortado",
-      "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
-      "de": "      var piso = linha ? linha.offsetHeight + parseFloat(getComputedStyle(lista).paddingTop) : inteira;",
-      "para": "      var piso = linha ? linha.offsetHeight + parseFloat(getComputedStyle(lista).paddingTop) : 0;",
-      "antigos": []
-    },
-    {
-      "o_que": "a lâmpada aparece sem adaptador nenhum aberto",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "    if _tem_lampada(cena, str(lug[\"id\"])):",
-      "para": "    if o_lugar_aberto(cena) and _tem_lampada(cena, str(lug[\"id\"])):",
-      "antigos": [],
-      "sairam": [
-        "tests/unit/test_aba08_conexoes.py::test_a_lampada_aparece_sem_o_usuario_abrir_caixa_nenhuma"
-      ]
-    },
-    {
-      "o_que": "o resultado copiado passa pela máscara, com o endereço até no nome",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "_formas.mascarar(texto_do_diagnostico(ficha), [uniq])",
-      "para": "texto_do_diagnostico(ficha)",
-      "antigos": [],
-      "sairam": [
-        "tests/unit/test_aba08_conexoes.py::test_o_resultado_copiado_passa_pela_mascara_mesmo_com_endereco_no_nome"
-      ]
-    },
-    {
-      "o_que": "a troca de tema refaz o contorno do desenho",
-      "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
-      "de": "        self.rodar(CONTORNAR_DE_NOVO)\n",
-      "para": "",
-      "antigos": []
-    },
-    {
-      "o_que": "o receptor que não volta no prazo para dizendo a causa",
-      "arquivo": "src/hefesto_dualsense4unix/integrations/receptor_sem_fio.py",
-      "de": "                self.causa, self.banda = CAUSA_DO_PRAZO[self.passo], None",
-      "para": "                self.causa, self.banda = \"\", None",
-      "antigos": []
-    },
-    {
-      "o_que": "a leitura pendurada além do teto não vale o valor velho na descoberta da faixa",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "    if _DESCOBERTA.sem_leitura(leitura, em_fundo.pendurada(leitura, TETO_DA_LEITURA_NO_GESTO_S)):\n        na_porta = None",
-      "para": "    if False:\n        na_porta = None",
-      "antigos": []
-    },
-    {
-      "o_que": "o quadrado cheio do arranjo não leva a marca de vazio",
-      "arquivo": "src/hefesto_dualsense4unix/interface/conexoes.py",
-      "de": "{\"\" if dentro or tomada else \" mm-vazia\"}",
-      "para": "{\" mm-vazia\"}",
-      "antigos": [
-        "tests/unit/test_arranjo_da_mesa_bate_com_o_mockup.py"
-      ]
-    },
-    {
-      "o_que": "o aparelho sem classe fica na entrada em que está",
-      "arquivo": "src/hefesto_dualsense4unix/integrations/arranjo_da_mesa.py",
-      "de": "        if not atual or atual in plano:\n            continue\n        plano[atual] = aparelho.id",
-      "para": "        if True:\n            continue\n        plano[atual] = aparelho.id",
-      "antigos": [
-        "tests/unit/test_o_aparelho_sem_classe_fica_onde_esta.py"
-      ]
-    },
-    {
-      "o_que": "a zona morta recusada diz o motivo do serviço",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "        raise RuntimeError(str(corpo.get(\"motivo\") or f\"o Hefesto recusou: {corpo.get('status')}\"))\n\n\n@gesto(\"08-conexoes.html\", \"teste-motores\")",
-      "para": "        raise RuntimeError(f\"o Hefesto recusou: {corpo.get('status')}\")\n\n\n@gesto(\"08-conexoes.html\", \"teste-motores\")",
-      "antigos": [
-        "tests/unit/test_o_controle_se_testa_inteiro_na_aba_conexoes.py"
-      ]
-    },
-    {
-      "o_que": "o diagnóstico sem controle recusa dizendo",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "    if not uniq:\n        raise ValueError(\"diagnostico: o clique não disse em qual controle\")",
-      "para": "    if False:\n        raise ValueError(\"diagnostico: o clique não disse em qual controle\")",
-      "antigos": [
-        "tests/unit/test_o_diagnostico_mostra_o_que_o_hefesto_ja_mede.py"
-      ]
-    },
-    {
-      "o_que": "a ativação do rádio fica no diário com o nome de quem pediu",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "acordar(quem=\"tela\")",
-      "para": "acordar(quem=\"janela\")",
-      "antigos": [
-        "tests/unit/test_o_gesto_da_conexoes_acorda_o_radio_parado.py"
-      ]
-    },
-    {
-      "o_que": "a medida dada ao mapear segue na sessão",
-      "arquivo": "src/hefesto_dualsense4unix/integrations/entrada_a_entrada.py",
-      "de": "return self._storm_dado if self._storm_dado is not None else _storm_do_log()",
-      "para": "return {} if self._storm_dado is not None else _storm_do_log()",
-      "antigos": [
-        "tests/unit/test_o_mapear_le_o_barramento_fora_do_fio_da_janela.py"
-      ]
-    },
-    {
-      "o_que": "escolher a entrada sem o aparelho ensina os dois tempos",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "este gesto tem dois \"",
-      "para": "este gesto tem 2 \"",
-      "antigos": [
-        "tests/unit/test_os_sete_de_conexoes_recusam_dizendo.py"
-      ]
-    },
-    {
-      "o_que": "quem perde canais sai sem número",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "<span class=\"nm\">{_x(linha.nome)}</span></li>'\n        for linha in linhas)",
-      "para": "<span class=\"nm\">{_x(linha.nome)}</span><span class=\"v\">\\u22125 canais</span></li>'\n        for linha in linhas)",
-      "antigos": [],
-      "sairam": [
-        "tests/unit/test_aba08_conexoes.py::test_a_barra_dos_canais_diz_quantos_de_79",
-        "tests/unit/test_aba08_conexoes.py::test_quem_perde_canais_sai_so_com_o_desenho_e_o_nome_do_mais_atrapalhado_ao_menos"
-      ]
-    },
-    {
-      "o_que": "quem perde mais canais vem primeiro",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "    return [linha for linha, _n in sorted(perdas, key=lambda x: -x[1])]",
-      "para": "    return [linha for linha, _n in perdas]",
-      "antigos": []
-    },
-    {
-      "o_que": "o receptor que entra ou sai com a janela aberta faz a mesa se reler",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "        if selo != _SELO_DO_BARRAMENTO[0]:",
-      "para": "        if _SELO_DO_BARRAMENTO[0] is None:",
-      "antigos": []
-    },
-    {
-      "o_que": "o barramento parado não se relê",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "is None else math.inf)",
-      "para": "is None else 0.0)",
-      "antigos": []
-    },
-    {
-      "o_que": "o controle se arrasta com a procura ligada: só quem muda de lugar ocupa o rádio",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "    ocupado = any(m.get(\"aparelho\") for m in esperando)",
-      "para": "    ocupado = bool(esperando)",
-      "antigos": []
-    },
-    {
-      "o_que": "o mover toma a vez da procura na central",
-      "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
-      "de": "        if pedido is not None and pedido not in {a.endereco for a in self._adaptadores() or ()}:\n            return\n",
-      "para": "        return\n",
-      "antigos": []
-    },
-    {
-      "o_que": "o controle pego pelo nome se arrasta",
-      "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
-      "de": "      if(escrevendo && l.contains(escrevendo)) return;\n      if(l.contains(document.activeElement)) document.activeElement.blur();\n",
-      "para": "      if(l.contains(document.activeElement) && document.activeElement.classList.contains('nome')) return;\n",
-      "antigos": []
-    },
-    {
-      "o_que": "fechar o Conectar para a procura antes de a tela pintar",
-      "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
-      "de": "    function fecharPeloUsuario(){ pararAProcura(); fecharPainel(); }",
-      "para": "    function fecharPeloUsuario(){ fecharPainel(); }",
-      "antigos": []
-    },
-    {
-      "o_que": "fechar o painel não derruba quem está pareando",
-      "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
-      "de": "                if conectando is None or not conectando.em_curso:\n                    return",
-      "para": "                if janela is None and (conectando is None or not conectando.em_curso):\n                    return",
-      "antigos": []
-    },
-    {
-      "o_que": "o aparelho ligado e sem hidraw se move em vez de virar a escolha da procura",
-      "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
-      "de": "not janela_aberta or self._esta_ligado(alvo)):",
-      "para": "not janela_aberta or self._onde_esta(_hex12(alvo))):",
-      "antigos": [],
-      "sairam": [
-        "tests/unit/test_aba08_conexoes.py::test_o_teclado_ligado_toma_a_vez_da_procura_e_fechar_nao_derruba_quem_pareia"
-      ]
-    },
-    {
-      "o_que": "a central leva a aparência de quem se move",
-      "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
-      "de": "        aparencia = next((o.aparencia for o in objetos if o.aparencia), None)\n",
-      "para": "        aparencia = None\n",
-      "antigos": []
-    },
-    {
-      "o_que": "quem não conectou tem o tipo lido pela aparência também",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "        tipo = (\"controle\" if m.get(\"e_controle\", True)\n                else _tipo_do_aparelho(str(m.get(\"icone\") or \"\"),\n                                       classe if isinstance(classe, int) else None,\n                                       m.get(\"aparencia\")))\n",
-      "para": "        tipo = (\"controle\" if m.get(\"e_controle\", True)\n                else _tipo_do_aparelho(str(m.get(\"icone\") or \"\"),\n                                       classe if isinstance(classe, int) else None))\n",
-      "antigos": []
-    },
-    {
-      "o_que": "quem se espera tem o tipo lido pela aparência também",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "        tipo = (\"controle\" if m.get(\"e_controle\")\n                else _tipo_do_aparelho(str(m.get(\"icone\") or \"\"),\n                                       classe if isinstance(classe, int) else None,\n                                       m.get(\"aparencia\")))\n",
-      "para": "        tipo = (\"controle\" if m.get(\"e_controle\")\n                else _tipo_do_aparelho(str(m.get(\"icone\") or \"\"),\n                                       classe if isinstance(classe, int) else None))\n",
-      "antigos": []
-    },
-    {
-      "o_que": "o clique no campo de texto não manda pedido",
-      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
-      "de": "        if(alvo.matches(CAMPO_DE_TEXTO)) return;\n",
-      "para": "",
-      "antigos": []
-    },
-    {
-      "o_que": "o campo com o foco reposto na volta à aba recebe o nome",
-      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
-      "de": "        if(el === document.activeElement) return !el.dataset.hefReposto;",
-      "para": "        if(el === document.activeElement) return true;",
-      "antigos": []
-    },
-    {
-      "o_que": "o bloco do campo com o foco reposto se redesenha",
-      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
-      "de": "f !== bloco && !f.dataset.hefReposto && bloco",
-      "para": "f !== bloco && bloco",
-      "antigos": []
-    },
-    {
-      "o_que": "quem digita no campo reposto não perde a letra",
-      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
-      "de": "function(){ if(alvo) delete alvo.dataset.hefReposto; }",
-      "para": "function(){}",
-      "antigos": []
-    },
-    {
-      "o_que": "o pedido que não gravou não sai aplicado",
-      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
-      "de": "        if isinstance(resposta, dict) and resposta.get(CHAVE_DO_NADA_A_GRAVAR):",
-      "para": "        if False:",
-      "antigos": []
-    },
-    {
-      "o_que": "o nome se grava pelo endereço com o controle fora da cena",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "        or _o_controle_do_endereco(alvo) or _aparelho_na_tela(alvo)",
-      "para": "        or _aparelho_na_tela(alvo)",
-      "antigos": []
-    },
-    {
-      "o_que": "o nome fica na máquina com o Bluetooth recusando",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "    with contextlib.suppress(Exception):\n        _alias_do_aparelho(endereco, nome)\n",
-      "para": "    _alias_do_aparelho(endereco, nome)\n",
-      "antigos": []
-    },
-    {
-      "o_que": "toda tela diz o nome dado",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/nome_do_jogador.py",
-      "de": "    return o_nome_de(nomes_dos_donos(), uniq) or nome_sem_dono(plastico)",
-      "para": "    return nome_sem_dono(plastico)",
-      "antigos": []
-    },
-    {
-      "o_que": "sem nome e sem cor toda tela diz Controle",
-      "arquivo": "src/hefesto_dualsense4unix/utils/nome_do_controle.py",
-      "de": "    return cor if cor not in (\"\", COR_SEM_LEITURA, NOMES_DE_FABRICA[0]) else SEM_NOME",
-      "para": "    return cor or SEM_NOME",
-      "antigos": []
-    },
-    {
-      "o_que": "ninguém lê a cor declarada por fora do leitor único",
-      "arquivo": "src/hefesto_dualsense4unix/cli/cmd_status.py",
-      "de": "    nome = como_se_chama(controle.get(\"uniq\"),",
-      "para": "    nome = str(controle.get(\"nome_declarado\") or \"\") or como_se_chama(controle.get(\"uniq\"),",
-      "antigos": []
-    },
-    {
-      "o_que": "quem recebe o acionador e quem se testa dizem o nome dado",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "    nome, via = dado or nome_sem_dono(m.get(\"nome\")), str(m.get(\"via\") or \"\")",
-      "para": "    nome, via = nome_sem_dono(m.get(\"nome\")), str(m.get(\"via\") or \"\")",
-      "antigos": []
-    },
-    {
-      "o_que": "as dicas do jogador e da luz dizem o nome dado",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a04_iluminacao.py",
-      "de": "        chamado = _nome_da_coluna(ctx, uniq)\n",
-      "para": "        chamado = nome\n",
-      "antigos": []
-    },
-    {
-      "o_que": "a dica da troca diz o nome dado do outro",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a04_iluminacao.py",
-      "de": "{**_da_mesa(ctx, uniq), \"nome\": _nome_da_coluna(ctx, uniq)}",
-      "para": "_da_mesa(ctx, uniq)",
-      "antigos": []
-    },
-    {
-      "o_que": "o nome dado não quebra a dica do jogador",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a04_iluminacao.py",
-      "de": "data-dica=\"{html.escape(dica)}\"",
-      "para": "data-dica=\"{dica}\"",
-      "antigos": []
-    },
-    {
-      "o_que": "o mapa das portas recebe o nome dado",
-      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
-      "de": "        mesa = mesa_com_o_nome(getattr(self, \"_mesa_de_agora\", ()))",
-      "para": "        mesa = list(getattr(self, \"_mesa_de_agora\", ()))",
-      "antigos": []
-    },
-    {
-      "o_que": "a linha que não conectou diz o nome dado",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "            \"nome\": ((tipo == \"controle\" and nome_do_jogador.o_nome_de(nomes, aparelho))\n                     or str(m.get(\"nome\") or \"\")),\n",
-      "para": "            \"nome\": str(m.get(\"nome\") or \"\"),\n",
-      "antigos": []
-    },
-    {
-      "o_que": "abrir outro adaptador solta a escolha velha",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "    if _ABERTO.get(\"escolhido\") != lid:\n",
-      "para": "    if False:\n",
-      "antigos": []
-    },
-    {
-      "o_que": "o escolhido que saiu da tela não recebe o aparelho",
-      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
-      "de": "    if any(str(lug[\"id\"]) == escolhido for lug in _CENA_NA_TELA.get(\"lugares\") or ()):\n",
-      "para": "    if escolhido:\n",
-      "antigos": []
-    },
-    {
-      "o_que": "a mudança de largura da janela não tira os avisos do lugar",
-      "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
-      "de": "      if(medidor) medidor.observe(t, {box: 'border-box'});",
-      "para": "      if(medidor) medidor.observe(t);",
-      "antigos": []
-    },
-    {
-      "o_que": "a lista aberta volta à altura quando a janela cresce",
-      "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
-      "de": "      lista.classList.remove('aperta'); lista.style.maxHeight = '';\n      var linha",
-      "para": "      var linha",
-      "antigos": []
-    },
-    {
-      "o_que": "o letreiro sem animação mostra o primeiro aviso, e não a faixa vazia",
-      "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
-      "de": "  .lt-trilho{{padding-left:{FOLGA_DO_LETREIRO_PX}px}}",
-      "para": "  .lt-trilho{{padding-left:100%}}",
-      "antigos": []
-    },
-    {
-      "o_que": "o Equilibrar e o Conectar crescem com a letra do piso",
-      "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
-      "de": "  #rd-secao > .quadro-topo .direita :is(.btn, .ar-legenda button){min-width:106px;padding-left:7px;",
-      "para": "  #rd-secao > .quadro-topo .direita :is(.btn, .ar-legenda button){width:106px;padding-left:7px;",
-      "antigos": [],
-      "sairam": [
-        "tests/unit/test_aba08_conexoes.py::test_a_letra_no_piso_da_janela_pequena_nao_vaza_do_equilibrar_nem_do_conectar"
-      ]
-    }
-  ],
-  "nao_mordem": [],
-  "teto_de_letras": {
-    "valor": 244500,
-    "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500."
+ "mordidas": [
+  {
+   "o_que": "o hub sem entrada livre no desenho recusa dizendo",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "    if not _logica_do_mapa().perguntar_o_hub():",
+   "para": "    if False:",
+   "antigos": [
+    "tests/unit/test_a_08_mostra_o_desenho_do_controle.py"
+   ]
+  },
+  {
+   "o_que": "o lugar que o gabinete não conhece é recusado ao gravar",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrada_a_entrada.py",
+   "de": "def _face_aceita(face: str, maquina: MaquinaConfig) -> bool:\n    if face in FACES or face in LUGARES_DA_PORTA:\n        return True",
+   "para": "def _face_aceita(face: str, maquina: MaquinaConfig) -> bool:\n    return True\n    if face in FACES or face in LUGARES_DA_PORTA:\n        return True",
+   "antigos": [
+    "tests/unit/test_a_08_um_mapear_so.py"
+   ]
+  },
+  {
+   "o_que": "a resposta que não é da lista do produto é recusada",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "    elif pedido in rotulo_do_tipo:\n        tipo = None if pedido == RESPOSTA_NAO_SEI[0] else pedido",
+   "para": "    elif True:\n        tipo = None if pedido == RESPOSTA_NAO_SEI[0] else pedido",
+   "antigos": [
+    "tests/unit/test_a_aba08_sugere_o_aparelho_e_o_usuario_confirma.py"
+   ]
+  },
+  {
+   "o_que": "renomear sem o adaptador da tela recusa dizendo",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "    if not isinstance(lug, dict):\n        raise ValueError(f\"o clique não disse um adaptador",
+   "para": "    if False:\n        raise ValueError(f\"o clique não disse um adaptador",
+   "antigos": [
+    "tests/unit/test_a_aba_08_conexoes_fecha_as_linhas.py"
+   ]
+  },
+  {
+   "o_que": "a animação que fica na tela anda em degraus",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "animation:ar-respira 1.8s steps(8) infinite alternate",
+   "para": "animation:ar-respira 1.8s infinite alternate",
+   "antigos": [
+    "tests/unit/test_a_conexoes_nao_redesenha_sem_parar.py"
+   ]
+  },
+  {
+   "o_que": "sem proposta o Equilibrar não arma",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "    if not _CENA_NA_TELA.get(\"proposta\"):\n        raise RuntimeError(\"já está equilibrado\")",
+   "para": "    if False:\n        raise RuntimeError(\"já está equilibrado\")",
+   "antigos": [
+    "tests/unit/test_a_conexoes_o_que_a_lista_achou.py"
+   ]
+  },
+  {
+   "o_que": "o controle parado diz que nada toca nele",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "NADA_TOCANDO = \"nada tocando neste controle agora\"",
+   "para": "NADA_TOCANDO = \"sem som neste controle agora\"",
+   "antigos": [
+    "tests/unit/test_a_conexoes_segue_o_desenho_aprovado.py"
+   ]
+  },
+  {
+   "o_que": "o desenho do controle de cor que some contra o fundo ganha o contorno",
+   "arquivo": "src/hefesto_dualsense4unix/interface/base-comum.js",
+   "de": "    const fraco = razao(cor, fundo(el)) < MINIMO, feito",
+   "para": "    const fraco = false, feito",
+   "antigos": []
+  },
+  {
+   "o_que": "a lâmpada do adaptador diz o que faz",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "                   f'data-alvo=\"{lid}\">{_ic(\"lampada\")}{QUEM_FUNCIONA_MELHOR}</button>')",
+   "para": "                   f'data-alvo=\"{lid}\">{_ic(\"lampada\")}</button>')",
+   "antigos": []
+  },
+  {
+   "o_que": "o adaptador aberto escreve o motivo do aviso",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "        f'<span class=\"motivo\">{dica}</span>' for dica in _avisos_do_lugar(lug).values())",
+   "para": "        f'<span class=\"motivo\">{dica}</span>' for dica in ())",
+   "antigos": []
+  },
+  {
+   "o_que": "o adaptador aberto e vazio diz que está vazio",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "    diz = (\"\" if moradores else f\"<span>{NADA_NO_ADAPTADOR}</span>\") + \"\".join(",
+   "para": "    diz = (\"\" if True else f\"<span>{NADA_NO_ADAPTADOR}</span>\") + \"\".join(",
+   "antigos": []
+  },
+  {
+   "o_que": "o corpo do adaptador vazio não sai cortado",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "      var piso = linha ? linha.offsetHeight + parseFloat(getComputedStyle(lista).paddingTop) : inteira;",
+   "para": "      var piso = linha ? linha.offsetHeight + parseFloat(getComputedStyle(lista).paddingTop) : 0;",
+   "antigos": []
+  },
+  {
+   "o_que": "a lâmpada aparece sem adaptador nenhum aberto",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "    if _tem_lampada(cena, str(lug[\"id\"])):",
+   "para": "    if o_lugar_aberto(cena) and _tem_lampada(cena, str(lug[\"id\"])):",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_aba08_conexoes.py::test_a_lampada_aparece_sem_o_usuario_abrir_caixa_nenhuma"
+   ]
+  },
+  {
+   "o_que": "o resultado copiado passa pela máscara, com o endereço até no nome",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "_formas.mascarar(texto_do_diagnostico(ficha), [uniq])",
+   "para": "texto_do_diagnostico(ficha)",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_aba08_conexoes.py::test_o_resultado_copiado_passa_pela_mascara_mesmo_com_endereco_no_nome"
+   ]
+  },
+  {
+   "o_que": "a troca de tema refaz o contorno do desenho",
+   "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
+   "de": "        self.rodar(CONTORNAR_DE_NOVO)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o receptor que não volta no prazo para dizendo a causa",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/receptor_sem_fio.py",
+   "de": "                self.causa, self.banda = CAUSA_DO_PRAZO[self.passo], None",
+   "para": "                self.causa, self.banda = \"\", None",
+   "antigos": []
+  },
+  {
+   "o_que": "a leitura pendurada além do teto não vale o valor velho na descoberta da faixa",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "    if _DESCOBERTA.sem_leitura(leitura, em_fundo.pendurada(leitura, TETO_DA_LEITURA_NO_GESTO_S)):\n        na_porta = None",
+   "para": "    if False:\n        na_porta = None",
+   "antigos": []
+  },
+  {
+   "o_que": "o quadrado cheio do arranjo não leva a marca de vazio",
+   "arquivo": "src/hefesto_dualsense4unix/interface/conexoes.py",
+   "de": "{\"\" if dentro or tomada else \" mm-vazia\"}",
+   "para": "{\" mm-vazia\"}",
+   "antigos": [
+    "tests/unit/test_arranjo_da_mesa_bate_com_o_mockup.py"
+   ]
+  },
+  {
+   "o_que": "o aparelho sem classe fica na entrada em que está",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/arranjo_da_mesa.py",
+   "de": "        if not atual or atual in plano:\n            continue\n        plano[atual] = aparelho.id",
+   "para": "        if True:\n            continue\n        plano[atual] = aparelho.id",
+   "antigos": [
+    "tests/unit/test_o_aparelho_sem_classe_fica_onde_esta.py"
+   ]
+  },
+  {
+   "o_que": "a zona morta recusada diz o motivo do serviço",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "        raise RuntimeError(str(corpo.get(\"motivo\") or f\"o Hefesto recusou: {corpo.get('status')}\"))\n\n\n@gesto(\"08-conexoes.html\", \"teste-motores\")",
+   "para": "        raise RuntimeError(f\"o Hefesto recusou: {corpo.get('status')}\")\n\n\n@gesto(\"08-conexoes.html\", \"teste-motores\")",
+   "antigos": [
+    "tests/unit/test_o_controle_se_testa_inteiro_na_aba_conexoes.py"
+   ]
+  },
+  {
+   "o_que": "o diagnóstico sem controle recusa dizendo",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "    if not uniq:\n        raise ValueError(\"diagnostico: o clique não disse em qual controle\")",
+   "para": "    if False:\n        raise ValueError(\"diagnostico: o clique não disse em qual controle\")",
+   "antigos": [
+    "tests/unit/test_o_diagnostico_mostra_o_que_o_hefesto_ja_mede.py"
+   ]
+  },
+  {
+   "o_que": "a ativação do rádio fica no diário com o nome de quem pediu",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "acordar(quem=\"tela\")",
+   "para": "acordar(quem=\"janela\")",
+   "antigos": [
+    "tests/unit/test_o_gesto_da_conexoes_acorda_o_radio_parado.py"
+   ]
+  },
+  {
+   "o_que": "a medida dada ao mapear segue na sessão",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrada_a_entrada.py",
+   "de": "return self._storm_dado if self._storm_dado is not None else _storm_do_log()",
+   "para": "return {} if self._storm_dado is not None else _storm_do_log()",
+   "antigos": [
+    "tests/unit/test_o_mapear_le_o_barramento_fora_do_fio_da_janela.py"
+   ]
+  },
+  {
+   "o_que": "escolher a entrada sem o aparelho ensina os dois tempos",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "este gesto tem dois \"",
+   "para": "este gesto tem 2 \"",
+   "antigos": [
+    "tests/unit/test_os_sete_de_conexoes_recusam_dizendo.py"
+   ]
+  },
+  {
+   "o_que": "quem perde canais sai sem número",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "<span class=\"nm\">{_x(linha.nome)}</span></li>'\n        for linha in linhas)",
+   "para": "<span class=\"nm\">{_x(linha.nome)}</span><span class=\"v\">\\u22125 canais</span></li>'\n        for linha in linhas)",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_aba08_conexoes.py::test_a_barra_dos_canais_diz_quantos_de_79",
+    "tests/unit/test_aba08_conexoes.py::test_quem_perde_canais_sai_so_com_o_desenho_e_o_nome_do_mais_atrapalhado_ao_menos"
+   ]
+  },
+  {
+   "o_que": "quem perde mais canais vem primeiro",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "    return [linha for linha, _n in sorted(perdas, key=lambda x: -x[1])]",
+   "para": "    return [linha for linha, _n in perdas]",
+   "antigos": []
+  },
+  {
+   "o_que": "o receptor que entra ou sai com a janela aberta faz a mesa se reler",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "        if selo != _SELO_DO_BARRAMENTO[0]:",
+   "para": "        if _SELO_DO_BARRAMENTO[0] is None:",
+   "antigos": []
+  },
+  {
+   "o_que": "o barramento parado não se relê",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "is None else math.inf)",
+   "para": "is None else 0.0)",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle se arrasta com a procura ligada: só quem muda de lugar ocupa o rádio",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "    ocupado = any(m.get(\"aparelho\") for m in esperando)",
+   "para": "    ocupado = bool(esperando)",
+   "antigos": []
+  },
+  {
+   "o_que": "o mover toma a vez da procura na central",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+   "de": "        if pedido is not None and pedido not in {a.endereco for a in self._adaptadores() or ()}:\n            return\n",
+   "para": "        return\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle pego pelo nome se arrasta",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "      if(escrevendo && l.contains(escrevendo)) return;\n      if(l.contains(document.activeElement)) document.activeElement.blur();\n",
+   "para": "      if(l.contains(document.activeElement) && document.activeElement.classList.contains('nome')) return;\n",
+   "antigos": []
+  },
+  {
+   "o_que": "fechar o Conectar para a procura antes de a tela pintar",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "    function fecharPeloUsuario(){ pararAProcura(); fecharPainel(); }",
+   "para": "    function fecharPeloUsuario(){ fecharPainel(); }",
+   "antigos": []
+  },
+  {
+   "o_que": "fechar o painel não derruba quem está pareando",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+   "de": "                if conectando is None or not conectando.em_curso:\n                    return",
+   "para": "                if janela is None and (conectando is None or not conectando.em_curso):\n                    return",
+   "antigos": []
+  },
+  {
+   "o_que": "o aparelho ligado e sem hidraw se move em vez de virar a escolha da procura",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+   "de": "not janela_aberta or self._esta_ligado(alvo)):",
+   "para": "not janela_aberta or self._onde_esta(_hex12(alvo))):",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_aba08_conexoes.py::test_o_teclado_ligado_toma_a_vez_da_procura_e_fechar_nao_derruba_quem_pareia"
+   ]
+  },
+  {
+   "o_que": "a central leva a aparência de quem se move",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/central_do_radio.py",
+   "de": "        aparencia = next((o.aparencia for o in objetos if o.aparencia), None)\n",
+   "para": "        aparencia = None\n",
+   "antigos": []
+  },
+  {
+   "o_que": "quem não conectou tem o tipo lido pela aparência também",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "        tipo = (\"controle\" if m.get(\"e_controle\", True)\n                else _tipo_do_aparelho(str(m.get(\"icone\") or \"\"),\n                                       classe if isinstance(classe, int) else None,\n                                       m.get(\"aparencia\")))\n",
+   "para": "        tipo = (\"controle\" if m.get(\"e_controle\", True)\n                else _tipo_do_aparelho(str(m.get(\"icone\") or \"\"),\n                                       classe if isinstance(classe, int) else None))\n",
+   "antigos": []
+  },
+  {
+   "o_que": "quem se espera tem o tipo lido pela aparência também",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "        tipo = (\"controle\" if m.get(\"e_controle\")\n                else _tipo_do_aparelho(str(m.get(\"icone\") or \"\"),\n                                       classe if isinstance(classe, int) else None,\n                                       m.get(\"aparencia\")))\n",
+   "para": "        tipo = (\"controle\" if m.get(\"e_controle\")\n                else _tipo_do_aparelho(str(m.get(\"icone\") or \"\"),\n                                       classe if isinstance(classe, int) else None))\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o clique no campo de texto não manda pedido",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "        if(alvo.matches(CAMPO_DE_TEXTO)) return;\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o campo com o foco reposto na volta à aba recebe o nome",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "        if(el === document.activeElement) return !el.dataset.hefReposto;",
+   "para": "        if(el === document.activeElement) return true;",
+   "antigos": []
+  },
+  {
+   "o_que": "o bloco do campo com o foco reposto se redesenha",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "f !== bloco && !f.dataset.hefReposto && bloco",
+   "para": "f !== bloco && bloco",
+   "antigos": []
+  },
+  {
+   "o_que": "quem digita no campo reposto não perde a letra",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "function(){ if(alvo) delete alvo.dataset.hefReposto; }",
+   "para": "function(){}",
+   "antigos": []
+  },
+  {
+   "o_que": "o pedido que não gravou não sai aplicado",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "        if isinstance(resposta, dict) and resposta.get(CHAVE_DO_NADA_A_GRAVAR):",
+   "para": "        if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "o nome se grava pelo endereço com o controle fora da cena",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "        or _o_controle_do_endereco(alvo) or _aparelho_na_tela(alvo)",
+   "para": "        or _aparelho_na_tela(alvo)",
+   "antigos": []
+  },
+  {
+   "o_que": "o nome fica na máquina com o Bluetooth recusando",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "    with contextlib.suppress(Exception):\n        _alias_do_aparelho(endereco, nome)\n",
+   "para": "    _alias_do_aparelho(endereco, nome)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "toda tela diz o nome dado",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/nome_do_jogador.py",
+   "de": "    return o_nome_de(nomes_dos_donos(), uniq) or nome_sem_dono(plastico)",
+   "para": "    return nome_sem_dono(plastico)",
+   "antigos": []
+  },
+  {
+   "o_que": "sem nome e sem cor toda tela diz Controle",
+   "arquivo": "src/hefesto_dualsense4unix/utils/nome_do_controle.py",
+   "de": "    return cor if cor not in (\"\", COR_SEM_LEITURA, NOMES_DE_FABRICA[0]) else SEM_NOME",
+   "para": "    return cor or SEM_NOME",
+   "antigos": []
+  },
+  {
+   "o_que": "ninguém lê a cor declarada por fora do leitor único",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_status.py",
+   "de": "    nome = como_se_chama(controle.get(\"uniq\"),",
+   "para": "    nome = str(controle.get(\"nome_declarado\") or \"\") or como_se_chama(controle.get(\"uniq\"),",
+   "antigos": []
+  },
+  {
+   "o_que": "quem recebe o acionador e quem se testa dizem o nome dado",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "    nome, via = dado or nome_sem_dono(m.get(\"nome\")), str(m.get(\"via\") or \"\")",
+   "para": "    nome, via = nome_sem_dono(m.get(\"nome\")), str(m.get(\"via\") or \"\")",
+   "antigos": []
+  },
+  {
+   "o_que": "as dicas do jogador e da luz dizem o nome dado",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a04_iluminacao.py",
+   "de": "        chamado = _nome_da_coluna(ctx, uniq)\n",
+   "para": "        chamado = nome\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a dica da troca diz o nome dado do outro",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a04_iluminacao.py",
+   "de": "{**_da_mesa(ctx, uniq), \"nome\": _nome_da_coluna(ctx, uniq)}",
+   "para": "_da_mesa(ctx, uniq)",
+   "antigos": []
+  },
+  {
+   "o_que": "o nome dado não quebra a dica do jogador",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a04_iluminacao.py",
+   "de": "data-dica=\"{html.escape(dica)}\"",
+   "para": "data-dica=\"{dica}\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o mapa das portas recebe o nome dado",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "        mesa = mesa_com_o_nome(getattr(self, \"_mesa_de_agora\", ()))",
+   "para": "        mesa = list(getattr(self, \"_mesa_de_agora\", ()))",
+   "antigos": []
+  },
+  {
+   "o_que": "a linha que não conectou diz o nome dado",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "            \"nome\": ((tipo == \"controle\" and nome_do_jogador.o_nome_de(nomes, aparelho))\n                     or str(m.get(\"nome\") or \"\")),\n",
+   "para": "            \"nome\": str(m.get(\"nome\") or \"\"),\n",
+   "antigos": []
+  },
+  {
+   "o_que": "abrir outro adaptador solta a escolha velha",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "    if _ABERTO.get(\"escolhido\") != lid:\n",
+   "para": "    if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o escolhido que saiu da tela não recebe o aparelho",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "    if any(str(lug[\"id\"]) == escolhido for lug in _CENA_NA_TELA.get(\"lugares\") or ()):\n",
+   "para": "    if escolhido:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a mudança de largura da janela não tira os avisos do lugar",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "      } else lugar = do_x(x);",
+   "para": "      } else lugar = 0;",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_aba08_conexoes.py::test_a_mudanca_de_largura_nao_tira_os_avisos_do_lugar"
+   ]
+  },
+  {
+   "o_que": "a lista aberta volta à altura quando a janela cresce",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "      lista.classList.remove('aperta'); lista.style.maxHeight = '';\n      var linha",
+   "para": "      var linha",
+   "antigos": []
+  },
+  {
+   "o_que": "o letreiro sem animação mostra o primeiro aviso, e não a faixa vazia",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "  .lt-trilho{{padding-left:{FOLGA_DO_LETREIRO_PX}px}}",
+   "para": "  .lt-trilho{{padding-left:100%}}",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_aba08_conexoes.py::test_a_faixa_dos_avisos_nunca_nasce_vazia"
+   ]
+  },
+  {
+   "o_que": "o Equilibrar e o Conectar crescem com a letra do piso",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "  #rd-secao > .quadro-topo .direita :is(.btn, .ar-legenda button){min-width:106px;padding-left:7px;",
+   "para": "  #rd-secao > .quadro-topo .direita :is(.btn, .ar-legenda button){width:106px;padding-left:7px;",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_aba08_conexoes.py::test_a_letra_no_piso_da_janela_pequena_nao_vaza_do_equilibrar_nem_do_conectar"
+   ]
+  },
+  {
+   "o_que": "o convite da faixa pergunta quem está no rádio",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "if _se_descobre(viz) and (no_radio or _em_descoberta(str(viz[\"id\"])))",
+   "para": "if _se_descobre(viz)",
+   "antigos": []
+  },
+  {
+   "o_que": "um controle só não decide o convite da mesa misturada",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "    return any(_controles_no_radio(cena, str(lug[\"id\"])) for lug in cena.get(\"lugares\") or ())\n",
+   "para": "    return next((not a.get(\"usb\") for a in sorted(\n        cena.get(\"aparelhos\") or (), key=lambda a: str(a[\"id\"])) if a.get(\"tipo\") == \"controle\"), False)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o gesto sem controle no rádio recusa com a frase",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "    if not _ha_controle_no_radio(_CENA_NA_TELA):\n",
+   "para": "    if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o receptor lido do kernel, que a linha convida, abre a medida no clique",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "    return _e_receptor_na_tela(viz) or nome_do_grupo(viz)[2] == GLIFO_SEM_NOME\n",
+   "para": "    return bool(viz.get(\"receptor\")) or nome_do_grupo(viz)[2] == GLIFO_SEM_NOME\n",
+   "antigos": []
+  },
+  {
+   "o_que": "medir o Wi-Fi também pede controle no rádio",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "    if not _ha_controle_no_radio(cena):\n        return set()\n",
+   "para": "",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_aba08_conexoes.py::test_a_repintura_dos_avisos_segue_de_onde_estava"
+   ]
+  },
+  {
+   "o_que": "o tentar de novo some quando ninguém está no rádio",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "_o_tentar_de_novo(d.chave) if _ha_controle_no_radio(cena) else \"\"",
+   "para": "_o_tentar_de_novo(d.chave)",
+   "antigos": []
+  },
+  {
+   "o_que": "a medida em curso segue na linha quando o controle sai do rádio",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "(no_radio or _em_descoberta(str(viz[\"id\"])))",
+   "para": "no_radio",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle que ainda espera parear não entra em quem perde",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "                          and not (so_no_ar and a.get(\"esperando\")))\n",
+   "para": "                          )\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o botão do tipo do rádio vizinho leva no value o rótulo",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "        f'value=\"{_x(tipo)}\">{_ic(glifos[tipo], \"ds\" if glifos[tipo] == \"ds\" else \"\")}'",
+   "para": "        f'value=\"{_x(rotulo)}\">{_ic(glifos[tipo], \"ds\" if glifos[tipo] == \"ds\" else \"\")}'",
+   "antigos": []
+  },
+  {
+   "o_que": "o gesto do tipo do rádio procura a resposta pelo rótulo",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "    elif pedido in rotulo_do_tipo:\n",
+   "para": "    elif pedido in rotulo_do_tipo.values():\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o botão da face da entrada leva no value o nome da face",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "        f'value=\"{_ee.identificador_do_lugar(f)}\" title=\"Cria uma entrada nesta face para este '",
+   "para": "        f'value=\"{f}\" title=\"Cria uma entrada nesta face para este '",
+   "antigos": []
+  },
+  {
+   "o_que": "a lista de lugares da entrada sai sem identificador",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "{\"\".join(f'<option value=\"{_ee.identificador_do_lugar(l)}\">{l}</option>' for l in _ee.LUGARES_DA_PORTA)}",
+   "para": "{\"\".join(f'<option>{l}</option>' for l in _ee.LUGARES_DA_PORTA)}",
+   "antigos": []
+  },
+  {
+   "o_que": "o gesto da face entrega ao laço o que a tela mandou, sem ler o identificador",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "    face = ee.lugar_do_identificador(str(o.get(\"valor\") or \"\"), ee.FACES)\n",
+   "para": "    face = str(o.get(\"valor\") or \"\")\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o gesto de gravar a entrada entrega o lugar como a tela mandou",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "    lugar = _o_lugar_pedido(pedido) if pedido else None\n",
+   "para": "    lugar = pedido or None\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o identificador de um lugar que não é face passa como face",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrada_a_entrada.py",
+   "de": "    if nome is None or nome not in entre:\n",
+   "para": "    if nome is None:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a lista de lugares dos primeiros passos leva no value o nome mostrado",
+   "arquivo": "src/hefesto_dualsense4unix/interface/primeiros_passos.py",
+   "de": "        f'<option value=\"{identificador_do_lugar(lugar)}\">{_e(lugar)}</option>'\n",
+   "para": "        f'<option value=\"{_e(lugar)}\">{_e(lugar)}</option>'\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o gesto de anotar a entrada sem resposta entrega o lugar como a tela mandou",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/primeiros_passos.py",
+   "de": "            ee.lugar_do_identificador(pedido, ee.LUGARES_DA_PORTA) if pedido else None)\n",
+   "para": "            pedido or None)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "parado, o letreiro não anda nem pede camada",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "{duration: dura, id: 'lt-volta'}",
+   "para": "{duration: dura, id: 'lt-volta', iterations: Infinity}",
+   "antigos": []
+  },
+  {
+   "o_que": "o ponteiro nas pontas faz o letreiro andar para aquele lado",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "      return ponto[0] - r.left < faixa ? 1 : r.right - ponto[0] < faixa ? -1 : 0;",
+   "para": "      return 0;",
+   "antigos": []
+  },
+  {
+   "o_que": "o botão do aviso não foge do ponteiro",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "      if(!e || no_botao(e)) return 0;",
+   "para": "      if(!e) return 0;",
+   "antigos": []
+  },
+  {
+   "o_que": "no menos movimento a vez de cada aviso acaba no primeiro",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "        if(vez) trocar(por, 1, VEZ);\n        else olhar();",
+   "para": "        trocar(por, 1, VEZ);",
+   "antigos": []
+  },
+  {
+   "o_que": "a repintura com os mesmos avisos não recomeça a volta",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "      deve = deve || texto !== era;",
+   "para": "      deve = true;",
+   "antigos": []
+  },
+  {
+   "o_que": "no menos movimento a repintura deixa sob o mouse o aviso que estava lá",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "      vez = Math.max(0, onde.map(function(c){ return c.id; }).indexOf(na_vez && na_vez.id));",
+   "para": "      vez = 0;",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_aba08_conexoes.py::test_no_movimento_reduzido_o_aviso_da_vez_fica_sob_o_mouse_nas_repinturas"
+   ]
+  },
+  {
+   "o_que": "com o mouse no meio, o letreiro para na volta",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "dentro = e || letreiro().contains(document.activeElement);",
+   "para": "dentro = false;",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_aba08_conexoes.py::test_o_letreiro_fica_parado_sob_o_mouse_nas_repinturas_e_segue_quando_ele_sai"
+   ]
+  },
+  {
+   "o_que": "o foco do teclado traz o aviso cortado inteiro para a vista",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "      else if(r.right > l.right) andar(r.right - l.right + FOLGA, DEPRESSA, 'foco');",
+   "para": "",
+   "antigos": []
   }
+ ],
+ "nao_mordem": [],
+ "teto_de_letras": {
+  "valor": 253292,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. O convite da faixa por transporte, de um a quatro controles, com o clique, a recusa e o controle que ainda espera parear, subiu o teto ao tamanho de hoje. Em 24/12/2026 entram a régua do tipo do rádio e a da face e do lugar da entrada, que viajam pelo identificador com o texto trocado: 246 746 letras. No mesmo dia a mesma régua passa a cobrir o lugar da entrada sem resposta, anotada nos primeiros passos: 247 406 letras. Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 253292 letras."
+ }
 }

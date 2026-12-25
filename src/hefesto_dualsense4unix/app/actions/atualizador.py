@@ -276,6 +276,7 @@ class Escolha:
     perguntada_em: float = 0.0
     seguradas: dict[str, str] = field(default_factory=dict)
     canal: str = CANAL_PADRAO
+    subiu_em: dict[str, float] = field(default_factory=dict)
 
     def marcada(self, peca: Peca) -> bool:
         return bool(self.marcadas.get(peca.id, peca.marcada_por_padrao)) and peca.volta == 1
@@ -298,6 +299,7 @@ def ler_a_escolha() -> Escolha:
     marcadas = dado.get("marcadas")
     seguradas = dado.get("seguradas")
     canal = dado.get("canal")
+    subiu_em = dado.get("subiu_em")
     return Escolha(
         sozinho=bool(dado.get("sozinho", False)),
         dias=max(DIAS_MINIMO, min(DIAS_MAXIMO, dias)),
@@ -308,6 +310,8 @@ def ler_a_escolha() -> Escolha:
         seguradas={str(k): str(v) for k, v in seguradas.items()} if isinstance(seguradas, dict)
         else {},
         canal=canal if canal in CANAIS else CANAL_PADRAO,
+        subiu_em={str(k): float(v) for k, v in subiu_em.items() if isinstance(v, int | float)}
+        if isinstance(subiu_em, dict) else {},
     )
 
 
@@ -317,7 +321,8 @@ def gravar_a_escolha(escolha: Escolha) -> None:
 
 def mudar_a_escolha(*, sozinho: bool | None = None, dias: int | None = None,
                     peca: str | None = None, marcada: bool | None = None,
-                    perguntada_em: float | None = None, canal: str | None = None) -> Escolha:
+                    perguntada_em: float | None = None, canal: str | None = None,
+                    subiu_em: dict[str, float] | None = None) -> Escolha:
     escolha = ler_a_escolha()
     if canal in CANAIS:
         escolha.canal = str(canal)
@@ -329,12 +334,14 @@ def mudar_a_escolha(*, sozinho: bool | None = None, dias: int | None = None,
         escolha.marcadas[peca] = bool(marcada)
     if perguntada_em is not None:
         escolha.perguntada_em = float(perguntada_em)
+    escolha.subiu_em.update(subiu_em or {})
     gravar_a_escolha(escolha)
     return escolha
 
 
-def prazo_vencido(escolha: Escolha, agora: float) -> bool:
-    return agora - escolha.perguntada_em >= escolha.dias * DIA_S
+def prazo_vencido(escolha: Escolha, agora: float, peca: str = "") -> bool:
+    ultima = max(escolha.perguntada_em, escolha.subiu_em.get(peca, 0.0))
+    return agora - ultima >= escolha.dias * DIA_S
 
 
 def data_do_github(texto: str) -> float:
@@ -360,6 +367,14 @@ def corte_da_quarentena(agora: float, escolha: Escolha | None = None) -> float |
 
 def passou_a_quarentena(publicada_em: float, corte: float | None) -> bool:
     return corte is None or 0 < publicada_em <= corte
+
+
+def pode_subir_sozinho(peca: str, agora: float, *, publicada_em: float = 0.0,
+                       marcada: bool = True, escolha: Escolha | None = None) -> bool:
+    escolha = ler_a_escolha() if escolha is None else escolha
+    return (escolha.sozinho and escolha.marcadas.get(peca, marcada)
+            and prazo_vencido(escolha, agora, peca)
+            and sobe_sozinha_em(publicada_em, escolha) <= agora)
 
 
 def _chave_do_que_ja_esta(versoes: Versoes) -> str:
@@ -462,7 +477,8 @@ def novas(conferencia: dict[str, Any], escolha: Escolha | None = None,
                 publicada = float(item.get("publicada_em") or 0)
             except (TypeError, ValueError):
                 publicada = 0.0
-            if sobe_sozinha_em(publicada, escolha) > sozinha_em:
+            if not pode_subir_sozinho(str(item.get("id")), sozinha_em, publicada_em=publicada,
+                                      marcada=bool(item.get("marcada", True)), escolha=escolha):
                 continue
         if so_marcadas and not escolha.marcadas.get(str(item.get("id")),
                                                     bool(item.get("marcada", True))):
@@ -1343,9 +1359,8 @@ def _conferir_e_soltar(soltar_: Callable[[Sequence[str]], bool],
     except Exception as erro:
         _anotar(f"vigia: {erro}")
         return False
-    escolha = ler_a_escolha()
-    if escolha.sozinho and prazo_vencido(escolha, agora()) and not em_curso():
-        ids = novas(conferencia, escolha, sozinha_em=agora())
+    if not em_curso():
+        ids = novas(conferencia, sozinha_em=agora())
         if ids and soltar_(ids):
             mudar_a_escolha(perguntada_em=agora())
     return True

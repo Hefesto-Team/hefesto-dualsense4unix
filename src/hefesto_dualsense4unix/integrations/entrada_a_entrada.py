@@ -32,6 +32,8 @@ from hefesto_dualsense4unix.utils.lugar import (
 )
 from hefesto_dualsense4unix.utils.maquina import (
     CALCULADOS_DA_ENTRADA,
+    ID_DO_LUGAR_DE_FABRICA,
+    LUGARES_DE_FABRICA,
     TIPOS_DE_RADIO,
     MapaDaMesa,
     MaquinaConfig,
@@ -68,19 +70,19 @@ from hefesto_dualsense4unix.utils.rotulo_da_entrada import rotulo as _rotulo
 logger = get_logger(__name__)
 
 
-FACE_FRENTE = "Frente do gabinete"
-FACE_ATRAS = "Atrás do gabinete"
-FACE_HUB = "Num hub ou extensão"
-FACE_ESCRIVANINHA = "Na escrivaninha"
+FACE_FRENTE = LUGARES_DE_FABRICA["frente"]
+FACE_ATRAS = LUGARES_DE_FABRICA["atras"]
+FACE_HUB = LUGARES_DE_FABRICA["hub"]
+FACE_ESCRIVANINHA = LUGARES_DE_FABRICA["escrivaninha"]
 FACES = (FACE_FRENTE, FACE_ATRAS, FACE_HUB, FACE_ESCRIVANINHA)
 
 LUGAR_FRENTE = FACE_FRENTE
 LUGAR_TRASEIRA = FACE_ATRAS
-LUGAR_TOPO = "Topo do gabinete"
-LUGAR_LATERAL = "Lateral do gabinete"
+LUGAR_TOPO = LUGARES_DE_FABRICA["topo"]
+LUGAR_LATERAL = LUGARES_DE_FABRICA["lateral"]
 LUGAR_HUB = FACE_HUB
-LUGAR_MONITOR = "No monitor"
-LUGAR_OUTRO = "Outro lugar"
+LUGAR_MONITOR = LUGARES_DE_FABRICA["monitor"]
+LUGAR_OUTRO = LUGARES_DE_FABRICA["outro"]
 LUGARES_DA_PORTA = (
     LUGAR_FRENTE,
     LUGAR_TRASEIRA,
@@ -95,6 +97,17 @@ FACE_QUE_E_PERTO = FACE_FRENTE
 FACE_QUE_E_ALTO = FACE_HUB
 
 FACE_EM_PE = FACE_ATRAS
+
+
+def identificador_do_lugar(nome: str) -> str:
+    return ID_DO_LUGAR_DE_FABRICA[nome]
+
+
+def lugar_do_identificador(identificador: str, entre: Sequence[str]) -> str:
+    nome = LUGARES_DE_FABRICA.get(identificador)
+    if nome is None or nome not in entre:
+        raise ValueError(f"{identificador!r} não é um lugar do gabinete que o produto conhece")
+    return nome
 
 LIGACOES_DECLARAVEIS = ("hub",)
 TIPOS_DECLARAVEIS_DO_APARELHO = tuple(tipo for tipo, _rotulo in TIPOS_DE_RADIO)
@@ -2256,7 +2269,9 @@ __all__ = [
     "declarar_o_lugar_da_entrada",
     "ensinar_a_entrada",
     "faces_dos_hubs",
+    "identificador_do_lugar",
     "ler_o_mapa",
+    "lugar_do_identificador",
     "nome_da_entrada",
     "nome_da_porta",
     "nome_do_lugar",

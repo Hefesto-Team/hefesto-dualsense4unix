@@ -266,11 +266,301 @@
       "de": "PASTAS_DE_IMAGEM = (\"docs/usage/assets\", \"docs/usage/assets/glifos\", ",
       "para": "PASTAS_DE_IMAGEM = (\"docs/usage/assets\", ",
       "antigos": []
+    },
+    {
+      "o_que": "portão sem linha na tabela da conferência passa calado",
+      "arquivo": "scripts/conferir.py",
+      "de": "    ruins += [f\"{p}: o portão do scripts/portoes.sh não tem linha em docs/data/conferencia.csv\" for p in sorted(portoes - com_linha)]\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "a conferência roda teste que não cita o arquivo mudado",
+      "arquivo": "scripts/conferir.py",
+      "de": "por_teste = {nome: citados & alvo for",
+      "para": "por_teste = {nome: citados for",
+      "antigos": []
+    },
+    {
+      "o_que": "o recibo da conferência não vê o arquivo que mudou",
+      "arquivo": "scripts/conferir.py",
+      "de": "    partes += [f\"{n}:{h}\" for n, h in sorted(v.estado.items()) if not globs or n in fixos or casa(n, globs)]\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "regra pequena recusa a entrada sem ser trava",
+      "arquivo": "scripts/conferir.py",
+      "de": "\"trava\" if trava else \"aviso\", linha[\"regra\"]",
+      "para": "\"trava\", linha[\"regra\"]",
+      "antigos": []
+    },
+    {
+      "o_que": "o gancho do envio cobra a lista em segredo de quem não a tem",
+      "arquivo": "scripts/hooks/pre-push",
+      "de": "if [ -n \"$lista\" ]; then",
+      "para": "if true; then",
+      "antigos": []
+    },
+    {
+      "o_que": "a preparação troca os ganchos de quem já tem os seus",
+      "arquivo": "scripts/dev_bootstrap.sh",
+      "de": "if [[ -z \"$(git -C \"$RAIZ\" config --get core.hooksPath || true)\" ]]; then",
+      "para": "if true; then",
+      "antigos": []
+    },
+    {
+      "o_que": "o robô grava fluxo do GitHub vindo do pull request",
+      "arquivo": "scripts/ci/robo.py",
+      "de": "        if caminho.startswith(VEDADOS) or caminho in aceitos:",
+      "para": "        if caminho in aceitos:",
+      "antigos": []
+    },
+    {
+      "o_que": "atualização pequena entra com commit sem assinatura conferida",
+      "arquivo": "scripts/ci/robo.py",
+      "de": "        if not ((c.get(\"commit\") or {}).get(\"verification\") or {}).get(\"verified\"):\n            return False\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o comentário do robô repete a marcação de quem enviou",
+      "arquivo": "scripts/ci/robo.py",
+      "de": "    return texto.replace(\"`\", \"'\").replace(\"@\", \"(a)\").replace(\"<\", \"‹\").replace(\">\", \"›\")[:teto]",
+      "para": "    return texto[:teto]",
+      "antigos": []
+    },
+    {
+      "o_que": "o robô aceita pull request com outra cabeça que não a da corrida",
+      "arquivo": "scripts/ci/robo.py",
+      "de": "        if pr[\"head\"][\"sha\"] == sha and (pr[\"head\"].get(\"repo\") or {}).get(\"full_name\") == dono:",
+      "para": "        if (pr[\"head\"].get(\"repo\") or {}).get(\"full_name\") == dono:",
+      "antigos": []
+    },
+    {
+      "o_que": "a régua de autoria aceita qualquer endereço que entrou pelo GitHub",
+      "arquivo": "scripts/check_autoria.py",
+      "de": "    if pelo_github and DE_FORA_PELO_GITHUB.fullmatch(ae.strip(\"<>\").lower()):",
+      "para": "    if pelo_github:",
+      "antigos": []
+    },
+    {
+      "o_que": "ação de fora volta a ser presa por etiqueta",
+      "arquivo": ".github/workflows/semana.yml",
+      "de": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
+      "para": "actions/checkout@v7",
+      "antigos": []
+    },
+    {
+      "o_que": "robô entra na lista de quem contribuiu",
+      "arquivo": "scripts/ci/creditos.py",
+      "de": " or nome.endswith(\"[bot]\") or nome.casefold() in fora",
+      "para": " or nome.casefold() in fora",
+      "antigos": []
+    },
+    {
+      "o_que": "a configuração do GitHub escreve sem ninguém pedir",
+      "arquivo": "scripts/github/aplicar.py",
+      "de": "    a.conferir = a.conferir or not (a.aplicar or a.acertar_os_marcos)\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o conserto do commit por caminho não chega ao índice de quem commita",
+      "arquivo": "scripts/conferir.py",
+      "de": "    if \"next-index\" in os.environ.get(\"GIT_INDEX_FILE\", \"\") and trava.is_file():\n        subprocess.run([\"git\", \"add\"",
+      "para": "    if False:\n        subprocess.run([\"git\", \"add\"",
+      "antigos": []
+    },
+    {
+      "o_que": "o roteiro das extensões grava sem o --valer",
+      "arquivo": "scripts/ci/extensao.py",
+      "de": "            if a.valer:\n",
+      "para": "            if True:\n",
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_portao_processo.py::test_a_extensao_nasce_com_a_conferencia_e_a_que_ja_existe_a_recebe_por_roteiro"
+      ]
+    },
+    {
+      "o_que": "o fluxo das extensões deixa de rodar os testes da extensão",
+      "arquivo": ".github/workflows/extensao.yml",
+      "de": "        run: python -m pytest\n",
+      "para": "        run: true\n",
+      "antigos": []
+    },
+    {
+      "o_que": "no contêiner, o git volta a clonar a pasta de outro dono sem a ter aceitado",
+      "arquivo": "scripts/conferir.py",
+      "de": "              \"git config --global --add safe.directory '*'; git clone -q /fonte /w; cd /w; \"\n",
+      "para": "              \"git clone -q /fonte /w; git config --global --add safe.directory '*'; cd /w; \"\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o texto de quem enviou volta a quebrar a linha e sai da caixa de código do comentário",
+      "arquivo": "scripts/ci/robo.py",
+      "de": "    texto = re.sub(r\"[\\x00-\\x08\\x0a-\\x1f\\x7f\\u2028\\u2029]\", \" \", str(texto))\n",
+      "para": "    texto = re.sub(r\"[\\x00-\\x08\\x0b-\\x1f\\x7f]\", \"\", str(texto))\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a marcação de quem enviou volta a entrar no comentário do robô",
+      "arquivo": "scripts/ci/robo.py",
+      "de": ".replace(\"<\", \"‹\").replace(\">\", \"›\")[:teto]",
+      "para": "[:teto]",
+      "antigos": []
+    },
+    {
+      "o_que": "o nome do ramo volta a entrar cru no endereço em que o robô grava",
+      "arquivo": "scripts/ci/robo.py",
+      "de": "git/refs/heads/{no_endereco(ramo)}\"",
+      "para": "git/refs/heads/{ramo}\"",
+      "antigos": []
+    },
+    {
+      "o_que": "o nome do ramo volta a entrar cru na busca do pull request",
+      "arquivo": "scripts/ci/robo.py",
+      "de": "head={no_endereco(dono.split('/')[0] + ':' + ramo)}&per_page=100",
+      "para": "head={dono.split('/')[0]}:{ramo}&per_page=100",
+      "antigos": []
+    },
+    {
+      "o_que": "a atualização que mexe nos fluxos volta a entrar sem revisão",
+      "arquivo": "scripts/ci/robo.py",
+      "de": "DE_DEPENDENCIA = (\"pyproject.toml\", \"constraints.txt\", \"travas-python.txt\", \"requirements*.txt\")\n",
+      "para": "DE_DEPENDENCIA = (\"pyproject.toml\", \"constraints.txt\", \"travas-python.txt\", \"requirements*.txt\", \".github/workflows/*.yml\")\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a pasta do conserto pode ser um elo para fora",
+      "arquivo": "scripts/ci/robo.py",
+      "de": "    if (pasta / \"arquivos\").is_symlink():\n        raise Recusa(\"a pasta do conserto não é uma pasta comum\")\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "a entrada no dev volta a herdar todos os segredos",
+      "arquivo": ".github/workflows/pr.yml",
+      "de": "    secrets:\n      AUTORIA_VEDADOS: ${{ secrets.AUTORIA_VEDADOS }}\n      HEFESTO_BIBLIOTECA_VEDADA: ${{ secrets.HEFESTO_BIBLIOTECA_VEDADA }}\n",
+      "para": "    secrets: inherit\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a chave do aplicativo sai do ambiente que só o dev alcança",
+      "arquivo": ".github/workflows/conserto.yml",
+      "de": "    environment: conserto\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o ambiente da chave deixa de valer só para o dev",
+      "arquivo": ".github/repositorio.yml",
+      "de": "  - nome: conserto\n    revisores: []\n    impedir_autoaprovacao: false\n    ramos: [dev]\n",
+      "para": "  - nome: conserto\n    revisores: []\n    impedir_autoaprovacao: false\n    tags: [\"v*\"]\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o enxuto do pull request volta a baixar o roteiro do ramo",
+      "arquivo": ".github/workflows/enxuto.yml",
+      "de": "hefesto-dualsense4unix/$ENXUTO_COMMIT/scripts/enxuto.py\"",
+      "para": "hefesto-dualsense4unix/dev/scripts/enxuto.py\"",
+      "antigos": []
+    },
+    {
+      "o_que": "o roteiro baixado roda sem a soma conferida",
+      "arquivo": ".github/workflows/enxuto.yml",
+      "de": "            echo \"$ENXUTO_SOMA  $RUNNER_TEMP/enxuto.py\" | sha256sum -c - || { echo \"enxuto: o roteiro baixado não é o do commit fixado; nada rodou\"; exit 1; }\n",
+      "para": "            true\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o roteiro das extensões copia o kit para quem não o leva",
+      "arquivo": "scripts/ci/extensao.py",
+      "de": "    if (pasta / O_KIT[1]).is_file():\n",
+      "para": "    if True:\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o roteiro das extensões troca o fluxo que a extensão já tem",
+      "arquivo": "scripts/ci/extensao.py",
+      "de": "    vai = [O_FLUXO] if not (pasta / O_FLUXO[1]).is_file() else []\n",
+      "para": "    vai = [O_FLUXO]\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o conferidor da casa volta a reprovar a extensão recém-criada",
+      "arquivo": ".github/workflows/extensao.yml",
+      "de": "        continue-on-error: ${{ !inputs.conferidor-trava }}\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "a configuração volta a desfazer calada a etapa que o GitHub já tem",
+      "arquivo": "scripts/github/aplicar.py",
+      "de": "        if esquecidas and a.aplicar:\n",
+      "para": "        if False:\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o conserto de acentuação volta a reescrever valor de fluxo, que é caminho e não prosa",
+      "arquivo": "scripts/validar-acentuacao.py",
+      "de": "    achados = [a for a in _achados(path, raiz) if _em_prosa(path, a[4], a[1])]\n",
+      "para": "    achados = _achados(path, raiz)\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a corrida que não fechou verde volta a sair no comentário como tudo verde",
+      "arquivo": "scripts/ci/robo.py",
+      "de": "    if conclusao != \"success\" and not grupos.get(\"trava\"):\n",
+      "para": "    if False:\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a corrida à espera da liberação da equipe volta a ser lida como resultado",
+      "arquivo": "scripts/ci/robo.py",
+      "de": "    if conclusao == \"action_required\":\n",
+      "para": "    if False:\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a aprovação que chega antes do verde volta a deixar o pull request parado",
+      "arquivo": "scripts/ci/robo.py",
+      "de": "        if JA_PODE_ENTRAR.search(motivo) and aprovado_pela_equipe(repo, pr):\n",
+      "para": "        if False:\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o robô mescla sem a aprovação de alguém da equipe",
+      "arquivo": "scripts/ci/robo.py",
+      "de": "        if JA_PODE_ENTRAR.search(motivo) and aprovado_pela_equipe(repo, pr):\n",
+      "para": "        if JA_PODE_ENTRAR.search(motivo):\n",
+      "antigos": []
+    },
+    {
+      "o_que": "sem o aplicativo, o pull request da semana volta a tentar com a chave do fluxo e reprova",
+      "arquivo": ".github/workflows/semana.yml",
+      "de": "        if: steps.app.outputs.token != ''\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o aplicativo meio configurado volta a derrubar o robô em vez de cair no comentário",
+      "arquivo": ".github/workflows/conserto.yml",
+      "de": "        if: env.TEM_APP == 'true'\n        continue-on-error: true\n",
+      "para": "        if: env.TEM_APP == 'true'\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o aviso volta a enterrar o que é de quem mudou sob a sobra antiga da casa",
+      "arquivo": "scripts/conferir.py",
+      "de": "                (linhas if trava else so_da_mudanca(linhas, v, falas))[-LINHAS_DO_DETALHE:])\n",
+      "para": "                linhas[-LINHAS_DO_DETALHE:])\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 69500,
-    "porque": "23/12/2026: a catraca dos processos, do systemctl e dos fios pela árvore de sintaxe, com dono por função, soma 3 033 letras sobre as 59 118 de antes: 62 151. O subprocess passado como valor, sem chamada ali, entra na catraca: 62 306. 24/12/2026: o título da busca, a trilha e o aviso aos buscadores: 63297. 24/12/2026: o endereço antigo que leva ao novo e o termo da lista de fora no texto que sai: 64795. 24/12/2026: o aviso das marcas, o NOTICE, o texto público que só anuncia o que abre e a privacidade: 68841."
+    "valor": 109142,
+    "porque": "23/12/2026: a catraca dos processos, do systemctl e dos fios pela árvore de sintaxe, com dono por função, soma 3 033 letras sobre as 59 118 de antes: 62 151. O subprocess passado como valor, sem chamada ali, entra na catraca: 62 306. 24/12/2026: o título da busca, a trilha e o aviso aos buscadores: 63297. 24/12/2026: o endereço antigo que leva ao novo e o termo da lista de fora no texto que sai: 64795. 24/12/2026: o aviso das marcas, o NOTICE, o texto público que só anuncia o que abre e a privacidade: 68841. 24/12/2026: a conferência para todos (a tabela única, o comando, os ganchos, o robô do pull request, a autoria de quem vem de fora, o crédito, a configuração do GitHub por etapas e o fluxo das extensões), com dezesseis mordidas na ficha: 92932. 24/12/2026: a ordem dos passos da conferência no contêiner, achada no ensaio em clone limpo: 93631. 24/12/2026: a avaliação de quem ataca (o texto e o nome de ramo de quem envia, a chave num ambiente só do dev, os segredos nomeados, o roteiro do enxuto fixado, o fluxo das extensões com o Hefesto ao lado, a etapa ligada que não se desfaz calada, o acento que não reescreve caminho de fluxo), com dezesseis mordidas: 101668. 24/12/2026: o robô sem o aplicativo da casa, a corrida que não fechou verde e a aprovação que chega antes do verde, com seis mordidas: 108043. 24/12/2026: o aviso que mostra só o que é de quem mudou, com uma mordida: 109142."
   }
 }

@@ -225,6 +225,23 @@ def checar_arquivo(path: Path, raiz: Path) -> list[tuple[int, int, int]]:
     return achados
 
 
+def gravar(path: Path, raiz: Path) -> int:
+    achados = {(n, col) for n, col, _cp in checar_arquivo(path, raiz)}
+    if not achados:
+        return 0
+    linhas = path.read_bytes().decode("utf-8").split("\n")
+    for n in {n for n, _col in achados}:
+        velha, nova = linhas[n - 1], ""
+        for col, ch in enumerate(velha, start=1):
+            if (n, col) not in achados:
+                nova += ch
+            elif nova.endswith(" ") and velha[col:col + 1] in ("", " "):
+                nova = nova[:-1]
+        linhas[n - 1] = nova
+    path.write_bytes("\n".join(linhas).encode("utf-8"))
+    return len(achados)
+
+
 def listar_arquivos_git(raiz: Path) -> list[Path]:
     try:
         out = subprocess.check_output(
@@ -293,6 +310,7 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Imprime o critério (faixas proibidas, blocos preservados) e sai",
     )
+    parser.add_argument("--gravar", action="store_true", help="Tira o glifo proibido do arquivo")
     parser.add_argument("paths", nargs="*", type=Path, help="Arquivos a varrer")
     args = parser.parse_args(argv)
 
@@ -316,6 +334,8 @@ def main(argv: list[str] | None = None) -> int:
 
     total = 0
     for arq in alvos:
+        if args.gravar and (tirados := gravar(arq, raiz)):
+            print(f"{_relativo(arq, raiz)}: {tirados} glifo(s) tirado(s)")
         for linha, coluna, cp in checar_arquivo(arq, raiz):
             rel = _relativo(arq, raiz)
             print(f"{rel}:{linha}:{coluna}: U+{cp:04X} {nome_do_codepoint(cp)}")

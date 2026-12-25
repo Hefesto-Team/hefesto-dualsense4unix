@@ -15,10 +15,13 @@ from pathlib import Path
 from typing import Any
 
 from hefesto_dualsense4unix.utils.escrita_inteira import (
+    PedidoQueGrava,
+    anotar_a_falha,
     escrever_inteiro,
     esperar_a_fila,
     gravar_sem_parar_o_laco,
     no_fio_do_laco,
+    quem_pede,
 )
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.nomes_gravados import MARCA_DA_ESCOLHA, MARCA_DA_ESCOLHA_ANTIGA
@@ -39,29 +42,16 @@ class _BandeirasLidas:
 
 _BANDEIRAS_LIDAS: ContextVar[_BandeirasLidas | None] = ContextVar("bandeiras_lidas", default=None)
 
-_FALHAS_DO_PEDIDO: ContextVar[list[str] | None] = ContextVar("falhas_do_pedido", default=None)
 
-
-@contextlib.contextmanager
-def contando_as_falhas_de_gravacao() -> Iterator[list[str]]:
-    falhas: list[str] = []
-    marca = _FALHAS_DO_PEDIDO.set(falhas)
-    try:
-        yield falhas
-    finally:
-        _FALHAS_DO_PEDIDO.reset(marca)
-
-
-def _anotar_a_falha(evento: str) -> None:
-    falhas = _FALHAS_DO_PEDIDO.get()
-    if falhas is not None:
-        falhas.append(evento)
+@dataclass(frozen=True)
+class _TextoPrometido:
+    texto: str | None
+    pedidos: tuple[PedidoQueGrava, ...]
 
 
 _TRAVA_DO_QUE_VAI = threading.Lock()
 _TRAVAS_DA_GRAVACAO: dict[str, threading.Lock] = {}
-_O_QUE_VAI_AO_DISCO: dict[str, tuple[int, str | None]] = {}
-_GERACOES = itertools.count(1)
+_O_QUE_VAI_AO_DISCO: dict[str, _TextoPrometido] = {}
 
 
 def _texto_no_disco(nome: str) -> str | None:
@@ -72,13 +62,15 @@ def _texto_do_caminho(caminho: Path) -> str | None:
     with _TRAVA_DO_QUE_VAI:
         prometido = _O_QUE_VAI_AO_DISCO.get(str(caminho))
     if prometido is not None:
-        return prometido[1]
+        return prometido.texto
     return caminho.read_text(encoding="utf-8") if caminho.exists() else None
 
 
-def _prometer(caminho: Path, texto: str | None) -> None:
+def _prometer(caminho: Path, texto: str | None, pedidos: tuple[PedidoQueGrava, ...] = ()) -> None:
     with _TRAVA_DO_QUE_VAI:
-        _O_QUE_VAI_AO_DISCO[str(caminho)] = (next(_GERACOES), texto)
+        antes = _O_QUE_VAI_AO_DISCO.get(str(caminho))
+        _O_QUE_VAI_AO_DISCO[str(caminho)] = _TextoPrometido(
+            texto, pedidos if antes is None else antes.pedidos + pedidos)
 
 
 def _cumprir(caminho: Path, *, levantar: bool, no_disco_depois: bool | None = None) -> None:
@@ -90,23 +82,23 @@ def _cumprir(caminho: Path, *, levantar: bool, no_disco_depois: bool | None = No
         if prometido is None:
             return
         try:
-            if prometido[1] is None:
+            if prometido.texto is None:
                 caminho.unlink(missing_ok=True)
             else:
-                escrever_inteiro(caminho, prometido[1], no_disco_depois=no_disco_depois)
+                escrever_inteiro(caminho, prometido.texto, no_disco_depois=no_disco_depois)
         except Exception as exc:
+            anotar_a_falha("bandeira_nao_gravada", prometido.pedidos)
             if levantar:
                 raise
             logger.warning("bandeira_nao_gravada", bandeira=caminho.name, err=str(exc))
-            _anotar_a_falha("bandeira_nao_gravada")
         finally:
             with _TRAVA_DO_QUE_VAI:
-                if _O_QUE_VAI_AO_DISCO.get(str(caminho), prometido)[0] == prometido[0]:
-                    _O_QUE_VAI_AO_DISCO.pop(str(caminho), None)
+                if _O_QUE_VAI_AO_DISCO.get(str(caminho)) is prometido:
+                    del _O_QUE_VAI_AO_DISCO[str(caminho)]
 
 
 def _entregar_a_bandeira(caminho: Path, texto: str | None) -> None:
-    _prometer(caminho, texto)
+    _prometer(caminho, texto, quem_pede())
     _cumprir(caminho, levantar=False)
 
 
@@ -121,7 +113,7 @@ def _escrever_no_caminho(caminho: Path, texto: str | None) -> None:
         return
     if not os.access(caminho.parent, os.W_OK):
         raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(caminho.parent))
-    _prometer(caminho, texto)
+    _prometer(caminho, texto, quem_pede())
     gravar_sem_parar_o_laco(
         f"sessao:{caminho}", partial(_cumprir, caminho, levantar=False, no_disco_depois=True))
 
@@ -175,7 +167,7 @@ def _gravando(evento: str, **campos: Any) -> Iterator[_Gravacao]:
     except Exception as exc:
         gravacao.gravou = False
         logger.warning(evento, err=str(exc), **campos)
-        _anotar_a_falha(evento)
+        anotar_a_falha(evento, quem_pede())
 
 
 def _session_path() -> Path:
@@ -1035,7 +1027,6 @@ __all__ = [
     "ARRANJO_NAVEGACAO",
     "ARRANJO_POINT_AND_CLICK",
     "a_escolha_do_usuario",
-    "contando_as_falhas_de_gravacao",
     "encerrar_o_reinicio",
     "espelhar_a_escolha",
     "esquecer_a_escolha",

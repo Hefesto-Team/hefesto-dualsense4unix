@@ -1702,7 +1702,7 @@ elif [[ ! -x "${DISABLE_STEAM_INPUT_SCRIPT}" ]]; then
 else
     log "devolvendo o Steam Input como estava antes do Hefesto, em todos os localconfig.vdf"
     _si_rc=0
-    _si_saida="$(bash "${DISABLE_STEAM_INPUT_SCRIPT}" --restore --de-antes 2>&1)" || _si_rc=$?
+    _si_saida="$(_fora_do_desvio bash "${DISABLE_STEAM_INPUT_SCRIPT}" --restore --de-antes 2>&1)" || _si_rc=$?
     [[ -z "${_si_saida}" ]] || printf '%s\n' "${_si_saida}"
     _si_devolvidos="$(grep -c 'devolvido o Steam Input de antes' <<<"${_si_saida}" || true)"
     case "${_si_rc}" in

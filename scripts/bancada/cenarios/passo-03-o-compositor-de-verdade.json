@@ -2,7 +2,7 @@
  "id": "passo-03-o-compositor-de-verdade",
  "prova": ["roteiro-3", "aba.08-conexoes"],
  "nivel": "humano",
- "porque": "a janela sem foco no compositor da área de trabalho: abrir o programa, clicar noutra janela e olhar o letreiro por dez segundos",
+ "porque": "a janela sem foco no compositor da área de trabalho: abrir o programa, clicar noutra janela e olhar o letreiro andar por dez segundos, dentro da volta que ele dá ao abrir",
  "mesa": [{"lugar": 1, "transporte": "radio"}],
  "roteiro": [
   {"faz": "tela.aba", "valores": {"pagina": "08-conexoes.html"}},

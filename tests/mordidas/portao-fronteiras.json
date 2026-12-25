@@ -94,6 +94,27 @@
       "de": "for rotulo, _ in selos for nome in",
       "para": "for rotulo, _ in selos[:0] for nome in",
       "antigos": []
+    },
+    {
+      "o_que": "a linha que decide pelo nome do heroic num arquivo fora do inventário é acusada",
+      "arquivo": "src/hefesto_dualsense4unix/utils/xdg_paths.py",
+      "de": "from __future__ import annotations",
+      "para": "from __future__ import annotations\n\nlancador = \"\"\nif lancador == \"heroic\":\n    pass",
+      "antigos": []
+    },
+    {
+      "o_que": "a citação nova do umu num arquivo fora do inventário é acusada",
+      "arquivo": "src/hefesto_dualsense4unix/utils/xdg_paths.py",
+      "de": "from __future__ import annotations",
+      "para": "from __future__ import annotations\n\nPECA = \"umu-run\"",
+      "antigos": []
+    },
+    {
+      "o_que": "o arquivo reclassificado de funcional para texto sem descer o teto reprova",
+      "arquivo": "tests/unit/test_portao_fronteiras.py",
+      "de": "\"integrations/contratos_de_fora.py\": \"funcional\"",
+      "para": "\"integrations/contratos_de_fora.py\": \"texto\"",
+      "antigos": []
     }
   ],
   "nao_mordem": []

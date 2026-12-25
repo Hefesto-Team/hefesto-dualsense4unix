@@ -19332,3 +19332,226 @@ def test_o_uinput_sem_acl_antes_do_login_espera_e_nasce_quando_a_acl_chega(
         else:
             no_virtual.start()
     assert [e["event"] for e in subida].count("uinput_espera_o_login") == 1
+
+
+MACS_V42 = tuple(f"aabbcc0000{n:02x}" for n in range(1, 5))
+
+
+EM_TODA_MESA_V42 = pytest.mark.parametrize(
+    ("jogador", "mascara"), list(itertools.product(range(4), MASCARAS))
+)
+
+
+class _PortaQueFalha:
+    def __init__(self, monkeypatch, tmp_path, mascara):
+        from hefesto_dualsense4unix.daemon import battery_journal
+        from hefesto_dualsense4unix.integrations import bluez_dbus, diario_do_usb, exame_da_mesa
+
+        self.pasta, self.pedidos, self.iniciadas, self.recusa = tmp_path, [], [], False
+        self.carimbos, ler = [], diario_do_usb.carimbo_do_kernel
+        monkeypatch.setattr(
+            diario_do_usb, "carimbo_do_kernel", lambda q: self.carimbos.append(q) or ler(q)
+        )
+        self.log = tmp_path / "kernel.log"
+        self.log.touch()
+        (tmp_path / "hid").mkdir()
+        (tmp_path / "usb" / "2-1").mkdir(parents=True)
+        self.mesa = [
+            {"connected": True, "uniq": mac, "transport": "bt", "battery_state": None}
+            for mac in MACS_V42
+        ]
+        for mac in MACS_V42:
+            self.carga(mac, "Discharging")
+        monkeypatch.setattr(battery_journal, "RAIZ_POWER_SUPPLY", tmp_path)
+        monkeypatch.setattr(exame_da_mesa, "RAIZ_USB", tmp_path / "usb")
+        monkeypatch.setattr(exame_da_mesa, "log_do_kernel_watch", lambda: self.log)
+        monkeypatch.setattr(bluez_dbus, "dono", lambda: self)
+        monkeypatch.setattr(o_cabo_em_espera, "RAIZ_DO_BARRAMENTO_HID", str(tmp_path / "hid"))
+        monkeypatch.setattr(o_cabo_em_espera, "impedimentos_da_troca", lambda: [])
+        for nome in ("TETO_DA_VOLTA_PELO_EVENTO_SEC", "RECONNECT_ONLINE_CHECK_INTERVAL_SEC"):
+            monkeypatch.setattr(conn, nome, 0.01)
+        self.daemon = SimpleNamespace(
+            controller=SimpleNamespace(
+                describe_controllers=lambda: self.mesa,
+                iniciar_troca_de_transporte=lambda par, motivo: self.iniciadas.append(par) or True,
+            ),
+            is_native_mode=lambda: False, _is_stopping=lambda: False,
+            _gamepad_device=SimpleNamespace(flavor=mascara),
+        )
+
+    def aparelhos(self):
+        return [
+            SimpleNamespace(
+                endereco=o_cabo_em_espera.mac_com_dois_pontos(mac), conectado=True, caminho=mac
+            )
+            for mac in MACS_V42
+        ]
+
+    def __getattr__(self, verbo):
+        def _pedir(caminho, quem=""):
+            self.pedidos.append((verbo, caminho))
+            return SimpleNamespace(feita=not self.recusa, mensagem="", erro="")
+
+        return _pedir
+
+    def carga(self, mac, status, *, pelo_aparelho=None):
+        no = self.pasta / f"ps-controller-battery-{o_cabo_em_espera.mac_com_dois_pontos(mac)}"
+        no.mkdir(exist_ok=True)
+        (no / "status").write_text(status, encoding="utf-8")
+        if pelo_aparelho is not None:
+            self.mesa[MACS_V42.index(mac)]["battery_state"] = pelo_aparelho
+
+    def falha(self, porta="1-4", ha_s=0.0, dois_pontos=True):
+        quando = dt.datetime.now().astimezone() - dt.timedelta(seconds=ha_s)
+        carimbo = quando.isoformat(timespec="seconds")
+        carimbo = carimbo if dois_pontos else carimbo[:-3] + carimbo[-2:]
+        with self.log.open("a", encoding="utf-8") as log:
+            log.write(
+                f"{carimbo} [USB-71] usb {porta}: device descriptor "
+                f"read/64, error -71 · lugar pci-0000:01:00.0-usb-0:4\n"
+            )
+
+    def volta(self):
+        async def _ensaio():
+            await conn._wait_online_or_hotplug(
+                self.daemon, conn.InputDirWatch(root=str(self.pasta / "hid"))
+            )
+            await asyncio.gather(*getattr(self.daemon, "_trocas_em_fundo", ()))
+
+        asyncio.run(_ensaio())
+        return self.pedidos
+
+
+@pytest.mark.parametrize(
+    ("discharging", "charging"), [("Discharging", "Charging"), ("descarregando", "carregando")]
+)
+@EM_TODA_MESA_V42
+def test_o_cabo_que_carrega_e_nao_sobe_solta_o_radio_uma_vez(
+    monkeypatch, tmp_path, jogador, mascara, discharging, charging
+):
+    cena, mac = _PortaQueFalha(monkeypatch, tmp_path, mascara), MACS_V42[jogador]
+    pelo_aparelho = charging == "carregando"
+    cena.carga(mac, "Discharging", pelo_aparelho=discharging if pelo_aparelho else None)
+    assert cena.volta() == []
+    cena.carga(
+        mac, "Charging" if not pelo_aparelho else "Discharging",
+        pelo_aparelho=charging if pelo_aparelho else None,
+    )
+    cena.falha(dois_pontos=pelo_aparelho)
+    with structlog.testing.capture_logs() as diario:
+        assert cena.volta() == [("desconectar", mac)]
+    assert (":" in cena.carimbos[-1][-5:]) == pelo_aparelho
+    ditos = [
+        (linha["uniq"], linha["porta"])
+        for linha in diario
+        if linha["event"] == "o_cabo_nao_subiu_solta_o_radio"
+    ]
+    assert ditos == [(o_cabo_em_espera.mascarar(mac), "1-4")]
+    assert cena.iniciadas == [mac]
+
+
+@EM_TODA_MESA_V42
+def test_o_cabo_so_de_energia_deixa_o_controle_no_radio(monkeypatch, tmp_path, jogador, mascara):
+    cena, mac = _PortaQueFalha(monkeypatch, tmp_path, mascara), MACS_V42[jogador]
+    cena.volta()
+    cena.carga(mac, "Charging")
+    assert cena.volta() == []
+    cena.falha("2-1")
+    assert cena.volta() == []
+    cena.falha()
+    assert cena.volta() == [("desconectar", mac)]
+
+
+@EM_TODA_MESA_V42
+def test_a_falha_de_enumeracao_sem_carga_nao_solta_ninguem(
+    monkeypatch, tmp_path, jogador, mascara
+):
+    cena, mac = _PortaQueFalha(monkeypatch, tmp_path, mascara), MACS_V42[jogador]
+    cena.falha()
+    cena.falha(ha_s=1.5 * o_cabo_em_espera.JANELA_DO_PAR_PELA_CARGA_S)
+    assert cena.volta() == []
+    cena.log.write_text("", encoding="utf-8")
+    cena.falha(ha_s=1.5 * o_cabo_em_espera.JANELA_DO_PAR_PELA_CARGA_S)
+    cena.carga(mac, "Full")
+    assert cena.volta() == []
+    cena.falha()
+    assert cena.volta() == [("desconectar", mac)]
+
+
+@EM_TODA_MESA_V42
+def test_de_dois_no_radio_so_quem_passou_a_carregar_e_solto(
+    monkeypatch, tmp_path, jogador, mascara
+):
+    cena, mac = _PortaQueFalha(monkeypatch, tmp_path, mascara), MACS_V42[jogador]
+    cena.carga(MACS_V42[jogador - 1], "Charging")
+    cena.volta()
+    cena.carga(mac, "Charging")
+    cena.falha()
+    assert cena.volta() == [("desconectar", mac)]
+
+
+@EM_TODA_MESA_V42
+def test_a_segunda_falha_no_mesmo_plugue_nao_solta_de_novo(
+    monkeypatch, tmp_path, jogador, mascara
+):
+    cena, mac = _PortaQueFalha(monkeypatch, tmp_path, mascara), MACS_V42[jogador]
+    outro, uma_vez = MACS_V42[jogador - 1], [("desconectar", MACS_V42[jogador])]
+    cena.volta()
+    cena.carga(mac, "Charging")
+    cena.falha()
+    assert cena.volta() == uma_vez
+    for status in ("Charging", "Discharging", "Charging"):
+        cena.carga(mac, status)
+        cena.falha()
+        assert cena.volta() == uma_vez
+    cena.recusa = True
+    cena.carga(outro, "Charging")
+    assert cena.volta() == [*uma_vez, ("desconectar", outro)]
+    cena.falha()
+    assert cena.volta() == [*uma_vez, ("desconectar", outro)]
+
+
+@EM_TODA_MESA_V42
+def test_dois_que_passam_a_carregar_com_uma_porta_so_falhando_ficam_no_radio(
+    monkeypatch, tmp_path, jogador, mascara
+):
+    cena, mac = _PortaQueFalha(monkeypatch, tmp_path, mascara), MACS_V42[jogador]
+    outro = MACS_V42[jogador - 1]
+    cena.volta()
+    cena.carga(mac, "Charging")
+    cena.carga(outro, "Charging")
+    cena.falha()
+    assert cena.volta() == []
+    cena.falha("1-6")
+    assert sorted(cena.volta()) == sorted([("desconectar", mac), ("desconectar", outro)])
+
+
+@pytest.mark.parametrize("trava", ["nativo", "sem_a_regra"])
+@EM_TODA_MESA_V42
+def test_o_modo_nativo_e_a_regra_que_falta_seguram_o_radio(
+    monkeypatch, tmp_path, jogador, mascara, trava
+):
+    cena, mac = _PortaQueFalha(monkeypatch, tmp_path, mascara), MACS_V42[jogador]
+    cena.volta()
+    cena.daemon.is_native_mode = lambda: trava == "nativo"
+    falta = ["a regra"] if trava == "sem_a_regra" else []
+    monkeypatch.setattr(o_cabo_em_espera, "impedimentos_da_troca", lambda: falta)
+    cena.carga(mac, "Charging")
+    cena.falha()
+    assert cena.volta() == []
+    cena.daemon.is_native_mode = lambda: False
+    falta.clear()
+    assert cena.volta() == [("desconectar", mac)]
+
+
+def test_a_linha_cortada_do_diario_do_nucleo_nao_chega_ao_leitor_do_carimbo(monkeypatch, tmp_path):
+    cena, corte = _PortaQueFalha(monkeypatch, tmp_path, MASCARAS[0]), 5
+    cena.falha("1-6")
+    cortada = cena.log.read_bytes()
+    cena.log.write_bytes(b"")
+    cena.falha()
+    inteira = cena.log.read_bytes()
+    miolo = o_cabo_em_espera.FIM_DO_DIARIO_DO_NUCLEO_BYTES + corte - len(cortada) - len(inteira)
+    cena.log.write_bytes(cortada + b"#" * (miolo - 1) + b"\n" + inteira)
+    assert [falha.porta for falha in o_cabo_em_espera.falhas_de_enumeracao(0.0)] == ["1-4"]
+    assert len(cena.carimbos) == 1

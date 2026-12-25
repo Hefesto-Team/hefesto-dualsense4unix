@@ -32,6 +32,7 @@ from hefesto_dualsense4unix.integrations.radio_da_mesa import (
     ordem_de_ceder,
     quantos_com_som,
 )
+from hefesto_dualsense4unix.utils.escrita_inteira import correr_fora_do_laco
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -410,6 +411,7 @@ class GovernadorDoRadio:
         self._esperando_medida: dict[str, _EsperaDaMedida] = {}
         self._esperando_a_fila: dict[str, _EsperaDaMedida] = {}
         self._thread: threading.Thread | None = None
+        self._medindo_fora = False
         self._parar = threading.Event()
         self._ligado = False
         self._amostrada_em = -math.inf
@@ -430,7 +432,10 @@ class GovernadorDoRadio:
         return cls(medidor=medidor, controles_no_radio=controles_no_radio)
 
     def ultima_amostra(self) -> dict[str, Any] | None:
-        self._medir_se_em_repouso()
+        if self._pede_a_medida() and not self._medindo_fora:
+            self._medindo_fora = True
+            if not correr_fora_do_laco(self._medir_fora):
+                self._medir_fora()
         with self._trava:
             return None if self._amostra is None else dict(self._amostra)
 
@@ -483,17 +488,26 @@ class GovernadorDoRadio:
         logger.debug("governador_em_repouso")
         return True
 
-    def _medir_se_em_repouso(self) -> None:
-        medidor = self._medidor
-        if medidor is None:
-            return
+    def _pede_a_medida(self) -> bool:
         with self._trava:
-            if not self._ligado or self._fio_vivo():
-                return
-            if self._relogio() - self._amostrada_em < self._periodo_s:
-                return
+            return (
+                self._medidor is not None
+                and self._ligado
+                and not self._fio_vivo()
+                and self._relogio() - self._amostrada_em >= self._periodo_s
+            )
+
+    def _medir_fora(self) -> None:
         try:
-            crua = dict(medidor.amostrar())
+            self._medir_se_em_repouso()
+        finally:
+            self._medindo_fora = False
+
+    def _medir_se_em_repouso(self) -> None:
+        if not self._pede_a_medida():
+            return
+        try:
+            crua = dict(self._medidor.amostrar())
         except Exception:
             logger.debug("governador_medidor_falhou", exc_info=True)
             return

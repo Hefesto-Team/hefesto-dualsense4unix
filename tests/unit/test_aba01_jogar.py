@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import functools
+import json
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +16,7 @@ from hefesto_dualsense4unix.interface import aba01, gerar, mesa_viva, onde, paco
 from hefesto_dualsense4unix.interface.pacotes import a01_jogar as jogar
 from hefesto_dualsense4unix.interface.pacotes import perfil
 from hefesto_dualsense4unix.interface.pacotes import primeiros_passos as pp
+from hefesto_dualsense4unix.mods import tema as temas
 from tests.unit.apoio_a_conexoes_cabe_na_tela import _no_webkit
 
 TRANSPORTES = ("usb", "bt")
@@ -410,9 +413,8 @@ def test_so_a_jogar_espera(pagina: str, tmp_path: Path) -> None:
 
 def test_o_apagado_da_espera_nao_prende_a_memoria_da_placa() -> None:
     regra = aba01.CSS.split(".pp-intro:not(.pronto)) > .quadro{", 1)[1].split("}", 1)[0]
-    assert "filter:url(#cinza-da-espera);pointer-events:none" in regra and "grayscale(" not in regra
-    filtro = aba01.MIOLO.split('<filter id="cinza-da-espera"', 1)[1].split("</filter>", 1)[0]
-    assert '<feColorMatrix type="saturate" values="0"/>' in filtro
+    assert "pointer-events:none" in regra and "filter" not in regra
+    assert "<filter" not in aba01.MIOLO
 
 
 def test_o_disco_que_nao_se_le_nao_prende_a_jogar(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -558,6 +560,7 @@ garantir_tela_de_mentira(anunciar=False)
 import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import GLib, Gtk
+from hefesto_dualsense4unix.interface.folha_da_casa import tamanho_que_cabe
 from hefesto_dualsense4unix.interface.janela import PonteDaTela
 
 PEDIDO = json.loads(sys.stdin.read())
@@ -573,8 +576,9 @@ def perguntar(ponte, js):
     return {"erro": caixa["e"]} if caixa.get("e") else caixa.get("v")
 
 saida = {}
-for largura, altura in PEDIDO["vistas"]:
-    ponte = PonteDaTela(folha=None)
+for largura, altura, *tema in PEDIDO["vistas"]:
+    ponte = PonteDaTela(**({"tema_de_cores": tema[0]} if tema else {"folha": None}))
+    ponte.view.set_zoom_level(tamanho_que_cabe(100, largura, altura) / 100)
     janela = Gtk.OffscreenWindow()
     janela.set_default_size(largura, altura)
     janela.add(ponte.view)
@@ -583,8 +587,9 @@ for largura, altura in PEDIDO["vistas"]:
     fim = GLib.get_monotonic_time() + 30_000_000
     while perguntar(ponte, PRONTA) != "ok" and GLib.get_monotonic_time() < fim:
         pass
-    perguntar(ponte, PEDIDO["caixa"])
-    saida[f"{largura}x{altura}"] = perguntar(ponte, PEDIDO["ler"])
+    if PEDIDO.get("caixa"):
+        perguntar(ponte, PEDIDO["caixa"])
+    saida[f"{largura}x{altura}" + (" claro" if tema and tema[0] else "")] = perguntar(ponte, PEDIDO["ler"])
     janela.destroy()
 print(json.dumps(saida))
 """
@@ -611,17 +616,26 @@ LER_AS_LINHAS = """(function(){
 })()"""
 
 
-def _as_linhas_no_webkit(tmp_path: Path) -> dict[str, list[dict[str, Any]]]:
-    import json
+def _sondar(arquivo: Path, pedido: dict[str, Any]) -> dict[str, Any]:
     import os
     import subprocess
     import sys
+
+    from tests.conftest import a_sonda_do_webkit_subiu
+
+    filho = subprocess.run([sys.executable, "-c", SONDA_DO_SELO, str(arquivo)],
+                           input=json.dumps(pedido), capture_output=True, text=True, timeout=300,
+                           env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+    a_sonda_do_webkit_subiu(filho)
+    lido = json.loads(filho.stdout.strip().splitlines()[-1])
+    return {vista: json.loads(linhas) for vista, linhas in lido.items()}
+
+
+def _as_linhas_no_webkit(tmp_path: Path) -> dict[str, list[dict[str, Any]]]:
     from dataclasses import replace
 
-    from hefesto_dualsense4unix.interface import onde
     from hefesto_dualsense4unix.interface import pagina_dos_primeiros_passos as pagina
     from hefesto_dualsense4unix.interface import primeiros_passos as tela
-    from tests.conftest import a_sonda_do_webkit_subiu
 
     portas = (*pagina.PORTAS_DE_EXEMPLO, *PORTAS_DE_NOME_LONGO)
     v = replace(pagina.EXEMPLO, entradas=tela.Entradas(
@@ -630,14 +644,8 @@ def _as_linhas_no_webkit(tmp_path: Path) -> dict[str, list[dict[str, Any]]]:
     (tmp_path / "paginas").mkdir()
     arquivo = tmp_path / "paginas" / tela.PAGINA
     arquivo.write_text(pagina.documento(v), encoding="utf-8")
-    pedido = {"vistas": VISTAS_DO_SELO, "ler": LER_AS_LINHAS,
-              "caixa": tela.js_da_caixa(tela.janela_das_entradas(v))}
-    filho = subprocess.run([sys.executable, "-c", SONDA_DO_SELO, str(arquivo)],
-                           input=json.dumps(pedido), capture_output=True, text=True, timeout=300,
-                           env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
-    a_sonda_do_webkit_subiu(filho)
-    lido = json.loads(filho.stdout.strip().splitlines()[-1])
-    return {vista: json.loads(linhas) for vista, linhas in lido.items()}
+    return _sondar(arquivo, {"vistas": VISTAS_DO_SELO, "ler": LER_AS_LINHAS,
+                             "caixa": tela.js_da_caixa(tela.janela_das_entradas(v))})
 
 
 def test_o_nome_longo_cede_e_o_selo_e_o_desenho_ficam_inteiros(tmp_path: Path) -> None:
@@ -661,6 +669,98 @@ def test_o_nome_longo_cede_e_o_selo_e_o_desenho_ficam_inteiros(tmp_path: Path) -
                 lado = next(p for p in resto if p["classe"] == "lado")
                 assert lado["texto"] in ("Escrivaninha", "Esquerda", "Lateral"), lado
         assert longas == 2 * len(PORTAS_DE_NOME_LONGO), (vista, longas)
+
+
+A_ESPERA_SE_LE = "A-JOGAR-ESPERA-OS-PRIMEIROS-PASSOS-SEM-PERDER-O-CONTRASTE-01"
+O_CHIP_SEGUE_O_TEMA = "O-NAVEGACAO-ACESA-SE-LE-NO-CLARO-01"
+VISTAS_DA_JOGAR = ((606, 404), (1212, 809), (1920, 1080))
+CHIPS_DE_COR = ((".hef-modo", "navegacao"), (".so-desligado", "nativo"), (".so-desligado", "steam"))
+CLARO = (":root{--app-bg:#eef0f5;--panel:#ffffff;--elevated:#f5f6fa;--border-sutil:#e1e4ec;"
+         "--border-forte:#c5c9d6;--fg:#1c1e29;--texto-suave:#383c4c;--texto-mudo:#545a70;--comment:#4a5486;"
+         "--green:#1d7a3c;--cyan:#006d85;--purple:#6a3dc2;--orange:#a35200;--pink:#ad2f6c;--red:#c01f2e;"
+         "--yellow:#7a6400;--fundo-da-pagina:#dde1ea}")
+LER_A_JOGAR = r"""(function(chips){
+  function rgba(cor){
+    var m = /^rgba?\(([^)]+)\)/.exec(cor), n = m && m[1].split(/[ ,\/]+/).map(parseFloat);
+    if(n) return [n[0], n[1], n[2], n.length > 3 ? n[3] : 1];
+    m = /^color\(srgb ([^)]+)\)/.exec(cor); n = m && m[1].split(/[ \/]+/).map(parseFloat);
+    if(n) return [n[0]*255, n[1]*255, n[2]*255, n.length > 3 ? n[3] : 1];
+    throw new Error('cor que a régua não lê: ' + cor);
+  }
+  function sobre(c, f, a){ a = a === undefined ? c[3] : a; return [0, 1, 2].map(function(i){ return c[i]*a + f[i]*(1 - a); }); }
+  function cinza(s){
+    if(s.filter === 'none') return 0;
+    var g = /^grayscale\(([\d.]+)\)$/.exec(s.filter), u = /^url\("?#([^")]+)"?\)$/.exec(s.filter),
+        m = u && document.querySelector('#' + u[1] + ' feColorMatrix[type="saturate"]');
+    if(g) return Math.min(1, parseFloat(g[1]));
+    if(m) return 1 - parseFloat(m.getAttribute('values'));
+    throw new Error('filtro que a régua não lê: ' + s.filter);
+  }
+  function luz(c){ var v = c.map(function(x){ x /= 255; return x <= .03928 ? x/12.92 : Math.pow((x + .055)/1.055, 2.4); });
+    return .2126*v[0] + .7152*v[1] + .0722*v[2]; }
+  function visto(el){
+    var cadeia = []; for(var e = el; e; e = e.parentElement) cadeia.unshift(e);
+    function pintar(i, atras){
+      var s = getComputedStyle(cadeia[i]), veu = getComputedStyle(cadeia[i], '::after'), dentro = sobre(rgba(s.backgroundColor), atras),
+          par = i === cadeia.length - 1 ? [sobre(rgba(s.color), dentro), dentro] : pintar(i + 1, dentro), q = cinza(s);
+      if(veu.content !== 'none' && veu.position === 'absolute' && veu.top === '0px' && veu.bottom === '0px')
+        par = par.map(function(c){ return sobre(rgba(veu.backgroundColor), c); });
+      return par.map(function(c){ var y = .2126*c[0] + .7152*c[1] + .0722*c[2];
+        return sobre(c.map(function(x){ return x + (y - x)*q; }), atras, parseFloat(s.opacity)); });
+    }
+    var par = pintar(0, [255, 255, 255]), a = luz(par[0]), b = luz(par[1]);
+    return {razao: (Math.max(a, b) + .05)/(Math.min(a, b) + .05), letra: par[0].map(Math.round), fundo: par[1].map(Math.round)};
+  }
+  function ler(){
+    return {titulos: Array.from(document.querySelectorAll('.miolo > .quadro .quadro-titulo')).map(function(t){
+        var v = visto(t); v.texto = t.textContent.trim(); return v; }),
+      cliques: Array.from(document.querySelectorAll('.miolo > .quadro [data-gesto], .miolo > .quadro a[href], .miolo > .quadro label')).map(function(e){
+        var r = e.getBoundingClientRect(), a = r.width && document.elementFromPoint(r.left + r.width/2, r.top + r.height/2);
+        return a && a.closest('.miolo') ? {chegou: !!a.closest('.quadro'), cursor: getComputedStyle(a).cursor} : null; }).filter(Boolean)};
+  }
+  try {
+    var saida = {espera: ler()};
+    document.body.classList.add('nativo');
+    saida.espera.cliques = saida.espera.cliques.concat(ler().cliques);
+    document.body.classList.remove('nativo');
+    document.querySelector('.miolo > .pp-intro').classList.add('pronto');
+    saida.pronta = ler();
+    saida.chips = chips.map(function(c){
+      var chip = document.querySelector(c[0] + ' .degrau[data-hef-quando="' + c[1] + '"]');
+      Array.from(chip.parentElement.children).forEach(function(i){ i.classList.toggle('on', i === chip); });
+      var v = visto(chip.querySelector('.rot-do-modo') || chip);
+      v.chave = c[1]; v.borda = rgba(getComputedStyle(chip).borderTopColor).slice(0, 3).map(Math.round); return v; });
+    return JSON.stringify(saida);
+  } catch(erro){ return JSON.stringify({erro: String(erro)}); }
+})"""
+
+
+@functools.cache
+def _a_jogar_nos_dois_temas() -> dict[str, Any]:
+    gerar.garantir()
+    vistas = [(*vista, tema) for vista in VISTAS_DA_JOGAR for tema in ("", temas.validar(CLARO).folha)]
+    lido = _sondar(onde.PUBLICADO / "01-jogar.html", {"vistas": vistas, "ler": f"{LER_A_JOGAR}({json.dumps(CHIPS_DE_COR)})"})
+    assert len(lido) == len(vistas) and not any("erro" in v for v in lido.values()), lido
+    return lido
+
+
+def test_a_jogar_que_espera_os_primeiros_passos_se_le_e_nao_se_clica() -> None:
+    for vista, lido in _a_jogar_nos_dois_temas().items():
+        espera, pronta = lido["espera"], lido["pronta"]
+        assert len(espera["titulos"]) >= 2, (A_ESPERA_SE_LE, vista, espera)
+        assert all(t["razao"] >= 4.5 for t in espera["titulos"]), (A_ESPERA_SE_LE, vista, espera["titulos"])
+        assert len(espera["cliques"]) >= 4, (A_ESPERA_SE_LE, vista, espera)
+        assert {(c["chegou"], c["cursor"]) for c in espera["cliques"]} == {(False, "not-allowed")}, (A_ESPERA_SE_LE, vista)
+        assert any(c["chegou"] for c in pronta["cliques"]), (A_ESPERA_SE_LE, vista, pronta["cliques"])
+
+
+def test_o_chip_aceso_segue_a_cor_do_tema_e_se_le_no_claro() -> None:
+    for vista, lido in _a_jogar_nos_dois_temas().items():
+        assert [c["chave"] for c in lido["chips"]] == [chave for _, chave in CHIPS_DE_COR]
+        for chip in lido["chips"]:
+            assert chip["razao"] >= 4.5, (O_CHIP_SEGUE_O_TEMA, vista, chip)
+            if "claro" not in vista:
+                assert chip["borda"] == list(modos.POR_CHAVE[chip["chave"]].cor), (O_CHIP_SEGUE_O_TEMA, vista, chip)
 
 
 AS_BARRAS_DO_MICROFONE = """(function(){

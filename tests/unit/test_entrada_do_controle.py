@@ -3817,6 +3817,61 @@ def test_o_cursor_anda_um_passo_por_cadencia_com_o_fio_e_o_tique_vivos(monkeypat
     assert all(em - max(a for a in andou if a < em) < 1.25 * PERIODO_DA_MESA_S for em in presas)
 
 
+class _RelogioDaVolta:
+    thread_time = staticmethod(time.thread_time)
+
+    def __init__(self, tique: float) -> None:
+        self.agora = 0.0
+        self.tique, self.tica_em = tique, tique
+        self.fio: Any = None
+        self.aceso = False
+        self.is_set, self.monotonic = lambda: self.aceso, lambda: self.agora
+
+    def set(self) -> None:
+        self.aceso = True
+
+    def clear(self) -> None:
+        self.aceso = False
+
+    def sleep(self, segundos: float) -> None:
+        ate = self.agora + segundos
+        while self.tica_em <= ate:
+            self.agora, self.tica_em = self.tica_em, self.tica_em + self.tique
+            self.fio.acordar_o_repouso()
+        self.agora = ate
+
+    def wait(self, segundos: float) -> bool:
+        ate = self.agora + segundos
+        while not self.aceso and self.agora < ate:
+            self.sleep(max(0.0, min(ate, self.tica_em) - self.agora))
+        return self.aceso
+
+
+@pytest.mark.parametrize("custo", [0.0003, 0.0025])
+@pytest.mark.parametrize("tique", [0.0166, 0.0168])
+def test_o_passo_do_cursor_sai_na_hora_em_qualquer_fase_do_tique(monkeypatch, tique, custo):
+    relogio = _RelogioDaVolta(tique)
+    monkeypatch.setattr(lc, "time", relogio)
+    monkeypatch.setattr(lc._FioDaEntrada, "_de_pe", lambda _f: (
+        threading.current_thread() is threading.main_thread() and relogio.agora < 10.0))
+    daemon = SimpleNamespace(config=DaemonConfig(poll_hz=60), _retrato_da_navegacao=1)
+    relogio.fio = fio = lc._FioDaEntrada(None, daemon)  # type: ignore[arg-type]
+    fio._acordado = relogio  # type: ignore[assignment]
+    passos: list[float] = []
+
+    def volta(_daemon: Any) -> None:
+        if lc._passo_do_cursor(daemon).vez(relogio.agora, PERIODO_DA_MESA_S):
+            passos.append(relogio.agora)
+        relogio.sleep(custo)
+
+    monkeypatch.setattr(lc, "_volta_do_aperto", volta)
+    fio.acordar_o_repouso()
+    fio._correr()
+    vaos = [b - a for a, b in itertools.pairwise(passos)][2:]
+    assert len(vaos) > 580
+    assert max(vaos) <= PERIODO_DA_MESA_S + custo + 1e-6, f"{1000 * max(vaos):.1f} ms"
+
+
 @_com_o_laco_sem_a_maquina
 @pytest.mark.parametrize("transporte", ["usb", "bt"])
 def test_o_tique_acorda_a_entrega_do_p1_e_nao_escreve_no_pad(transporte):

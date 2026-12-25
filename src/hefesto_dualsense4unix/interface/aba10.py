@@ -315,7 +315,8 @@ def marca_com_dica(classe: str, campo_estado: str, campo_frase: str,
             f' data-hef-alvo="html"></span></span>')
 
 
-ESTILOS = [e.rotulo for e in estilos_a_vista()]
+ESTILOS = [(e.chave, e.rotulo) for e in estilos_a_vista()]
+ID_DE_SEM_ESTILO = "-"
 PERFIS = [("Jogo um", 90, "Steam · Jogo um · 9900010", True),
           ("Jogo um online", 88, "Steam · Jogo um · 9900010", False),
           ("Jogo dois", 85, "Steam · Jogo dois · 9900020", False),
@@ -368,16 +369,11 @@ PCT_DO_DESENHO = round(PRI_DO_DESENHO * 100 / PRIORIDADE_MAXIMA)
 TRAVESSAO = "—"
 
 
-def opts(lista, escolhido, vazio=False, travessao=False):
-    linhas = []
-    if vazio:
-        linhas.append(f'                <option selected>{TRAVESSAO}</option>')
-    if travessao:
-        linhas.append(f'                <option value="{TRAVESSAO}" disabled>'
-                      f'{TRAVESSAO}</option>')
-    linhas += [f'                <option{" selected" if (o == escolhido and not vazio) else ""}'
+def opcoes_do_estilo():
+    linhas = [f'                <option value="{ID_DE_SEM_ESTILO}" selected>{TRAVESSAO}</option>']
+    linhas += [f'                <option value="{chave}"'
                f'{f" data-dica={chr(34)}{DICAS_DOS_ESTILOS[o]}{chr(34)}" if o in DICAS_DOS_ESTILOS else ""}>{o}</option>'
-               for o in lista]
+               for chave, o in ESTILOS]
     return "\n".join(linhas)
 
 
@@ -872,7 +868,7 @@ MIOLO = f'''
               <div class="campo">
                 <span data-dica="O estilo decide o automático: gatilho, vibração e luz">Estilo de jogo:</span>
                 <span class="val"><select class="destaque estreito" data-hef="editor.estilo" data-hef-gesto="editor.estilo" data-hef-alvo="valor">
-{opts(ESTILOS, "", vazio=True)}
+{opcoes_do_estilo()}
                 </select></span>
               </div>
               <div class="ordem-vale on" data-hef="editor.ordem.ha" data-hef-alvo="classe" data-hef-classe="on">
@@ -1254,7 +1250,7 @@ def _conferir(html: str) -> None:
         exigir(f">{e.rotulo}</option>" in html,
                f"o estilo '{e.rotulo}' está no motor e não está no `<select>` "
                f"— o gesto saberia aplicá-lo e o usuário não teria como pedir")
-    exigir('<option selected>—</option>' in html,
+    exigir(f'<option value="{ID_DE_SEM_ESTILO}" selected>—</option>' in html,
            "a opção «—» (sem estilo) saiu — o campo voltaria a abrir "
            "afirmando um estilo que perfil nenhum guarda")
     exigir('data-dica="O estilo decide o automático: gatilho, vibração e luz">Estilo de jogo:' in html,

@@ -143,8 +143,8 @@
     {
       "o_que": "o apagado da espera volta ao grayscale(), que prende a memória da placa",
       "arquivo": "src/hefesto_dualsense4unix/interface/aba01.py",
-      "de": "  .miolo:has(> .pp-intro:not(.pronto)) > .quadro{opacity:.38;filter:url(#cinza-da-espera);pointer-events:none;\n",
-      "para": "  .miolo:has(> .pp-intro:not(.pronto)) > .quadro{opacity:.38;filter:grayscale(1);pointer-events:none;\n",
+      "de": "  .miolo:has(> .pp-intro:not(.pronto)) > .quadro{position:relative;pointer-events:none;user-select:none}\n",
+      "para": "  .miolo:has(> .pp-intro:not(.pronto)) > .quadro{filter:grayscale(1);position:relative;pointer-events:none;user-select:none}\n",
       "antigos": []
     },
     {
@@ -152,6 +152,41 @@
       "arquivo": "src/hefesto_dualsense4unix/interface/aba02.py",
       "de": "  .moldura[data-bloco=\"microfone\"] .onda{flex:1 0 18px;margin-bottom:0}",
       "para": "  .moldura[data-bloco=\"microfone\"] .onda{flex:1 1 18px;height:auto;min-height:18px;margin-bottom:0}",
+      "antigos": []
+    },
+    {
+      "o_que": "o apagado de 38 % volta aos quadros que esperam os Primeiros passos, e o título perde o contraste",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba01.py",
+      "de": "  .miolo:has(> .pp-intro:not(.pronto)) > .quadro{position:relative;pointer-events:none;user-select:none}\n",
+      "para": "  .miolo:has(> .pp-intro:not(.pronto)) > .quadro{opacity:.38;position:relative;pointer-events:none;user-select:none}\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o clique volta a chegar aos quadros que esperam os Primeiros passos",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba01.py",
+      "de": "  .miolo:has(> .pp-intro:not(.pronto)) > .quadro{position:relative;pointer-events:none;user-select:none}\n",
+      "para": "  .miolo:has(> .pp-intro:not(.pronto)) > .quadro{position:relative;pointer-events:none;pointer-events:auto;user-select:none}\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o cursor de proibido some da Jogar que espera os Primeiros passos",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba01.py",
+      "de": "  .miolo:has(> .pp-intro:not(.pronto)){cursor:not-allowed}\n",
+      "para": "  .miolo:has(> .pp-intro:not(.pronto)){cursor:not-allowed;cursor:auto}\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a letra do chip aceso volta ao hex cravado, que não se lê no tema Claro",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba01.py",
+      "de": "            f\"color:color-mix(in srgb,{cor} {letra}%,var(--fg))}}\\n\")\n",
+      "para": "            f\"color:#ffd9b0}}\\n\")\n",
+      "antigos": []
+    },
+    {
+      "o_que": "no modo Nativo, o clique volta a chegar aos quadros que esperam os Primeiros passos",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba01.py",
+      "de": "  .miolo:has(> .pp-intro:not(.pronto)) > .quadro *{pointer-events:none!important}\n",
+      "para": "",
       "antigos": []
     }
   ],

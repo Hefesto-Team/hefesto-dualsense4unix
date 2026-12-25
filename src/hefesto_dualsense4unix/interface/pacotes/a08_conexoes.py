@@ -1502,20 +1502,18 @@ def vizinho_o_que_e(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] 
     vizinhos = {v["id"] for v in _CENA_NA_TELA.get("vizinhos", ())}
     if chave not in vizinhos:
         raise ValueError(f"vizinho-o-que-e: {chave!r} não é um rádio que está na tela")
-    rotulo = str(o.get("valor") or "").strip()
-    if not rotulo:
+    pedido = str(o.get("valor") or "").strip()
+    if not pedido:
         return {"armou": True}
-    para_id, _ = _tipos_de_radio()
-    if rotulo in ("", _a_pergunta()) or rotulo in _perguntas_sugeridas():
+    _, rotulo_do_tipo = _tipos_de_radio()
+    if pedido == _a_pergunta() or pedido in _perguntas_sugeridas():
         tipo = None
-    elif rotulo in para_id:
-        tipo = para_id[rotulo]
-        if tipo == RESPOSTA_NAO_SEI[0]:
-            tipo = None
+    elif pedido in rotulo_do_tipo:
+        tipo = None if pedido == RESPOSTA_NAO_SEI[0] else pedido
     else:
         raise ValueError(
-            f"vizinho-o-que-e: {rotulo!r} não é uma das respostas do produto "
-            f"({sorted(para_id)})")
+            f"vizinho-o-que-e: {pedido!r} não é uma das respostas do produto "
+            f"({sorted(rotulo_do_tipo)})")
     _declarar(p, {"radios": {chave: {"tipo": tipo}}})
     _reler_a_declaracao()
     return None
@@ -1671,6 +1669,8 @@ def _declarar_o_acionador(p: Any, declaracao: dict[str, Any]) -> None:
 @gesto("08-conexoes.html", "receptor-descobrir")
 def receptor_descobrir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     chave = str(o.get("alvo") or "")
+    if not _ha_controle_no_radio(_CENA_NA_TELA):
+        raise RuntimeError(SEM_CONTROLE_NO_RADIO)
     tirado = _CENA_NA_TELA.get("descobrindo_ausente")
     receptores = {str(v["id"]) for v in [*_CENA_NA_TELA.get("vizinhos", ()),
                                          *([tirado] if tirado else [])] if _se_descobre(v)}
@@ -2635,6 +2635,13 @@ def _controles_no_radio(cena: dict[str, Any], lid: str) -> list[dict[str, Any]]:
             and not a.get("usb") and not a.get("esperando")]
 
 
+SEM_CONTROLE_NO_RADIO = "A faixa só se mede com um controle ligado sem fio."
+
+
+def _ha_controle_no_radio(cena: dict[str, Any]) -> bool:
+    return any(_controles_no_radio(cena, str(lug["id"])) for lug in cena.get("lugares") or ())
+
+
 def _ar_do_lugar(cena: dict[str, Any], lid: str) -> float:
     lug: dict[str, Any] = next((g for g in cena.get("lugares", ()) if str(g.get("id")) == lid), {})
     return ar_da_porta(bool(lug.get("hub")))
@@ -3235,7 +3242,7 @@ def grade_do_o_que_e(alvo: str) -> str:
     glifos = {tipo: glifo_do_tipo(tipo) for tipo in rotulos}
     return ('<div class="escolha grade-o-que-e">' + "".join(
         f'<button class="btn" data-gesto="vizinho-o-que-e" data-alvo="{_x(alvo)}" '
-        f'value="{_x(rotulo)}">{_ic(glifos[tipo], "ds" if glifos[tipo] == "ds" else "")}'
+        f'value="{_x(tipo)}">{_ic(glifos[tipo], "ds" if glifos[tipo] == "ds" else "")}'
         f'<span>{_x(rotulo)}</span></button>'
         for tipo, rotulo in rotulos.items()) + "</div>")
 
@@ -3498,12 +3505,13 @@ def _a_faixa_do_aparelho(cena: dict[str, Any], lid: str, ap: dict[str, Any]) -> 
         if lido.get("rssi") is not None else ap.get("sinal"))
 
 
-def _a_regua_dos_adaptadores(cena: dict[str, Any]) -> list[Any]:
+def _a_regua_dos_adaptadores(cena: dict[str, Any], *, so_no_ar: bool = False) -> list[Any]:
     adaptadores = []
     for lug in cena.get("lugares") or ():
         lid = str(lug["id"])
         aparelhos = tuple(_a_faixa_do_aparelho(cena, lid, a) for a in _moradores(cena, lid)
-                          if a.get("tipo") not in SO_OCUPA_A_PORTA and _no_ar(a))
+                          if a.get("tipo") not in SO_OCUPA_A_PORTA and _no_ar(a)
+                          and not (so_no_ar and a.get("esperando")))
         adaptadores.append(faixas_do_ar.Adaptador(
             id=lid, nome=_titulo_do_lugar(lug) or ADAPTADOR_SEM_NOME,
             cor=cor_do_adaptador(cena, lid),
@@ -3764,6 +3772,8 @@ def _como_do_wifi(quem: str, rede: dict[str, Any], onda: Any) -> str:
 
 
 def _wifi_que_se_mede(cena: dict[str, Any]) -> set[str]:
+    if not _ha_controle_no_radio(cena):
+        return set()
     return {quem for quem, rede, onda in _o_wifi_da_cena(cena)
             if _no_2_4(rede) and _banda_do_wifi(quem, rede, onda)
             and _como_do_wifi(quem, rede, onda) == censo_das_ondas.COMO_ESTIMADO}
@@ -3774,6 +3784,7 @@ def _os_outros_radios(cena: dict[str, Any]) -> list[tuple[Any, str]]:
     saida: list[tuple[Any, str]] = []
     da_rede: set[str] = set()
     tirado = cena.get("descobrindo_ausente")
+    no_radio = _ha_controle_no_radio(cena)
     for quem, rede, onda in _o_wifi_da_cena(cena):
         if _o_vizinho_da_rede(rede, vizinhos) is not None:
             da_rede.add(quem)
@@ -3792,16 +3803,15 @@ def _os_outros_radios(cena: dict[str, Any]) -> list[tuple[Any, str]]:
             continue
         nome, procedencia, glifo = nome_do_grupo(viz)
         sem_nome = glifo == GLIFO_SEM_NOME
-        tipo = "wifi" if glifo == "wifi" else str(viz.get("tipo") or viz.get("sugestao_tipo")
-                                                  or "outro")
-        tipo = TIPO_DA_LINHA_PELA_ESCOLHA.get(tipo, tipo)
+        tipo = _tipo_do_vizinho(viz)
         banda = viz.get("banda")
-        receptor = bool(viz.get("receptor")) or tipo in TIPOS_QUE_SAO_RECEPTOR
+        receptor = _e_receptor_na_tela(viz)
         sub = ("" if tipo == "wifi" else
                ("Receptor 2,4G · descoberto" if banda else "Receptor 2,4G") if receptor
                else "Rádio 2,4G · descoberto" if sem_nome and banda else "")
         sem_faixa = (faixas_do_ar.SEM_REDE if tipo == "wifi" else
-                     faixas_do_ar.NAO_DESCOBERTA if receptor or sem_nome
+                     faixas_do_ar.NAO_DESCOBERTA
+                     if _se_descobre(viz) and (no_radio or _em_descoberta(str(viz["id"])))
                      else faixas_do_ar.NAO_SE_MEDE)
         selo = receptor_sem_fio.selo_da_saude(viz.get("saude"), tipo) if receptor else None
         saida.append((faixas_do_ar.Ocupante(
@@ -3815,10 +3825,25 @@ def _os_outros_radios(cena: dict[str, Any]) -> list[tuple[Any, str]]:
     return saida
 
 
+def _tipo_do_vizinho(viz: dict[str, Any]) -> str:
+    if nome_do_grupo(viz)[2] == "wifi":
+        return "wifi"
+    tipo = str(viz.get("tipo") or viz.get("sugestao_tipo") or "outro")
+    return TIPO_DA_LINHA_PELA_ESCOLHA.get(tipo, tipo)
+
+
+def _e_receptor_na_tela(viz: dict[str, Any]) -> bool:
+    return bool(viz.get("receptor")) or _tipo_do_vizinho(viz) in TIPOS_QUE_SAO_RECEPTOR
+
+
 def _se_descobre(viz: dict[str, Any]) -> bool:
-    if viz.get("receptor") or str(viz.get("tipo") or "") in TIPOS_QUE_SAO_RECEPTOR:
-        return True
-    return not _nao_e_sem_fio(viz) and nome_do_grupo(viz)[2] == GLIFO_SEM_NOME
+    if _nao_e_sem_fio(viz) or _tipo_do_vizinho(viz) == "wifi":
+        return False
+    return _e_receptor_na_tela(viz) or nome_do_grupo(viz)[2] == GLIFO_SEM_NOME
+
+
+def _em_descoberta(chave: str) -> bool:
+    return bool(_DESCOBERTA.ativa) and _DESCOBERTA.chave == chave
 
 
 NAO_SAO_SEM_FIO = frozenset({"webcam", "caixa_de_som", "caixa"})
@@ -4090,9 +4115,11 @@ def _em_colunas(linhas: list[str]) -> list[str]:
 def html_dos_canais(cena: dict[str, Any]) -> str:
     if not cena.get("lugares"):
         return ""
-    regua = faixas_do_ar.montar(_a_regua_dos_adaptadores(cena),
-                                [o for o, _r in _os_outros_radios(cena)])
-    rotulos = {o.id: r for o, r in _os_outros_radios(cena)}
+    de_fora_do_radio = _os_outros_radios(cena)
+    ocupantes = [o for o, _r in de_fora_do_radio]
+    rotulos = {o.id: r for o, r in de_fora_do_radio}
+    regua = faixas_do_ar.montar(_a_regua_dos_adaptadores(cena), ocupantes)
+    quem_disputa = faixas_do_ar.montar(_a_regua_dos_adaptadores(cena, so_no_ar=True), ocupantes)
     cores, nomes = {faixas_do_ar.RUIDO: "var(--c-ruido)"}, {}
     subs: dict[str, str] = {}
     for _ad, linhas in regua.grupos:
@@ -4118,7 +4145,7 @@ def html_dos_canais(cena: dict[str, Any]) -> str:
                                 respiros.get(ln.id, 0))
                  for ln in linhas]))
                 + "</div>"]
-    de_fora = html_das_ondas_de_fora(cena, regua, rotulos, cores, nomes)
+    de_fora = html_das_ondas_de_fora(cena, quem_disputa, rotulos, cores, nomes)
     if de_fora:
         saida.append(de_fora)
     return '<div class="ar">' + "".join(saida) + "</div>"
@@ -4243,6 +4270,11 @@ def faixa_achada(banda: tuple[int, int] | None, tipo: str = "") -> str:
             f'<p class="df-canais">{fala}</p>')
 
 
+def _o_tentar_de_novo(chave: str) -> str:
+    return (f'<button class="btn df-de-novo" data-gesto="receptor-descobrir" '
+            f'data-alvo="{_x(chave)}">{TENTAR_DE_NOVO_SO}</button>')
+
+
 def campos_da_descoberta(cena: dict[str, Any]) -> dict[str, str]:
     d = _DESCOBERTA
     viz = next((v for v in [*(cena.get("vizinhos") or ()), cena.get("descobrindo_ausente") or {}]
@@ -4262,7 +4294,8 @@ def campos_da_descoberta(cena: dict[str, Any]) -> dict[str, str]:
         fim = f'<p class="df-canais">{_x(receptor_sem_fio.frase_do_fim(d))}</p>'
     longa = d.longa and d.passo == receptor_sem_fio.PASSO_PONHA and de == "receptor"
     return {"descoberta-passo": d.passo if d.chave else "", "descoberta-quem": nome,
-            "descoberta-alvo": d.chave, "descoberta-fim": fim, "descoberta-de": de,
+            "descoberta-de-novo": _o_tentar_de_novo(d.chave) if _ha_controle_no_radio(cena) else "",
+            "descoberta-fim": fim, "descoberta-de": de,
             "descoberta-longa": "sim" if longa else "",
             "descoberta-causa": d.causa if prazo and de == "receptor" else ""}
 
@@ -4337,9 +4370,8 @@ def html_da_descoberta(campos: dict[str, str], giro: str) -> str:
         '<div class="df-fim" data-campo="descoberta-fim" data-hef-alvo="html">'
         f'{campos["descoberta-fim"]}</div></div></div>'
         '<div class="tn-rod"><a class="btn df-parar" href="#" data-gesto="receptor-cancelar">'
-        'Cancelar</a><button class="btn df-de-novo" data-gesto="receptor-descobrir" '
-        'data-campo="descoberta-alvo" data-hef-alvo="atributo" data-hef-atributo="data-alvo" '
-        f'data-alvo="{_x(campos["descoberta-alvo"])}">{TENTAR_DE_NOVO_SO}</button>'
+        'Cancelar</a><span style="display:contents" data-campo="descoberta-de-novo" '
+        f'data-hef-alvo="html">{campos["descoberta-de-novo"]}</span>'
         '<a class="btn principal df-pronto" href="#" data-gesto="receptor-cancelar">Pronto</a>'
         '</div></div></div>')
 
@@ -5868,7 +5900,10 @@ def entrada_comecar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 
 @gesto("08-conexoes.html", "entrada-face", grava="responder")
 def entrada_face(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    face = str(o.get("face") or o.get("valor") or "")
+    perfil._com_o_src()
+    from hefesto_dualsense4unix.integrations import entrada_a_entrada as ee
+
+    face = ee.lugar_do_identificador(str(o.get("valor") or ""), ee.FACES)
     gravacao = _laco().responder(face)
     em_fundo.esquecer("maquina")
     if not gravacao.gravou:
@@ -6259,6 +6294,13 @@ def mapear_comecar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     _o_mapa().abrir()
 
 
+def _o_lugar_pedido(identificador: str) -> str:
+    perfil._com_o_src()
+    from hefesto_dualsense4unix.integrations import entrada_a_entrada as ee
+
+    return ee.lugar_do_identificador(identificador, ee.LUGARES_DA_PORTA)
+
+
 @gesto("08-conexoes.html", "mapear-gravar",
        grava="a porta da vez no mapa das portas do maquina.json, pelo dono do mapa")
 def mapear_gravar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
@@ -6266,7 +6308,8 @@ def mapear_gravar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     forma_lida = o.get("forma")
     forma: dict[str, Any] = forma_lida if isinstance(forma_lida, dict) else {}
     nome = str(forma.get("nome") or "").strip() or None
-    lugar = str(forma.get("lugar") or "").strip() or None
+    pedido = str(forma.get("lugar") or "").strip()
+    lugar = _o_lugar_pedido(pedido) if pedido else None
     _o_mapa().gravar(nome=nome, lugar=lugar)
     _LOGICA = None
     _reler_a_declaracao()

@@ -43,9 +43,12 @@ from hefesto_dualsense4unix.profiles.schema import (
 )
 from hefesto_dualsense4unix.profiles.slug import slugify
 from hefesto_dualsense4unix.utils.escrita_inteira import (
+    PedidoQueGrava,
+    anotar_a_falha,
     escrever_inteiro,
     gravar_sem_parar_o_laco,
     no_fio_do_laco,
+    quem_pede,
 )
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.lugar import (
@@ -148,6 +151,21 @@ TIPOS_DE_RADIO: tuple[tuple[str, str], ...] = (
 )
 RESPOSTA_NAO_SEI: tuple[str, str] = ("nao_sei", "Não sei")
 
+LUGARES_DE_FABRICA: Final[dict[str, str]] = {
+    "frente": "Frente do gabinete",
+    "atras": "Atrás do gabinete",
+    "topo": "Topo do gabinete",
+    "lateral": "Lateral do gabinete",
+    "hub": "Num hub ou extensão",
+    "monitor": "No monitor",
+    "escrivaninha": "Na escrivaninha",
+    "outro": "Outro lugar",
+}
+ID_DO_LUGAR_DE_FABRICA: Final[dict[str, str]] = {
+    nome: ident for ident, nome in LUGARES_DE_FABRICA.items()
+}
+CAMPO_DO_ID_DA_FACE: Final = "id"
+
 
 class RadioDeclarado(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -247,6 +265,17 @@ class FaceDeclarada(BaseModel):
     portas: list[str] = Field(default_factory=list)
     perto: bool = False
     alto: bool = False
+
+    @model_validator(mode="before")
+    @classmethod
+    def _o_identificador_da_o_nome_que_falta(cls, valor: Any) -> Any:
+        if not isinstance(valor, Mapping) or CAMPO_DO_ID_DA_FACE not in valor:
+            return valor
+        corpo = {campo: dado for campo, dado in valor.items() if campo != CAMPO_DO_ID_DA_FACE}
+        ident = valor[CAMPO_DO_ID_DA_FACE]
+        if not corpo.get("nome") and isinstance(ident, str) and ident in LUGARES_DE_FABRICA:
+            corpo["nome"] = LUGARES_DE_FABRICA[ident]
+        return corpo
 
     @field_validator("portas")
     @classmethod
@@ -1592,6 +1621,7 @@ def gravar_maquina_com_descartes(
 class _Mudanca(NamedTuple):
     declaracao: dict[str, Any]
     substituir: tuple[str, ...]
+    pedidos: tuple[PedidoQueGrava, ...] = ()
 
 
 @dataclass
@@ -1615,6 +1645,7 @@ def _prometer_a_mudanca(mudanca: _Mudanca) -> ResultadoDaGravacao:
     if bruto is None:
         return ResultadoDaGravacao(False, ())
     conta = _a_conta_da_mudanca(bruto, mudanca)
+    mudanca = mudanca._replace(pedidos=quem_pede())
     with _TRAVA_DO_PROMETIDO:
         prometida = _O_QUE_VAI_AO_DISCO.get(str(caminho))
         if prometida is None:
@@ -1642,11 +1673,14 @@ def _cumprir_as_mudancas_sob_a_trava() -> None:
                 del _O_QUE_VAI_AO_DISCO[chave]
                 return
             mudanca = prometida.mudancas.pop(0)
+        gravou = False
         try:
-            _gravar_a_mudanca_sob_a_trava(mudanca)
+            gravou = _gravar_a_mudanca_sob_a_trava(mudanca).gravou
         except Exception as exc:
             logger.warning(
                 "maquina_nao_gravada", campos=sorted(mudanca.declaracao), err=str(exc)[:200])
+        if not gravou:
+            anotar_a_falha("maquina_nao_gravada", mudanca.pedidos)
 
 
 def _o_documento_que_se_pode_mudar(*, do_disco: bool = False) -> dict[str, Any] | None:
@@ -2582,9 +2616,25 @@ def _guardar_o_ilegivel(caminho: Path) -> Path:
     return destino
 
 
+def _a_face_para_o_disco(face: Any) -> Any:
+    nome = face.get("nome") if isinstance(face, dict) else None
+    if not isinstance(nome, str) or nome not in ID_DO_LUGAR_DE_FABRICA:
+        return face
+    return {**face, CAMPO_DO_ID_DA_FACE: ID_DO_LUGAR_DE_FABRICA[nome]}
+
+
+def _com_o_identificador_das_faces(documento: dict[str, Any]) -> dict[str, Any]:
+    mapa = documento.get("mapa")
+    if not isinstance(mapa, dict) or not isinstance(mapa.get("faces"), list):
+        return documento
+    faces = [_a_face_para_o_disco(face) for face in mapa["faces"]]
+    return {**documento, "mapa": {**mapa, "faces": faces}}
+
+
 def _escrever(documento: dict[str, Any]) -> None:
     escrever_inteiro(
         caminho_da_maquina(),
-        json.dumps(documento, ensure_ascii=False, indent=2, sort_keys=True),
+        json.dumps(_com_o_identificador_das_faces(documento),
+                   ensure_ascii=False, indent=2, sort_keys=True),
         no_disco_depois=True,
     )
