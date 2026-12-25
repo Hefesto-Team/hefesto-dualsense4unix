@@ -4138,7 +4138,7 @@ def html_dos_canais(cena: dict[str, Any]) -> str:
     for ad, linhas in regua.grupos:
         if not linhas and ad.id not in pede:
             continue
-        saida.append(f'<div class="ar-grupo cor-{_x(ad.cor)}" data-grupo="{_x(ad.id)}">'
+        saida.append(f'<div class="ar-bloco"><div class="ar-grupo cor-{_x(ad.cor)}" data-grupo="{_x(ad.id)}">'
                      f'{_ic("radio", "glifo-do-grupo")}<b>{_x(ad.nome)}</b>'
                      f'{pulso if ad.id in pede else ""}</div>')
         if linhas:
@@ -4147,6 +4147,7 @@ def html_dos_canais(cena: dict[str, Any]) -> str:
                                 respiros.get(ln.id, 0))
                  for ln in linhas]))
                 + "</div>"]
+        saida.append("</div>")
     de_fora = html_das_ondas_de_fora(cena, quem_disputa, rotulos, cores, nomes)
     if de_fora:
         saida.append(de_fora)
@@ -4255,9 +4256,9 @@ def html_das_ondas_de_fora(cena: dict[str, Any], regua: Any, rotulos: dict[str, 
         linhas.append(_selo_dos_de_perto(perto))
     if not linhas:
         return ""
-    return (f'<div class="ar-grupo cor-{COR_DAS_OUTRAS_CONEXOES}" data-grupo="outras-conexoes">'
+    return (f'<div class="ar-bloco"><div class="ar-grupo cor-{COR_DAS_OUTRAS_CONEXOES}" data-grupo="outras-conexoes">'
             f'{_ic("radio", "glifo-do-grupo")}<b>{OUTRAS_CONEXOES}</b></div>'
-            f'<div class="ar-do outros cor-{COR_DAS_OUTRAS_CONEXOES}">{"".join(linhas)}</div>')
+            f'<div class="ar-do outros cor-{COR_DAS_OUTRAS_CONEXOES}">{"".join(linhas)}</div></div>')
 
 
 def faixa_achada(banda: tuple[int, int] | None, tipo: str = "") -> str:
@@ -4475,6 +4476,7 @@ def campos_da_secao(cena: dict[str, Any], *, segurar: bool = False) -> dict[str,
             "dicas": {str(a["id"]): d for a, d in zip(controles, dicas, strict=True)}}
     return {
         "radio-sala": _sala_estavel(cena),
+        "radio-quantos": str(len(lugares)),
         "radio-varrendo": ["sim" if lug.get("varrendo") else "" for lug in lugares],
         "radio-conectando": ["sim" if lug.get("conectando") else "" for lug in lugares],
         "radio-procurando": str(cena.get("procurando") or TRAVESSAO_DO_PROCURAR),

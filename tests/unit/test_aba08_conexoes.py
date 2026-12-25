@@ -41,6 +41,8 @@ import time
 from types import SimpleNamespace
 from tests.unit import mesa_do_mockup as mock, radio_de_mentira as rm
 from tests.unit.radio_de_mentira import AZUL, QUARTO, ROXO, SALA, VARANDA, VERDE, VERMELHO
+from hefesto_dualsense4unix.interface.folha_da_casa import tamanho_que_cabe
+from tests.unit import apoio_a_conexoes_cabe_na_tela as _tela
 from tests.unit.apoio_a_conexoes_cabe_na_tela import _no_webkit
 from tests.conftest import exigir_gi_real
 import shutil
@@ -2455,13 +2457,13 @@ SOB_A_FONTE = r"""(function(){
 })()"""
 
 
+NA_ABA = "document.querySelector('.rd-aba[data-aba=\"%s\"]').click(); 1"
 SALA_aprovado = r"""(function(){
   return JSON.stringify(Array.prototype.map.call(document.querySelectorAll('.radio .sala > .lugar'),
     function(l){ var r = l.getBoundingClientRect();
       return {aberto: l.classList.contains('aberto'), topo: r.top, fundo: r.bottom, esq: r.left,
-              grupo: !!document.querySelector('.radio .ar-grupo[data-grupo="' + l.dataset.id + '"]')
-                && document.querySelector('.radio .ar-grupo[data-grupo="' + l.dataset.id + '"]')
-                   .getBoundingClientRect().height > 0}; }));
+              largura: r.width,
+              grupo: !!document.querySelector('.radio .ar-grupo[data-grupo="' + l.dataset.id + '"]')}; }));
 })()"""
 
 
@@ -2490,8 +2492,9 @@ SETAS = ("(function(){ var passos = [];"
 def lido():
     _a_08()
     respostas = _no_webkit(PAGINA_aprovado, VISTA, [SECOES, ABRIR, POUSAR, ESTADO, REPINTAR, ESTADO, NO_VAO,
-                                         GESTAO, DIAGNOSTICO, SEM_MOUSE, SOB_A_FONTE, SALA_aprovado, SETA,
-                                         SETAS])
+                                         GESTAO, DIAGNOSTICO, SEM_MOUSE, SOB_A_FONTE, NA_ABA % "adaptadores", SALA_aprovado,
+                                         SETA, SETAS])
+    del respostas[11]
     return [json.loads(r) if str(r).startswith("[") else r for r in [*respostas[1:], respostas[0]]]
 
 
@@ -2532,12 +2535,14 @@ def test_sob_o_ponteiro_aparece_so_o_detalhe_da_fonte_apontada(lido):
     assert lido[9] == [True]
 
 
-def test_os_adaptadores_nascem_em_sanfona_um_sobre_o_outro(lido):
+def test_os_fechados_nascem_lado_a_lado_e_o_aberto_embaixo_na_largura_toda(lido):
     sala = lido[10]
-    assert len(sala) > 1
-    assert [c["aberto"] for c in sala].count(True) == 1 and all(c["grupo"] for c in sala)
-    for cima, baixo in itertools.pairwise(sala):
-        assert baixo["topo"] >= cima["fundo"] and baixo["esq"] == cima["esq"]
+    fechados, (aberto,) = ([c for c in sala if c["aberto"] == x] for x in (False, True))
+    assert len(fechados) == 2 and all(c["grupo"] for c in sala)
+    um, outro = fechados
+    assert um["topo"] == outro["topo"] and outro["esq"] >= um["esq"] + um["largura"] > um["esq"]
+    assert aberto["topo"] >= um["fundo"] and aberto["esq"] == um["esq"]
+    assert aberto["largura"] == pytest.approx(outro["esq"] + outro["largura"] - um["esq"], abs=1)
 
 
 def test_a_seta_abre_so_a_propria_caixa_e_fecha_as_outras(lido):
@@ -2746,10 +2751,12 @@ def test_o_letreiro_da_uma_volta_para_e_so_o_texto_novo_ou_a_vista_o_faz_andar(v
             assert p.ler()["andam"] == 0
             p.pintar(igual + "cs[0].querySelector('h4').append('há 3 min');")
             assert p.ler()["andam"] == 0
-        p.js("document.getElementById('cx8-2').checked = false; ''")
-        p.esperar(500)
-        p.js("document.getElementById('cx8-2').checked = true; ''")
-        p.ate(1)
+        for some, volta, voos in (("checked = false", "checked = true", 0), ("closest('.quadro').style.display = 'none'",
+                                                                            "closest('.quadro').style.display = ''", 1)):
+            for passo in (some, volta):
+                p.js(f"document.getElementById('cx8-2').{passo}; ''")
+                p.esperar(500)
+            assert p.ler()["andam"] == voos
 
     _no_letreiro(vista, passos)
 
@@ -3393,7 +3400,7 @@ def test_o_corpo_do_adaptador_vazio_nao_sai_cortado(vista):
     campos = {k: v for k, v in cx.campos_da_secao(cena).items() if isinstance(v, (str, list))}
     baixa = "document.querySelector('.miolo').style.cssText = 'flex:none;height:200px'"
     lido = _no_webkit(PAGINA_aprovado, vista, [
-        f"({APLICAR})({json.dumps(campos)}); {baixa}; dispatchEvent(new Event('resize')); 1", "1", O_CORPO_VAZIO])[-1]
+        f"{NA_ABA % 'adaptadores'}; ({APLICAR})({json.dumps(campos)}); {baixa}; dispatchEvent(new Event('resize')); 1", "1", O_CORPO_VAZIO])[-1]
     assert lido == {"cortado": 0, "vaza": 0, "direita": 16, "balao": True}
 
 
@@ -3417,12 +3424,90 @@ def test_com_o_letreiro_e_o_adaptador_cheio_so_a_lista_dele_rola_e_o_miolo_cabe(
     baixa, alta = (f"document.querySelector('.miolo').style.cssText = '{css}'; dispatchEvent(new Event('resize'))"
                    for css in ("flex:none;height:300px", ""))
     lido, menor, volta = _no_webkit(PAGINA_aprovado, VISTA, [
-        passo, "1", A_LISTA_ABERTA, baixa, A_LISTA_ABERTA, alta, A_LISTA_ABERTA])[2::2]
+        f"{NA_ABA % 'adaptadores'}; {passo}", "1", A_LISTA_ABERTA, baixa, A_LISTA_ABERTA, alta, A_LISTA_ABERTA])[2::2]
     assert menor["lista_tem"] < lido["lista_tem"] and volta == lido
-    assert lido["letreiro"] and lido["linhas"] == 4
-    assert lido["miolo_pede"] <= lido["miolo_tem"] + 1
-    assert lido["lista_pede"] > lido["lista_tem"] and lido["primeira_inteira"]
-    assert 0 < lido["barra"] <= 8
+    assert lido["letreiro"] and lido["linhas"] == 4 and lido["barra"] == 0
+    assert lido["miolo_pede"] <= lido["miolo_tem"] and lido["lista_pede"] <= lido["lista_tem"]
+    assert menor["lista_pede"] > menor["lista_tem"] and menor["primeira_inteira"]
+    assert 0 < menor["barra"] <= 8
+
+
+def a_sala_de(adaptadores, aparelhos, fora):
+    base = aba08.CENA_CRUA_DO_RADIO
+    molde = next(a for a in base["aparelhos"] if a["id"] == "P1")
+    lugares = [{**base["lugares"][0], "id": f"L{i}", "lugar": f"L{i}", "varrendo": False} for i in range(adaptadores)]
+    controles = [{**molde, "id": f"aa:bb:cc:00:{i:02x}:{j:02x}", "lugar": f"L{i}", "rotulo": f"Player {j + 1}",
+                  "esperando": False} for i in range(adaptadores) for j in range(aparelhos)]
+    viz = [v for v in base["vizinhos"] if v["tipo"] != "wifi"]
+    wifi = base["wifi"][:fora]
+    vizinhos = [{**viz[i % len(viz)], "id": f"1a86:{i:04x}", "no": f"/sys/usb/v{i}"} for i in range(fora - len(wifi))]
+    return {**base, "lugares": lugares, "aparelhos": controles, "proposta": None, "enlaces": {}, "evitados": [],
+            "canais_medidos": {x["id"]: True for x in lugares}, "perto": [], "vizinhos": vizinhos, "wifi": wifi,
+            "aberto": "L0", "destino_do_conectar": "L0"}
+
+
+O_QUE_ROLA = r"""(function(){
+  var m = document.querySelector('.miolo'), s = document.getElementById('rd-secao');
+  var a_vista = function(x){ return !!document.querySelector(x).offsetParent; };
+  return JSON.stringify({sobra: Array.prototype.filter.call(document.querySelectorAll('.miolo, .miolo *'), function(e){
+      return !e.closest('.achados') && e.scrollHeight > e.clientHeight && e.offsetParent
+        && /auto|scroll/.test(getComputedStyle(e).overflowY); }).map(function(e){ return e.className; }),
+    dentro: s.getBoundingClientRect().bottom <= m.getBoundingClientRect().bottom,
+    linhas: Array.prototype.filter.call(document.querySelectorAll('.pistas .ar-linha'), function(e){
+      return e.offsetWidth > 0; }).length,
+    paineis: [a_vista('#rd-mapa-do-ar'), a_vista('#rd-sala')], quantos: document.querySelector('.rd-quantos').textContent,
+    abas: Array.prototype.map.call(document.querySelectorAll('.rd-aba'), function(b){
+      return [b.getAttribute('aria-selected'), b.tabIndex]; }),
+    letreiro: !!document.querySelector('#gc-secao > .quadro-topo .letreiro'), foco: document.activeElement.dataset.aba || ''});
+})()"""
+MAPA_NA_FRENTE = {"paineis": [True, False], "abas": [["true", 0], ["false", -1]]}
+ADAPTADORES_NA_FRENTE = {"paineis": [False, True], "abas": [["false", -1], ["true", 0]]}
+
+
+@pytest.fixture
+def como_a_janela(monkeypatch):
+    abrir = _tela._a_view_de
+
+    def no_tamanho(tamanho):
+        aberto = abrir(tamanho)
+        aberto[0].set_zoom_level(tamanho_que_cabe(100, *tamanho) / 100)
+        return aberto
+
+    monkeypatch.setattr(_tela, "_a_view_de", no_tamanho)
+
+
+@pytest.mark.parametrize("vista", [VISTA, (606, 404)], ids=["1212", "606"])
+def test_a_sala_inteira_cabe_nas_duas_abas_de_um_a_cinco_adaptadores(como_a_janela, vista):
+    _a_08()
+    salas = [(n, m, k) for n in (1, 3, 5) for m in (0, 2, 4) for k in (0, 4, 8)]
+    passos = [O_QUE_ROLA, NA_ABA % "adaptadores", O_QUE_ROLA]
+    for sala in salas:
+        campos = {k: v for k, v in cx.campos_da_secao(a_sala_de(*sala)).items() if isinstance(v, (str, list))}
+        passos += [f"document.getElementById('rd-fechar').click(); {NA_ABA % 'mapa'}; ({APLICAR})({json.dumps(campos)}); 1",
+                   O_QUE_ROLA, NA_ABA % "adaptadores", O_QUE_ROLA,
+                   "document.getElementById('rd-b-conectar').click(); 1", O_QUE_ROLA]
+    lidos = _no_webkit(PAGINA_aprovado, vista, passos)
+    for lido in (lidos[0], lidos[2], *lidos[4::2]):
+        assert lido["sobra"] == [] and lido["dentro"] and lido["letreiro"], lido
+    for i, (n, m, k) in enumerate(salas):
+        assert lidos[4 + 6 * i]["linhas"] == n * m + k and lidos[4 + 6 * i]["quantos"] == str(n)
+
+
+def test_as_abas_do_radio_trocam_pelo_clique_pela_seta_e_pelo_conectar_e_ficam_na_repintura():
+    _a_08()
+    campos = {k: v for k, v in cx.campos_da_secao(a_sala_de(2, 1, 1)).items() if isinstance(v, (str, list))}
+    seta = ("document.querySelector('.rd-aba[aria-selected=\"true\"]').dispatchEvent("
+            "new KeyboardEvent('keydown', {key: 'ArrowLeft', bubbles: true, cancelable: true})); 1")
+    fecha = "document.getElementById('cx8-3').checked = false; 1"
+    nasce, clique, repintada, tecla, dobrada, conectar = _no_webkit(PAGINA_aprovado, VISTA, [
+        O_QUE_ROLA, NA_ABA % "adaptadores", O_QUE_ROLA, f"({APLICAR})({json.dumps(campos)}); 1", O_QUE_ROLA,
+        seta, O_QUE_ROLA, f"{fecha}; {NA_ABA % 'mapa'}", O_QUE_ROLA,
+        "document.getElementById('rd-b-conectar').click(); 1", O_QUE_ROLA])[0::2]
+    for lido, espera in ((nasce, MAPA_NA_FRENTE), (clique, ADAPTADORES_NA_FRENTE), (repintada, ADAPTADORES_NA_FRENTE),
+                         (tecla, {**MAPA_NA_FRENTE, "foco": "mapa"}), (dobrada, MAPA_NA_FRENTE),
+                         (conectar, ADAPTADORES_NA_FRENTE)):
+        assert {c: lido[c] for c in espera} == espera
+    assert nasce["quantos"] == str(len(aba08.CENA_CRUA_DO_RADIO["lugares"])) and repintada["quantos"] == "2"
 
 
 FOLGA_DA_FILA_PX = 2
@@ -5732,19 +5817,21 @@ ABRIR_O_QUE_E = r"""(function(){
     painel_tem: p.clientHeight,
     dentro: rs.every(function(r){ return r.bottom <= caixa.bottom + 0.5 && r.right <= caixa.right + 0.5; }),
     inteiros: bs.every(function(b){ return b.scrollWidth <= b.clientWidth + 1; }),
-    cabe: caixa.top >= m.top - 1 && caixa.bottom <= m.bottom + 1});
+    cabe: caixa.top >= m.top - 1 && caixa.bottom <= m.bottom + 1,
+    parado: document.querySelector('.miolo').scrollHeight <= document.querySelector('.miolo').clientHeight});
 })()"""
 
 
-@_nas_vistas
-def test_a_grade_do_o_que_e_cabe_sem_rolar_em_duas_colunas_iguais(vista):
+@pytest.mark.parametrize("vista, colunas", [(VISTA, 2), ((950, 700), 2), ((606, 404), 4)])
+def test_a_grade_do_o_que_e_cabe_sem_rolar_em_colunas_iguais(como_a_janela, vista, colunas):
     _a_08()
-    lido = _no_webkit(PAGINA_aprovado, vista, [ABRIR_O_QUE_E])[0]
+    _, com_o_balao, lido = _no_webkit(PAGINA_aprovado, vista, ["1", ABRIR_O_QUE_E, ABRIR_O_QUE_E])
+    assert com_o_balao["parado"]
     assert lido["aberto"] and lido["botoes"] == len(TIPOS_NA_PERGUNTA)
-    assert lido["colunas"] == 2 and len(lido["larguras"]) == 1
+    assert lido["colunas"] == colunas and len(lido["larguras"]) == 1
     assert lido["corpo_pede"] <= lido["corpo_tem"] + 1
     assert lido["painel_pede"] <= lido["painel_tem"] + 1
-    assert lido["dentro"] and lido["inteiros"] and lido["cabe"]
+    assert lido["dentro"] and lido["inteiros"] and lido["cabe"] and lido["parado"]
 
 
 FOLHA_CLARA_DE_TESTE = (":root{--app-bg:#eef0f5 !important;--panel:#ffffff !important;--elevated:#f5f6fa !important;"

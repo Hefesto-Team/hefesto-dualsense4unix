@@ -5,7 +5,7 @@
 "tests/unit/test_aba05_vibracao.py","aba05-vibracao",638,28,"janela-e-bandeja",10,"aba02-controles",5,"area"
 "tests/unit/test_aba06_navegacao.py","aba06-navegacao",480,21,"mouse-e-teclado",6,"aba06-navegacao",2,"area"
 "tests/unit/test_aba07_lancadores.py","aba07-lancadores",1567,90,"janela-e-bandeja",14,"perfis",6,"area"
-"tests/unit/test_aba08_conexoes.py","aba08-conexoes",5934,293,"janela-e-bandeja",16,"cabo-e-portas",15,"area"
+"tests/unit/test_aba08_conexoes.py","aba08-conexoes",6021,295,"janela-e-bandeja",17,"cabo-e-portas",15,"area"
 "tests/unit/test_aba09_sistema.py","aba09-sistema",2451,106,"janela-e-bandeja",10,"aba09-sistema",7,"area"
 "tests/unit/test_aba10_perfis.py","aba10-perfis",863,40,"janela-e-bandeja",11,"perfis",8,"area"
 "tests/unit/test_bancada.py","bancada",2676,173,"bancada",4,"extensoes",2,"area"

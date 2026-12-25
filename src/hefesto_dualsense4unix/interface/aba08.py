@@ -253,7 +253,6 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .lado-d{padding-left:16px;border-left:1px solid var(--border-sutil)}
   .pilha{display:flex;flex-direction:column;gap:8px}
 
-  .dicas{margin-bottom:8px}
   .letreiro{position:relative;display:flex;align-items:center;min-height:30px;box-sizing:border-box;
         overflow:hidden;border:1px solid var(--orange);border-radius:9px;
         background:rgba(255,184,108,.08);color:var(--fg);font-size:13px}
@@ -1064,9 +1063,11 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .btn.so-icone{padding:7px}
   .radio .painel .escolha{height:auto}
   .radio .painel .escolha.grade-o-que-e{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
-                                       gap:7px;align-self:stretch}
+                                       gap:3px 7px;align-self:stretch}
   .radio .grade-o-que-e .btn{width:100%;min-width:0;justify-content:flex-start;gap:8px;
-                             white-space:nowrap}
+                             padding-top:5px;padding-bottom:5px;white-space:nowrap}
+  .radio .painel[data-largo]{width:max-content;max-width:100%}
+  .radio .painel[data-largo] .escolha.grade-o-que-e{grid-template-columns:repeat(4,minmax(0,1fr))}
   .radio .porta{margin-left:0;line-height:normal;font-size:inherit;text-decoration:none;
                 white-space:normal}
   .radio .porta:hover{text-decoration:none}
@@ -1176,7 +1177,21 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .lugar-topo{min-height:28px}
   .radio .lugar-nome,.radio .abre-lugar{height:22px;min-height:0;padding-top:0;padding-bottom:0}
   .radio .abre-lugar:disabled{opacity:.35;cursor:default}
+  #gc-secao > .quadro-topo{gap:14px;min-height:30px;padding-top:6px;padding-bottom:4px}
+  #gc-secao > .quadro-topo > .quadro-titulo{flex:none}
+  .dicas-da-conexao{flex:1 1 auto;min-width:0}
   #rd-secao > .quadro-topo{padding-top:6px;padding-bottom:6px}
+  #rd-secao > .quadro-topo > .direita{margin-left:auto}
+  .rd-abas{display:flex;gap:2px;margin-left:10px}
+  .rd-aba{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border:0;
+          border-bottom:2px solid transparent;background:none;color:var(--texto-mudo);font:inherit;
+          font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
+  .rd-aba:hover,.rd-aba[aria-selected="true"]{color:var(--fg)}
+  .rd-aba[aria-selected="true"]{border-bottom-color:var(--pink)}
+  .rd-aba:focus-visible{outline:2px solid var(--purple);outline-offset:-2px;border-radius:6px}
+  .rd-quantos{color:var(--texto-mudo);font-weight:500}
+  #rd-secao[data-aba="adaptadores"] .espectro,
+  #rd-secao:not([data-aba="adaptadores"]) .sala{display:none}
   #rd-secao .quadro-corpo{padding-top:0;padding-bottom:8px}
   #rd-secao .espectro{margin-bottom:6px}
   .miolo{padding-bottom:8px;row-gap:8px}
@@ -1214,7 +1229,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
                    color:var(--fg);margin-top:6px}
   .radio .ar-do{border-left:2px solid var(--cor-do-grupo,var(--border-forte));
                 padding-left:8px;margin-left:2px}
-  .radio .ar-grupo:first-child{margin-top:0;padding-top:0;border-top:0}
+  .radio .ar-bloco:first-child > .ar-grupo{margin-top:0;padding-top:0;border-top:0}
   .radio .ar-grupo b{font-weight:600;color:var(--cor-do-grupo,var(--fg))}
   .radio .ar-grupo .glifo-do-grupo{color:var(--cor-do-grupo,var(--texto-suave));font-size:14px}
   .radio .ar-linha{display:grid;align-items:center;column-gap:12px;
@@ -1407,13 +1422,30 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .cadeado.ligada{border-color:var(--green);background:rgba(80,250,123,.09);
                   color:var(--green)}
   .radio .cadeado.ligada .p{background:var(--green);box-shadow:0 0 6px var(--green)}
-  .radio .ar,.radio .ar-do{gap:5px}
+  .radio .ar{gap:4px}
+  .radio .ar-do{gap:3px}
   .radio .ar-duas{row-gap:5px}
+  .radio .ar-bloco{display:contents}
+  .radio .espectro[data-aperto] .ar-do.outros,
+  .radio .espectro:is([data-aperto="2"],[data-aperto="4"],[data-aperto="5"]) .ar-do:not(:has(> .ar-duas)){
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
+  .radio .espectro:is([data-aperto="3"],[data-aperto="4"],[data-aperto="5"]) .ar{display:grid;align-items:start;
+    grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
+  .radio .espectro:is([data-aperto="3"],[data-aperto="4"],[data-aperto="5"]) .ar-bloco{display:flex;flex-direction:column;
+    gap:4px;min-width:0}
+  .radio .espectro:is([data-aperto="3"],[data-aperto="4"],[data-aperto="5"]) .ar-grupo{margin-top:0}
+  .radio .espectro .ar-bloco:has(> .outros){grid-column:1 / -1}
+  .radio .espectro[data-aperto="3"] .ar-duas{display:flex;flex-direction:column;gap:3px}
+  .radio .espectro:is([data-aperto="4"],[data-aperto="5"]) .ar-do:not(.outros) .ar-faixa{gap:0}
+  .radio .espectro:is([data-aperto="4"],[data-aperto="5"]) :is(.ar,.ar-bloco,.ar-do,.ar-duas){row-gap:2px}
+  .radio .espectro[data-aperto="5"] :is(.ar,.ar-do.outros){grid-template-columns:repeat(3,minmax(0,1fr));
+    column-gap:20px}
   .radio .ar-grupo{margin-top:3px}
   .radio .ar-rot,.radio .ar-rot button.rotulo{height:20px}
-  .radio .sala{display:flex;flex-direction:column;gap:9px;margin-top:4px}
+  .radio .sala{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:2px}
+  .radio .sala > .lugar.aberto{grid-column:1 / -1;order:1}
   .radio .sala > .lugar{--ad:var(--cor-do-grupo,var(--comment));padding:0;gap:0}
-  .radio .lugar-topo{display:flex;align-items:center;gap:10px;min-height:42px;padding:0 10px;
+  .radio .lugar-topo{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 10px;
                      border-radius:8px;background:color-mix(in srgb,var(--ad) 11%,var(--panel))}
   .radio .lugar.aberto > .lugar-topo{border-radius:8px 8px 0 0;
                      border-bottom:1px solid color-mix(in srgb,var(--ad) 40%,var(--linha))}
@@ -1436,18 +1468,20 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .lotacao .vagas > .teto{width:2px;height:18px;border-radius:1px;margin:0 2px;
                                  background:var(--orange)}
   .radio .lotacao:focus-visible{outline:2px solid var(--purple);outline-offset:4px;border-radius:4px}
-  .radio .aparelhos{gap:2px;padding:6px 10px 8px}
+  .radio .aparelhos{gap:2px;padding:4px 10px}
   .radio .soltar-fila{justify-content:flex-start;flex-wrap:wrap;gap:4px 14px;margin-top:0;
                       padding:4px 6px 4px 34px;font-size:13px}
   .radio .soltar-fila .motivo{color:var(--texto-suave)}
   .radio .lampada{width:auto;margin-left:auto;padding:0 10px;gap:7px;font-size:12px}
+  .radio .aparelhos.junta{gap:0;padding-top:2px;padding-bottom:2px}
+  .radio .aparelhos.junta .linha{height:26px}
   .radio .lugar.aberto > .aparelhos.aperta{overflow-y:auto;box-sizing:border-box}
   .radio .lugar.aberto > .aparelhos.aperta > *{flex-shrink:0}
   .radio .lugar.aberto > .aparelhos.aperta::-webkit-scrollbar{width:6px}
   .radio .lugar.aberto > .aparelhos.aperta::-webkit-scrollbar-track{background:transparent}
   .radio .lugar.aberto > .aparelhos.aperta::-webkit-scrollbar-thumb{
     background:var(--border-forte);border-radius:3px}
-  .radio .aparelhos .linha{display:grid;column-gap:10px;align-items:center;height:34px;padding:0;
+  .radio .aparelhos .linha{display:grid;column-gap:10px;align-items:center;height:28px;padding:0;
     grid-template-columns:22px 46px minmax(96px,210px) repeat(5,minmax(70px,1fr)) 0px 26px}
   .radio .aparelhos .linha > :first-child{grid-column:2;justify-self:center}
   .radio .aparelhos .linha > .quem{grid-column:3}
@@ -1552,6 +1586,8 @@ CSS_DAS_ONDAS_DE_FORA = """
       box-shadow:0 8px 24px rgba(0,0,0,.45);font-size:12.5px;color:var(--fg);white-space:normal;
       text-align:left;cursor:default}
   .radio .onda > .onda-detalhe{width:560px}
+  .radio:has(.painel[data-largo]) .onda-detalhe{display:none !important}
+  .radio .outros .onda-detalhe{top:auto;bottom:calc(100% + 4px)}
   .radio .onda:hover > .onda-detalhe,.radio .onda:focus-within > .onda-detalhe,
   .radio .onda.mostra > .onda-detalhe{
       display:flex;flex-direction:column;gap:8px}
@@ -2357,6 +2393,25 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
     function aspas(v){ return String(v).replace(/["\\]/g, '\\$&'); }
     function comPiloto(){ return !!(window.__hef && window.__hef.ouvindo); }
     function abrirASecao(){ var r = document.getElementById('cx8-3'); if(r && !r.checked) r.checked = true; }
+    function abrirAAba(qual){
+      document.getElementById('rd-secao').setAttribute('data-aba', qual);
+      todos('.rd-aba').forEach(function(b){
+        var esta = b.dataset.aba === qual;
+        b.setAttribute('aria-selected', esta ? 'true' : 'false');
+        b.tabIndex = esta ? 0 : -1;
+      });
+    }
+    document.addEventListener('click', function(ev){
+      var b = perto(ev, '.rd-aba');
+      if(b){ abrirASecao(); abrirAAba(b.dataset.aba); }
+    });
+    document.addEventListener('keydown', function(ev){
+      var b = perto(ev, '.rd-aba');
+      if(!b || (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight')) return;
+      ev.preventDefault();
+      var outra = todos('.rd-aba').filter(function(x){ return x !== b; })[0];
+      outra.focus(); outra.click();
+    });
     function balancar(b){ b.classList.remove('recusa'); void b.offsetWidth; b.classList.add('recusa');
       setTimeout(function(){ b.classList.remove('recusa'); }, 500); }
 
@@ -2405,6 +2460,7 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       outro.dataset.alvo = m.dataset.alvo || '';
       todos('.radio .lugar.alvo').forEach(function(l){ l.classList.remove('alvo'); });
       if(m.dataset.destino){
+        abrirAAba('adaptadores');
         var c = um('.radio .lugar[data-id="' + aspas(m.dataset.destino) + '"]');
         if(c) c.classList.add('alvo');
       }
@@ -2443,7 +2499,7 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
     function abrirPainel(tipo, alvo){
       var m = moldeDoPainel(tipo, alvo);
       if(!m) return false;
-      if(tipo !== 'conectar') pararAProcura();
+      if(tipo === 'conectar') abrirAAba('adaptadores'); else pararAProcura();
       abrirASecao();
       quemAbriu = document.activeElement;
       var p = document.getElementById('rd-painel');
@@ -2565,7 +2621,7 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
     function aSecaoCabeOPainel(){
       var s = document.getElementById('rd-secao'), p = document.getElementById('rd-painel');
       if(!s || !p) return;
-      s.style.minHeight = '';
+      s.style.minHeight = ''; p.removeAttribute('data-largo');
       if(!p.classList.contains('aberto') || p.getAttribute('data-tipo') === 'menu') return;
       var cs = getComputedStyle(p), vao = parseFloat(cs.rowGap) || 0, precisa = 0, n = 0;
       Array.prototype.forEach.call(p.children, function(c){
@@ -2577,9 +2633,18 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
                  + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth) + 2;
       var miolo = s.closest('.miolo'), teto = Infinity;
       if(miolo) teto = miolo.getBoundingClientRect().bottom
-                       - parseFloat(getComputedStyle(miolo).paddingBottom) - s.getBoundingClientRect().top;
-      var alvo = Math.floor(Math.min(precisa, teto));
+                       - parseFloat(getComputedStyle(miolo).paddingBottom) - s.getBoundingClientRect().top - 1;
+      var alvo = Math.floor(Math.min(precisa + 3, teto));
       if(alvo > s.offsetHeight) s.style.minHeight = alvo + 'px';
+      p.toggleAttribute('data-largo', !!um('.grade-o-que-e', p) && precisa > teto);
+    }
+    function oMapaCabe(){
+      var mapa = um('.radio .espectro'), miolo = mapa.closest('.miolo');
+      if(!mapa.offsetParent) return;
+      document.getElementById('rd-secao').style.minHeight = '';
+      mapa.removeAttribute('data-aperto');
+      for(var n = 1; n <= 5 && miolo.scrollHeight > miolo.clientHeight; n++) mapa.setAttribute('data-aperto', n);
+      aSecaoCabeOPainel();
     }
     function aListaAbertaCabe(){
       var lista = um('.radio .sala .lugar.aberto > .aparelhos'), miolo = lista && lista.closest('.miolo');
@@ -2588,8 +2653,10 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       });
       if(!lista || !miolo) return;
       var rolado = lista.scrollTop;
-      lista.classList.remove('aperta'); lista.style.maxHeight = '';
+      lista.classList.remove('aperta', 'junta'); lista.style.maxHeight = '';
+      lista.classList.toggle('junta', miolo.scrollHeight > miolo.clientHeight);
       var linha = um('.linha', lista), sobra = miolo.scrollHeight - miolo.clientHeight;
+      if(sobra <= 0) return;
       var inteira = lista.scrollHeight, agora = lista.offsetHeight;
       var piso = linha ? linha.offsetHeight + parseFloat(getComputedStyle(lista).paddingTop) : inteira;
       var alvo = Math.max(piso, Math.min(inteira, agora - sobra));
@@ -2597,6 +2664,7 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       lista.classList.add('aperta'); lista.style.maxHeight = alvo + 'px';
       lista.scrollTop = rolado;
     }
+    window.addEventListener('resize', oMapaCabe);
     window.addEventListener('resize', aListaAbertaCabe);
     window.addEventListener('resize', aSecaoCabeOPainel);
     window.addEventListener('resize', function(){
@@ -2611,8 +2679,8 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       if(corpoDoPainel) olhoDoPainel.observe(corpoDoPainel);
       var corpoDaSecao = document.querySelector('#rd-secao > .quadro-corpo');
       if(corpoDaSecao) olhoDoPainel.observe(corpoDaSecao);
-      var olhoDaLista = new ResizeObserver(aListaAbertaCabe);
-      todos('.miolo > *, .radio .sala').forEach(function(e){ olhoDaLista.observe(e); });
+      var olhoDaLista = new ResizeObserver(function(){ oMapaCabe(); aListaAbertaCabe(); });
+      todos('.miolo > *, .radio .pistas, .radio .sala').forEach(function(e){ olhoDaLista.observe(e); });
     }
     document.addEventListener('keydown', function(ev){
       if(ev.key === 'Escape'){ fecharAPergunta(); fecharPeloUsuario(); }
@@ -3002,14 +3070,13 @@ CSS += CSS_DA_SECAO_DO_RADIO
 
 MIOLO = f'''{TABELA_DAS_CORES}
 
-    <div class="quadro">
+    <div class="quadro" id="gc-secao">
       <input class="abre" type="checkbox" id="cx8-2" checked>
       <div class="quadro-topo">
-        <label class="quadro-titulo" for="cx8-2" data-dica="Dicas em cima, um cartão por controle embaixo">Gestão de controles</label>
+        <label class="quadro-titulo" for="cx8-2" data-dica="Dicas ao lado, um cartão por controle embaixo">Gestão de controles</label>
+        <div class="dicas-da-conexao" data-campo="{CAMPO_DAS_DICAS}" data-hef-alvo="html">{DICAS_DA_CENA}</div>
       </div>
       <div class="quadro-corpo">
-        <div class="dicas-da-conexao" data-campo="{CAMPO_DAS_DICAS}" data-hef-alvo="html">{DICAS_DA_CENA}</div>
-
         <input type="radio" name="gc" id="gc-todos" class="gc-r"
                data-campo="alvo-aberto" data-hef-alvo="marcado">
 {chr(10).join(f"""        <input type="radio" name="gc" id="gc-{c["pref"]}" class="gc-r"
@@ -3035,10 +3102,15 @@ MIOLO = f'''{TABELA_DAS_CORES}
       </div>
     </div>
 
-    <div class="quadro radio" id="rd-secao">
+    <div class="quadro radio" id="rd-secao" data-aba="mapa">
       <input class="abre" type="checkbox" id="cx8-3" checked>
       <div class="quadro-topo cab">
         <label class="quadro-titulo" for="cx8-3">Rádio e adaptadores</label>
+        <div class="rd-abas" role="tablist" aria-label="Rádio e adaptadores">
+          <button class="rd-aba" type="button" role="tab" data-aba="mapa" aria-selected="true" aria-controls="rd-mapa-do-ar">Mapa do ar</button>
+          <button class="rd-aba" type="button" role="tab" data-aba="adaptadores" aria-selected="false" aria-controls="rd-sala" tabindex="-1">Adaptadores
+            <span class="rd-quantos" data-campo="radio-quantos">{CAMPOS_DO_RADIO["radio-quantos"]}</span></button>
+        </div>
         <div class="direita">
           {LEGENDA_DAS_FAIXAS}
           <span class="so-com-dois{" some" if CAMPOS_DO_RADIO["radio-um-so"] else ""}" data-campo="radio-um-so" data-hef-alvo="classe" data-hef-classe="some" data-hef-quando="sim">
@@ -3050,11 +3122,11 @@ MIOLO = f'''{TABELA_DAS_CORES}
         </div>
       </div>
       <div class="quadro-corpo">
-        <div class="espectro">
+        <div class="espectro" id="rd-mapa-do-ar" role="tabpanel" aria-label="Mapa do ar">
           <div class="pistas" data-campo="espectro-canais" data-hef-alvo="html">{CAMPOS_DO_RADIO["espectro-canais"]}</div>
         </div>
 
-        <div class="sala" data-campo="radio-sala" data-hef-alvo="html">{SALA_DO_DESENHO}</div>
+        <div class="sala" id="rd-sala" role="tabpanel" aria-label="Adaptadores" data-campo="radio-sala" data-hef-alvo="html">{SALA_DO_DESENHO}</div>
         {OPCOES_DA_FALTA}
         <button hidden id="rd-reordenar" data-gesto="adaptador-reordenar" value=""></button>
         <button hidden id="rd-escolher" data-gesto="escolher-adaptador" data-alvo=""></button>
@@ -3280,6 +3352,9 @@ if __name__ == "__main__":
     _exigir('class="conta"' not in _topo_da_gestao,
             "o cabeçalho da Gestão voltou a ter o carimbo ou a contagem no canto")
 
+    _exigir('data-campo="dicas"' in _topo_da_gestao,
+            "o letreiro saiu da linha do título da Gestão: é o desenho de 21/12/2026 (opção 2)")
+
     _SECAO = _HTML[_HTML.index('id="rd-secao"'):_HTML.index("window.__hefRadio")]
     _EMITIDOS = set(_pacote08.campos_da_secao(CENA_DO_RADIO)) | {
         "entrada-tela", "entrada-contador", "entrada-quem"}
@@ -3296,6 +3371,9 @@ if __name__ == "__main__":
     _GESTOS = set(re.findall(r'data-gesto="([^"]+)"', _HTML))
     for _g in sorted(_GESTOS & set(_ANCORAS)):
         _exigir(False, f"o gesto `{_g}` tem o nome de uma âncora — dois nomes para um ato")
+    _exigir(re.findall(r'role="tab" data-aba="(\w+)" aria-selected="(\w+)"', _SECAO)
+            == [("mapa", "true"), ("adaptadores", "false")],
+            "o Rádio perdeu as abas «Mapa do ar» (a que nasce aberta) e «Adaptadores»: é o desenho de 21/12/2026")
     _exigir("fatia" not in _SECAO.lower(), "a palavra «fatia» chegou à seção do rádio")
     _exigir(_HTML.count('id="rd-secao"') == 1 and _HTML.count('<symbol id="rd-ds"') == 1,
             "a seção ou o sprite do rádio saiu repetido")
