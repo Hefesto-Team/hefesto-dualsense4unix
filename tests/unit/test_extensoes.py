@@ -4991,8 +4991,8 @@ def test_com_a_chave_gravada_abre_sem_caixa_e_ao_tirar_a_chave_para(lar_e1, curt
         supervisor.bus.publish(EventTopic.JOGO_IDENTIDADE, {"chave": UM_E29})
         await supervisor.iniciar()
         try:
-            await _ate(lambda: _relato(lar_e1) is not None
-                       and "exemplo" in ler_estado(lar_e1.estado))
+            await _ate(lambda: _relato(lar_e1) is not None and ler_estado(
+                lar_e1.estado).get("exemplo", {}).get("estado") == "rodando")
             assert opcoes.em_cena("exemplo", lar_e1) == UM_E29
             estado = ler_estado(lar_e1.estado)["exemplo"]
             assert estado["estado"] == "rodando" and estado["caixa"] == ""
