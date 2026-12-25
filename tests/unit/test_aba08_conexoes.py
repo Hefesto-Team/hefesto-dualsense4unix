@@ -3442,7 +3442,7 @@ def a_sala_de(adaptadores, aparelhos, fora):
     wifi = base["wifi"][:fora]
     vizinhos = [{**viz[i % len(viz)], "id": f"1a86:{i:04x}", "no": f"/sys/usb/v{i}"} for i in range(fora - len(wifi))]
     return {**base, "lugares": lugares, "aparelhos": controles, "proposta": None, "enlaces": {}, "evitados": [],
-            "canais_medidos": {x["id"]: True for x in lugares}, "perto": [], "vizinhos": vizinhos, "wifi": wifi,
+            "canais_medidos": {x["id"]: True for x in lugares}, "vizinhos": vizinhos, "wifi": wifi,
             "aberto": "L0", "destino_do_conectar": "L0"}
 
 
@@ -3476,7 +3476,7 @@ def como_a_janela(monkeypatch):
     monkeypatch.setattr(_tela, "_a_view_de", no_tamanho)
 
 
-@pytest.mark.parametrize("vista", [VISTA, (606, 404)], ids=["1212", "606"])
+@pytest.mark.parametrize("vista", [VISTA, (950, 700), (606, 404)], ids=["1212", "950", "606"])
 def test_a_sala_inteira_cabe_nas_duas_abas_de_um_a_cinco_adaptadores(como_a_janela, vista):
     _a_08()
     salas = [(n, m, k) for n in (1, 3, 5) for m in (0, 2, 4) for k in (0, 4, 8)]

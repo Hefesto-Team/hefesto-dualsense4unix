@@ -187,11 +187,11 @@ controle embaixo.
 
 **Rádio e adaptadores** tem duas abas. **Mapa do ar**, a que nasce aberta, mostra
 o quanto do rádio está em uso. **Adaptadores** mostra cada adaptador Bluetooth e
-o que está nele; o número ao lado do nome diz quantos são. **Procurar** procura aparelhos no adaptador aberto,
-**Conectar** pareia um aparelho novo (segure PS + Create no controle) e
-**Equilibrar** move um controle por vez entre os adaptadores. «Não conectou»
-oferece conectar de novo, e o ⋮ de cada aparelho tem as opções dele, como
-esquecer o pareamento ([bluetooth.md](bluetooth.md),
+o que está nele; o número ao lado do nome diz quantos são. **Procurar** procura
+aparelhos no adaptador aberto, **Conectar** pareia um aparelho novo (segure PS +
+Create no controle) e **Equilibrar** move um controle por vez entre os
+adaptadores. «Não conectou» oferece conectar de novo, e o ⋮ de cada aparelho tem
+as opções dele, como esquecer o pareamento ([bluetooth.md](bluetooth.md),
 [bluetooth-varios-adaptadores.md](bluetooth-varios-adaptadores.md)). Um
 teclado ou um pedal USB vira botões de um controle em **Pedal e botões USB**:
 de um DualSense, de um Pro Controller ou de um 8BitDo.
