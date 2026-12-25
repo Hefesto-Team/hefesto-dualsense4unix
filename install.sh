@@ -256,6 +256,8 @@ AJUDA
 
 readonly ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly VENV_DIR="${ROOT_DIR}/.venv"
+readonly VENV_NOVA="${ROOT_DIR}/build/.venv"
+_VENV_DA_VEZ="${VENV_DIR}"
 readonly APP_ID="hefesto-dualsense4unix"
 readonly ICON_SRC="${ROOT_DIR}/assets/appimage/Hefesto-Dualsense4Unix.png"
 readonly DESKTOP_TARGET="${HOME}/.local/share/applications/${APP_ID}.desktop"
@@ -932,10 +934,10 @@ _ligar_o_sistema_na_venv() {
             >/dev/null 2>&1 && _FALTA_NA_VENV="cairo"
         return 0
     fi
-    [[ -x "${VENV_DIR}/bin/python" ]] || return 0
+    [[ -x "${_VENV_DA_VEZ}/bin/python" ]] || return 0
     local _dito _ligado
-    if ! _dito="$(ligar_o_sistema_na_venv "${VENV_DIR}" "${_VENV_PYTHON}" 2>/dev/null)"; then
-        warn "não consegui ligar o gi e o cairo do sistema à .venv — confira se ${VENV_DIR} aceita escrita e reexecute ./install.sh"
+    if ! _dito="$(ligar_o_sistema_na_venv "${_VENV_DA_VEZ}" "${_VENV_PYTHON}" 2>/dev/null)"; then
+        warn "não consegui ligar o gi e o cairo do sistema à .venv — confira se ${_VENV_DA_VEZ} aceita escrita e reexecute ./install.sh"
         return 0
     fi
     _ligado="$(_nomes_do_dito ligado "${_dito}")"
@@ -944,26 +946,26 @@ _ligar_o_sistema_na_venv() {
 }
 
 _a_venv_abre_o_gtk() {
-    "${_PY_DO_GTK}" -c "import gi; gi.require_version('Gtk','3.0')" >/dev/null 2>&1
+    "${_PY_DO_GTK}" -I -c "import gi; gi.require_version('Gtk','3.0')" >/dev/null 2>&1
 }
 
 _dep_presente() {
-    local _checagem="$1" _bin _inc _saida _py_gi="${VENV_DIR}/bin/python"
+    local _checagem="$1" _bin _inc _saida _py_gi="${_VENV_DA_VEZ}/bin/python"
     [[ -x "${_py_gi}" ]] || _py_gi="${_VENV_PYTHON:-python3}"
     case "${_checagem}" in
         lib:*)
             local _sos="${_checagem#lib:}" _so
             # shellcheck disable=SC2086
             for _so in ${_sos//,/ }; do
-                if [[ -x "${VENV_DIR}/bin/python" ]]; then
-                    "${VENV_DIR}/bin/python" -c \
+                if [[ -x "${_VENV_DA_VEZ}/bin/python" ]]; then
+                    "${_VENV_DA_VEZ}/bin/python" -c \
                         "import ctypes,sys; sys.exit(0 if ctypes.CDLL('${_so}') else 1)" \
                         >/dev/null 2>&1 && return 0
                     continue
                 fi
                 break
             done
-            if [[ -x "${VENV_DIR}/bin/python" ]]; then
+            if [[ -x "${_VENV_DA_VEZ}/bin/python" ]]; then
                 return 1
             fi
             local _ldconfig=""
@@ -1747,29 +1749,31 @@ step "2/11" "preparando ambiente Python"
 _VENV_PYTHON="$(python_do_sistema)"
 
 _VENV_NASCEU=0
-if _motivo_da_venv="$(venv_doente "${VENV_DIR}" "${_VENV_PYTHON}" || venv_fora_do_sistema "${VENV_DIR}" "${_VENV_PYTHON}" || venv_aberta_ao_sistema "${VENV_DIR}")"; then
-    printf '      %s — recriando...\n' "${_motivo_da_venv}"
-    if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
-        _faria "APAGAR e recriar ${VENV_DIR} (${_motivo_da_venv})"
-        _VENV_NASCEU=1
-    else
-        rm -rf "${VENV_DIR}"
-    fi
-fi
-
-if [[ "${DRY_RUN:-0}" -eq 1 ]] && [[ ! -d "${VENV_DIR}" ]]; then
-    "${_VENV_PYTHON}" -c 'import ensurepip' >/dev/null 2>&1 || run_pkg python-venv || true
-    _faria "criar o venv em ${VENV_DIR} com ${_VENV_PYTHON} (isolado; do sistema, só o gi e o cairo, pela pasta sistema/)"
+_VENV_ABERTA=0
+if _motivo_da_venv="$(venv_doente "${VENV_DIR}" "${_VENV_PYTHON}" || venv_fora_do_sistema "${VENV_DIR}" "${_VENV_PYTHON}")"; then
+    printf '      %s — a nova nasce ao lado, e a de agora só sai com a nova pronta\n' "${_motivo_da_venv}"
     _VENV_NASCEU=1
 elif [[ ! -d "${VENV_DIR}" ]]; then
-    printf '      criando venv...\n'
     _VENV_NASCEU=1
-    if ! criar_a_venv "${VENV_DIR}" "${_VENV_PYTHON}" >/dev/null 2>&1; then
+elif _motivo_da_venv="$(venv_aberta_ao_sistema "${VENV_DIR}")"; then
+    printf '      %s — fechando no lugar, sem apagar\n' "${_motivo_da_venv}"
+    _VENV_ABERTA=1
+fi
+
+if [[ "${_VENV_NASCEU}" -eq 1 && "${DRY_RUN:-0}" -eq 1 ]]; then
+    "${_VENV_PYTHON}" -c 'import ensurepip' >/dev/null 2>&1 || run_pkg python-venv || true
+    _faria "criar o venv em ${VENV_NOVA} com ${_VENV_PYTHON} (isolado; do sistema, só o gi e o cairo, pela pasta sistema/)"
+elif [[ "${_VENV_NASCEU}" -eq 1 ]]; then
+    printf '      criando venv...\n'
+    _VENV_DA_VEZ="${VENV_NOVA}"
+    rm -rf "${VENV_NOVA}" "${VENV_NOVA}-velha"
+    mkdir -p "${VENV_NOVA%/*}"
+    if ! criar_a_venv "${VENV_NOVA}" "${_VENV_PYTHON}" >/dev/null 2>&1; then
         printf '      módulo venv ausente — instalando pelo %s\n' "$(_familia_pacotes)"
         run_pkg python-venv || true
-        if ! criar_a_venv "${VENV_DIR}" "${_VENV_PYTHON}" >/dev/null 2>&1; then
+        if ! criar_a_venv "${VENV_NOVA}" "${_VENV_PYTHON}" >/dev/null 2>&1; then
             printf '      rode: %s\n' "$(comando_manual_pkg python-venv)"
-            die "não consegui criar o venv em ${VENV_DIR}"
+            die "não consegui criar o venv em ${VENV_NOVA}"
         fi
     fi
 fi
@@ -1778,7 +1782,7 @@ if [[ "${DRY_RUN:-0}" -ne 1 && -f "${ROOT_DIR}/scripts/partida_que_falhou.py" ]]
     "${_VENV_PYTHON}" -I "${ROOT_DIR}/scripts/partida_que_falhou.py" limpar >/dev/null 2>&1 || true
 fi
 
-_PY_DO_GTK="${VENV_DIR}/bin/python"
+_PY_DO_GTK="${_VENV_DA_VEZ}/bin/python"
 [[ -x "${_PY_DO_GTK}" ]] || _PY_DO_GTK="${_VENV_PYTHON}"
 _ligar_o_sistema_na_venv
 if ! _a_venv_abre_o_gtk; then
@@ -1862,7 +1866,7 @@ _PIP_REGISTRO="${_ESTADO_DO_INSTALL}/install-pip.log"
 
 _pip_do_install() {
     mkdir -p "${_ESTADO_DO_INSTALL}" 2>/dev/null || true
-    "${VENV_DIR}/bin/pip" install "$@" > "${_PIP_REGISTRO}" 2>&1
+    rodar_na_venv_fechada "${_VENV_DA_VEZ}" pip install "$@" > "${_PIP_REGISTRO}" 2>&1
 }
 
 _pip_a_causa() {
@@ -1897,13 +1901,15 @@ _pip_a_frase() {
 _pip_morre_com_a_causa() {
     printf '\n      últimas linhas do pip:\n'
     tail -n 12 "${_PIP_REGISTRO}" 2>/dev/null | sed 's/^/        /' || true
+    [[ "${_VENV_NASCEU}" -eq 0 ]] || rm -rf "${VENV_NOVA}"
+    [[ ! -d "${VENV_DIR}" ]] || printf '      a .venv que já estava em %s segue no lugar\n' "${VENV_DIR}"
     die "$(_pip_a_frase "${_PIP_REGISTRO}"); o registro inteiro está em ${_PIP_REGISTRO}"
 }
 
 printf '      instalando pacote Python...\n'
 if [[ "${DRY_RUN:-0}" -eq 0 ]]; then
     mkdir -p "${_ESTADO_DO_INSTALL}" 2>/dev/null || true
-    if ! "${VENV_DIR}/bin/python" -m pip install --quiet --disable-pip-version-check \
+    if ! rodar_na_venv_fechada "${_VENV_DA_VEZ}" pip install --quiet --disable-pip-version-check \
             --upgrade pip packaging > "${_ESTADO_DO_INSTALL}/install-pip-atualizacao.log" 2>&1; then
         warn "não consegui atualizar o pip e o packaging da venv; sigo com os da venv (registro em ${_ESTADO_DO_INSTALL}/install-pip-atualizacao.log)"
     fi
@@ -1912,7 +1918,7 @@ fi
 if [[ "${_VENV_NASCEU}" -eq 1 && -r "${ROOT_DIR}/travas-python.txt" ]]; then
     if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
         _faria "instalar na venv nova as versões travadas de ${ROOT_DIR}/travas-python.txt"
-    elif ! instalar_as_travas "${VENV_DIR}/bin/pip" "${ROOT_DIR}/travas-python.txt" "${_VENV_NASCEU}" \
+    elif ! instalar_as_travas "${_VENV_DA_VEZ}/bin/pip" "${ROOT_DIR}/travas-python.txt" "${_VENV_NASCEU}" \
             "${_ESTADO_DO_INSTALL}/install-pip-travas.log"; then
         warn "as versões travadas não entraram (registro em ${_ESTADO_DO_INSTALL}/install-pip-travas.log); sigo com as mais novas que cabem nos pisos"
     fi
@@ -1929,6 +1935,20 @@ elif ! _pip_do_install --disable-pip-version-check "${_travas[@]}" -e "${ROOT_DI
     else
         _pip_morre_com_a_causa
     fi
+fi
+
+if [[ "${_VENV_NASCEU}" -eq 1 && "${DRY_RUN:-0}" -eq 1 ]]; then
+    _faria "pôr a .venv nova em ${VENV_DIR}, no lugar da que houver, só depois de o pip terminar"
+elif [[ "${_VENV_NASCEU}" -eq 1 ]]; then
+    trocar_a_venv "${VENV_NOVA}" "${VENV_DIR}" "${_VENV_PYTHON}" \
+        || die "a .venv nova ficou pronta, mas não consegui pô-la em ${VENV_DIR} — a que havia segue no lugar"
+    _VENV_DA_VEZ="${VENV_DIR}"
+    rmdir "${VENV_NOVA%/*}" 2>/dev/null || true
+elif [[ "${_VENV_ABERTA}" -eq 1 && "${DRY_RUN:-0}" -eq 1 ]]; then
+    _faria "fechar ${VENV_DIR} aos pacotes do sistema depois do pip, no lugar e sem apagar nada (${_motivo_da_venv})"
+elif [[ "${_VENV_ABERTA}" -eq 1 ]]; then
+    fechar_a_venv "${VENV_DIR}" "${_VENV_PYTHON}" \
+        || warn "não consegui fechar a .venv aos pacotes do sistema — confira se ${VENV_DIR} aceita escrita e reexecute ./install.sh"
 fi
 ok
 

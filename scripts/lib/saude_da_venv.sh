@@ -94,6 +94,48 @@ criar_a_venv() {
     return 0
 }
 
+rodar_na_venv_fechada() {
+    local venv="$1"
+    shift
+    "${venv}/bin/python" -I -c '
+import os, runpy, sys
+casa = os.path.realpath(sys.prefix) + os.sep
+sys.path[:] = [p for p in sys.path if "-packages" not in p or os.path.realpath(p).startswith(casa)]
+runpy.run_module(sys.argv.pop(1), run_name="__main__", alter_sys=True)
+' "$@"
+}
+
+fechar_a_venv() {
+    local venv="$1" python="$2"
+    ligar_o_sistema_na_venv "${venv}" "${python}" >/dev/null || return 1
+    sed -i -E 's/^(include-system-site-packages[[:space:]]*=[[:space:]]*)true/\1false/I' "${venv}/pyvenv.cfg"
+}
+
+trocar_a_venv() {
+    local nova="$1" lugar="$2" python="$3"
+    "${python}" -I -c '
+import os, sys
+nova, lugar = sys.argv[1:]
+velha = nova + "-velha"
+arquivos = [e.path for e in os.scandir(os.path.join(nova, "bin")) if e.is_file(follow_symlinks=False)]
+for arquivo in [*arquivos, os.path.join(nova, "pyvenv.cfg")]:
+    with open(arquivo, "rb") as aberto:
+        antes = aberto.read()
+    if b"\0" not in antes and os.fsencode(nova) in antes:
+        with open(arquivo, "wb") as aberto:
+            aberto.write(antes.replace(os.fsencode(nova), os.fsencode(lugar)))
+if os.path.lexists(lugar):
+    os.rename(lugar, velha)
+try:
+    os.rename(nova, lugar)
+except OSError:
+    if os.path.lexists(velha):
+        os.rename(velha, lugar)
+    raise
+' "${nova}" "${lugar}" || return 1
+    rm -rf -- "${nova}-velha"
+}
+
 venv_doente() {
     local venv="$1" sistema="$2" casa versao_do_sistema
     [[ -d "${venv}" ]] || return 1

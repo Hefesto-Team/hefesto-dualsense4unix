@@ -949,22 +949,111 @@ def _instalar(pasta, ensaio, venv):
         "die() { exit 9; }",
         "run_pkg() { return 0; }",
         f'DRY_RUN={ensaio} ROOT_DIR="{raiz}" VENV_DIR="{da_venv}" _VENV_PYTHON="{python}"',
+        f'_VENV_DA_VEZ="{da_venv}" VENV_NOVA="{raiz}/build/.venv"',
         f'_ESTADO_DO_INSTALL="{pasta}"',
         _trecho("_VENV_NASCEU=0", 'if [[ "${DRY_RUN:-0}" -ne 1 && -f', False),
-        _trecho('if [[ "${_VENV_NASCEU}" -eq 1', "fi", True),
+        _trecho('if [[ "${_VENV_NASCEU}" -eq 1 && -r', "fi", True),
     ])
     feito = subprocess.run(["bash", "-c", roteiro], check=True, timeout=30, capture_output=True, text=True)
     return feito.stdout, _texto(chamadas) if chamadas.exists() else ""
 
 
 @pytest.mark.parametrize(("venv", "trava"), [
-    ("ausente", True), ("doente", True), ("aberta", True), ("sadia", False)])
+    ("ausente", True), ("doente", True), ("aberta", False), ("sadia", False)])
 def test_o_install_so_trava_a_venv_que_nasce(tmp_path, venv, trava):
     dito, chamada = _instalar(tmp_path / "ensaio", "1", venv)
     assert ("as versões travadas" in dito) is trava
     assert chamada == ""
     _, chamada = _instalar(tmp_path / "de-verdade", "0", venv)
     assert ("--no-deps -r" in chamada) is trava
+
+
+PIP_DE_MENTIRA = '''import json, os, sys
+aqui = os.environ["PIP_DE_MENTIRA"]
+if "-e" in sys.argv:
+    cfg = open(os.path.join(sys.prefix, "pyvenv.cfg")).read()
+    fora = [p for p in sys.path if "-packages" in p and not p.startswith(sys.prefix + os.sep)]
+    json.dump({"casa": sys.prefix, "fora": fora, "aberta": "= true" in cfg}, open(aqui, "w"))
+    if os.environ["PIP_FALHA"] == "1":
+        sys.exit("fatal error: falta o compilador")
+    comando = os.path.join(sys.prefix, "bin", "hefesto")
+    with open(comando, "w") as f:
+        f.write(f"#!{sys.executable}\\nimport sys\\nprint(sys.prefix)\\n")
+    os.chmod(comando, 0o755)
+'''
+
+
+def _passo_da_venv(raiz, estado, falha="0", ensaio="0"):
+    real, venv, visto = _python_do_sistema(), raiz / ".venv", raiz / "visto.json"
+    (raiz / "pip").mkdir(parents=True)
+    _gravar(raiz / "pip" / "__main__.py", PIP_DE_MENTIRA)
+    python = raiz / "python"
+    _gravar(python, f'''#!/usr/bin/env bash
+[[ "$1 $2" == "-m venv" ]] || exec "{real}" "$@"
+"{real}" -m venv --without-pip "${{@:3}}" || exit 1
+for site in "${{@: -1}}"/lib/python3*/site-packages; do cp -r "{raiz}/pip" "$site/"; done
+''')
+    python.chmod(0o755)
+    antes = None
+    if estado != "ausente":
+        subprocess.run([str(python), "-m", "venv", "--system-site-packages", str(venv)], check=True, timeout=60)
+        if estado == "doente":
+            cfg = venv / "pyvenv.cfg"
+            _gravar(cfg, re.sub(r"(?m)^version.*$", "version = 3.1.0", _texto(cfg)))
+        _gravar(venv / "marcador", "a de antes")
+        antes = _texto(venv / "pyvenv.cfg")
+    roteiro = "\n".join([
+        "set -euo pipefail", f'source "{LIB}"', "WITH_DEV=0 AUTO_YES=1 _RC_PACOTE_A_MEIO=75",
+        f'DRY_RUN={ensaio} ROOT_DIR="{raiz}" _VENV_PYTHON="{python}"',
+        _trecho("readonly VENV_DIR=", "readonly APP_ID", False),
+        _trecho('_FALTA_NA_VENV=""', "_garantir_deps_de_sistema() {", False),
+        '_faria() { printf "FARIA %s\\n" "$*"; }\nwarn() { printf "AVISO %s\\n" "$*"; }',
+        'die() { printf "MORREU %s\\n" "$*"; exit 1; }\nok() { :; }\nask_yn() { REPLY=y; }',
+        "for f in _a_venv_abre_o_gtk _garantir_deps_de_sistema _dep_presente run_pkg comando_manual_pkg; do",
+        '    eval "$f() { :; }"', "done",
+        _trecho("_VENV_NASCEU=0", 'step "3/11"', False)])
+    feito = subprocess.run(["bash", "-c", roteiro], timeout=120, capture_output=True, text=True, env={
+        "PATH": os.environ["PATH"], "HOME": str(raiz / "lar"), "PIP_DE_MENTIRA": str(visto), "PIP_FALHA": falha})
+    return SimpleNamespace(
+        rc=feito.returncode, dito=feito.stdout + feito.stderr, venv=venv, antes=antes,
+        visto=json.loads(_texto(visto)) if visto.exists() else {}, de_antes=(venv / "marcador").exists(),
+        cfg=_texto(venv / "pyvenv.cfg") if venv.exists() else None, sobra=(raiz / "build").exists())
+
+
+def test_a_venv_aberta_se_fecha_no_lugar_e_so_depois_do_pip(tmp_path):
+    certo = _passo_da_venv(tmp_path / "certo", "aberta")
+    assert certo.rc == 0 and certo.de_antes and not certo.sobra, certo.dito
+    assert certo.visto == {"casa": str(certo.venv), "fora": [], "aberta": True}
+    assert certo.cfg == certo.antes.replace("= true", "= false") != certo.antes
+    assert (certo.venv / "sistema").is_dir() and list(certo.venv.glob("lib/python3*/site-packages/hefesto_do_sistema.pth"))
+    reguas = f'source "{LIB}"; p="$(python_do_sistema)"; v="{certo.venv}"; ' \
+        'venv_doente "$v" "$p" || venv_fora_do_sistema "$v" "$p" || venv_aberta_ao_sistema "$v"'
+    assert subprocess.run(["bash", "-c", reguas], timeout=30, check=False).returncode == 1
+    falhou = _passo_da_venv(tmp_path / "falhou", "aberta", falha="1")
+    assert falhou.rc == 1 and "ao compilar" in falhou.dito
+    assert falhou.de_antes and falhou.cfg == falhou.antes
+
+
+def test_a_venv_refeita_so_troca_de_lugar_depois_do_pip(tmp_path):
+    falhou = _passo_da_venv(tmp_path / "falhou", "doente", falha="1")
+    assert falhou.rc == 1 and "segue no lugar" in falhou.dito
+    assert falhou.de_antes and falhou.cfg == falhou.antes and not (tmp_path / "falhou/build/.venv").exists()
+    certo = _passo_da_venv(tmp_path / "certo", "doente")
+    assert certo.rc == 0 and not certo.de_antes and not certo.sobra, certo.dito
+    assert certo.visto["casa"].endswith("/build/.venv")
+    onde = subprocess.run([str(certo.venv / "bin/hefesto")], timeout=30, capture_output=True, text=True, check=True)
+    assert onde.stdout.strip() == str(certo.venv)
+    assert "/build/" not in certo.cfg + "".join(_texto(f) for f in (certo.venv / "bin").glob("[ah]*"))
+    nova = _passo_da_venv(tmp_path / "nova", "ausente", falha="1")
+    assert nova.rc == 1 and nova.cfg is None
+
+
+@pytest.mark.parametrize(("estado", "diz"), [
+    ("ausente", "depois de o pip terminar"), ("doente", "depois de o pip terminar"), ("aberta", "sem apagar nada")])
+def test_o_ensaio_diz_o_que_faria_com_a_venv_e_nao_mexe_nela(tmp_path, estado, diz):
+    ensaio = _passo_da_venv(tmp_path / "raiz", estado, ensaio="1")
+    assert ensaio.rc == 0 and diz in ensaio.dito and "APAGAR" not in ensaio.dito
+    assert ensaio.cfg == ensaio.antes and ensaio.visto == {} and not ensaio.sobra
 
 
 CRIAM_A_VENV = [INSTALL, RAIZ / "scripts" / "dev_bootstrap.sh", BUILD_DEB, RAIZ / ".github" / "workflows" / "ci.yml"]
@@ -1066,9 +1155,9 @@ def test_a_venv_enxerga_o_gi_e_o_cairo_que_chegam_depois_dela(tmp_path):
             'comando_manual_pkg() { printf "gerente %s" "$*"; }',
             f'chega() {{ [[ -z "$1" ]] || cp -r "{molde}/$1" "{pacotes}/"; }}',
             f'run_pkg() {{ printf "PACOTE %s\\n" "$1"; chega "{pacote}"; }}',
-            f'AUTO_YES=1 DRY_RUN={ensaio} VENV_DIR="{venv}" _VENV_PYTHON="{python}" _RC_PACOTE_A_MEIO=75',
+            f'AUTO_YES=1 DRY_RUN={ensaio} _VENV_DA_VEZ="{venv}" _VENV_PYTHON="{python}" _RC_PACOTE_A_MEIO=75',
             _trecho('_FALTA_NA_VENV=""', "_garantir_deps_de_sistema() {", False),
-            _trecho('_PY_DO_GTK="${VENV_DIR}', "_garantir_deps_de_sistema", False),
+            _trecho('_PY_DO_GTK="${_VENV_DA_VEZ}', "_garantir_deps_de_sistema", False),
             '_dep_presente svg && _dep_presente webkit && printf "CONFERIDO\\n"',
             f'chega "{meio}"',
             _trecho("unset _btmic_faltando", "fi", True),

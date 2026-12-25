@@ -161,10 +161,10 @@
    "antigos": []
   },
   {
-   "o_que": "a venv velha, aberta ao sistema, é recriada e trava as versões",
+   "o_que": "a venv aberta ao sistema volta a ser refeita em vez de se fechar no lugar",
    "arquivo": "install.sh",
-   "de": " || venv_aberta_ao_sistema \"${VENV_DIR}\")\"; then",
-   "para": ")\"; then",
+   "de": " || venv_fora_do_sistema \"${VENV_DIR}\" \"${_VENV_PYTHON}\")\"; then",
+   "para": " || venv_fora_do_sistema \"${VENV_DIR}\" \"${_VENV_PYTHON}\" || venv_aberta_ao_sistema \"${VENV_DIR}\")\"; then",
    "antigos": []
   },
   {
@@ -620,6 +620,34 @@
    "de": "Device1 Name)\"\n            [[ -n",
    "para": "Device1 Alias)\"\n            [[ -n",
    "antigos": []
+  },
+  {
+   "o_que": "o pip conta como instalado o que só o sistema tem, e a venv fechada fica sem ele",
+   "arquivo": "scripts/lib/saude_da_venv.sh",
+   "de": "sys.path[:] = [p for p in sys.path if \"-packages\" not in p or os.path.realpath(p).startswith(casa)]\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a venv aberta segue aberta depois do pip",
+   "arquivo": "scripts/lib/saude_da_venv.sh",
+   "de": "true/\\1false/I",
+   "para": "true/\\1true/I",
+   "antigos": []
+  },
+  {
+   "o_que": "a venv doente é apagada antes de o pip da nova terminar",
+   "arquivo": "install.sh",
+   "de": "readonly VENV_NOVA=\"${ROOT_DIR}/build/.venv\"",
+   "para": "readonly VENV_NOVA=\"${ROOT_DIR}/.venv\"",
+   "antigos": []
+  },
+  {
+   "o_que": "os comandos da venv que trocou de lugar apontam para a pasta em que ela nasceu",
+   "arquivo": "scripts/lib/saude_da_venv.sh",
+   "de": "aberto.write(antes.replace(os.fsencode(nova), os.fsencode(lugar)))",
+   "para": "aberto.write(antes)",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -685,7 +713,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 356836,
-  "porque": "a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12 o exame do controle rebatizado, com o BlueZ de mentira, subiu o teto"
+  "valor": 362236,
+  "porque": "a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12 o exame do controle rebatizado, com o BlueZ de mentira, subiu o teto; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar e a que troca de lugar só depois do pip ganharam mordida"
  }
 }
