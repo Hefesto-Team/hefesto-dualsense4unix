@@ -553,8 +553,8 @@
     {
       "o_que": "o aviso volta a enterrar o que é de quem mudou sob a sobra antiga da casa",
       "arquivo": "scripts/conferir.py",
-      "de": "(linhas if trava else so_da_mudanca(linhas, v, falas))",
-      "para": "linhas",
+      "de": "                (linhas if trava else so_da_mudanca(linhas, v, falas))[-LINHAS_DO_DETALHE:])\n",
+      "para": "                linhas[-LINHAS_DO_DETALHE:])\n",
       "antigos": []
     }
   ],
