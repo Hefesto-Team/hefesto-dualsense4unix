@@ -121,7 +121,7 @@ def copiar(raiz: Path, destino: Path, fora: str = "") -> None:
 
 def correr(copia: Path, arquivos: list[str], rodador: str, python: str) -> tuple[int, str]:
     feito = subprocess.run(
-        [*shlex.split(rodador), *arquivos], cwd=copia, capture_output=True, text=True, check=False,
+        [*shlex.split(rodador), *arquivos], cwd=copia, capture_output=True, text=True, errors="replace", check=False,
         env={**os.environ, "HEFESTO_PY": python, "PYTHONPATH": str(copia / "src"),
              "PYTHONDONTWRITEBYTECODE": "1"},
     )

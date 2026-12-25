@@ -285,6 +285,14 @@ def test_o_nome_repetido_no_arquivo_novo_e_acusado():
     assert _roteiro("troca_de_area").repetidos(texto) == ["TestB.test_c", "módulo.test_a"]
 
 
+
+def test_a_saida_cortada_no_meio_do_acento_ainda_diz_o_vermelho(tmp_path):
+    fala = tmp_path / "fala.py"
+    fala.write_text("import sys\nsys.stdout.buffer.write(b'FAILED test_x.py::test_y\\n\\xc3')\n", encoding="utf-8")
+    codigo, dito = _roteiro("troca_de_area").correr(tmp_path, [], f"{sys.executable} {fala}", sys.executable)
+    assert codigo == 0 and "test_x.py::test_y" in dito
+
+
 A_DECIDIR_NO_MAXIMO = 0
 
 

@@ -247,6 +247,13 @@
    "de": "monkeypatch.delenv(\"PYTEST_ADDOPTS\", raising=False)",
    "para": "pass",
    "antigos": []
+  },
+  {
+   "o_que": "a saída do teste cortada no meio de um acento derruba a troca de área, e o vermelho some",
+   "arquivo": "scripts/troca_de_area.py",
+   "de": "cwd=copia, capture_output=True, text=True, errors=\"replace\", check=False,\n",
+   "para": "cwd=copia, capture_output=True, text=True, check=False,\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -256,7 +263,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 69338,
-  "porque": "a prova de mordida que diz o teste que caiu e o detector de jogo somam na mesma régua; em 25/12/2026, o guia que cala o gesto da tela somou 941 letras; no mesmo dia, o caso passou a medir os dois guias que citam o gesto: 65128; ainda no mesmo dia, a partilha dos lotes por peso ganhou a régua dela (quatro testes e a árvore com pesos de mentira) e somou 4210 letras: 69338"
+  "valor": 69729,
+  "porque": "a prova de mordida que diz o teste que caiu e o detector de jogo somam na mesma régua; em 25/12/2026, o guia que cala o gesto da tela somou 941 letras; no mesmo dia, o caso passou a medir os dois guias que citam o gesto: 65128; ainda no mesmo dia, a partilha dos lotes por peso ganhou a régua dela (quatro testes e a árvore com pesos de mentira) e somou 4210 letras: 69338; em 25/12/2026, a saída cortada no meio do acento ganhou a régua dela: 69729"
  }
 }
