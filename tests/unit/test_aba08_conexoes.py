@@ -3549,11 +3549,11 @@ A_TRILHA_DA_FAIXA = r"""(function(){
 
 def test_os_passos_da_faixa_cabem_e_o_desenho_dela_fica_no_lugar_na_janela_pequena(como_a_janela):
     _a_08()
-    padrao, pequena = (json.loads(_no_webkit(PAGINA_aprovado, vista, [A_TRILHA_DA_FAIXA])[0])
-                       for vista in (VISTA, (606, 404)))
+    padrao, media, pequena = (json.loads(_no_webkit(PAGINA_aprovado, vista, [A_TRILHA_DA_FAIXA])[0])
+                              for vista in (VISTA, (880, 588), (606, 404)))
     assert len(padrao) == len(pequena) == 6
-    for grande, menor in zip(padrao, pequena, strict=True):
-        for lido, por_linha in ((grande, [4]), (menor, [2, 2])):
+    for grande, do_meio, menor in zip(padrao, media, pequena, strict=True):
+        for lido, por_linha in ((grande, [4]), (do_meio, [2, 2]), (menor, [2, 2])):
             topos = [topo for topo, _cabe in lido["passos"]]
             assert [topos.count(topo) for topo in sorted(set(topos))] == por_linha
             assert all(cabe for _topo, cabe in lido["passos"]) and lido["rola"] == 0

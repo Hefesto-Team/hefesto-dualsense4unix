@@ -1313,7 +1313,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .df-quem{font-size:12.5px;color:var(--texto-suave);min-width:0;overflow:hidden;
            text-overflow:ellipsis;white-space:nowrap}
   .df-trilha{display:grid;gap:6px;padding:12px 18px 0;flex:none;font-size:12px;
-             grid-template-columns:repeat(auto-fit,minmax(clamp(20%,(1em - 12.5px)*999,40%),1fr))}
+             grid-template-columns:repeat(auto-fit,minmax(clamp(20%,(1em - 12.2px)*9999,40%),1fr))}
   .df-passo{display:flex;align-items:center;gap:7px;height:30px;padding:0 10px;min-width:0;
             border-radius:7px;border:1px solid var(--border-sutil);color:var(--texto-suave);
             white-space:nowrap}
