@@ -5771,13 +5771,13 @@ def com_receptores(a08_lista, monkeypatch):
     return a08_lista
 
 
-def _pintar(a08, monkeypatch, vias):
+def _pintar(a08, monkeypatch, vias, central=None):
     pareados = tuple(
         AparelhoDoBluez(f"/org/bluez/hci1/dev_{n}", "/org/bluez/hci1", c.upper(), pareado=True,
                         conectado=via == SEM_FIO, classe=0x2508, modalias="usb:v054Cp0CE6d0100")
         for n, (c, via) in enumerate(zip(QUATRO, vias, strict=False)))
     _montar(a08, monkeypatch, aparelhos=pareados)
-    estado = _estado({c: 1 for c, _via in zip(QUATRO, vias, strict=False)})
+    estado = _estado({c: 1 for c, _via in zip(QUATRO, vias, strict=False)}, central=central)
     for c, via in zip(estado["controllers"], vias, strict=True):
         if via == CABO:
             c.update(transport=CABO, adaptador=None)
@@ -5801,6 +5801,19 @@ def test_o_convite_da_faixa_so_aparece_com_controle_no_radio(com_receptores, mon
     perdem = re.search(r'data-briga="([^"]*)"', linha).group(1).split()
     no_radio = [rm.uniq(c) for c, via in zip(QUATRO, vias, strict=False) if via == SEM_FIO]
     assert linha.count('<span class="nm">') == len(no_radio) and sorted(perdem) == sorted(no_radio)
+
+
+@pytest.mark.parametrize("vias", [(CABO, SEM_FIO), (CABO,)], ids="-".join)
+def test_o_controle_que_ainda_espera_parear_nao_entra_em_quem_perde(
+        com_receptores, monkeypatch, vias):
+    central = {"movimentos": [_esperando(VERMELHO, 1, e_controle=True)], "proposta": None}
+    campos = _pintar(com_receptores, monkeypatch, vias, central)
+    assert f'data-id="{VERMELHO}"' in campos["espectro-canais"]
+    assert bool(_convites(campos)) == (SEM_FIO in vias)
+    linha = campos["espectro-canais"].split('data-id="3554:fa09"')[1].split('class="ar-linha"')[0]
+    no_radio = [rm.uniq(c) for c, via in zip(QUATRO, vias, strict=False) if via == SEM_FIO]
+    assert re.search(r'data-briga="([^"]*)"', linha).group(1).split() == no_radio
+    assert linha.count('<span class="nm">') == len(no_radio)
 
 
 def test_o_convite_segue_o_controle_que_troca_de_transporte_com_a_pagina_aberta(

@@ -505,11 +505,18 @@
       "de": "(no_radio or _em_descoberta(str(viz[\"id\"])))",
       "para": "no_radio",
       "antigos": []
+    },
+    {
+      "o_que": "o controle que ainda espera parear não entra em quem perde",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+      "de": "                          and not (so_no_ar and a.get(\"esperando\")))\n",
+      "para": "                          )\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 249000,
-    "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. O convite da faixa por transporte, de um a quatro controles, com o clique e a recusa, subiu o teto ao tamanho de hoje."
+    "valor": 250000,
+    "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. O convite da faixa por transporte, de um a quatro controles, com o clique, a recusa e o controle que ainda espera parear, subiu o teto ao tamanho de hoje."
   }
 }

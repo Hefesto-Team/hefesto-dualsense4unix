@@ -3507,12 +3507,13 @@ def _a_faixa_do_aparelho(cena: dict[str, Any], lid: str, ap: dict[str, Any]) -> 
         if lido.get("rssi") is not None else ap.get("sinal"))
 
 
-def _a_regua_dos_adaptadores(cena: dict[str, Any]) -> list[Any]:
+def _a_regua_dos_adaptadores(cena: dict[str, Any], *, so_no_ar: bool = False) -> list[Any]:
     adaptadores = []
     for lug in cena.get("lugares") or ():
         lid = str(lug["id"])
         aparelhos = tuple(_a_faixa_do_aparelho(cena, lid, a) for a in _moradores(cena, lid)
-                          if a.get("tipo") not in SO_OCUPA_A_PORTA and _no_ar(a))
+                          if a.get("tipo") not in SO_OCUPA_A_PORTA and _no_ar(a)
+                          and not (so_no_ar and a.get("esperando")))
         adaptadores.append(faixas_do_ar.Adaptador(
             id=lid, nome=_titulo_do_lugar(lug) or ADAPTADOR_SEM_NOME,
             cor=cor_do_adaptador(cena, lid),
@@ -4116,9 +4117,11 @@ def _em_colunas(linhas: list[str]) -> list[str]:
 def html_dos_canais(cena: dict[str, Any]) -> str:
     if not cena.get("lugares"):
         return ""
-    regua = faixas_do_ar.montar(_a_regua_dos_adaptadores(cena),
-                                [o for o, _r in _os_outros_radios(cena)])
-    rotulos = {o.id: r for o, r in _os_outros_radios(cena)}
+    de_fora_do_radio = _os_outros_radios(cena)
+    ocupantes = [o for o, _r in de_fora_do_radio]
+    rotulos = {o.id: r for o, r in de_fora_do_radio}
+    regua = faixas_do_ar.montar(_a_regua_dos_adaptadores(cena), ocupantes)
+    quem_disputa = faixas_do_ar.montar(_a_regua_dos_adaptadores(cena, so_no_ar=True), ocupantes)
     cores, nomes = {faixas_do_ar.RUIDO: "var(--c-ruido)"}, {}
     subs: dict[str, str] = {}
     for _ad, linhas in regua.grupos:
@@ -4144,7 +4147,7 @@ def html_dos_canais(cena: dict[str, Any]) -> str:
                                 respiros.get(ln.id, 0))
                  for ln in linhas]))
                 + "</div>"]
-    de_fora = html_das_ondas_de_fora(cena, regua, rotulos, cores, nomes)
+    de_fora = html_das_ondas_de_fora(cena, quem_disputa, rotulos, cores, nomes)
     if de_fora:
         saida.append(de_fora)
     return '<div class="ar">' + "".join(saida) + "</div>"
