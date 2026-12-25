@@ -377,11 +377,25 @@
    "de": "        if not corpo.get(\"nome\") and isinstance(ident, str) and ident in LUGARES_DE_FABRICA:\n",
    "para": "        if False:\n",
    "antigos": []
+  },
+  {
+   "o_que": "as fichas dos aparelhos sem entrada marcada voltam a ter duas linhas e o mapa rola",
+   "arquivo": "src/hefesto_dualsense4unix/interface/moldes/mapa-das-portas.html",
+   "de": "  .pend-lista .chip .txt { display: flex; align-items: baseline; gap: .4rem; white-space: nowrap; }\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "as fichas descem para baixo do título da faixa quando são muitas",
+   "arquivo": "src/hefesto_dualsense4unix/interface/moldes/mapa-das-portas.html",
+   "de": "  .pend-lista { flex: 1; min-width: 0; margin: 0; }\n",
+   "para": "  .pend-lista { margin: 0; }\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 277784,
-  "porque": "os 21 antigos somam 260 959 letras; a junção só tirou o que se repetia. Em 24/12/2026 a USB-C partida em dois controladores entra nas quatro topologias, medida e ocupada por qualquer metade, e os barramentos que trocam de número entram com um e dois controladores: 269 397 letras. No mesmo dia entram a USB-C gravada em duas entradas, a fora de alcance medida, o adaptador na outra metade e a base que volta depois da primeira leitura: 274 369 letras. No mesmo dia entram as entradas em que a metade USB 3 e a USB 2 têm números trocados, medidas nas três ordens: 276 673 letras. Em 24/12/2026 entra o arquivo de antes que abre igual e ganha o identificador da face na primeira escrita: 277 784 letras."
+  "valor": 279544,
+  "porque": "os 21 antigos somam 260 959 letras; a junção só tirou o que se repetia. Em 24/12/2026 a USB-C partida em dois controladores entra nas quatro topologias, medida e ocupada por qualquer metade, e os barramentos que trocam de número entram com um e dois controladores: 269 397 letras. No mesmo dia entram a USB-C gravada em duas entradas, a fora de alcance medida, o adaptador na outra metade e a base que volta depois da primeira leitura: 274 369 letras. No mesmo dia entram as entradas em que a metade USB 3 e a USB 2 têm números trocados, medidas nas três ordens: 276 673 letras. Em 24/12/2026 entra o arquivo de antes que abre igual e ganha o identificador da face na primeira escrita: 277 784 letras. Em 25/12/2026 entra o mapa das portas que cabe na janela com a leitura de exemplo e com mais um hub na Traseira: 279 544 letras."
  }
 }

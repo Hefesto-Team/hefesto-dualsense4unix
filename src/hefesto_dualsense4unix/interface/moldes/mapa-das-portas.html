@@ -192,7 +192,8 @@
   }
   .por-confirmar > b { display: block; font-size: var(--text-sm); color: var(--color-lacuna); margin-bottom: .3rem; }
   .pend-lista { display: flex; flex-wrap: wrap; gap: .3rem; }
-  .pend-lista .chip.pend { width: auto; min-width: 11rem; }
+  .pend-lista .chip.pend { width: auto; padding-top: 2px; padding-bottom: 2px; }
+  .pend-lista .chip .txt { display: flex; align-items: baseline; gap: .4rem; white-space: nowrap; }
   .por-confirmar .pend-ajuda { display: block; margin-top: .35rem; font-size: var(--text-xs); color: var(--color-ink-faint); }
   .plug[data-v="fora"] { opacity: .35; box-shadow: none; cursor: not-allowed; }
   .rotulo .veredito.fora { color: var(--color-ink-faint); }
@@ -430,7 +431,7 @@
   .chapa.coluna, .chapa.grade-tras, .chapa.fileira { grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); }
   .por-confirmar { padding: 6px 12px; margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
   .por-confirmar > b { margin: 0; }
-  .pend-lista { margin: 0; }
+  .pend-lista { flex: 1; min-width: 0; margin: 0; }
   .receita { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px; margin: 6px 0; }
   .receita > li { margin: 0; padding: 6px 10px; }
   .receita h4 { font-size: 13.5px; margin: 0; }

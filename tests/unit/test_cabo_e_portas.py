@@ -4541,6 +4541,10 @@ O_QUE_SE_VE = r"""
       .every(i => getComputedStyle(i).borderTopStyle === 'dashed'),
     cabe: visto(convite) ? caixa(botao).bottom <= caixa(corpo).bottom + 1 : true,
     rola: corpo.scrollHeight > corpo.clientHeight + 1,
+    pendentes: [...document.querySelectorAll('.por-confirmar')].map(f => {
+      const b = caixa(f.querySelector('b')), fichas = [...f.querySelectorAll('.chip')].map(caixa);
+      return [fichas.length, fichas[0].left > b.right];
+    }),
     reexaminar: !!q('#reexaminar'),
   });
 })()
@@ -4556,6 +4560,38 @@ def _o_mapa_na_tela(passos: list[str]) -> list[Any]:
         return vizinha._no_webkit("mapa-das-portas.html", (1212, 809), passos)
     finally:
         vizinha.NO_ENSAIO = anterior
+
+
+def _com_mais_um_hub_na_traseira() -> dict[str, Any]:
+    censo = json.loads(json.dumps(dados_do_mapa.CENSO_DE_EXEMPLO))
+    for tipo, classe, caminho, porta in (
+        ("Hub", "hub", "3-2", "5"), ("Teclado", "teclado", "5-1", "3"),
+        ("Webcam", "webcam", "5-2", "6"), ("Controle", "controle", "3-2.1", None),
+        ("Webcam", "webcam", "3-2.2", None), ("Teclado", "teclado", "3-2.3", None),
+        ("Mouse", "mouse", "3-2.4", None),
+    ):
+        censo["aparelhos"].append(
+            {"id": caminho, "tipo": tipo, "nome": tipo, "sementeDoCaminho": caminho,
+             "cor": dados_do_mapa.COR_SEM_CLASSE, "classe": classe, "usb": 2, "mA": 100})
+        censo["leituras"]["agora"]["caminho"][caminho] = caminho
+        if porta:
+            censo["mapa"][porta] = caminho
+    return censo
+
+
+def test_o_mapa_cabe_na_janela_com_os_aparelhos_sem_entrada_numa_linha():
+    maior = json.dumps(_com_mais_um_hub_na_traseira(), ensure_ascii=False)
+    lido = _o_mapa_na_tela([
+        O_QUE_SE_VE, f"window.hefestoArranjo({maior}, false)", O_QUE_SE_VE,
+        "(function(){ document.getElementById('faces').style.width = '560px'; return 'estreitou'; })()",
+        O_QUE_SE_VE,
+    ])
+    exemplo, cheio, estreito = lido[0], lido[2], lido[4]
+    assert exemplo["palco"] and exemplo["pendentes"] == [[3, True], [1, True]]
+    assert not exemplo["rola"]
+    assert cheio["palco"] and cheio["pendentes"] == [[3, True], [5, True]]
+    assert not cheio["rola"]
+    assert estreito["pendentes"] == cheio["pendentes"]
 
 
 def test_o_mapa_sem_entrada_mapeada_convida_a_mapear():
