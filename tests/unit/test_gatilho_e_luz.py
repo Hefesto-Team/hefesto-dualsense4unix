@@ -3463,7 +3463,7 @@ def test_a_arte_e_o_desenho_do_mapa_com_o_grupo_de_cada_botao(curto) -> None:
     assert hashlib.md5(svg.encode()).digest() == hashlib.md5(SVG_DO_MAPA.read_bytes()).digest()
     ids = set(re.findall(r'id="([^"]+)"', svg))
     botoes = {b for b in PECA_DO_BOTAO if b not in DO_EIXO}
-    assert set(arte["pecas"]) == botoes
+    assert set(arte["pecas"]) == botoes | {"mic_btn"}
     assert {b: g for b, g in arte["pecas"].items() if g not in ids} == {}
     assert arte["barra"] in ids and arte["modelo"] == MODELO_DO_CONTROLE
 

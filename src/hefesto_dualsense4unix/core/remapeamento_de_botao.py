@@ -124,6 +124,10 @@ def juntar(
         return so_a_do_usuario
 
 
+def pelo_id(apertados: frozenset[str]) -> frozenset[str]:
+    return frozenset(_ID_DO_NOME.get(n, n) for n in apertados)
+
+
 def traduzir(
     apertados: frozenset[str], l2: int, r2: int, mapa: Mapping[str, str]
 ) -> tuple[frozenset[str], int, int]:

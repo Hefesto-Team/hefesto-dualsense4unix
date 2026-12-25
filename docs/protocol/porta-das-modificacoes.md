@@ -277,9 +277,11 @@ Os tópicos de leitura são estes. `estado` é do controle do posto; `bateria`, 
 - `estado`: o estado do controle do posto (o do jogador 1) a cada tique;
 - `botoes`: um botão apertado (`nome: "button.down"`) ou solto (`button.up`) em QUALQUER controle, de P1 a P4,
   cabo ou Bluetooth: `{botao, button, pressed, uniq, jogador}`. `botao` e `button` são o mesmo nome (`cross`,
-  `r1`, `dpad_up`…; `button` fica para quem lia a 2.1), `uniq` é o do controle, também no envelope, e `jogador`
+  `r1`, `l2`, `dpad_up`…; `button` fica para quem lia a 2.1), `uniq` é o do controle, também no envelope, e `jogador`
   o número que ele acende agora (ou `null`). Cada borda sai uma vez, no tique em que acontece; o controle que
-  sai solta o que segurava. Vale em todo modo, inclusive o Nativo, a pausa e a carência;
+  sai solta o que segurava. Vale em todo modo, inclusive o Nativo, a pausa e a carência. O microfone chega como
+  `mic_btn`. Até a 0.9.5.9 os dois gatilhos chegavam como `l2_btn` e `r2_btn`: quem aceita Hefesto mais velho que a
+  0.9.6.0 lê os dois nomes;
 - `entradas` (`nome: "controle.entradas"`): os analógicos, os gatilhos e o touchpad de QUALQUER controle, de P1 a
   P4, cabo ou Bluetooth: `{uniq, jogador, transporte, lx, ly, rx, ry, l2, r2, dedos}`. Os eixos e os gatilhos vão
   de 0 a 255 (o analógico solto é 128, o gatilho solto é 0); `transporte` é `usb` ou `bt`; `dedos` é a lista dos
@@ -623,7 +625,7 @@ tela chega a ela em até um minuto. Sem a lista do serviço, vale o controle do 
 
 O `arte.controle {modelo?}` (`ler:conexao`, desde 05/12/2026) entrega o desenho do controle do Mapa, só para ler:
 `svg`, o mesmo arquivo que a tela desenha (a extensão nunca leva cópia), `pecas`, `{botão: id do grupo no svg}`
-com os nomes do tópico `botoes` (`cross`, `l2`, `dpad_up`, `create`, `touchpad_left_press`…), e `barra`, o grupo da
+com os nomes do tópico `botoes` (`cross`, `l2`, `dpad_up`, `create`, `mic_btn`, `touchpad_left_press`…), e `barra`, o grupo da
 barra de luz. Sem `modelo` vale `dualsense`; o modelo que o Hefesto não desenha recusa com `-32003`. O desenho tem
 uns 100 KB: a extensão o pede uma vez por modelo e o guarda. O método entrou na versão 2 da porta sem mudar a faixa: quem pede `>=2,<3` e não o usa
 não muda nada. O servidor de aparelhos do próprio DualSense mora na extensão `pareado`, que usa este método e o `vibracao.set`.

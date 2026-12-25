@@ -89,7 +89,7 @@ from hefesto_dualsense4unix.mods.porta import (
     TETO_DE_PEDIDOS_POR_SEGUNDO, CODE_INVALID_PARAMS as CODE_INVALID_PARAMS_E40,
     APARELHOS_POR_SEGUNDO, o_jogo_escreve_no_servico, controles_no_servico,
     estado_vazio_dos_acessorios, RecusaError, botoes_de_todo_controle_no_servico,
-    _estilo_do_catalogo, _Conexao, METODOS_DA_PORTA,
+    _estilo_do_catalogo, _Conexao, METODOS_DA_PORTA, arte_do_controle,
 )
 from dataclasses import dataclass, field, replace
 from itertools import pairwise
@@ -8592,7 +8592,7 @@ def _na_porta(curto, monkeypatch, marcar):
 
     def de_cada_controle(_daemon, _leitor):
         lidas.append(1)
-        return {P1: frozenset({"r2"}), P2: frozenset({"create", "r3_direcao"})}
+        return {P1: frozenset({"r2_btn"}), P2: frozenset({"create", "r3_direcao"})}
 
     monkeypatch.setattr(poll, "botoes_de_cada_controle", de_cada_controle)
     relogio = _Relogio()
@@ -10579,6 +10579,33 @@ def test_os_botoes_desassinam(curto):
     assert r["resposta"].get("result") == {"desassinados": ["botoes"]}
     assert not r["le"] and r["eventos"] == []
     assert r["tarefas"] == []
+
+
+def test_o_topico_dos_botoes_fala_os_nomes_do_guia(curto, monkeypatch):
+    mesa = {P1: frozenset(), P2_E33: frozenset()}
+    monkeypatch.setattr(poll, "botoes_de_cada_controle", lambda _d, _b: dict(mesa))
+    relogio = _RelogioE33()
+
+    async def corrida():
+        porta = await _porta_de_duas(curto, relogio)
+        ext = await _entrar_e33(curto, "ficha", ["botoes"])
+        servico = types.SimpleNamespace(
+            _mods_supervisor=types.SimpleNamespace(porta=porta), controller=None)
+        try:
+            for apertado in (frozenset(), frozenset({"l2_btn", "r2_btn", "mic_btn"}), frozenset()):
+                mesa[P2_E33] = apertado
+                botoes_de_todo_controle_no_servico(servico, frozenset(), frozenset())
+            return await asyncio.to_thread(_drenar, ext, 0.3)
+        finally:
+            ext.fechar()
+            await porta.parar()
+
+    nomes = {"l2", "r2", "mic_btn"}
+    vistos = [e["dados"] for e in asyncio.run(corrida())]
+    assert {(d["botao"], d["pressed"]) for d in vistos} == {
+        (n, p) for n in nomes for p in (True, False)}
+    sessao = types.SimpleNamespace(permissoes={"ler:conexao"})
+    assert nomes <= set(arte_do_controle(sessao, {})["pecas"])
 
 
 def test_um_topico_do_barramento_desassina(curto):

@@ -3703,7 +3703,7 @@ def arte_do_controle(sessao: _Credencial, params: dict[str, Any]) -> dict[str, A
         raise RecusaError(CODE_NAO_ESCREVEU, "a instalação não trouxe a arte do controle") from exc
     linhas = pecas()
     return {"modelo": modelo, "svg": svg,
-            "pecas": {botao: linhas[peca]["no_svg"] for botao, peca in PECA_DO_BOTAO.items()
+            "pecas": {botao: linhas[peca]["no_svg"] for botao, peca in [*PECA_DO_BOTAO.items(), ("mic_btn", "mic")]
                       if botao not in DO_EIXO and peca in linhas},
             "barra": linhas.get("lightbar", {}).get("no_svg")}
 
@@ -3744,11 +3744,13 @@ def botoes_de_todo_controle_no_servico(
     if not isinstance(porta, Porta) or not (porta.le_os_botoes() or porta.a_janela_le_os_botoes()):
         return
     try:
+        from hefesto_dualsense4unix.core.remapeamento_de_botao import pelo_id
         from hefesto_dualsense4unix.daemon.subsystems.poll import botoes_de_cada_controle
         from hefesto_dualsense4unix.daemon.subsystems.vibracao_do_jogo import _jogador_de
 
-        apertados = dict(botoes_de_cada_controle(daemon, botoes_do_leitor))
-        apertados[_primario(getattr(daemon, "controller", None))] = botoes_do_posto
+        lidos = dict(botoes_de_cada_controle(daemon, botoes_do_leitor))
+        lidos[_primario(getattr(daemon, "controller", None))] = botoes_do_posto
+        apertados = {uniq: pelo_id(botoes) for uniq, botoes in lidos.items()}
         porta.juntar_os_apertados(apertados)
         porta.botoes_do_tique(apertados, lambda uniq: _jogador_de(daemon, uniq))
     except Exception as exc:
