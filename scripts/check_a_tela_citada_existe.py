@@ -10,9 +10,11 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
 INTERFACE = "src/hefesto_dualsense4unix/interface"
+GUIA_DAS_ABAS = "docs/usage/abas.md"
 GUIA_DOS_EMULADORES = "docs/usage/emuladores-pelo-dsu.md"
-GUIAS_DA_TELA = frozenset({"docs/usage/abas.md", "README.md", GUIA_DOS_EMULADORES})
+GUIAS_DA_TELA = frozenset({GUIA_DAS_ABAS, "README.md", GUIA_DOS_EMULADORES})
 GESTOS_QUE_O_GUIA_CITA = (
+    (GUIA_DAS_ABAS, "desenho_da_experimental.py", "ROTULO_DO_MOVIMENTO"),
     (GUIA_DOS_EMULADORES, "desenho_da_experimental.py", "ROTULO_DO_MOVIMENTO"),
 )
 ABA_NA_BARRA = re.compile(r'class="aba(?: ativa)?" href="[^"]+">([^<]+)<')

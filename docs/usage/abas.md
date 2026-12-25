@@ -265,7 +265,9 @@ nos quatro controles, no cabo e pelo Bluetooth.
 
 - **Extensões**: cada extensão instalada tem uma chave para ligar e desligar, o
   ⋮ (**Atualizar**, **Ver permissões**, **Remover**) e a janela de configurar,
-  com as opções que a extensão declara e, quando houver, a **Página da extensão**. O
+  com as opções que a extensão declara e, quando houver, a **Página da extensão**.
+  Na extensão que configura um emulador, o ⋮ tem também **Ligar movimento e toque**
+  ([como funciona](emuladores-pelo-dsu.md)). O
   instalador já traz o Modo imersão e o Gerenciador de tema. **Instalar de um
   endereço** ou **Escolher a pasta…** traz uma extensão nova; os endereços das
   que existem estão no [README](../../README.md#extensões).
