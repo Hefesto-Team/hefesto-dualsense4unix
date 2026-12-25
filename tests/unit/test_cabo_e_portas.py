@@ -6716,6 +6716,41 @@ def test_o_modulo_sem_a_versao_nova_se_diz_no_doctor_e_no_diario(tmp_path, monke
     assert ditos[0]["efeito"] == "o jogo que lê pelo SDL sem o hidraw troca os botões"
 
 
+@pytest.mark.parametrize("ja_montado", [False, True])
+@pytest.mark.parametrize(("falta", "fica_no_uhid"), [
+    ("get_report_sized", True), ("hid_version_0111", False), (None, False)])
+def test_com_o_f_hid_de_fabrica_o_pad_sobe_pelo_uhid(monkeypatch, tmp_path, ja_montado, falta, fica_no_uhid):
+    marcas = tmp_path / "usb_f_hid" / "parameters"
+    marcas.mkdir(parents=True)
+    for marca in pad_usb.MARCAS_DO_F_HID:
+        if marca != falta:
+            (marcas / marca).write_text("Y\n")
+    medir = pad_usb.medir_a_marca_do_f_hid
+    monkeypatch.setattr(pad_usb, "medir_a_marca_do_f_hid", lambda: medir(str(marcas)))
+    monkeypatch.setattr(uhid, "CONTRATO_QUE_FALTA", lambda: [])
+    monkeypatch.setattr(uhid, "QUIRK_DO_PAR", lambda _par: False)
+    pad = SimpleNamespace(_sem_gadget=False, blueprint={"descriptor": b"\x05"}, identity=IDENTIDADE_P3,
+                          mac="02:fe:00:00:00:03", player=3, product=0x0CE6, _gadget_na_mao=None)
+    if ja_montado:
+        desceram: list[Any] = []
+        montou: list[int] = []
+        monkeypatch.setattr(uhid._DESCIDA_AO_BROKER, "descer", lambda g, _p: desceram.append(g))
+        def escrever(_fd: int, _id: int, _dados: bytes) -> None:
+            montou.append(1)
+            raise ValueError
+        monkeypatch.setattr(pad_usb, "escrever_get_report", escrever)
+        gadget = SimpleNamespace(fd=9)
+        assert uhid._o_pad_em_usb(pad, {uhid._FEATURES_DO_PROBE[0]: b"x"}, gadget) is False
+        assert desceram == [gadget]
+        assert (montou == []) is fica_no_uhid
+    else:
+        assert (uhid._o_pedido_do_gadget(pad) is None) is fica_no_uhid
+    if fica_no_uhid:
+        assert pad_usb.porque_sem_porta(IDENTIDADE_P3) == "f_hid_de_fabrica"
+        linhas = [SUBIDA, _linha_c21("pad_usb_f_hid_de_fabrica_fica_o_uhid", "player=3", "warning")]
+        assert pad_usb.quem_ficou_no_uhid(linhas) == {3: "f_hid_de_fabrica"}
+
+
 class TestAMemoriaDoPadUsbNaoAtravessaOTeste:
     antes: ClassVar[dict[str, Any]] = {}
 

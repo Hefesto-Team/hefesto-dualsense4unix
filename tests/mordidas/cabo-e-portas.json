@@ -377,6 +377,20 @@
    "de": "        if not corpo.get(\"nome\") and isinstance(ident, str) and ident in LUGARES_DE_FABRICA:\n",
    "para": "        if False:\n",
    "antigos": []
+  },
+  {
+   "o_que": "com o f_hid de fábrica nenhum gadget se pede, e o pad sobe pelo uhid",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "    if _o_f_hid_derruba_o_jogo(pad):\n        _avisar_o_f_hid_sem_marca()\n        return None\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o gadget já montado desce quando o f_hid é o de fábrica",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "        if _o_f_hid_derruba_o_jogo(pad):\n            _DESCIDA_AO_BROKER.descer(gadget, pad)\n            return False\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

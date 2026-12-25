@@ -45,6 +45,8 @@ EFEITO_SEM_A_MARCA = {
 
 MARCAS_DO_F_HID = tuple(EFEITO_SEM_A_MARCA)
 
+MARCA_SEM_A_QUAL_O_JOGO_CAI = "get_report_sized"
+
 BUS_USB = 0x0003
 BUS_BT = 0x0005
 
@@ -447,6 +449,7 @@ _POR_QUE_NO_UHID = {
     "pad_usb_porta_fora": "porta_fora",
     "pad_usb_features_recusadas_fica_o_uhid": "features_recusadas",
     "pad_usb_fica_o_uhid": "quirk_do_par",
+    "pad_usb_f_hid_de_fabrica_fica_o_uhid": "f_hid_de_fabrica",
 }
 _LINHA_DO_DAEMON = re.compile(
     r"\[\s*(?:debug|info|warning|error|critical)\s*\]\s+(\w+)(.*)$"

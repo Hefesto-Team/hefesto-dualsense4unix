@@ -2387,6 +2387,7 @@ PY
             caiu) porque="o gadget dele caiu (o broker reiniciou ou o vhci soltou a porta)" ;;
             porta_fora) porque="a porta USB dele falhou duas vezes seguidas e saiu do rodízio até o daemon reiniciar" ;;
             features_recusadas) porque="o gadget recusou as features do probe" ;;
+            f_hid_de_fabrica) porque="a função HID do kernel é a de fábrica, e por ela o jogo no Proton perderia os controles" ;;
             sem_contrato) porque="falta um contrato do kernel (veja a linha do pad em USB)" ;;
             indisponivel) porque="o broker não montou o gadget" ;;
             *) porque="${motivo}" ;;
@@ -5555,7 +5556,7 @@ _dkms_veredito() {
     [[ -r "${arquivo}" ]] || return 0
     { IFS= read -r estado && IFS= read -r frase; } < "${arquivo}" || true
     case "${estado:-}" in
-        "" | cache | fabrica) ;;
+        "" | cache | fabrica | vizinho) ;;
         *) printf '%s\n' "${frase:-}" ;;
     esac
 }
