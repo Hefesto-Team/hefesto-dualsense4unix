@@ -652,9 +652,10 @@ class Passo:
         return self._o_pulso_do_tiro_segura() | segurando_a_luz(self.daemon)
 
     def _quem_mostra_as_luzinhas(self) -> frozenset[str]:
-        volta = getattr(motor_do(self.daemon), "volta", None)
-        segurando = getattr(volta, "segurando_as_luzinhas", None)
-        return frozenset(segurando()) if callable(segurando) else frozenset()
+        motor = motor_do(self.daemon)
+        donos = (getattr(motor, "volta", None), getattr(motor, "de_fora", None))
+        return frozenset().union(
+            *(dono.segurando_as_luzinhas() for dono in donos if dono is not None))
 
     def _o_pulso_do_tiro_segura(self) -> frozenset[str]:
         motor = motor_do(self.daemon)

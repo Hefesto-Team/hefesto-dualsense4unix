@@ -893,6 +893,13 @@
    "de": "    ligar = mostrado[0] != exp.ROTULO_DO_DESFAZER_MOVIMENTO\n",
    "para": "    ligar = not _o_movimento_ligado(bloco).aplicado\n",
    "antigos": []
+  },
+  {
+   "o_que": "o efeito da luz do perfil espera a extensão soltar as luzes de jogador",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/luz_animada.py",
+   "de": "        donos = (getattr(motor, \"volta\", None), getattr(motor, \"de_fora\", None))\n",
+   "para": "        donos = (getattr(motor, \"volta\", None),)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -906,7 +913,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 932005,
-  "porque": "os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras. 25/12: o tópico dos botões fala os nomes do guia.; os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras. Em 25/12/2026, sobe ao piso com o configurador do emulador que recebe quem joga, 930 774 letras."
+  "valor": 933970,
+  "porque": "os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras. 25/12: o tópico dos botões fala os nomes do guia.; os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras. Em 25/12/2026, sobe ao piso com o configurador do emulador que recebe quem joga, 930 774 letras. Em 25/12/2026, sobe só o que o teste das luzes de jogador escreve, 1965 letras."
  }
 }

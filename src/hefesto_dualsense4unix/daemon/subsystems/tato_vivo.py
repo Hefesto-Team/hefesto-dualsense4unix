@@ -4083,9 +4083,15 @@ class FonteDeFora:
             else:
                 self._vivos.pop(chave, None)
 
-    def segurando_a_barra(self) -> frozenset[str]:
+    def _segurando(self, da_vez: str) -> frozenset[str]:
         return frozenset(uniq for (uniq, canal, _vaga), pedidos in list(self._vivos.items())
-                         if canal == "luz" and any(not p.coberto for p in pedidos))
+                         if canal == da_vez and any(not p.coberto for p in pedidos))
+
+    def segurando_a_barra(self) -> frozenset[str]:
+        return self._segurando("luz")
+
+    def segurando_as_luzinhas(self) -> frozenset[str]:
+        return self._segurando("leds")
 
     def soltar_fora_da_secao(self, uniq: str | None = None) -> None:
         alvo = None if uniq is None else norm_mac(uniq) or uniq

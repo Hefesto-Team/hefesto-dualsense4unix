@@ -18463,6 +18463,50 @@ def test_o_efeito_da_luz_espera_a_extensao_sem_pilula_soltar_a_barra(monkeypatch
     assert quadros(3.0) == {P1_E59, P2_E59}
 
 
+@pytest.mark.parametrize("sai", ["solta", "vence", "desliga"])
+@pytest.mark.parametrize("base", sorted(luz.BASES_COM_LUZINHAS))
+def test_o_efeito_da_luz_espera_a_extensao_soltar_as_luzinhas(monkeypatch, base, sai):
+    monkeypatch.setattr(luz, "economia_da_mesa", lambda: False)
+    monkeypatch.setattr(luz, "controles_em_economia", frozenset)
+    monkeypatch.setattr(luz, "perfil_ativo", lambda _d: _perfil_e59(
+        leds=LedsConfig(efeito=f"{base};FF0000,0000FF;4", modo=MODO_PERSONALIZADO)))
+    mesa = [f"aa:bb:cc:00:00:7{n}" for n in range(1, 5)]
+    monkeypatch.setattr(luz, "controles_do_daemon", lambda _d: [
+        SimpleNamespace(uniq=u) for u in mesa])
+    monkeypatch.setattr(luz.Passo, "_o_hefesto_pode_pintar", staticmethod(lambda _c, _j: True))
+    motor, barras, luzinhas = tv.TatoVivo(), [], []
+    monkeypatch.setattr(luz, "motor_do", lambda _d: motor)
+
+    def quadro(uniq, _cor, acesas):
+        barras.append(uniq)
+        luzinhas.append((uniq, acesas))
+
+    passo = luz.Passo(SimpleNamespace(), luz.LuzAnimada(
+        lambda u, _cor: barras.append(u), lambda _u: None, quadro=quadro))
+
+    def quadros(de):
+        barras.clear()
+        luzinhas.clear()
+        passo.luz.repintar()
+        for n in range(20):
+            motor.de_fora.andar(de + n / 10)
+            passo(de + n / 10)
+        return {u for u, _ in luzinhas}
+
+    assert quadros(0.0) == set(mesa)
+    for dono in mesa:
+        de = 10.0 * (1 + mesa.index(dono))
+        assert motor.de_fora.pedir("extensao:festa", "leds", dono, {"centro": 0.4}, de,
+                                   ate_s=3.0 if sai == "vence" else None, vida_s=60.0).vale
+        assert quadros(de) == set(mesa) - {dono}
+        assert set(barras) == set(mesa)
+        if sai == "solta":
+            motor.de_fora.soltar("extensao:festa", "leds", dono, ("centro",))
+        elif sai == "desliga":
+            motor.de_fora.esquecer("extensao:festa")
+        assert quadros(de + 4.0) == set(mesa)
+
+
 @pytest.fixture
 def vista(monkeypatch):
     caixa = {"perfil": _o_p2_no_modo()}
