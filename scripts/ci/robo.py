@@ -28,6 +28,7 @@ GERADOS = ("docs/data/mapa-da-suite.csv", "docs/data/mapa-da-bancada.csv", "docs
 VEDADOS = (".github/", ".git/")
 DE_DEPENDENCIA = ("pyproject.toml", "constraints.txt", "travas-python.txt", "requirements*.txt")
 DEPENDABOT = "dependabot[bot]"
+GRAVADO_PELO_GITHUB = "web-flow"
 DA_CASA = ("OWNER", "MEMBER", "COLLABORATOR")
 PEQUENA = re.compile(r"^\s*update-type:\s*version-update:semver-(patch|minor|major)\s*$", re.M)
 JA_PODE_ENTRAR = re.compile(r"\b(clean|unstable) status\b", re.I)
@@ -149,6 +150,9 @@ def pequeno_do_dependabot(pr: dict, commits: list[dict], arquivos: list[str]) ->
         if (c.get("author") or {}).get("login") != DEPENDABOT:
             return False
         if not ((c.get("commit") or {}).get("verification") or {}).get("verified"):
+            return False
+        if ((c.get("committer") or {}).get("login") != GRAVADO_PELO_GITHUB
+                or (c["commit"].get("committer") or {}).get("email") != "noreply@github.com"):
             return False
         tipos += PEQUENA.findall(c["commit"].get("message", ""))
     if not tipos or "major" in tipos:

@@ -1521,8 +1521,10 @@ def test_o_robo_grava_so_no_ramo_do_pull_request_mesmo_com_nome_de_ramo_torto(mo
 
 
 def test_a_atualizacao_pequena_se_reconhece_pelos_dados_do_github_e_nao_pelo_titulo() -> None:
-    def commit(quem: str = robo.DEPENDABOT, assinado: bool = True, tipo: str = "minor") -> dict:
-        return {"author": {"login": quem}, "commit": {"verification": {"verified": assinado},
+    def commit(quem: str = robo.DEPENDABOT, assinado: bool = True, tipo: str = "minor",
+               gravou: str = robo.GRAVADO_PELO_GITHUB, email: str = "noreply@github.com") -> dict:
+        return {"author": {"login": quem}, "committer": {"login": gravou},
+                "commit": {"verification": {"verified": assinado}, "committer": {"email": email},
                 "message": f"build: sobe uma biblioteca\n\nupdated-dependencies:\n- dependency-name: x\n"
                            f"  update-type: version-update:semver-{tipo}\n"}}
 
@@ -1533,11 +1535,14 @@ def test_a_atualizacao_pequena_se_reconhece_pelos_dados_do_github_e_nao_pelo_tit
     assert not robo.pequeno_do_dependabot(pr, [commit(), commit(tipo="major")], arquivos)
     assert not robo.pequeno_do_dependabot(pr, [commit(), commit(quem="visitante")], arquivos)
     assert not robo.pequeno_do_dependabot(pr, [commit(assinado=False)], arquivos)
+    assert not robo.pequeno_do_dependabot(pr, [commit(), commit(gravou="visitante")], arquivos)
+    assert not robo.pequeno_do_dependabot(pr, [commit(email="visitante@users.noreply.github.com")], arquivos)
     assert not robo.pequeno_do_dependabot(pr, [commit()], [*arquivos, "src/a.py"])
     assert not robo.pequeno_do_dependabot(pr, [], arquivos)
     de_gente = {"user": {"login": "visitante", "type": "User"}, "title": "build(deps): bump x from 1.0 to 1.1"}
     assert not robo.pequeno_do_dependabot(de_gente, [commit()], arquivos)
-    mensagem = {"author": {"login": robo.DEPENDABOT}, "commit": {"verification": {"verified": True}, "message": "sobe"}}
+    mensagem = commit()
+    mensagem["commit"]["message"] = "sobe"
     assert not robo.pequeno_do_dependabot(pr, [mensagem], arquivos)
 
 
