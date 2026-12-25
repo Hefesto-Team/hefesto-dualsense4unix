@@ -12,6 +12,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -730,7 +731,7 @@ def biblioteca_do_cartao(chave: str, lar: Path | None = None, *,
 
 CAMPOS_DO_LANCADOR = frozenset(
     {"rotulo", "atalhos", "comandos", "janelas", "titulo_do_jogo", "leitor", "fixador", "processos",
-     "configuracao", "configurador", "atalhos_dos_jogos", "janelas_do_programa",
+     "configuracao", "configurador", "aplicador", "atalhos_dos_jogos", "janelas_do_programa",
      "assinatura"})
 
 ARGUMENTOS_DA_CONFIGURACAO = 8
@@ -788,13 +789,37 @@ class ConfiguradorPorProcesso:
     sem_caixa: bool = False
 
 
+@dataclass(frozen=True)
+class AplicadorPorProcesso:
+    modificacao: str
+    rotulo: str
+    comando: tuple[str, ...]
+    pasta: Path
+    fontes: tuple[str, ...]
+    leituras: tuple[str, ...] = ()
+    prazo_s: float = PRAZO_DO_LEITOR_S
+    sem_caixa: bool = False
+
+
+ProcessoDaExtensao = (
+    LeitorPorProcesso | FixadorPorProcesso | ConfiguradorPorProcesso | AplicadorPorProcesso)
+
 ACOES_DO_CONFIGURADOR = ("estado", "ligar", "desfazer")
+ACOES_DO_APLICADOR = ("estado", "aplicar", "devolver")
 MOTIVO_MAXIMO_DO_CONFIGURADOR = 80
+O_APLICADOR_NAO_RESPONDEU = "a extensão não respondeu"
 
 
 class Configurado(NamedTuple):
     aplicado: bool | None
     motivo: str = ""
+
+
+class AjusteDoJogo(NamedTuple):
+    arquivo: str
+    aplicado: bool | None = None
+    motivo: str = ""
+    registro: dict[str, object] | None = None
 
 
 @dataclass(frozen=True)
@@ -809,6 +834,7 @@ class LancadorDaModificacao:
     fixador: FixadorPorProcesso | None = None
     atalhos_dos_jogos: bool = False
     configurador: ConfiguradorPorProcesso | None = None
+    aplicador: AplicadorPorProcesso | None = None
 
 
 def _agulhas(bloco: dict[str, object], campo: str) -> tuple[str, ...]:
@@ -912,7 +938,7 @@ def _fontes_do_leitor(bruto: object, campo: str = "leitor") -> tuple[str, ...]:
     if not isinstance(bruto, list) or not all(isinstance(x, str) for x in bruto):
         raise ValueError(f"«{campo}.fontes» precisa ser uma lista de textos")
     limpas = tuple(dict.fromkeys(x.strip() for x in bruto if x.strip()))
-    maximo = (FONTES_MAXIMAS_DO_FIXADOR if campo in ("fixador", "configurador")
+    maximo = (FONTES_MAXIMAS_DO_FIXADOR if campo in ("fixador", "configurador", "aplicador")
               else FONTES_MAXIMAS_DO_LEITOR)
     if len(limpas) > maximo:
         raise ValueError(f"«{campo}.fontes» passa de {maximo} itens")
@@ -989,6 +1015,16 @@ def _configurador_do_bloco(mod_id: str, rotulo: str, bruto: object, pasta: Path,
     return ConfiguradorPorProcesso(mod_id, rotulo, executar, pasta, fontes, prazo)
 
 
+def _aplicador_do_bloco(mod_id: str, rotulo: str, bruto: object, pasta: Path,
+                        leitor: LeitorPorProcesso | None) -> AplicadorPorProcesso:
+    executar, prazo = _executar_e_prazo(bruto, "aplicador")
+    fontes = _fontes_do_leitor(cast("dict[str, object]", bruto).get("fontes", []), "aplicador")
+    if not fontes:
+        raise ValueError("«aplicador.fontes» diz o que o aplicador pode escrever, e está vazio")
+    return AplicadorPorProcesso(mod_id, rotulo, executar, pasta, fontes,
+                                leitor.fontes if leitor else (), prazo)
+
+
 def _conferir_a_configuracao(bloco: dict[str, object]) -> None:
     _conferir_o_programa(bloco)
     if "configuracao" not in bloco:
@@ -1056,6 +1092,8 @@ def lancador_da_modificacao(mod_id: str, bloco: object, pasta: Path
                else _fixador_do_bloco(mod_id, rotulo, bloco["fixador"], pasta))
     configurador = (None if "configurador" not in bloco
                     else _configurador_do_bloco(mod_id, rotulo, bloco["configurador"], pasta))
+    aplicador = (None if "aplicador" not in bloco
+                 else _aplicador_do_bloco(mod_id, rotulo, bloco["aplicador"], pasta, leitor))
     no_menu = bloco.get("atalhos_dos_jogos", False)
     if not isinstance(no_menu, bool):
         raise ValueError("«lancador.atalhos_dos_jogos» precisa ser verdadeiro ou falso")
@@ -1066,7 +1104,8 @@ def lancador_da_modificacao(mod_id: str, bloco: object, pasta: Path
     return LancadorDaModificacao(
         chave=mod_id, rotulo=rotulo, atalhos=atalhos, comandos=comandos,
         janelas=_agulhas(bloco, "janelas"), titulo_do_jogo=molde, leitor=leitor,
-        fixador=fixador, atalhos_dos_jogos=no_menu, configurador=configurador)
+        fixador=fixador, atalhos_dos_jogos=no_menu, configurador=configurador,
+        aplicador=aplicador)
 
 
 ESCONDIDAS_NA_CAIXA_DO_LEITOR: tuple[str, ...] = ("/run",)
@@ -1129,7 +1168,7 @@ def _pasta_que_volta(pasta: str, lar: Path, fontes: Sequence[str], *, escrever: 
 
 
 def _a_casa_na_caixa(lar: Path, fontes: Sequence[str], pastas: Sequence[str], *,
-                     escrever: bool) -> list[str]:
+                     escrever: bool, so_ler: Sequence[str] = ()) -> list[str]:
     argv = ["--tmpfs", str(lar)]
     if not escrever:
         with contextlib.suppress(OSError):
@@ -1140,8 +1179,9 @@ def _a_casa_na_caixa(lar: Path, fontes: Sequence[str], pastas: Sequence[str], *,
                     argv += ["--symlink", os.readlink(item), str(item)]
                 else:
                     argv += ["--ro-bind", str(item), str(item)]
-    modo = "--bind" if escrever else "--ro-bind"
-    for declarada_na_fonte in fontes:
+    do_bloco = "--bind" if escrever else "--ro-bind"
+    for modo, declarada_na_fonte in [*(("--ro-bind", x) for x in so_ler),
+                                     *((do_bloco, x) for x in fontes)]:
         fonte = _fonte_na_home(declarada_na_fonte, lar)
         if fonte is None:
             continue
@@ -1183,8 +1223,7 @@ def linha_do_leitor(leitor: LeitorPorProcesso, comando: list[str],
     return argv
 
 
-def _comando_do_leitor(leitor: LeitorPorProcesso | FixadorPorProcesso | ConfiguradorPorProcesso
-                       ) -> list[str] | None:
+def _comando_do_leitor(leitor: ProcessoDaExtensao) -> list[str] | None:
     primeiro = leitor.pasta / leitor.comando[0]
     if primeiro.is_file():
         return [str(primeiro), *leitor.comando[1:]]
@@ -1196,8 +1235,7 @@ def _comando_do_leitor(leitor: LeitorPorProcesso | FixadorPorProcesso | Configur
     return None
 
 
-def _ambiente_do_leitor(leitor: LeitorPorProcesso | FixadorPorProcesso | ConfiguradorPorProcesso
-                        ) -> dict[str, str]:
+def _ambiente_do_leitor(leitor: ProcessoDaExtensao) -> dict[str, str]:
     ambiente = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
                 "LANG": os.environ.get("LANG", "C.UTF-8"),
                 "HOME": os.environ.get("HOME", str(Path.home())),
@@ -1484,15 +1522,16 @@ PORQUE_O_FIXADOR_FALHOU = "a extensão tentou fixar o Proton e não conseguiu"
 FALTA_O_BWRAP_NO_LEITOR = "falta o bwrap: a extensão não abre sem a caixa"
 
 
-def linha_do_fixador(fixador: FixadorPorProcesso | ConfiguradorPorProcesso, comando: list[str],
-                     bwrap: str | None,
-                     lar: Path, leituras: Sequence[Path] = ()) -> list[str]:
+def linha_do_fixador(
+        fixador: FixadorPorProcesso | ConfiguradorPorProcesso | AplicadorPorProcesso,
+        comando: list[str], bwrap: str | None, lar: Path,
+        leituras: Sequence[Path] = ()) -> list[str]:
     if not bwrap:
         return comando
     argv = [bwrap, "--ro-bind", "/", "/", "--unshare-all", "--die-with-parent",
             "--new-session", "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"]
     argv += _a_casa_na_caixa(lar, fixador.fontes, pastas_da_ultima_leitura(fixador.modificacao),
-                             escrever=True)
+                             escrever=True, so_ler=getattr(fixador, "leituras", ()))
     for pasta in _execucao_escondida():
         argv += ["--tmpfs", pasta]
     argv += _discos_removiveis_na_caixa()
@@ -1599,7 +1638,7 @@ def configurar_por_processo(configurador: ConfiguradorPorProcesso, acao: str, *,
             env=ambiente, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL, start_new_session=True)
     except OSError as exc:
-        _configurador_mudo(configurador, str(exc))
+        _processo_mudo("configurador_sem_resposta", configurador.modificacao, str(exc))
         return Configurado(None)
     try:
         saida, _motivo = _saida_do_leitor(processo, configurador.prazo_s)
@@ -1610,7 +1649,7 @@ def configurar_por_processo(configurador: ConfiguradorPorProcesso, acao: str, *,
     try:
         bruto = json.loads(saida.decode("utf-8")) if saida is not None else None
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        _configurador_mudo(configurador, str(exc))
+        _processo_mudo("configurador_sem_resposta", configurador.modificacao, str(exc))
         return Configurado(None)
     if not isinstance(bruto, dict):
         return Configurado(None)
@@ -1619,11 +1658,65 @@ def configurar_por_processo(configurador: ConfiguradorPorProcesso, acao: str, *,
                        _texto_curto(bruto.get("motivo"), MOTIVO_MAXIMO_DO_CONFIGURADOR))
 
 
-def _configurador_mudo(configurador: ConfiguradorPorProcesso, motivo: str) -> None:
+def _processo_mudo(evento: str, modificacao: str, motivo: str) -> None:
     from hefesto_dualsense4unix.utils.logging_config import get_logger
 
-    get_logger(__name__).warning("configurador_sem_resposta", modificacao=configurador.modificacao,
-                                 motivo=motivo)
+    get_logger(__name__).warning(evento, modificacao=modificacao, motivo=motivo)
+
+
+def aplicar_por_processo(aplicador: AplicadorPorProcesso, acao: str,
+                         jogos: Sequence[Mapping[str, object]], *, lar: Path,
+                         pares: Mapping[str, str] | None = None,
+                         pares_do_proton: Mapping[str, str] | None = None,
+                         chaves_do_proton: Sequence[str] = (),
+                         bwrap: str | bool | None = True) -> tuple[AjusteDoJogo, ...]:
+    pedidos = [str(j["arquivo"]) for j in jogos]
+    mudo = tuple(AjusteDoJogo(x, None, O_APLICADOR_NAO_RESPONDEU) for x in pedidos)
+    comando = _comando_do_leitor(aplicador)
+    caixa = shutil.which("bwrap") if bwrap is True else (bwrap or None)
+    if (not pedidos or acao not in ACOES_DO_APLICADOR or comando is None
+            or (bwrap is True and caixa is None and not aplicador.sem_caixa)):
+        return mudo
+    pedido = {"pares": dict(pares or {}), "pares_do_proton": dict(pares_do_proton or {}),
+              "chaves_do_proton": list(chaves_do_proton), "jogos": [dict(j) for j in jogos]}
+    try:
+        with tempfile.TemporaryFile() as entrada:
+            entrada.write(json.dumps(pedido, ensure_ascii=False).encode("utf-8"))
+            entrada.seek(0)
+            processo = subprocess.Popen(
+                linha_do_fixador(aplicador, comando, caixa, lar), cwd=str(aplicador.pasta),
+                env={**_ambiente_do_leitor(aplicador), "HEFESTO_APLICADOR": acao},
+                stdin=entrada, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                start_new_session=True)
+    except OSError as exc:
+        _processo_mudo("aplicador_sem_resposta", aplicador.modificacao, str(exc))
+        return mudo
+    try:
+        saida, motivo = _saida_do_leitor(processo, aplicador.prazo_s)
+    finally:
+        _parar(processo, aplicador.prazo_s)
+        if processo.stdout is not None:
+            processo.stdout.close()
+    try:
+        bruto = json.loads(saida.decode("utf-8")) if saida is not None else None
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        bruto, motivo = None, str(exc)
+    linhas = bruto.get("jogos") if isinstance(bruto, dict) else None
+    if not isinstance(linhas, list):
+        _processo_mudo("aplicador_sem_resposta", aplicador.modificacao, motivo)
+        return mudo
+    ditos = {x["arquivo"]: x for x in linhas
+             if isinstance(x, dict) and isinstance(x.get("arquivo"), str)}
+    return tuple(_o_ajuste_dito(ditos[m.arquivo], m) if m.arquivo in ditos else m for m in mudo)
+
+
+def _o_ajuste_dito(linha: dict[str, object], mudo: AjusteDoJogo) -> AjusteDoJogo:
+    aplicado, registro = linha.get("aplicado"), linha.get("registro")
+    if not isinstance(aplicado, bool):
+        return mudo
+    return AjusteDoJogo(
+        mudo.arquivo, aplicado, _texto_curto(linha.get("motivo"), MOTIVO_MAXIMO_DO_CONFIGURADOR),
+        {**registro, "arquivo": mudo.arquivo} if isinstance(registro, dict) else None)
 
 
 def _pastas_do_leitor(bruto: object) -> tuple[str, ...]:
@@ -2174,7 +2267,8 @@ def lancadores_das_extensoes(lugares: Any = None) -> tuple[LancadorDaExtensao, .
                 leitor=replace(bloco.leitor, sem_caixa=True) if bloco.leitor else None,
                 fixador=replace(bloco.fixador, sem_caixa=True) if bloco.fixador else None,
                 configurador=(replace(bloco.configurador, sem_caixa=True)
-                              if bloco.configurador else None))
+                              if bloco.configurador else None),
+                aplicador=replace(bloco.aplicador, sem_caixa=True) if bloco.aplicador else None)
         fora.append(LancadorDaExtensao(bloco, pela_porta="processo" in manifesto.tipos))
     return tuple(fora)
 

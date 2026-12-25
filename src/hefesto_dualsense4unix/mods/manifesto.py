@@ -426,6 +426,8 @@ PREFIXO_DA_PORTA_PARA_A_CASA = "porta-para-a-casa:"
 
 PREFIXO_DO_FIXADOR = "fixador:"
 
+PREFIXO_DO_APLICADOR = "aplicador:"
+
 PREFIXO_DA_FONTE = "fonte:"
 
 PREFIXO_DOS_ATALHOS = "atalhos-dos-jogos:"
@@ -437,6 +439,7 @@ _FRASE_DO_ALCANCE = {
     PREFIXO_DA_PORTA_DA_CASA: "Alcançar a porta {1} deste computador.",
     PREFIXO_DA_PORTA_PARA_A_CASA: "Abrir a porta {1} aos programas deste computador.",
     PREFIXO_DO_FIXADOR: "Fixar o Proton dos jogos com: {0}.",
+    PREFIXO_DO_APLICADOR: "Escrever no arquivo de configuração de cada jogo com: {0}.",
     PREFIXO_DA_FONTE: "Alcançar ~/{0}.",
     PREFIXO_DOS_ATALHOS: "Pôr no menu de aplicativos um atalho para cada jogo instalado.",
 }
@@ -482,18 +485,19 @@ def _fontes_do_sim(fontes: list[str]) -> list[str]:
 def alcances_do_sim(manifesto: Manifesto) -> list[str]:
     lancador = manifesto.lancador or {}
     fixador = lancador.get("fixador")
-    blocos = [b for b in (lancador.get("leitor"), fixador, lancador.get("configurador"))
+    aplicador = lancador.get("aplicador")
+    blocos = [b for b in (lancador.get("leitor"), fixador, lancador.get("configurador"), aplicador)
               if isinstance(b, dict)]
     portas = manifesto.portas or Portas()
-    executar = fixador.get("executar") if isinstance(fixador, dict) else None
     return [
         *(PREFIXO_DO_COMANDO + c for c in _textos(lancador.get("comandos"))),
         *([PREFIXO_DO_COMANDO + " ".join(configuracao_do_lancador(manifesto))]
           if configuracao_do_lancador(manifesto) else []),
         *(PREFIXO_DA_PORTA_DA_CASA + _porta(p) for p in portas.da_casa),
         *(PREFIXO_DA_PORTA_PARA_A_CASA + _porta(p) for p in portas.para_a_casa),
-        *([PREFIXO_DO_FIXADOR + " ".join(x for x in executar if isinstance(x, str))]
-          if isinstance(executar, list) else []),
+        *(prefixo + " ".join(x for x in b["executar"] if isinstance(x, str))
+          for prefixo, b in ((PREFIXO_DO_FIXADOR, fixador), (PREFIXO_DO_APLICADOR, aplicador))
+          if isinstance(b, dict) and isinstance(b.get("executar"), list)),
         *dict.fromkeys(PREFIXO_DA_FONTE + f for b in blocos
                        for f in _fontes_do_sim(_textos(b.get("fontes")))),
         *([ALCANCE_DOS_ATALHOS] if lancador.get("atalhos_dos_jogos") is True else []),
@@ -1933,6 +1937,7 @@ __all__ = [
     "PREFIXO_DA_PORTA_PARA_A_CASA",
     "PREFIXO_DOS_ATALHOS",
     "PREFIXO_DO_APARELHO",
+    "PREFIXO_DO_APLICADOR",
     "PREFIXO_DO_COMANDO",
     "PREFIXO_DO_FIXADOR",
     "PREFIXO_DO_MODO_DE_EXTENSAO",

@@ -213,7 +213,7 @@ def escritas_das_extensoes(bloco: censo.LancadorDaModificacao,
     blocos = [bloco, *(ext.bloco for ext in censo.lancadores_das_extensoes())]
     escritas: list[str] = []
     for um in blocos:
-        for processo in (um.fixador, um.configurador):
+        for processo in (um.fixador, um.configurador, um.aplicador):
             for fonte in processo.fontes if processo is not None else ():
                 relativa = censo._fonte_na_home(fonte, casa)
                 if relativa:

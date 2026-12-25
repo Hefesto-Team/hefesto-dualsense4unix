@@ -33,6 +33,7 @@ from hefesto_dualsense4unix.mods.manifesto import (
     PREFIXO_DA_PORTA_DA_CASA,
     PREFIXO_DA_PORTA_PARA_A_CASA,
     PREFIXO_DO_APARELHO,
+    PREFIXO_DO_APLICADOR,
     PREFIXO_DO_COMANDO,
     PREFIXO_DO_FIXADOR,
     PREFIXO_DOS_ATALHOS,
@@ -1579,6 +1580,7 @@ _O_QUE_ENTROU = (
     (PREFIXO_DA_PORTA_DA_CASA, "alcança deste computador a porta {}"),
     (PREFIXO_DA_PORTA_PARA_A_CASA, "abre aos programas deste computador a porta {}"),
     (PREFIXO_DO_FIXADOR, "fixa o Proton dos jogos com: {}"),
+    (PREFIXO_DO_APLICADOR, "escreve no arquivo de configuração de cada jogo com: {}"),
     (PREFIXO_DA_FONTE, "alcança na pasta pessoal: {}"),
     (PREFIXO_DOS_ATALHOS, "põe no menu de aplicativos o atalho de cada jogo instalado"),
 )

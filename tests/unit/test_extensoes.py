@@ -16260,6 +16260,126 @@ def test_ligar_e_desfazer_pela_caixa(emu, caixa):
     assert censo.configurar_por_processo(bloco.configurador, "inventada", **rodar) == (None, "")
 
 
+_APLICADOR = """
+import json, os, pathlib, sys
+acao, pedido = os.environ["HEFESTO_APLICADOR"], json.load(sys.stdin)
+saida = []
+for jogo in pedido["jogos"]:
+    alvo = pathlib.Path(jogo["arquivo"])
+    if alvo.stem == "calado":
+        continue
+    feito = {"arquivo": jogo["arquivo"], "aplicado": False}
+    texto = alvo.read_text()
+    if acao == "devolver":
+        alvo.write_text(jogo["registro"]["antes"])
+    else:
+        proton = (pathlib.Path(os.environ["HOME"]) / ".config/emu/proton").read_text()
+        postos = {**pedido["pares"], **(pedido["pares_do_proton"] if alvo.stem in proton else {})}
+        novo = texto + "".join(f"{k}={v}\\n" for k, v in postos.items() if k not in texto)
+        if acao == "aplicar":
+            alvo.write_text(novo)
+        feito["aplicado"] = acao == "aplicar" or novo == texto
+        feito["registro"] = {"arquivo": "/etc/outro", "antes": texto, "depois": novo}
+    saida.append(feito)
+saida.append({"arquivo": "/etc/outro", "aplicado": True})
+json.dump({"jogos": saida}, sys.stdout)
+"""
+
+
+@pytest.fixture
+def aplicador(emu):
+    casa, _bloco_do_configurador = emu
+    pasta = casa.parent / "mod"
+    (pasta / "aplicador.py").write_text(_APLICADOR, encoding="utf-8")
+    (casa / ".config/emu/proton").write_text("um", encoding="utf-8")
+    jogos = casa / ".config/emu/games"
+    jogos.mkdir()
+    for nome in ("um", "dois"):
+        (jogos / f"{nome}.yml").write_text("a=1\n", encoding="utf-8")
+    bloco = {"rotulo": "Emu", "comandos": ["emu-que-nao-roda"],
+             "leitor": {"executar": ["python3"], "fontes": [".config/emu/proton"]},
+             "aplicador": {"executar": ["python3", "-I", "aplicador.py"], "prazo_s": 5,
+                           "fontes": [".config/emu/games"]}}
+    return casa, pasta, bloco
+
+
+@pytest.mark.parametrize("caixa", [True, False])
+def test_o_aplicador_diz_o_estado_aplica_e_devolve(aplicador, caixa):
+    if caixa:
+        exigir_caixa_do_bwrap()
+    casa, pasta, bloco = aplicador
+    feito = censo.lancador_da_modificacao("emu", bloco, pasta).aplicador
+    um, dois = (casa / f".config/emu/games/{nome}.yml" for nome in ("um", "dois"))
+
+    def pedir(acao, registros=(None, None)):
+        return censo.aplicar_por_processo(
+            feito, acao, [{"arquivo": str(a), "registro": r} for a, r in zip(
+                (um, dois), registros, strict=True)], lar=casa, pares={"SDL": ""},
+            pares_do_proton={"PROTON": "1"}, chaves_do_proton=("PROTON",),
+            bwrap=shutil.which("bwrap") if caixa else False)
+
+    estado = pedir("estado")
+    assert [x.aplicado for x in estado] == [False, False]
+    assert um.read_text(encoding="utf-8") == dois.read_text(encoding="utf-8") == "a=1\n"
+    postos = pedir("aplicar")
+    assert [x.aplicado for x in postos] == [True, True]
+    assert [x.registro["arquivo"] for x in postos] == [str(um), str(dois)]
+    assert um.read_text(encoding="utf-8") == "a=1\nSDL=\nPROTON=1\n"
+    assert dois.read_text(encoding="utf-8") == "a=1\nSDL=\n"
+    assert [x.aplicado for x in pedir("estado")] == [True, True]
+    assert [x.aplicado for x in pedir("devolver", [x.registro for x in postos])] == [False, False]
+    assert um.read_text(encoding="utf-8") == dois.read_text(encoding="utf-8") == "a=1\n"
+    assert {x.aplicado for x in pedir("inventada")} == {None}
+
+
+@pytest.mark.parametrize("fala", ["", "print('torto')", "print('{\"jogos\": 3}')",
+                                  "import time; time.sleep(30)"])
+def test_o_aplicador_mudo_nao_aplica_nada(aplicador, fala):
+    casa, pasta, bloco = aplicador
+    (pasta / "aplicador.py").write_text(fala, encoding="utf-8")
+    bloco["aplicador"]["prazo_s"] = 1
+    feito = censo.lancador_da_modificacao("emu", bloco, pasta).aplicador
+    alvo = str(casa / ".config/emu/games/um.yml")
+    assert censo.aplicar_por_processo(
+        feito, "aplicar", [{"arquivo": alvo}], lar=casa, pares={"SDL": ""}, bwrap=False,
+    ) == (censo.AjusteDoJogo(alvo, None, censo.O_APLICADOR_NAO_RESPONDEU),)
+
+
+def test_o_jogo_que_a_resposta_cala_conta_como_nao_aplicado(aplicador):
+    casa, pasta, bloco = aplicador
+    feito = censo.lancador_da_modificacao("emu", bloco, pasta).aplicador
+    jogos = [{"arquivo": str(casa / f".config/emu/games/{n}.yml")} for n in ("um", "calado")]
+    ditos = censo.aplicar_por_processo(feito, "aplicar", jogos, lar=casa, bwrap=False)
+    assert [x.aplicado for x in ditos] == [True, None]
+
+
+def test_o_aplicador_sem_a_caixa_so_roda_com_o_sem_caixa_dito(aplicador, monkeypatch):
+    casa, pasta, bloco = aplicador
+    monkeypatch.setattr(censo.shutil, "which",
+                        lambda nome, **_k: None if nome == "bwrap" else sys.executable)
+    feito = censo.lancador_da_modificacao("emu", bloco, pasta).aplicador
+    jogos = [{"arquivo": str(casa / ".config/emu/games/um.yml")}]
+    assert censo.aplicar_por_processo(feito, "aplicar", jogos, lar=casa)[0].aplicado is None
+    solto = replace(feito, sem_caixa=True)
+    assert censo.aplicar_por_processo(solto, "aplicar", jogos, lar=casa)[0].aplicado is True
+
+
+def test_o_sim_diz_onde_o_aplicador_escreve(aplicador):
+    _casa, pasta, bloco = aplicador
+    for fontes in ([], ["/etc"], ["../fora"], [".config/autostart"], [".bashrc"]):
+        torto = {**bloco, "aplicador": {**bloco["aplicador"], "fontes": fontes}}
+        with pytest.raises(ValueError, match=r"aplicador\.fontes"):
+            censo.lancador_da_modificacao("emu", torto, pasta)
+    manifesto = Manifesto.model_validate({
+        "id": "emu", "nome": "Emu", "versao": "1.0", "api": ">=2,<3",
+        "licenca": "MIT", "tipos": ["lancador"], "permissoes": ["lancador"], "lancador": bloco})
+    pedidos = alcances_do_sim(manifesto)
+    assert {"aplicador:python3 -I aplicador.py", "fonte:.config/emu/games"} <= set(pedidos)
+    frase = o_que_a_permissao_deixa("aplicador:python3 -I aplicador.py")
+    assert frase == ("Escrever no arquivo de configuração de cada jogo com: "
+                     "python3 -I aplicador.py.")
+
+
 def test_o_menu_traz_o_item_logo_depois_do_atualizar():
     sem = exp.menu_html("emu")
     assert exp.ROTULO_DO_MOVIMENTO not in sem
@@ -16962,7 +17082,7 @@ _BLOCOS_RECUSADOS = (
     {"assinatura": "a b"},
     {"titulo_do_jogo": 1}, {"titulo_do_jogo": "("}, {"atalhos_dos_jogos": 1},
     {"atalhos_dos_jogos": True}, {"leitor": 1}, {"fixador": {**_EXECUTA, "fontes": []}},
-    {"configurador": {**_EXECUTA, "fontes": []}},
+    *({bloco: {**_EXECUTA, "fontes": []}} for bloco in ("configurador", "aplicador")),
     *({"leitor": {**_EXECUTA, **troca}} for troca in (
         {"executar": []}, {"executar": ["/x"]}, {"prazo_s": 99}, {"fontes": 1},
         {"fontes": [f".config/e{i}" for i in range(40)]}, {"fontes": ["$OUTRA/x"]},

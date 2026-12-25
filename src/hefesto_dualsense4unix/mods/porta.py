@@ -3988,7 +3988,7 @@ def _onde_a_extensao_escreve(caminho: str, escritas: Sequence[str] = ()) -> str 
         real = Path(os.path.realpath(base))
         moldes.add((*real.parts, *Path(escrita).parts[len(base.parts):]))
         if any(_casa_o_molde(alvo.parts, molde) for molde in moldes):
-            return "a ROM está numa pasta que o fixador ou o configurador de uma extensão escreve"
+            return "a ROM está numa pasta que uma extensão escreve"
     return None
 
 

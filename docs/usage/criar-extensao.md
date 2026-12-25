@@ -184,6 +184,7 @@ Ela não tem processo: o Hefesto roda o `leitor.py` numa caixa só de leitura e 
 - O emulador abre tudo numa janela só, então o que separa um jogo do outro é o `titulo_do_jogo`. O jogo sem título fica no perfil «todos os jogos».
 - Com `atalhos_dos_jogos: true`, cada jogo instalado com `abrir` ganha um atalho no menu. O `mod validar --ler-os-jogos` diz quais ficariam sem, e por quê.
 - `mod validar <pasta> --ler-os-jogos --casa <casa> --json` roda o leitor na caixa com a pasta `<casa>` como HOME e devolve os jogos lidos (`{"estado", "erros", "jogos"}`): o teste da extensão prova a leitura numa casa de mentira, sem importar o Hefesto. A casa em `/run`, que a caixa esconde, é recusada.
+- O lançador que guarda a configuração de cada jogo num arquivo próprio pode declarar o `aplicador`: o Hefesto diz os pares de ambiente do ajuste e a extensão os grava e os tira no formato do lançador. As `fontes` dele são as pastas desses arquivos, e só nelas ele escreve. O pedido, a resposta e as três ações estão no [contrato](../protocol/porta-das-modificacoes.md#o-aplicador-no-manifesto).
 
 ## Uma extensão de feature
 

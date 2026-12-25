@@ -50,7 +50,7 @@ frase e aponta a seção que o explica.
 | `aparelhos_acoes` | as ações de cada aparelho | «As ações, os aparelhos e o controle livre» |
 | `aparelhos_controles` | os controles que só um aparelho tem | «As ações, os aparelhos e o controle livre» |
 | `pagina` | a página própria da extensão | «A página da extensão» |
-| `lancador` | o lançador de jogos: rótulo, comandos, janelas, leitor, fixador e configurador | «O bloco `lancador` do manifesto» |
+| `lancador` | o lançador de jogos: rótulo, comandos, janelas, leitor, fixador, configurador e aplicador | «O bloco `lancador` do manifesto» |
 | `tema` | o tema da interface | «A extensão de tema» |
 | `aparelhos` | os aparelhos USB e HID que entram na caixa | «Os aparelhos da caixa (o que o manifesto declara)» |
 | `portas` | as portas de rede da caixa | «As portas da caixa com rede (o que o manifesto declara)» |
@@ -745,8 +745,8 @@ trabalho vazia da pasta de execução do Hefesto, nunca na `HOME`. Um Hefesto
 mais velho responde `-32601` ao método e recusa o manifesto que pede a permissão nova, com a frase
 «permissão desconhecida»; a extensão mostra a frase.
 
-Cada `lancador.comandos`, cada porta de `portas` (dos dois lados, pelo número), o `fixador.executar`, cada
-`fontes` do leitor, do fixador e do configurador e o `atalhos_dos_jogos` são linhas do «sim», como as permissões. O registro guarda os aceitos
+Cada `lancador.comandos`, cada porta de `portas` (dos dois lados, pelo número), o `fixador.executar`, o
+`aplicador.executar`, cada `fontes` do leitor, do fixador, do configurador e do aplicador e o `atalhos_dos_jogos` são linhas do «sim», como as permissões. O registro guarda os aceitos
 (`alcances_aceitos`): a versão que acrescenta um deles desliga até o «sim» de novo, e a atualização sozinha a deixa
 esperando o «Atualizar». O «sim» gravado antes dessas linhas ganha, uma vez só, as do manifesto instalado.
 
@@ -788,6 +788,7 @@ frase, o manifesto em que falta um deles ou cujo bloco não serve. O bloco aceit
 - `leitor`: o leitor da biblioteca, abaixo;
 - `fixador`: como fixar o Proton dos jogos do lançador, abaixo.
 - `configurador` (desde 05/12/2026): como ligar o movimento e o toque do controle no emulador, abaixo.
+- `aplicador` (desde a 0.9.6.0): como gravar o ajuste de cada jogo no arquivo de configuração dele, abaixo.
 - `atalhos_dos_jogos` (desde 29/11/2026): `true` pede ao Hefesto o atalho de menu de cada jogo instalado, abaixo.
   Só vale com o `leitor` e os `comandos`; outro valor recusa o manifesto. Não é o `atalhos` (a lista de nomes do
   `.desktop` do próprio lançador).
@@ -1005,6 +1006,57 @@ aplicar (desde 05/12/2026: um texto curto, até 80 letras, imprimível, numa lin
 aplicar, o `motivo` vai à dica do item, que fica apagado como com o emulador aberto, e o clique recusa com ele
 («Seus ajustes do Dolphin são um atalho; ligue à mão no Dolphin», quando o arquivo do emulador é link e a caixa não
 vê o alvo). A cópia do que estava lá é dele: o `ligar` a guarda uma vez, e o `desfazer` a devolve, sem tocar um link.
+
+### O aplicador no manifesto
+
+O lançador que guarda a configuração de cada jogo num arquivo próprio recebe por ali o ajuste que o Hefesto decide para
+aquele jogo. O Hefesto diz os pares de ambiente; a extensão os grava no formato do lançador dela, pelo
+`lancador.aplicador`, e não escolhe nenhum. O Hefesto o roda na caixa do fixador, sem rede, com a `HOME` só das
+`fontes`, graváveis, e das `fontes` do leitor, só para ler:
+
+- `executar` e `prazo_s`: como no leitor;
+- `fontes` (exigido): as pastas dos arquivos de jogo, relativas à `HOME`, até 16. Declare a pasta (`.../games`), não o
+  `*.yml`: o arquivo que a caixa traz sozinho não se troca por outro. O «sim» as lista e diz que a extensão escreve no
+  arquivo de configuração de cada jogo.
+
+O ambiente traz a ação em `HEFESTO_APLICADOR`, e a entrada padrão traz o pedido, um objeto JSON:
+
+```json
+{"pares": {"NOME": "valor"},
+ "pares_do_proton": {"OUTRO": "1"},
+ "chaves_do_proton": ["OUTRO"],
+ "jogos": [{"arquivo": "/caminho/do/jogo.yml", "registro": null}]}
+```
+
+- `pares`: entram no ambiente de todo jogo do pedido. A chave que o arquivo já tem é de quem usa, e fica.
+- `pares_do_proton`: entram só no jogo que abre pelo Proton, todos juntos ou nenhum: se uma das `chaves_do_proton` já
+  está no arquivo pela mão de quem usa, nenhum entra.
+- `chaves_do_proton`: a que o `registro` diz que a extensão pôs e que não cabe mais ao jogo (ele saiu do Proton) sai.
+- `registro`: o que a extensão devolveu da última vez para aquele arquivo, ou `null`. É o Hefesto que o guarda.
+
+As ações:
+
+- `estado`: não escreve nada. `aplicado` é `true` quando não há o que mudar, e o `registro` é o que valeria depois do
+  `aplicar`. O Hefesto o guarda antes de pedir a escrita, para a volta existir mesmo se a máquina cair no meio;
+- `aplicar`: grava e devolve `aplicado: true` com o `registro`;
+- `devolver`: tira os pares e responde `aplicado: false`. O arquivo que ninguém mudou desde então volta byte a byte; no
+  que mudou, saem só os pares do `registro`.
+
+A resposta diz, por jogo, o que foi feito, e o `motivo` curto (até 80 letras, numa linha) quando não deu:
+
+```json
+{"jogos": [{"arquivo": "/caminho/do/jogo.yml", "aplicado": true,
+            "registro": {"antes": "o texto de antes", "depois": "o sha256 do texto novo",
+                         "pares": [["NOME", "valor"]], "moldura": ["system", "env"]}}]}
+```
+
+- `antes`: o arquivo inteiro como estava, ou `null` quando outro programa o mudou depois do último ajuste;
+- `depois`: o sha256 do arquivo que a extensão gravou;
+- `pares`: os que a extensão pôs; `moldura`: as seções que ela criou para eles e que saem quando esvaziam.
+
+O jogo que a resposta não traz, a resposta que não chega no prazo e a que não é este JSON contam como não aplicado. A
+resposta sobre um arquivo que o Hefesto não pediu é ignorada. O arquivo que é link não se segue: responda `aplicado:
+false` com o `motivo`. Quando a extensão é removida, o próprio Hefesto devolve o arquivo pelo `registro`.
 
 Os lançadores que eram de fábrica e saíram em 19/10/2026 (o Lutris, o RetroArch, o Dolphin e o mGBA)
 estão em `mods/viraram_extensao.json`, com o endereço do repositório de cada um; o Azahar e o KytyPS5
