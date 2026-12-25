@@ -885,8 +885,7 @@ def identidade_de(
 
 def modelo_de(c: dict[str, Any], mesa: list[dict[str, Any]] | None = None) -> str:
     modelo = identidade_de(c, mesa)
-    so_a_via = identidade_de({"transport": c.get("transport")})
-    return SEM_NOME if modelo in (TRAVESSAO, so_a_via) else modelo
+    return SEM_NOME if modelo in (TRAVESSAO, identidade_de({"transport": c.get("transport")})) else modelo
 
 
 def jogador_e_nome(c: dict[str, Any], nome: str) -> str:
