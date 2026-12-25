@@ -19,7 +19,7 @@
   {"faz": "partida.abre", "valores": {"mede": "cursor"}, "por_s": 3},
   {"faz": "controle.eixo", "em": 1, "valores": {"lx": 230, "segura": true}},
   {"faz": "partida.comeca", "valores": {"quais": []}, "por_s": 20},
-  {"canal": "partida.quadros", "minimo": 58.5, "morde": true, "ate_s": 0},
+  {"canal": "partida.quadros", "minimo": 59, "morde": true, "ate_s": 0},
   {"faz": "controle.solta", "em": 1}
  ]
 }

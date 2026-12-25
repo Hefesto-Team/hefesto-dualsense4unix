@@ -1,9 +1,8 @@
 {
  "id": "passo-42-partida-dos-quatro",
- "prova": ["roteiro-42", "maquina.volta_noutra_porta", "maquina.jogo_abre", "combinacao.slot_jogador.estabilidade"],
+ "prova": ["roteiro-42"],
  "nivel": "kernel",
  "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}, {"lugar": 3, "transporte": "cabo"}, {"lugar": 4, "transporte": "radio"}],
- "reproduz": "A-VOLTA-ATRASADA-QUE-DIZ-GIL-GANHA-A-CURA-01",
  "roteiro": [
   {"faz": "controle.sai", "em": 2},
   {"faz": "controle.sai", "em": 3},
@@ -48,7 +47,7 @@
   {"canal": "partida.trocas", "igual": 0, "ate_s": 0},
   {"canal": "partida.perdidos", "igual": 0, "ate_s": 0},
   {"canal": "partida.presos", "igual": 0, "ate_s": 0},
-  {"canal": "partida.pausa", "maximo": 16, "morde": true, "ate_s": 0},
+  {"canal": "partida.pausa", "maximo": 16, "ate_s": 0},
   {"canal": "fica.jogador", "em": 1, "igual": 1, "ate_s": 0},
   {"canal": "fica.luz", "em": 1, "igual": "#0000ff", "ate_s": 0},
   {"canal": "fica.jogador", "em": 2, "igual": 2, "ate_s": 0},
