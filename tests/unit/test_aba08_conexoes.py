@@ -5508,9 +5508,13 @@ def test_o_outro_aparelho_usa_o_cubo_e_o_nao_sei_o_ponto_de_interrogacao():
     assert 'href="#rd-cubo"' in a08._lista_dos_que_perdem([linha])
 
 
+UM_NO_RADIO = {"lugares": [{"id": "L1"}],
+               "aparelhos": [{"id": "aa:bb:cc:00:00:01", "tipo": "controle", "lugar": "L1"}]}
+
+
 def test_o_radio_declarado_controle_ou_receptor_entra_na_regua_sem_quebrar():
     a08 = cx
-    cena = {"vizinhos": [{"id": "E9", "tipo": "controle"}, {"id": "E8", "tipo": "receptor"}]}
+    cena = {**UM_NO_RADIO, "vizinhos": [{"id": "E9", "tipo": "controle"}, {"id": "E8", "tipo": "receptor"}]}
     linhas = {o.id: (o, rot) for o, rot in a08._os_outros_radios(cena)}
     assert linhas["E9"][0].tipo == "gamepad" and 'href="#rd-ds"' in linhas["E9"][1]
     assert linhas["E8"][0].sem_faixa == a08.faixas_do_ar.NAO_DESCOBERTA
@@ -5529,7 +5533,7 @@ def test_quem_perde_canais_sai_so_com_desenho_e_nome_em_ordem():
 def _descoberta_em_campos(d):
     with unittest.mock.patch.object(cx, "_DESCOBERTA", d), \
             unittest.mock.patch.object(cx, "_WIFI_NO_GESTO", {}):
-        return {k: v for k, v in cx.campos_da_descoberta({"vizinhos": []}).items()}
+        return {k: v for k, v in cx.campos_da_descoberta({**UM_NO_RADIO, "vizinhos": []}).items()}
 
 
 def test_a_fala_muda_aos_20_s_e_o_prazo_deixa_a_causa_nos_campos():
@@ -5541,9 +5545,10 @@ def test_a_fala_muda_aos_20_s_e_o_prazo_deixa_a_causa_nos_campos():
     assert _descoberta_em_campos(d)["descoberta-longa"] == "sim"
     d.andar(t + rsf.ESPERA_DO_GESTO_S, _sem_mapa, False)
     campos = _descoberta_em_campos(d)
-    assert (campos["descoberta-passo"], campos["descoberta-causa"], campos["descoberta-alvo"],
+    assert (campos["descoberta-passo"], campos["descoberta-causa"],
             campos["descoberta-fim"], campos["descoberta-longa"]) == (
-        rsf.PASSO_NADA, rsf.CAUSA_NAO_VOLTOU, CHAVE_DO_DONGLE, "", "")
+        rsf.PASSO_NADA, rsf.CAUSA_NAO_VOLTOU, "", "")
+    assert f'data-alvo="{CHAVE_DO_DONGLE}"' in campos["descoberta-de-novo"]
 
 
 def test_o_wifi_no_prazo_nao_fala_do_encaixe_da_usb(monkeypatch):
@@ -5612,12 +5617,14 @@ def test_o_tentar_de_novo_recomeca_mesmo_com_o_receptor_fora(pac, a08, monkeypat
     monkeypatch.setattr(a08, "_WIFI_NO_GESTO", {})
     monkeypatch.setattr(a08, "_VISTO_NO_GESTO", {CHAVE_DO_DONGLE: visto})
     assert a08._o_receptor_tirado([]) == visto
-    monkeypatch.setattr(a08, "_CENA_NA_TELA", {"vizinhos": [], "descobrindo_ausente": visto})
-    tentar = a08.campos_da_descoberta({"vizinhos": [], "descobrindo_ausente": visto})
+    cena = {**UM_NO_RADIO, "vizinhos": [], "descobrindo_ausente": visto}
+    monkeypatch.setattr(a08, "_CENA_NA_TELA", cena)
+    tentar = a08.campos_da_descoberta(cena)
     assert tentar["descoberta-quem"] == "Teclado"
+    alvo = re.search(r'data-alvo="([^"]+)"', tentar["descoberta-de-novo"]).group(1)
     fn = pac.gesto_da_pagina(PAGINA, "receptor-descobrir")
     fn(pac.Contexto(state={}, mesa=[], conectados=[], estados={}),
-       {"alvo": tentar["descoberta-alvo"], "evento": "click"}, _Ponte())
+       {"alvo": alvo, "evento": "click"}, _Ponte())
     assert (d.passo, d.causa, d.chave) == (rsf.PASSO_TIRE, "", CHAVE_DO_DONGLE)
 
 
@@ -5738,3 +5745,90 @@ def test_o_controle_de_toda_cor_conhecida_aparece_nos_dois_temas(tema):
         assert "white" in contornados
     else:
         assert "white" not in contornados
+
+
+COM_FAIXA = RadioUsb(no="/sys/bus/usb/devices/1-5", vid="3554", pid="fa09", busnum=1, devpath="5")
+SEM_FAIXA = RadioUsb(no="/sys/bus/usb/devices/1-4", vid="1a86", pid="e429", busnum=1, devpath="4")
+CABO, SEM_FIO = "usb", "bt"
+MESAS = [(CABO,), (SEM_FIO,), (CABO, SEM_FIO), (SEM_FIO, CABO), (CABO,) * 3,
+         (CABO, CABO, SEM_FIO), (CABO, SEM_FIO, CABO, SEM_FIO), (SEM_FIO, CABO, CABO, CABO),
+         (CABO,) * 4, (SEM_FIO,) * 4]
+
+
+@pytest.fixture
+def com_receptores(a08_lista, monkeypatch):
+    monkeypatch.setattr(a08_lista, "_mesa_do_radio",
+                        lambda recarregar=False: Mesa(radios=(COM_FAIXA, SEM_FAIXA)))
+    monkeypatch.setattr(a08_lista, "_lido_do_kernel", lambda _no: "Mouse")
+    monkeypatch.setattr(a08_lista, "_e_um_receptor", lambda _no: False)
+    monkeypatch.setattr(a08_lista, "_banda_declarada",
+                        lambda _d, chave: [0, 5] if chave == "3554:fa09" else None)
+    monkeypatch.setattr(a08_lista, "_ler_o_wifi", lambda: [
+        {"no": "", "mhz": 2437, "largura": 20, "chave": "pci:0000:03:00.0"}])
+    monkeypatch.setattr(a08_lista, "_DESCOBERTA", rsf.Descoberta())
+    for memoria in ("_WIFI_NO_GESTO", "_WIFI_MEDIDO", "_VISTO_NO_GESTO"):
+        monkeypatch.setattr(a08_lista, memoria, {})
+    return a08_lista
+
+
+def _pintar(a08, monkeypatch, vias):
+    pareados = tuple(
+        AparelhoDoBluez(f"/org/bluez/hci1/dev_{n}", "/org/bluez/hci1", c.upper(), pareado=True,
+                        conectado=via == SEM_FIO, classe=0x2508, modalias="usb:v054Cp0CE6d0100")
+        for n, (c, via) in enumerate(zip(QUATRO, vias, strict=False)))
+    _montar(a08, monkeypatch, aparelhos=pareados)
+    estado = _estado({c: 1 for c, _via in zip(QUATRO, vias, strict=False)})
+    for c, via in zip(estado["controllers"], vias, strict=True):
+        if via == CABO:
+            c.update(transport=CABO, adaptador=None)
+    estado["radio_ar"] = {ADAPTADORES_DA_TELA[1]: {"canais_evitados": [0, 1, 2]}}
+    return a08.campos_do_radio(_ctx_lista(estado))
+
+
+def _convites(campos):
+    return re.findall(r'data-gesto="receptor-descobrir" data-alvo="([^"]+)"',
+                      campos["espectro-canais"])
+
+
+@pytest.mark.parametrize("vias", MESAS, ids="-".join)
+def test_o_convite_da_faixa_so_aparece_com_controle_no_radio(com_receptores, monkeypatch, vias):
+    campos = _pintar(com_receptores, monkeypatch, vias)
+    convites = ["wifi-pci-0000-03-00-0", "1a86:e429"] if SEM_FIO in vias else []
+    assert sorted(_convites(campos)) == sorted(convites)
+    assert (com_receptores.DESCOBRIR_A_FAIXA in campos["espectro-canais"]) == bool(convites)
+    assert bool(campos["descoberta-de-novo"]) == bool(convites)
+    linha = campos["espectro-canais"].split('data-id="3554:fa09"')[1].split('class="ar-linha"')[0]
+    perdem = re.search(r'data-briga="([^"]*)"', linha).group(1).split()
+    no_radio = [rm.uniq(c) for c, via in zip(QUATRO, vias, strict=False) if via == SEM_FIO]
+    assert linha.count('<span class="nm">') == len(no_radio) and sorted(perdem) == sorted(no_radio)
+
+
+def test_o_convite_segue_o_controle_que_troca_de_transporte_com_a_pagina_aberta(
+        com_receptores, monkeypatch):
+    vistos = [bool(_convites(_pintar(com_receptores, monkeypatch, vias)))
+              for vias in ((CABO,), (SEM_FIO,), (CABO,), (CABO, SEM_FIO), (CABO, CABO))]
+    assert vistos == [False, True, False, True, False]
+
+
+def test_o_clique_no_convite_abre_a_medida_e_sem_controle_no_radio_recusa_dizendo(
+        com_receptores, monkeypatch):
+    a08 = com_receptores
+    descobrir = pacotes.gesto_da_pagina(PAGINA, "receptor-descobrir")
+    ctx = Contexto(state={}, mesa=[], conectados=[], estados={})
+    for alvo in _convites(_pintar(a08, monkeypatch, (CABO, SEM_FIO))):
+        monkeypatch.setattr(a08, "_DESCOBERTA", rsf.Descoberta())
+        _pintar(a08, monkeypatch, (CABO, SEM_FIO))
+        descobrir(ctx, {"alvo": alvo, "evento": "click"}, _Ponte())
+        assert (a08._DESCOBERTA.passo, a08._DESCOBERTA.chave) == (rsf.PASSO_TIRE, alvo)
+        for vias in ((CABO, SEM_FIO), (CABO, CABO)):
+            campos = _pintar(a08, monkeypatch, vias)
+            assert campos["descoberta-passo"] == rsf.PASSO_TIRE
+            if alvo == "1a86:e429":
+                assert alvo not in _convites(campos)
+                assert rsf.FRASE_DO_PASSO[rsf.PASSO_TIRE] in campos["espectro-canais"]
+    monkeypatch.setattr(a08, "_DESCOBERTA", rsf.Descoberta())
+    a08._WIFI_NO_GESTO.clear()
+    _pintar(a08, monkeypatch, (CABO, CABO))
+    with pytest.raises(RuntimeError, match="controle ligado sem fio"):
+        descobrir(ctx, {"alvo": "1a86:e429", "evento": "click"}, _Ponte())
+    assert a08._DESCOBERTA.passo == ""
