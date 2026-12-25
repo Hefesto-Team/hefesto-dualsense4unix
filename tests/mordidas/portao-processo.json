@@ -556,6 +556,13 @@
       "de": "                (linhas if trava else so_da_mudanca(linhas, v, falas))[-LINHAS_DO_DETALHE:])\n",
       "para": "                linhas[-LINHAS_DO_DETALHE:])\n",
       "antigos": []
+    },
+    {
+      "o_que": "o filtro da conferência com milhares de nomes não estoura o pytest",
+      "arquivo": "scripts/conferir.py",
+      "de": "NOMES_POR_GRUPO = 300\n",
+      "para": "NOMES_POR_GRUPO = 9000\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
