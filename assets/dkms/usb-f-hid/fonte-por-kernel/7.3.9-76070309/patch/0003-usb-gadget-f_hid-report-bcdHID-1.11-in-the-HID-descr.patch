@@ -1,0 +1,61 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hefesto DualSense4Unix Project <hefesto-dualsense4unix@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 19:30:00 -0300
+Subject: [PATCH] usb: gadget: f_hid: report bcdHID 1.11 in the HID descriptor
+
+The HID descriptor says release 1.01. usbhid copies it to hid->version, and
+the host input layer publishes it as the version of the device. SDL builds
+the identity of a controller out of bus, vendor, product and version, and
+looks its button mapping up by that identity. When the version is not in the
+table, it falls back to the first entry with the same vendor and product.
+
+A gadget that stands for a DualSense therefore shows up as 054c:0ce6 version
+0x8101 (hid-playstation sets the top bit), which no table has, and gets the
+mapping of the generic HID driver: cross reads as square, and the triggers
+and the right stick trade places. The controller itself reports 1.11 and
+shows up as 0x8111, which has the right entry.
+
+Report 1.11, the current release of the HID specification. The host does not
+change behaviour between the two releases.
+
+Also expose a read-only module parameter, hid_version_0111, that is always Y,
+for the same reason as get_report_sized.
+
+Signed-off-by: Hefesto DualSense4Unix Project <hefesto-dualsense4unix@users.noreply.github.com>
+---
+ drivers/usb/gadget/function/f_hid.c |   14 +++++++++++++-
+ 1 file changed, 13 insertions(+), 1 deletion(-)
+
+--- a/drivers/usb/gadget/function/f_hid.c
++++ b/drivers/usb/gadget/function/f_hid.c
+@@ -56,6 +56,18 @@
+ MODULE_PARM_DESC(get_report_refuses,
+ 		 "GET_REPORT for a report id stored with zero length, or left unanswered, stalls instead of returning zeros (always Y)");
+ 
++/*
++ * Read-only mark for the HID descriptor release: 1.11, the current HID
++ * specification and what the devices a gadget stands for report, instead of
++ * 1.01. The host input layer publishes it as the version of the device, and
++ * userspace picks a controller mapping by it. The descriptor never reads the
++ * parameter.
++ */
++static bool hid_version_0111 = true;
++module_param(hid_version_0111, bool, 0444);
++MODULE_PARM_DESC(hid_version_0111,
++		 "The HID descriptor reports bcdHID 1.11 instead of 1.01 (always Y)");
++
+ static int major, minors;
+ 
+ static const struct class hidg_class = {
+@@ -179,7 +191,7 @@
+ static struct hid_descriptor hidg_desc = {
+ 	.bLength			= sizeof hidg_desc,
+ 	.bDescriptorType		= HID_DT_HID,
+-	.bcdHID				= cpu_to_le16(0x0101),
++	.bcdHID				= cpu_to_le16(0x0111),
+ 	.bCountryCode			= 0x00,
+ 	.bNumDescriptors		= 0x1,
+ 	/*.rpt_desc.bDescriptorType	= DYNAMIC */
+-- 
+2.43.0
+
