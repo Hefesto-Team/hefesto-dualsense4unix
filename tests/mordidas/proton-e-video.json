@@ -163,6 +163,15 @@
    "arquivo": "src/hefesto_dualsense4unix/integrations/proton_pin.py",
    "de": "    nome, url, url_da_soma = achada\n    registro = _ler_registro(cache)\n",
    "para": "    nome, url, url_da_soma = achada\n"
+  },
+  {
+   "o_que": "a subida sozinha do Proton espera a quarentena da versão nova",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
+   "de": "            and prazo_vencido(escolha, agora) and sobe_sozinha_em(publicada_em, escolha) <= agora)\n",
+   "para": "            and prazo_vencido(escolha, agora))\n",
+   "sairam": [
+    "tests/unit/test_install_e_sistema.py::test_o_vigia_do_proton_espera_a_quarentena_e_a_janela_baixa"
+   ]
   }
  ],
  "nao_mordem": [],
