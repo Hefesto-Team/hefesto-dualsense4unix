@@ -1204,24 +1204,24 @@ def test_arrastar_um_segundo_sai_em_no_maximo_vinte_e_o_ultimo_e_o_soltar(curto)
         a = await _entrar(curto, "ficha-a", {"ligado": True})
         b = await _entrar(curto, "ficha-b", {"ligado": True})
         try:
+            comeco = asyncio.get_running_loop().time()
             for n in range(60):
+                await asyncio.sleep(1 / 60 if n else 0)
                 porta.livre("acessorios", "ao-vivo", n / 59, soltou=n == 59)
-                await asyncio.sleep(1 / 60)
+            chegaram, durou = [], asyncio.get_running_loop().time() - comeco
             await asyncio.sleep(0.3)
-            chegaram = []
             while (evento := await asyncio.to_thread(a.esperar_evento, 0.2)) is not None:
                 chegaram.append(evento["params"])
-            vazou = await asyncio.to_thread(b.esperar_evento, 0.2)
-            assert vazou is None
-            return chegaram
+            assert await asyncio.to_thread(b.esperar_evento, 0.2) is None
+            return chegaram, durou
         finally:
             a.fechar()
             b.fechar()
             await porta.parar()
 
-    chegaram = asyncio.run(corrida())
+    chegaram, durou = asyncio.run(corrida())
     assert {c["nome"] for c in chegaram} == {"extensao.livre"}
-    assert 5 <= len(chegaram) <= 20
+    assert 5 <= len(chegaram) <= int(durou * pt.LIVRE_POR_SEGUNDO) + 1
     ultimo = chegaram[-1]["dados"]
     assert ultimo == {"mod": "acessorios", "id": "ao-vivo", "valor": 1.0, "soltou": True}
     assert not any(c["dados"]["soltou"] for c in chegaram[:-1])

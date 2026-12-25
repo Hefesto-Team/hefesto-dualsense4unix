@@ -734,6 +734,13 @@
    "de": "                            outro.motor_escrito = -1.0\n",
    "para": "                            pass\n",
    "antigos": []
+  },
+  {
+   "o_que": "o arrastar sai no compasso de vinte por segundo",
+   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+   "de": "                1.0 / LIVRE_POR_SEGUNDO, self._fim_do_compasso, chave)",
+   "para": "                0.0, self._fim_do_compasso, chave)",
+   "antigos": []
   }
  ],
  "nao_mordem": [
