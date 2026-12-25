@@ -6672,3 +6672,35 @@ def test_o_fim_do_jogo_devolve_o_modo_de_antes_do_lancamento_com_um_vpad_por_con
 
     assert len(mesa.mascaras()) == 1 + secundarios
     assert set(mesa.mascaras().values()) == {"dualsense"}
+
+
+@pytest.mark.usefixtures("_hermetico")
+@pytest.mark.parametrize(("do_computador", "do_jogo"), [("dualsense", "xbox"), ("xbox", "dualsense")])
+@pytest.mark.parametrize("secundarios", [0, 3])
+def test_o_p1_que_ainda_nasce_quando_o_jogo_abre_e_o_modo_que_volta_no_fim_do_jogo(
+    tmp_path, monkeypatch, do_computador, do_jogo, secundarios,
+):
+    from tests.unit.apoio_a_mesa_do_jogo_seguinte import EPOCH_B, JOGO_B, MAC_P1, _arme, _perfil
+    from hefesto_dualsense4unix.daemon.subsystems import coop as coop_mod
+    from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
+
+    perfil = _perfil(JOGO_B, flavor=do_jogo, caminho=do_jogo)
+    monkeypatch.setattr(le, "_steam_profiles", lambda _d: [(JOGO_B, perfil)])
+    mesa = _MesaDoDaemon(monkeypatch, "bt", secundarios)
+    assert le.o_fim_do_jogo_devolve_o_modo(mesa.d) is None
+    gp.stop_gamepad_emulation(mesa.d, persist=False, release_grab=False)
+    coop_mod.get_coop_manager(mesa.d)._p1_que_nasce = gp.OP1QueNasce(
+        key=do_computador, flavor=do_computador, identity=MAC_P1, mascara_do_p1=do_computador,
+        caminho=do_computador, caminho_pedido=do_computador, caminho_e_escolha=False,
+        origin="profile", carta=1)
+    mesa.lancar(tmp_path, JOGO_B, EPOCH_B)
+
+    assert (_arme(mesa, tmp_path) or {}).get("armado") is True
+    assert mesa.mascaras()["p1"] == do_jogo
+
+    mesa.d.bus.publish(EventTopic.JOGO_FECHOU, {"appid": JOGO_B})
+    mesa.d._pad_travado_pelo_lancamento = None
+    le.o_fim_do_jogo_devolve_o_modo(mesa.d)
+
+    assert len(mesa.mascaras()) == 1 + secundarios
+    assert set(mesa.mascaras().values()) == {do_computador}

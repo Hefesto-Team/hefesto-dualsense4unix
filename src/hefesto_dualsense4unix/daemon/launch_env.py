@@ -802,9 +802,18 @@ class _OModoDoComputador:
 
 
 def _o_par_vivo(daemon: Any) -> ParDoComputador:
+    from hefesto_dualsense4unix.daemon.subsystems.gamepad import o_p1_que_nasce
+    from hefesto_dualsense4unix.integrations.virtual_pad import normalizar_caminho
+
     cfg = getattr(daemon, "config", None)
     ler_o_nativo = getattr(daemon, "is_native_mode", None)
     native = bool(ler_o_nativo()) if callable(ler_o_nativo) else False
+    nascendo = None if getattr(daemon, "_gamepad_device", None) is not None else o_p1_que_nasce(
+        daemon)
+    if nascendo is not None and not native:
+        return ParDoComputador(
+            native=False, enabled=True, caminho=normalizar_caminho(nascendo.caminho_pedido),
+            flavor=nascendo.key, mascara=nascendo.mascara_do_p1)
     caminho = getattr(cfg, "gamepad_caminho", None)
     return ParDoComputador(
         native=native,
