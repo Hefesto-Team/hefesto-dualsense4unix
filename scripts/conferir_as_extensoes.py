@@ -1,30 +1,12 @@
 #!/usr/bin/env python3
-"""conferir_as_extensoes.py — cada extensão confere a própria casa contra o Hefesto de hoje.
-
-Recebe a pasta de uma ou mais extensões e, de cada uma, confere:
-
-- o ``hefesto-mod.json`` pela mesma régua com que o Hefesto o aceita (``ler_manifesto``);
-- a versão, igual no manifesto, no topo do ``CHANGELOG.md`` e no ``pyproject.toml`` (quando ele
-  declara uma na tabela ``[project]``);
-- a licença, igual no ``LICENSE``, no manifesto e no ``README.md``;
-- as seções mínimas do ``README.md``: instalar, testes e licença;
-- o leitor do lançador, rodado pelo mesmo ``ler_por_processo`` do Hefesto, na caixa quando o
-  ``bwrap`` abre, numa casa vazia: o que ele imprime tem de ser uma biblioteca que o Hefesto lê.
-
-A saída diz uma linha por extensão; o código de saída é 1 se alguma recusou. O Hefesto é o da
-árvore deste script (``--hefesto`` aponta outra); no CI de cada extensão, o checkout do ``main``.
-"""
 from __future__ import annotations
 
 import argparse
-import contextlib
-import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -130,60 +112,51 @@ def caixa_que_abre() -> str | bool:
     return bwrap if aberta.returncode == 0 else False
 
 
-@contextlib.contextmanager
-def _casa_vazia() -> Iterator[Path]:
-    casa = Path(tempfile.mkdtemp(prefix="ce-"))
-    guardado = {n: os.environ.get(n) for n in ("HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME")}
-    os.environ["HOME"] = str(casa)
-    os.environ.pop("XDG_CONFIG_HOME", None)
-    os.environ.pop("XDG_DATA_HOME", None)
-    try:
-        yield casa
-    finally:
-        for nome, valor in guardado.items():
-            if valor is None:
-                os.environ.pop(nome, None)
-            else:
-                os.environ[nome] = valor
-        shutil.rmtree(casa, ignore_errors=True)
-
-
 def conferir_o_leitor(pasta: Path, manifesto: Any, caixa: str | bool) -> list[str]:
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 
-    bloco = manifesto.lancador
-    if not isinstance(bloco, dict) or "leitor" not in bloco:
+    from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError, na_casa
+
+    if manifesto.lancador is None:
         return []
     try:
-        lancador = censo.lancador_da_modificacao(manifesto.id, bloco, pasta)
-    except ValueError as erro:
-        return [f"o bloco lancador não passa: {erro}"]
+        lancador = censo.lancador_da_modificacao(manifesto.id, manifesto.lancador, pasta)
+    except ValueError:
+        return []
     if lancador.leitor is None:
         return []
-    with _casa_vazia():
-        biblioteca = censo.ler_por_processo(lancador.leitor, bwrap=caixa)
+    with tempfile.TemporaryDirectory(prefix="ce-") as vazia:
+        try:
+            with na_casa(Path(vazia), na_caixa=bool(caixa)):
+                biblioteca = censo.ler_por_processo(lancador.leitor, bwrap=caixa)
+        except InstalacaoRecusadaError as recusa:
+            return [recusa.frase]
     if biblioteca.estado == censo.LIDO:
         return []
     motivo = "; ".join(biblioteca.erros) or biblioteca.estado
     return [f"o leitor não entrega uma biblioteca que o Hefesto leia: {motivo}"]
 
 
-def conferir(pasta: Path, caixa: str | bool) -> tuple[str, list[str]]:
-    from hefesto_dualsense4unix.mods.manifesto import ManifestoRecusadoError, ler_manifesto
+def conferir(pasta: Path, caixa: str | bool) -> tuple[str, list[str], list[str]]:
+    from hefesto_dualsense4unix.mods.instalador import os_defeitos_da_pasta
+    from hefesto_dualsense4unix.mods.manifesto import ManifestoRecusadoError
 
     try:
-        manifesto = ler_manifesto(pasta)
+        manifesto, defeitos, avisos = os_defeitos_da_pasta(pasta)
     except ManifestoRecusadoError as erro:
-        return pasta.name, [f"o manifesto não passa pelo Hefesto: {erro}"]
-    recusas = [*conferir_a_versao(pasta, manifesto.versao),
+        return pasta.name, [erro.frase], []
+    recusas = [*defeitos,
+               *conferir_a_versao(pasta, manifesto.versao),
                *conferir_a_licenca(pasta, manifesto.licenca),
                *conferir_o_readme(pasta),
                *conferir_o_leitor(pasta, manifesto, caixa)]
-    return f"{manifesto.id} {manifesto.versao}", recusas
+    return f"{manifesto.id} {manifesto.versao}", recusas, avisos
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
+    ap = argparse.ArgumentParser(
+        description="Confere a pasta de cada extensão pela régua do mod validar, mais a versão, "
+                    "a licença, o README e o leitor; sai com 1 se alguma recusar.")
     ap.add_argument("pastas", nargs="+", type=Path, help="a pasta de cada extensão")
     ap.add_argument("--hefesto", type=Path, default=Path(__file__).resolve().parents[1],
                     help="a árvore do Hefesto (a deste script, por padrão)")
@@ -195,7 +168,9 @@ def main(argv: list[str] | None = None) -> int:
         print("aviso: o bwrap não abre aqui; o leitor roda sem a caixa")
     falhou = False
     for pasta in args.pastas:
-        nome, recusas = conferir(pasta.resolve(), caixa)
+        nome, recusas, avisos = conferir(pasta.resolve(), caixa)
+        for frase in avisos:
+            print(f"aviso {nome}: {frase}")
         if not recusas:
             print(f"ok {nome}")
             continue

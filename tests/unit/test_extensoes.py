@@ -16919,7 +16919,7 @@ def _recusas_do_bloco_no_censo():
     return recusas
 
 
-def _manifesto_de_lancador(pasta, **troca):
+def _pasta_de_lancador(pasta, **troca):
     pasta.mkdir(parents=True, exist_ok=True)
     (pasta / "hefesto-mod.json").write_text(json.dumps({
         "id": "emu", "nome": "Emu", "versao": "0.1.0", "api": ">=2,<3", "licenca": "MIT",
@@ -16929,7 +16929,7 @@ def _manifesto_de_lancador(pasta, **troca):
 
 
 def test_toda_recusa_do_bloco_lancador_e_uma_oracao_so(tmp_path):
-    casos = [_manifesto_de_lancador(tmp_path, **troca) for troca in _BLOCOS_RECUSADOS]
+    casos = [_pasta_de_lancador(tmp_path, **troca) for troca in _BLOCOS_RECUSADOS]
     casos.append(casos[0].model_copy(update={"lancador": ["não é objeto"]}))
     vistas = set()
     for manifesto in casos:
@@ -16993,6 +16993,121 @@ def test_o_kit_nao_espera_pelo_wait_for():
     assert len(fontes) > 1
     assert [f.name for f in fontes for no in ast.walk(ast.parse(f.read_text(encoding="utf-8")))
             if "wait_for" in (getattr(no, "attr", ""), getattr(no, "name", ""))] == []
+
+
+def _estragada(pasta, estrago):
+    manifesto = pasta / "hefesto-mod.json"
+    bruto = {**json.loads(manifesto.read_text(encoding="utf-8")), "licenca": "MIT"}
+    if estrago == "bloco sem tipo":
+        bruto["lancador"] = {"rotulo": "Emu"}
+    manifesto.write_text(json.dumps(bruto), encoding="utf-8")
+    for nome, texto in (("CHANGELOG.md", "## 0.1.0\n"), ("LICENSE", "MIT License\n"),
+                        ("README.md", "## Instalar\n\n## Testes\n\n## Licença\n\nMIT\n")):
+        (pasta / nome).write_text(texto, encoding="utf-8")
+    if estrago == "kit velho":
+        (pasta / "hefesto_mod.py").write_text("VERSAO_DO_KIT = 1\n", encoding="utf-8")
+    elif estrago == "importa por dentro":
+        (pasta / "mais.py").write_text("import hefesto_dualsense4unix.mods.porta\n",
+                                       encoding="utf-8")
+    elif estrago == "processo que falta":
+        (pasta / "servidor.py").unlink()
+    elif estrago == "sem manifesto":
+        manifesto.unlink()
+    elif estrago == "só aviso":
+        (pasta / "testes" / "test_mais.py").write_text(
+            "import hefesto_dualsense4unix.mods.porta\n", encoding="utf-8")
+    return pasta
+
+
+SEM_O_TERMINAL = ("import runpy, sys; sys.modules.update(typer=None, rich=None); "
+                  "sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')")
+
+
+def test_o_conferidor_recusa_o_que_o_mod_validar_recusa(tmp_path):
+    raiz = Path(__file__).resolve().parents[2]
+    reprovam = ("kit velho", "importa por dentro", "processo que falta", "sem manifesto",
+                "bloco sem tipo")
+    for i, estrago in enumerate((*reprovam, "nenhum", "só aviso")):
+        pasta = _estragada(_nova(tmp_path / str(i)), estrago)
+        validar = _rodar("validar", str(pasta))
+        conferidor = subprocess.run(
+            [sys.executable, "-c", SEM_O_TERMINAL, str(raiz / "scripts/conferir_as_extensoes.py"),
+             str(pasta)], capture_output=True, text=True, timeout=120)
+        esperado = int(estrago in reprovam)
+        assert (validar.exit_code, conferidor.returncode) == (esperado, esperado), (
+            estrago, validar.output, conferidor.stdout, conferidor.stderr)
+        do_validar = validar.output.splitlines()
+        ditas = [linha.split(": ", 1)[1] for linha in conferidor.stdout.splitlines()
+                 if linha.startswith(("recusa ", "aviso minha-luz"))]
+        assert set(ditas) == set(do_validar if esperado else do_validar[:len(ditas)]), estrago
+        assert bool(ditas) is (estrago != "nenhum")
+
+
+LEITOR_DA_CASA = """import json, os, pathlib
+casa = pathlib.Path(os.environ["HOME"])
+print(json.dumps({"pastas": [], "jogos": [
+    {"chave": rom.stem, "nome": rom.stem.title(), "janela": f"emu.{rom.stem}", "caminho": str(rom),
+     "abrir": ["emu", rom.stem]} for rom in sorted(casa.glob("Jogos/*.rom"))]}))
+"""
+
+
+def _extensao_que_le_a_casa(tmp_path, leitor_=LEITOR_DA_CASA):
+    pasta = tmp_path / "emu"
+    _pasta_de_lancador(pasta, comandos=["emu"], leitor={"executar": ["python3", "leitor.py"]})
+    (pasta / "leitor.py").write_text(leitor_, encoding="utf-8")
+    return pasta
+
+
+def _casa_com_jogos(onde):
+    (onde / "Jogos").mkdir(parents=True)
+    for nome in ("aurora", "bruma"):
+        (onde / "Jogos" / f"{nome}.rom").write_bytes(b"x")
+    return onde
+
+
+def _ler_a_casa(pasta, casa_, *mais):
+    return _rodar("validar", str(pasta), "--ler-os-jogos", "--casa", str(casa_), *mais)
+
+
+def test_o_validar_le_os_jogos_da_casa_dada_e_os_devolve_em_json(tmp_path, monkeypatch):
+    exigir_caixa_do_bwrap()
+    pasta, casa_ = _extensao_que_le_a_casa(tmp_path), _casa_com_jogos(tmp_path / "casa")
+    monkeypatch.chdir(pasta)
+    antes = {nome: os.environ.get(nome) for nome in ("HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME")}
+    for dada in (pasta, Path()):
+        feito = _ler_a_casa(dada, casa_, "--json")
+        assert feito.exit_code == 0, feito.output
+        lido = json.loads(feito.stdout)
+        assert (lido["estado"], lido["erros"]) == ("lido", [])
+        assert [(j["chave"], j["nome"], j["janela"], j["caminho"], j["abrir"], j["instalado"])
+                for j in lido["jogos"]] == [
+            (nome, nome.title(), f"emu.{nome}", str(casa_ / "Jogos" / f"{nome}.rom"),
+             ["emu", nome], True) for nome in ("aurora", "bruma")]
+    assert {nome: os.environ.get(nome) for nome in antes} == antes
+    assert "2 jogos na biblioteca" in _ler_a_casa(pasta, casa_).output
+
+
+def test_a_casa_que_a_caixa_nao_enxerga_e_recusada_com_frase(tmp_path, monkeypatch):
+    exigir_caixa_do_bwrap()
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "sessao"))
+    pasta, casa_ = _extensao_que_le_a_casa(tmp_path), _casa_com_jogos(tmp_path / "sessao" / "casa")
+    (tmp_path / "atalho").symlink_to(casa_)
+    for dada, frase in ((casa_, "não enxerga"), (tmp_path / "atalho", "não enxerga"),
+                        (tmp_path / "nada", "não é uma pasta")):
+        feito = _ler_a_casa(pasta, dada, "--json")
+        assert (feito.exit_code, feito.stdout) == (1, ""), feito.output
+        assert frase in feito.stderr
+
+
+def test_o_validar_diz_quando_a_leitura_da_casa_nao_se_faz(tmp_path):
+    exigir_caixa_do_bwrap()
+    casa_ = _casa_com_jogos(tmp_path / "casa")
+    feito = _ler_a_casa(_extensao_que_le_a_casa(tmp_path, "raise SystemExit(3)\n"), casa_, "--json")
+    assert feito.exit_code == 1 and json.loads(feito.stdout)["estado"] == "ilegivel"
+    sem_leitor = _ler_a_casa(_nova(tmp_path), casa_, "--json")
+    assert sem_leitor.exit_code == 1 and "não tem leitor de jogos" in sem_leitor.stderr
+    sem_ler = _rodar("validar", str(tmp_path / "emu"), "--casa", str(casa_))
+    assert sem_ler.exit_code == 1 and "--ler-os-jogos" in sem_ler.output
 
 
 class TestInstalarLigarEODiario:

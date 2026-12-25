@@ -24,7 +24,7 @@ A pasta `hefesto-mod-minha-luz` nasce com:
 
 Lê o manifesto como o instalador o lê e diz a frase do que está errado: campo fora da forma, faixa da
 porta que este Hefesto não fala, arquivo do processo que falta na pasta, `hefesto_mod.py` de uma
-versão mais velha que a deste Hefesto. Nada é instalado.
+versão mais velha que a deste Hefesto. Nada é instalado. O conferidor do fluxo do GitHub recusa o mesmo.
 
 Na pasta da extensão, `python3 -m pytest` roda os testes e a fronteira (a extensão só fala com o Hefesto pela porta).
 No GitHub, o `.github/workflows/ci.yml` do molde chama o fluxo do projeto, que roda o mesmo comando com o Hefesto ao
@@ -183,6 +183,7 @@ Ela não tem processo: o Hefesto roda o `leitor.py` numa caixa só de leitura e 
 - Cada jogo sai com a `chave`, que nunca muda, e o `nome`; `caminho`, `titulo_do_jogo`, `janela`, `abrir` e `instalado` são opcionais.
 - O emulador abre tudo numa janela só, então o que separa um jogo do outro é o `titulo_do_jogo`. O jogo sem título fica no perfil «todos os jogos».
 - Com `atalhos_dos_jogos: true`, cada jogo instalado com `abrir` ganha um atalho no menu. O `mod validar --ler-os-jogos` diz quais ficariam sem, e por quê.
+- `mod validar <pasta> --ler-os-jogos --casa <casa> --json` roda o leitor na caixa com a pasta `<casa>` como HOME e devolve os jogos lidos (`{"estado", "erros", "jogos"}`): o teste da extensão prova a leitura numa casa de mentira, sem importar o Hefesto. A casa em `/run`, que a caixa esconde, é recusada.
 
 ## Uma extensão de feature
 

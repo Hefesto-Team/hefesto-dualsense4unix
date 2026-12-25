@@ -13,7 +13,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -948,6 +948,99 @@ def _conferir_o_lancador(manifesto: Manifesto, pasta: Path) -> None:
         lancador_da_modificacao(manifesto.id, manifesto.lancador, pasta)
     except ValueError as exc:
         raise InstalacaoRecusadaError(f"No hefesto-mod.json, {exc}.") from exc
+
+
+def _o_kit_da_pasta(pasta: Path) -> int | None:
+    arquivo = pasta / "hefesto_mod.py"
+    if not arquivo.is_file():
+        return None
+    texto = arquivo.read_text(encoding="utf-8", errors="replace")
+    achou = re.search(r"^VERSAO_DO_KIT = (\d+)$", texto, re.MULTILINE)
+    return int(achou.group(1)) if achou else 0
+
+
+PASTAS_DE_PROVA = frozenset({"testes", "tests", "test", "mockup", "ferramentas"})
+
+
+def _e_de_prova(arquivo: str) -> bool:
+    partes = arquivo.split("/")
+    nome = partes[-1]
+    return bool(PASTAS_DE_PROVA.intersection(partes[:-1])) or nome == "conftest.py" or (
+        nome.startswith("test_") or nome.endswith("_test.py"))
+
+
+def as_importacoes_de_dentro(pasta: Path) -> tuple[list[str], list[str]]:
+    from hefesto_dualsense4unix.mods.kit.hefesto_mod import importacoes_de_dentro
+
+    defeitos: list[str] = []
+    avisos: list[str] = []
+    for achada in importacoes_de_dentro(pasta):
+        if _e_de_prova(achada.arquivo):
+            avisos.append(f"{achada.arquivo}:{achada.linha} importa {achada.modulo} por dentro; "
+                          "o teste e a ferramenta alcançam o Hefesto pela porta.")
+        else:
+            defeitos.append(f"{achada.arquivo}:{achada.linha} importa {achada.modulo}: o código "
+                            "da extensão alcança o Hefesto só pela porta.")
+    return defeitos, avisos
+
+
+def os_defeitos_da_pasta(pasta: Path) -> tuple[Manifesto, list[str], list[str]]:
+    from hefesto_dualsense4unix.mods.kit import ARQUIVO_DO_KIT
+
+    manifesto = ler_manifesto(pasta)
+    defeitos, avisos = as_importacoes_de_dentro(pasta)
+    try:
+        _conferir_o_lancador(manifesto, pasta)
+    except InstalacaoRecusadaError as recusa:
+        defeitos.append(recusa.frase)
+    if manifesto.processo is not None:
+        for argumento in manifesto.processo.executar[1:]:
+            if not argumento.startswith("-") and not (pasta / argumento).is_file():
+                defeitos.append(f"o processo abre {argumento}, que não está na pasta.")
+                break
+    do_pacote = _o_kit_da_pasta(ARQUIVO_DO_KIT.parent)
+    try:
+        da_pasta = _o_kit_da_pasta(pasta)
+    except OSError as erro:
+        defeitos.append(
+            f"o hefesto_mod.py da pasta não se lê: {erro.strerror or type(erro).__name__}.")
+        da_pasta = None
+    if da_pasta is not None and do_pacote is not None and da_pasta < do_pacote:
+        defeitos.append(
+            f"o hefesto_mod.py da pasta é o kit {da_pasta} e este Hefesto traz o {do_pacote}: "
+            "copie o arquivo de novo.")
+    return manifesto, defeitos, avisos
+
+
+@contextlib.contextmanager
+def na_casa(casa: Path, *, na_caixa: bool = True) -> Iterator[None]:
+    from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
+
+    real = casa.resolve()
+    if not real.is_dir():
+        raise InstalacaoRecusadaError(f"A casa {casa} não é uma pasta.")
+    escondida = next((e for e in censo._execucao_escondida()
+                      if real.is_relative_to(Path(e).resolve())), None)
+    if na_caixa and escondida is not None and not any(
+            real.is_relative_to(disco) for disco in censo.DISCOS_REMOVIVEIS_NA_CAIXA):
+        raise InstalacaoRecusadaError(
+            f"A caixa do leitor não enxerga {casa}, porque esconde {escondida}: "
+            "ponha a casa noutra pasta.")
+    trocas = {"HOME": str(real), "XDG_CONFIG_HOME": None, "XDG_DATA_HOME": None}
+    antes = {nome: os.environ.get(nome) for nome in trocas}
+    try:
+        _por_no_ambiente(trocas)
+        yield
+    finally:
+        _por_no_ambiente(antes)
+
+
+def _por_no_ambiente(valores: Mapping[str, str | None]) -> None:
+    for nome, valor in valores.items():
+        if valor is None:
+            os.environ.pop(nome, None)
+        else:
+            os.environ[nome] = valor
 
 
 def _ambiente_do_preparo(lg: Lugares, mod_id: str) -> dict[str, str]:

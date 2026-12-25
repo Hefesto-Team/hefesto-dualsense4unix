@@ -120,8 +120,8 @@ def _t(texto: object) -> str:
     return escape(limpo)
 
 
-def _dizer(texto: object, estilo: str | None = None) -> None:
-    console.print(_t(texto), style=estilo, soft_wrap=True)
+def _dizer(texto: object, estilo: str | None = None, onde: Console | None = None) -> None:
+    (onde or console).print(_t(texto), style=estilo, soft_wrap=True)
 
 
 def _recusar(exc: InstalacaoRecusadaError) -> typer.Exit:
@@ -555,72 +555,6 @@ def cmd_novo(
     _dizer(f"O guia: {GUIA_DA_EXTENSAO}")
 
 
-def _o_kit_da_pasta(pasta: Path) -> int | None:
-    import re
-
-    arquivo = pasta / "hefesto_mod.py"
-    if not arquivo.is_file():
-        return None
-    texto = arquivo.read_text(encoding="utf-8", errors="replace")
-    achou = re.search(r"^VERSAO_DO_KIT = (\d+)$", texto, re.MULTILINE)
-    return int(achou.group(1)) if achou else 0
-
-
-PASTAS_DE_PROVA = frozenset({"testes", "tests", "test", "mockup", "ferramentas"})
-
-
-def _e_de_prova(arquivo: str) -> bool:
-    partes = arquivo.split("/")
-    nome = partes[-1]
-    return bool(PASTAS_DE_PROVA.intersection(partes[:-1])) or nome == "conftest.py" or (
-        nome.startswith("test_") or nome.endswith("_test.py"))
-
-
-def as_importacoes_de_dentro(pasta: Path) -> tuple[list[str], list[str]]:
-    from hefesto_dualsense4unix.mods.kit.hefesto_mod import importacoes_de_dentro
-
-    defeitos: list[str] = []
-    avisos: list[str] = []
-    for achada in importacoes_de_dentro(pasta):
-        if _e_de_prova(achada.arquivo):
-            avisos.append(f"{achada.arquivo}:{achada.linha} importa {achada.modulo} por dentro; "
-                          "o teste e a ferramenta alcançam o Hefesto pela porta.")
-        else:
-            defeitos.append(f"{achada.arquivo}:{achada.linha} importa {achada.modulo}: o código "
-                            "da extensão alcança o Hefesto só pela porta.")
-    return defeitos, avisos
-
-
-def os_defeitos_da_pasta(pasta: Path) -> tuple[Any, list[str], list[str]]:
-    from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError, _conferir_o_lancador
-    from hefesto_dualsense4unix.mods.kit import ARQUIVO_DO_KIT
-    from hefesto_dualsense4unix.mods.manifesto import ler_manifesto
-
-    manifesto = ler_manifesto(pasta)
-    defeitos, avisos = as_importacoes_de_dentro(pasta)
-    try:
-        _conferir_o_lancador(manifesto, pasta)
-    except InstalacaoRecusadaError as recusa:
-        defeitos.append(recusa.frase)
-    if manifesto.processo is not None:
-        for argumento in manifesto.processo.executar[1:]:
-            if not argumento.startswith("-") and not (pasta / argumento).is_file():
-                defeitos.append(f"o processo abre {argumento}, que não está na pasta.")
-                break
-    do_pacote = _o_kit_da_pasta(ARQUIVO_DO_KIT.parent)
-    try:
-        da_pasta = _o_kit_da_pasta(pasta)
-    except OSError as erro:
-        defeitos.append(
-            f"o hefesto_mod.py da pasta não se lê: {erro.strerror or type(erro).__name__}.")
-        da_pasta = None
-    if da_pasta is not None and do_pacote is not None and da_pasta < do_pacote:
-        defeitos.append(
-            f"o hefesto_mod.py da pasta é o kit {da_pasta} e este Hefesto traz o {do_pacote}: "
-            "copie o arquivo de novo.")
-    return manifesto, defeitos, avisos
-
-
 @app.command("validar")
 def cmd_validar(
     pasta: Path = typer.Argument(  # noqa: B008
@@ -628,31 +562,76 @@ def cmd_validar(
     ler_os_jogos: bool = typer.Option(
         False, "--ler-os-jogos",
         help="Roda o leitor da extensão, na caixa, e diz os jogos que ficariam sem atalho."),
+    casa: Path | None = typer.Option(  # noqa: B008
+        None, "--casa", help="Com --ler-os-jogos: a pasta que o leitor vê como HOME."),
+    como_json: bool = typer.Option(
+        False, "--json", help="Com --ler-os-jogos: os jogos lidos, em JSON (scripts)."),
 ) -> None:
     """Confere a pasta como o instalador a confere, sem instalar nada nem rodar a extensão."""
+    from hefesto_dualsense4unix.mods.instalador import (
+        InstalacaoRecusadaError,
+        os_defeitos_da_pasta,
+    )
     from hefesto_dualsense4unix.mods.manifesto import ManifestoRecusadoError, pedidos_do_sim
 
+    if (casa is not None or como_json) and not ler_os_jogos:
+        raise _recusar_com("O --casa e o --json acompanham o --ler-os-jogos.")
+    fala = Console(stderr=True, highlight=False, emoji=False) if como_json else console
+    pasta = pasta.resolve()
     try:
         manifesto, defeitos, avisos = os_defeitos_da_pasta(pasta)
     except ManifestoRecusadoError as exc:
-        _dizer(exc.frase, "red")
+        _dizer(exc.frase, "red", fala)
         raise typer.Exit(code=1) from exc
     for aviso in avisos:
-        _dizer(aviso, "yellow")
+        _dizer(aviso, "yellow", fala)
     for defeito in defeitos:
-        _dizer(defeito, "red")
+        _dizer(defeito, "red", fala)
     if defeitos:
         raise typer.Exit(code=1)
+    if casa is not None or como_json:
+        try:
+            _dizer_os_jogos_da_casa(manifesto, pasta, casa, como_json)
+        except InstalacaoRecusadaError as exc:
+            _dizer(exc.frase, "red", fala)
+            raise typer.Exit(code=1) from exc
+        return
     _dizer(f"«{manifesto.nome}» {manifesto.versao} confere. Pede:")
     _mostrar_permissoes(pedidos_do_sim(manifesto), manifesto)
     _dizer_os_jogos_sem_atalho(manifesto, pasta, ler_os_jogos)
 
 
 TETO_DOS_JOGOS_SEM_ATALHO = 20
+CAMPOS_DO_JOGO_LIDO = (
+    "chave", "nome", "janela", "titulo_do_jogo", "proton", "abrir", "instalado")
+
+
+def _dizer_os_jogos_da_casa(manifesto: Any, pasta: Path, casa: Path | None,
+                            como_json: bool) -> None:
+    from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
+    from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError, na_casa
+
+    bloco = censo.lancador_da_modificacao(manifesto.id, manifesto.lancador, pasta) \
+        if manifesto.lancador is not None else None
+    if bloco is None or bloco.leitor is None:
+        raise InstalacaoRecusadaError(f"«{manifesto.nome}» não tem leitor de jogos.")
+    with na_casa(casa) if casa is not None else contextlib.nullcontext():
+        biblioteca = censo.ler_por_processo(replace(bloco.leitor, sem_caixa=False), bwrap=True)
+        lida = biblioteca.estado == censo.LIDO
+        if como_json:
+            typer.echo(json.dumps({
+                "estado": biblioteca.estado, "erros": biblioteca.erros,
+                "jogos": [{**{campo: getattr(jogo, campo) for campo in CAMPOS_DO_JOGO_LIDO},
+                           "caminho": str(jogo.caminho or "")} for jogo in biblioteca.jogos]}))
+        else:
+            _dizer(biblioteca.resumo)
+            if lida and bloco.atalhos_dos_jogos:
+                _dizer_os_sem_atalho(bloco, biblioteca)
+    if not lida:
+        raise typer.Exit(code=1)
 
 
 def _dizer_os_jogos_sem_atalho(manifesto: Any, pasta: Path, ler: bool) -> None:
-    from hefesto_dualsense4unix.integrations import atalhos_dos_lancadores as atalhos
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 
     bloco = censo.lancador_da_modificacao(manifesto.id, manifesto.lancador, pasta) \
@@ -668,6 +647,12 @@ def _dizer_os_jogos_sem_atalho(manifesto: Any, pasta: Path, ler: bool) -> None:
         motivo = "; ".join(biblioteca.erros) or biblioteca.estado
         _dizer(f"A leitura dos jogos não se fez: {motivo}.")
         return
+    _dizer_os_sem_atalho(bloco, biblioteca)
+
+
+def _dizer_os_sem_atalho(bloco: Any, biblioteca: Any) -> None:
+    from hefesto_dualsense4unix.integrations import atalhos_dos_lancadores as atalhos
+
     fora = atalhos.os_sem_atalho(bloco, biblioteca)
     instalados = len(biblioteca.instalados)
     if not fora:

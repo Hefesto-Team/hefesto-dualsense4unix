@@ -653,7 +653,7 @@
   },
   {
    "o_que": "o mod validar reprova o código da extensão que importa o núcleo por dentro",
-   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
+   "arquivo": "src/hefesto_dualsense4unix/mods/instalador.py",
    "de": "    defeitos, avisos = as_importacoes_de_dentro(pasta)\n",
    "para": "    defeitos, avisos = [], []\n",
    "antigos": []
@@ -837,6 +837,34 @@
    "de": "        espera.cancel()\n    if not feitos:\n",
    "para": "        espera.cancel()\n        if espera.done() and not espera.cancelled():\n            return espera.result()\n    if not feitos:\n",
    "antigos": []
+  },
+  {
+   "o_que": "o conferidor das extensões recusa o que o mod validar recusa",
+   "arquivo": "scripts/conferir_as_extensoes.py",
+   "de": "    recusas = [*defeitos,\n",
+   "para": "    recusas = [\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a casa que a caixa não enxerga é recusada",
+   "arquivo": "src/hefesto_dualsense4unix/mods/instalador.py",
+   "de": "    if na_caixa and escondida is not None and not any(\n",
+   "para": "    if False and escondida is not None and not any(\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o leitor lê a casa dada, e não a de quem roda",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
+   "de": "    with na_casa(casa) if casa is not None else contextlib.nullcontext():\n",
+   "para": "    with contextlib.nullcontext():\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o leitor da pasta de agora abre na caixa",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
+   "de": "    pasta = pasta.resolve()\n",
+   "para": "    pasta = Path(pasta)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -850,7 +878,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 923000,
-  "porque": "os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 922 870 letras."
+  "valor": 929000,
+  "porque": "os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras."
  }
 }
