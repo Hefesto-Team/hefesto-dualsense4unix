@@ -7631,6 +7631,52 @@ def test_o_sistema_so_perde_o_que_o_desinstalar_conhece_e_nao_mudou(tmp_path):
     assert chamadas == "sudo rm -f /etc/hefesto-a\n"
 
 
+def _fonte_do_pipewire(tmp_path, estraga="", ensaio=0):
+    texto = _texto(RAIZ / "install.sh")
+    trecho = texto[texto.index("_pw_entrega_confere() {"):texto.index("install_pipewire_da_casa() {")]
+    repo, fonte, chave = tmp_path / "repo", tmp_path / "apt/casa.sources", tmp_path / "chaves/casa.gpg"
+    for arquivo in (repo / "InRelease", fonte, chave):
+        arquivo.parent.mkdir(exist_ok=True)
+        arquivo.write_text("x")
+    somas = ""
+    for nome in ("libpipewire_1.0-2_amd64.deb", "wireplumber_0.5-2_amd64.deb"):
+        (repo / nome).write_text(nome)
+        somas += f"{hashlib.sha256(nome.encode()).hexdigest()}  {nome}\n"
+    (repo / "SHA256SUMS").write_text(somas)
+    estragos = {"deb": lambda: (repo / nome).write_text("trocado"), "fonte": fonte.unlink, "chave": chave.unlink,
+                "assinatura": (repo / "InRelease").unlink, "vazio": lambda: (repo / "SHA256SUMS").write_text("\n")}
+    estragos.get(estraga, lambda: None)()
+    marca = tmp_path / "construiu"
+    (construtor := tmp_path / "construtor.sh").write_text(f'touch "{marca}"\nexit 1\n')
+    pw = "1.0-3" if estraga == "revisão" else "1.0-2"
+    feito = _pelo_recibo(tmp_path / "lar", f"""
+{trecho}
+warn() {{ echo "AVISO $*"; }}
+_faria() {{ echo "FARIA $*"; }}
+_faria_root() {{ echo "FARIA $*"; }}
+sudo() {{ echo "SUDO $*"; return 1; }}
+_pw_versao_ii() {{ echo '1.0-2~hefesto1'; }}
+_pw_da_casa_serve_aqui() {{ return 0; }}
+_pw_fonte_no_curado "{construtor}" "$HOME/cache" "$HOME/cache/pipewire-backport" "$HOME/cache/log" {pw} 0.5-2
+""", _PW_REPO=str(repo), _PW_FONTE=str(fonte), _PW_CHAVE=str(chave), DRY_RUN=str(ensaio))
+    assert feito.returncode == 0 and "SUDO" not in feito.stdout, feito.stdout + feito.stderr
+    return feito.stdout, marca.exists()
+
+
+@pytest.mark.parametrize("ensaio", [0, 1])
+def test_o_pipewire_ja_publicado_e_inteiro_nao_se_constroi_de_novo(tmp_path, ensaio):
+    (tmp_path / "lar").mkdir()
+    dito, construiu = _fonte_do_pipewire(tmp_path, ensaio=ensaio)
+    assert not construiu and "já é fonte do apt" in dito and not re.search("AVISO|FARIA", dito)
+
+
+@pytest.mark.parametrize("estraga", ["deb", "fonte", "chave", "assinatura", "vazio", "revisão"])
+def test_o_pipewire_publicado_pela_metade_ou_velho_volta_ao_construtor(tmp_path, estraga):
+    (tmp_path / "lar").mkdir()
+    dito, construiu = _fonte_do_pipewire(tmp_path, estraga)
+    assert construiu and "já é fonte do apt" not in dito
+
+
 def test_o_desinstalar_segue_sem_o_registro_da_linha_de_partida(tmp_path):
     linha = re.search(r"(?m)^_quirk_de=.*$", _texto(RAIZ / "uninstall.sh"))[0]
     feito = subprocess.run(["bash", "-c", f"set -euo pipefail\n{linha}\necho segue"], capture_output=True, text=True,
@@ -7640,7 +7686,7 @@ def test_o_desinstalar_segue_sem_o_registro_da_linha_de_partida(tmp_path):
 
 def test_todo_arquivo_que_o_install_poe_no_sistema_o_desinstalar_conhece(tmp_path):
     texto = _texto(RAIZ / "install.sh").replace("\\\n", " ")
-    linhas = re.findall(r"(?m)^.*(?:\bcria_\w+|\banota_efeito|\blocal ).*$", texto)
+    linhas = re.findall(r"(?m)^.*(?:\bcria_\w+|\banota_efeito|\blocal |^_PW_\w+=).*$", texto)
     poe = {c for linha in linhas for c in re.findall(r"(?<![\w.}])/(?:etc|var/lib)/[\w./-]*hefesto[\w.-]*", linha)}
     conhece = _pelo_recibo(tmp_path, f'source "{LAR_DO_INSTALL}"\nprintf "%s\\n" "${{ROOT_PELO_RECIBO[@]}}"')
     assert len(poe) > 6 and sorted(poe) == sorted(conhece.stdout.split())

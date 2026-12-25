@@ -2766,18 +2766,26 @@ _pw_entrega_confere() {
     done < "${dir}/SHA256SUMS"
 }
 
-_pw_ensaia_o_repositorio() {
-    cria_pasta sudo "$(dirname "${_PW_CHAVE:-/etc/apt/keyrings/hefesto-pipewire.gpg}")"
-    anota_efeito arquivo "${_PW_CHAVE:-/etc/apt/keyrings/hefesto-pipewire.gpg}"
-    anota_efeito arquivo "${_PW_FONTE:-/etc/apt/sources.list.d/hefesto-pipewire.sources}"
-    anota_efeito pasta "${_PW_REPO:-/var/lib/hefesto-pipewire}"
+_PW_REPO="${_PW_REPO:-/var/lib/hefesto-pipewire}"
+_PW_FONTE="${_PW_FONTE:-/etc/apt/sources.list.d/hefesto-pipewire.sources}"
+_PW_CHAVE="${_PW_CHAVE:-/etc/apt/keyrings/hefesto-pipewire.gpg}"
+
+_pw_anota_o_repositorio() {
+    cria_pasta sudo "${_PW_CHAVE%/*}"
+    anota_efeito arquivo "${_PW_CHAVE}"
+    anota_efeito arquivo "${_PW_FONTE}"
+    anota_efeito pasta "${_PW_REPO}"
+}
+
+_pw_ja_publicado() {
+    local nomes
+    [[ -s "${_PW_FONTE}" && -s "${_PW_CHAVE}" && -s "${_PW_REPO}/InRelease" ]] || return 1
+    nomes="$(_pw_entrega_confere "${_PW_REPO}" "$1" "$2")" && [[ -n "${nomes}" ]]
 }
 
 _pw_publica_o_repositorio() {
     local dir="$1" alvo_pw="$2" alvo_wp="$3"
-    local repo="${_PW_REPO:-/var/lib/hefesto-pipewire}"
-    local fonte="${_PW_FONTE:-/etc/apt/sources.list.d/hefesto-pipewire.sources}"
-    local chave="${_PW_CHAVE:-/etc/apt/keyrings/hefesto-pipewire.gpg}"
+    local repo="${_PW_REPO}" fonte="${_PW_FONTE}" chave="${_PW_CHAVE}"
     local novo="${repo}.novo" obra gnupg nomes rc=0
     local debs=()
     local gpg_lote=(--batch --yes --quiet --pinentry-mode loopback --passphrase '')
@@ -2840,11 +2848,16 @@ _pw_fonte_no_curado() {
     local construtor="$1" cache="$2" dir="$3" log="$4" alvo_pw="$5" alvo_wp="$6" rc
     [[ "$(_pw_versao_ii libpipewire-0.3-modules)" == *~hefesto* ]] || return 0
     _pw_da_casa_serve_aqui || return 0
+    if _pw_ja_publicado "${alvo_pw}" "${alvo_wp}"; then
+        _pw_anota_o_repositorio
+        printf '      o PipeWire da casa já é fonte do apt (%s) — nada a construir\n' "${_PW_REPO}"
+        return 0
+    fi
     if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
         cria_pasta "${cache}"
         [[ -s "${dir}/SHA256SUMS" ]] || _faria "construir o PipeWire ${alvo_pw} e o WirePlumber ${alvo_wp} em ${dir} (scripts/construir_pipewire_backport.sh, uns 5 minutos, sem sudo)"
         _faria_root "publicar o PipeWire da casa como fonte do apt (/var/lib/hefesto-pipewire, conferido pelo SHA256SUMS e assinado pela chave /etc/apt/keyrings/hefesto-pipewire.gpg) e ler só essa fonte"
-        _pw_ensaia_o_repositorio
+        _pw_anota_o_repositorio
         return 0
     fi
     cria_pasta "${cache}"
@@ -2906,7 +2919,7 @@ install_pipewire_da_casa() {
         cria_arquivo sudo "${pref}" /etc/apt/preferences.d/hefesto-pipewire 644
         _faria_root "instalar só os pacotes do PipeWire e do WirePlumber que a máquina já tem, conferidos pelo SHA256SUMS — com a Steam aberta, o passo recusa"
         _faria_root "publicar o PipeWire da casa como fonte do apt (/var/lib/hefesto-pipewire, conferido pelo SHA256SUMS e assinado pela chave /etc/apt/keyrings/hefesto-pipewire.gpg) e ler só essa fonte"
-        _pw_ensaia_o_repositorio
+        _pw_anota_o_repositorio
         _faria "REINICIAR o som da sessão (pipewire, pipewire-pulse e wireplumber): os controles perdem o som e o microfone por alguns segundos"
         return 0
     fi
