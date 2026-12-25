@@ -4689,11 +4689,10 @@ def _bloco_da_presenca() -> str:
     ate = texto.index("anotar_o_pedido_ao_servico() {", definicoes)
     corpo = texto.index("PRESENCA_UNIT_SRC=")
     fim = texto.index('\nif [[ "${SKIP_KERNEL_WATCH}" -eq 1 ]]; then', corpo)
-    por = texto.index("\npor_o_executavel() {\n")
-    fim_do_por = texto.index("\n}\n", por) + 3
     return (
         'DAEMON_UNIT_NAME="hefesto-dualsense4unix.service"\n'
-        + texto[por:fim_do_por] + texto[definicoes:ate] + "\n" + texto[corpo:fim]
+        f'source "{RAIZ}/scripts/lib/recibo_do_install.sh"\n'
+        + texto[definicoes:ate] + "\n" + texto[corpo:fim]
     )
 
 

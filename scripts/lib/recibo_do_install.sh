@@ -1,0 +1,136 @@
+# shellcheck shell=bash
+
+RECIBO_DO_INSTALL="${XDG_STATE_HOME:-${HOME}/.local/state}/hefesto-dualsense4unix/recibo-do-install.tsv"
+RAIZES_DO_RECIBO=(bin aplicativos icones dados estado autostart unidades udev sistema)
+declare -gA _RECIBO_DITOS=()
+declare -gA _RECIBO_CONTAS=()
+
+raiz_do_caminho() {
+    case "$1/" in
+        "${HOME}/.local/bin/"*) printf 'bin' ;;
+        "${HOME}/.local/share/applications/"*) printf 'aplicativos' ;;
+        "${HOME}/.local/share/icons/"* | "${HOME}/.local/share/pixmaps/"*) printf 'icones' ;;
+        "${HOME}/.config/autostart/"*) printf 'autostart' ;;
+        "${HOME}/.config/systemd/"*) printf 'unidades' ;;
+        "${HOME}/.local/state/"* | "${RECIBO_DO_INSTALL%/*}/"*) printf 'estado' ;;
+        "${HOME}/"*) printf 'dados' ;;
+        /etc/udev/*) printf 'udev' ;;
+        *) printf 'sistema' ;;
+    esac
+}
+
+sha_do_recibo() {
+    local sha="-"
+    if [[ -L "$1" ]]; then
+        sha="$(readlink "$1" | sha256sum)"
+    elif [[ -f "$1" ]]; then
+        sha="$(sha256sum "$1" 2>/dev/null || sudo -n sha256sum "$1" 2>/dev/null)" || sha="-"
+    fi
+    printf '%s' "${sha%% *}"
+}
+
+_anotar_no_recibo() {
+    local tipo="$1" caminho="$2" raiz sha="-"
+    raiz="$(raiz_do_caminho "${caminho}")"
+    if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
+        [[ -z "${_RECIBO_DITOS["${caminho}"]:-}" ]] || return 0
+        _RECIBO_DITOS["${caminho}"]=1
+        _RECIBO_CONTAS["${raiz}"]=$(( ${_RECIBO_CONTAS["${raiz}"]:-0} + 1 ))
+        printf 'CRIA\t%s\t%s\t%s\n' "${raiz}" "${caminho}" "${tipo}"
+        return 0
+    fi
+    [[ "${tipo}" != arquivo && "${tipo}" != link ]] || sha="$(sha_do_recibo "${caminho}")"
+    [[ -d "${RECIBO_DO_INSTALL%/*}" ]] || cria_pasta "${RECIBO_DO_INSTALL%/*}" 2>/dev/null || return 0
+    { printf '%s\t%s\t%s\t%s\n' "${tipo}" "${raiz}" "${caminho}" "${sha}" >> "${RECIBO_DO_INSTALL}"; } 2>/dev/null || true
+}
+
+cria_pasta() {
+    local caminho pasta
+    local -a com=() nascem=()
+    if [[ "$1" == sudo ]]; then com=(sudo); shift; fi
+    caminho="${1%/}"
+    pasta="${caminho}"
+    while [[ -n "${pasta}" && ! -d "${pasta}" ]]; do
+        nascem=("${pasta}" ${nascem[@]+"${nascem[@]}"})
+        pasta="${pasta%/*}"
+    done
+    [[ "${#nascem[@]}" -gt 0 ]] || return 0
+    if [[ "${DRY_RUN:-0}" -ne 1 ]]; then
+        ${com[@]+"${com[@]}"} mkdir -p -- "${caminho}" || return 1
+    fi
+    for pasta in "${nascem[@]}"; do _anotar_no_recibo pasta "${pasta}"; done
+}
+
+cria_arquivo() {
+    local origem destino modo novo
+    local -a com=()
+    if [[ "$1" == sudo ]]; then com=(sudo); shift; fi
+    origem="$1" destino="$2" modo="$3" novo="$2.novo.$$"
+    [[ -r "${origem}" ]] || return 1
+    cria_pasta ${com[@]+"${com[@]}"} "${destino%/*}" || return 1
+    if [[ "${DRY_RUN:-0}" -ne 1 ]]; then
+        if [[ "${#com[@]}" -gt 0 ]]; then
+            sudo install -Dm"${modo}" "${origem}" "${destino}" || return 1
+        elif ! { install -m "${modo}" -- "${origem}" "${novo}" && mv -fT -- "${novo}" "${destino}"; }; then
+            rm -f -- "${novo}"
+            return 1
+        fi
+    fi
+    _anotar_no_recibo arquivo "${destino}"
+}
+
+cria_conteudo() {
+    local destino="$1" modo="$2" novo="$1.novo.$$"
+    cria_pasta "${destino%/*}" || return 1
+    if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
+        cat > /dev/null
+    elif ! { cat > "${novo}" && chmod "${modo}" -- "${novo}" && mv -fT -- "${novo}" "${destino}"; }; then
+        rm -f -- "${novo}"
+        return 1
+    fi
+    _anotar_no_recibo arquivo "${destino}"
+}
+
+cria_link() {
+    cria_pasta "${2%/*}" || return 1
+    if [[ "${DRY_RUN:-0}" -ne 1 ]]; then
+        ln -sfT -- "$1" "$2" || return 1
+    fi
+    _anotar_no_recibo link "$2"
+}
+
+anota_efeito() {
+    if [[ "${DRY_RUN:-0}" -eq 1 || -e "$2" || -L "$2" ]]; then
+        _anotar_no_recibo "$1" "$2"
+    fi
+}
+
+anota_efeito_do_enable() {
+    local fonte pasta="$1" alvo
+    shift
+    for fonte in "$@"; do
+        while IFS= read -r alvo; do
+            anota_efeito link "${pasta}/${alvo}.wants/${fonte##*/}"
+        done < <(sed -n 's/^WantedBy=//p' "${fonte}" | tr -s ' ' '\n')
+    done
+}
+
+caminhos_por_raiz() {
+    local raiz
+    for raiz in "${RAIZES_DO_RECIBO[@]}"; do
+        [[ -z "${_RECIBO_CONTAS["${raiz}"]:-}" ]] || printf '   %-12s %d\n' "${raiz}" "${_RECIBO_CONTAS["${raiz}"]}"
+    done
+}
+
+fechar_o_recibo() {
+    local tipo raiz caminho sha novo="${RECIBO_DO_INSTALL}.novo.$$"
+    local -A ultima=()
+    [[ "${DRY_RUN:-0}" -ne 1 && -f "${RECIBO_DO_INSTALL}" ]] || return 0
+    while IFS=$'\t' read -r tipo raiz caminho sha; do
+        [[ -z "${sha}" ]] || ultima["${caminho}"]="${tipo}"$'\t'"${raiz}"$'\t'"${caminho}"$'\t'"${sha}"
+    done < "${RECIBO_DO_INSTALL}"
+    for caminho in "${!ultima[@]}"; do
+        if [[ -e "${caminho}" || -L "${caminho}" ]]; then printf '%s\n' "${ultima["${caminho}"]}"; fi
+    done | LC_ALL=C sort -t $'\t' -k3,3 > "${novo}" \
+        && mv -f -- "${novo}" "${RECIBO_DO_INSTALL}" || { rm -f -- "${novo}"; return 1; }
+}

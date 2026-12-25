@@ -468,6 +468,8 @@ _ensaio_resumo() {
     printf '═════════════════════════════════════════════════════════════════\n'
     printf ' %d mudanças planejadas, %d com root.\n' \
         "${_ENSAIO_MUDANCAS}" "${_ENSAIO_ROOT}"
+    printf ' Os caminhos das linhas CRIA, por raiz:\n'
+    caminhos_por_raiz
     printf ' Para fazer de verdade, é a MESMA linha de comando sem o --dry-run.\n'
     printf ' Para desfazer depois:  %s/uninstall.sh\n' "${ROOT_DIR}"
     printf '═════════════════════════════════════════════════════════════════\n\n'
@@ -1100,22 +1102,19 @@ _register_cmdline_owner() {
     local key="$1" value="$2" prev=""
     if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
         _faria "gravar o dono do parâmetro de cmdline em ${CMDLINE_OWNERS_FILE}: ${key}=${value}"
-        return 0
     fi
-    mkdir -p "$(dirname "${CMDLINE_OWNERS_FILE}")"
     if [[ -f "${CMDLINE_OWNERS_FILE}" ]]; then
         prev="$(sed -n "s/^${key}=//p" "${CMDLINE_OWNERS_FILE}" | head -1)"
     fi
     if [[ "${value}" == "terceiro" && ( "${prev}" == "hefesto" || "${prev}" == "compartilhado" ) ]]; then
         value="${prev}"
     fi
-    {
+    cria_conteudo "${CMDLINE_OWNERS_FILE}" 644 < <(
         if [[ -f "${CMDLINE_OWNERS_FILE}" ]]; then
             grep -v "^${key}=" "${CMDLINE_OWNERS_FILE}" || true
         fi
         printf '%s=%s\n' "${key}" "${value}"
-    } > "${CMDLINE_OWNERS_FILE}.tmp"
-    mv "${CMDLINE_OWNERS_FILE}.tmp" "${CMDLINE_OWNERS_FILE}"
+    )
 }
 
 # shellcheck source=scripts/lib/o_sudo_dos_filhos.sh
@@ -1210,6 +1209,8 @@ if [[ "${SKIP_UDEV}" -eq 1 && "${FORMAT}" != "deb" && "${NO_DKMS}" -eq 1 ]]; the
 fi
 # shellcheck source=scripts/lib/saude_da_venv.sh
 source "${ROOT_DIR}/scripts/lib/saude_da_venv.sh"
+# shellcheck source=scripts/lib/recibo_do_install.sh
+source "${ROOT_DIR}/scripts/lib/recibo_do_install.sh"
 
 readonly PYTHON_MINIMO="3.10"
 conferir_o_python_do_sistema() {
@@ -1225,6 +1226,7 @@ conferir_o_python_do_sistema() {
     fi
 }
 [[ "${FORMAT}" == "flatpak" ]] || conferir_o_python_do_sistema
+[[ "${FORMAT}" != "native" ]] || cria_pasta "${RECIBO_DO_INSTALL%/*}"
 
 [[ "${DRY_RUN:-0}" -eq 1 ]] || { mkdir -p "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hefesto-dualsense4unix" && printf '%s\n' "$$" > "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hefesto-dualsense4unix/install-em-curso"; } 2>/dev/null || true
 acquire_sudo
@@ -1865,7 +1867,7 @@ _ESTADO_DO_INSTALL="${XDG_STATE_HOME:-${HOME}/.local/state}/hefesto-dualsense4un
 _PIP_REGISTRO="${_ESTADO_DO_INSTALL}/install-pip.log"
 
 _pip_do_install() {
-    mkdir -p "${_ESTADO_DO_INSTALL}" 2>/dev/null || true
+    cria_pasta "${_ESTADO_DO_INSTALL}" 2>/dev/null || true
     rodar_na_venv_fechada "${_VENV_DA_VEZ}" pip install "$@" > "${_PIP_REGISTRO}" 2>&1
 }
 
@@ -1908,7 +1910,7 @@ _pip_morre_com_a_causa() {
 
 printf '      instalando pacote Python...\n'
 if [[ "${DRY_RUN:-0}" -eq 0 ]]; then
-    mkdir -p "${_ESTADO_DO_INSTALL}" 2>/dev/null || true
+    cria_pasta "${_ESTADO_DO_INSTALL}" 2>/dev/null || true
     if ! rodar_na_venv_fechada "${_VENV_DA_VEZ}" pip install --quiet --disable-pip-version-check \
             --upgrade pip packaging > "${_ESTADO_DO_INSTALL}/install-pip-atualizacao.log" 2>&1; then
         warn "não consegui atualizar o pip e o packaging da venv; sigo com os da venv (registro em ${_ESTADO_DO_INSTALL}/install-pip-atualizacao.log)"
@@ -2041,6 +2043,10 @@ if [[ "${SKIP_UDEV}" -eq 1 ]]; then
     unset _bt_estado
 elif command -v sudo >/dev/null 2>&1; then
     step "3d" "Bluetooth no máximo (btusb sem autosuspend + reconexão rápida)"
+    _btusb_pelo_modprobe() {
+        cria_arquivo sudo "${ROOT_DIR}/assets/modprobe.d/hefesto-btusb-no-autosuspend.conf" \
+            /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf 644
+    }
     _btusb_com_bateria=0
     if _desempenho_tem_bateria; then _btusb_com_bateria=1; fi
     if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
@@ -2048,6 +2054,7 @@ elif command -v sudo >/dev/null 2>&1; then
             _faria_root "não gravar /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf (este computador tem bateria: o adaptador Bluetooth segue o que o kernel decidir) e tirar o que um install antigo pôs"
         else
             _faria_root "gravar /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf (o adaptador Bluetooth nunca dorme)"
+            _btusb_pelo_modprobe
             _faria_root "zerar /sys/module/btusb/parameters/enable_autosuspend agora (a quente, sem reboot)"
         fi
         _faria_root "normalizar /etc/bluetooth/main.conf: FastConnectable ligado e JustWorksRepairing=confirm (backup ao lado; o bluetoothd NÃO é reiniciado)"
@@ -2073,8 +2080,7 @@ elif command -v sudo >/dev/null 2>&1; then
                 fi
             fi
         else
-            if sudo install -Dm644 "${ROOT_DIR}/assets/modprobe.d/hefesto-btusb-no-autosuspend.conf" \
-                    /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf 2>/dev/null; then
+            if _btusb_pelo_modprobe 2>/dev/null; then
                 printf '      modprobe.d do btusb instalado (adaptador BT nunca dorme; vale no próximo probe)\n'
             else
                 warn "não consegui gravar /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf"
@@ -2213,6 +2219,7 @@ aplicar_wifi_powersave_off() {
             _nao_faria "gravar ${alvo}: já está igual"
         else
             _faria_root "gravar ${alvo} (wifi.powersave=2) — o NetworkManager o lê no próximo boot"
+            cria_arquivo sudo "${asset}" "${alvo}" 644
         fi
         for ifc in ${ligadas[@]+"${ligadas[@]}"}; do
             _faria_root "desligar a economia de energia de ${ifc} na hora (power_save off, sem reconectar)"
@@ -2241,7 +2248,7 @@ aplicar_wifi_powersave_off() {
         return 0
     fi
     if [[ "${conf_igual}" -eq 0 ]]; then
-        if sudo install -Dm644 "${asset}" "${alvo}" 2>/dev/null; then
+        if cria_arquivo sudo "${asset}" "${alvo}" 644 2>/dev/null; then
             printf '      conf instalado em %s (wifi.powersave=2)\n' "${alvo}"
             anotar_reinicio_pendente "a economia de energia do Wi-Fi desligada de vez (o NetworkManager lê o conf no boot)"
         else
@@ -2290,7 +2297,7 @@ if [[ "${SKIP_UDEV}" -eq 0 ]] && command -v python3 >/dev/null 2>&1; then
     _cmdline_bateria=0
     if _desempenho_tem_bateria; then _cmdline_bateria=1; fi
     _cmdline_log=/dev/null
-    [[ "${DRY_RUN:-0}" -eq 1 ]] || { mkdir -p "${_ESTADO_DO_INSTALL}" 2>/dev/null && _cmdline_log="${_ESTADO_DO_INSTALL}/install-cmdline.log"; }
+    [[ "${DRY_RUN:-0}" -eq 1 ]] || { cria_pasta "${_ESTADO_DO_INSTALL}" 2>/dev/null && _cmdline_log="${_ESTADO_DO_INSTALL}/install-cmdline.log"; }
     _cmdline_plan="$(python3 -I - "${ROOT_DIR}" "${_cmdline_bateria}" 2>"${_cmdline_log}" <<'PYEOF'
 import os
 import sys
@@ -2486,8 +2493,10 @@ _bz_pino() {
     local destino="${_BZ_PINO:-/etc/apt/preferences.d/hefesto-bluez}" ver
     ver="$(dpkg-query -W -f='${Version}' bluez 2>/dev/null || true)"
     if [[ "${ver}" != *~hefesto* ]]; then
-        [[ "${DRY_RUN:-0}" -eq 1 && "${1:-}" == "vai-instalar" ]] \
-            && _faria_root "fixar o BlueZ da casa no apt em ${destino} (nenhuma origem troca a versão ~hefesto)"
+        if [[ "${DRY_RUN:-0}" -eq 1 && "${1:-}" == "vai-instalar" ]]; then
+            _faria_root "fixar o BlueZ da casa no apt em ${destino} (nenhuma origem troca a versão ~hefesto)"
+            cria_arquivo sudo "${pref}" "${destino}" 644
+        fi
         return 0
     fi
     if cmp -s "${pref}" "${destino}"; then
@@ -2496,9 +2505,10 @@ _bz_pino() {
     fi
     if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
         _faria_root "fixar o BlueZ da casa no apt em ${destino} (nenhuma origem troca o ${ver})"
+        cria_arquivo sudo "${pref}" "${destino}" 644
         return 0
     fi
-    if sudo install -m 0644 "${pref}" "${destino}" 2>/dev/null; then
+    if cria_arquivo sudo "${pref}" "${destino}" 644 2>/dev/null; then
         printf '      pino do apt gravado: %s (nenhuma origem troca o BlueZ %s)\n' "${destino}" "${ver}"
     else
         warn "não consegui gravar ${destino} — um full-upgrade pode trocar o BlueZ do Hefesto pelo da distribuição"
@@ -2593,6 +2603,7 @@ if [[ "${SKIP_UDEV}" -eq 0 ]] && command -v dpkg-query >/dev/null 2>&1 \
                 printf '      como gerar: scripts/construir_bluez_backport.sh (uns 3 minutos; não instala nada — depois rode ./install.sh de novo)\n'
             elif [[ "${DRY_RUN:-0}" -eq 1 ]]; then
                 _faria "gravar ${_bz_dir}/VERSOES-ANTERIORES.txt (o manifesto que o uninstall usa para devolver o BlueZ de origem — com a versão que o archive SERVE)"
+                anota_efeito arquivo "${_bz_dir}/VERSOES-ANTERIORES.txt"
                 _faria_root "instalar os .debs do backport do BlueZ ${_BZ_TARGET} (libbluetooth3, bluez, bluez-cups) — o postinst do PRÓPRIO pacote REINICIA o bluetoothd e os controles por Bluetooth caem até reconectar"
                 _bz_pino vai-instalar
             elif ! sudo -n true 2>/dev/null; then
@@ -2624,7 +2635,7 @@ if [[ "${SKIP_UDEV}" -eq 0 ]] && command -v dpkg-query >/dev/null 2>&1 \
                             done
                         )" || _bz_reg=""
                         if [[ -n "${_bz_reg}" ]]; then
-                            printf '%s\n' "${_bz_reg}" > "${_bz_dir}/VERSOES-ANTERIORES.txt"
+                            cria_conteudo "${_bz_dir}/VERSOES-ANTERIORES.txt" 644 <<<"${_bz_reg}"
                             printf '      versões anteriores gravadas em %s\n' "${_bz_dir}/VERSOES-ANTERIORES.txt"
                         else
                             warn "não consegui registrar as versões anteriores do BlueZ — o restore do uninstall não vai cobrir bluez/libbluetooth3"
@@ -2755,6 +2766,13 @@ _pw_entrega_confere() {
     done < "${dir}/SHA256SUMS"
 }
 
+_pw_ensaia_o_repositorio() {
+    cria_pasta sudo "$(dirname "${_PW_CHAVE:-/etc/apt/keyrings/hefesto-pipewire.gpg}")"
+    anota_efeito arquivo "${_PW_CHAVE:-/etc/apt/keyrings/hefesto-pipewire.gpg}"
+    anota_efeito arquivo "${_PW_FONTE:-/etc/apt/sources.list.d/hefesto-pipewire.sources}"
+    anota_efeito pasta "${_PW_REPO:-/var/lib/hefesto-pipewire}"
+}
+
 _pw_publica_o_repositorio() {
     local dir="$1" alvo_pw="$2" alvo_wp="$3"
     local repo="${_PW_REPO:-/var/lib/hefesto-pipewire}"
@@ -2797,12 +2815,12 @@ _pw_publica_o_repositorio() {
                 && [[ -s "${obra}/chave.gpg" ]]
         ) \
         && sudo install -m 0644 "${obra}/Release" "${obra}/InRelease" "${obra}/Release.gpg" "${novo}/" \
-        && sudo install -d -m 0755 "$(dirname "${chave}")" \
-        && sudo install -m 0644 "${obra}/chave.gpg" "${chave}" \
+        && cria_arquivo sudo "${obra}/chave.gpg" "${chave}" 644 \
         && sudo rm -rf "${repo}" \
         && sudo mv "${novo}" "${repo}" \
         && printf 'Types: deb\nURIs: file:%s\nSuites: ./\nSigned-By: %s\n' "${repo}" "${chave}" > "${obra}/fonte" \
-        && sudo install -m 0644 "${obra}/fonte" "${fonte}" \
+        && cria_arquivo sudo "${obra}/fonte" "${fonte}" 644 \
+        && anota_efeito pasta "${repo}" \
         || rc=1
     rm -rf "${obra}"
     if [[ "${rc}" -ne 0 ]]; then
@@ -2819,17 +2837,22 @@ _pw_publica_o_repositorio() {
 }
 
 _pw_fonte_no_curado() {
-    local construtor="$1" cache="$2" dir="$3" log="$4" alvo_pw="$5" alvo_wp="$6"
+    local construtor="$1" cache="$2" dir="$3" log="$4" alvo_pw="$5" alvo_wp="$6" rc
     [[ "$(_pw_versao_ii libpipewire-0.3-modules)" == *~hefesto* ]] || return 0
     _pw_da_casa_serve_aqui || return 0
     if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
+        cria_pasta "${cache}"
         [[ -s "${dir}/SHA256SUMS" ]] || _faria "construir o PipeWire ${alvo_pw} e o WirePlumber ${alvo_wp} em ${dir} (scripts/construir_pipewire_backport.sh, uns 5 minutos, sem sudo)"
         _faria_root "publicar o PipeWire da casa como fonte do apt (/var/lib/hefesto-pipewire, conferido pelo SHA256SUMS e assinado pela chave /etc/apt/keyrings/hefesto-pipewire.gpg) e ler só essa fonte"
+        _pw_ensaia_o_repositorio
         return 0
     fi
-    mkdir -p "${cache}"
+    cria_pasta "${cache}"
     [[ -s "${dir}/SHA256SUMS" ]] || printf '      construindo pelo scripts/construir_pipewire_backport.sh (uns 5 minutos; o registro fica em %s)\n' "${log}"
-    if ! HEFESTO_PIPEWIRE_CACHE="${cache}" bash "${construtor}" > "${log}" 2>&1; then
+    rc=0
+    HEFESTO_PIPEWIRE_CACHE="${cache}" bash "${construtor}" > "${log}" 2>&1 || rc=$?
+    anota_efeito arquivo "${log}"
+    if [[ "${rc}" -ne 0 ]]; then
         warn "a entrega do PipeWire da casa não está em ${dir} (o registro está em ${log}) — o PipeWire da casa não vira fonte do apt"
         return 0
     fi
@@ -2875,17 +2898,23 @@ install_pipewire_da_casa() {
         "$(_pw_versao_ii libpipewire-0.3-modules)" "${alvo_pw}" "${alvo_wp}"
     if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
         _faria "construir o PipeWire ${alvo_pw} e o WirePlumber ${alvo_wp} em ${dir} (scripts/construir_pipewire_backport.sh, uns 5 minutos, sem sudo)"
+        cria_pasta "${cache}"
+        anota_efeito arquivo "${log}"
         _faria "gravar ${dir}/VERSOES-ANTERIORES.txt (o caminho de volta, só com os pacotes que trocam)"
+        anota_efeito arquivo "${dir}/VERSOES-ANTERIORES.txt"
         _faria_root "fixar a prioridade do apt em /etc/apt/preferences.d/hefesto-pipewire (o apt fica com a versão mais nova, a da casa ou a da distro)"
+        cria_arquivo sudo "${pref}" /etc/apt/preferences.d/hefesto-pipewire 644
         _faria_root "instalar só os pacotes do PipeWire e do WirePlumber que a máquina já tem, conferidos pelo SHA256SUMS — com a Steam aberta, o passo recusa"
         _faria_root "publicar o PipeWire da casa como fonte do apt (/var/lib/hefesto-pipewire, conferido pelo SHA256SUMS e assinado pela chave /etc/apt/keyrings/hefesto-pipewire.gpg) e ler só essa fonte"
+        _pw_ensaia_o_repositorio
         _faria "REINICIAR o som da sessão (pipewire, pipewire-pulse e wireplumber): os controles perdem o som e o microfone por alguns segundos"
         return 0
     fi
-    mkdir -p "${cache}"
+    cria_pasta "${cache}"
     printf '      construindo pelo scripts/construir_pipewire_backport.sh (uns 5 minutos na primeira vez; o registro fica em %s)\n' "${log}"
     rc=0
     HEFESTO_PIPEWIRE_CACHE="${cache}" bash "${construtor}" > "${log}" 2>&1 || rc=$?
+    anota_efeito arquivo "${log}"
     if [[ "${rc}" -eq 3 ]]; then
         warn "faltam dependências de build do PipeWire da casa — o PipeWire de agora segue"
         tail -n 15 "${log}" 2>/dev/null | sed 's/^/      /' || true
@@ -2936,13 +2965,13 @@ install_pipewire_da_casa() {
     if [[ ! -f "${dir}/VERSOES-ANTERIORES.txt" ]]; then
         registro="$(_pw_versoes_anteriores "${debs[@]}")" || registro=""
         if [[ -n "${registro}" ]]; then
-            printf '%s\n' "${registro}" > "${dir}/VERSOES-ANTERIORES.txt"
+            cria_conteudo "${dir}/VERSOES-ANTERIORES.txt" 644 <<<"${registro}"
             printf '      versões anteriores gravadas em %s\n' "${dir}/VERSOES-ANTERIORES.txt"
         else
             warn "não consegui registrar as versões anteriores do PipeWire — a volta pela receita não vai cobrir estes pacotes"
         fi
     fi
-    if ! sudo install -m 0644 "${pref}" /etc/apt/preferences.d/hefesto-pipewire 2>/dev/null; then
+    if ! cria_arquivo sudo "${pref}" /etc/apt/preferences.d/hefesto-pipewire 644 2>/dev/null; then
         warn "não consegui gravar /etc/apt/preferences.d/hefesto-pipewire — no Pop!_OS, o próximo apt upgrade voltaria o PipeWire para o da distro"
     fi
     if sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y \
@@ -3125,16 +3154,21 @@ install_portal_cosmic_da_casa() {
         "${instalada}" "${pr}"
     if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
         _faria "construir o ${pacote} ${alvo} em ${dir} (scripts/construir_portal_cosmic_backport.sh, uns 10 minutos, sem sudo; se a versão de cima já trouxer o cosmic-protocols#${pr}, nada a fazer)"
+        cria_pasta "${cache}"
+        anota_efeito arquivo "${log}"
         _faria "gravar ${dir}/VERSOES-ANTERIORES.txt (o caminho de volta)"
+        anota_efeito arquivo "${dir}/VERSOES-ANTERIORES.txt"
         _faria_root "fixar a prioridade do apt em /etc/apt/preferences.d/hefesto-portal-cosmic (o apt fica com a versão mais nova, a da casa ou a da distro)"
+        cria_arquivo sudo "${pref}" /etc/apt/preferences.d/hefesto-portal-cosmic 644
         _faria_root "instalar o ${pacote} ${alvo}, conferido pelo SHA256SUMS"
         _faria "REINICIAR o portal de captura (${unidade}): um compartilhamento de tela aberto cai uma vez"
         return 0
     fi
-    mkdir -p "${cache}"
+    cria_pasta "${cache}"
     printf '      construindo pelo scripts/construir_portal_cosmic_backport.sh (uns 10 minutos na primeira vez; o registro fica em %s)\n' "${log}"
     rc=0
     HEFESTO_PORTAL_CACHE="${cache}" bash "${construtor}" > "${log}" 2>&1 || rc=$?
+    anota_efeito arquivo "${log}"
     case "${rc}" in
         0) ;;
         9)
@@ -3174,10 +3208,10 @@ install_portal_cosmic_da_casa() {
         return 0
     fi
     if [[ "${instalada}" != *~hefesto* && ! -f "${dir}/VERSOES-ANTERIORES.txt" ]]; then
-        printf '%s=%s\n' "${pacote}" "${instalada}" > "${dir}/VERSOES-ANTERIORES.txt"
+        cria_conteudo "${dir}/VERSOES-ANTERIORES.txt" 644 <<<"${pacote}=${instalada}"
         printf '      versão anterior gravada em %s\n' "${dir}/VERSOES-ANTERIORES.txt"
     fi
-    if ! sudo install -m 0644 "${pref}" /etc/apt/preferences.d/hefesto-portal-cosmic 2>/dev/null; then
+    if ! cria_arquivo sudo "${pref}" /etc/apt/preferences.d/hefesto-portal-cosmic 644 2>/dev/null; then
         warn "não consegui gravar /etc/apt/preferences.d/hefesto-portal-cosmic — no Pop!_OS, o próximo apt upgrade voltaria o portal para o da distro"
     fi
     if sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y \
@@ -3275,36 +3309,31 @@ if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
     else
         _nao_faria "gerar os tamanhos menores do ícone: falta o ImageMagick (convert) nesta máquina"
     fi
-else
-mkdir -p "${ICON_TARGET_DIR}"
-cp -f "${ICON_SRC}" "${ICON_TARGET}" \
+fi
+cria_arquivo "${ICON_SRC}" "${ICON_TARGET}" 644 \
     || warn "ícone não copiado (${ICON_SRC} ausente?) — o menu pode mostrar um ícone genérico"
-mkdir -p "$(dirname "${DESKTOP_TARGET}")"
-
 if command -v convert >/dev/null 2>&1; then
-    printf '      gerando icone multi-res do PNG 256x256 (ImageMagick Lanczos)\n'
+    [[ "${DRY_RUN:-0}" -eq 1 ]] || printf '      gerando icone multi-res do PNG 256x256 (ImageMagick Lanczos)\n'
     for size in ${ICON_SIZES}; do
         target_dir="${ICON_HICOLOR_BASE}/${size}x${size}/apps"
-        mkdir -p "${target_dir}"
-        convert "${ICON_SRC}" -filter Lanczos -resize "${size}x${size}" \
+        cria_pasta "${target_dir}"
+        [[ "${DRY_RUN:-0}" -eq 1 ]] || convert "${ICON_SRC}" -filter Lanczos -resize "${size}x${size}" \
             "${target_dir}/${APP_ID}.png" 2>/dev/null || true
+        anota_efeito arquivo "${target_dir}/${APP_ID}.png"
     done
-    mkdir -p "${HOME}/.local/share/pixmaps"
-    cp -f "${ICON_SRC}" "${HOME}/.local/share/pixmaps/${APP_ID}.png"
-    rm -f "${ICON_HICOLOR_BASE}/scalable/apps/${APP_ID}.svg"
-else
+    cria_arquivo "${ICON_SRC}" "${HOME}/.local/share/pixmaps/${APP_ID}.png" 644
+    [[ "${DRY_RUN:-0}" -eq 1 ]] || rm -f "${ICON_HICOLOR_BASE}/scalable/apps/${APP_ID}.svg"
+elif [[ "${DRY_RUN:-0}" -ne 1 ]]; then
     printf '      aviso: ImageMagick (convert) ausente — so 256x256 PNG\n'
     printf '             instale: %s\n' "$(comando_manual_pkg imagemagick)"
-fi
 fi
 
 ICON_SIMBOLICO_SRC="${ROOT_DIR}/assets/simbolico/hefesto-dualsense4unix-symbolic.svg"
 ICON_SIMBOLICO_DIR="${ICON_HICOLOR_BASE}/symbolic/apps"
 if [[ "${DRY_RUN:-0}" -eq 1 && -r "${ICON_SIMBOLICO_SRC}" ]]; then
     _faria "copiar o ícone simbólico da bandeja para ${ICON_SIMBOLICO_DIR}/${APP_ID}-symbolic.svg"
-elif [[ -r "${ICON_SIMBOLICO_SRC}" ]]; then
-    mkdir -p "${ICON_SIMBOLICO_DIR}"
-    cp -f "${ICON_SIMBOLICO_SRC}" "${ICON_SIMBOLICO_DIR}/${APP_ID}-symbolic.svg"
+    cria_arquivo "${ICON_SIMBOLICO_SRC}" "${ICON_SIMBOLICO_DIR}/${APP_ID}-symbolic.svg" 644
+elif cria_arquivo "${ICON_SIMBOLICO_SRC}" "${ICON_SIMBOLICO_DIR}/${APP_ID}-symbolic.svg" 644; then
     printf '      ícone simbólico da bandeja instalado (%s-symbolic.svg)\n' "${APP_ID}"
 else
     printf '      aviso: %s ausente — a bandeja cai no ícone colorido\n' \
@@ -3360,21 +3389,10 @@ if [[ "${FORCE_XWAYLAND}" -eq 1 ]]; then
     printf '      .desktop com GDK_BACKEND=x11 (--force-xwayland)\n'
 fi
 
-por_o_executavel() {
-    local destino="$1" novo="${1}.novo.$$"
-    mkdir -p "${destino%/*}"
-    if [[ $# -ge 2 ]]; then
-        cp -f -- "$2" "${novo}" || { rm -f "${novo}"; return 1; }
-    else
-        cat > "${novo}" || { rm -f "${novo}"; return 1; }
-    fi
-    chmod 755 "${novo}" && mv -f "${novo}" "${destino}"
-}
-
 gravar_o_lancador() {
     local run
     run="$(printf '%q' "${ROOT_DIR}/run.sh")"
-    por_o_executavel "${LAUNCHER}" <<LAUNCH
+    cria_conteudo "${LAUNCHER}" 755 <<LAUNCH
 #!/usr/bin/env bash
 HEFESTO_NA_TELA="\${HEFESTO_NA_TELA:-1}" setsid nohup ${run} --gui "\$@" </dev/null >/dev/null 2>&1 &
 disown 2>/dev/null || true
@@ -3385,19 +3403,30 @@ _DESKTOP_FONTE="${ROOT_DIR}/packaging/${APP_ID}.desktop"
 if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
     _faria "escrever o atalho ${DESKTOP_TARGET}, que abre ${ROOT_DIR}/run.sh --gui${_ATALHO_ENV[1]:+ com ${_ATALHO_ENV[1]}}"
     _faria "escrever o lançador ${LAUNCHER} (abre a interface desprendida do terminal)"
+    cria_pasta "${DESKTOP_TARGET%/*}"
+    gravar_o_lancador
     _faria "atualizar o cache de ícones e o banco de atalhos do sistema (gtk-update-icon-cache, update-desktop-database)"
-elif ! bash "${ROOT_DIR}/scripts/atalho_do_pacote.sh" ${_ATALHO_ENV[@]+"${_ATALHO_ENV[@]}"} \
-        "${_DESKTOP_FONTE}" "${DESKTOP_TARGET}" "${ROOT_DIR}/run.sh" --gui >/dev/null; then
+elif ! { cria_pasta "${DESKTOP_TARGET%/*}" && bash "${ROOT_DIR}/scripts/atalho_do_pacote.sh" ${_ATALHO_ENV[@]+"${_ATALHO_ENV[@]}"} \
+        "${_DESKTOP_FONTE}" "${DESKTOP_TARGET}" "${ROOT_DIR}/run.sh" --gui >/dev/null; }; then
     warn "o atalho do menu não foi escrito (packaging/${APP_ID}.desktop ausente?) — reinstale o repo"
 fi
+
+anota_efeito arquivo "${DESKTOP_TARGET}"
 
 if [[ "${DRY_RUN:-0}" -eq 0 ]]; then
 command -v desktop-file-validate >/dev/null 2>&1 \
     && desktop-file-validate "${DESKTOP_TARGET}" >/dev/null 2>&1 || true
 command -v gtk-update-icon-cache >/dev/null 2>&1 \
-    && gtk-update-icon-cache -q -f "${HOME}/.local/share/icons/hicolor" 2>/dev/null || true
+    && gtk-update-icon-cache -q -f "${ICON_HICOLOR_BASE}" 2>/dev/null || true
 command -v update-desktop-database >/dev/null 2>&1 \
     && update-desktop-database -q "$(dirname "${DESKTOP_TARGET}")" 2>/dev/null || true
+fi
+if [[ "${DRY_RUN:-0}" -eq 0 ]] || command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    anota_efeito cache "${ICON_HICOLOR_BASE}/icon-theme.cache"
+fi
+if [[ "${DRY_RUN:-0}" -eq 0 ]] || command -v update-desktop-database >/dev/null 2>&1; then
+    anota_efeito cache "${DESKTOP_TARGET%/*}/mimeinfo.cache"
+fi
 
 _AUTOSTART_DIR="${HOME}/.config/autostart"
 _AUTOSTART_TARGET="${_AUTOSTART_DIR}/${APP_ID}-tray.desktop"
@@ -3410,19 +3439,21 @@ if grep -qiE '^(X-GNOME-Autostart-enabled=false|Hidden=true)[[:space:]]*$' "${_A
 fi
 if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
     _faria "escrever o autostart do tray em ${_AUTOSTART_TARGET} (ligado=${_AUTOSTART_LIGADO})"
-elif bash "${ROOT_DIR}/scripts/atalho_do_pacote.sh" "${_AUTOSTART_FONTE}" "${_AUTOSTART_TARGET}.novo" \
+    cria_pasta "${_AUTOSTART_DIR}"
+    anota_efeito arquivo "${_AUTOSTART_TARGET}"
+elif cria_pasta "${_AUTOSTART_DIR}" && bash "${ROOT_DIR}/scripts/atalho_do_pacote.sh" "${_AUTOSTART_FONTE}" "${_AUTOSTART_TARGET}.novo" \
         "${ROOT_DIR}/run.sh" --tray >/dev/null \
      && sed -i -e "s|^X-GNOME-Autostart-enabled=.*|X-GNOME-Autostart-enabled=${_AUTOSTART_LIGADO}|" \
                -e "s|^Hidden=.*|Hidden=${_AUTOSTART_HIDDEN}|" "${_AUTOSTART_TARGET}.novo" \
-     && mv -f "${_AUTOSTART_TARGET}.novo" "${_AUTOSTART_TARGET}"; then
+     && cria_arquivo "${_AUTOSTART_TARGET}.novo" "${_AUTOSTART_TARGET}" 644; then
+    rm -f "${_AUTOSTART_TARGET}.novo"
     printf '      autostart do tray: %s (ligado=%s)\n' "${_AUTOSTART_TARGET}" "${_AUTOSTART_LIGADO}"
 else
     rm -f "${_AUTOSTART_TARGET}.novo"
     warn "o autostart do tray não foi escrito (packaging/${APP_ID}-tray.desktop ausente?) — o tray não subirá sozinho"
 fi
 
-gravar_o_lancador
-fi
+[[ "${DRY_RUN:-0}" -eq 1 ]] || gravar_o_lancador
 ok
 
 readonly GLYPHS_SRC="${ROOT_DIR}/assets/glyphs"
@@ -3430,20 +3461,24 @@ readonly GLYPHS_TARGET="${HOME}/.local/share/hefesto-dualsense4unix/glyphs"
 
 if [[ "${DRY_RUN:-0}" -eq 1 && -d "${GLYPHS_SRC}" ]]; then
     _faria "copiar os glifos dos botões (assets/glyphs/*.svg) para ${GLYPHS_TARGET}/ e tirar os 28 desenhos repetidos de versões antigas"
-elif [[ -d "${GLYPHS_SRC}" ]]; then
-    mkdir -p "${GLYPHS_TARGET}"
-    cp -f "${GLYPHS_SRC}"/*.svg "${GLYPHS_TARGET}/" 2>/dev/null || \
-        warn "nenhum glifo copiado de ${GLYPHS_SRC} — a interface cai no desenho embutido"
-    rm -f "${GLYPHS_TARGET}"/*_active.svg
+fi
+if [[ -d "${GLYPHS_SRC}" ]]; then
+    for _glifo in "${GLYPHS_SRC}"/*.svg; do
+        cria_arquivo "${_glifo}" "${GLYPHS_TARGET}/${_glifo##*/}" 644 2>/dev/null \
+            || { warn "nenhum glifo copiado de ${GLYPHS_SRC} — a interface cai no desenho embutido"; break; }
+    done
+    unset _glifo
+    [[ "${DRY_RUN:-0}" -eq 1 ]] || rm -f "${GLYPHS_TARGET}"/*_active.svg
 fi
 
 readonly LAUNCH_WRAPPER_SRC="${ROOT_DIR}/assets/hefesto-launch.sh"
 readonly LAUNCH_WRAPPER_TARGET="${HOME}/.local/share/hefesto-dualsense4unix/bin/hefesto-launch"
 if [[ "${DRY_RUN:-0}" -eq 1 && -f "${LAUNCH_WRAPPER_SRC}" ]]; then
     _faria "instalar o wrapper de launch da Steam em ${LAUNCH_WRAPPER_TARGET}"
-elif [[ -f "${LAUNCH_WRAPPER_SRC}" ]]; then
-    por_o_executavel "${LAUNCH_WRAPPER_TARGET}" "${LAUNCH_WRAPPER_SRC}"
-    mkdir -p "${HOME}/.local/state/hefesto-dualsense4unix/launch_env"
+fi
+if [[ -f "${LAUNCH_WRAPPER_SRC}" ]]; then
+    cria_arquivo "${LAUNCH_WRAPPER_SRC}" "${LAUNCH_WRAPPER_TARGET}" 755
+    cria_pasta "${HOME}/.local/state/hefesto-dualsense4unix/launch_env"
 else
     warn "assets/hefesto-launch.sh ausente — wrapper de launch da Steam não instalado"
 fi
@@ -3464,9 +3499,10 @@ readonly TERCEIRO_SRC="${ROOT_DIR}/src/hefesto_dualsense4unix/utils/arquivo_de_t
 readonly TERCEIRO_TARGET="${HOME}/.local/share/hefesto-dualsense4unix/bin/arquivo_de_terceiro.py"
 if [[ "${DRY_RUN:-0}" -eq 1 && -f "${CAMADAS_SRC}" ]]; then
     _faria "instalar o curador de camadas Vulkan em ${CAMADAS_TARGET}, com o dono dos arquivos de terceiro ao lado"
-elif [[ -f "${CAMADAS_SRC}" ]]; then
-    por_o_executavel "${CAMADAS_TARGET}" "${CAMADAS_SRC}"
-    install -Dm644 "${TERCEIRO_SRC}" "${TERCEIRO_TARGET}"
+fi
+if [[ -f "${CAMADAS_SRC}" ]]; then
+    cria_arquivo "${CAMADAS_SRC}" "${CAMADAS_TARGET}" 755
+    cria_arquivo "${TERCEIRO_SRC}" "${TERCEIRO_TARGET}" 644
 else
     warn "camadas_vulkan.py ausente — as sobreposições Vulkan não vão sair no lançamento dos jogos"
 fi
@@ -3475,8 +3511,9 @@ readonly AUDIO_KS_SRC="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/audio
 readonly AUDIO_KS_TARGET="${HOME}/.local/share/hefesto-dualsense4unix/bin/hefesto-audio-ks"
 if [[ "${DRY_RUN:-0}" -eq 1 && -f "${AUDIO_KS_SRC}" ]]; then
     _faria "instalar o curador do device de áudio KS em ${AUDIO_KS_TARGET}"
-elif [[ -f "${AUDIO_KS_SRC}" ]]; then
-    por_o_executavel "${AUDIO_KS_TARGET}" "${AUDIO_KS_SRC}"
+fi
+if [[ -f "${AUDIO_KS_SRC}" ]]; then
+    cria_arquivo "${AUDIO_KS_SRC}" "${AUDIO_KS_TARGET}" 755
 else
     warn "audio_ks_dualsense.py ausente — a háptica nativa do DualSense não chega aos jogos RE Engine"
 fi
@@ -3487,9 +3524,10 @@ readonly LEITOR_TARGET="${HOME}/.local/share/hefesto-dualsense4unix/bin/hefesto-
 readonly LEITOR_ANTICHEAT_TARGET="${HOME}/.local/share/hefesto-dualsense4unix/bin/anticheat_conhecido.json"
 if [[ "${DRY_RUN:-0}" -eq 1 && -f "${LEITOR_SRC}" ]]; then
     _faria "instalar o leitor do estado do jogo em ${LEITOR_TARGET}"
-elif [[ -f "${LEITOR_SRC}" && -f "${LEITOR_ANTICHEAT_SRC}" ]]; then
-    por_o_executavel "${LEITOR_TARGET}" "${LEITOR_SRC}"
-    install -Dm644 "${LEITOR_ANTICHEAT_SRC}" "${LEITOR_ANTICHEAT_TARGET}"
+fi
+if [[ -f "${LEITOR_SRC}" && -f "${LEITOR_ANTICHEAT_SRC}" ]]; then
+    cria_arquivo "${LEITOR_SRC}" "${LEITOR_TARGET}" 755
+    cria_arquivo "${LEITOR_ANTICHEAT_SRC}" "${LEITOR_ANTICHEAT_TARGET}" 644
 else
     warn "leitor_do_estado.py ou anticheat_conhecido.json ausente — a chave Memória do Modo imersão não lê o jogo"
 fi
@@ -3535,10 +3573,10 @@ _peca_gdk_instalar() {
         _peca_ok="${_peca_tmp}/construida/${arquivo}"
     fi
     if [[ -n "${_peca_ok}" ]]; then
-        install -Dm644 "${_peca_ok}" "${alvo}"
+        cria_arquivo "${_peca_ok}" "${alvo}" 644
         ok
     elif [[ -n "${_peca_de_antes}" ]]; then
-        install -Dm644 "${_peca_de_antes}" "${alvo}"
+        cria_arquivo "${_peca_de_antes}" "${alvo}" 644
         printf '      %s: entrou a peça de antes que o pino ainda aceita (a do pino chega com a próxima versão)\n' "${nome}"
     elif _peca_no_alvo="$(_peca_gdk_sha "${alvo}")" && [[ -n "${_peca_no_alvo}" && "${_peca_anteriores}" == *" ${_peca_no_alvo} "* ]]; then
         printf '      %s: segue a peça de antes que o pino ainda aceita (o download e a compilação local não deram a do pino)\n' "${nome}"
@@ -3549,11 +3587,16 @@ _peca_gdk_instalar() {
 }
 if [[ "${DRY_RUN:-0}" -eq 1 && -f "${PECA_GDK_PINO}" ]]; then
     _faria "pôr a peça GDK em ${PECA_GDK_TARGET} e o GameInput em ${PECA_GAMEINPUT_TARGET} (baixados pelo pino ou compilados aqui, se o sha256 bater), com o aviso de licença da origem em ${PECA_LICENCA_TARGET}"
+    cria_pasta "${PECA_GDK_TARGET%/*}"
+    anota_efeito arquivo "${PECA_GDK_TARGET}"
+    cria_pasta "${PECA_GAMEINPUT_TARGET%/*}"
+    anota_efeito arquivo "${PECA_GAMEINPUT_TARGET}"
+    [[ ! -f "${PECA_LICENCA_SRC}" ]] || cria_arquivo "${PECA_LICENCA_SRC}" "${PECA_LICENCA_TARGET}" 644
 elif [[ -f "${PECA_GDK_PINO}" ]]; then
     _peca_gdk_instalar "a peça GDK" sha256 url xgameruntime.dll "${PECA_GDK_TARGET}"
     _peca_gdk_instalar "o GameInput do Hefesto" gameinput_sha256 gameinput_url gameinput.dll "${PECA_GAMEINPUT_TARGET}"
     if [[ -f "${PECA_GDK_TARGET}" || -f "${PECA_GAMEINPUT_TARGET}" ]] && [[ -f "${PECA_LICENCA_SRC}" ]]; then
-        install -Dm644 "${PECA_LICENCA_SRC}" "${PECA_LICENCA_TARGET}"
+        cria_arquivo "${PECA_LICENCA_SRC}" "${PECA_LICENCA_TARGET}" 644
     fi
 else
     warn "assets/gdk-runtime/pino.txt ausente — a peça GDK não foi instalada"
@@ -3570,15 +3613,15 @@ readonly LOCALE_SRC="${ROOT_DIR}/locale"
 readonly LOCALE_TARGET="${HOME}/.local/share/locale"
 if [[ "${DRY_RUN:-0}" -eq 1 && -d "${LOCALE_SRC}" ]]; then
     _faria "copiar os catálogos de tradução (.mo) de locale/ para ${LOCALE_TARGET}/"
-elif [[ -d "${LOCALE_SRC}" ]]; then
+fi
+if [[ -d "${LOCALE_SRC}" ]]; then
     for lang_dir in "${LOCALE_SRC}"/*/; do
         [[ -d "${lang_dir}" ]] || continue
         lang="$(basename "${lang_dir}")"
         src_mo="${lang_dir}LC_MESSAGES/hefesto-dualsense4unix.mo"
         [[ -f "${src_mo}" ]] || continue
         target_dir="${LOCALE_TARGET}/${lang}/LC_MESSAGES"
-        mkdir -p "${target_dir}"
-        cp -f "${src_mo}" "${target_dir}/hefesto-dualsense4unix.mo"
+        cria_arquivo "${src_mo}" "${target_dir}/hefesto-dualsense4unix.mo" 644
     done
 fi
 
@@ -3608,7 +3651,7 @@ install_osk_host
 readonly DESINSTALADOR_TARGET="${HOME}/.local/share/hefesto-dualsense4unix/bin/hefesto-desinstalar"
 
 gravar_o_desinstalador() {
-    {
+    cria_conteudo "${DESINSTALADOR_TARGET}" 755 < <(
         printf '#!/usr/bin/env bash\n'
         printf 'RAIZ=%q\n' "${ROOT_DIR}"
         cat <<'CORPO'
@@ -3619,8 +3662,8 @@ printf 'A pasta da instalação (%s) não existe mais, e é lá que o desinstala
 printf 'Para desfazer: git clone https://github.com/Hefesto-Team/hefesto-dualsense4unix.git, e ./uninstall.sh de dentro da pasta nova.\n' >&2
 exit 3
 CORPO
-    } | por_o_executavel "${DESINSTALADOR_TARGET}"
-    ln -sf "${DESINSTALADOR_TARGET}" "${BIN_DIR}/hefesto-desinstalar"
+    )
+    cria_link "${DESINSTALADOR_TARGET}" "${BIN_DIR}/hefesto-desinstalar"
 }
 
 step "5/11" "symlink ${BIN_DIR}/hefesto-dualsense4unix"
@@ -3629,17 +3672,16 @@ if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
     _faria "criar o link ${BIN_DIR}/hefesto-dualsense4unix -> ${VENV_DIR}/bin/hefesto-dualsense4unix"
     _faria "criar o link ${BIN_DIR}/hefesto-launch -> ${LAUNCH_WRAPPER_TARGET}"
     _faria "copiar a chave de desligar tudo para ${BIN_DIR}/hefesto-chave"
-else
-ln -sf "${VENV_DIR}/bin/hefesto-dualsense4unix" "${BIN_DIR}/hefesto-dualsense4unix"
-if [[ -x "${LAUNCH_WRAPPER_TARGET}" ]]; then
-    ln -sf "${LAUNCH_WRAPPER_TARGET}" "${BIN_DIR}/hefesto-launch"
+fi
+cria_link "${VENV_DIR}/bin/hefesto-dualsense4unix" "${BIN_DIR}/hefesto-dualsense4unix"
+if [[ "${DRY_RUN:-0}" -eq 1 || -x "${LAUNCH_WRAPPER_TARGET}" ]]; then
+    cria_link "${LAUNCH_WRAPPER_TARGET}" "${BIN_DIR}/hefesto-launch"
 fi
 
 if [[ -f "${ROOT_DIR}/scripts/hefesto-chave.sh" ]]; then
-    por_o_executavel "${BIN_DIR}/hefesto-chave" "${ROOT_DIR}/scripts/hefesto-chave.sh"
+    cria_arquivo "${ROOT_DIR}/scripts/hefesto-chave.sh" "${BIN_DIR}/hefesto-chave" 755
 fi
 gravar_o_desinstalador
-fi
 ok
 
 step "5b" "as extensões de fábrica que vêm de um endereço (o Gerenciador de Tema)"
@@ -3708,14 +3750,16 @@ else
 
         if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
             _faria "copiar ${HOTPLUG_UNIT_TARGET} e habilitá-lo (a janela abre sozinha quando o DualSense é plugado)"
+            cria_arquivo "${HOTPLUG_UNIT_SRC}" "${HOTPLUG_UNIT_TARGET}" 644
+            anota_efeito_do_enable "${USER_UNIT_DIR}" "${HOTPLUG_UNIT_SRC}"
         elif [[ ! -f "${HOTPLUG_UNIT_SRC}" ]]; then
             warn "${HOTPLUG_UNIT_SRC} ausente — reinstale o repo"
         else
-            mkdir -p "${USER_UNIT_DIR}"
-            cp -f "${HOTPLUG_UNIT_SRC}" "${HOTPLUG_UNIT_TARGET}"
+            cria_arquivo "${HOTPLUG_UNIT_SRC}" "${HOTPLUG_UNIT_TARGET}" 644
             if command -v systemctl >/dev/null 2>&1; then
                 systemctl --user daemon-reload >/dev/null 2>&1 || true
                 if systemctl --user enable hefesto-dualsense4unix-gui-hotplug.service >/dev/null 2>&1; then
+                    anota_efeito_do_enable "${USER_UNIT_DIR}" "${HOTPLUG_UNIT_SRC}"
                     printf '      habilitado\n'
                 else
                     warn "enable falhou — habilite manualmente"
@@ -3777,17 +3821,16 @@ escrever_a_unit() {
         palavras="${par#*=}"
         texto=${texto//"${marcador}"/"${palavras}"}
     done
-    printf '%s\n' "${texto}" > "${destino}"
+    cria_conteudo "${destino}" 644 <<<"${texto}"
 }
 
 instalar_a_partida() {
     local py
-    por_o_executavel "${PING_TARGET}" "${ROOT_DIR}/scripts/ping_da_presenca.py"
-    por_o_executavel "${PARTIDA_TARGET}" "${ROOT_DIR}/scripts/partida_que_falhou.py"
-    install -Dm644 "${ROOT_DIR}/scripts/lib/saude_da_venv.sh" "${SAUDE_TARGET}"
+    cria_arquivo "${ROOT_DIR}/scripts/ping_da_presenca.py" "${PING_TARGET}" 755
+    cria_arquivo "${ROOT_DIR}/scripts/partida_que_falhou.py" "${PARTIDA_TARGET}" 755
+    cria_arquivo "${ROOT_DIR}/scripts/lib/saude_da_venv.sh" "${SAUDE_TARGET}" 644
     py="$(_python_absoluto_do_sistema)"
-    mkdir -p "${DAEMON_DROPIN_DIR}"
-    cat > "${DAEMON_DROPIN}" <<DROPIN
+    cria_conteudo "${DAEMON_DROPIN}" 644 <<DROPIN
 [Service]
 ExecCondition=/bin/bash -c '[ -r "\$\$1" ] || exit 0; . "\$\$1"; shift; venv_condicao_da_partida "\$\$@"' -- $(_palavras_para_a_unit "${SAUDE_TARGET}" "${VENV_DIR:-${ROOT_DIR}/.venv}" "${py}" "${PARTIDA_TARGET}" "${PING_TARGET}")
 DROPIN
@@ -3851,11 +3894,14 @@ elif [[ "${DRY_RUN:-0}" -eq 1 ]]; then
         _faria "tirar a MÁSCARA da unit do daemon (a unit está mascarada por 'hefesto-chave off') antes de gravá-la — sem isto o cp escreveria dentro de /dev/null e a unit sumiria no próximo 'hefesto-chave on'"
     fi
     _faria "copiar ${DAEMON_UNIT_TARGET} e recarregar o systemd do usuário"
+    cria_arquivo "${DAEMON_UNIT_SRC}" "${DAEMON_UNIT_TARGET}" 644
     _faria "pôr em ${PARTIDA_DIR} o ping e o motivo da partida, e em ${DAEMON_DROPIN} a condição que pula o serviço com a .venv doente"
+    instalar_a_partida
     _CHAVE_POSTA="${XDG_CONFIG_HOME:-${HOME}/.config}/${APP_ID}/DESLIGADO-pela-chave.flag"
     if [[ -f "${_CHAVE_POSTA}" ]]; then
         _nao_faria "subir o daemon: o Hefesto está DESLIGADO pela chave (${_CHAVE_POSTA}); a decisão é sua e o ensaio não a desfaz"
     elif [[ "${enable_daemon}" -eq 1 ]]; then
+        anota_efeito_do_enable "${DAEMON_USER_UNIT_DIR}" "${DAEMON_UNIT_SRC}"
         _faria "habilitar o daemon no boot e REINICIÁ-LO agora — o daemon em execução CAI e volta, e os controles conectados piscam nesse instante"
     elif systemctl --user is-active --quiet "${DAEMON_UNIT_NAME}"; then
         _faria "REINICIAR o daemon que já está no ar (para não ficar rodando o binário antigo); NÃO habilitar o auto-start"
@@ -3863,7 +3909,7 @@ elif [[ "${DRY_RUN:-0}" -eq 1 ]]; then
         _nao_faria "habilitar nem subir o daemon (você respondeu que não, e ele não está no ar)"
     fi
 else
-    mkdir -p "${DAEMON_USER_UNIT_DIR}"
+    cria_pasta "${DAEMON_USER_UNIT_DIR}"
 
     if command -v systemctl >/dev/null 2>&1 \
        && [[ -L "${DAEMON_UNIT_TARGET}" ]] \
@@ -3873,7 +3919,7 @@ else
         printf '      a unit estava MASCARADA (hefesto-chave off) — máscara retirada para a unit poder ser gravada\n'
     fi
 
-    cp -f "${DAEMON_UNIT_SRC}" "${DAEMON_UNIT_TARGET}"
+    cria_arquivo "${DAEMON_UNIT_SRC}" "${DAEMON_UNIT_TARGET}" 644
     instalar_a_partida
     systemctl --user daemon-reload >/dev/null 2>&1 || true
 
@@ -3887,6 +3933,7 @@ else
     _TROCA_ADIADA=0
     if [[ "${enable_daemon}" -eq 1 ]] && jogo_em_cena; then
         systemctl --user enable "${DAEMON_UNIT_NAME}" >/dev/null 2>&1 || true
+        anota_efeito_do_enable "${DAEMON_USER_UNIT_DIR}" "${DAEMON_UNIT_SRC}"
         _TROCA_ADIADA=1
     elif systemctl --user is-active --quiet "${DAEMON_UNIT_NAME}" && jogo_em_cena; then
         _TROCA_ADIADA=1
@@ -3902,6 +3949,7 @@ else
         else
             warn "o daemon não ficou habilitado e no ar (${VISTO_NO_DAEMON:-o systemctl enable falhou}) — veja: journalctl --user -u hefesto-dualsense4unix.service -n 50"
         fi
+        anota_efeito_do_enable "${DAEMON_USER_UNIT_DIR}" "${DAEMON_UNIT_SRC}"
     else
         if systemctl --user is-active --quiet "${DAEMON_UNIT_NAME}"; then
             cumprir_a_troca daemon
@@ -3941,8 +3989,10 @@ elif [[ ! -f "${PRESENCA_UNIT_SRC}" ]]; then
     warn "unit de presença ausente em assets/ — reinstale o repo"
 elif [[ "${DRY_RUN:-0}" -eq 1 ]]; then
     _faria "copiar ${PRESENCA_UNIT_TARGET} (o ping pelo Python do sistema, sem a .venv) e habilitá-la (com o daemon desligado, o controle volta ao sistema depois do login)"
+    instalar_a_partida
+    cria_arquivo "${PRESENCA_UNIT_SRC}" "${PRESENCA_UNIT_TARGET}" 644
+    anota_efeito_do_enable "${DAEMON_USER_UNIT_DIR}" "${PRESENCA_UNIT_SRC}"
 else
-    mkdir -p "${DAEMON_USER_UNIT_DIR}"
     instalar_a_partida
     escrever_a_unit "${PRESENCA_UNIT_SRC}" "${PRESENCA_UNIT_TARGET}" \
         "__PYTHON__ -m hefesto_dualsense4unix.integrations.hidraw_broker_client --ping=$(_palavras_para_a_unit "$(_python_absoluto_do_sistema)" -I "${PING_TARGET}")" \
@@ -3952,6 +4002,7 @@ else
     fi
     systemctl --user daemon-reload >/dev/null 2>&1 || true
     if systemctl --user enable --now "${PRESENCA_UNIT_NAME}" >/dev/null 2>&1; then
+        anota_efeito_do_enable "${DAEMON_USER_UNIT_DIR}" "${PRESENCA_UNIT_SRC}"
         printf '      presença habilitada (com o daemon desligado, o controle volta ao sistema)\n'
     else
         warn "enable da presença falhou — habilite: systemctl --user enable --now ${PRESENCA_UNIT_NAME}"
@@ -3978,23 +4029,25 @@ else
 
     if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
         _faria "instalar o vigia do kernel em ${STORM_SCRIPT_TARGET}"
+        cria_arquivo "${STORM_SCRIPT_SRC}" "${STORM_SCRIPT_TARGET}" 755
         _faria "copiar ${STORM_UNIT_TARGET} e habilitá-lo (log em ${HOME}/.local/state/hefesto-dualsense4unix/kernel.log)"
+        cria_arquivo "${STORM_UNIT_SRC}" "${STORM_UNIT_TARGET}" 644
+        anota_efeito_do_enable "${STORM_USER_UNIT_DIR}" "${STORM_UNIT_SRC}"
         if [[ "${_storm_ativa}" -eq 1 ]]; then
+            anota_efeito arquivo "${STORM_MARCA}"
             _faria "gravar o boot de agora em ${STORM_MARCA} e REINICIAR a vigia que já roda (sem reler o boot, para não duplicar o kernel.log)"
         fi
     elif [[ ! -f "${STORM_SCRIPT_SRC}" || ! -f "${STORM_UNIT_SRC}" ]]; then
         warn "kernel-watch: arquivos-fonte ausentes — reinstale o repo"
     else
-        mkdir -p "${STORM_SCRIPT_DIR}" "${STORM_USER_UNIT_DIR}"
-        por_o_executavel "${STORM_SCRIPT_TARGET}" "${STORM_SCRIPT_SRC}"
-        cp -f "${STORM_UNIT_SRC}" "${STORM_UNIT_TARGET}"
+        cria_arquivo "${STORM_SCRIPT_SRC}" "${STORM_SCRIPT_TARGET}" 755
+        cria_arquivo "${STORM_UNIT_SRC}" "${STORM_UNIT_TARGET}" 644
         if command -v systemctl >/dev/null 2>&1; then
             systemctl --user daemon-reload >/dev/null 2>&1 || true
             if [[ "${_storm_ativa}" -eq 1 ]]; then
                 _storm_boot="$(cat /proc/sys/kernel/random/boot_id 2>/dev/null || true)"
                 if [[ -n "${_storm_boot}" ]]; then
-                    mkdir -p "$(dirname "${STORM_MARCA}")"
-                    printf '%s\n' "${_storm_boot}" > "${STORM_MARCA}"
+                    cria_conteudo "${STORM_MARCA}" 644 <<<"${_storm_boot}"
                 fi
                 systemctl --user enable hefesto-dualsense4unix-storm-watch.service >/dev/null 2>&1 || true
                 if systemctl --user restart hefesto-dualsense4unix-storm-watch.service >/dev/null 2>&1; then
@@ -4007,6 +4060,7 @@ else
             else
                 warn "enable falhou — habilite: systemctl --user enable --now hefesto-dualsense4unix-storm-watch.service"
             fi
+            anota_efeito_do_enable "${STORM_USER_UNIT_DIR}" "${STORM_UNIT_SRC}"
         else
             warn "systemctl ausente — unit copiada mas não habilitada"
         fi
@@ -4277,18 +4331,23 @@ fi
 
 if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
     _faria "instalar o vigia do vdf em ${HOME}/.config/systemd/user/hefesto-steam-input-guard.{path,timer,service} e habilitá-lo (repõe o que a Steam reescrever ao sair)"
+    for _guard_ext in path timer service; do
+        cria_arquivo "${ROOT_DIR}/assets/hefesto-steam-input-guard.${_guard_ext}" \
+            "${HOME}/.config/systemd/user/hefesto-steam-input-guard.${_guard_ext}" 644
+    done
+    unset _guard_ext
+    anota_efeito_do_enable "${HOME}/.config/systemd/user" "${ROOT_DIR}"/assets/hefesto-steam-input-guard.{path,timer}
     _faria "  (religa o pré-cache de shaders da Steam que uma versão anterior do Hefesto desligou, só com a Steam fechada; o que você desligou fica)"
     if [[ "${KEEP_STEAM_INPUT}" -eq 1 ]]; then
         _faria "  (com --keep-steam-input, sem a linha que desliga o Steam Input: ele repõe só o atalho de inicialização e o Proton pinado)"
     fi
 else
     USER_UNIT_DIR="${HOME}/.config/systemd/user"
-    mkdir -p "${USER_UNIT_DIR}"
     _guard_ok=1
-    install -Dm644 "${ROOT_DIR}/assets/hefesto-steam-input-guard.path" \
-        "${USER_UNIT_DIR}/hefesto-steam-input-guard.path" 2>/dev/null || _guard_ok=0
-    install -Dm644 "${ROOT_DIR}/assets/hefesto-steam-input-guard.timer" \
-        "${USER_UNIT_DIR}/hefesto-steam-input-guard.timer" 2>/dev/null || _guard_ok=0
+    cria_arquivo "${ROOT_DIR}/assets/hefesto-steam-input-guard.path" \
+        "${USER_UNIT_DIR}/hefesto-steam-input-guard.path" 644 2>/dev/null || _guard_ok=0
+    cria_arquivo "${ROOT_DIR}/assets/hefesto-steam-input-guard.timer" \
+        "${USER_UNIT_DIR}/hefesto-steam-input-guard.timer" 644 2>/dev/null || _guard_ok=0
     SENTINELA_PY="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/sentinela_do_wrapper.py"
     OPCOES_POR_JOGO_PY="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/opcoes_por_jogo.py"
     SHADERS_DA_STEAM_PY="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/shaders_da_steam.py"
@@ -4300,20 +4359,16 @@ else
         _guard_linhas_que_saem+=(-e '/^ExecStart=.*__SCRIPT__/d')
     fi
     _guard_tmp="$(mktemp)"
-    if sed -e '' ${_guard_linhas_que_saem[@]+"${_guard_linhas_que_saem[@]}"} \
+    if ! sed -e '' ${_guard_linhas_que_saem[@]+"${_guard_linhas_que_saem[@]}"} \
         "${ROOT_DIR}/assets/hefesto-steam-input-guard.service" > "${_guard_tmp}" 2>/dev/null \
-       && escrever_a_unit "${_guard_tmp}" "${_guard_tmp}" \
+       || ! escrever_a_unit "${_guard_tmp}" "${USER_UNIT_DIR}/hefesto-steam-input-guard.service" \
         "__SCRIPT__=$(_palavras_para_a_unit "${ROOT_DIR}/scripts/disable_steam_input.sh")" \
         "__SENTINELA__=$(_palavras_para_a_unit "${SENTINELA_PY}")" \
         "__PYTHON_DO_PINO__=$(_palavras_para_a_unit "${PYTHON_DO_PINO[@]}")" \
         "__PROTON_PIN__=$(_palavras_para_a_unit "${PROTON_PIN_PY}")" \
         "__OPCOES_POR_JOGO__=$(_palavras_para_a_unit "${OPCOES_POR_JOGO_PY}")" \
         "__SHADERS_DA_STEAM__=$(_palavras_para_a_unit "${SHADERS_DA_STEAM_PY}")" \
-        "__STEAM_VIVA__=$(_palavras_para_a_unit "${ROOT_DIR}/scripts/steam_viva.sh")" \
-       && [[ -s "${_guard_tmp}" ]]; then
-        install -Dm644 "${_guard_tmp}" "${USER_UNIT_DIR}/hefesto-steam-input-guard.service" \
-            2>/dev/null || _guard_ok=0
-    else
+        "__STEAM_VIVA__=$(_palavras_para_a_unit "${ROOT_DIR}/scripts/steam_viva.sh")"; then
         _guard_ok=0
     fi
     rm -f "${_guard_tmp}"
@@ -4323,6 +4378,7 @@ else
     unset _guard_ok _guard_tmp _guard_linhas_que_saem
     if systemctl --user daemon-reload 2>/dev/null \
        && systemctl --user enable hefesto-steam-input-guard.path hefesto-steam-input-guard.timer 2>/dev/null; then
+        anota_efeito_do_enable "${USER_UNIT_DIR}" "${ROOT_DIR}"/assets/hefesto-steam-input-guard.{path,timer}
         printf '      guard do Steam Input + wrapper habilitado (path + timer 30min; liga no fim do install)\n'
     else
         warn "não consegui habilitar o guard --user (sessão systemd ausente?) — será pego no próximo login"
@@ -4493,6 +4549,7 @@ if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
     exit 0
 fi
 _fechar_o_tempo_dos_passos
+fechar_o_recibo || warn "não consegui fechar o recibo do que este install criou em ${RECIBO_DO_INSTALL} — rode ./install.sh de novo antes de desinstalar"
 printf '\n'
 printf '─────────────────────────────────────────\n'
 printf ' Hefesto - DualSense4Unix instalado\n'

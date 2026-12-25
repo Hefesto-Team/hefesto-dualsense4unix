@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import Counter
 import importlib.metadata as metadata
 import json
 import shutil
@@ -896,7 +897,8 @@ def _trecho(comeca, acaba, inclui_o_fim):
 
 BUILD_DEB = RAIZ / "scripts" / "build_deb.sh"
 LANCA = RAIZ / "assets" / "hefesto-launch.sh"
-_POR = re.compile(r'por_o_executavel "([^"]+)"(?: "([^"]+)")?(?: <<(\w+))?')
+RECIBO_LIB = RAIZ / "scripts/lib/recibo_do_install.sh"
+_POR = re.compile(r'(?:cria_arquivo "(?P<origem>[^"]+)"|cria_conteudo) "(?P<destino>[^"]+)" 755(?: <<(?P<marca>\w+))?')
 _SOLTO = re.compile(r"^(?!\s*_faria)(?!.*\bsudo\b).*(chmod (\+x|0?755)|install -D?m ?0?755)")
 
 
@@ -917,12 +919,10 @@ def _executaveis_do_install(texto):
     linhas = texto.splitlines()
     achados = []
     for i, linha in enumerate(linhas):
-        if "por_o_executavel()" in linha or linha.lstrip().startswith("_faria"):
-            continue
         casou = _POR.search(linha)
         if not casou:
             continue
-        destino, origem, marca = casou.groups()
+        origem, destino, marca = casou.group("origem", "destino", "marca")
         if marca:
             achados.append((destino, linhas[i + 1]))
         elif origem:
@@ -933,8 +933,7 @@ def _executaveis_do_install(texto):
                 primeira = "#!python3"
             achados.append((destino, primeira))
         else:
-            abre = next(j for j in range(i, -1, -1) if linhas[j].strip() == "{")
-            achados.append((destino, re.search(r"printf '([^']*)'", linhas[abre + 1])[1]))
+            achados.append((destino, re.search(r"printf '([^']*)'", linhas[i + 1])[1]))
     return achados
 
 
@@ -944,8 +943,6 @@ def test_todo_executavel_do_install_comeca_com_o_interpretador_e_troca_de_uma_ve
     nomes = {Path(d).name for d, _ in achados}
     assert {"${LAUNCHER}", "${DESINSTALADOR_TARGET}", "${LAUNCH_WRAPPER_TARGET}", "hefesto-chave"} <= nomes
     assert [d for d, primeira in achados if not primeira.startswith("#!")] == []
-    funcao = _trecho("por_o_executavel() {", "}", True)
-    assert '.novo.$$' in funcao and 'mv -f "${novo}" "${destino}"' in funcao
     soltos = [linha.strip() for linha in texto.splitlines() if _SOLTO.search(linha)
               and "${novo}" not in linha]
     assert soltos == []
@@ -977,11 +974,12 @@ def test_o_lancador_gravado_executa_e_abre_a_janela(tmp_path):
     roteiro = "\n".join([
         "set -euo pipefail",
         f'ROOT_DIR="{raiz}" LAUNCHER="{lancador}"',
-        _trecho("por_o_executavel() {", "}", True),
+        f'source "{RECIBO_LIB}"',
         _trecho("gravar_o_lancador() {", "}", True),
         "gravar_o_lancador",
     ])
-    subprocess.run(["bash", "-c", roteiro], check=True, timeout=30, capture_output=True, text=True)
+    subprocess.run(["bash", "-c", roteiro], check=True, timeout=30, capture_output=True, text=True,
+                   env={**os.environ, "HOME": str(tmp_path / "lar"), "XDG_STATE_HOME": str(tmp_path / "estado")})
     assert [f.name for f in lancador.parent.iterdir()] == [lancador.name]
     subprocess.run([str(lancador), "--abre", "x"], check=True, timeout=30,
                    env={**os.environ, "HOME": str(tmp_path / "lar")})
@@ -1011,7 +1009,7 @@ def _instalar(pasta, ensaio, venv):
     doente = "printf 'doente\\n'; return 0" if venv == "doente" else "return 1"
     roteiro = "\n".join([
         "set -euo pipefail",
-        f'source "{LIB}"',
+        f'source "{LIB}"', f'source "{RECIBO_LIB}"',
         f"venv_doente() {{ {doente}; }}",
         "venv_fora_do_sistema() { return 1; }",
         '_faria() { printf "FARIA %s\\n" "$*"; }',
@@ -1077,7 +1075,7 @@ for site in "${{@: -1}}"/lib/python3*/site-packages; do cp -r "{raiz}/pip" "$sit
         _gravar(venv / "presa" / "arquivo", "x")
         (venv / "presa").chmod(0o555)
     roteiro = "\n".join([
-        "set -euo pipefail", f'source "{LIB}"', "WITH_DEV=0 AUTO_YES=1 _RC_PACOTE_A_MEIO=75",
+        "set -euo pipefail", f'source "{LIB}"', f'source "{RECIBO_LIB}"', "WITH_DEV=0 AUTO_YES=1 _RC_PACOTE_A_MEIO=75",
         f'DRY_RUN={ensaio} ROOT_DIR="{raiz}" _VENV_PYTHON="{python}"',
         _trecho("readonly VENV_DIR=", "readonly APP_ID", False),
         _trecho('_FALTA_NA_VENV=""', "_garantir_deps_de_sistema() {", False),
@@ -7312,10 +7310,9 @@ def test_o_python_de_trecho_dos_scripts_nao_le_a_pasta_de_onde_se_roda():
     assert soltos == {"scripts/build_appimage.sh", "scripts/build_flatpak.sh"}
 
 
-def test_o_que_o_install_poe_no_lar_esta_no_inventario_do_desinstalar(tmp_path):
+def _ensaiar(lar, script, *argumentos):
     exigir_caixa_do_bwrap()
-    lar, uid = tmp_path / "lar", os.getuid()
-    lar.mkdir()
+    uid = os.getuid()
     ensaio = subprocess.run(
         ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs",
          "/run", "--dir", "/run/systemd/system", "--dir", f"/run/user/{uid}", "--setenv", "XDG_RUNTIME_DIR", f"/run/user/{uid}", "--ro-bind",
@@ -7323,12 +7320,161 @@ def test_o_que_o_install_poe_no_lar_esta_no_inventario_do_desinstalar(tmp_path):
          *(f for v in ("XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME",
                        "DBUS_SESSION_BUS_ADDRESS", "WAYLAND_DISPLAY", "DISPLAY") for f in ("--unsetenv", v)),
          "--unshare-pid", "--unshare-net", "--unshare-ipc", "--die-with-parent", "--new-session",
-         "bash", "install.sh", "--dry-run"], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+         "bash", script, "--dry-run", *argumentos], stdin=subprocess.DEVNULL, capture_output=True, text=True,
         timeout=300, check=False)
-    assert ensaio.returncode == 0, ensaio.stdout[-2000:]
+    assert ensaio.returncode == 0, ensaio.stdout[-2000:] + ensaio.stderr[-2000:]
+    return ensaio.stdout
+
+
+@pytest.fixture(scope="module")
+def ensaio_do_install(tmp_path_factory):
+    lar = tmp_path_factory.mktemp("ensaio") / "lar"
+    lar.mkdir()
+    return lar, _ensaiar(lar, "install.sh")
+
+
+def _linhas_do(verbo, saida):
+    return [linha.split("\t")[1:] for linha in saida.splitlines() if linha.startswith(f"{verbo}\t")]
+
+
+RAIZES_DO_SISTEMA = ("/etc/", "/usr/local/", "/var/lib/hefesto-")
+
+
+def test_o_ensaio_do_install_diz_cada_caminho_que_criaria_e_nao_escreve(ensaio_do_install):
+    lar, saida = ensaio_do_install
+    criaria = _linhas_do("CRIA", saida)
+    assert len(criaria) > 100 and list(lar.iterdir()) == []
+    assert [c for _, c, _ in criaria if not c.startswith((f"{lar}/", *RAIZES_DO_SISTEMA))] == []
+    assert {t for _, _, t in criaria} == {"arquivo", "pasta", "link", "cache"}
+    contas = dict(re.findall(r"^   (\w+) +(\d+)$", saida, re.M))
+    por_raiz = Counter(r for r, _, _ in criaria)
+    assert contas == {r: str(n) for r, n in por_raiz.items()}
+    assert set(por_raiz) >= {"bin", "aplicativos", "icones", "dados", "estado", "autostart", "unidades", "sistema"}
+
+
+CRIADOR = re.compile(
+    r"(?:^|&& |\|\| |\{ |\| |! |; |\()(?:sudo )?(?:mkdir|install -|cp|ln|mv|tee|touch|sed -i|convert \")"
+    r"|(?<![\d&-])>>? ?\"(?!/dev/null)")
+CRIA_FORA_DOS_VERBOS = {
+    "${_PULOS_DE_ROOT": "diário install-*, que o desinstalar tira pelo nome",
+    "${_TEMPO_DOS_PASSOS": "diário install-*, que o desinstalar tira pelo nome",
+    "install-escolhas": "diário install-*, que o desinstalar tira pelo nome",
+    "${_PIP_REGISTRO}": "diário install-*, que o desinstalar tira pelo nome",
+    "install-pip-atualizacao.log": "diário install-*, que o desinstalar tira pelo nome",
+    '> "$_tmp"': "temporário do run_pkg",
+    "install-em-curso": "fica no /run e some com a sessão",
+    '"${pasta}" || return 0': "fica no /run e some com a sessão",
+    "${arquivo}.$$.tmp": "fica no /run e some com a sessão",
+    "${VENV_NOVA%/*}": "a build/ da árvore, fora do lar",
+    "enable_autosuspend": "parâmetro do kernel no sysfs",
+    '"${novo}': "a obra do repositório do PipeWire, que o anota_efeito anota pronta",
+    "${obra}": "temporário da obra do repositório do PipeWire",
+    "${gnupg}": "temporário da obra do repositório do PipeWire",
+    '> "${log}"': "registro do construtor, que o anota_efeito anota",
+    "${_lar}/.cache": "lar temporário da prova do GStreamer",
+    "convert \"${ICON_SRC}\"": "ícone do ImageMagick, que o anota_efeito anota",
+    "Autostart": "o rascunho do autostart, que o cria_arquivo publica",
+    "${_guard_tmp}": "temporário da unidade do vigia",
+}
+
+
+def _codigo_do_install():
+    linhas = [linha.strip() for linha in _texto(INSTALL).splitlines()]
+    return [linha for linha in linhas if not re.match(r"(warn|_faria|_faria_root|_nao_faria|step|die) ", linha)
+            and "|| warn \"  sudo" not in linha]
+
+
+def test_nenhuma_linha_do_install_cria_caminho_fora_dos_verbos_do_recibo():
+    criam = [linha for linha in _codigo_do_install() if CRIADOR.search(linha)]
+    assert [linha for linha in criam if not any(e in linha for e in CRIA_FORA_DOS_VERBOS)] == []
+    assert [e for e in CRIA_FORA_DOS_VERBOS if not any(e in linha for linha in criam)] == []
+    assert len(CRIA_FORA_DOS_VERBOS) <= 19
+
+
+def test_o_que_um_comando_de_fora_cria_ganha_linha_no_recibo():
+    codigo = _codigo_do_install()
+    de_fora = [i for i, linha in enumerate(codigo) if re.search(
+        r"systemctl --user enable |&& (gtk-update-icon-cache|update-desktop-database) -q", linha)]
+    assert len(de_fora) >= 8
+    assert [codigo[i] for i in de_fora if not any("anota_efeito" in c for c in codigo[i:i + 13])] == []
+
+
+def _pelo_recibo(casa, gesto, **ambiente):
+    return subprocess.run(["bash", "-c", f'set -euo pipefail; source "{RECIBO_LIB}"\n{gesto}'],
+                          env={**{k: v for k, v in os.environ.items() if k != "XDG_STATE_HOME"},
+                               "HOME": str(casa), **ambiente},
+                          capture_output=True, text=True, check=False, timeout=60)
+
+
+GESTO_DOS_VERBOS = """
+printf 'um\\n' > "$HOME/origem"
+cria_arquivo "$HOME/origem" "$HOME/.local/bin/um" 755
+cria_conteudo "$HOME/.config/autostart/dois.desktop" 644 <<< dois
+cria_link "$HOME/.local/bin/um" "$HOME/.local/bin/tres"
+cria_pasta "$HOME/.local/share/hefesto-dualsense4unix/quatro/cinco"
+printf '[Install]\\nWantedBy=default.target\\n' > "$HOME/seis.service"
+mkdir -p "$HOME/.config/systemd/user/default.target.wants"
+ln -s "$HOME/seis.service" "$HOME/.config/systemd/user/default.target.wants/seis.service"
+anota_efeito_do_enable "$HOME/.config/systemd/user" "$HOME/seis.service"
+"""
+
+
+def test_os_verbos_criam_anotam_o_sha_e_o_recibo_troca_de_uma_vez(tmp_path):
+    casa = tmp_path / "lar"
+    casa.mkdir()
+    recibo = casa / ".local/state/hefesto-dualsense4unix/recibo-do-install.tsv"
+    feito = _pelo_recibo(casa, GESTO_DOS_VERBOS)
+    assert feito.returncode == 0, feito.stderr
+    linhas = {c.removeprefix(f"{casa}/"): (t, r, s) for t, r, c, s in
+              (linha.split("\t") for linha in _texto(recibo).splitlines())}
+
+    def sha(texto):
+        return hashlib.sha256(texto.encode()).hexdigest()
+
+    assert linhas[".local/bin/um"] == ("arquivo", "bin", sha("um\n"))
+    assert linhas[".config/autostart/dois.desktop"] == ("arquivo", "autostart", sha("dois\n"))
+    assert linhas[".local/bin/tres"] == ("link", "bin", sha(f"{casa}/.local/bin/um\n"))
+    assert linhas[".local/share/hefesto-dualsense4unix/quatro/cinco"] == ("pasta", "dados", "-")
+    assert linhas[".local/state/hefesto-dualsense4unix"][0] == "pasta"
+    assert linhas[".config/systemd/user/default.target.wants/seis.service"][:2] == ("link", "unidades")
+    assert (casa / ".local/bin/um").stat().st_mode & 0o777 == 0o755
+    assert not [c for c in casa.rglob("*") if ".novo." in c.name]
+
+    antes, aberto = recibo.stat().st_ino, (casa / ".local/bin/um").open()
+    segundo = _pelo_recibo(casa, 'printf "outro\\n" > "$HOME/origem"\n'
+                                 'cria_arquivo "$HOME/origem" "$HOME/.local/bin/um" 755\n'
+                                 'rm "$HOME/.config/autostart/dois.desktop"\nfechar_o_recibo')
+    assert segundo.returncode == 0, segundo.stderr
+    fechado = [linha.split("\t") for linha in _texto(recibo).splitlines()]
+    assert aberto.read() == "um\n" and _texto(casa / ".local/bin/um") == "outro\n"
+    aberto.close()
+    assert recibo.stat().st_ino != antes and [f.name for f in recibo.parent.iterdir()] == [recibo.name]
+    caminhos = [c for _, _, c, _ in fechado]
+    assert len(caminhos) == len(set(caminhos)) == len(linhas) - 1
+    assert [s for _, _, c, s in fechado if c.endswith("/bin/um")] == [sha("outro\n")]
+
+
+def test_no_ensaio_os_verbos_dizem_e_nao_criam(tmp_path):
+    casa = tmp_path / "lar"
+    casa.mkdir()
+    (casa / "origem").write_text("um\n")
+    dito = _pelo_recibo(casa, 'cria_arquivo "$HOME/origem" "$HOME/.local/bin/um" 755\n'
+                              'cria_arquivo sudo "$HOME/origem" /etc/udev/rules.d/99-de-mentira.rules 644\n'
+                              'cria_conteudo "$HOME/.config/x" 644 <<< x\ncria_link a "$HOME/b"\nfechar_o_recibo',
+                        DRY_RUN="1")
+    assert dito.returncode == 0, dito.stderr
+    assert [(r, c.removeprefix(f"{casa}/")) for r, c, _ in _linhas_do("CRIA", dito.stdout)] == [
+        ("dados", ".local"), ("bin", ".local/bin"), ("bin", ".local/bin/um"),
+        ("udev", "/etc/udev/rules.d/99-de-mentira.rules"), ("dados", ".config"), ("dados", ".config/x"),
+        ("dados", "b")]
+    assert [c.name for c in casa.iterdir()] == ["origem"]
+
+
+def test_o_que_o_install_poe_no_lar_esta_no_inventario_do_desinstalar(ensaio_do_install):
+    lar, saida = ensaio_do_install
     inventario = _o_lar(lar, "o_lar_do_install")
     vistos = set()
-    for linha in ensaio.stdout.splitlines():
+    for linha in saida.splitlines():
         if "FARIA" not in linha or "apagar" in linha:
             continue
         for achado in re.findall(re.escape(str(lar)) + r"/([^\s:()]+)", linha):

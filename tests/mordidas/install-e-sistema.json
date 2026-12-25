@@ -170,14 +170,14 @@
   {
    "o_que": "o lançador da janela nasce com o interpretador na primeira linha",
    "arquivo": "install.sh",
-   "de": "    por_o_executavel \"${LAUNCHER}\" <<LAUNCH\n#!/usr/bin/env bash\n",
-   "para": "    por_o_executavel \"${LAUNCHER}\" <<LAUNCH\n",
+   "de": "    cria_conteudo \"${LAUNCHER}\" 755 <<LAUNCH\n#!/usr/bin/env bash\n",
+   "para": "    cria_conteudo \"${LAUNCHER}\" 755 <<LAUNCH\n",
    "antigos": []
   },
   {
    "o_que": "o executável escrito direto no caminho final, sem o .novo e o mv, é acusado",
    "arquivo": "install.sh",
-   "de": "    por_o_executavel \"${LAUNCH_WRAPPER_TARGET}\" \"${LAUNCH_WRAPPER_SRC}\"",
+   "de": "    cria_arquivo \"${LAUNCH_WRAPPER_SRC}\" \"${LAUNCH_WRAPPER_TARGET}\" 755",
    "para": "    install -Dm755 \"${LAUNCH_WRAPPER_SRC}\" \"${LAUNCH_WRAPPER_TARGET}\"",
    "antigos": []
   },
@@ -271,9 +271,9 @@
   },
   {
    "o_que": "o executável do install se copia por cima em vez de trocar de uma vez",
-   "arquivo": "install.sh",
-   "de": "    chmod 755 \"${novo}\" && mv -f \"${novo}\" \"${destino}\"\n",
-   "para": "    chmod 755 \"${novo}\" && cp -f \"${novo}\" \"${destino}\" && rm -f \"${novo}\"\n",
+   "arquivo": "scripts/lib/recibo_do_install.sh",
+   "de": "install -m \"${modo}\" -- \"${origem}\" \"${novo}\" && mv -fT -- \"${novo}\" \"${destino}\"",
+   "para": "install -m \"${modo}\" -- \"${origem}\" \"${novo}\" && cat \"${novo}\" > \"${destino}\" && rm -f -- \"${novo}\"",
    "antigos": []
   },
   {
@@ -676,6 +676,34 @@
    "de": "        if sudo dkms install \"${_pkg}/${_ver}\" -k \"${_outro}\" --force >/dev/null 2>&1; then",
    "para": "        if true; then",
    "antigos": []
+  },
+  {
+   "o_que": "o install volta a copiar um arquivo por fora dos verbos do recibo",
+   "arquivo": "install.sh",
+   "de": "    cria_arquivo \"${TERCEIRO_SRC}\" \"${TERCEIRO_TARGET}\" 644",
+   "para": "    install -Dm644 \"${TERCEIRO_SRC}\" \"${TERCEIRO_TARGET}\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o verbo do link cria e esquece de anotar no recibo",
+   "arquivo": "scripts/lib/recibo_do_install.sh",
+   "de": "    _anotar_no_recibo link \"$2\"\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o ensaio do install cria a pasta que só devia dizer",
+   "arquivo": "scripts/lib/recibo_do_install.sh",
+   "de": "    if [[ \"${DRY_RUN:-0}\" -ne 1 ]]; then\n        ${com[@]+\"${com[@]}\"} mkdir",
+   "para": "    if true; then\n        ${com[@]+\"${com[@]}\"} mkdir",
+   "antigos": []
+  },
+  {
+   "o_que": "a unidade se habilita e o link do .wants fica sem linha no recibo",
+   "arquivo": "install.sh",
+   "de": "--now \"${PRESENCA_UNIT_NAME}\" >/dev/null 2>&1; then\n        anota_efeito_do_enable \"${DAEMON_USER_UNIT_DIR}\" \"${PRESENCA_UNIT_SRC}\"\n",
+   "para": "--now \"${PRESENCA_UNIT_NAME}\" >/dev/null 2>&1; then\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -741,7 +769,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 367314,
-  "porque": "a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12 o exame do controle rebatizado, com o BlueZ de mentira, subiu o teto; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar e a que troca de lugar só depois do pip ganharam mordida; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar, a que troca de lugar só depois do pip e o registro do broker ganharam mordida; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar, a que troca de lugar só depois do pip, a preparação que só fecha a venv no fim e o registro do broker ganharam mordida; na junção do segundo lote de 25/12, com o fechamento da venv no lugar e os filhos do sudo, a soma dá 363735 Em 25/12/2026 a costura do lote soma testes de dois ramos: 367314 letras."
+  "valor": 375459,
+  "porque": "a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12 o exame do controle rebatizado, com o BlueZ de mentira, subiu o teto; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar e a que troca de lugar só depois do pip ganharam mordida; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar, a que troca de lugar só depois do pip e o registro do broker ganharam mordida; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar, a que troca de lugar só depois do pip, a preparação que só fecha a venv no fim e o registro do broker ganharam mordida; na junção do segundo lote de 25/12, com o fechamento da venv no lugar e os filhos do sudo, a soma dá 363735 Em 25/12/2026 a costura do lote soma testes de dois ramos: 367314 letras.; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12 o exame do controle rebatizado, com o BlueZ de mentira, subiu o teto; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar e a que troca de lugar só depois do pip ganharam mordida; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar, a que troca de lugar só depois do pip e o registro do broker ganharam mordida; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar, a que troca de lugar só depois do pip, a preparação que só fecha a venv no fim e o registro do broker ganharam mordida; na junção do segundo lote de 25/12, com o fechamento da venv no lugar e os filhos do sudo, a soma dá 363735; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12 o exame do controle rebatizado, com o BlueZ de mentira, subiu o teto; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar e a que troca de lugar só depois do pip ganharam mordida; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar, a que troca de lugar só depois do pip e o registro do broker ganharam mordida; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar, a que troca de lugar só depois do pip, a preparação que só fecha a venv no fim e o registro do broker ganharam mordida; em 25/12/2026, o recibo do install ganhou a régua dos verbos, a do ensaio que diz cada caminho e a dos verbos num lar de mentira"
  }
 }
