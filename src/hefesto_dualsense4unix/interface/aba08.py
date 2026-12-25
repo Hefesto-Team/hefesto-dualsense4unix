@@ -257,12 +257,7 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .letreiro{position:relative;display:flex;align-items:center;min-height:30px;box-sizing:border-box;
         overflow:hidden;border:1px solid var(--orange);border-radius:9px;
         background:rgba(255,184,108,.08);color:var(--fg);font-size:13px}
-  .lt-trilho{display:flex;align-items:center;flex:none;will-change:transform;
-        animation:lt-corre var(--lt-dur,30s) linear infinite,lt-entrada 1s infinite paused}
-  .letreiro:hover .lt-trilho,.letreiro:focus-within .lt-trilho,
-  .letreiro[data-lt-parado] .lt-trilho{animation-play-state:paused}
-  @keyframes lt-corre{from{transform:translateX(0)}to{transform:translateX(-100%)}}
-  @keyframes lt-entrada{from,to{padding-left:100%}}
+  .lt-trilho{display:flex;align-items:center;flex:none}
   .cartao-dica{display:flex;align-items:center;gap:10px;flex:none;white-space:nowrap}
   .cartao-dica + .cartao-dica::before{content:"";flex:none;width:5px;height:5px;margin:0 22px 0 26px;
         border-radius:50%;background:var(--orange)}
@@ -593,23 +588,11 @@ FOLGA_DO_LETREIRO_PX = 16
 
 CSS += f"""
   .lt-trilho{{padding-left:{FOLGA_DO_LETREIRO_PX}px}}
-  @keyframes lt-vez-2{{0%{{visibility:visible}}50%,100%{{visibility:hidden}}}}
-  @keyframes lt-vez-3{{0%{{visibility:visible}}33.334%,100%{{visibility:hidden}}}}
-  @keyframes lt-vez-4{{0%{{visibility:visible}}25%,100%{{visibility:hidden}}}}
-  @keyframes lt-relogio{{}}
   @media (prefers-reduced-motion:reduce){{
-    .lt-trilho{{display:grid;flex:1;min-width:0;padding:0 10px 0 {FOLGA_DO_LETREIRO_PX}px;will-change:auto;
-      animation:lt-relogio calc(var(--lt-n)*{_aba_conexoes.SEGUNDOS_DE_CADA_AVISO_PARADO}s) linear infinite}}
+    .lt-trilho{{display:grid;flex:1;min-width:0;padding:0 10px 0 {FOLGA_DO_LETREIRO_PX}px}}
     .lt-trilho > .cartao-dica{{grid-area:1/1;min-width:0}}
     .cartao-dica + .cartao-dica::before{{display:none}}
-    .letreiro:not(.lt-n1) .lt-trilho > .cartao-dica{{visibility:hidden;
-      animation:lt-vez-2 calc(var(--lt-n)*{_aba_conexoes.SEGUNDOS_DE_CADA_AVISO_PARADO}s) step-end infinite;
-      animation-delay:calc(var(--lt-i)*{_aba_conexoes.SEGUNDOS_DE_CADA_AVISO_PARADO}s)}}
-    .letreiro.lt-n3 .lt-trilho > .cartao-dica{{animation-name:lt-vez-3}}
-    .letreiro.lt-n4 .lt-trilho > .cartao-dica{{animation-name:lt-vez-4}}
-    .letreiro:hover .lt-trilho > .cartao-dica,
-    .letreiro:focus-within .lt-trilho > .cartao-dica,
-    .letreiro[data-lt-parado] .lt-trilho > .cartao-dica{{animation-play-state:paused}}
+    .lt-trilho > .cartao-dica:not([data-lt-vez]){{opacity:0;pointer-events:none}}
   }}
 """
 
@@ -2007,143 +1990,211 @@ SCRIPT_DO_LETREIRO = r"""
     'use strict';
     if(window.__hefLetreiro) return;
     window.__hefLetreiro = true;
-    var vistas = new WeakSet(), medida = new WeakMap();
-    function volta(t, nome){
-      return (t.getAnimations ? t.getAnimations() : []).filter(function(x){
-        return x.animationName === (nome || 'lt-corre'); })[0];
+    var calmo = matchMedia('(prefers-reduced-motion:reduce)');
+    var t = null, texto = '', lugar = 0, vez = 0, anda = null, deve = false, ponto = null;
+    var largo = 0, janela = 0, onde = [];
+    function letreiro(){ return t.closest('.letreiro'); }
+    function cartoes(){ return Array.prototype.slice.call(t.querySelectorAll(':scope > .cartao-dica')); }
+    function dito(){
+      return cartoes().map(function(c){
+        return c.getAttribute('data-dica-id') + '|'
+          + c.textContent.replace(/há \d+ (min|h)/g, '').replace(/\s+/g, '');
+      }).sort().join('\n');
     }
-    var medidor = window.ResizeObserver ? new ResizeObserver(function(es){
-      es.forEach(function(e){ mudou_de_largura(e.target); });
-    }) : null;
-    function retrato(t){
-      var a = volta(t), w = t.offsetWidth, l = t.closest('.letreiro');
-      if(!a || !w || !l) return null;
+    function resto(n, por){ return por ? (n % por + por) % por : 0; }
+    function ciclo(){ return largo + janela; }
+    function no_x(p){ return p <= largo ? -p : ciclo() - p; }
+    function do_x(x){ return resto(-Math.max(-largo, Math.min(x, janela)), ciclo()); }
+    function em(x){ return 'translateX(' + x + 'px)'; }
+    function pousar(){
+      t.style.transform = lugar && !calmo.matches ? em(no_x(lugar)) : '';
+      cartoes().forEach(function(c, i){ c.toggleAttribute('data-lt-vez', calmo.matches && i === vez); });
+    }
+    function medir(){
+      var l = letreiro();
+      janela = l.clientWidth;
+      largo = t.offsetWidth;
       var base = t.getBoundingClientRect().left;
-      return {w: w, d: a.effect.getComputedTiming().duration, janela: l.clientWidth,
-        cartoes: cartoes(t).map(function(c){
-          var r = c.getBoundingClientRect();
-          return {id: c.getAttribute('data-dica-id'), x: r.left - base, w: r.width}; })};
+      onde = cartoes().map(function(c){
+        var r = c.getBoundingClientRect();
+        return {id: c.getAttribute('data-dica-id'), x: r.left - base, w: r.width}; });
     }
-    function medir(t){
-      var m = retrato(t);
-      if(!m) return;
-      medida.set(t, m);
-      if(medidor) medidor.observe(t, {box: 'border-box'});
+    var medidor = new ResizeObserver(ajustar);
+    function parar(){
+      if(!anda) return;
+      var a = anda;
+      anda = null;
+      if(a.relogio) return clearTimeout(a.relogio);
+      var feito = Math.min(1, (a.voo.currentTime || 0) / a.dura);
+      a.voo.onfinish = null;
+      a.voo.cancel();
+      lugar = resto(Math.round(a.de + a.px * feito), ciclo());
+      if(t) pousar();
     }
-    function mudou_de_largura(t){
-      var a = volta(t), m = medida.get(t), agora = retrato(t);
-      if(!m || !agora) return;
-      if(vistas.has(a) && (m.w !== agora.w || m.janela !== agora.janela)) no_lugar(t, m);
-      medida.set(t, agora);
+    function andar(px, vezes, por){
+      parar();
+      if(!px || !janela) return;
+      var de = lugar, fim = resto(de + px, ciclo()), tudo = Math.abs(px), dura = tudo / (PASSO * vezes) * 1000;
+      var some = resto(px > 0 ? largo - de : de - largo, ciclo()) / tudo;
+      var quadros = [{offset: 0, transform: em(no_x(de))}];
+      if(some < 1) quadros.push({offset: some, transform: em(px > 0 ? -largo : janela)},
+                                {offset: some, transform: em(px > 0 ? janela : -largo)});
+      quadros.push({offset: 1, transform: em(no_x(fim))});
+      lugar = fim;
+      pousar();
+      lugar = de;
+      var voo = t.animate(quadros, {duration: dura, id: 'lt-volta'});
+      voo.startTime = document.timeline.currentTime;
+      anda = {por: por, sentido: px > 0 ? 1 : -1, de: de, px: px, dura: dura, voo: voo};
+      voo.onfinish = function(){ anda = null; lugar = fim; if(por !== 'foco') olhar(); };
     }
-    function no_lugar(t, m){
-      var a = volta(t), agora = retrato(t);
-      if(!a || !m || !agora || a.currentTime === null) return;
-      var mudou = m.janela !== agora.janela;
-      var voltas = Math.floor(a.currentTime / m.d);
-      var px = (a.currentTime - voltas * m.d) / m.d * m.w, meio = px + m.janela / 2;
-      var ancora = m.cartoes.filter(function(c){ return c.x <= meio && meio < c.x + c.w; })[0]
-        || mudou && m.cartoes.length && m.cartoes[m.cartoes[0].x > meio ? 0 : m.cartoes.length - 1];
-      var nova = ancora && agora.cartoes.filter(function(c){ return c.id === ancora.id; })[0];
-      var alvo = nova ? px + nova.x - ancora.x : px;
-      if(mudou && m.cartoes.length && agora.cartoes.length)
-        alvo = Math.max(alvo, agora.cartoes[0].x - Math.max(FOLGA, m.cartoes[0].x - px));
-      alvo = mudou ? Math.max(0, Math.min(alvo, agora.w - 1))
-        : (alvo % agora.w + agora.w) % agora.w;
-      a.currentTime = voltas * agora.d + alvo / agora.w * agora.d;
-      if(!mudou) return;
-      vistas.delete(a);
-      acertar(t);
+    function mostrar(i){
+      vez = resto(i, onde.length);
+      pousar();
     }
-    function cartoes(t){
-      return Array.prototype.slice.call(t.querySelectorAll(':scope > .cartao-dica'));
+    function trocar(por, sentido, ms){
+      parar();
+      anda = {por: por, sentido: sentido, ate: performance.now() + ms, relogio: setTimeout(function(){
+        anda = null;
+        if(por === 'ponta') return olhar();
+        mostrar(vez + 1);
+        if(vez) trocar(por, 1, VEZ);
+        else olhar();
+      }, ms)};
     }
-    function na_vez(t, velho){
-      var r = volta(t, 'lt-relogio'), novos = cartoes(t), antes = cartoes(velho);
-      if(!r || r.currentTime === null || !novos.length) return;
-      var i = antes.length ? Math.floor(r.currentTime / VEZ) % antes.length : 0;
-      var id = antes.length ? antes[i].getAttribute('data-dica-id') : null;
-      var j = novos.map(function(c){ return c.getAttribute('data-dica-id'); }).indexOf(id);
-      var quando = (j < 0 ? Math.min(i, novos.length - 1) : j) * VEZ + r.currentTime % VEZ;
-      t.getAnimations({subtree: true}).forEach(function(a){
-        if(a.animationName === 'lt-relogio' || a.animationName.indexOf('lt-vez-') === 0)
-          a.currentTime = quando;
-      });
+    function volta(){
+      parar();
+      deve = document.hidden || !janela;
+      lugar = vez = 0;
+      pousar();
+      if(deve) return;
+      if(calmo.matches) trocar('volta', 1, VEZ);
+      else andar(ciclo(), 1, 'volta');
     }
-    function acertar(t){
-      var l = t.closest('.letreiro'), c = t.querySelector('.cartao-dica'), a = volta(t);
-      if(!l || !c || !a || vistas.has(a) || a.currentTime === null || !t.offsetWidth) return;
-      vistas.add(a);
-      var caixa = l.getBoundingClientRect(), cartao = c.getBoundingClientRect();
-      if(cartao.right <= caixa.right) return;
-      var anda = cartao.left - caixa.left - FOLGA;
-      a.currentTime += anda * a.effect.getComputedTiming().duration / t.offsetWidth;
+    function sob(){
+      var e = t && ponto && document.elementFromPoint(ponto[0], ponto[1]);
+      return e && letreiro().contains(e) ? e : null;
     }
-    function todos(){
-      Array.prototype.forEach.call(document.querySelectorAll('.letreiro .lt-trilho'), function(t){
-        acertar(t);
-        medir(t);
-      });
+    function no_botao(e){ return !!(e && e.closest('button,a')); }
+    function na_ponta(e){
+      if(!e || no_botao(e)) return 0;
+      var r = letreiro().getBoundingClientRect(), faixa = Math.max(PISO, r.width * FAIXA);
+      return ponto[0] - r.left < faixa ? 1 : r.right - ponto[0] < faixa ? -1 : 0;
     }
-    function trilhos_tirados(r){
-      var v = [];
-      Array.prototype.forEach.call(r.removedNodes, function(n){
-        if(n.nodeType !== 1) return;
-        if(n.matches('.letreiro .lt-trilho')) v.push(n);
-        else v.push.apply(v, n.querySelectorAll('.letreiro .lt-trilho'));
-      });
-      return v;
+    function ate_o_botao(sentido){
+      return Array.prototype.reduce.call(t.querySelectorAll('button,a'), function(px, b){
+        var r = b.getBoundingClientRect();
+        if(ponto[1] < r.top || ponto[1] > r.bottom) return px;
+        return Math.min(px, resto(sentido > 0 ? r.left - ponto[0] : ponto[0] - r.right, ciclo()) + 2);
+      }, ciclo());
     }
-    var ponto = null;
-    function marcar(){
-      var e = ponto && document.elementFromPoint(ponto[0], ponto[1]), sob = e && e.closest('.letreiro');
-      Array.prototype.forEach.call(document.querySelectorAll('.letreiro[data-lt-parado]'), function(l){
-        if(l !== sob) l.removeAttribute('data-lt-parado');
-      });
-      if(sob && !sob.hasAttribute('data-lt-parado')) sob.setAttribute('data-lt-parado', '');
+    function olhar(){
+      if(!t || !janela) return;
+      var e = sob(), sentido = na_ponta(e), dentro = e || letreiro().contains(document.activeElement);
+      if(sentido && calmo.matches){
+        if(anda && anda.por === 'ponta' && anda.sentido === sentido) return;
+        mostrar(vez + sentido);
+        trocar('ponta', sentido, VEZ / DEPRESSA);
+      } else if(sentido){
+        parar();
+        andar(sentido * ate_o_botao(sentido), DEPRESSA, 'ponta');
+      } else if(anda && (anda.por === 'foco' ? no_botao(e) : dentro || anda.por === 'ponta')) parar();
+      if(deve && !dentro) volta();
+    }
+    function focou(ev){
+      if(!t || !t.contains(ev.target) || no_botao(sob())) return;
+      var c = ev.target.closest('.cartao-dica');
+      parar();
+      if(calmo.matches) return mostrar(cartoes().indexOf(c));
+      letreiro().scrollLeft = 0;
+      var l = letreiro().getBoundingClientRect(), r = c.getBoundingClientRect();
+      if(r.width + 2 * FOLGA > janela) r = ev.target.getBoundingClientRect();
+      if(r.left < l.left) andar(r.left - l.left - FOLGA, DEPRESSA, 'foco');
+      else if(r.right > l.right) andar(r.right - l.right + FOLGA, DEPRESSA, 'foco');
+    }
+    function seguir(antes, falta){
+      if(antes === 'volta' && calmo.matches) trocar('volta', 1, falta);
+      else if(antes === 'volta') andar(ciclo() - lugar, 1, 'volta');
+      olhar();
+    }
+    function ajustar(){
+      if(!t || (janela === letreiro().clientWidth && largo === t.offsetWidth)) return;
+      var tinha = janela, antes = anda && anda.por, falta = anda && anda.ate - performance.now();
+      parar();
+      var x = no_x(lugar);
+      medir();
+      if(!tinha || !janela){
+        lugar = vez = 0;
+        deve = true;
+      } else lugar = do_x(x);
+      pousar();
+      seguir(deve ? null : antes, falta);
+    }
+    function ancorar(antes, x){
+      var meio = (sob() ? ponto[0] - letreiro().getBoundingClientRect().left : janela / 2) - x;
+      var era = antes.filter(function(c){ return c.x <= meio && meio < c.x + c.w; })[0];
+      var nova = era && onde.filter(function(c){ return c.id === era.id; })[0];
+      lugar = do_x(nova ? x + era.x - nova.x : x);
+    }
+    function trocou(){
+      var novo = document.querySelector('.letreiro .lt-trilho');
+      if(novo === t) return;
+      var antes = anda && anda.por, falta = anda && anda.ate - performance.now(), havia = onde, na_vez = onde[vez];
+      parar();
+      var x = no_x(lugar), era = texto;
+      medidor.disconnect();
+      t = novo;
+      texto = t ? dito() : '';
+      if(!t) return;
+      medir();
+      medidor.observe(t);
+      medidor.observe(letreiro());
+      letreiro().addEventListener('scroll', function(){ this.scrollLeft = 0; });
+      ancorar(havia, x);
+      vez = Math.max(0, onde.map(function(c){ return c.id; }).indexOf(na_vez && na_vez.id));
+      pousar();
+      deve = deve || texto !== era;
+      seguir(deve ? null : antes, falta);
+    }
+    function recomecar(){
+      if(!t) return;
+      parar();
+      lugar = vez = 0;
+      ponto = null;
+      pousar();
+      deve = true;
+      if(!document.hidden) olhar();
     }
     function pairou(ev){
+      if(ponto && ponto[0] === ev.clientX && ponto[1] === ev.clientY) return;
       ponto = [ev.clientX, ev.clientY];
-      marcar();
+      olhar();
     }
     document.addEventListener('pointerover', pairou, true);
     document.addEventListener('pointermove', pairou, true);
     document.addEventListener('pointerout', function(ev){
       if(ev.relatedTarget) return;
       ponto = null;
-      marcar();
+      olhar();
     }, true);
-    var repintura = new MutationObserver(function(rs){
-      marcar();
-      rs.forEach(function(r){
-        var velhos = trilhos_tirados(r);
-        if(!velhos.length) return;
-        Array.prototype.forEach.call(r.target.querySelectorAll('.letreiro .lt-trilho'), function(t, i){
-          var a = volta(t);
-          if(a) vistas.add(a);
-          if(i < velhos.length){
-            no_lugar(t, medida.get(velhos[i]));
-            na_vez(t, velhos[i]);
-          }
-          medir(t);
-        });
-        velhos.forEach(function(v){ if(medidor) medidor.unobserve(v); });
-      });
-    });
+    document.addEventListener('focusin', focou);
+    document.addEventListener('focusout', function(){ setTimeout(olhar); });
+    document.addEventListener('visibilitychange', recomecar);
+    window.addEventListener('pageshow', function(ev){ if(ev.persisted) recomecar(); });
+    calmo.addEventListener('change', recomecar);
+    var repintura = new MutationObserver(trocou);
     Array.prototype.forEach.call(document.querySelectorAll('[data-campo="dicas"]'), function(c){
       repintura.observe(c, {childList: true});
     });
-    document.addEventListener('animationstart', function(ev){
-      if(ev.animationName !== 'lt-corre') return;
-      acertar(ev.target);
-      medir(ev.target);
-    }, true);
-    requestAnimationFrame(todos);
-    window.addEventListener('load', todos);
+    trocou();
   })();
   </script>
-""".replace("FOLGA", str(FOLGA_DO_LETREIRO_PX)).replace(
-    "VEZ", str(1000 * _aba_conexoes.SEGUNDOS_DE_CADA_AVISO_PARADO))
+"""
+for _nome, _valor in (("FOLGA", FOLGA_DO_LETREIRO_PX), ("PASSO", _aba_conexoes.PIXELS_POR_SEGUNDO_DO_LETREIRO),
+                      ("DEPRESSA", _aba_conexoes.VEZES_MAIS_DEPRESSA_NA_PONTA),
+                      ("FAIXA", _aba_conexoes.FAIXA_DA_PONTA_DO_LETREIRO), ("PISO", _aba_conexoes.PISO_DA_FAIXA_DA_PONTA_PX),
+                      ("VEZ", 1000 * _aba_conexoes.SEGUNDOS_DE_CADA_AVISO_PARADO)):
+    SCRIPT_DO_LETREIRO = re.sub(rf"\b{_nome}\b", str(_valor), SCRIPT_DO_LETREIRO)
 
 SCRIPT_DAS_FAIXAS = r"""
   <script>
@@ -3124,16 +3175,10 @@ if __name__ == "__main__":
     _exigir(_CARTOES <= _dicas.CARTOES_VISIVEIS,
             f"o desenho tem {_CARTOES} cartões de dica; a fileira mostra {_dicas.CARTOES_VISIVEIS}, "
             "sem «mais N»")
-    _VEZES = set(re.findall(r"@keyframes lt-vez-(\d+)", _HTML))
-    _exigir({str(n) for n in range(2, _dicas.CARTOES_VISIVEIS + 1)} == _VEZES,
-            f"o letreiro com o movimento reduzido tem a vez de {sorted(_VEZES)} avisos, e o "
-            f"exame mostra até {_dicas.CARTOES_VISIVEIS}: o aviso sem vez nunca aparece")
-    _CORRE = re.search(r"@keyframes lt-corre\{([^}]*\}[^}]*\})\}", _HTML)
-    _exigir(_CORRE is not None and re.findall(r"\{(\w+):", _CORRE.group(1)) == ["transform"] * 2,
-            "o letreiro corre por outra propriedade que não o `transform`: a janela repinta "
-            "a cada quadro")
-    _exigir(".letreiro{" in _HTML and "var(--red)" not in _HTML.split(".letreiro{", 1)[1].split(
-        "@keyframes lt-corre", 1)[0], "o letreiro dos avisos ficou vermelho")
+    _LETREIRO = _HTML.split(".letreiro{", 1)[1].split(".cartao-dica{", 1)[0]
+    _exigir(not re.search(r"animation|will-change", _LETREIRO),
+            "o letreiro voltou a andar sem fim: ele dá uma volta e para, e parado não pede camada")
+    _exigir("var(--red)" not in _LETREIRO, "o letreiro dos avisos ficou vermelho")
 
     _MARCADOS = _HTML.count('data-campo="alvo-aberto" data-hef-alvo="marcado"')
     _exigir(len(MESA) + 1 == _MARCADOS,

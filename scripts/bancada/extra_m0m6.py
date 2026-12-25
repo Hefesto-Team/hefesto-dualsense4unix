@@ -598,7 +598,7 @@ PADS_DE_AGORA = frozenset({"pads.na_ordem", "pads.nos", "pads.quantos"})
 DO_PROGRAMA = frozenset(f"programa.{x}" for x in ("abertas", "na_tela", "recusadas", "trocas", "por_cima", "nascidos"))
 DA_JANELA = frozenset(f"janela.{x}" for x in (
     "andou_px", "andou_na_foto", "mudou_fora", "foco", "exemplos_vivo", "exemplos_calado", "amostras", "com_dado", "na_espera",
-    "criar_perfis", "quais", "mudou_onde", *(f"{p}_{q}" for p in ("em", "briga", "dito", "pintadas", "livre") for q in ("5", "2_4")),
+    "criar_perfis", "quais", "mudou_onde", "parou_px", "esquerda_px", "direita_px", "pontas_solto", *(f"{p}_{q}" for p in ("em", "briga", "dito", "pintadas", "livre") for q in ("5", "2_4")),
     *(f"{p}_{q}" for p in ("texto", "mapa", "vao") for q in ("px", "foto", "solto"))))
 DE_AGORA: dict[str, Callable[[], int]] = {
     "boot.entradas": lambda: len(opcoes_das_entradas()),
@@ -666,7 +666,8 @@ CAIXAS_DO_LETREIRO = """(function(){
   const l = Array.from(document.querySelectorAll('.letreiro')).filter(x => x.getClientRects().length)[0];
   if(!l) return null;
   const caixa = r => ({x: r.left, y: r.top, w: r.width, h: r.height});
-  const t = l.querySelector('.lt-trilho'), f = l.getBoundingClientRect(), dentro = r => r.left > f.left + 4 && r.right < f.right - 4;
+  const t = l.querySelector('.lt-trilho'), f = l.getBoundingClientRect(), ponta = Math.max(48, f.width * .15);
+  const dentro = r => r.left > f.left + ponta && r.right < f.right - ponta;
   const cartoes = Array.from(t.querySelectorAll('.cartao-dica')).map(c => c.getBoundingClientRect());
   const vaos = cartoes.slice(1).map(c => ({left: c.left, right: c.left + 53, width: 53, top: c.top, height: c.height}));
   const mapa = Array.from(t.querySelectorAll('*')).filter(e => !e.children.length && /Ver no mapa/i.test(e.textContent)).map(e => e.getBoundingClientRect());
@@ -674,7 +675,11 @@ CAIXAS_DO_LETREIRO = """(function(){
     const e = Array.from(c.querySelectorAll('*')).filter(x => !x.children.length && x.textContent.trim().length > 12 && !/Ver no mapa/i.test(x.textContent))[0];
     return (e || c).getBoundingClientRect(); });
   const um = rs => { const r = rs.filter(x => x.width > 2 && dentro(x))[0]; return r ? caixa(r) : null; };
-  return {faixa: caixa(f), trilho: t.getBoundingClientRect().left, texto: um(texto), mapa: um(mapa), vao: um(vaos)};
+  const botoes = Array.from(t.querySelectorAll('button,a')).map(b => b.getBoundingClientRect());
+  const livre = lado => Array.from({length: Math.floor(ponta / 4) - 2}, (_, i) => lado > 0 ? f.left + 4 + 4 * i : f.right - 4 - 4 * i)
+    .map(x => ({x: x, y: f.top + f.height / 2, falta: Math.min(...botoes.map(r => x > r.left - 4 && x < r.right + 4 ? -1 :
+      (d => d < 0 ? 9999 : d)(lado > 0 ? r.left - x : x - r.right)))})).sort((a, b) => b.falta - a.falta)[0];
+  return {faixa: caixa(f), trilho: t.getBoundingClientRect().left, esquerda: livre(1), direita: livre(-1), texto: um(texto), mapa: um(mapa), vao: um(vaos)};
 })()"""
 APARECE = """e => {
     if(!e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') return false;
@@ -802,15 +807,23 @@ class MedidasDaJanela:
         faixa = {k: v * zoom for k, v in lido["faixa"].items()}
         quem = yield ("js", QUEM_MORA % json.dumps([{k: c[k] / zoom for k in "xywh"} for c in onde]))
         fora = [q for c, q in zip(onde, quem, strict=True) if fora_da_faixa([c], faixa) and not DADO_VIVO.match(q)]
-        return {"mudou_onde": quem, "andou_px": round(abs(depois["trilho"] - lido["trilho"])),
+        andou_px = round(abs(depois["trilho"] - lido["trilho"]))
+        for _ in range(180):
+            yield ("espera", 500)
+            antes_de, depois = depois["trilho"], (yield ("js", CAIXAS_DO_LETREIRO))
+            if depois["trilho"] == antes_de:
+                break
+        yield ("espera", 3000)
+        fim = yield ("js", CAIXAS_DO_LETREIRO)
+        return {"mudou_onde": quem, "andou_px": andou_px, "parou_px": round(abs(fim["trilho"] - depois["trilho"]), 1),
                 "andou_na_foto": andou, "mudou_fora": len(fora),
                 "foco": int(self.casa.piloto.view.get_toplevel().is_active())}
 
     def ponteiro(self) -> Iterator[Any]:
         fora: dict[str, Any] = {}
         zoom = float(self.casa.piloto.view.get_zoom_level())
-        yield from self._o_letreiro()
         for ponto in ("texto", "mapa", "vao"):
+            yield from self._o_letreiro()
             alvo = None
             for _ in range(240):
                 alvo = (yield ("js", CAIXAS_DO_LETREIRO))[ponto]
@@ -829,7 +842,18 @@ class MedidasDaJanela:
             fora[f"{ponto}_foto"] = self._andou_na_foto(foto, fim, antes)
             self.casa._rato(2, 2)
             yield ("espera", 1500)
-            _, fora[f"{ponto}_solto"] = yield from self._ate_andar(fim, f"{ponto}-solto", antes, 10)
+            fora[f"{ponto}_solto"] = round(abs((yield ("js", CAIXAS_DO_LETREIRO))["trilho"] - depois["trilho"]), 1)
+        fora["pontas_solto"] = 0
+        for lado, sentido in (("direita", 1), ("esquerda", -1)):
+            antes = yield ("js", CAIXAS_DO_LETREIRO)
+            self.casa._rato(antes[lado]["x"] * zoom, antes[lado]["y"] * zoom)
+            yield ("espera", 300)
+            fora[f"{lado}_px"] = round(sentido * ((yield ("js", CAIXAS_DO_LETREIRO))["trilho"] - antes["trilho"]), 1)
+            self.casa._rato(2, 2)
+            yield ("espera", 300)
+            solto = yield ("js", CAIXAS_DO_LETREIRO)
+            yield ("espera", 1500)
+            fora["pontas_solto"] += round(abs((yield ("js", CAIXAS_DO_LETREIRO))["trilho"] - solto["trilho"]), 1)
         return fora
 
     def _amostrar(self, pagina: str, por_ms: int, conta: dict[str, Any]) -> Iterator[Any]:

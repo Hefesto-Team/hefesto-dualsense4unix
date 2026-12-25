@@ -4,6 +4,7 @@ import ast
 import itertools
 import pathlib
 import re
+import statistics
 import sys
 from typing import Any, get_args
 import pytest
@@ -2550,335 +2551,320 @@ def test_a_seta_abre_so_a_propria_caixa_e_fecha_as_outras(lido):
 AVISO = r"""(function(){
   var l = document.querySelector('.letreiro'), t = l.querySelector('.lt-trilho');
   var c = l.getBoundingClientRect(), p = t.querySelector('.cartao-dica').getBoundingClientRect();
-  var a = t.getAnimations().filter(function(x){ return x.animationName === 'lt-corre'; })[0];
-  return JSON.stringify({caixa: c.width, esq: p.left - c.left, dir: p.right - c.left,
-                         dentro: Math.min(p.right, c.right) - Math.max(p.left, c.left),
-                         largura: p.width, tempo: a ? a.currentTime : null});
+  return JSON.stringify({caixa: c.width, esq: p.left - c.left, dir: p.right - c.left});
 })()"""
-
-
-FECHAR_E_REABRIR = ("(function(){ document.getElementById('cx8-3').checked = true;"
-                    " void document.querySelector('.letreiro').offsetWidth; return 'fechada'; })()")
-
-
-def _na_entrada(fracao):
-    return r"""(function(){
-  var l = document.querySelector('.letreiro'), t = l.querySelector('.lt-trilho');
-  var a = t.getAnimations().filter(function(x){ return x.animationName === 'lt-corre'; })[0];
-  var dur = a.effect.getComputedTiming().duration;
-  a.currentTime = dur * (parseFloat(getComputedStyle(t).paddingLeft) - FRACAO * l.clientWidth)
-                  / t.offsetWidth;
-  var campo = document.querySelector('[data-campo="dicas"]');
-  window.__hef.pintar({mesa: {dicas: campo.innerHTML.replace('</h4>', '</h4> ')}});
-  return 'repintou';
-})()""".replace("FRACAO", str(fracao))
-
-
-ENTRADAS = (0.6, 0.92)
-
-
-@pytest.fixture(scope="module")
-def avisos():
-    _a_08()
-    passos = [AVISO, FECHAR_E_REABRIR, GESTAO, AVISO]
-    for fracao in ENTRADAS:
-        passos += [_na_entrada(fracao), AVISO]
-    return _no_webkit(PAGINA_aprovado, VISTA, passos)
-
-
-@pytest.mark.parametrize("vez", [0, 3], ids=["ao-abrir-a-aba", "ao-reabrir-a-gestao"])
-def test_a_faixa_dos_avisos_nunca_nasce_vazia(avisos, vez):
-    aviso = avisos[vez]
-    assert aviso["dentro"] >= min(aviso["largura"], aviso["caixa"]) / 2
-
-
-@pytest.mark.parametrize("i", range(len(ENTRADAS)), ids=["cabe", "ainda-entrando"])
-def test_a_repintura_dos_avisos_segue_de_onde_estava(avisos, i):
-    aviso = avisos[5 + 2 * i]
-    assert aviso["esq"] >= (ENTRADAS[i] - 0.1) * aviso["caixa"]
 
 
 @_nas_vistas
 def test_a_faixa_sem_a_animacao_mostra_o_primeiro_aviso(vista):
     _a_08()
+    parar = "document.getAnimations().forEach(a => a.cancel()); return "
     for x in _no_webkit(PAGINA_aprovado, vista, [
-            "document.getAnimations().forEach(a => a.cancel())", AVISO,
-            "document.querySelectorAll('.cartao-dica + *').forEach(c => c.remove())", AVISO])[1::2]:
+            "(function(){" + parar + AVISO + "})()",
+            "(function(){ document.querySelectorAll('.cartao-dica + *').forEach(c => c.remove());" + parar + AVISO + "})()"]):
         assert 0 <= x["esq"] < 30 and x["dir"] <= x["caixa"]
 
 
-REPINTAR_E_LER = r"""(function(){
-  var campo = document.querySelector('[data-campo="dicas"]');
-  window.__hef.pintar({mesa: {dicas: campo.innerHTML.replace('</h4>', '</h4> ')}});
-  Promise.resolve().then(function(){ window.__depois = LER; });
-  return 'repintou';
-})()""".replace("LER", AVISO)
-
-
-def test_a_mudanca_de_largura_nao_tira_os_avisos_do_lugar():
-    _a_08()
-    passos = ["String(document.querySelector('.lt-trilho').getAnimations()[0].playbackRate = 0)", AVISO]
-    for largura in (50, 100, 70):
-        passos += [f"document.querySelector('.dicas').style.width = '{largura}%'", AVISO]
-    lidos = [r for r in _no_webkit(PAGINA_aprovado, VISTA, [*passos, REPINTAR_E_LER, "window.__depois"])
-             if isinstance(r, dict)]
-    assert len({round(x["caixa"]) for x in lidos}) == 3
-    assert [x["esq"] for x in lidos] == pytest.approx([lidos[0]["esq"]] * 5, abs=2)
-
-
-LER = r"""function(){
-  var l = document.querySelector('.letreiro'), t = l.querySelector('.lt-trilho');
-  var cartoes = Array.prototype.slice.call(t.querySelectorAll(':scope > .cartao-dica'));
-  var vez = cartoes.filter(function(c){ return getComputedStyle(c).visibility === 'visible'; });
-  var relogios = t.getAnimations({subtree: true}).map(function(a){
-    return {nome: a.animationName, tempo: a.currentTime, estado: a.playState}; });
-  var andam = relogios.filter(function(r){
-    return r.nome === 'lt-corre' || r.nome === 'lt-relogio' || r.nome.indexOf('lt-vez-') === 0; });
-  var caixa = l.getBoundingClientRect(), meio = caixa.left + caixa.width / 2, onde = {}, no_meio = null;
-  cartoes.forEach(function(c){
-    var r = c.getBoundingClientRect();
-    onde[c.getAttribute('data-dica-id')] = r.left - caixa.left;
-    if(r.left <= meio && meio < r.right) no_meio = c.getAttribute('data-dica-id');
+LER_O_LETREIRO = r"""(function(){
+  var l = document.querySelector('.letreiro'), t = l.querySelector('.lt-trilho'), c = l.getBoundingClientRect();
+  var onde = {}, a_vista = [], foco = document.activeElement.closest('.cartao-dica');
+  t.querySelectorAll('.cartao-dica').forEach(function(k){
+    var r = k.getBoundingClientRect(), id = k.getAttribute('data-dica-id');
+    onde[id] = [r.left - c.left, r.right - c.left];
+    if(getComputedStyle(k).opacity !== '0') a_vista.push(id);
   });
-  return {t: performance.now(), onde: onde, no_meio: no_meio, n: cartoes.length,
-    parado: andam.length > 0 && andam.every(function(r){ return r.estado === 'paused'; }),
-    vez: vez.map(function(c){ return c.getAttribute('data-dica-id'); }), relogios: relogios,
-    reduzido: matchMedia('(prefers-reduced-motion: reduce)').matches};
-}"""
-
-LER_O_LETREIRO = "JSON.stringify((" + LER + ")())"
-
-SEM_O_HOVER = r"""(function(){
-  var tirou = 0;
-  function varrer(regras){
-    for(var i = regras.length - 1; i >= 0; i--){
-      var r = regras[i];
-      if(r.cssRules && !r.selectorText){ varrer(r.cssRules); continue; }
-      if(!r.selectorText || r.selectorText.indexOf('.letreiro:hover') < 0) continue;
-      var resto = r.selectorText.split(',').filter(function(s){ return s.indexOf(':hover') < 0; });
-      tirou++;
-      if(resto.length) r.selectorText = resto.join(','); else r.parentRule
-        ? r.parentRule.deleteRule(i) : r.parentStyleSheet.deleteRule(i);
-    }
-  }
-  Array.prototype.forEach.call(document.styleSheets, function(f){ varrer(f.cssRules); });
-  return String(tirou);
+  var e = window.__ponto && document.elementFromPoint(window.__ponto[0], window.__ponto[1]);
+  var k = e && e.closest('.cartao-dica');
+  var voo = t.getAnimations().filter(function(a){ return a.id === 'lt-volta'; })[0];
+  return JSON.stringify({t: document.timeline.currentTime, voo: voo ? voo.currentTime : null, x: t.getBoundingClientRect().left - l.getBoundingClientRect().left,
+    transform: getComputedStyle(t).transform, camada: getComputedStyle(t).willChange, caixa: c.width, onde: onde,
+    a_vista: a_vista, foco: foco && foco.getAttribute('data-dica-id'), botao: !!(e && e.closest('button,a')),
+    sob: k && k.getAttribute('data-dica-id'), calmo: matchMedia('(prefers-reduced-motion:reduce)').matches,
+    andam: l.getAnimations({subtree: true}).filter(function(a){
+      return a.playState === "running" && a.effect.target.matches(".letreiro,.lt-trilho,.cartao-dica"); }).length});
 })()"""
 
-ONDE_POR_O_MOUSE = r"""(function(nome){
-  var l = document.querySelector('.letreiro');
-  l.scrollIntoView({block: 'center'});
-  var c = l.getBoundingClientRect(), y = c.top + c.height / 2;
-  if(nome === 'botao'){
-    var b = Array.prototype.filter.call(l.querySelectorAll('.cd-botao'), function(e){
-      var r = e.getBoundingClientRect();
-      return r.width && r.left >= c.left && r.right <= c.right && getComputedStyle(e).visibility === 'visible';
-    })[0];
-    if(b){ var r = b.getBoundingClientRect(); return JSON.stringify([r.left + r.width / 2, y]); }
+ACABAR_A_VOLTA = """(function(){ document.querySelector('.lt-trilho').getAnimations().forEach(function(a){
+  a.currentTime = a.effect.getComputedTiming().duration - 60; }); return ''; })()"""
+
+PINTAR = r"""(function(mexer){
+  var campo = document.querySelector('[data-campo="dicas"]'), molde = document.createElement('template');
+  molde.innerHTML = window.__avisos = window.__avisos || campo.innerHTML;
+  mexer(Array.prototype.slice.call(molde.content.querySelectorAll('.cartao-dica')));
+  window.__hef.pintar({mesa: {dicas: molde.innerHTML}});
+  return '';
+})(function(cs){ %s })"""
+
+PONTO = r"""(function(lugar){
+  var l = document.querySelector('.letreiro'), c = l.getBoundingClientRect(), y = c.top + c.height / 2;
+  var faixa = Math.max(48, c.width * .15), de = {esquerda: 8, direita: c.width - faixa + 8, meio: faixa + 20}[lugar];
+  var ate = {esquerda: faixa, direita: c.width, meio: c.width - faixa}[lugar] - 8;
+  var livre = -1, x = 0, botoes = Array.prototype.slice.call(l.querySelectorAll('button,a'));
+  for(var q = c.left + de; q < c.left + ate; q += 3){
+    var perto = Math.min.apply(null, botoes.map(function(b){
+      var r = b.getBoundingClientRect(), d = lugar === 'direita' ? q - r.right : r.left - q;
+      return r.left - 4 < q && q < r.right + 4 ? -1 : d < 0 ? 9999 : d; }));
+    if(perto > livre){ livre = perto; x = q; }
   }
-  if(nome === 'vao'){
-    for(var x = c.left + 3; x < c.right - 3; x += 3){
-      var e = document.elementFromPoint(x, y);
-      if(e && l.contains(e) && !e.closest('.cartao-dica')) return JSON.stringify([x, y]);
-    }
-    return JSON.stringify([c.left + 3, y]);
-  }
-  return JSON.stringify([c.left + c.width / 2, y]);
+  window.__ponto = [x, y];
+  return JSON.stringify(window.__ponto);
 })('%s')"""
 
-REPINTAR_OS_AVISOS = r"""(function(vez){
-  var campo = document.querySelector('[data-campo="dicas"]');
-  var base = window.__avisos = window.__avisos || campo.innerHTML;
-  var molde = document.createElement('template');
-  molde.innerHTML = base;
-  var l = molde.content.querySelector('.letreiro'), t = l.querySelector('.lt-trilho');
-  var cs = Array.prototype.slice.call(t.children);
-  l.removeAttribute('data-lt-parado');
-  if(vez === 1) cs[1].querySelector('h4 .t').textContent += ' de novo, mais perto';
-  if(vez === 2){ t.removeChild(cs[3]); cs = cs.slice(0, 3); }
-  if(vez === 3){ t.appendChild(cs[0]); cs = cs.slice(1).concat([cs[0]]); }
-  cs.forEach(function(c, i){ c.style.setProperty('--lt-i', i); });
-  l.className = 'letreiro lt-n' + cs.length;
-  l.style.setProperty('--lt-n', cs.length);
-  l.style.setProperty('--lt-dur', [43, 46, 35, 41][vez] + 's');
-  var ler = LER, fim = performance.now() + 900, calados = ['pointerover', 'pointermove', 'pointerout',
-    'pointerenter', 'pointerleave', 'mouseover', 'mousemove', 'mouseout', 'mouseenter', 'mouseleave'];
-  function calar(ev){ ev.stopImmediatePropagation(); }
-  calados.forEach(function(n){ window.addEventListener(n, calar, true); });
-  window.__amostras = [];
-  function amostrar(){
-    window.__amostras.push(ler());
-    if(performance.now() < fim) requestAnimationFrame(amostrar);
-    else calados.forEach(function(n){ window.removeEventListener(n, calar, true); });
-  }
-  window.__hef.pintar({mesa: {dicas: molde.innerHTML}});
-  requestAnimationFrame(amostrar);
-  return 'repintou';
-})(%d)""".replace("LER", LER, 1)
 
-PONTOS_SOB_O_MOUSE = ("meio", "botao", "vao")
-REPINTURAS_EM_CADA_PONTO = (1, 3, 2, 1, 3)
-
-
-def _o_letreiro_sob_o_mouse(reduzido):
+def _no_letreiro(vista, passos, reduzido=False):
     exigir_gi_real("abre a aba 8 num WebKit e passa o mouse de verdade sobre o letreiro")
+    _a_08()
     import gi
 
-    gi.require_version("Gtk", "3.0")
-    gi.require_version("Gdk", "3.0")
-    gi.require_version("WebKit2", "4.1")
+    for nome, versao in (("Gtk", "3.0"), ("Gdk", "3.0"), ("WebKit2", "4.1")):
+        gi.require_version(nome, versao)
     from gi.repository import Gdk, GLib, Gtk, WebKit2
 
     if not Gtk.init_check(None)[0]:
         pytest.skip("sem sessão gráfica — o WebKit não abre")
     from hefesto_dualsense4unix.interface import hefesto_vivo
 
-    ajuste = Gtk.Settings.get_default()
+    ajuste, laco = Gtk.Settings.get_default(), GLib.MainLoop()
     animava = ajuste.get_property("gtk-enable-animations")
     ajuste.set_property("gtk-enable-animations", not reduzido)
     view, janela = WebKit2.WebView(), Gtk.OffscreenWindow()
-    janela.set_default_size(*VISTA)
-    view.set_size_request(*VISTA)
+    janela.set_default_size(*vista)
+    view.set_size_request(*vista)
     janela.add(view)
     janela.show_all()
-    lidos = []
-    tirados = []
-    passos: list[tuple[str, Any]] = [
-        ("js", hefesto_vivo.BOOTSTRAP), ("esperar", 1500), ("js", GESTAO), ("esperar", 400),
-        ("sem-hover", None)]
-    for ponto in PONTOS_SOB_O_MOUSE:
-        passos += [("mouse", ponto), ("esperar", 300), ("ler", (ponto, "parado"))]
-        for vez in REPINTURAS_EM_CADA_PONTO:
-            passos += [("js", REPINTAR_OS_AVISOS % vez), ("esperar", 1000),
-                       ("amostras", (ponto, f"repintura-{vez}"))]
-    passos += [("mouse", "fora"), ("esperar", 700), ("ler", ("fora", "fora")),
-               ("mouse", "meio"), ("esperar", 300), ("ler", ("volta", "parado")),
-               ("sair", None), ("esperar", 500), ("ler", ("janela", "saiu")),
-               ("js", REPINTAR_OS_AVISOS % 1), ("esperar", 1000), ("amostras", ("janela", "repintura-1"))]
-    ultimo = []
 
-    def mouse(x, y, tipos=()):
-        ultimo[:] = [x, y]
-        ponteiro = Gdk.Display.get_default().get_default_seat().get_pointer()
+    def esperar(ms):
+        GLib.timeout_add(ms, laco.quit)
+        laco.run()
+
+    def js(codigo):
+        veio = []
+
+        def respondeu(v, res, _u=None):
+            veio.append(v.evaluate_javascript_finish(res).to_string())
+            laco.quit()
+
+        view.evaluate_javascript(codigo, -1, None, None, None, respondeu, None)
+        laco.run()
+        return veio[0]
+
+    def clicar():
+        lugar = json.loads(js("JSON.stringify(window.__ponto)"))
+        js("document.addEventListener('click', e => { e.preventDefault();"
+           " window.__clicado = e.target.closest('button,a'); }, {capture: true, once: true}); ''")
+        mouse(*lugar, Gdk.EventType.BUTTON_PRESS, Gdk.EventType.BUTTON_RELEASE)
+        esperar(80)
+        return js("String(window.__clicado && window.__clicado.closest('.cartao-dica').getAttribute('data-dica-id'))")
+
+    def mouse(x, y, *tipos):
         for tipo in tipos or (Gdk.EventType.ENTER_NOTIFY, Gdk.EventType.MOTION_NOTIFY):
             ev = Gdk.Event.new(tipo)
-            campo = ev.motion if tipo == Gdk.EventType.MOTION_NOTIFY else ev.crossing
-            campo.window, campo.send_event = view.get_window(), 1
+            apertou = tipo in (Gdk.EventType.BUTTON_PRESS, Gdk.EventType.BUTTON_RELEASE)
+            campo = ev.motion if tipo == Gdk.EventType.MOTION_NOTIFY else ev.button if apertou else ev.crossing
+            if apertou:
+                campo.button = 1
+            campo.window, campo.send_event, campo.time = view.get_window(), 1, Gdk.CURRENT_TIME
             campo.x, campo.y, campo.x_root, campo.y_root = x, y, x, y
-            campo.time = Gdk.CURRENT_TIME
-            ev.set_device(ponteiro)
+            ev.set_device(Gdk.Display.get_default().get_default_seat().get_pointer())
             view.event(ev)
 
-    def js(codigo, depois):
-        def respondeu(v, res, _u=None):
-            depois(v.evaluate_javascript_finish(res).to_string())
-        view.evaluate_javascript(codigo, -1, None, None, None, respondeu, None)
+    def ler():
+        return json.loads(js(LER_O_LETREIRO))
 
-    def guardar(r, ponto, quando):
-        lido = json.loads(r)
-        for x in lido if isinstance(lido, list) else [lido]:
-            lidos.append({**x, "ponto": ponto, "quando": quando})
-        seguinte()
+    def ate(andam):
+        for _ in range(400):
+            esperar(25)
+            lido = ler()
+            if lido["andam"] == andam:
+                return lido
+        raise AssertionError(f"o letreiro não {'andou' if andam else 'parou'} em 10 s")
 
-    def pousar(r):
-        mouse(*json.loads(r))
-        GLib.idle_add(seguinte)
-
-    def seguinte(*_a: Any):
-        if not passos:
-            Gtk.main_quit()
-            return False
-        tipo, arg = passos.pop(0)
-        if tipo == "esperar":
-            GLib.timeout_add(arg, seguinte)
-        elif tipo == "js":
-            js(arg, seguinte)
-        elif tipo == "sem-hover":
-            js(SEM_O_HOVER, lambda r: (tirados.append(int(r)), seguinte()))
-        elif tipo == "ler":
-            js(LER_O_LETREIRO, lambda r, a=arg: guardar(r, *a))
-        elif tipo == "amostras":
-            js("JSON.stringify(window.__amostras)", lambda r, a=arg: guardar(r, *a))
-        elif tipo == "sair":
-            mouse(-2.0, ultimo[1], tipos=(Gdk.EventType.LEAVE_NOTIFY,))
-            GLib.idle_add(seguinte)
-        elif arg == "fora":
-            mouse(4.0, 4.0)
-            GLib.idle_add(seguinte)
-        else:
-            js(ONDE_POR_O_MOUSE % arg, pousar)
-        return False
-
-    def carregou(_v, evento):
-        if evento == WebKit2.LoadEvent.FINISHED:
-            GLib.idle_add(seguinte)
-
-    view.connect("load-changed", carregou)
-    teto = []
-
-    def estourou():
-        teto.clear()
-        Gtk.main_quit()
-        return False
-
-    teto.append(GLib.timeout_add(90_000, estourou))
+    carga = view.connect("load-changed", lambda _v, e: laco.quit() if e == WebKit2.LoadEvent.FINISHED else None)
+    guarda = GLib.timeout_add(120_000, laco.quit)
     view.load_uri(PAGINA_aprovado.as_uri())
+    laco.run()
+    view.disconnect(carga)
     try:
-        Gtk.main()
+        js(hefesto_vivo.BOOTSTRAP)
+        esperar(500)
+        assert ler()["calmo"] == reduzido
+        passos(SimpleNamespace(js=js, esperar=esperar, ler=ler, ate=ate, mouse=mouse, clicar=clicar,
+                               acabar=lambda: (js(ACABAR_A_VOLTA), ate(0))[1],
+                               pintar=lambda mexer="": js(PINTAR % mexer),
+                               pousar=lambda lugar: (mouse(*json.loads(js(PONTO % lugar))), esperar(80)),
+                               sair=lambda: (mouse(-2.0, 4.0, Gdk.EventType.LEAVE_NOTIFY), esperar(80))))
     finally:
-        for fonte in teto:
-            GLib.source_remove(fonte)
+        GLib.source_remove(guarda)
         janela.destroy()
         ajuste.set_property("gtk-enable-animations", animava)
-    assert not passos
-    assert tirados and tirados[0] >= 1 + reduzido
-    return lidos
 
 
-def _parado_sob_o_mouse_no_tempo(lidos, reduzido):
-    parados = [p for p in lidos if p["ponto"] in PONTOS_SOB_O_MOUSE]
-    saiu = next(p for p in lidos if p["ponto"] == "fora")
-    assert all(p["reduzido"] == reduzido for p in lidos)
-    soltos = [(p["ponto"], p["quando"], round(p["t"])) for p in parados if not p["parado"]]
-    assert not soltos
-    for ponto in PONTOS_SOB_O_MOUSE:
-        quadros = [p for p in parados if p["ponto"] == ponto]
-        repintados = {p["quando"] for p in quadros if p["quando"].startswith("repintura-")}
-        assert len(repintados) >= 3 and len(quadros) >= 5 * len(REPINTURAS_EM_CADA_PONTO)
-        assert quadros[-1]["t"] - quadros[0]["t"] > 4000
-    assert {p["n"] for p in parados} >= {3, 4}
-    assert not saiu["parado"]
-    voltou = [p for p in lidos if p["ponto"] == "volta"]
-    assert voltou and all(p["parado"] for p in voltou)
-    fora_da_janela = [(p["quando"], round(p["t"])) for p in lidos if p["ponto"] == "janela" and p["parado"]]
-    assert len([p for p in lidos if p["ponto"] == "janela"]) > 5 and not fora_da_janela
-    return parados, saiu
+AMOSTRAR = r"""(function(){
+  var t = document.querySelector('.lt-trilho'), antes = null;
+  window.__passos = [];
+  clearInterval(window.__amostra);
+  window.__amostra = setInterval(function(){
+    var agora = [document.timeline.currentTime, t.getBoundingClientRect().left];
+    var px = antes && agora[1] - antes[1], ms = antes && agora[0] - antes[0];
+    if(ms > 0 && Math.abs(px) < 400) window.__passos.push(px / ms * 1000);
+    if(!antes || ms) antes = agora;
+  }, 8);
+  return '';
+})()"""
+DEPRESSA_NA_PONTA = (aba08._aba_conexoes.PIXELS_POR_SEGUNDO_DO_LETREIRO
+                     * aba08._aba_conexoes.VEZES_MAIS_DEPRESSA_NA_PONTA)
 
 
-def test_o_letreiro_fica_parado_sob_o_mouse_nas_repinturas_e_segue_quando_ele_sai():
-    _a_08()
-    parados, saiu = _parado_sob_o_mouse_no_tempo(_o_letreiro_sob_o_mouse(reduzido=False), False)
-    pulos = [(d["ponto"], d["quando"], a["no_meio"], a["onde"][a["no_meio"]], d["onde"][a["no_meio"]])
-             for a, d in itertools.pairwise(parados)
-             if a["no_meio"] in d["onde"] and a["ponto"] == d["ponto"]
-             and abs(d["onde"][a["no_meio"]] - a["onde"][a["no_meio"]]) >= 1.5]
-    assert not pulos
-    ultimo = parados[-1]["no_meio"]
-    assert ultimo and ultimo in saiu["onde"]
-    assert saiu["onde"][ultimo] < parados[-1]["onde"][ultimo] - 15
+def _px_por_s(antes, depois, quem):
+    return (depois["onde"][quem][0] - antes["onde"][quem][0]) / (depois["t"] - antes["t"]) * 1000
 
 
-def test_no_movimento_reduzido_o_aviso_da_vez_fica_sob_o_mouse_nas_repinturas():
-    _a_08()
-    parados, saiu = _parado_sob_o_mouse_no_tempo(_o_letreiro_sob_o_mouse(reduzido=True), True)
-    assert all(len(p["vez"]) == 1 for p in parados)
-    trocas = [(d["ponto"], d["quando"], a["vez"], d["vez"]) for a, d in itertools.pairwise(parados)
-              if a["vez"][0] in d["onde"] and d["vez"] != a["vez"]]
-    assert not trocas
-    vezes = [r for r in saiu["relogios"] if r["nome"].startswith("lt-vez-")]
-    assert vezes and all(r["estado"] == "running" for r in vezes)
-    assert min(r["tempo"] for r in vezes) > max(
-        r["tempo"] for r in parados[-1]["relogios"] if r["nome"].startswith("lt-vez-"))
+JANELAS_DO_LETREIRO = pytest.mark.parametrize("vista", [VISTA, (606, 404)], ids=["1212", "606"])
+
+
+@JANELAS_DO_LETREIRO
+def test_o_letreiro_da_uma_volta_para_e_so_o_texto_novo_ou_a_vista_o_faz_andar(vista):
+    def passos(p):
+        for quantos in (1, 4):
+            p.pintar(f"cs.slice({quantos}).forEach(function(c){{ c.remove(); }});")
+            antes = p.ate(1)
+            p.esperar(400)
+            depois = p.ler()
+            primeiro = next(iter(antes["onde"]))
+            assert len(antes["onde"]) == quantos and antes["andam"] == depois["andam"] == 1
+            assert _px_por_s(antes, depois, primeiro) == pytest.approx(-aba08._aba_conexoes.PIXELS_POR_SEGUNDO_DO_LETREIRO, rel=.35)
+            assert antes["x"] == pytest.approx(-antes["voo"] * .07, abs=3)
+            parado = p.acabar()
+            p.esperar(200)
+            for lido in (parado, p.ler()):
+                assert lido["andam"] == 0 and lido["camada"] == "auto" and lido["transform"] == "none"
+                assert 0 <= lido["onde"][primeiro][0] - aba08.FOLGA_DO_LETREIRO_PX <= 1
+            igual = f"cs.slice({quantos}).forEach(function(c){{ c.remove(); }}); cs[0].querySelector('h4').append(' ');"
+            p.pintar(igual)
+            assert p.ler()["andam"] == 0
+            p.pintar(igual + "cs[0].querySelector('h4').append('há 3 min');")
+            assert p.ler()["andam"] == 0
+        p.js("document.getElementById('cx8-2').checked = false; ''")
+        p.esperar(500)
+        p.js("document.getElementById('cx8-2').checked = true; ''")
+        p.ate(1)
+
+    _no_letreiro(vista, passos)
+
+
+def test_a_repintura_e_a_largura_nao_tiram_os_avisos_do_lugar_no_meio_da_volta():
+    def passos(p):
+        p.pintar()
+        p.js("document.querySelector('.lt-trilho').getAnimations()[0].currentTime = 4000; ''")
+        antes = p.ler()
+        p.pintar("cs[0].querySelector('h4').append(' ');")
+        depois = p.ler()
+        assert antes["x"] < -275 and depois["andam"] == 1
+        assert depois["x"] == pytest.approx(antes["x"] - (depois["t"] - antes["t"]) * .07, abs=4)
+        p.pousar("meio")
+        parado = p.ate(0)
+        for largura in (50, 100, 70):
+            p.js(f"document.querySelector('.dicas').style.width = '{largura}%'; ''")
+            p.esperar(150)
+            lido = p.ler()
+            assert lido["caixa"] != parado["caixa"] or largura == 100
+            assert lido["x"] == pytest.approx(parado["x"], abs=1)
+
+    _no_letreiro(VISTA, passos)
+
+
+@JANELAS_DO_LETREIRO
+def test_o_ponteiro_nas_pontas_acelera_o_letreiro_e_no_meio_ou_fora_ele_para(vista):
+    def passos(p):
+        p.pintar()
+        p.acabar()
+        for lugar, sentido in (("direita", 1), ("esquerda", -1)):
+            p.pousar("meio")
+            p.ate(0)
+            p.js(AMOSTRAR)
+            p.pousar(lugar)
+            p.esperar(300)
+            passos_dele = json.loads(p.js("JSON.stringify(window.__passos)"))
+            andou = [x for x in passos_dele if x]
+            assert len(andou) > 3 and all(x * sentido > 0 for x in andou)
+            assert statistics.median(andou) * sentido == pytest.approx(DEPRESSA_NA_PONTA, rel=.2)
+            p.sair()
+            solto = p.ate(0)
+            p.esperar(300)
+            assert solto["andam"] == p.ler()["andam"] == 0 and p.ler()["x"] == solto["x"]
+        for vez in range(40):
+            p.mouse(*json.loads(p.js(f"window.__ponto = [__ponto[0] + {(-1) ** vez}, __ponto[1]]; JSON.stringify(__ponto)")))
+            p.esperar(8)
+        assert solto["x"] - p.ler()["x"] > 40 or p.ler()["botao"]
+        no_botao = p.ate(0)
+        assert no_botao["botao"] and no_botao["sob"]
+        assert p.clicar() == p.ler()["sob"] == no_botao["sob"]
+        p.pintar("cs[1].querySelector('h4 .t').append(' de novo, mais perto');")
+        p.esperar(300)
+        lido = p.ler()
+        assert lido["botao"] and not lido["andam"] and lido["sob"] == no_botao["sob"]
+        assert lido["onde"][lido["sob"]] == pytest.approx(no_botao["onde"][lido["sob"]], abs=1)
+        p.sair()
+        p.ate(1)
+        p.pousar("meio")
+        meio = p.ate(0)
+        p.esperar(300)
+        assert meio["andam"] == p.ler()["andam"] == 0 and p.ler()["x"] == meio["x"]
+
+    _no_letreiro(vista, passos)
+
+
+FOCAR = "document.querySelectorAll('.cartao-dica .cd-botao')[%d].focus(); ''"
+
+
+@JANELAS_DO_LETREIRO
+def test_o_foco_traz_o_aviso_inteiro_e_o_letreiro_fica_com_ele(vista):
+    def passos(p):
+        p.pintar()
+        p.acabar()
+        for i, sentido in ((0, 0), (1, -1), (2, -1), (1, 1), (0, 1)):
+            antes = p.ler()
+            p.js(FOCAR % i)
+            depois = p.ate(0)
+            esq, dir_ = depois["onde"][depois["foco"]]
+            botao = json.loads(p.js("""(function(){ var l = document.querySelector('.letreiro').getBoundingClientRect(),
+              r = document.activeElement.getBoundingClientRect(); return JSON.stringify([r.left - l.left, r.right - l.left]); })()"""))
+            assert botao[0] >= 0 and botao[1] <= depois["caixa"]
+            if dir_ - esq + 2 * aba08.FOLGA_DO_LETREIRO_PX < depois["caixa"]:
+                assert esq >= 0 and dir_ <= depois["caixa"]
+                assert (depois["x"] - antes["x"]) * sentido >= 0
+
+    _no_letreiro(vista, passos)
+
+
+def test_no_movimento_reduzido_cada_aviso_tem_uma_vez_e_as_pontas_trocam_sem_deslize():
+    def passos(p):
+        p.js("""(function(){ var velho = window.__devagar = window.setTimeout;
+          window.setTimeout = function(f, ms){ return velho(f, ms >= 1000 ? ms / 20 : ms); }; })(); ''""")
+        p.pintar("cs[0].querySelector('h4 .t').append(' de novo');")
+        vistos, lidos = [], []
+        for _ in range(120):
+            lidos.append(p.ler())
+            vistos += [v for v in lidos[-1]["a_vista"] if vistos[-1:] != [v]]
+            p.esperar(30)
+        ids = list(lidos[0]["onde"])
+        assert vistos == [*ids, ids[0]]
+        p.js("window.setTimeout = window.__devagar; ''")
+        for lugar, seguinte in (("esquerda", 1), ("direita", -1)):
+            p.pousar("meio")
+            antes = p.ler()
+            p.pousar(lugar)
+            lidos.append(p.ler())
+            p.sair()
+            vez = ids.index(antes["a_vista"][0])
+            assert lidos[-1]["a_vista"] == [ids[(vez + seguinte) % len(ids)]]
+        for i in (1, 2, 1):
+            p.js(FOCAR % i)
+            lidos.append(p.ler())
+            assert lidos[-1]["a_vista"] == [ids[i]] == [lidos[-1]["foco"]]
+        assert {(x["transform"], x["andam"], len(x["a_vista"])) for x in lidos} == {("none", 0, 1)}
+
+    _no_letreiro(VISTA, passos, reduzido=True)
 
 
 def test_as_duas_secoes_nascem_abertas(lido):

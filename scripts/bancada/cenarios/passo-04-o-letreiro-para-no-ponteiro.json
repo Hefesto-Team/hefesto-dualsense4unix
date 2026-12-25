@@ -7,12 +7,15 @@
   {"faz": "janela.mede", "valores": {"medida": "ponteiro"}, "por_s": 300},
   {"canal": "janela.texto_px", "ate_s": 1, "maximo": 0},
   {"canal": "janela.texto_foto", "ate_s": 1, "maximo": 0},
-  {"canal": "janela.texto_solto", "ate_s": 1, "minimo": 10},
+  {"canal": "janela.texto_solto", "ate_s": 1, "maximo": 0},
   {"canal": "janela.mapa_px", "ate_s": 1, "maximo": 0},
   {"canal": "janela.mapa_foto", "ate_s": 1, "maximo": 0},
-  {"canal": "janela.mapa_solto", "ate_s": 1, "minimo": 10},
+  {"canal": "janela.mapa_solto", "ate_s": 1, "maximo": 0},
   {"canal": "janela.vao_px", "ate_s": 1, "maximo": 0},
   {"canal": "janela.vao_foto", "ate_s": 1, "maximo": 0},
-  {"canal": "janela.vao_solto", "ate_s": 1, "minimo": 10}
+  {"canal": "janela.vao_solto", "ate_s": 1, "maximo": 0},
+  {"canal": "janela.esquerda_px", "ate_s": 1, "minimo": 10},
+  {"canal": "janela.direita_px", "ate_s": 1, "minimo": 10},
+  {"canal": "janela.pontas_solto", "ate_s": 1, "maximo": 0}
  ]
 }

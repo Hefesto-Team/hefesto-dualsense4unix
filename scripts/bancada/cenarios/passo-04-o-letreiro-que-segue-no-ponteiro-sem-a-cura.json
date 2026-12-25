@@ -5,18 +5,18 @@
  "reproduz": "O-LETREIRO-SE-PROVA-NA-JANELA-DE-VERDADE-SEM-FOCO-01",
  "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
  "roteiro": [
-  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/interface/aba08.py", "de": ".letreiro[data-lt-parado] .lt-trilho{animation-play-state:paused}", "para": ".letreiro[data-lt-parado] .lt-trilho{animation-play-state:running}"}},
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/interface/aba08.py", "de": "dentro = e || letreiro().contains(document.activeElement);", "para": "dentro = false;"}},
   {"faz": "servico.reinicia"},
   {"canal": "ipc.controles", "igual": 2, "ate_s": 40},
   {"faz": "janela.mede", "valores": {"medida": "ponteiro"}, "por_s": 300},
   {"canal": "janela.texto_px", "ate_s": 1, "maximo": 0, "morde": true},
   {"canal": "janela.texto_foto", "ate_s": 1, "maximo": 0, "morde": true},
-  {"canal": "janela.texto_solto", "ate_s": 1, "minimo": 10},
   {"canal": "janela.mapa_px", "ate_s": 1, "maximo": 0, "morde": true},
   {"canal": "janela.mapa_foto", "ate_s": 1, "maximo": 0, "morde": true},
-  {"canal": "janela.mapa_solto", "ate_s": 1, "minimo": 10},
   {"canal": "janela.vao_px", "ate_s": 1, "maximo": 0, "morde": true},
   {"canal": "janela.vao_foto", "ate_s": 1, "maximo": 0, "morde": true},
-  {"canal": "janela.vao_solto", "ate_s": 1, "minimo": 10}
+  {"canal": "janela.esquerda_px", "ate_s": 1, "minimo": 10},
+  {"canal": "janela.direita_px", "ate_s": 1, "minimo": 10},
+  {"canal": "janela.pontas_solto", "ate_s": 1, "maximo": 0}
  ]
 }

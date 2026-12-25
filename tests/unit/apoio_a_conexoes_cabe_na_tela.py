@@ -34,7 +34,7 @@ if (!w.__quieto) {
   return 'armado';
 }
 const correndo = (document.getAnimations ? document.getAnimations() : []).filter(function(a){
-  if (a.playState !== 'running') { return false; }
+  if (a.playState !== 'running' || a.id === 'lt-volta') { return false; }
   const e = a.effect ? a.effect.getComputedTiming() : null;
   return !(e && e.iterations === Infinity);
 }).length;

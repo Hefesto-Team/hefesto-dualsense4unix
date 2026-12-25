@@ -7,6 +7,7 @@
   {"faz": "janela.mede", "valores": {"medida": "letreiro"}, "por_s": 300},
   {"canal": "janela.andou_px", "ate_s": 1, "minimo": 20},
   {"canal": "janela.andou_na_foto", "ate_s": 1, "minimo": 20},
+  {"canal": "janela.parou_px", "ate_s": 1, "maximo": 0},
   {"canal": "janela.mudou_fora", "ate_s": 1, "igual": 0},
   {"canal": "janela.foco", "ate_s": 1, "igual": 0}
  ]

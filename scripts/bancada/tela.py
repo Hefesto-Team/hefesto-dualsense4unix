@@ -397,7 +397,7 @@ MAOS = r"""
     }
     return {rolagem: presa ? passou : Math.max(0, raiz.scrollHeight - raiz.clientHeight), vermelhos: vermelhos, acesas: acesas, bordas: bordas,
             letreiros: Array.from(document.querySelectorAll('.letreiro')).filter(presente).map(function(l){
-              const r = l.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; })};
+              const r = l.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2, ponta: r.left + 20}; })};
   };
   const letreiro = function(){
     return Array.from(document.querySelectorAll('.letreiro')).filter(presente).map(function(l){
@@ -1082,7 +1082,7 @@ class CasaDoPiloto:
         for i, ponto in enumerate(onde):
             zoom = float(self.piloto.view.get_zoom_level())
             solto = []
-            self._rato(2, 2)
+            self._rato(ponto["ponta"] * zoom, ponto["y"] * zoom)
             for _ in range(3):
                 yield ("espera", 500)
                 solto.append((yield ("js", chamar("letreiro")))[i])

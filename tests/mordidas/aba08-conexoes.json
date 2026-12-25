@@ -429,8 +429,8 @@
   {
    "o_que": "a mudança de largura da janela não tira os avisos do lugar",
    "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
-   "de": "      if(medidor) medidor.observe(t, {box: 'border-box'});",
-   "para": "      if(medidor) medidor.observe(t);",
+   "de": "      } else lugar = do_x(x);",
+   "para": "      } else lugar = 0;",
    "antigos": []
   },
   {
@@ -574,6 +574,41 @@
    "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/primeiros_passos.py",
    "de": "            ee.lugar_do_identificador(pedido, ee.LUGARES_DA_PORTA) if pedido else None)\n",
    "para": "            pedido or None)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "parado, o letreiro não anda nem pede camada",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "{duration: dura, id: 'lt-volta'}",
+   "para": "{duration: dura, id: 'lt-volta', iterations: Infinity}",
+   "antigos": []
+  },
+  {
+   "o_que": "o ponteiro nas pontas faz o letreiro andar para aquele lado",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "      return ponto[0] - r.left < faixa ? 1 : r.right - ponto[0] < faixa ? -1 : 0;",
+   "para": "      return 0;",
+   "antigos": []
+  },
+  {
+   "o_que": "o botão do aviso não foge do ponteiro",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "      if(!e || no_botao(e)) return 0;",
+   "para": "      if(!e) return 0;",
+   "antigos": []
+  },
+  {
+   "o_que": "no menos movimento a vez de cada aviso acaba no primeiro",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "        if(vez) trocar(por, 1, VEZ);\n        else olhar();",
+   "para": "        trocar(por, 1, VEZ);",
+   "antigos": []
+  },
+  {
+   "o_que": "a repintura com os mesmos avisos não recomeça a volta",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "      deve = deve || texto !== era;",
+   "para": "      deve = true;",
    "antigos": []
   }
  ],
