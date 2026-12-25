@@ -309,11 +309,25 @@
       "de": "    --f:'Space Grotesk',system-ui,sans-serif;",
       "para": "    --f:ui-sans-serif,system-ui,sans-serif;",
       "antigos": []
+    },
+    {
+      "o_que": "o botão e o campo que saem na letra e no tamanho do sistema, sem herdar a letra da página, são acusados",
+      "arquivo": "src/hefesto_dualsense4unix/interface/base-comum.css",
+      "de": ":where(button,input,select,textarea){font-family:inherit}\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o código que sai na monoespaçada genérica do sistema, e não na da casa, é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/base-comum.css",
+      "de": ":where(code,kbd,samp){font-family:'JetBrains Mono',ui-monospace,monospace}\n",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 60799,
-    "porque": "24/12/2026: a régua das faces e das pilhas da casa em toda página entrou com duas mordidas e nenhum teste da área prova a mesma coisa; o teto trava no piso medido"
+    "valor": 62661,
+    "porque": "24/12/2026: as réguas da letra da casa (as faces e as pilhas de toda página, e a letra de todo texto lida no WebKit) entraram com quatro mordidas e nenhum teste da área prova a mesma coisa; o teto trava no piso medido"
   }
 }

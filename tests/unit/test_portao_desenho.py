@@ -870,7 +870,7 @@ def test_nenhuma_cor_dos_donos_repete_a_variavel_do_tema_como_literal():
 
 
 @recolhe_a_pagina
-def _no_webkit(pagina, passos, tema="escuro"):
+def _no_webkit(pagina, passos, tema="escuro", letra_da_gtk=None):
     exigir_gi_real("lê a página num WebKit")
     import gi
 
@@ -881,6 +881,9 @@ def _no_webkit(pagina, passos, tema="escuro"):
     if not Gtk.init_check(None)[0]:
         pytest.skip("sem sessão gráfica: o WebKit não abre")
     pagina = onde.PUBLICADO / pagina if isinstance(pagina, str) else pagina
+    ajustes = Gtk.Settings.get_default()
+    letra_de_antes = ajustes.get_property("gtk-font-name")
+    ajustes.set_property("gtk-font-name", letra_da_gtk or letra_de_antes)
     lido, fila, ucm = [], list(passos), WebKit2.UserContentManager()
     if tema == "claro":
         ucm.add_style_sheet(WebKit2.UserStyleSheet(_claro_como_o_produto_aplica(), WebKit2.UserContentInjectedFrames.TOP_FRAME,
@@ -914,6 +917,7 @@ def _no_webkit(pagina, passos, tema="escuro"):
     finally:
         GLib.source_remove(guarda)
         janela.destroy()
+        ajustes.set_property("gtk-font-name", letra_de_antes)
     assert len(lido) == len(passos), f"o WebKit não leu {pagina.name}"
     return [json.loads(x) for x in lido]
 
@@ -1246,3 +1250,24 @@ def test_toda_pagina_leva_as_faces_e_as_pilhas_da_casa(tela):
     pilhas = re.findall(r"--(?:f|m|font-[\w-]+):\s*([^;}]+)", "".join(re.findall(r"<style[^>]*>(.*?)</style>", doc, re.S)))
     fora = [p for p in pilhas if not p.startswith(tuple(f"'{nome}'" for nome in LETRAS_DA_CASA))]
     assert fora == [], f"{tela} pede outra letra antes da casa ({O_MAPA_LEVA_A_LETRA_DA_CASA}): {fora}"
+
+
+OS_BOTOES_HERDAM_A_LETRA = "OS-BOTOES-DA-PAGINA-HERDAM-A-LETRA-DA-CASA-01"
+LER_AS_PILHAS = r"""(function(){ var pilhas = {};
+  var anota = function(estilo, texto, el){ var p = pilhas[estilo.fontFamily] = pilhas[estilo.fontFamily] || [{}, el.tagName + '.' + el.className];
+    Array.from(texto).forEach(function(c){ p[0][c] = 1; }); };
+  var andar = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), no;
+  while ((no = andar.nextNode())) if (/\S/.test(no.nodeValue) && !no.parentElement.closest('script,style,template,svg'))
+    anota(getComputedStyle(no.parentElement), no.nodeValue, no.parentElement);
+  document.querySelectorAll('body *:not(script,style,template,svg,svg *)').forEach(function(el){
+    if (el.matches('input,select,textarea')) anota(getComputedStyle(el), el.value + (el.placeholder || ''), el);
+    ['::before', '::after'].forEach(function(qual){ var estilo = getComputedStyle(el, qual), entre = /^"(.*)"$/.exec(estilo.content);
+      if (entre) anota(estilo, entre[1], el); }); });
+  return JSON.stringify(Object.keys(pilhas).map(function(k){ return [k, Object.keys(pilhas[k][0]).join(''), pilhas[k][1]]; })); })()"""
+
+
+@pytest.mark.parametrize("tela", sorted(gerar.PAGINAS.values()))
+def test_todo_texto_de_toda_pagina_se_desenha_com_as_fontes_da_casa(tela):
+    lido = _no_webkit(tela, [LER_AS_PILHAS], letra_da_gtk="Noto Serif 14")[0]
+    fora = [f"{quem} [{pilha}]" for pilha, _letras, quem in lido if pilha.split(",")[0].strip(" '\"") not in LETRAS_DA_CASA]
+    assert lido and fora == [], f"{tela} tem texto na letra do sistema ({OS_BOTOES_HERDAM_A_LETRA}): {fora}"
