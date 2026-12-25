@@ -656,7 +656,7 @@
   {
    "o_que": "a janela pinta pelo processador, sem encher a memória da placa",
    "arquivo": "src/hefesto_dualsense4unix/interface/abrir.py",
-   "de": "    os.environ.setdefault(\"WEBKIT_SKIA_ENABLE_CPU_RENDERING\", \"1\")",
+   "de": "    pintar_pelo_processador(os.environ)",
    "para": "    pass",
    "antigos": [
     "tests/unit/test_janela_e_bandeja.py"

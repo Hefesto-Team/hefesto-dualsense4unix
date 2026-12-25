@@ -2455,12 +2455,15 @@ def _o_destaque_que_liga(item: _Instalada, opcao_id: str) -> dict[str, bool]:
 
 
 def _abrir_no_editor(alvo: pathlib.Path) -> None:
+    import os
     import subprocess
 
+    from hefesto_dualsense4unix.integrations.ambiente_do_jogo import ambiente_limpo
+
     try:
-        subprocess.Popen(["xdg-open", str(alvo)], start_new_session=True,
-                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL)
+        subprocess.Popen(["xdg-open", str(alvo)], env=ambiente_limpo(os.environ),
+                         start_new_session=True, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError as erro:
         raise RuntimeError(f"Não consegui abrir o editor. O arquivo está em {alvo}.") from erro
 

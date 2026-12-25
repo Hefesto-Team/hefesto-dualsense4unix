@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import asyncio
 import json
 import os
@@ -3813,6 +3814,48 @@ def test_o_lancador_abre_com_ambiente_limpo(monkeypatch):
     assert vistos
     for nome in VARIAVEIS_DO_INTERPRETADOR:
         assert nome not in vistos[0]
+
+
+@pytest.mark.parametrize("de_fora", [None, "0"])
+def test_o_navegador_da_janela_nao_herda_o_ajuste_de_pintura_dela(monkeypatch, de_fora):
+    from hefesto_dualsense4unix.integrations import ambiente_do_jogo as adj
+    from hefesto_dualsense4unix.interface import abrir
+    from hefesto_dualsense4unix.interface.pacotes import atualizacoes
+
+    chave = adj.PINTURA_PELO_PROCESSADOR
+    do_pacote = {*adj.FIOS_DO_CALCULO, adj.MARCA_DOS_FIOS_DO_CALCULO}
+    ambiente = {k: v for k, v in os.environ.items() if k not in {chave, *do_pacote}}
+    ambiente |= {"VIRTUAL_ENV": "/uma/venv"} | ({chave: de_fora} if de_fora else {})
+    adj.um_fio_no_calculo(ambiente)
+    monkeypatch.setattr(os, "environ", ambiente)
+    for nome in ("garantir_tela_de_mentira", "diario_da_janela", "achar_o_piloto"):
+        monkeypatch.setattr(abrir, nome, lambda: None)
+    abrir.abrir([])
+    assert os.environ[chave] == (de_fora or "1")
+
+    vistos: list[tuple[list[str], dict[str, str]]] = []
+    monkeypatch.setattr(atualizacoes.subprocess, "Popen",
+                        lambda cmd, **kw: vistos.append((cmd, kw.get("env", os.environ))))
+    atualizacoes.abrir_no_navegador("https://exemplo.invalid/")
+    ((comando, env),) = vistos
+    assert comando == ["xdg-open", "https://exemplo.invalid/"]
+    assert env.get(chave) == de_fora
+    assert not {"VIRTUAL_ENV", *do_pacote} & env.keys()
+
+
+def test_a_interface_so_abre_programa_de_fora_dizendo_o_ambiente():
+    raiz = Path(a07.__file__).parents[1]
+    achados = set()
+    for arquivo in raiz.rglob("*.py"):
+        for no in ast.walk(ast.parse(arquivo.read_text(encoding="utf-8"))):
+            if not isinstance(no, ast.Call) or any(k.arg == "env" for k in no.keywords):
+                continue
+            chamada = getattr(no.func, "attr", getattr(no.func, "id", ""))
+            ditos = [c.value for a in no.args for c in ast.walk(a) if isinstance(c, ast.Constant)]
+            abre = jogos_locais._PROGRAMAS_QUE_ABREM_OUTRO.intersection(ditos)
+            if chamada == "Popen" or (chamada in {"run", "call", "check_call"} and abre):
+                achados.add(f"{arquivo.relative_to(raiz)}: {' '.join(abre) or no.lineno}")
+    assert not achados, "abre programa sem env="
 
 
 @pytest.mark.usefixtures("_sem_jogo")

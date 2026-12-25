@@ -9,6 +9,7 @@ from typing import Any
 
 from hefesto_dualsense4unix.app.actions import atualizador as at
 from hefesto_dualsense4unix.integrations import curas_da_casa
+from hefesto_dualsense4unix.integrations.ambiente_do_jogo import ambiente_limpo
 from hefesto_dualsense4unix.interface import atualizacoes as tela
 
 from . import Contexto, fios, gesto
@@ -378,9 +379,9 @@ def voltar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 def abrir_no_navegador(endereco: str) -> None:
     try:
-        subprocess.Popen(["xdg-open", endereco], start_new_session=True,
-                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL)
+        subprocess.Popen(["xdg-open", endereco], env=ambiente_limpo(os.environ),
+                         start_new_session=True, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError as erro:
         raise RuntimeError(f"atualizacoes: o navegador não abriu {endereco}") from erro
 

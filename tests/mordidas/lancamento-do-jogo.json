@@ -188,6 +188,34 @@
    "antigos": [
     "tests/unit/test_o_jogo_de_fora_tem_o_ambiente_pela_chave.py"
    ]
+  },
+  {
+   "o_que": "o programa aberto pela janela não herda o ajuste de pintura que o pacote pôs",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/ambiente_do_jogo.py",
+   "de": "(*FIOS_DO_CALCULO, PINTURA_PELO_PROCESSADOR)\n",
+   "para": "FIOS_DO_CALCULO\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a janela marca o ajuste de pintura como posto pelo pacote",
+   "arquivo": "src/hefesto_dualsense4unix/interface/abrir.py",
+   "de": "    pintar_pelo_processador(os.environ)\n",
+   "para": "    os.environ.setdefault(\"WEBKIT_SKIA_ENABLE_CPU_RENDERING\", \"1\")\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o navegador da janela Atualizações nasce com o ambiente limpo",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/atualizacoes.py",
+   "de": "[\"xdg-open\", endereco], env=ambiente_limpo(os.environ),\n",
+   "para": "[\"xdg-open\", endereco],\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o editor aberto pela janela nasce com o ambiente limpo",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
+   "de": "[\"xdg-open\", str(alvo)], env=ambiente_limpo(os.environ),\n",
+   "para": "[\"xdg-open\", str(alvo)],\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -197,7 +225,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 277000,
-  "porque": "os 21 antigos somam 267 805 letras; a junção só tirou o que se repetia e trocou as fixtures automáticas por usefixtures nos testes que as pediam, o que soma uma linha de marca por teste"
+  "valor": 279000,
+  "porque": "os 21 antigos somam 267 805 letras; a junção só tirou o que se repetia e trocou as fixtures automáticas por usefixtures nos testes que as pediam, o que soma uma linha de marca por teste. Em 25/12 os dois testes do ambiente do que a janela abre somaram 2 300 letras."
  }
 }
