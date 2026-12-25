@@ -796,15 +796,15 @@ def _arvore_de_quem_chega(raiz: Path) -> Path:
     for caminho, texto in escrever.items():
         (raiz / caminho).write_text(texto, encoding="utf-8")
     ambiente = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
-    for comando in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+    for comando in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "--no-gpg-sign", "-qm", "x"]):
         subprocess.run(["git", "-C", str(raiz), *comando], check=True, env=ambiente)
     return raiz
 
 
 def test_a_wiki_abre_pelo_que_quem_chega_procura(tmp_path: Path, listas_de_mentira: None) -> None:
-    """A-WIKI-ABRE-PELO-QUE-QUEM-CHEGA-PROCURA-01: a Home e a barra levam a instalar, parear e resolver; o Guia de uso
+    """A-WIKI-ABRE-PELO-QUE-QUEM-CHEGA-PROCURA-01: Home e barra levam a instalar, parear e resolver; o Guia de uso
     segue a ordem do README; nenhum link mostra nome de arquivo; o mapa tem a chave, a prova e a legenda de todo valor;
-    o Mapa da Wiki tem uma linha por página; a página longa ganha sumário com âncoras que resolvem."""
+    o Mapa tem uma linha por página; a página longa ganha sumário com âncoras vivas."""
     gerar = _gerador_da_wiki()
     assert set(FONTES_UNICAS_DA_WIKI) == {f for f, _ in gerar.UNICAS} | {gerar.MAPA, gerar.PROJETO}
     raiz = _arvore_de_quem_chega(tmp_path / "arvore")
