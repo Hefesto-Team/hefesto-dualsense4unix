@@ -1742,15 +1742,43 @@ def _tem_regra(jogo: JogoDoLancador) -> bool:
     return bool(jogo.classe_de_janela or (jogo.titulo_do_jogo and jogo.janelas_do_emulador))
 
 
+_NOMES_DA_ULTIMA_LEITURA: dict[str | None, frozenset[str]] = {}
+
+
+def nomes_da_ultima_leitura(lar: Path | None = None) -> frozenset[str]:
+    return _NOMES_DA_ULTIMA_LEITURA.get(None if lar is None else str(lar), frozenset())
+
+
+_JOGOS_DA_PORTA: dict[str, list[dict[str, Any]]] = {}
+_VOLTA_DA_PORTA = [0]
+
+
+def guardar_os_jogos_da_porta(mod_id: str, jogos: list[dict[str, Any]]) -> None:
+    if _JOGOS_DA_PORTA.get(mod_id) != jogos:
+        _JOGOS_DA_PORTA[mod_id] = jogos
+        _VOLTA_DA_PORTA[0] += 1
+
+
+def volta_da_porta() -> int:
+    return _VOLTA_DA_PORTA[0]
+
+
+def extensoes_sem_a_lista() -> frozenset[str]:
+    return frozenset(e.bloco.chave for e in lancadores_das_extensoes()
+                     if e.so_pela_porta and e.bloco.chave not in _JOGOS_DA_PORTA)
+
+
 def _ler_as_chaves_de_janela(
     lar: Path | None,
 ) -> tuple[list[tuple[str, JogoDoLancador]], bool]:
     achados: list[tuple[str, JogoDoLancador]] = []
+    nomes: set[str] = set()
     lida = True
     for nome in _LEITORES:
         biblioteca = biblioteca_de(nome, lar)
         lida = lida and _lida_inteira(biblioteca)
         cartao = _CARTAO_DO_PROGRAMA.get(nome.casefold(), "")
+        nomes.update(jogo.nome for jogo in biblioteca.jogos if jogo.instalado)
         for jogo in biblioteca.jogos:
             if jogo.instalado and jogo.classe_de_janela:
                 achados.append((nome, replace(jogo, extensao=cartao)))
@@ -1761,11 +1789,16 @@ def _ler_as_chaves_de_janela(
         extensoes = ()
         lida = listou = False
     for ext in extensoes:
-        if ext.bloco.leitor is None:
+        if ext.bloco.leitor is not None:
+            biblioteca = ler_por_processo(ext.bloco.leitor)
+        elif ext.so_pela_porta:
+            biblioteca = biblioteca_da_porta(
+                ext.bloco.rotulo, _JOGOS_DA_PORTA.get(ext.bloco.chave, []))
+        else:
             continue
-        biblioteca = ler_por_processo(ext.bloco.leitor)
         lida = lida and _lida_inteira(biblioteca)
-        if ext.bloco.atalhos_dos_jogos:
+        nomes.update(jogo.nome for jogo in biblioteca.jogos if jogo.instalado)
+        if ext.bloco.leitor is not None and ext.bloco.atalhos_dos_jogos:
             _manter_os_atalhos(ext.bloco, biblioteca, lar)
         do_emulador = janelas_do_emulador(ext.bloco.atalhos, ext.bloco.comandos, ext.bloco.janelas)
         for jogo in com_as_janelas_do_emulador(ext.bloco.chave, biblioteca.jogos, do_emulador):
@@ -1773,6 +1806,7 @@ def _ler_as_chaves_de_janela(
                 achados.append((ext.bloco.rotulo, jogo))
     if listou:
         _soltar_os_atalhos(extensoes, lar)
+    _NOMES_DA_ULTIMA_LEITURA[None if lar is None else str(lar)] = frozenset(nomes)
     return achados, lida
 
 
@@ -1847,6 +1881,7 @@ def assinatura_das_bibliotecas(
     for ext in extensoes:
         leitor = ext.bloco.leitor
         if leitor is None:
+            linhas.append((ext.bloco.chave, volta_da_porta(), 0))
             continue
         linhas.append((ext.bloco.chave, len(leitor.fontes), 0))
         for declarada_na_fonte in leitor.fontes:
@@ -2099,6 +2134,10 @@ class LancadorDaExtensao:
     bloco: LancadorDaModificacao
     pela_porta: bool = False
 
+    @property
+    def so_pela_porta(self) -> bool:
+        return self.pela_porta and self.bloco.leitor is None
+
 
 def lancadores_das_extensoes(lugares: Any = None) -> tuple[LancadorDaExtensao, ...]:
     from hefesto_dualsense4unix.mods.instalador import (
@@ -2224,6 +2263,8 @@ class OQueOsLancadoresDeclaram:
     janelas_do_programa: frozenset[str] = frozenset()
     processos: tuple[tuple[str, str], ...] = ()
     assinaturas: tuple[str, ...] = ()
+    programas: frozenset[str] = frozenset()
+    nomes: frozenset[str] = frozenset()
 
 
 _DECLARADO: tuple[object, OQueOsLancadoresDeclaram] | None = None
@@ -2251,6 +2292,18 @@ def _blocos_crus(lugares: Any, *, so_de_fabrica: bool = False
     return blocos
 
 
+def _nomes_das_extensoes(lugares: Any) -> frozenset[str]:
+    from hefesto_dualsense4unix.mods.instalador import ler_registro
+    from hefesto_dualsense4unix.mods.manifesto import ler_manifesto
+
+    nomes: set[str] = set()
+    for mod_id in ler_registro(lugares.registro):
+        nomes.add(mod_id)
+        with contextlib.suppress(OSError, ValueError):
+            nomes.add(ler_manifesto(lugares.codigo / mod_id).nome)
+    return frozenset(nomes)
+
+
 def o_que_os_lancadores_declaram(lugares: Any = None) -> OQueOsLancadoresDeclaram:
     global _DECLARADO
     from hefesto_dualsense4unix.mods.instalador import Lugares
@@ -2275,8 +2328,13 @@ def o_que_os_lancadores_declaram(lugares: Any = None) -> OQueOsLancadoresDeclara
                 assinatura = bloco.get("assinatura")
                 if isinstance(assinatura, str) and _ASSINATURA.match(assinatura):
                     assinaturas[assinatura] = None
+        programas = {
+            programa.casefold() for ext in lancadores_das_extensoes(lg)
+            for programa in janelas_do_emulador(
+                ext.bloco.atalhos, ext.bloco.comandos, ext.bloco.janelas)}
         declarado = OQueOsLancadoresDeclaram(
-            frozenset(janelas), tuple(processos.items()), tuple(assinaturas))
+            frozenset(janelas), tuple(processos.items()), tuple(assinaturas),
+            frozenset(programas), _nomes_das_extensoes(lg))
     except Exception:
         return _DECLARADO[1] if _DECLARADO is not None else _DO_PACOTE
     _DECLARADO = (carimbo, declarado)

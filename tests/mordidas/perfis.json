@@ -459,15 +459,15 @@
     {
       "o_que": "a pergunta de lançador vale para o atalho com classe, e o lançador não semeia perfil",
       "arquivo": "src/hefesto_dualsense4unix/integrations/jogos_locais.py",
-      "de": "        if _e_atalho_de_lancador(arquivo, entrada, categorias, classe):\n            lancadores.add((classe or arquivo.stem.strip()).casefold())\n            continue\n",
+      "de": "        if _e_atalho_de_lancador(arquivo, categorias, classe):\n            lancadores |= chaves\n            continue\n",
       "para": "",
       "antigos": []
     },
     {
-      "o_que": "o atalho que registra esquema de link é de lançador, mesmo sem extensão que o conheça",
+      "o_que": "o atalho de programa desconhecido que registra esquema de link é de lançador, mesmo sem extensão que o conheça",
       "arquivo": "src/hefesto_dualsense4unix/integrations/jogos_locais.py",
-      "de": "        or ESQUEMA_DE_LINK in entrada.get(\"MimeType\", \"\")\n",
-      "para": "",
+      "de": "        if ESQUEMA_DE_LINK in entrada.get(\"MimeType\", \"\") or (\n                not programa and dele & das_extensoes):\n",
+      "para": "        if not programa and dele & das_extensoes:\n",
       "antigos": []
     },
     {
@@ -504,6 +504,90 @@
       "de": "            return _saiu_da_pasta(ativo)\n",
       "para": "            return False\n",
       "antigos": []
+    },
+    {
+      "o_que": "o jogo conhecido que registra esquema de link ganha perfil",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/jogos_locais.py",
+      "de": "            if not dele & sabidos:\n",
+      "para": "            if True:\n",
+      "antigos": []
+    },
+    {
+      "o_que": "com o disco da biblioteca fora do ar, nenhum perfil sai",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/jogos_locais.py",
+      "de": "                lida = lida and alcancou\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o jogo do catálogo sem janela conhecida também conta como conhecido",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py",
+      "de": "= frozenset(nomes)\n    return achados, lida\n",
+      "para": "= frozenset()\n    return achados, lida\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o programa do emulador não semeia perfil",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "        semeaveis = [j for j in jogos if not j.programa]\n",
+      "para": "        semeaveis = list(jogos)\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o perfil semeado do emulador sai, mesmo sem extensão",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/jogos_locais.py",
+      "de": "        if programa:\n            lancadores |= chaves\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o perfil semeado do emulador sai mesmo sem o atalho no menu",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/jogos_locais.py",
+      "de": "    lancadores = set(declarado.programas)\n",
+      "para": "    lancadores: set[str] = set()\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o lançador posto na Steam não semeia perfil",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "    pela_steam = {j.appid for j in da_steam if chave_de_busca(j.nome) in janelas.lancadores}\n",
+      "para": "    pela_steam: set[str] = set()\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o nome da extensão não vira perfil",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py",
+      "de": "            nomes.add(ler_manifesto(lugares.codigo / mod_id).nome)\n",
+      "para": "            pass\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o jogo que a extensão entrega pela porta chega à semeadura",
+      "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+      "de": "        guardar_os_jogos_da_porta(sessao.mod_id, jogos)\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "a lista nova da porta acorda a semeadura",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/jogo_desinstalado.py",
+      "de": "_DA_MAQUINA(), volta_da_porta())",
+      "para": "_DA_MAQUINA())",
+      "antigos": []
+    },
+    {
+      "o_que": "a extensão que ainda não mandou a lista não tem os jogos esquecidos",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "        lida = lida and loja_da_chave(identidade) not in fontes.a_espera\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o jogo conhecido que abre links não é lançador na pergunta do processo",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py",
+      "de": "    return bool(abrem) and not any(_e_jogo_do_caderno(classe) for classe in abrem)\n",
+      "para": "    return bool(abrem)\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [
@@ -521,7 +605,7 @@
     }
   ],
   "teto_de_letras": {
-    "valor": 61250,
-    "porque": "as duas réguas da NA-LISTA-DE-PERFIS-SO-ENTRA-JOGO-01 (o atalho do lançador não vira perfil nem último jogo; o perfil semeado errado sai com cópia e o editado fica) e o caso da O-PERFIL-ATIVO-QUE-SAIU-DA-PASTA-SAI-DE-CENA-01, dentro da segunda, somam 3 272 letras às 57 944 que a área tinha; nenhuma outra área do serviço tem folga para elas"
+    "valor": 68150,
+    "porque": "as réguas da NA-LISTA-DE-PERFIS-SO-ENTRA-JOGO-01 (o atalho do lançador não vira perfil nem último jogo; o perfil semeado errado sai com cópia e o editado fica; o jogo conhecido que registra link ganha perfil; da extensão só entram os jogos, pela porta, pelo leitor, no emulador e com o nome do mod) e o caso da O-PERFIL-ATIVO-QUE-SAIU-DA-PASTA-SAI-DE-CENA-01 somam às 57 944 letras que a área tinha; nenhuma outra área do serviço tem folga para elas"
   }
 }

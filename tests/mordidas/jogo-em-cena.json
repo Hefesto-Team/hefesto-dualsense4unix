@@ -128,8 +128,8 @@
     {
       "o_que": "o programa que abre links se resolve na hora da pergunta, e não na memória do menu",
       "arquivo": "src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py",
-      "de": "                programas.add(_programa_do_exec(campos.get(\"Exec\", \"\")))\n",
-      "para": "                programas.add(_no_disco(_programa_do_exec(campos.get(\"Exec\", \"\"))))\n",
+      "de": "                programas.add((_programa_do_exec(campos.get(\"Exec\", \"\")), classe))\n",
+      "para": "                programas.add((_no_disco(_programa_do_exec(campos.get(\"Exec\", \"\"))), classe))\n",
       "antigos": []
     },
     {

@@ -813,6 +813,7 @@ regra do perfil é uma só, na semeadura e no «Criar» da aba Experimental (`pr
   emulador são os `atalhos`, os `comandos` e as `janelas` do bloco, as mesmas do perfil «todos os jogos», e a
   `janela` que o leitor repete em mais de um jogo também é do emulador;
 - o jogo sem janela própria e sem título fica no «todos os jogos», que segue valendo para a ROM sem título.
+- desde 24/12/2026, só o jogo ganha perfil sozinho: o programa que a extensão declara e o nome dela não viram perfil.
 
 Entre os perfis que casam a janela, vence o que o Hefesto criou sozinho para o jogo, antes da prioridade, e
 entre dois títulos que casam vence o mais longo.

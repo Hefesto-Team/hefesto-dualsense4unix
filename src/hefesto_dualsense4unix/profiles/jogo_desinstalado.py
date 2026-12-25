@@ -277,7 +277,9 @@ def assinatura_das_bibliotecas() -> tuple[object, ...]:
 
 
 def assinatura_da_semeadura() -> tuple[object, ...]:
-    return (*assinatura_das_bibliotecas(), _DOS_ATALHOS(), _DA_MAQUINA())
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import volta_da_porta
+
+    return (*assinatura_das_bibliotecas(), _DOS_ATALHOS(), _DA_MAQUINA(), volta_da_porta())
 
 
 def _saiu_da_pasta(nome: str) -> bool:

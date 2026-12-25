@@ -2330,8 +2330,13 @@ class Porta:
         if not sessao.comandos:
             raise RecusaError(
                 CODE_INVALID_PARAMS, "o manifesto não declara lancador.comandos")
+        from hefesto_dualsense4unix.integrations.censo_dos_lancadores import (
+            guardar_os_jogos_da_porta,
+        )
+
         jogos = jogos_do_lancador(params, sessao.comandos)
         self._jogos_dos_lancadores[sessao.mod_id] = jogos
+        guardar_os_jogos_da_porta(sessao.mod_id, jogos)
         return {"recebidos": len(jogos)}
 
     async def _abrir_do_lancador(self, sessao: _Credencial,

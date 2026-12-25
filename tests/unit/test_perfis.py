@@ -1184,6 +1184,113 @@ def test_o_perfil_semeado_do_lancador_sai_com_copia_e_o_editado_fica(tmp_path: P
     assert store.active_profile is None
 
 
+def test_o_jogo_conhecido_que_registra_link_ganha_perfil_e_o_programa_desconhecido_nao(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
+    from hefesto_dualsense4unix.integrations import jogos_locais, quem_o_jogo_le
+
+    share, steam = tmp_path / ".local/share", tmp_path / ".local/share/Steam/steamapps"
+    nomes, pasta = ("Jogo da Loja", "Jogo do Catalogo", "Abre Jogos"), loader.profiles_dir(ensure=True)
+    for nome in nomes:
+        _atalho(share / "applications", nome, f"StartupWMClass={nome[-4:]}\nExec=/{nome[-4:]}\n"
+                "MimeType=x-scheme-handler/a;")
+    steam.mkdir(parents=True)
+    (steam / "appmanifest_9912345.acf").write_text(
+        '"AppState"\n{\n"appid" "9912345"\n"name" "Jogo da Loja"\n}\n', encoding="utf-8")
+    monkeypatch.setattr(jogos_locais, "atalhos_de_fora",
+                        lambda home=None: [SimpleNamespace(appid="9912346", nome="Abre Jogos")])
+    do_catalogo = censo.JogoDoLancador("j", "Jogo do Catálogo", instalado=True)
+    monkeypatch.setattr(censo, "biblioteca_de", lambda nome, lar=None: censo.BibliotecaDoLancador(
+        nome, censo.LIDO, None, [do_catalogo]))
+    _atalho(share / "applications", "Emulador Puro", "StartupWMClass=puro\nCategories=Game;Emulator;")
+    antes = [jogos_locais.JogoLocal("", "Jogo da Loja", "desktop", chave="Loja"),
+             jogos_locais.JogoLocal("", "Emulador Puro", "desktop", chave="puro"),
+             jogos_locais.JogoLocal("9912346", "Abre Jogos", "steam")]
+    assert len(loader.semear_perfis_dos_jogos(jogos=antes).criados) == 3
+    vdf = steam / "libraryfolders.vdf"
+    for fora_do_ar, ficam in ((True, 4), (False, 2)):
+        vdf.write_text(f'"path" "{tmp_path / "disco"}"\n' if fora_do_ar else "", encoding="utf-8")
+        loader.semear_perfis_dos_jogos(home=tmp_path)
+        assert len(list(pasta.glob("*.json"))) == ficam
+    assert sorted(a.name for a in pasta.glob("*.json")) == ["jogo_da_loja.json", "jogo_do_catalogo.json"]
+    monkeypatch.setenv("XDG_DATA_HOME", str(share))
+    monkeypatch.setattr(jogos_locais, "jogos_de_janela_prontos",
+                        lambda: loader._ler_as_fontes_dos_jogos(tmp_path)[0])
+    for pid, nome in enumerate(nomes):
+        (tmp_path / f"proc/{pid}").mkdir(parents=True)
+        (tmp_path / f"proc/{pid}/cmdline").write_text(f"/{nome[-4:]}\0")
+    assert [quem_o_jogo_le._abre_links(str(tmp_path / "proc"), pid) for pid in range(3)] == [
+        False, False, True]
+
+
+def _extensao(nome: str, tipos: list[str], **lancador: object) -> None:
+    from hefesto_dualsense4unix.mods import instalador
+
+    lg, mod = instalador.Lugares.do_xdg(), "extensao-ficticia"
+    (lg.codigo / mod).mkdir(parents=True)
+    (lg.codigo / mod / "servico.py").write_text("", encoding="utf-8")
+    (lg.codigo / mod / "hefesto-mod.json").write_text(json.dumps({
+        "id": mod, "nome": nome, "versao": "0.1", "api": ">=1,<3", "licenca": "MIT",
+        "tipos": tipos, "permissoes": ["lancador"] if lancador else [],
+        **({"processo": {"executar": ["python3", "servico.py"]}} if "processo" in tipos else {}),
+        **({"lancador": {"rotulo": nome, **lancador}} if lancador else {})}), encoding="utf-8")
+    instalador.gravar_registro(lg.registro, {mod: instalador.Entrada(
+        id=mod, nome=nome, versao="0.1", origem="local", endereco="/x", ligada=bool(lancador),
+        permissoes_aceitas=["lancador"] if lancador else [])})
+
+
+@pytest.mark.parametrize("caso", ["porta", "leitor", "emulador", "mod"])
+def test_da_extensao_so_entram_os_jogos_cada_um_com_o_nome_dele(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caso: str) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems import identidade_do_jogo as ij
+    from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
+    from hefesto_dualsense4unix.integrations.jogos_locais import JogoLocal
+    from hefesto_dualsense4unix.mods import porta
+    from hefesto_dualsense4unix.profiles import jogo_desinstalado
+
+    menu, pasta = tmp_path / ".local/share/applications", loader.profiles_dir(ensure=True)
+    _atalho(menu, "Extensao Ficticia", "StartupWMClass=ficticia-qt")
+    if caso == "emulador":
+        _atalho(menu, "Outro Emulador", "StartupWMClass=outro-qt\nCategories=Game;Emulator;")
+    emuladores = [JogoLocal("", nome, "desktop", chave=classe) for nome, classe in (
+        ("Extensao Ficticia", "ficticia-qt"), ("Outro Emulador", "outro-qt"))]
+    assert len(loader.semear_perfis_dos_jogos(jogos=emuladores).criados) == 2
+    loader.save_profile(loader.load_profile("Outro Emulador").model_copy(update={"priority": 70}))
+    jogos = [{"chave": c, "nome": n, "abrir": ["ficticia"], "titulo_do_jogo": n, "janela": (
+        "ficticia-qt" if caso == "emulador" else f"janela-{c}")} for c, n in (("a", "Jogo Um"), ("b", "Jogo Dois"))]
+    leitor = {} if caso == "porta" else {"leitor": {"executar": ["python3", "servico.py"]}}
+    monkeypatch.setattr(censo, "ler_por_processo", lambda ler, **k: censo.biblioteca_da_porta("F", jogos))
+    monkeypatch.setattr(censo, "_JOGOS_DA_PORTA", {})
+    if caso == "mod":
+        _extensao("Extensão Ficticia", ["processo"])
+    else:
+        _extensao("Extensao Ficticia", ["lancador", *(["processo"] if caso == "porta" else [])],
+                  comandos=["ficticia"], janelas=["ficticia-qt"], **leitor)
+    monkeypatch.setattr(jogo_desinstalado, "_DOS_LANCADORES", lambda: ())
+
+    def assinaturas() -> tuple[object, ...]:
+        return jogo_desinstalado.assinatura_da_semeadura(), censo.assinatura_das_bibliotecas()
+
+    vistas = assinaturas()
+    if caso == "porta":
+        sessao = SimpleNamespace(permissoes={"lancador"}, comandos=frozenset({"ficticia"}), mod_id="extensao-ficticia")
+        porta.Porta._jogos_do_lancador(SimpleNamespace(_jogos_dos_lancadores={}), sessao, {"jogos": jogos})
+        assert all(depois != antes for depois, antes in zip(assinaturas(), vistas, strict=True))
+    if caso == "leitor":
+        (menu / "Extensao Ficticia.desktop").unlink()
+    loader.semear_perfis_dos_jogos(home=tmp_path)
+    dela = [] if caso == "mod" else ["jogo_dois.json", "jogo_um.json"]
+    assert sorted(a.name for a in pasta.glob("*.json")) == [*dela, "outro_emulador.json"]
+    assert [loader.load_profile(a[:-5]).name for a in dela] == ["Jogo Dois", "Jogo Um"][:len(dela)]
+    assert list((pasta / ".historico/extensao_ficticia").glob("*.json"))
+    monkeypatch.setattr(ij, "_jogos_do_caderno", lambda: loader._ler_as_fontes_dos_jogos(tmp_path)[0])
+    assert ij.e_janela_de_jogo(None, "ficticia-qt") is (caso in ("porta", "emulador"))
+    semeados = loader.perfis_de_jogo_semeados()
+    monkeypatch.setattr(censo, "_JOGOS_DA_PORTA", {})
+    loader.semear_perfis_dos_jogos(home=tmp_path)
+    assert (loader.perfis_de_jogo_semeados(), len(semeados)) == (semeados, len(dela))
+
+
 def test_o_jogo_sem_perfil_proprio_liga_o_modo_jogo_e_a_janela_de_fora_o_solta() -> None:
 
     loader.save_profile(Profile(name="viajante", match=MatchAny(), priority=5))

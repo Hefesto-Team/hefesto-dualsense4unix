@@ -1752,7 +1752,8 @@ def semear_perfis_dos_jogos(
         ja_processados.update(identidade for identidade, _ in novas)
         donos = _donos_dos_jogos(directory, jogos)
         ocupados = {p.name for p in directory.glob("*.json")}
-        for jogo in sorted(jogos, key=lambda j: (j.nome.casefold(), j.appid, j.chave)):
+        semeaveis = [j for j in jogos if not j.programa]
+        for jogo in sorted(semeaveis, key=lambda j: (j.nome.casefold(), j.appid, j.chave)):
             linha = _semear_um_jogo(jogo, directory, ja_processados, donos, ocupados)
             linhas.append(linha)
             if linha.desfecho == "criado":
@@ -1795,11 +1796,14 @@ class _FontesLidas:
     steam_lida: bool = False
     janelas_lidas: bool = False
     lancadores: frozenset[str] = frozenset()
+    a_espera: frozenset[str] = frozenset()
 
 
 def _ler_as_fontes_dos_jogos(home: Path | None) -> tuple[list[JogoLocal], _FontesLidas]:
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import extensoes_sem_a_lista
     from hefesto_dualsense4unix.integrations.jogos_locais import (
         appids_instalados_na_steam,
+        chave_de_busca,
         jogos_da_biblioteca_steam,
         leitura_das_janelas,
     )
@@ -1808,14 +1812,20 @@ def _ler_as_fontes_dos_jogos(home: Path | None) -> tuple[list[JogoLocal], _Fonte
     da_steam = jogos_da_biblioteca_steam(home)
     janelas = leitura_das_janelas(home, pastas)
     manifestos = appids_instalados_na_steam(home)
-    jogos = [*da_steam, *janelas.jogos]
-    presentes = {_identidade(j.appid, j.chave, j.jogo) for j in jogos} | set(manifestos or ())
+    pela_steam = {j.appid for j in da_steam if chave_de_busca(j.nome) in janelas.lancadores}
+    jogos = [*(j for j in da_steam if j.appid not in pela_steam), *janelas.jogos]
+    presentes = {_identidade(j.appid, j.chave, j.jogo) for j in jogos if not j.programa}
     return jogos, _FontesLidas(
-        frozenset(presentes) - {""}, manifestos is not None, janelas.lida, janelas.lancadores
+        frozenset(presentes | (set(manifestos or ()) - pela_steam)) - {""},
+        manifestos is not None, janelas.lida,
+        janelas.lancadores.union(*(classes_do_perfil_do_jogo(appid) for appid in pela_steam)),
+        extensoes_sem_a_lista(),
     )
 
 
 def _esquecer_os_jogos_que_sairam(marca: Path, fontes: _FontesLidas) -> None:
+    from hefesto_dualsense4unix.mods.manifesto import loja_da_chave
+
     bruto = _texto_da_marca(marca)
     if not bruto:
         return
@@ -1826,6 +1836,7 @@ def _esquecer_os_jogos_que_sairam(marca: Path, fontes: _FontesLidas) -> None:
         identidade = lidas[0][0] if lidas else ""
         da_janela = identidade.startswith((PREFIXO_DA_CHAVE_DE_JANELA, PREFIXO_DO_JOGO_DE_LANCADOR))
         lida = fontes.janelas_lidas and (da_janela or fontes.steam_lida)
+        lida = lida and loja_da_chave(identidade) not in fontes.a_espera
         if identidade and lida and identidade not in fontes.presentes:
             if not _o_perfil_do_lancador_sai(marca.parent, identidade, lidas[0][1], fontes):
                 ficam.append(linha)
@@ -1852,8 +1863,12 @@ def _esquecer_os_jogos_que_sairam(marca: Path, fontes: _FontesLidas) -> None:
 def _o_perfil_do_lancador_sai(
     directory: Path, identidade: str, arquivo: str, fontes: _FontesLidas
 ) -> bool:
+    if identidade.startswith(PREFIXO_DO_JOGO_DE_LANCADOR):
+        return True
     classe = identidade.removeprefix(PREFIXO_DA_CHAVE_DE_JANELA)
-    if classe == identidade or not arquivo or Path(arquivo).name != arquivo:
+    if classe == identidade:
+        classe = classes_do_perfil_do_jogo(identidade)[0]
+    if not arquivo or Path(arquivo).name != arquivo:
         return True
     if classe not in fontes.lancadores and not e_janela_de_lancador(classe):
         return True

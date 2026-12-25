@@ -360,17 +360,35 @@ ESQUEMA_DE_LINK = "x-scheme-handler/"
 
 
 @functools.lru_cache(maxsize=1)
-def _programas_que_abrem_links(menu: tuple[tuple[str, int], ...]) -> frozenset[str]:
-    programas: set[str] = set()
+def _programas_que_abrem_links(
+    menu: tuple[tuple[str, int], ...]
+) -> frozenset[tuple[str, str]]:
+    programas: set[tuple[str, str]] = set()
     for pasta, _ in menu:
         for entrada in _entradas(pasta):
             if not entrada.endswith(".desktop"):
                 continue
             texto = _bruto(os.path.join(pasta, entrada)).decode("utf-8", "replace")
-            campos = dict(re.findall(r"^(MimeType|Exec)=(.*)$", texto.partition("\n[")[0], re.M))
+            campos = dict(re.findall(
+                r"^(MimeType|Exec|StartupWMClass)=(.*)$", texto.partition("\n[")[0], re.M))
             if ESQUEMA_DE_LINK in campos.get("MimeType", ""):
-                programas.add(_programa_do_exec(campos.get("Exec", "")))
-    return frozenset(programas - {""})
+                classe = campos.get("StartupWMClass", "").strip() or entrada[:-len(".desktop")]
+                programas.add((_programa_do_exec(campos.get("Exec", "")), classe))
+    return frozenset(programas)
+
+
+def _e_jogo_do_caderno(classe: str) -> bool:
+    if not __package__:
+        return False
+    try:
+        from hefesto_dualsense4unix.integrations.jogos_locais import (
+            jogo_da_janela,
+            jogos_de_janela_prontos,
+        )
+
+        return jogo_da_janela(classe, jogos_de_janela_prontos()) is not None
+    except Exception:
+        return False
 
 
 def _abre_links(raiz_proc: str, pid: int) -> bool:
@@ -389,8 +407,10 @@ def _abre_links(raiz_proc: str, pid: int) -> bool:
     for do_menu in _pastas_do_menu():
         with contextlib.suppress(OSError):
             menu.append((do_menu, os.stat(do_menu).st_mtime_ns))
-    abrem = {_no_disco(programa) for programa in _programas_que_abrem_links(tuple(menu))}
-    return bool(dele & (abrem - {"", _no_disco("flatpak")}))
+    dele -= {"", _no_disco("flatpak")}
+    abrem = [classe for programa, classe in _programas_que_abrem_links(tuple(menu))
+             if programa and _no_disco(programa) in dele]
+    return bool(abrem) and not any(_e_jogo_do_caderno(classe) for classe in abrem)
 
 
 @functools.lru_cache(maxsize=1)
