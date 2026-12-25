@@ -1061,7 +1061,8 @@ class _Ensaio:
             return f"seção desconhecida: {secao}"
         if modo not in (MODO_AUTOMATICO, MODO_PERSONALIZADO) and not (
                 isinstance(modo, str) and modo.startswith(self._tv.PREFIXO_DA_EXTENSAO)):
-            return "o modo é automático, personalizado ou extensão:<id>"
+            return (f"o modo é {MODO_AUTOMATICO}, {MODO_PERSONALIZADO} ou "
+                    f"{self._tv.PREFIXO_DA_EXTENSAO}<id>")
         self._secoes[chave][secao] = modo
         self._dizer_as_secoes(chave)
         self._fonte.soltar_fora_da_secao(uniq)
