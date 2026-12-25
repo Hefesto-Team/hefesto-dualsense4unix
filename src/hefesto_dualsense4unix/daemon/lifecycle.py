@@ -1041,16 +1041,26 @@ class Daemon:
             self.set_mouse_emulation(False, origin="profile")
         with contextlib.suppress(Exception):
             self.set_gamepad_emulation(False, origin=origin)
+        from hefesto_dualsense4unix.utils.escrita_inteira import correr_fora_do_laco
+
+        if _no_fio_de_um_laco() and correr_fora_do_laco(self._calar_o_controle_no_nativo):
+            return
+        self._calar_o_controle_no_nativo()
+
+    def _calar_o_controle_no_nativo(self) -> None:
         soltar = getattr(self.controller, "soltar_os_gatilhos", None)
-        if callable(soltar):
+        if callable(soltar) and self._native_mode:
             try:
                 soltar()
             except Exception as exc:
                 logger.warning("gatilhos_nao_soltos_no_nativo", err=str(exc))
         mute = getattr(self.controller, "set_output_mute", None)
-        if callable(mute):
-            with contextlib.suppress(Exception):
-                mute(True)
+        if not callable(mute) or not self._native_mode:
+            return
+        with contextlib.suppress(Exception):
+            mute(True)
+            if not self._native_mode:
+                mute(False)
 
     def reaplicar_se_a_economia_mudou(self, antes: Any) -> bool:
         from hefesto_dualsense4unix.profiles.schema import economia_da_declaracao

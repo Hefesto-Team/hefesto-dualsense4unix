@@ -8658,3 +8658,37 @@ async def test_a_biblioteca_nao_se_le_no_laco_nem_com_o_dono_do_evento_desarmado
     assert not lidas
     await asyncio.to_thread(loader._talvez_semear_jogos)
     assert lidas == [1]
+
+
+@pytest.mark.asyncio
+async def test_o_nativo_pedido_pelo_ipc_responde_enquanto_a_escrita_no_radio_demora(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
+    from hefesto_dualsense4unix.profiles.manager import ProfileManager
+
+    d = Daemon(controller=FakeController(transport="bt"),
+               config=DaemonConfig(ipc_enabled=False, udp_enabled=False))
+    escrita_lenta = threading.Event()
+    feito: list[object] = []
+
+    def soltar_pelo_radio() -> dict[str, bool]:
+        escrita_lenta.wait(2.0)
+        feito.append("gatilhos")
+        return {}
+
+    monkeypatch.setattr(d.controller, "soltar_os_gatilhos", soltar_pelo_radio, raising=False)
+    monkeypatch.setattr(d.controller, "set_output_mute", lambda mudo: feito.append(mudo),
+                        raising=False)
+    server = IpcServer(controller=d.controller, store=d.store, daemon=d,
+                       profile_manager=ProfileManager(controller=d.controller, store=d.store))
+
+    resposta = await server._handle_native_mode_set({"enabled": True})
+
+    assert resposta["native_mode"] is True and feito == []
+    escrita_lenta.set()
+    for _ in range(200):
+        if len(feito) == 2:
+            break
+        await asyncio.sleep(0.01)
+    assert feito == ["gatilhos", True]
