@@ -694,8 +694,8 @@
   {
    "o_que": "o ensaio do install cria a pasta que só devia dizer",
    "arquivo": "scripts/lib/recibo_do_install.sh",
-   "de": "    if [[ \"${DRY_RUN:-0}\" -ne 1 ]]; then\n        ${com[@]+\"${com[@]}\"} mkdir",
-   "para": "    if true; then\n        ${com[@]+\"${com[@]}\"} mkdir",
+   "de": "    if [[ \"${DRY_RUN:-0}\" -eq 1 ]]; then\n        :\n    elif [[ \"${#com[@]}\" -gt 0 ||",
+   "para": "    if false; then\n        :\n    elif [[ \"${#com[@]}\" -gt 0 ||",
    "antigos": []
   },
   {
