@@ -355,8 +355,9 @@ def tentar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 def _forma_da_entrada(o: dict[str, Any]) -> tuple[str | None, str | None]:
     forma = o.get("forma")
     campos: dict[str, Any] = forma if isinstance(forma, dict) else {}
+    pedido = str(campos.get("lugar") or "").strip()
     return (str(campos.get("nome") or "").strip() or None,
-            str(campos.get("lugar") or "").strip() or None)
+            ee.lugar_do_identificador(pedido, ee.LUGARES_DA_PORTA) if pedido else None)
 
 
 @gesto("*", "bv-gravar-entrada", grava="mapear_gravar")

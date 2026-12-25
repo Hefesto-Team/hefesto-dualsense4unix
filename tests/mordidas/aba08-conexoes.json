@@ -568,11 +568,18 @@
    "de": "        f'<option value=\"{identificador_do_lugar(lugar)}\">{_e(lugar)}</option>'\n",
    "para": "        f'<option value=\"{_e(lugar)}\">{_e(lugar)}</option>'\n",
    "antigos": []
+  },
+  {
+   "o_que": "o gesto de anotar a entrada sem resposta entrega o lugar como a tela mandou",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/primeiros_passos.py",
+   "de": "            ee.lugar_do_identificador(pedido, ee.LUGARES_DA_PORTA) if pedido else None)\n",
+   "para": "            pedido or None)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 252246,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. O convite da faixa por transporte, de um a quatro controles, com o clique, a recusa e o controle que ainda espera parear, subiu o teto ao tamanho de hoje.; Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. Em 24/12/2026 entram a régua do tipo do rádio e a da face e do lugar da entrada, que viajam pelo identificador com o texto trocado: 246 746 letras."
+  "valor": 252906,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. O convite da faixa por transporte, de um a quatro controles, com o clique, a recusa e o controle que ainda espera parear, subiu o teto ao tamanho de hoje.; Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. Em 24/12/2026 entram a régua do tipo do rádio e a da face e do lugar da entrada, que viajam pelo identificador com o texto trocado: 246 746 letras.; Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. Em 24/12/2026 entram a régua do tipo do rádio e a da face e do lugar da entrada, que viajam pelo identificador com o texto trocado: 246 746 letras. No mesmo dia a mesma régua passa a cobrir o lugar da entrada sem resposta, anotada nos primeiros passos: 247 406 letras."
  }
 }

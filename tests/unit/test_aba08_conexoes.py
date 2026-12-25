@@ -5515,6 +5515,10 @@ class _Anotador:
     def gravar(self, *, nome=None, lugar=None):
         self.ditos.append(lugar)
 
+    def anotar_sem_resposta(self, *, nome=None, lugar=None):
+        self.ditos.append(lugar)
+        return SimpleNamespace(gravou=True)
+
 
 def test_a_face_e_o_lugar_da_entrada_viajam_pelo_identificador(a08, monkeypatch):
     anotador = _Anotador()
@@ -5534,9 +5538,19 @@ def test_a_face_e_o_lugar_da_entrada_viajam_pelo_identificador(a08, monkeypatch)
     for lugar in lugares:
         a08.mapear_gravar(None, {"forma": {"lugar": lugar}}, None)
     assert anotador.ditos == [*ee.FACES, None, *ee.LUGARES_DA_PORTA]
+    from hefesto_dualsense4unix.interface.pacotes import primeiros_passos as passos
+
+    monkeypatch.setattr(ee, "o_mapa", lambda: anotador)
+    monkeypatch.setattr(passos, "_repintar", lambda: None)
+    monkeypatch.setitem(passos.TELA, "calada", True)
+    del anotador.ditos[:]
+    for lugar in lugares:
+        passos.anotar_entrada(None, {"forma": {"lugar": lugar}}, None)
+    assert anotador.ditos == [None, *ee.LUGARES_DA_PORTA]
     for gesto, carga in ((a08.entrada_face, {"valor": ee.FACE_ATRAS}),
                          (a08.entrada_face, {"valor": "topo"}),
-                         (a08.mapear_gravar, {"forma": {"lugar": ee.LUGAR_TOPO}})):
+                         (a08.mapear_gravar, {"forma": {"lugar": ee.LUGAR_TOPO}}),
+                         (passos.anotar_entrada, {"forma": {"lugar": ee.LUGAR_TOPO}})):
         with pytest.raises(ValueError, match="não é um lugar do gabinete"):
             gesto(None, carga, None)
 
