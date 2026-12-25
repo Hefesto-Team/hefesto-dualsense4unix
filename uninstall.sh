@@ -868,7 +868,7 @@ if sudo -n true 2>/dev/null; then
             | grep -oE '/org/bluez/hci[0-9]+' | sed 's#.*/##' | sort -u || true)
     fi
     if [[ "${#_hcis[@]}" -eq 0 ]] && command -v btmgmt >/dev/null 2>&1; then
-        mapfile -t _hcis < <(timeout 5 btmgmt info 2>/dev/null | grep -oE '^hci[0-9]+' | sort -u || true)
+        mapfile -t _hcis < <(timeout -k 1 5 btmgmt info 2>/dev/null | grep -oE '^hci[0-9]+' | sort -u || true)
     fi
     if [[ "${#_hcis[@]}" -eq 0 ]] && command -v hciconfig >/dev/null 2>&1; then
         mapfile -t _hcis < <(hciconfig 2>/dev/null | awk -F: '/^hci/{print $1}' || true)
@@ -1651,7 +1651,7 @@ HEFESTO_FLATPAK_APP_IDS=(
     "br.andrefarias.Hefesto"
 )
 for _fp_id in "${HEFESTO_FLATPAK_APP_IDS[@]}"; do
-    if grep -q "${_fp_id}" <<<"$(flatpak list --user --app 2>/dev/null)"; then
+    if [[ -d "${FLATPAK_USER_DIR:-${XDG_DATA_HOME:-${HOME}/.local/share}/flatpak}/app/${_fp_id}" ]]; then
         flatpak kill "${_fp_id}" >/dev/null 2>&1 || true
         log "desinstalando Flatpak ${_fp_id}"
         flatpak uninstall --user -y "${_fp_id}" >/dev/null 2>&1 || true

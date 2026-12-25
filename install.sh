@@ -4576,8 +4576,8 @@ printf ' Desinstalar: %s\n' "$(_comando_a_digitar hefesto-desinstalar)"
 printf '─────────────────────────────────────────\n'
 
 APP_ID_FLATPAK_ANTIGO="br.andrefarias.Hefesto"
-if command -v flatpak >/dev/null 2>&1 \
-   && flatpak info "${APP_ID_FLATPAK_ANTIGO}" >/dev/null 2>&1; then
+if [[ -d "${FLATPAK_USER_DIR:-${XDG_DATA_HOME:-${HOME}/.local/share}/flatpak}/app/${APP_ID_FLATPAK_ANTIGO}" \
+   || -d "/var/lib/flatpak/app/${APP_ID_FLATPAK_ANTIGO}" ]]; then
     printf '\n'
     printf ' Você tem a versão ANTIGA do Hefesto instalada pelo Flatpak.\n'
     printf '   O aplicativo trocou de identidade nesta versão, e o Flatpak trata\n'

@@ -110,7 +110,7 @@ tirar_o_lar_do_install() {
             fi
         done
     done < <(o_lar_do_install)
-    rmdir "${HOME}/.local/share/hefesto-dualsense4unix" 2>/dev/null || true
+    rmdir "${HOME}/.local/share/hefesto-dualsense4unix"{/mods,} 2>/dev/null || true
 }
 
 ler_o_recibo() {

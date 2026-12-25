@@ -7604,6 +7604,7 @@ def test_o_desinstalar_tira_o_que_tem_o_sha_do_recibo_e_deixa_e_cita_o_que_mudou
         linhas.write(f"arquivo\tsistema\t{alheio}\t-\narquivo\tdados\t{casa}/x/../../de-outro\t-\n")
     mudado = casa / ".local/share/hefesto-dualsense4unix/glyphs/a.svg"
     mudado.write_text("mudei\n")
+    (mudado.parents[1] / "mods").mkdir()
     (casa / ".config/autostart/dois.desktop").write_text("a janela liga e desliga\n")
     dito, chamadas = _desinstalar_pelo_recibo(
         casa, f"ler_o_recibo {forca}; tirar_pelo_recibo; tirar_o_lar_do_install\n"
@@ -7682,6 +7683,39 @@ def test_o_desinstalar_segue_sem_o_registro_da_linha_de_partida(tmp_path):
     feito = subprocess.run(["bash", "-c", f"set -euo pipefail\n{linha}\necho segue"], capture_output=True, text=True,
                            env={**os.environ, "HOME": str(tmp_path)}, check=False)
     assert (feito.returncode, feito.stdout) == (0, "segue\n")
+
+
+@pytest.mark.parametrize("instalado", [False, True])
+def test_perguntar_pelo_flatpak_antigo_nao_cria_o_repositorio_dele(tmp_path, instalado):
+    dados, binario = tmp_path / "lar/.local/share", tmp_path / "bin/flatpak"
+    dados.mkdir(parents=True)
+    binario.parent.mkdir()
+    binario.write_text(f'#!/bin/sh\nmkdir -p "{dados}/flatpak/repo"\necho "$*"\n')
+    binario.chmod(0o755)
+    if instalado:
+        (dados / "flatpak/app/br.andrefarias.Hefesto").mkdir(parents=True)
+    tira = _texto(RAIZ / "uninstall.sh")
+    tira = tira[tira.index("HEFESTO_FLATPAK_APP_IDS=("):tira.index('    _fp_home="${HOME}/.var/app/')]
+    tira = tira[:tira.rindex("for _fp_id in")].replace(">/dev/null 2>&1", "")
+    avisa = _trecho("APP_ID_FLATPAK_ANTIGO=", "fi", True)
+    limpo = {k: v for k, v in os.environ.items() if k not in ("XDG_DATA_HOME", "FLATPAK_USER_DIR")}
+    feito = subprocess.run(["bash", "-c", f"set -euo pipefail\nlog() {{ :; }}\n{tira}\n{avisa}"], capture_output=True,
+                           text=True, check=True, env={**limpo, "HOME": str(tmp_path / "lar"),
+                                                       "PATH": f"{binario.parent}:{os.environ['PATH']}"})
+    gestos = re.findall(r"uninstall --user (?:-y )?br\S+", feito.stdout)
+    assert gestos == ["uninstall --user -y br.andrefarias.Hefesto", "uninstall --user br.andrefarias.Hefesto"][:2 * instalado]
+    assert (dados / "flatpak").exists() is instalado
+
+
+def test_o_desinstalar_nao_espera_a_pergunta_surda_ao_adaptador(tmp_path):
+    surdo = tmp_path / "btmgmt"
+    surdo.write_text("#!/bin/sh\ntrap '' TERM\nexec sleep 25\n")
+    surdo.chmod(0o755)
+    linha = re.search(r"(?m)^ *mapfile -t _hcis < <\(timeout .*btmgmt info.*$", _texto(RAIZ / "uninstall.sh"))[0]
+    feito = subprocess.run(["bash", "-c", f"set -euo pipefail\n{linha.replace(' 5 btmgmt', ' 0.2 btmgmt')}\necho segue"],
+                           capture_output=True, text=True, timeout=12, check=False,
+                           env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"})
+    assert feito.stdout == "segue\n"
 
 
 def test_todo_arquivo_que_o_install_poe_no_sistema_o_desinstalar_conhece(tmp_path):
