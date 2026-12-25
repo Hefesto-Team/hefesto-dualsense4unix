@@ -647,6 +647,7 @@ class UinputMouseDevice:
     abrir_a_fonte: Callable[[str], int | None] | None = None
     _entrega: Any = None
     _donos_da_entrega: tuple[str | None, ...] = ()
+    _donos_pedidos: tuple[str | None, ...] = ()
     _fontes_da_entrega: dict[str | None, int] = field(default_factory=dict)
     _entrega_outra_vez: float = -math.inf
     _abrindo: object | None = None
@@ -659,7 +660,7 @@ class UinputMouseDevice:
         for fonte in abertas[1].values() if abertas else ():
             os.close(fonte)
         entrega, self._entrega = self._entrega, None
-        self._donos_da_entrega = ()
+        self._donos_da_entrega = self._donos_pedidos = ()
         if entrega is not None:
             entrega.soltar()
 
@@ -669,6 +670,7 @@ class UinputMouseDevice:
             return
         self._entrega_outra_vez = now + 1.0
         self._abrindo = pedido = object()
+        self._donos_pedidos = donos
         threading.Thread(
             target=self._abrir_as_fontes, args=(pedido, donos, self.abrir_a_fonte),
             name="hefesto-fontes", daemon=True).start()
@@ -703,6 +705,7 @@ class UinputMouseDevice:
                 os.close(fonte)
             return
         self.recolher_a_entrega()
+        self._donos_pedidos = ditos
         self._entrega = entrega_a_parte.abrir(
             filho.OP_CURSOR, 0, filho.PASSO.pack(0, 1.0, 0.0, 1.0, 1.0, 1.0),
             fd, tuple(fontes.values()), self.recolher_a_entrega)
@@ -724,7 +727,8 @@ class UinputMouseDevice:
         if entrega is not None and entrega.estado() != filho.ABERTO:
             self.recolher_a_entrega()
             entrega = None
-        if entrega is None and not mexe:
+        if entrega is None and not mexe and self._abertas is None and (
+                not any(donos) or donos == self._donos_pedidos):
             return False
         if entrega is None or donos != self._donos_da_entrega:
             self._ligar_a_entrega(donos, now)

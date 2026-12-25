@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import mmap
 import pathlib
 import sys
 import time
@@ -24,7 +25,7 @@ from hefesto_dualsense4unix.core import roteador_de_movimento as rot
 from hefesto_dualsense4unix.core.evdev_reader import PontoDeToque
 from hefesto_dualsense4unix.core.evdev_reader import TouchState
 from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
-from hefesto_dualsense4unix.integrations import entrega_a_parte as ep, uinput_mouse
+from hefesto_dualsense4unix.integrations import entrega_a_parte as ep, entrega_a_parte_filho as epf, uinput_mouse
 from hefesto_dualsense4unix.profiles.schema import ProfileCursorConfig
 from hefesto_dualsense4unix.profiles.schema import ProfileMovimentoConfig
 from collections.abc import Callable
@@ -7557,6 +7558,35 @@ def test_recolher_o_cursor_devolve_a_fonte_e_o_movimento_ao_servico(cursor_a_par
     with pytest.raises(OSError):
         os.fstat(abertas[0])
     assert c.mouse._entrega is None
+
+
+def test_o_processo_a_parte_fica_pronto_antes_do_primeiro_movimento(cursor_a_parte) -> None:
+    c, pedidos = cursor_a_parte, []
+    abrir = c.mouse.abrir_a_fonte
+    c.mouse.abrir_a_fonte = lambda dono: pedidos.append(dono)
+    for _ in range(40):
+        c.dizer(128)
+        c.mouse._entrega_outra_vez = 0.0
+        time.sleep(0.005)
+    assert pedidos == ["aa"] and c.mouse._entrega is None
+    c.mouse.abrir_a_fonte = abrir
+    c.mouse.recolher_a_entrega()
+    c.ligar(128)
+    assert c.andou(0.1) == 0
+
+
+def test_o_cursor_que_acorda_nao_anda_pela_fila_velha_e_nem_espera_um_quadro(cursor_a_parte) -> None:
+    c = cursor_a_parte
+    cursor = epf.Cursor(c.no, [epf.Fonte(os.dup(c.fonte))], epf.Lugar(mmap.mmap(-1, epf.QUADRO), 1))
+    cursor.seguir(epf.PASSO.pack(1, 1 / 60, 900.0, 0.1, 1.0, 1.0) + epf.MAO.pack(1, 1, *(128,) * 4))
+    cursor.drenado_em -= 1.0
+    c.mandar(6)
+    cursor.passo()
+    assert cursor.lugar.contagem[1] == 0 and cursor.proximo - time.monotonic() < 0.006
+    c.mandar(250)
+    cursor.passo()
+    assert next(uinput_mouse._EVENTO.iter_unpack(os.read(c.lido, 4096)))[4] > 0
+    os.close(cursor.fontes[0].fd)
 
 
 def test_quem_abre_devagar_nao_segura_o_cursor_nem_na_chegada_de_outro_controle(cursor_a_parte, monkeypatch) -> None:

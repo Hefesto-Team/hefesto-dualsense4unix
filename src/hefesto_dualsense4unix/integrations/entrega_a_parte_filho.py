@@ -60,6 +60,8 @@ TETO_DA_DRENAGEM: Final = 70
 SOBRA_DO_CURSOR_S: Final = 0.25
 SEM_BATIDA_S: Final = 0.5
 MUDA_S: Final = 0.4
+FILA_VELHA_S: Final = 0.06
+RELATO_NOVO_S: Final = 0.005
 CENTRO: Final = 128
 SEQUENCIA: Final = 6
 DIGITAL: Final = slice(7, 10)
@@ -294,6 +296,7 @@ class Cursor:
         self.regra: tuple[float, ...] = (0.0, 0.0, 0.0, 1.0, 1.0)
         self.maos: list[tuple[int, int, tuple[int, ...]]] = []
         self.mexe = False
+        self.drenado_em = time.monotonic()
         self.proximo = math.inf
         self.parado_em = math.inf
         self.resto_x = self.resto_y = 0.0
@@ -312,6 +315,10 @@ class Cursor:
         periodo, velocidade, zona, expoente, fator = self.regra
         for fonte in self.fontes:
             fonte.drenar(agora)
+        antes, self.drenado_em = self.drenado_em, agora
+        if self.fontes and agora - antes > FILA_VELHA_S:
+            self.proximo = agora + RELATO_NOVO_S
+            return
         batida = BATIDA.unpack_from(self.lugar.quadro, self.lugar.base + BATIDA_EM)[0]
         if batida != self.batida:
             self.batida, self.batida_em = batida, agora
