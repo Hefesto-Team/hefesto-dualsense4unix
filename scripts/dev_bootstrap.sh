@@ -74,7 +74,13 @@ fi
 echo "[2/4] criando virtualenv..."
 # shellcheck source=scripts/lib/saude_da_venv.sh
 . "${RAIZ}/scripts/lib/saude_da_venv.sh"
-criar_a_venv "${RAIZ}/.venv" python3
+VENV_ABERTA=0
+if ! venv_doente "${RAIZ}/.venv" python3 >/dev/null && venv_aberta_ao_sistema "${RAIZ}/.venv"; then
+    VENV_ABERTA=1
+    pip() { rodar_na_venv_fechada "${RAIZ}/.venv" pip "$@"; }
+else
+    criar_a_venv "${RAIZ}/.venv" python3
+fi
 # shellcheck disable=SC1091
 . "${RAIZ}/.venv/bin/activate"
 
@@ -83,6 +89,7 @@ EXTRAS="dev,emulation"
 [[ "$WITH_TRAY" == "1" ]] && EXTRAS="$EXTRAS,tray"
 pip install --upgrade pip
 pip install -c "${RAIZ}/constraints.txt" -c "${RAIZ}/travas-python.txt" -e "${RAIZ}[$EXTRAS]"
+[[ "$VENV_ABERTA" == "0" ]] || fechar_a_venv "${RAIZ}/.venv" python3
 
 if git -C "$RAIZ" rev-parse --git-dir >/dev/null 2>&1; then
     if [[ -z "$(git -C "$RAIZ" config --get core.hooksPath || true)" ]]; then

@@ -983,7 +983,7 @@ if "-e" in sys.argv:
 '''
 
 
-def _passo_da_venv(raiz, estado, falha="0", ensaio="0"):
+def _passo_da_venv(raiz, estado, falha="0", ensaio="0", presa=False, preparo=False):
     real, venv, visto = _python_do_sistema(), raiz / ".venv", raiz / "visto.json"
     (raiz / "pip").mkdir(parents=True)
     _gravar(raiz / "pip" / "__main__.py", PIP_DE_MENTIRA)
@@ -1002,6 +1002,10 @@ for site in "${{@: -1}}"/lib/python3*/site-packages; do cp -r "{raiz}/pip" "$sit
             _gravar(cfg, re.sub(r"(?m)^version.*$", "version = 3.1.0", _texto(cfg)))
         _gravar(venv / "marcador", "a de antes")
         antes = _texto(venv / "pyvenv.cfg")
+    if presa:
+        (venv / "presa").mkdir()
+        _gravar(venv / "presa" / "arquivo", "x")
+        (venv / "presa").chmod(0o555)
     roteiro = "\n".join([
         "set -euo pipefail", f'source "{LIB}"', "WITH_DEV=0 AUTO_YES=1 _RC_PACOTE_A_MEIO=75",
         f'DRY_RUN={ensaio} ROOT_DIR="{raiz}" _VENV_PYTHON="{python}"',
@@ -1012,8 +1016,15 @@ for site in "${{@: -1}}"/lib/python3*/site-packages; do cp -r "{raiz}/pip" "$sit
         "for f in _a_venv_abre_o_gtk _garantir_deps_de_sistema _dep_presente run_pkg comando_manual_pkg; do",
         '    eval "$f() { :; }"', "done",
         _trecho("_VENV_NASCEU=0", 'step "3/11"', False)])
+    if preparo:
+        (raiz / "scripts" / "lib").mkdir(parents=True)
+        for nome in ("dev_bootstrap.sh", "lib/saude_da_venv.sh"):
+            _gravar(raiz / "scripts" / nome, _texto(RAIZ / "scripts" / nome))
+        (raiz / "bin").mkdir()
+        (raiz / "bin" / "python3").symlink_to(python)
+        roteiro = f'bash "{raiz}/scripts/dev_bootstrap.sh"'
     feito = subprocess.run(["bash", "-c", roteiro], timeout=120, capture_output=True, text=True, env={
-        "PATH": os.environ["PATH"], "HOME": str(raiz / "lar"), "PIP_DE_MENTIRA": str(visto), "PIP_FALHA": falha})
+        "PATH": f"{raiz}/bin:{os.environ['PATH']}", "HOME": str(raiz / "lar"), "PIP_DE_MENTIRA": str(visto), "PIP_FALHA": falha})
     return SimpleNamespace(
         rc=feito.returncode, dito=feito.stdout + feito.stderr, venv=venv, antes=antes,
         visto=json.loads(_texto(visto)) if visto.exists() else {}, de_antes=(venv / "marcador").exists(),
@@ -1034,6 +1045,15 @@ def test_a_venv_aberta_se_fecha_no_lugar_e_so_depois_do_pip(tmp_path):
     assert falhou.de_antes and falhou.cfg == falhou.antes
 
 
+def test_a_preparacao_so_fecha_a_venv_aberta_depois_do_pip(tmp_path):
+    falhou = _passo_da_venv(tmp_path / "falhou", "aberta", falha="1", preparo=True)
+    assert falhou.rc == 1 and falhou.visto and falhou.cfg == falhou.antes, falhou.dito
+    certo = _passo_da_venv(tmp_path / "certo", "aberta", preparo=True)
+    assert certo.rc == 0 and certo.visto["fora"] == [] and certo.de_antes, certo.dito
+    assert certo.cfg == certo.antes.replace("= true", "= false")
+    assert (certo.venv / "sistema").is_dir()
+
+
 def test_a_venv_refeita_so_troca_de_lugar_depois_do_pip(tmp_path):
     falhou = _passo_da_venv(tmp_path / "falhou", "doente", falha="1")
     assert falhou.rc == 1 and "segue no lugar" in falhou.dito
@@ -1046,6 +1066,8 @@ def test_a_venv_refeita_so_troca_de_lugar_depois_do_pip(tmp_path):
     assert "/build/" not in certo.cfg + "".join(_texto(f) for f in (certo.venv / "bin").glob("[ah]*"))
     nova = _passo_da_venv(tmp_path / "nova", "ausente", falha="1")
     assert nova.rc == 1 and nova.cfg is None
+    presa = _passo_da_venv(tmp_path / "presa", "doente", presa=True)
+    assert presa.rc == 0 and not presa.de_antes and presa.cfg != presa.antes, presa.dito
 
 
 @pytest.mark.parametrize(("estado", "diz"), [

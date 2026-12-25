@@ -655,6 +655,20 @@
    "de": "for _bp in \"${BROKER_BIN}\" \"${BROKER_SERVICE}\" \"${BROKER_SOCKET}\"; do",
    "para": "for _bp in $(cut -d= -f1 \"${BROKER_OWNER_FILE}\"); do",
    "antigos": []
+  },
+  {
+   "o_que": "a preparação de quem chega fecha a venv aberta antes de o pip terminar",
+   "arquivo": "scripts/dev_bootstrap.sh",
+   "de": "    VENV_ABERTA=1\n",
+   "para": "    VENV_ABERTA=1; criar_a_venv \"${RAIZ}/.venv\" python3\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o resto da venv antiga que não se apaga derruba o install com a nova já no lugar",
+   "arquivo": "scripts/lib/saude_da_venv.sh",
+   "de": "    rm -rf -- \"${velha}\" || printf",
+   "para": "    rm -rf -- \"${velha}\" || return 1; false || printf",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -720,7 +734,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 362236,
-  "porque": "a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12 o exame do controle rebatizado, com o BlueZ de mentira, subiu o teto; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar e a que troca de lugar só depois do pip ganharam mordida; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar, a que troca de lugar só depois do pip e o registro do broker ganharam mordida"
+  "valor": 363236,
+  "porque": "a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12 o exame do controle rebatizado, com o BlueZ de mentira, subiu o teto; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar e a que troca de lugar só depois do pip ganharam mordida; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar, a que troca de lugar só depois do pip e o registro do broker ganharam mordida; a preparação de quem chega, a lista do Proton e a venv que religa o gi e o cairo ganharam mordida; o desvio do sudo ganhou a régua do lugar, do fim, do ponto comum que abre quem fica vivo e da varredura do PATH; em 25/12/2026, a venv que se fecha no lugar, a que troca de lugar só depois do pip, a preparação que só fecha a venv no fim e o registro do broker ganharam mordida"
  }
 }

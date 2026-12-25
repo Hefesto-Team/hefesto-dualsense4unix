@@ -112,11 +112,11 @@ fechar_a_venv() {
 }
 
 trocar_a_venv() {
-    local nova="$1" lugar="$2" python="$3"
+    local nova="$1" lugar="$2" python="$3" velha
+    velha="$(mktemp -d "${nova}-velha.XXXXXX")" || return 1
     "${python}" -I -c '
 import os, sys
-nova, lugar = sys.argv[1:]
-velha = nova + "-velha"
+nova, lugar, velha = sys.argv[1:]
 arquivos = [e.path for e in os.scandir(os.path.join(nova, "bin")) if e.is_file(follow_symlinks=False)]
 for arquivo in [*arquivos, os.path.join(nova, "pyvenv.cfg")]:
     with open(arquivo, "rb") as aberto:
@@ -132,8 +132,8 @@ except OSError:
     if os.path.lexists(velha):
         os.rename(velha, lugar)
     raise
-' "${nova}" "${lugar}" || return 1
-    rm -rf -- "${nova}-velha"
+' "${nova}" "${lugar}" "${velha}/venv" || { rmdir "${velha}"; return 1; }
+    rm -rf -- "${velha}" || printf 'a .venv nova está no lugar, mas sobrou da antiga o que não se apaga: %s\n' "${velha}" >&2
 }
 
 venv_doente() {

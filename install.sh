@@ -1731,7 +1731,7 @@ if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
 else
 for cache in .pytest_cache .ruff_cache .mypy_cache flatpak-build-dir .flatpak-builder dist build; do
     if [[ -d "${ROOT_DIR}/${cache}" ]]; then
-        rm -rf "${ROOT_DIR}/${cache}"
+        rm -rf "${ROOT_DIR}/${cache}" || warn "não consegui apagar tudo de ${ROOT_DIR}/${cache}; sigo com o install"
     fi
 done
 find "${ROOT_DIR}" -type d -name "__pycache__" \
@@ -1766,7 +1766,7 @@ if [[ "${_VENV_NASCEU}" -eq 1 && "${DRY_RUN:-0}" -eq 1 ]]; then
 elif [[ "${_VENV_NASCEU}" -eq 1 ]]; then
     printf '      criando venv...\n'
     _VENV_DA_VEZ="${VENV_NOVA}"
-    rm -rf "${VENV_NOVA}" "${VENV_NOVA}-velha"
+    rm -rf "${VENV_NOVA}"
     mkdir -p "${VENV_NOVA%/*}"
     if ! criar_a_venv "${VENV_NOVA}" "${_VENV_PYTHON}" >/dev/null 2>&1; then
         printf '      módulo venv ausente — instalando pelo %s\n' "$(_familia_pacotes)"
