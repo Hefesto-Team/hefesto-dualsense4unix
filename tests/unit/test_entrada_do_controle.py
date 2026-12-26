@@ -9702,6 +9702,38 @@ def test_com_o_controle_mudo_o_processo_segue_falando_com_o_jogo(banca_ep):
     assert all((b[6] - a[6]) % 256 == 1 for a, b in itertools.pairwise(corpos))
 
 
+@pytest.mark.parametrize("op", ["pad", "cursor"])
+def test_o_lugar_recem_aberto_nunca_passa_por_livre(op):
+    f, escritas = ep.filho, []
+
+    class _Quadro(bytearray):
+        def __setitem__(self, chave, valor):
+            escritas.append((chave, valor))
+            super().__setitem__(chave, valor)
+
+    nossa, dele = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+    canos = [*os.pipe(), *os.pipe()]
+    quadro, lugar = _Quadro(f.QUADRO), 3 * f.TAMANHO_DO_LUGAR + f.ESTADO
+    entrega = f.Entrega(dele, quadro)
+    quadro[lugar] = f.ABERTO
+    escritas.clear()
+    if op == "pad":
+        dito = f.CABECA.pack(f.OP_PAD, 3, f.NO_UHID) + f.ABERTURA.pack(0, 0) + bytes(2 * f.CORPO)
+    else:
+        dito = f.CABECA.pack(f.OP_CURSOR, 3, 0) + f.PASSO.pack(0, 1 / 60, 900.0, 0.1, 1.0, 1.0)
+    socket.send_fds(nossa, [dito], [os.dup(canos[1]), os.dup(canos[2])])
+    try:
+        assert entrega._obedecer()
+        assert (lugar, f.LIVRE) not in escritas and quadro[lugar] == f.ABERTO
+        entrega._soltar(3, f.LIVRE)
+        assert quadro[lugar] == f.LIVRE
+    finally:
+        for fd in canos:
+            os.close(fd)
+        nossa.close()
+        dele.close()
+
+
 def test_o_jogo_recebe_o_gesto_com_o_servico_ocupado(banca_ep):
     pad = banca_ep.dualsense()
     _quadro_ep(pad)

@@ -457,7 +457,7 @@ class Entrega:
         op, indice, extra = CABECA.unpack_from(dito)
         resto = dito[CABECA.size:]
         if op == OP_PAD:
-            self._soltar(indice, LIVRE)
+            self._soltar(indice, ABERTO)
             seq, codigos = ABERTURA.unpack_from(resto)
             meio = ABERTURA.size + codigos
             pad = Pad(Fonte(fds[1]), fds[0], extra, Lugar(self.quadro, indice), seq,
@@ -472,7 +472,7 @@ class Entrega:
                 alvo.seguir(resto)
                 self._andar(indice, alvo)
         elif op == OP_CURSOR:
-            self._soltar(indice, LIVRE)
+            self._soltar(indice, ABERTO)
             self.cursores[indice] = Cursor(
                 fds[0], [Fonte(fd) for fd in fds[1:]], Lugar(self.quadro, indice))
             self.cursores[indice].seguir(resto)
