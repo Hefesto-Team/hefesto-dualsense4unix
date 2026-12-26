@@ -120,7 +120,7 @@ class Ensaio:
         self.amostras: list[tuple[float, list[tuple[int, int]]]] = []
         self.juizos: list[Veredito] = []
         self.passos: list[dict[str, Any]] = []
-        self.visto_no_canal: set[str] = set()
+        self.vistos: set[tuple[str, int | None]] = set()
         self.quebrou = ""
         self.quebradas: dict[int, str] = {}
 
@@ -247,24 +247,26 @@ class Ensaio:
             except Exception as erro:
                 return Veredito(espera, NAO_MEDIDO, tuple(visto),
                                 f"{type(erro).__name__}: {erro}")
-            if visto:
-                self.visto_no_canal.add(espera.canal)
+            self.vistos.update((espera.canal, x.em) for x in visto)
             self._anotar_o_roubo()
             levou = self.relogio() - comecou
             if levou >= espera.ate_s or veredito.passou != espera.ausente:
                 return self._com_o_engasgo(peca, replace(veredito, levou_s=round(levou, 3)), desde)
             self.dormir(PASSO_DA_LEITURA_S)
 
+    def _enxergou(self, canal: str, em: int | None) -> bool:
+        return any(visto == canal and em in (None, lugar) for visto, lugar in self.vistos)
+
     def _controle_positivo(self) -> None:
         for n, juizo in enumerate(self.juizos):
-            canal = juizo.espera.canal
-            if not juizo.espera.ausente or not juizo.passou or canal in self.visto_no_canal:
+            canal, em = juizo.espera.canal, juizo.espera.em
+            if not juizo.espera.ausente or not juizo.passou or self._enxergou(canal, em):
                 continue
-            porque = "o canal nunca viu nada neste cenário"
+            porque = "o canal nunca viu nada neste cenário" + (f" no lugar {em}" if em is not None else "")
             peca, _ = self._dono(self.pecas.observadores, "canais", canal)
             try:
-                if peca.ler(canal, juizo.espera.em, self.inicio):
-                    self.visto_no_canal.add(canal)
+                if peca.ler(canal, em, self.inicio):
+                    self.vistos.add((canal, em))
                     continue
             except Exception as erro:
                 porque = f"{type(erro).__name__}: {erro}"

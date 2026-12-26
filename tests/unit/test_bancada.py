@@ -273,6 +273,21 @@ def test_contrato_a_espera_para_quando_chega_e_a_ausencia_espera_tudo() -> None:
     assert veio.estado == REPROVOU
 
 
+def test_contrato_a_ausencia_so_vale_no_lugar_que_o_olho_ja_viu() -> None:
+    class SoOLugarUm(_ContratoOlho):
+        def ler(self, canal: str, em: int | None, desde: float) -> list[Leitura]:
+            return [Leitura(canal, 1, "x", desde)] if em in (None, 1) else []
+
+    def juizos(*esperas: Espera) -> list[str]:
+        olho = SoOLugarUm()
+        return [j.estado for j in rodar.Ensaio(_contrato_cena(*esperas), rodar.Pecas([], [olho]), lambda: olho.agora, olho.dormir).rodar()]
+
+    vi, nao_veio, em_nenhum = Espera("jogo.botao", 1), Espera("jogo.botao", 2, ausente=True), Espera("jogo.botao", igual="y", ausente=True)
+    assert juizos(vi, nao_veio) == [PASSOU, NAO_MEDIDO]
+    assert juizos(nao_veio, vi) == [NAO_MEDIDO, PASSOU]
+    assert juizos(vi, em_nenhum) == [PASSOU, PASSOU]
+
+
 @pytest.mark.parametrize(("roteiro", "mao", "motivo"), [
     ((CONTRATO_APERTA, Espera("jogo.botao")), _ContratoMao("caiu"), "OSError: caiu"),
     ((Espera("jogo.botao"),), _ContratoMao(no_chao="não nasceu"), "não nasceu"),

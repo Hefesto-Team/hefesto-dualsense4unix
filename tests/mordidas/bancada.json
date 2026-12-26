@@ -2023,10 +2023,17 @@
    "de": " <= t <= f + PRAZO_DO_APERTO_S and (",
    "para": " <= t and (",
    "antigos": []
+  },
+  {
+   "o_que": "a ausência só vale no lugar que o olho já viu",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "        return any(visto == canal and em in (None, lugar) for visto, lugar in self.vistos)\n",
+   "para": "        return any(visto == canal for visto, lugar in self.vistos)\n",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 137236,
-  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras).; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê, e o aperto dado com o controle fora do ar (136 474 letras)."
+  "valor": 137421,
+  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras).; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê, e o aperto dado com o controle fora do ar (136 474 letras).; em 25/12/2026, as réguas da ausência no mesmo lugar."
  }
 }
