@@ -4651,9 +4651,18 @@ def test_a_volta_que_muda_de_cadeia_a_cada_olhada_guarda_um_teto_de_cadeias(
     assert vigia._amostra is not None and vigia._amostra[3] == "passo 0"
 
 
+@pytest.fixture(autouse=True)
+def _o_disco_da_maquina_volta(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(vl, "DISCO_DA_MAQUINA", vl.DISCO_DA_MAQUINA)
+
+
 def _grupo_de_mentira(pasta: Path, *, memoria: int = 0, disco: int = 0, processador: int = 0,
-                      nucleo: int = 0, codigo: int = 0, paginas: int = 0) -> None:
+                      nucleo: int = 0, codigo: int = 0, paginas: int = 0, lidas: int = 0,
+                      maquina: int = 0) -> None:
     pasta.mkdir(parents=True, exist_ok=True)
+    vl.DISCO_DA_MAQUINA = str(pasta / "disco-da-maquina")
+    (pasta / "disco-da-maquina").write_text(
+        f"some avg10=0.00 total={maquina + 9_000_000}\nfull avg10=0.00 total={maquina}\n", encoding="ascii")
     for arquivo, total in (("memory", memoria), ("io", disco), ("cpu", processador)):
         (pasta / f"{arquivo}.pressure").write_text(
             f"some avg10=0.00 avg60=0.00 avg300=0.00 total={total}\n"
@@ -4661,7 +4670,7 @@ def _grupo_de_mentira(pasta: Path, *, memoria: int = 0, disco: int = 0, processa
     (pasta / "cpu.stat").write_text(
         f"usage_usec {nucleo + codigo}\nuser_usec {codigo}\nsystem_usec {nucleo}\n", encoding="ascii")
     (pasta / "memory.stat").write_text(
-        f"anon 4096\npswpin {paginas}\npswpout 9\n", encoding="ascii")
+        f"anon 4096\npswpin {paginas}\npswpout 9\npgmajfault {lidas}\n", encoding="ascii")
 
 
 def _conta_dita(parado_s: float, **campos: int) -> dict[str, Any]:
@@ -4678,11 +4687,12 @@ def test_a_volta_do_laco_diz_se_o_servico_esperou_memoria_disco_ou_processador(
     pasta = vl.pasta_do_grupo()
     assert pasta == tmp_path / "grupos" / "user.slice" / "servico.service"
     _grupo_de_mentira(pasta, memoria=1_000_000, disco=5_000_000, processador=9_000_000,
-                      nucleo=2_000_000, codigo=8_000_000, paginas=100)
+                      nucleo=2_000_000, codigo=8_000_000, paginas=100, lidas=10, maquina=4_000_000)
     assert vl.conta_do_grupo(pasta) == {
         "espera_de_memoria_ms": 1000, "espera_de_disco_ms": 5000, "espera_de_processador_ms": 9000,
         "processador_no_nucleo_ms": 2000, "processador_no_codigo_ms": 8000,
-        "paginas_vindas_da_troca": 100}
+        "paginas_vindas_da_troca": 100, "paginas_lidas_do_disco": 10,
+        "espera_de_disco_da_maquina_ms": 4000}
 
     ditos: list[tuple[str, dict[str, Any]]] = []
     relogio = _Relogio()
@@ -4695,11 +4705,11 @@ def test_a_volta_do_laco_diz_se_o_servico_esperou_memoria_disco_ou_processador(
 
     _passo()
     _grupo_de_mentira(pasta, memoria=1_400_000, disco=5_000_000, processador=9_000_000,
-                      nucleo=2_500_000, codigo=8_000_000, paginas=9_100)
+                      nucleo=2_500_000, codigo=8_000_000, paginas=9_100, lidas=10, maquina=4_000_000)
     relogio.agora += 2.0
     _passo()
     _grupo_de_mentira(pasta, memoria=3_700_000, disco=5_250_000, processador=9_000_999,
-                      nucleo=7_600_000, codigo=8_000_000, paginas=40_100)
+                      nucleo=7_600_000, codigo=8_000_000, paginas=40_100, lidas=17, maquina=6_300_000)
     relogio.agora += 1.5
     _passo()
     vigia._batida = relogio.agora
@@ -4707,7 +4717,8 @@ def test_a_volta_do_laco_diz_se_o_servico_esperou_memoria_disco_ou_processador(
     voltas = [campos for evento, campos in ditos if evento == "laco_voltou"]
     assert voltas == [_conta_dita(
         3.5, espera_de_memoria_ms=2700, espera_de_disco_ms=250, processador_no_nucleo_ms=5600,
-        paginas_vindas_da_troca=40_000)], ditos
+        paginas_vindas_da_troca=40_000, paginas_lidas_do_disco=7,
+        espera_de_disco_da_maquina_ms=2300)], ditos
 
     (pasta / "io.pressure").unlink()
     (pasta / "cpu.pressure").write_text("sem medida\n", encoding="ascii")
@@ -4717,7 +4728,8 @@ def test_a_volta_do_laco_diz_se_o_servico_esperou_memoria_disco_ou_processador(
     _passo()
     assert ditos[-1] == ("laco_voltou", {
         "parado_s": 3.0, "espera_de_memoria_ms": 0, "processador_no_nucleo_ms": 0,
-        "processador_no_codigo_ms": 0, "paginas_vindas_da_troca": 0}), ditos
+        "processador_no_codigo_ms": 0, "paginas_vindas_da_troca": 0, "paginas_lidas_do_disco": 0,
+        "espera_de_disco_da_maquina_ms": 0}), ditos
 
     monkeypatch.setattr(vl, "GRUPO_DO_PROCESSO", str(tmp_path / "nao-existe"))
     assert vl.pasta_do_grupo() is None and vl.conta_do_grupo(None) == {}

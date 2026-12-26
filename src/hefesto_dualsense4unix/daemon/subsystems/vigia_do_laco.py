@@ -41,6 +41,8 @@ SEM_AMOSTRA = "sem_amostra"
 DEMAIS_NOMES = "outras"
 RAIZ_DOS_GRUPOS = "/sys/fs/cgroup"
 GRUPO_DO_PROCESSO = "/proc/self/cgroup"
+DISCO_DA_MAQUINA = "/proc/pressure/io"
+DA_MAQUINA = "maquina"
 _TOTAL_DA_ESPERA = r"^some .*\btotal=(\d+)"
 CONTAS_DO_GRUPO: tuple[tuple[str, str, str, int], ...] = (
     ("espera_de_memoria_ms", "memory.pressure", _TOTAL_DA_ESPERA, 1000),
@@ -49,6 +51,8 @@ CONTAS_DO_GRUPO: tuple[tuple[str, str, str, int], ...] = (
     ("processador_no_nucleo_ms", "cpu.stat", r"^system_usec (\d+)", 1000),
     ("processador_no_codigo_ms", "cpu.stat", r"^user_usec (\d+)", 1000),
     ("paginas_vindas_da_troca", "memory.stat", r"^pswpin (\d+)", 1),
+    ("paginas_lidas_do_disco", "memory.stat", r"^pgmajfault (\d+)", 1),
+    ("espera_de_disco_da_maquina_ms", DA_MAQUINA, r"^full .*\btotal=(\d+)", 1000),
 )
 
 T = TypeVar("T")
@@ -150,7 +154,8 @@ def conta_do_grupo(pasta: Path | None) -> dict[str, int]:
         return conta
     for campo, arquivo, padrao, divisor in CONTAS_DO_GRUPO:
         with contextlib.suppress(OSError, ValueError):
-            achado = re.search(padrao, (pasta / arquivo).read_text(encoding="ascii"), re.MULTILINE)
+            origem = Path(DISCO_DA_MAQUINA) if arquivo == DA_MAQUINA else pasta / arquivo
+            achado = re.search(padrao, origem.read_text(encoding="ascii"), re.MULTILINE)
             if achado is not None:
                 conta[campo] = int(achado[1]) // divisor
     return conta
