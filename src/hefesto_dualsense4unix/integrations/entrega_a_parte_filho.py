@@ -401,8 +401,9 @@ class Entrega:
                     self._vigiar_a_fila(indice, pad)
 
     def _prazo(self) -> int | None:
-        proximo = min(
-            (d.proximo for d in (*self.cursores.values(), *self.pads.values())), default=math.inf)
+        dos_cursores = (c.proximo for c in self.cursores.values())
+        dos_pads = (p.proximo for p in self.pads.values())
+        proximo = min((*dos_cursores, *dos_pads), default=math.inf)
         if proximo is math.inf:
             return None
         return max(0, math.ceil((proximo - time.monotonic()) * 1000))
