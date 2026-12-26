@@ -446,3 +446,33 @@ def test_o_portao_dos_acentos_le_so_o_portugues_dos_documentos(tmp_path: Path) -
             ".github/SECURITY.md", ".github/ISSUE_TEMPLATE/ideia.yml", "docs/data/mensagens.csv")] == [[errada]] * 3
     finally:
         acentuacao.de_outra_lingua.cache_clear()
+
+
+FORMAS_DE_NOME_DO_CSS = (
+    "@container NOME (max-width:24em){a{gap:0}}", "@keyframes NOME {to{opacity:1}}", ".q{container-name: NOME}",
+    ".q{container: NOME / inline-size}", ".q{animation: NOME 1s}", ".q{grid-area: NOME}",
+    ".q{grid-template-areas:'topo NOME'}", ".q{container:NOME / inline-size}", ".NOME{gap:0}", ".q .NOME .r{gap:0}",
+    "#NOME{gap:0}", "#NOME .r{gap:0}", "@keyframes NOME{to{opacity:1}}", ".q{animation:1s NOME}")
+
+
+def test_o_conserto_de_acento_nao_troca_nome_de_css_e_segue_lendo_o_texto(tmp_path: Path) -> None:
+    errada, folha = "extens" + "ao", tmp_path / "folha.py"
+    formas = [forma.replace("NOME", errada) for forma in FORMAS_DE_NOME_DO_CSS]
+    casos = {
+        "uma string": 'CSS = """\n' + "\n".join(formas) + '\n"""\n',
+        "strings emendadas": f'CSS = (\n    ".q{{gap:0;"\n    "animation: {errada} 1s}}\\n"\n    "@container {errada} (x){{}}")\n',
+        "f-string": f'CSS = f"""\n{{alvo}}{{{{gap:0;animation: {errada} 1s}}}}\n@keyframes {errada} {{{{to{{{{gap:0}}}}}}}}\n"""\n',
+        **{forma: f'CSS = """{forma}"""\n' for forma in formas}}
+    acusados = {}
+    for caso, texto in casos.items():
+        folha.write_text(texto, encoding="utf-8")
+        if acentuacao.checar_arquivo(folha, tmp_path) or acentuacao.gravar(folha, tmp_path):
+            acusados[caso] = folha.read_text(encoding="utf-8")
+    assert acusados == {}
+    textos = (f"# a {errada} abriu\n", f'A = ".q{{gap:0 /* a {errada} */;color:red}}"\n',
+              f"A = \".q::after{{content:'a {errada} abriu'}}\"\n", f'A = "Aviso: a {errada} abriu"\n',
+              f'A = "@container {errada}"\n', f'A = "{{nome}}; aviso: a {errada} abriu"\n')
+    for texto in textos:
+        folha.write_text(texto, encoding="utf-8")
+        assert [a for _n, a, _c, _t in acentuacao.checar_arquivo(folha, tmp_path)] == [errada], texto
+        assert acentuacao.gravar(folha, tmp_path) == 1 and errada not in folha.read_text(encoding="utf-8")

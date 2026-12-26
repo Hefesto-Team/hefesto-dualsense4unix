@@ -11,9 +11,11 @@ Uso:
 from __future__ import annotations
 
 import argparse
+import io
 import re
 import subprocess
 import sys
+import tokenize
 from collections.abc import Iterable
 from functools import cache
 from pathlib import Path
@@ -660,9 +662,6 @@ def _sobrepor(
 
 
 def _mascara_codigo_python(conteudo: str, linhas: list[str]) -> list[str]:
-    import io
-    import tokenize
-
     try:
         tokens = list(tokenize.generate_tokens(io.StringIO(conteudo).readline))
     except (tokenize.TokenError, SyntaxError, IndentationError, ValueError):
@@ -698,7 +697,66 @@ def _mascara_codigo_python(conteudo: str, linhas: list[str]) -> list[str]:
             )
         if tok.type == tokenize.STRING:
             _apaga_as_aspas_da_string(mascarado, tok.string, tok.start, tok.end)
+    for trechos in _strings_emendadas(tokens):
+        _apaga_os_nomes_do_css(mascarado, trechos)
     return mascarado
+
+
+_COMENTARIO_DO_CSS = re.compile(r"/\*.*?(?:\*/|\Z)", re.DOTALL)
+_REGRA_DE_ARROBA = re.compile(
+    r"@(?:-[a-z]+-)?(?:container|counter-style|keyframes|layer|property|scope|view-transition)\b([^{};\n]*)(?=[{;])")
+_ID_DO_SELETOR = re.compile(r"#[\w-]+(?=[^{};\n]*\{)")
+_DECLARACAO = re.compile(
+    r"(?<=[{;}])(?:\s|\\n)*(-*[a-z][a-z-]*)\s*:((?:\\?\"[^\"{}]*\"|\\?'[^'{}]*'|[^;{}\"'])*)")
+_TEXTO_ENTRE_ASPAS = re.compile(r"""(["']).*?\1""", re.DOTALL)
+_PROPRIEDADE_SEM_TEXTO = re.compile(r"grid|-?[a-z]+(?:-[a-z]+)+")
+
+
+def _strings_emendadas(tokens: list[Any]) -> list[list[tuple[tuple[int, int], tuple[int, int]]]]:
+    grupos: list[list[tuple[tuple[int, int], tuple[int, int]]]] = [[]]
+    abertas, inicio = 0, (0, 0)
+    for tok in tokens:
+        nome = tokenize.tok_name[tok.type]
+        if nome == "FSTRING_START":
+            inicio = inicio if abertas else tok.start
+            abertas += 1
+        elif nome == "FSTRING_END":
+            abertas -= 1
+            if not abertas:
+                grupos[-1].append((inicio, tok.end))
+        elif not abertas and nome == "STRING":
+            grupos[-1].append((tok.start, tok.end))
+        elif not abertas and nome not in ("NL", "COMMENT") and grupos[-1]:
+            grupos.append([])
+    return grupos
+
+
+def _apaga_os_nomes_do_css(mascarado: list[str], trechos: list[tuple[tuple[int, int], tuple[int, int]]]) -> None:
+    texto, lugares = "", []
+    for (lin_ini, col_ini), (lin_fim, col_fim) in trechos:
+        for i in range(lin_ini - 1, min(lin_fim, len(mascarado))):
+            de = col_ini if i == lin_ini - 1 else 0
+            pedaco = mascarado[i][de:col_fim if i == lin_fim - 1 else None] + ("" if i == lin_fim - 1 else "\n")
+            lugares += [(i, de + k) for k in range(len(pedaco))]
+            texto += pedaco
+    if "{" not in texto and "@" not in texto:
+        return
+    texto = _COMENTARIO_DO_CSS.sub(lambda m: re.sub(r"[^\n]", " ", m.group()), texto)
+    nomes = [m.span(1) for m in _REGRA_DE_ARROBA.finditer(texto)] + [m.span() for m in _ID_DO_SELETOR.finditer(texto)]
+    for m in _DECLARACAO.finditer(texto):
+        if texto.count("{", 0, m.start(1)) <= texto.count("}", 0, m.start(1)):
+            continue
+        lidos = [] if _PROPRIEDADE_SEM_TEXTO.fullmatch(m[1]) else [
+            a.span() for a in _TEXTO_ENTRE_ASPAS.finditer(texto, *m.span(2))]
+        de = m.start(2)
+        for a, b in [*lidos, (m.end(2), m.end(2))]:
+            nomes.append((de, a))
+            de = b
+    for de, ate in nomes:
+        for k in range(de, ate):
+            i, coluna = lugares[k]
+            if not texto[k].isspace():
+                mascarado[i] = mascarado[i][:coluna] + " " + mascarado[i][coluna + 1:]
 
 
 def _apaga_as_aspas_da_string(

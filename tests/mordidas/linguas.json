@@ -209,6 +209,41 @@
    "de": "[achado.group() if (achado := _ATE_O_PORTUGUES.match(linha)) else linha for linha in linhas]",
    "para": "[\"\" for linha in linhas]",
    "antigos": []
+  },
+  {
+   "o_que": "o nome da regra de arroba não é texto",
+   "arquivo": "scripts/validar-acentuacao.py",
+   "de": "    nomes = [m.span(1) for m in _REGRA_DE_ARROBA.finditer(texto)] + [m.span() for m in _ID_DO_SELETOR.finditer(texto)]",
+   "para": "    nomes = [m.span() for m in _ID_DO_SELETOR.finditer(texto)]",
+   "antigos": []
+  },
+  {
+   "o_que": "o id do seletor não é texto",
+   "arquivo": "scripts/validar-acentuacao.py",
+   "de": "    nomes = [m.span(1) for m in _REGRA_DE_ARROBA.finditer(texto)] + [m.span() for m in _ID_DO_SELETOR.finditer(texto)]",
+   "para": "    nomes = [m.span(1) for m in _REGRA_DE_ARROBA.finditer(texto)]",
+   "antigos": []
+  },
+  {
+   "o_que": "o valor da declaração não é texto",
+   "arquivo": "scripts/validar-acentuacao.py",
+   "de": "            nomes.append((de, a))",
+   "para": "            pass",
+   "antigos": []
+  },
+  {
+   "o_que": "o texto entre aspas da folha segue lido",
+   "arquivo": "scripts/validar-acentuacao.py",
+   "de": "        lidos = [] if _PROPRIEDADE_SEM_TEXTO.fullmatch(m[1]) else [",
+   "para": "        lidos = [] if m[1] else [",
+   "antigos": []
+  },
+  {
+   "o_que": "o comentário da folha segue lido",
+   "arquivo": "scripts/validar-acentuacao.py",
+   "de": "            if not texto[k].isspace():",
+   "para": "            if texto[k] != \"\\n\":",
+   "antigos": []
   }
  ],
  "nao_mordem": []
