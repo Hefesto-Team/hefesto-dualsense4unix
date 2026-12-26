@@ -399,7 +399,7 @@
   {
    "o_que": "o primeiro quadro do kernel sem relatório conta aperto",
    "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
-   "de": "            self._e_estado_ate = self._ate_o_primeiro_relatorio(teclas, posicoes, ecodes)\n",
+   "de": "            self._e_estado_ate = self._ate_o_primeiro_relatorio(dev, teclas, posicoes)\n",
    "para": "",
    "antigos": []
   },
@@ -775,7 +775,7 @@
    "antigos": []
   },
   {
-   "o_que": "os quatro eixos no começo da faixa são falta de relatório, sem prazo (O-PS-DA-CHEGADA-DO-CONTROLE-DE-FORA-ESPERA-SOLTAR-01)",
+   "o_que": "o DualSense sem relatório espera sem prazo (O-PS-DA-CHEGADA-DO-CONTROLE-DE-FORA-ESPERA-SOLTAR-01)",
    "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
    "de": "            return math.inf\n",
    "para": "            return self._relogio() + PRAZO_DO_PRIMEIRO_RELATORIO_S\n",
@@ -784,14 +784,28 @@
   {
    "o_que": "tecla ativa ou eixo fora do 0 na abertura diz que o relatório já veio (O-PS-DA-CHEGADA-DO-CONTROLE-DE-FORA-ESPERA-SOLTAR-01)",
    "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
-   "de": "        if teclas or not faixas or any(posicoes.get(code) != 0 for code in faixas):\n            return 0.0\n",
+   "de": "        if teclas or any(posicoes.get(code) != 0 for code in self._eixos):\n            return 0.0\n",
    "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle de fora na faixa do DualSense ou de 16 bits também tem prazo, e o primeiro PS dele, parado, conta (O-PS-DA-CHEGADA-DO-CONTROLE-DE-FORA-ESPERA-SOLTAR-01)",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "        if getattr(getattr(dev, \"info\", None), \"vendor\", None) == DUALSENSE_VENDOR:\n",
+   "para": "        if self._eixos and all(f.minimo == 0 < f.maximo or f.maximo == 1 for f in self._eixos.values()):\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle de fora sem alavanca também espera o primeiro relatório (O-PS-DA-CHEGADA-DO-CONTROLE-DE-FORA-ESPERA-SOLTAR-01)",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "        if getattr(getattr(dev, \"info\", None), \"vendor\", None) == DUALSENSE_VENDOR:\n",
+   "para": "        if not any(code < 6 for code in self._eixos):\n            return 0.0\n        if getattr(getattr(dev, \"info\", None), \"vendor\", None) == DUALSENSE_VENDOR:\n",
    "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
   "valor": 378000,
-  "porque": "os 25 antigos somam 321 465 letras e a junção 326 104: os nomes trocados nas colisões custam o resto. Em 23/12, a régua da volta atrasada passou a injetar a medida do processador em vez de depender do relógio da máquina e a ler pelo vigia o quadro onde o fio da entrada estava (328 325 letras). Em 23/12, as réguas da captura que se solta fora do laço e do acionador preso que se solta fora dele (330 793 letras). Em 24/12, as réguas do botão segurado na abertura do leitor (339 807 letras). Em 24/12, as réguas de quem alterna, trava ou dispara atalho com o botão segurado na volta: os modos que alternam por controle, no jogo e no computador (349 409 letras). Em 24/12, as réguas da entrega por processo à parte: o gesto com o serviço ocupado, a queda, o encerramento e os modos Xbox e Nintendo (359 653 letras). Em 25/12, as réguas do que a tela desliga (touchpad, giroscópio e mira) e do nascimento do processo à parte (361 779 letras). Em 26/12, as réguas do processo que segue falando com o controle mudo e do lugar recém-aberto que não passa por livre (363 905 letras). Em 26/12, a régua do PS apertado na chegada, que corre por lugar, modo, transporte e volta noutra porta no lugar do caso único (374 104 letras). Em 26/12, a régua do primeiro relatório do controle de fora, antes e depois do prazo (376 342 letras)."
+  "porque": "os 25 antigos somam 321 465 letras e a junção 326 104: os nomes trocados nas colisões custam o resto. Em 23/12, a régua da volta atrasada passou a injetar a medida do processador em vez de depender do relógio da máquina e a ler pelo vigia o quadro onde o fio da entrada estava (328 325 letras). Em 23/12, as réguas da captura que se solta fora do laço e do acionador preso que se solta fora dele (330 793 letras). Em 24/12, as réguas do botão segurado na abertura do leitor (339 807 letras). Em 24/12, as réguas de quem alterna, trava ou dispara atalho com o botão segurado na volta: os modos que alternam por controle, no jogo e no computador (349 409 letras). Em 24/12, as réguas da entrega por processo à parte: o gesto com o serviço ocupado, a queda, o encerramento e os modos Xbox e Nintendo (359 653 letras). Em 25/12, as réguas do que a tela desliga (touchpad, giroscópio e mira) e do nascimento do processo à parte (361 779 letras). Em 26/12, as réguas do processo que segue falando com o controle mudo e do lugar recém-aberto que não passa por livre (363 905 letras). Em 26/12, a régua do PS apertado na chegada, que corre por lugar, modo, transporte e volta noutra porta no lugar do caso único (374 104 letras). Em 26/12, a régua do primeiro relatório do controle de fora, antes e depois do prazo, em toda faixa e sem alavanca (376 719 letras)."
  }
 }

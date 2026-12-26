@@ -6649,13 +6649,14 @@ class _NoDaVolta(_NoE18):
 
 def _de_volta(monkeypatch: Any, *teclas: int, eixos: dict[int, tuple[int, int]] | None = None,
               no_intervalo: tuple[Any, ...] = (), leitor: EvdevReader | None = None,
-              **valores: int) -> tuple[EvdevReader, _NoDaVolta]:
+              vendor: int = 0, **valores: int) -> tuple[EvdevReader, _NoDaVolta]:
     eixos = EIXOS_DO_DUALSENSE if eixos is None else eixos
     if leitor is None:
         leitor = EvdevReader(device_path=Path("/nao/existe"), target_uniq="aabbcc000011")
     leitor._stop_flag.clear()
     leitor._relogio = lambda: ABERTO_EM
     no = _NoDaVolta(eixos, [], leitor)
+    no.info = SimpleNamespace(vendor=vendor)
     no.valores = {code: (lo + hi) // 2 for code, (lo, hi) in eixos.items()}
     no.valores.update({c: 0 for c in (ecodes.ABS_Z, ecodes.ABS_RZ) if c in eixos})
     no.valores.update({getattr(ecodes, nome): valor for nome, valor in valores.items()})
@@ -6718,23 +6719,29 @@ def _depois_de_abrir(segundos: float, *eventos: Any) -> tuple[Any, ...]:
     return eventos
 
 
-FAIXAS_SEM_RELATORIO = {
-    **{familia: (eixos, eixos is EIXOS_DO_PRO) for familia, eixos in FAMILIAS.items()},
-    "de_16_bits": (dict.fromkeys(EIXOS_DO_PRO, (0, 65535)), False),
-    "de_uma_alavanca": ({c: EIXOS_DO_PRO[c] for c in (ecodes.ABS_X, ecodes.ABS_Y)}, True),
+SEM_RELATORIO = {
+    "dualsense": (0x054C, EIXOS_DO_DUALSENSE),
+    "edge": (0x054C, EIXOS_DO_DUALSENSE),
+    "pro": (0x057E, EIXOS_DO_PRO),
+    "8bitdo": (0x2DC8, EIXOS_DO_PRO),
+    "de_fora_na_faixa_do_dualsense": (0x2DC8, EIXOS_DO_DUALSENSE),
+    "de_16_bits": (0x045E, dict.fromkeys(EIXOS_DO_PRO, (0, 65535))),
+    "de_uma_alavanca": (0x057E, {c: EIXOS_DO_PRO[c] for c in (ecodes.ABS_X, ecodes.ABS_Y)}),
+    "so_direcional": (0x057E, dict.fromkeys((ecodes.ABS_HAT0X, ecodes.ABS_HAT0Y), (-1, 1))),
+    "so_botoes": (0x2DC8, {}),
 }
 
 
 @pytest.mark.parametrize("quando,no_prazo", [
     (0.0, True), (PRAZO - 1e-6, True), (PRAZO, False), (PRAZO + 5, False)])
-@pytest.mark.parametrize("familia", sorted(FAIXAS_SEM_RELATORIO))
+@pytest.mark.parametrize("familia", sorted(SEM_RELATORIO))
 def test_o_quadro_que_chega_antes_do_primeiro_relatorio_e_estado_e_nao_aperto(
         monkeypatch, familia, quando, no_prazo):
-    eixos, tem_prazo = FAIXAS_SEM_RELATORIO[familia]
-    estado, zerados = no_prazo or not tem_prazo, {ecodes.ABS[c]: 0 for c in eixos}
+    vendor, eixos = SEM_RELATORIO[familia]
+    estado, zerados = no_prazo or vendor == 0x054C, {ecodes.ABS[c]: 0 for c in eixos}
     leitor = None
     for volta in range(1, 4):
-        leitor, no = _de_volta(monkeypatch, eixos=eixos, leitor=leitor, **zerados, no_intervalo=(
+        leitor, no = _de_volta(monkeypatch, eixos=eixos, leitor=leitor, vendor=vendor, **zerados, no_intervalo=(
             *_depois_de_abrir(quando, _tecla(ecodes.BTN_MODE, 1), _tecla(ecodes.BTN_NORTH, 1)),))
         antes = {} if volta == 1 else dict.fromkeys(("ps", "triangle"), (volta - 1) * (2 - estado))
         retrato = leitor.snapshot()
@@ -6759,7 +6766,8 @@ def test_o_quadro_que_chega_antes_do_primeiro_relatorio_e_estado_e_nao_aperto(
 
 def test_o_controle_de_fora_que_ja_mandou_relatorio_conta_o_aperto_logo_ao_abrir(monkeypatch):
     aperto = _depois_de_abrir(0.0, _tecla(ecodes.BTN_MODE, 1))
-    for teclas, valores in (((ecodes.BTN_NORTH,), {}), ((), {"ABS_RY": 1})):
+    for teclas, valores in (((ecodes.BTN_NORTH,), {}), ((), {"ABS_RY": 1}),
+                            ((), {"ABS_HAT0Y": -1})):
         leitor, _no = _de_volta(
             monkeypatch, *teclas, eixos=EIXOS_DO_PRO, no_intervalo=aperto, **valores)
         assert "ps" in leitor.snapshot().buttons_pressed

@@ -1350,7 +1350,7 @@ class EvdevReader(_EvdevReconnectLoop):
             antes = self._snapshot.buttons_pressed
             if teclas is not None:
                 self._semear_os_botoes(teclas, posicoes, ecodes)
-            self._e_estado_ate = self._ate_o_primeiro_relatorio(teclas, posicoes, ecodes)
+            self._e_estado_ate = self._ate_o_primeiro_relatorio(dev, teclas, posicoes)
             mudou = self._snapshot.buttons_pressed != antes
         if mudou:
             _acordar_quem_entrega_ao_jogo()
@@ -1370,13 +1370,11 @@ class EvdevReader(_EvdevReconnectLoop):
             logger.info("evdev_botoes_da_abertura", botoes=sorted(self._pressed))
 
     def _ate_o_primeiro_relatorio(
-        self, teclas: frozenset[int] | None, posicoes: dict[int, int], ecodes: Any
+        self, dev: Any, teclas: frozenset[int] | None, posicoes: dict[int, int]
     ) -> float:
-        codigos = [getattr(ecodes, nome) for nome in ("ABS_X", "ABS_Y", "ABS_RX", "ABS_RY")]
-        faixas = {code: self._eixos[code] for code in codigos if code in self._eixos}
-        if teclas or not faixas or any(posicoes.get(code) != 0 for code in faixas):
+        if teclas or any(posicoes.get(code) != 0 for code in self._eixos):
             return 0.0
-        if len(faixas) == len(codigos) and all(f.minimo == 0 < f.maximo for f in faixas.values()):
+        if getattr(getattr(dev, "info", None), "vendor", None) == DUALSENSE_VENDOR:
             return math.inf
         return self._relogio() + PRAZO_DO_PRIMEIRO_RELATORIO_S
 
@@ -2386,7 +2384,6 @@ def _esperar_o_aviso(leitor: _EvdevReconnectLoop, aviso: Any) -> bool:
             return False
         esperado += passo
     return leitor._stop_flag.is_set()
-
 
 
 _despertador: Callable[[], None] | None = None
