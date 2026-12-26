@@ -6617,6 +6617,12 @@ async def test_a_captura_do_controle_de_fora_nao_mexe_no_microfone():
     assert visto == {}
 
 
+ABERTO_EM = 1000.0
+
+
+PRAZO = evdev_reader.PRAZO_DO_PRIMEIRO_RELATORIO_S
+
+
 A_VOLTA_COM_O_BOTAO = "O-BOTAO-SEGURADO-NA-VOLTA-DO-CONTROLE-CHEGA-AO-JOGO-01"
 
 
@@ -6642,9 +6648,13 @@ class _NoDaVolta(_NoE18):
 
 
 def _de_volta(monkeypatch: Any, *teclas: int, eixos: dict[int, tuple[int, int]] | None = None,
-              no_intervalo: tuple[Any, ...] = (), **valores: int) -> tuple[EvdevReader, _NoDaVolta]:
+              no_intervalo: tuple[Any, ...] = (), leitor: EvdevReader | None = None,
+              **valores: int) -> tuple[EvdevReader, _NoDaVolta]:
     eixos = EIXOS_DO_DUALSENSE if eixos is None else eixos
-    leitor = EvdevReader(device_path=Path("/nao/existe"), target_uniq="aabbcc000011")
+    if leitor is None:
+        leitor = EvdevReader(device_path=Path("/nao/existe"), target_uniq="aabbcc000011")
+    leitor._stop_flag.clear()
+    leitor._relogio = lambda: ABERTO_EM
     no = _NoDaVolta(eixos, [], leitor)
     no.valores = {code: (lo + hi) // 2 for code, (lo, hi) in eixos.items()}
     no.valores.update({c: 0 for c in (ecodes.ABS_Z, ecodes.ABS_RZ) if c in eixos})
@@ -6702,17 +6712,58 @@ def test_o_analogico_no_minimo_da_abertura_segue_no_meio(monkeypatch):
     assert retrato.buttons_pressed == {"triangle"}
 
 
-def test_o_quadro_que_chega_antes_do_primeiro_relatorio_e_estado_e_nao_aperto(monkeypatch):
-    primeiro = (_tecla(ecodes.BTN_MODE, 1), _tecla(ecodes.BTN_NORTH, 1), _eixo(ecodes.ABS_X, 127))
-    leitor, no = _de_volta(monkeypatch, no_intervalo=primeiro, ABS_X=0, ABS_Y=0, ABS_RX=0,
-                           ABS_RY=0)
-    assert leitor.snapshot().buttons_pressed == {"triangle"}
-    assert leitor.snapshot().apertos == {}
-    observar, _ = _gestos_de(leitor)
-    assert observar() == []
+def _depois_de_abrir(segundos: float, *eventos: Any) -> tuple[Any, ...]:
+    for evento in eventos:
+        evento.sec, evento.usec = divmod(round((ABERTO_EM + segundos) * 1e6), 10**6)
+    return eventos
 
-    _apertar_e18(leitor, no, ecodes.BTN_EAST)
-    assert leitor.snapshot().apertos == {"circle": 1}
+
+FAIXAS_SEM_RELATORIO = {
+    **{familia: (eixos, eixos is EIXOS_DO_PRO) for familia, eixos in FAMILIAS.items()},
+    "de_16_bits": (dict.fromkeys(EIXOS_DO_PRO, (0, 65535)), False),
+    "de_uma_alavanca": ({c: EIXOS_DO_PRO[c] for c in (ecodes.ABS_X, ecodes.ABS_Y)}, True),
+}
+
+
+@pytest.mark.parametrize("quando,no_prazo", [
+    (0.0, True), (PRAZO - 1e-6, True), (PRAZO, False), (PRAZO + 5, False)])
+@pytest.mark.parametrize("familia", sorted(FAIXAS_SEM_RELATORIO))
+def test_o_quadro_que_chega_antes_do_primeiro_relatorio_e_estado_e_nao_aperto(
+        monkeypatch, familia, quando, no_prazo):
+    eixos, tem_prazo = FAIXAS_SEM_RELATORIO[familia]
+    estado, zerados = no_prazo or not tem_prazo, {ecodes.ABS[c]: 0 for c in eixos}
+    leitor = None
+    for volta in range(1, 4):
+        leitor, no = _de_volta(monkeypatch, eixos=eixos, leitor=leitor, **zerados, no_intervalo=(
+            *_depois_de_abrir(quando, _tecla(ecodes.BTN_MODE, 1), _tecla(ecodes.BTN_NORTH, 1)),))
+        antes = {} if volta == 1 else dict.fromkeys(("ps", "triangle"), (volta - 1) * (2 - estado))
+        retrato = leitor.snapshot()
+        assert retrato.buttons_pressed == ({"triangle"} if estado else {"ps", "triangle"})
+        assert retrato.apertos == (antes if estado else {
+            nome: antes.get(nome, 0) + 1 for nome in ("ps", "triangle")})
+        _soltar_e18(leitor, no, ecodes.BTN_NORTH)
+        observar, feitos = _gestos_de(leitor)
+        observar()
+        _soltar_e18(leitor, no, ecodes.BTN_MODE)
+        assert observar() == ([] if estado else ["steam"])
+
+        for botao in (ecodes.BTN_MODE, ecodes.BTN_NORTH):
+            _apertar_e18(leitor, no, botao)
+            observar()
+            _soltar_e18(leitor, no, botao)
+            observar()
+        assert feitos == ["steam"] * (2 - estado)
+        assert leitor.snapshot().apertos == dict.fromkeys(("ps", "triangle"), volta * (2 - estado))
+        leitor._reset_on_disconnect()
+
+
+def test_o_controle_de_fora_que_ja_mandou_relatorio_conta_o_aperto_logo_ao_abrir(monkeypatch):
+    aperto = _depois_de_abrir(0.0, _tecla(ecodes.BTN_MODE, 1))
+    for teclas, valores in (((ecodes.BTN_NORTH,), {}), ((), {"ABS_RY": 1})):
+        leitor, _no = _de_volta(
+            monkeypatch, *teclas, eixos=EIXOS_DO_PRO, no_intervalo=aperto, **valores)
+        assert "ps" in leitor.snapshot().buttons_pressed
+        assert leitor.snapshot().apertos == {"ps": 1}
 
 
 def test_o_que_chega_entre_a_foto_e_o_laco_nao_se_perde_nem_conta_duas_vezes(monkeypatch):

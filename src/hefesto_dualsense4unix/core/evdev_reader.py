@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import contextlib
 import fcntl
+import math
 import os
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, ClassVar
@@ -46,6 +48,8 @@ DUALSENSE_ACC_RES_PER_G = 8192
 EIXO_MAX_HEFESTO = 255
 
 BORDAS_GUARDADAS = 64
+
+PRAZO_DO_PRIMEIRO_RELATORIO_S = 0.25
 
 Borda = tuple[int, str, bool, float]
 
@@ -1268,7 +1272,8 @@ class EvdevReader(_EvdevReconnectLoop):
         self._dpad_y = 0
         self._pressed: set[str] = set()
         self._da_abertura: set[str] = set()
-        self._espera_o_primeiro_quadro = False
+        self._relogio: Callable[[], float] = time.time
+        self._e_estado_ate = 0.0
         self._apertos: dict[str, int] = {}
         self._bordas: tuple[Borda, ...] = ()
         self._bordas_contadas = 0
@@ -1345,7 +1350,7 @@ class EvdevReader(_EvdevReconnectLoop):
             antes = self._snapshot.buttons_pressed
             if teclas is not None:
                 self._semear_os_botoes(teclas, posicoes, ecodes)
-            self._espera_o_primeiro_quadro = self._sem_relatorio_ainda(posicoes, ecodes)
+            self._e_estado_ate = self._ate_o_primeiro_relatorio(teclas, posicoes, ecodes)
             mudou = self._snapshot.buttons_pressed != antes
         if mudou:
             _acordar_quem_entrega_ao_jogo()
@@ -1364,13 +1369,16 @@ class EvdevReader(_EvdevReconnectLoop):
         if self._pressed:
             logger.info("evdev_botoes_da_abertura", botoes=sorted(self._pressed))
 
-    def _sem_relatorio_ainda(self, posicoes: dict[int, int], ecodes: Any) -> bool:
-        for nome_evdev in ("ABS_X", "ABS_Y", "ABS_RX", "ABS_RY"):
-            code = getattr(ecodes, nome_evdev)
-            faixa = self._eixos.get(code)
-            if faixa is None or not faixa.e_a_faixa_do_dualsense or posicoes.get(code) != 0:
-                return False
-        return True
+    def _ate_o_primeiro_relatorio(
+        self, teclas: frozenset[int] | None, posicoes: dict[int, int], ecodes: Any
+    ) -> float:
+        codigos = [getattr(ecodes, nome) for nome in ("ABS_X", "ABS_Y", "ABS_RX", "ABS_RY")]
+        faixas = {code: self._eixos[code] for code in codigos if code in self._eixos}
+        if teclas or not faixas or any(posicoes.get(code) != 0 for code in faixas):
+            return 0.0
+        if len(faixas) == len(codigos) and all(f.minimo == 0 < f.maximo for f in faixas.values()):
+            return math.inf
+        return self._relogio() + PRAZO_DO_PRIMEIRO_RELATORIO_S
 
     _CAMPOS_DE_STICK: ClassVar[frozenset[str]] = frozenset(
         {"lx", "ly", "rx", "ry"}
@@ -1454,7 +1462,7 @@ class EvdevReader(_EvdevReconnectLoop):
                 if cru is not None:
                     posicoes[int(code)] = cru
         with self._lock:
-            self._instante = time.time()
+            self._instante = self._relogio()
             antes = self._snapshot.buttons_pressed
             for code, cru in posicoes.items():
                 self._handle_abs(code, cru, ecodes)
@@ -1480,7 +1488,7 @@ class EvdevReader(_EvdevReconnectLoop):
         with self._lock:
             self._pressed.clear()
             self._da_abertura.clear()
-            self._espera_o_primeiro_quadro = False
+            self._e_estado_ate = 0.0
             self._dpad_x = 0
             self._dpad_y = 0
             self._snapshot = self._with(
@@ -1509,7 +1517,7 @@ class EvdevReader(_EvdevReconnectLoop):
             DEMORAS.chegou(chave_do_leitor(self), self._instante)
             _acordar_quem_entrega_ao_jogo()
         if event.type == ecodes.EV_SYN:
-            self._espera_o_primeiro_quadro = False
+            self._e_estado_ate = 0.0
         depois = self._snapshot.buttons_pressed
         if depois is not antes and depois != antes:
             DEMORAS.chegou(chave_do_leitor(self), self._instante)
@@ -1605,7 +1613,7 @@ class EvdevReader(_EvdevReconnectLoop):
         return direcoes
 
     def _contar_o_aperto(self, nome: str) -> None:
-        if self._espera_o_primeiro_quadro:
+        if self._instante < self._e_estado_ate:
             self._da_abertura.add(nome)
             return
         self._apertos = {**self._apertos, nome: self._apertos.get(nome, 0) + 1}
@@ -2380,7 +2388,6 @@ def _esperar_o_aviso(leitor: _EvdevReconnectLoop, aviso: Any) -> bool:
     return leitor._stop_flag.is_set()
 
 
-from collections.abc import Callable  # noqa: E402
 
 _despertador: Callable[[], None] | None = None
 _pergunta_do_movimento: Callable[[str | None], bool] | None = None
