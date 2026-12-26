@@ -938,8 +938,7 @@ def _fontes_do_leitor(bruto: object, campo: str = "leitor") -> tuple[str, ...]:
     if not isinstance(bruto, list) or not all(isinstance(x, str) for x in bruto):
         raise ValueError(f"«{campo}.fontes» precisa ser uma lista de textos")
     limpas = tuple(dict.fromkeys(x.strip() for x in bruto if x.strip()))
-    maximo = (FONTES_MAXIMAS_DO_FIXADOR if campo in ("fixador", "configurador", "aplicador")
-              else FONTES_MAXIMAS_DO_LEITOR)
+    maximo = FONTES_MAXIMAS_DO_LEITOR if campo == "leitor" else FONTES_MAXIMAS_DO_FIXADOR
     if len(limpas) > maximo:
         raise ValueError(f"«{campo}.fontes» passa de {maximo} itens")
     for fonte in limpas:
@@ -950,6 +949,7 @@ def _fontes_do_leitor(bruto: object, campo: str = "leitor") -> tuple[str, ...]:
                 f"«{campo}.fontes» tem {fonte!r}: só `$XDG_CONFIG_HOME/` e `$XDG_DATA_HOME/`, "
                 "seguidos do caminho, valem como variável")
         if (fonte.startswith(("/", "~")) or ".." in partes or len(fonte) > 200
+                or not fonte.isprintable()
                 or any("*" in parte for parte in partes[:-1])):
             raise ValueError(f"«{campo}.fontes» tem {fonte!r}, que não é um caminho da HOME")
         if fonte_que_executa(fonte):

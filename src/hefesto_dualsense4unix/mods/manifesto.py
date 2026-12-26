@@ -430,6 +430,8 @@ PREFIXO_DO_APLICADOR = "aplicador:"
 
 PREFIXO_DA_FONTE = "fonte:"
 
+PREFIXO_DA_PASTA_DO_PROCESSO = "pasta-do-processo:"
+
 PREFIXO_DOS_ATALHOS = "atalhos-dos-jogos:"
 
 ALCANCE_DOS_ATALHOS = PREFIXO_DOS_ATALHOS + "menu"
@@ -441,6 +443,7 @@ _FRASE_DO_ALCANCE = {
     PREFIXO_DO_FIXADOR: "Fixar o Proton dos jogos com: {0}.",
     PREFIXO_DO_APLICADOR: "Escrever no arquivo de configuração de cada jogo com: {0}.",
     PREFIXO_DA_FONTE: "Alcançar ~/{0}.",
+    PREFIXO_DA_PASTA_DO_PROCESSO: "Ler e escrever em ~/{0}.",
     PREFIXO_DOS_ATALHOS: "Pôr no menu de aplicativos um atalho para cada jogo instalado.",
 }
 
@@ -500,6 +503,8 @@ def alcances_do_sim(manifesto: Manifesto) -> list[str]:
           if isinstance(b, dict) and isinstance(b.get("executar"), list)),
         *dict.fromkeys(PREFIXO_DA_FONTE + f for b in blocos
                        for f in _fontes_do_sim(_textos(b.get("fontes")))),
+        *dict.fromkeys(PREFIXO_DA_PASTA_DO_PROCESSO + f for f in _fontes_do_sim(
+            manifesto.processo.fontes if manifesto.processo is not None else [])),
         *([ALCANCE_DOS_ATALHOS] if lancador.get("atalhos_dos_jogos") is True else []),
     ]
 
@@ -534,11 +539,19 @@ class Processo(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     executar: list[str] = Field(min_length=1)
+    fontes: list[str] = Field(default_factory=list)
 
     @field_validator("executar")
     @classmethod
     def _dentro_da_pasta(cls, valor: list[str]) -> list[str]:
         return _comando_dentro_da_pasta(valor, "processo.executar")
+
+    @field_validator("fontes")
+    @classmethod
+    def _fontes_da_home(cls, valor: list[str]) -> list[str]:
+        from hefesto_dualsense4unix.integrations.censo_dos_lancadores import _fontes_do_leitor
+
+        return list(_fontes_do_leitor(valor, "processo"))
 
 
 def _comando_dentro_da_pasta(valor: list[str], campo: str) -> list[str]:
@@ -1933,6 +1946,7 @@ __all__ = [
     "PERMISSOES_FORA_DA_PORTA",
     "PORTAS_POR_LADO",
     "PREFIXO_DA_FONTE",
+    "PREFIXO_DA_PASTA_DO_PROCESSO",
     "PREFIXO_DA_PORTA_DA_CASA",
     "PREFIXO_DA_PORTA_PARA_A_CASA",
     "PREFIXO_DOS_ATALHOS",

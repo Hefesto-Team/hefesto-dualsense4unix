@@ -36,7 +36,7 @@ frase e aponta a seção que o explica.
 | `icone` | o ícone da extensão | «O ícone e a cor da extensão» |
 | `cor` | a cor da extensão | «O ícone e a cor da extensão» |
 | `tipos` | `processo`, `lancador` e `tema`, um ou mais | «O cabeçalho do manifesto» |
-| `processo` | o comando que o supervisor abre, com o tipo `processo` | «O que o filho recebe» |
+| `processo` | o comando que o supervisor abre, com o tipo `processo`, e as pastas da `HOME` em que ele lê e escreve | «O que o filho recebe» e «As pastas do processo» |
 | `preparar` | o comando que prepara a extensão uma vez, fora da caixa, com prazo de 600 s; passado o prazo, o grupo de processos recebe o `SIGKILL` e a extensão fica instalada e desligada | «O preparo da extensão» |
 | `desfazer` | o comando que desfaz o preparo, na remoção | «O preparo da extensão» |
 | `permissoes` | o que a extensão pede à porta; cada uma é uma linha do «sim» | «As permissões» |
@@ -88,12 +88,46 @@ O supervisor abre o processo com este ambiente, e com mais nada da sessão:
 | `HEFESTO_MOD_DADOS` | a pasta gravável da modificação |
 | `HEFESTO_MOD_OPCOES` | o `opcoes-de-agora.json`: as escolhas de quem usa que valem agora, com o valor do jogo em cena por cima, numa pasta que a caixa recebe só de leitura |
 | `HEFESTO_MOD_API` | a versão da porta que este Hefesto fala |
+| `HEFESTO_MOD_FONTES` | só com `processo.fontes`: as pastas declaradas que entraram na caixa, em caminhos absolutos, separadas por `:` («As pastas do processo») |
 | `HEFESTO_MOD_JOGOS` | só com a permissão `jogos`: as pastas `steamapps` de toda biblioteca da Steam, separadas por `:`; na caixa, cada uma aparece só de leitura, mesmo a que mora na `HOME` |
 
 O diretório de trabalho é a pasta do código, que dentro da caixa é só de leitura. A saída e o erro do
 processo vão para o diário da extensão, que mora numa pasta do supervisor, fora de
 `HEFESTO_MOD_DADOS`: a extensão não o abre. Ele fica em até 1 MiB: a escrita que passaria disso tira
 antes a metade velha.
+
+### As pastas do processo (o que o manifesto declara)
+
+O processo grava em `HEFESTO_MOD_DADOS`, e o resto da `HOME` não existe na caixa dele. A extensão que precisa ler e
+gravar a pasta de um programa (os ajustes de um jogo, por exemplo) a declara em `processo.fontes`, depois da 0.9.6.0:
+
+```json
+"processo": {"executar": ["python3", "-I", "ponte.py"],
+             "fontes": [".local/share/um-jogo/profiles", "$XDG_CONFIG_HOME/um-jogo"]}
+```
+
+- **A forma:** uma lista de até 16 textos, com a mesma validação das `fontes` do `configurador` («O leitor no
+  manifesto»): o caminho é relativo à `HOME`, numa pasta visível dela ou na pasta de um programa em
+  `.config/<programa>`, `.local/share/<programa>` ou `.var/app/<id>`; valem os prefixos `$XDG_CONFIG_HOME/` e
+  `$XDG_DATA_HOME/`, e o `*` só no último pedaço. O caminho absoluto, o `~`, o `..`, a `HOME` inteira, a pasta que
+  junta vários programas (`.config`, `.local/share`) e o que roda na sessão ou guarda chave recusam o manifesto. Sem o
+  campo, ou com a lista vazia, nada muda.
+- **Na caixa:** cada pasta entra gravável, no mesmo caminho dentro da `HOME`, com tudo o que há debaixo dela. Só pasta:
+  o arquivo declarado não entra.
+- **A que não existe** na hora de abrir fica de fora, e o processo abre assim mesmo. Ela só aparece na próxima abertura
+  do processo. Para alcançar o que nasce depois (o perfil novo de um jogo), declare a pasta de cima, que já existe.
+- **O atalho (link)** na pasta declarada, ou em qualquer pedaço do caminho até ela, deixa a pasta de fora, mesmo quando
+  leva a um lugar que caberia nas `fontes`. O link dentro da pasta só abre se o alvo também estiver na caixa.
+- **O que entrou** está em `HEFESTO_MOD_FONTES`. Confira ali antes de gravar: a `HOME` da caixa é de memória, e o que se
+  escreve no caminho de uma pasta que ficou de fora some quando o processo fecha.
+- **O «sim»** lista cada pasta numa linha própria («Ler e escrever em ~/.local/share/um-jogo/profiles.»), com o prefixo
+  do XDG já resolvido. O «sim» dado às `fontes` do leitor, do fixador ou do configurador não vale para o processo, e a
+  versão que acrescenta ou troca uma pasta pede o «sim» de novo.
+
+Com `rede:local` ou `rede:internet`, o que o processo lê nessas pastas pode sair do computador: declare a menor pasta que
+serve. O Hefesto até a 0.9.6.0 recusa o manifesto com `processo.fontes`: declare em `hefesto` a versão seguinte. A pasta
+que o processo de uma extensão ligada escreve não serve de origem para a ROM de um atalho de menu nem para o comando que
+o `lancador.abrir` abre, como as `fontes` do fixador.
 
 ## O enquadramento
 

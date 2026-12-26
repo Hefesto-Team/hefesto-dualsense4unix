@@ -24,6 +24,7 @@ from hefesto_dualsense4unix.mods.manifesto import (
     aparelhos_do_sim, passa_pela_porta, FRASE_DO_ESTADO_SEM_APARELHO, gestos_das_extensoes,
     API_DAS_MODIFICACOES, estilos_pedidos, modos_pedidos, FUNCOES_POR_PEDIDO, NOME_DA_FUNCAO,
     TOPICOS_DE_PUBLICACAO, forma_valida, CORES_DA_EXTENSAO, ICONES_DA_EXTENSAO,
+    permissoes_novas,
 )
 from tests.unit import (
     apoio_as_modificacoes_rodam_fora_do_daemon as _base,
@@ -345,8 +346,9 @@ def test_a_versao_que_pede_permissao_nova_fica_esperando_o_atualizar(lar_e1, rem
     assert entrada.versao == "0.2.0" and not entrada.ligada and entrada.versao_esperando == ""
 
 
-def _alcance(comandos, da_casa, para_a_casa, fixador, fonte):
+def _alcance(comandos, da_casa, para_a_casa, fixador, fonte, do_processo=()):
     return {
+        "processo": {"executar": ["python3", "mod.py"], "fontes": list(do_processo)},
         "tipos": ["processo", "lancador"],
         "permissoes": ["ler:estado", "lancador", "rede:local"],
         "lancador": {"rotulo": "Exemplo", "comandos": comandos,
@@ -356,7 +358,7 @@ def _alcance(comandos, da_casa, para_a_casa, fixador, fonte):
     }
 
 
-_DE_ANTES = (["lutris"], 12345, 40000, ["python3", "fixar.py"], ".local/share/lutris")
+_DE_ANTES = (["lutris"], 12345, 40000, ["python3", "fixar.py"], ".local/share/lutris", [])
 
 
 @pytest.mark.parametrize(("mudanca", "frase"), [
@@ -365,6 +367,7 @@ _DE_ANTES = (["lutris"], 12345, 40000, ["python3", "fixar.py"], ".local/share/lu
     ({2: 40001}, "abre aos programas deste computador a porta 40001"),
     ({3: ["python3", "outro.py"]}, "fixa o Proton dos jogos com: python3 outro.py"),
     ({4: ".local/share/heroic"}, "alcança na pasta pessoal: .local/share/heroic"),
+    ({5: [".local/share/lutris"]}, "lê e escreve na pasta pessoal: .local/share/lutris"),
     ({}, ""),
 ])
 def test_o_que_alarga_o_alcance_espera_o_atualizar_e_so_a_versao_passa(
@@ -16378,6 +16381,37 @@ def test_o_sim_diz_onde_o_aplicador_escreve(aplicador):
     frase = o_que_a_permissao_deixa("aplicador:python3 -I aplicador.py")
     assert frase == ("Escrever no arquivo de configuração de cada jogo com: "
                      "python3 -I aplicador.py.")
+
+
+def _do_processo(**processo):
+    return Manifesto.model_validate({
+        "id": "exemplo", "nome": "Exemplo", "versao": "0.1.0", "api": ">=2,<3", "licenca": "MIT",
+        "tipos": ["processo"], "processo": {"executar": ["python3", "m.py"], **processo}})
+
+
+@pytest.mark.parametrize("torta", [
+    "/etc", "~/x/y", "../fora", ".local/share/um/../../../.ssh", ".", "Jogos", ".config",
+    ".local/share", ".local/share/*", "*/x", ".config/autostart", ".ssh", "$HOME/x/y",
+    "$XDG_DATA_HOME/", ".local/share/um\nAlcançar nada"])
+def test_o_processo_recusa_a_pasta_que_o_configurador_recusa(torta, tmp_path):
+    with pytest.raises(ValueError, match=r"processo\.fontes"):
+        _do_processo(fontes=[torta])
+    with pytest.raises(ValueError, match=r"configurador\.fontes"):
+        censo.lancador_da_modificacao("emu", _bloco(tmp_path, fontes=[torta]), tmp_path)
+
+
+def test_o_sim_lista_cada_pasta_do_processo_e_a_da_leitura_nao_vale_por_ela(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / ".cfg"))
+    boas = [f".local/share/jogo{i}" for i in range(15)] + ["$XDG_CONFIG_HOME/jogo"]
+    pedidos = alcances_do_sim(_do_processo(fontes=boas))
+    assert pedidos == [f"pasta-do-processo:.local/share/jogo{i}" for i in range(15)] + [
+        "pasta-do-processo:.cfg/jogo"]
+    assert o_que_a_permissao_deixa(pedidos[-1]) == "Ler e escrever em ~/.cfg/jogo."
+    assert permissoes_novas(["fonte:.cfg/jogo", *pedidos[:-1]], pedidos) == pedidos[-1:]
+    assert alcances_do_sim(_do_processo()) == []
+    with pytest.raises(ValueError, match="passa de 16"):
+        _do_processo(fontes=[*boas, ".local/share/mais-um"])
 
 
 def test_o_menu_traz_o_item_logo_depois_do_atualizar():

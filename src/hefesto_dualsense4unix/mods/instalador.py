@@ -30,6 +30,7 @@ from hefesto_dualsense4unix.mods.leitura_da_caixa import (
 from hefesto_dualsense4unix.mods.manifesto import (
     NOME_DO_MANIFESTO,
     PREFIXO_DA_FONTE,
+    PREFIXO_DA_PASTA_DO_PROCESSO,
     PREFIXO_DA_PORTA_DA_CASA,
     PREFIXO_DA_PORTA_PARA_A_CASA,
     PREFIXO_DO_APARELHO,
@@ -1582,6 +1583,7 @@ _O_QUE_ENTROU = (
     (PREFIXO_DO_FIXADOR, "fixa o Proton dos jogos com: {}"),
     (PREFIXO_DO_APLICADOR, "escreve no arquivo de configuração de cada jogo com: {}"),
     (PREFIXO_DA_FONTE, "alcança na pasta pessoal: {}"),
+    (PREFIXO_DA_PASTA_DO_PROCESSO, "lê e escreve na pasta pessoal: {}"),
     (PREFIXO_DOS_ATALHOS, "põe no menu de aplicativos o atalho de cada jogo instalado"),
 )
 
