@@ -9239,7 +9239,7 @@ def test_alias_ja_protegido_atravessa_a_ida_e_volta_intacto(
     alias: str, hospeda: bool
 ) -> None:
     if hospeda and not alias.startswith(PREFIXO_NINTENDO):
-        pytest.skip("não se aplica: neste estado o alias está desprotegido — é caso do reparo")
+        pytest.skip("não se aplica: alias desprotegido é caso do reparo")
     volta = costurar_o_nome(
         limpar_o_nome(alias, hospeda_nintendo=hospeda), hospeda_nintendo=hospeda
     )

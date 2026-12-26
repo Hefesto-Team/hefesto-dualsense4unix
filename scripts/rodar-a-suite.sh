@@ -114,7 +114,7 @@ pytest_vigiado() {
   mkdir -p "$tmp/.marca" && printf '%s\n' "$PLUGIN_DO_LOTE" > "$tmp/.marca/hefesto_marca_do_lote.py"
   os_argumentos "$1"
   TMPDIR="$tmp" MARCA_DO_LOTE="$lote.marca" CONTA_DO_LOTE="$lote" PYTHONPATH="$tmp/.marca${PYTHONPATH:+:$PYTHONPATH}" \
-    setsid -w "$PY" -m pytest -q -p no:cacheprovider -p hefesto_marca_do_lote ${ARGUMENTOS[@]+"${ARGUMENTOS[@]}"} > "$2" 2>&1 &
+    setsid -w "$PY" -m pytest -q -p no:cacheprovider -p hefesto_marca_do_lote "${@:3}" ${ARGUMENTOS[@]+"${ARGUMENTOS[@]}"} > "$2" 2>&1 &
   PYTEST_DO_LOTE=$!
   vigiar "$PYTEST_DO_LOTE" "$lote.corte" > /dev/null 2>&1 &
   vigia=$!
@@ -174,6 +174,12 @@ gravar_os_pesos() {
   } > "$PASTA/tabela" && cp "$PASTA/tabela" "$PESOS"
 }
 
+os_que_cairam_passam() {
+  grep -oE '^(FAILED|ERROR) [^ []+' "$lote.log" | cut -d' ' -f2 | awk '!visto[$0]++' > "$lote.outra-vez"
+  [ -s "$lote.outra-vez" ] && pytest_vigiado "$lote.outra-vez" "$lote.segunda.txt" || return 1
+  sed 's/^/INSTÁVEL, passou na segunda vez: /' "$lote.outra-vez"
+}
+
 rodar_um() {
   local lote="$1" rc tmp="${1/lote-/t}" teto="${HEFESTO_TETO_DO_LOTE_S:-600}" relogio
   relogio="${HEFESTO_RELOGIO_DO_LOTE_S:-$((teto * 4))}"
@@ -184,6 +190,14 @@ rodar_um() {
   rm -f "$lote.pulados.tsv" "$lote.rodados"
   pytest_vigiado "$lote" "$lote.log"
   rc=$?
+  if [ "$rc" = 1 ] && os_que_cairam_passam; then
+    rc=0
+    if grep -aqE '^!+ stopping after [0-9]+ failures' "$lote.log"; then
+      pytest_vigiado "$lote" "$lote.log" --maxfail=0
+      rc=$?
+      [ "$rc" != 1 ] || ! os_que_cairam_passam || rc=0
+    fi
+  fi
   if [ "$rc" = 124 ]; then
     guardar_a_conta
     rm -rf --one-file-system "$tmp"
@@ -191,11 +205,6 @@ rodar_um() {
     echo "testes reprovados até o corte: $(grep -aoE '^[.sxFE]+' "$lote.log" | tr -cd 'FE' | wc -c); parou em: $(cat "$lote.marca" 2> /dev/null) $(grep -aoE '\[ *[0-9]+%\]' "$lote.log" | tail -n 1)"
     rm -f "$lote.corte" "$lote.marca"
     return 1
-  fi
-  grep -oE '^(FAILED|ERROR) [^ []+' "$lote.log" | cut -d' ' -f2 | awk '!visto[$0]++' > "$lote.outra-vez"
-  if [ "$rc" = 1 ] && [ -s "$lote.outra-vez" ]; then
-    pytest_vigiado "$lote.outra-vez" "$lote.segunda.txt" \
-      && { rc=0; sed 's/^/INSTÁVEL, passou na segunda vez: /' "$lote.outra-vez"; }
   fi
   rm -rf --one-file-system "$tmp"; rm -f "$lote.corte" "$lote.marca"
   entregar_a_ilha "$lote"

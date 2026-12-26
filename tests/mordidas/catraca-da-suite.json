@@ -331,6 +331,13 @@
    "de": "{0: \"ok\", NAO_MEDIDO: \"nao-medido\"}.get(rc, \"trava\")",
    "para": "\"ok\" if rc == 0 else \"trava\"",
    "antigos": []
+  },
+  {
+   "o_que": "com o -x, o instável que passa na segunda volta não dá o lote por rodado",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "    if grep -aqE '^!+ stopping after [0-9]+ failures' \"$lote.log\"; then\n",
+   "para": "    if false; then\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -340,7 +347,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 75521,
-  "porque": "a prova de mordida que diz o teste que caiu e o detector de jogo somam na mesma régua; em 25/12/2026, o guia que cala o gesto da tela somou 941 letras; no mesmo dia, o caso passou a medir os dois guias que citam o gesto: 65128; ainda no mesmo dia, a partilha dos lotes por peso ganhou a régua dela (quatro testes e a árvore com pesos de mentira) e somou 4210 letras: 69338; em 25/12/2026, a saída cortada no meio do acento ganhou a régua dela: 69729; no mesmo dia, o jogo de fora da Steam ganhou a régua dela: 70408; em 26/12/2026, o teste pulado pela máquina deixou de contar como rodado, com cinco testes e nove mordidas: 75521"
+  "valor": 76366,
+  "porque": "a prova de mordida que diz o teste que caiu e o detector de jogo somam na mesma régua; em 25/12/2026, o guia que cala o gesto da tela somou 941 letras; no mesmo dia, o caso passou a medir os dois guias que citam o gesto: 65128; ainda no mesmo dia, a partilha dos lotes por peso ganhou a régua dela (quatro testes e a árvore com pesos de mentira) e somou 4210 letras: 69338; em 25/12/2026, a saída cortada no meio do acento ganhou a régua dela: 69729; no mesmo dia, o jogo de fora da Steam ganhou a régua dela: 70408; em 26/12/2026, o teste pulado pela máquina deixou de contar como rodado, com cinco testes e nove mordidas: 75521; no mesmo dia, o instável com o -x que não esconde o resto do lote ganhou a régua dele: 76366"
  }
 }

@@ -486,6 +486,22 @@ def test_a_segunda_volta_acha_o_parametrizado_de_id_com_espaco_e_acento(tmp_path
     assert re.search(r"INSTÁVEL, passou na segunda vez: \S*test_do_lote\.py::test_volta$", feito.stdout, re.M)
 
 
+@pytest.mark.parametrize(("ultimo", "rc"), [("False", 1), ("True", 0)])
+def test_o_instavel_nao_esconde_o_resto_do_lote_que_para_no_primeiro_vermelho(tmp_path, ultimo, rc):
+    marca = tmp_path / "ja-rodou"
+    corpo = (
+        "from pathlib import Path\n\n\ndef test_instavel():\n"
+        f"    marca = Path({str(marca)!r})\n"
+        "    antes = marca.exists()\n    marca.touch()\n    assert antes\n\n\n"
+        f"def test_do_fim():\n    assert {ultimo}\n"
+    )
+    feito = _lote(tmp_path, corpo, PYTEST_ADDOPTS="-x")
+    assert feito.returncode == rc, feito.stdout + feito.stderr
+    assert re.search(r"INSTÁVEL, passou na segunda vez: \S*::test_instavel$", feito.stdout, re.M)
+    assert ("FAILED" in feito.stdout and "::test_do_fim" in feito.stdout) == bool(rc)
+    assert f"{2 - rc} passed" in (tmp_path / "lote-1.log").read_text()
+
+
 def test_o_corte_leva_o_neto_que_gasta_junto_com_o_pytest(tmp_path):
     pid = tmp_path / "neto.pid"
     corpo = (
