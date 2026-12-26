@@ -493,14 +493,20 @@ O_QUE_PASSA_DA_BORDA = r"""(function(){
     if(!caixa(b).width || b.closest('.escolha-gesto')) return;
     botoes++;
     if(!dentro(texto(b), caixa(b)) || b.scrollWidth > b.clientWidth + 1 || !dentro(caixa(b), caixa(b.parentElement))
-       || !dentro(caixa(b), caixa(b.closest('.quadro')))) fora.push(b.textContent.trim()); });
+       || !dentro(caixa(b), caixa(b.closest('.quadro')))
+       || (b.closest('.sr-log') && document.elementFromPoint(caixa(b).left + 20, caixa(b).bottom - .5) !== b)) fora.push(b.textContent.trim()); });
   document.querySelectorAll('.tab.bt2 td.b, .campo > span:first-child').forEach(function(n){
     if(!caixa(n).width) return;
     nomes++;
     if(texto(n).right > caixa(n.nextElementSibling.querySelector('select, input, button')).left) fora.push(n.textContent.trim()); });
   document.querySelectorAll('.saude .selo').forEach(function(p){
     nomes++;
-    if(caixa(p).height > caixa(p.parentElement).height) fora.push(p.textContent.trim()); });
+    var risco = getComputedStyle(p, '::after');
+    var lados = ['Top', 'Right', 'Bottom', 'Left'].map(function(l){ return parseFloat(risco['border' + l + 'Width']) || 0; });
+    if(caixa(p).height > caixa(p.parentElement).height
+       || (p.classList.contains('ok') && Math.min.apply(null, lados) < 2)) fora.push(p.textContent.trim()); });
+  document.querySelectorAll('.quadro-topo .cadeado .p').forEach(function(p){
+    if(caixa(p).left - caixa(p.parentElement).left < 9) fora.push('ponto: ' + p.parentElement.textContent.trim()); });
   return JSON.stringify({largura: innerWidth, botoes: botoes, nomes: nomes, fora: fora});
 })()"""
 

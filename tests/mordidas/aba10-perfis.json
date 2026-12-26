@@ -238,6 +238,27 @@
       "de": "    linhas += [f'                <option value=\"{chave}\"'",
       "para": "    linhas += [f'                <option'",
       "antigos": []
+    },
+    {
+      "o_que": "a borda do selo verde volta a ser sombra, que na metade do tamanho perde lados",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba09.py",
+      "de": "  .selo.ok::after{content:\"\";position:absolute;inset:0;border:1px solid var(--green);border-radius:inherit}",
+      "para": "  .selo.ok{box-shadow:inset 0 0 0 1px var(--green)}",
+      "antigos": []
+    },
+    {
+      "o_que": "o registro volta a cobrir o pé do Copiar e do Salvar",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba09.py",
+      "de": "minmax(0,1fr) auto;height:auto;position:relative;z-index:1}",
+      "para": "minmax(0,1fr) auto;height:auto}",
+      "antigos": []
+    },
+    {
+      "o_que": "o ponto da Atualização automática volta a encostar na borda da pílula",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba09.py",
+      "de": "padding:0 calc(26.5px - 1em) 0 calc(15px - .32em)",
+      "para": "padding:0 calc(26.5px - 1em) 0 calc(23.5px - 1em)",
+      "antigos": []
     }
   ],
   "nao_mordem": []

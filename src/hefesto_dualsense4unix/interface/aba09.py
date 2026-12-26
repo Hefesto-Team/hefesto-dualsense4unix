@@ -159,7 +159,7 @@ CSS = """  .status3{display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(
   .sr-status3{grid-template-columns:minmax(0,1fr)}
   .sr-avancadas{grid-template-columns:minmax(0,1fr) 1px minmax(0,1fr) 1px
                 minmax(0,1fr) 1px minmax(17em,1fr)}
-  .sr-log{grid-template-columns:minmax(0,1fr) auto;height:auto}
+  .sr-log{grid-template-columns:minmax(0,1fr) auto;height:auto;position:relative;z-index:1}
   .sr-log > span:last-child{gap:6px}
   .quadro.estica > .quadro-corpo{padding:6px 14px 8px}
   .quadro-corpo > *{flex-shrink:0}
@@ -172,7 +172,8 @@ CSS = """  .status3{display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(
   .saude:last-child{border-bottom:none}
   .saude .selo{flex:0 0 76px;text-align:center;padding-block:calc(14px - 1em)}
   .selo .sg{margin-right:4px;font-weight:700}
-  .selo.ok{background:transparent;color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
+  .selo.ok{background:transparent;color:var(--green);position:relative}
+  .selo.ok::after{content:"";position:absolute;inset:0;border:1px solid var(--green);border-radius:inherit}
   .selo.aviso{background:var(--orange);color:var(--app-bg)}
   .selo.nt{background:var(--comment);color:var(--app-bg)}
   .selo.falha{background:var(--orange);color:var(--app-bg)}
@@ -369,7 +370,7 @@ CSS_DAS_ATUALIZACOES = """  .quadro-topo > .at-cab{display:flex;align-items:cent
     align-items:center;justify-content:center;background:var(--purple);color:var(--app-bg)}
   .at-cab .btn.at-mapa .n:empty{display:none}
   .at-cab .btn.at-mapa:has(.n:empty) svg{color:var(--texto-suave)}
-  .at-cab .cadeado{width:auto;height:30px;border-radius:999px;padding:0 calc(26.5px - 1em) 0 calc(23.5px - 1em);font-weight:600;font-size:12.5px}
+  .at-cab .cadeado{width:auto;height:30px;border-radius:999px;padding:0 calc(26.5px - 1em) 0 calc(15px - .32em);font-weight:600;font-size:12.5px}
   .prazo{display:inline-block;font-size:12px;font-weight:400;color:var(--fg);white-space:nowrap}
   .prazo > *{vertical-align:middle;margin-left:6px}
   .prazo > :first-child{margin-left:0}
