@@ -36,3 +36,6 @@ src/hefesto_dualsense4unix/interface/paginas/** linguist-generated
 locale/** linguist-generated
 po/** linguist-generated
 *.svg linguist-generated
+
+tests/mordidas/*.json      merge=hefesto-mordidas
+docs/data/mapa-da-suite.csv merge=hefesto-mapa
