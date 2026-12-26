@@ -174,6 +174,8 @@ def modo_contra_o_ar(estado: Mapping[str, Any]) -> list[ModoDoJogador]:
             motivo = _texto(emulacao.get("degraded_motivo")) or "sem_uhid"
         if motivo is None and no_ar == _NENHUM and item.get("aguardando_grab") is True:
             motivo = "aguardando_grab"
+        if motivo is None and no_ar == _NENHUM and emulacao.get("nascendo") is True:
+            motivo = "nascendo"
         if caminho is None:
             linhas.append(ModoDoJogador(numero, None, no_ar, None, motivo, AVISO))
             continue

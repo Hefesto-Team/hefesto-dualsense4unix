@@ -19680,3 +19680,131 @@ def test_a_linha_cortada_do_diario_do_nucleo_nao_chega_ao_leitor_do_carimbo(monk
     cena.log.write_bytes(cortada + b"#" * (miolo - 1) + b"\n" + inteira)
     assert [falha.porta for falha in o_cabo_em_espera.falhas_de_enumeracao(0.0)] == ["1-4"]
     assert len(cena.carimbos) == 1
+
+
+def _servidor_da_troca(mesa, tmp_path, monkeypatch, diario, de):
+    from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
+    from hefesto_dualsense4unix.profiles.manager import ProfileManager
+
+    d = mesa.daemon
+    monkeypatch.setattr(xdg_paths, "config_dir", lambda ensure=False: tmp_path)
+    monkeypatch.setattr(hotkey, "logger", diario)
+    monkeypatch.setattr(d.controller, "piscar_aviso_de_modo", lambda _cor: 1, raising=False)
+    monkeypatch.setattr(d, "_reapply_last_profile", lambda: None)
+    caminho, mascara = vp.par_do_modo(de if de in ("dualsense", "xbox") else "xbox")
+    d.config.gamepad_flavor, d.config.gamepad_caminho = mascara, caminho
+    if de in ("dualsense", "xbox"):
+        d._gamepad_device = _Pad(None, mascara, caminho)
+        d.config.gamepad_emulation_enabled = True
+    elif de == "nativo":
+        d._native_mode = True
+        d.store.set_native_mode_active(True, origin="manual")
+    else:
+        d._mouse_device = SimpleNamespace(stop=lambda: None)
+        monkeypatch.setattr(d, "aplicar_o_arranjo_do_desktop", lambda **_k: None)
+    hotkey.avisar_troca_de_modo(d)
+    return IpcServer(controller=d.controller, store=d.store, daemon=d,
+                     profile_manager=ProfileManager(controller=d.controller, store=d.store))
+
+
+@pytest.mark.parametrize("nasce", [True, False], ids=["nasce", "falha"])
+@pytest.mark.parametrize(("de", "para"), [
+    (de, para) for de in ("dualsense", "xbox", "nativo", "navegacao")
+    for para in ("dualsense", "xbox", "nintendo") if de != para
+])
+def test_o_modo_pedido_so_se_avisa_quando_chega_e_a_tela_mostra_o_pedido(
+    mesa, tmp_path, monkeypatch, de, para, nasce,
+):
+    from hefesto_dualsense4unix.app.actions.jogar import painel
+    from hefesto_dualsense4unix.app.actions.rumble_actions import texto_do_alcance_da_intensidade
+    from hefesto_dualsense4unix.core.o_modo_no_ar import FALHA, modo_contra_o_ar
+    from hefesto_dualsense4unix.interface.pacotes import a01_jogar, a09_sistema
+
+    d, diario = mesa.daemon, _Diario()
+    servidor = _servidor_da_troca(mesa, tmp_path, monkeypatch, diario, de)
+    mesa.estado.falhar = not nasce
+    vistos: list[tuple[str, str, str]] = []
+    planos: list[Any] = []
+    falsos: list[tuple[bool, bool, bool]] = []
+
+    async def _trocar() -> None:
+        pedido = asyncio.ensure_future(servidor._handle_gamepad_emulation_set(
+            {"enabled": True, "origin": "manual", "caminho": vp.par_do_modo(para)[0],
+             "flavor": vp.par_do_modo(para)[1]}))
+        while not pedido.done():
+            await asyncio.sleep(_TIQUE_S)
+            if d._gamepad_device is None and gp.o_p1_que_nasce(d) is not None:
+                estado = await servidor._handle_daemon_state_full({})
+                tela = a01_jogar._estado_da_tela(estado)
+                vistos.append((tela["hef-posicao"], tela["modo-aceso"],
+                               a01_jogar._o_modo_chega(estado)))
+                planos.append(painel.plano_do_interruptor(True, estado))
+                com_o_p1 = {**estado, "coop": {}, "rumble_ff": {"vpads": 0, "per_vpad": []}, "controllers": [
+                    {"connected": True, "is_primary": True, "player": 1, "uniq": "02:fe:00:00:00:01"}]}
+                falsos.append((
+                    a09_sistema.linha_do_gamepad_por_jogador(com_o_p1)["cls"] == "falha",
+                    texto_do_alcance_da_intensidade(com_o_p1) is not None,
+                    [j.veredito for j in modo_contra_o_ar(com_o_p1)] == [FALHA]))
+                assert diario.dos("aviso_de_modo_trocado") == []
+            elif d._gamepad_device is not None:
+                hotkey.avisar_troca_de_modo(d)
+        await pedido
+        for _ in range(500):
+            if gp.o_p1_que_nasce(d) is None:
+                break
+            await asyncio.sleep(_TIQUE_S)
+        estado = await servidor._handle_daemon_state_full({})
+        assert a01_jogar._o_modo_chega(estado) == ""
+
+    _no_laco(mesa, _trocar)
+    lado = "desligado" if para in painel.NO_DESLIGADO else "ligado"
+    chegando = a01_jogar.MODO_CHEGANDO
+    volta = {("ligado", de, chegando)} if not nasce and de in ("dualsense", "xbox") else set()
+    assert vistos[0] == (lado, para, chegando)
+    assert set(vistos) - volta == {(lado, para, chegando)}
+    assert all(plano[0][1]["enabled"] is True for plano in planos)
+    assert set(falsos) == {(False, False, False)}
+    if d._gamepad_device is not None:
+        hotkey.avisar_troca_de_modo(d)
+    avisos = [a["para"] for a in diario.dos("aviso_de_modo_trocado")]
+    assert avisos == ([para] if nasce else [])
+
+
+@pytest.mark.parametrize("de", ["dualsense", "xbox"])
+@pytest.mark.parametrize("para", ["navegacao", "nativo"])
+def test_o_modo_sem_pad_pedido_no_meio_do_nascimento_vale_na_hora(
+    mesa, tmp_path, monkeypatch, de, para,
+):
+    from hefesto_dualsense4unix.interface.pacotes import a01_jogar
+
+    d, diario = mesa.daemon, _Diario()
+    servidor = _servidor_da_troca(mesa, tmp_path, monkeypatch, diario, de)
+    monkeypatch.setattr(d, "aplicar_o_arranjo_do_desktop", lambda **_k: None)
+    vistos: list[tuple[str, str]] = []
+
+    async def _ler() -> None:
+        estado = await servidor._handle_daemon_state_full({})
+        vistos.append((a01_jogar._estado_da_tela(estado)["modo-aceso"],
+                       a01_jogar._o_modo_chega(estado)))
+
+    async def _trocar() -> None:
+        outro = "xbox" if de == "dualsense" else "dualsense"
+        caminho, mascara = vp.par_do_modo(outro)
+        pedido = asyncio.ensure_future(servidor._handle_gamepad_emulation_set(
+            {"enabled": True, "origin": "manual", "caminho": caminho, "flavor": mascara}))
+        while gp.o_p1_que_nasce(d) is None:
+            await asyncio.sleep(0)
+        await _ler()
+        assert vistos.pop() == (outro, a01_jogar.MODO_CHEGANDO)
+        if para == "nativo":
+            await servidor._handle_native_mode_set({"enabled": True, "origin": "manual"})
+        else:
+            await servidor._handle_gamepad_emulation_set({"enabled": False, "origin": "manual"})
+        await _ler()
+        await pedido
+        await asyncio.sleep(_TIQUE_S * 5)
+        await _ler()
+
+    _no_laco(mesa, _trocar)
+    assert vistos == [(para, "")] * 2
+    assert d._gamepad_device is None

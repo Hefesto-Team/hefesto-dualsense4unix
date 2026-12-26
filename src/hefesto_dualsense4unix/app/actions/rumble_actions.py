@@ -44,6 +44,11 @@ def _emulacao_ligada(state: dict[str, Any]) -> bool | None:
     return bool(bloco["enabled"])
 
 
+def o_pad_nasce(state: dict[str, Any] | None) -> bool:
+    bloco = (state or {}).get("gamepad_emulation")
+    return isinstance(bloco, dict) and bloco.get("nascendo") is True
+
+
 def texto_do_alcance_da_intensidade(state: dict[str, Any]) -> str | None:
     ff = state.get("rumble_ff")
     if not isinstance(ff, dict):
@@ -54,7 +59,7 @@ def texto_do_alcance_da_intensidade(state: dict[str, Any]) -> str | None:
     native = bool(state.get("native_mode"))
     emulacao = _emulacao_ligada(state)
     backends = ("vpad",) * max(0, vpads)
-    if emulacao is not None and sem_dono_do_rumble(
+    if emulacao is not None and not o_pad_nasce(state) and sem_dono_do_rumble(
         native=native, backends=backends, emulacao=emulacao
     ):
         return (

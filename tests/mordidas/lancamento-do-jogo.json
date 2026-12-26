@@ -230,6 +230,20 @@
    "de": "        _o_jogo_sem_perfil_toma_o_modo_do_computador(daemon)\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "o modo do computador se guarda antes de o perfil do jogo mexer no pad",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/launch_env.py",
+   "de": "daemon, appid, o_computador_antes,",
+   "para": "daemon, appid, _o_par_vivo(daemon),",
+   "antigos": []
+  },
+  {
+   "o_que": "o pad que ainda nasce conta como o modo do computador",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/launch_env.py",
+   "de": "if nascendo is not None and not native:",
+   "para": "if False:",
+   "antigos": []
   }
  ],
  "nao_mordem": [

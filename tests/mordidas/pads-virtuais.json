@@ -1072,6 +1072,55 @@
    "de": "        if len(self._estranhos_ditos) >= _ESTRANHOS_DITOS_POR_SESSAO:\n            return\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "com o pad a nascer, o serviço publica o modo pedido, e não o desligado",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "    if nascendo is not None:\n        return {\n            \"enabled\": True,",
+   "para": "    if False:\n        return {\n            \"enabled\": True,",
+   "antigos": []
+  },
+  {
+   "o_que": "o modo que chega leva a marca de a caminho até a tela",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "            \"nascendo\": True,\n",
+   "para": "            \"nascendo\": False,\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o Sistema não acusa o pad que ainda nasce",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a09_sistema.py",
+   "de": "bloco.get(\"nascendo\") is not True and sem_dono_do_rumble(",
+   "para": "sem_dono_do_rumble(",
+   "antigos": []
+  },
+  {
+   "o_que": "a intensidade não acusa o pad que ainda nasce",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/rumble_actions.py",
+   "de": "not o_pad_nasce(state) and ",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a conferência do modo no ar não reprova o pad que ainda nasce",
+   "arquivo": "src/hefesto_dualsense4unix/core/o_modo_no_ar.py",
+   "de": "emulacao.get(\"nascendo\") is True",
+   "para": "False",
+   "antigos": []
+  },
+  {
+   "o_que": "o aviso de modo não sai no meio da recriação dos pads",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "    if release_grab and not _daemon_parando(daemon):\n",
+   "para": "    if not _daemon_parando(daemon):\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o modo sem pad pedido no meio do nascimento larga o pad que nascia",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "    _largar_o_p1_que_nasce(daemon)\n    stop_motion_reader(daemon)\n",
+   "para": "    stop_motion_reader(daemon)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -1085,7 +1134,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 730600,
-  "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras). Ainda em 26/12, o comando de rádio no desenho que o SDL escreve (728 127 letras) e a régua do apoio do broker que não lê a função HID da máquina. E o teste do diário que guarda o começo do comando estranho do jogo."
+  "valor": 736600,
+  "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras). Ainda em 26/12, o comando de rádio no desenho que o SDL escreve (728 127 letras) e a régua do apoio do broker que não lê a função HID da máquina. E o teste do diário que guarda o começo do comando estranho do jogo.; 26/12/2026: os testes do modo pedido, que se publica a caminho e só se avisa quando chega"
  }
 }

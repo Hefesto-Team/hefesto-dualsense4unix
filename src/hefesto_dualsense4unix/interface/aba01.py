@@ -16,15 +16,18 @@ from hefesto_dualsense4unix.interface import tokens_do_topo
 from hefesto_dualsense4unix.interface.frases_banidas import (
     FRASES_BANIDAS,
 )
+from hefesto_dualsense4unix.interface.movimento_da_casa import folha_do_giro
 from hefesto_dualsense4unix.interface.pacotes.a01_jogar import (
     CADEADO_CEGO,
     CADEADO_DICA,
     CADEADO_ROTULO,
+    CAMPO_DO_MODO_QUE_CHEGA,
     CAMPO_DO_TEXTO_DOS_PRIMEIROS_PASSOS,
     CAMPO_DOS_PRIMEIROS_PASSOS,
     CHIP_DO_NATIVO,
     ESPERA_DICA,
     MARCA_DO_PRIMARIO,
+    MODO_CHEGANDO,
     PRIMARIO_DICA,
     PRIMEIROS_PASSOS_PRONTOS,
     ROTULO_DO_NATIVO,
@@ -118,6 +121,10 @@ CSS = """  .hef-rd{position:absolute;width:0;height:0;opacity:0;pointer-events:n
   .quadro.estica .ext-nome{font-weight:600}
   .quadro.estica .ext-mira{display:flex;gap:8px;justify-content:center}
   .quadro.estica .ext-aviso{color:var(--orange);overflow:hidden;text-overflow:ellipsis}
+  .hef-q .escada.chegando .degrau.on{position:relative}
+  .hef-q .escada.chegando .degrau.on::after{content:"";position:absolute;right:12px;top:calc(50% - 11px);
+    width:22px;height:22px;pointer-events:none}
+""" + folha_do_giro(".hef-q .escada.chegando .degrau.on::after") + """
   .degrau .silhueta{height:20px;width:auto;flex:0 0 auto;fill:currentColor}
   .degrau .silhueta.traco{fill:none;stroke-width:3.6}
   .degrau .silhueta.contorno path{stroke:currentColor;stroke-width:2.4}
@@ -407,6 +414,9 @@ def _chip_do_modo(m, aceso=MODO_ACESO):
             f'<span class="{ROTULO_DO_MODO}">{m["rot"]}</span></span>')
 
 
+_ESCADA = (f'<div class="escada" data-campo="{CAMPO_DO_MODO_QUE_CHEGA}" data-hef-alvo="classe"'
+           f' data-hef-classe="chegando" data-hef-quando="{MODO_CHEGANDO}">')
+
 _MODOS = "\n".join(_chip_do_modo(m) for m in MODOS)
 
 _MODOS_DO_DESLIGADO = "\n".join(_chip_do_modo(m, NATIVO_ACESO) for m in DO_DESLIGADO)
@@ -439,13 +449,13 @@ MIOLO = f'''
       <div class="quadro-corpo hef">
 
         <div class="hef-modo so-ligado">
-          <div class="escada">
+          {_ESCADA}
 {_MODOS}
           </div>
         </div>
 
         <div class="hef-modo so-desligado">
-          <div class="escada">
+          {_ESCADA}
 {_MODOS_DO_DESLIGADO}
           </div>
         </div>

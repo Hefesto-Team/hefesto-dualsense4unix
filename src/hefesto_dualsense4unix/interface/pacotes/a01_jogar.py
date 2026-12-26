@@ -31,6 +31,8 @@ CADEADO_CEGO = "cadeado-cego"
 CAMPO_DOS_PRIMEIROS_PASSOS = "primeiros-passos"
 CAMPO_DO_TEXTO_DOS_PRIMEIROS_PASSOS = "primeiros-passos-texto"
 PRIMEIROS_PASSOS_PRONTOS = "PRONTO"
+CAMPO_DO_MODO_QUE_CHEGA = "modo-chegando"
+MODO_CHEGANDO = "CHEGANDO"
 PRIMEIROS_PASSOS_FALTANDO = "FALTA"
 
 DA_PAGINA: tuple[str, ...] = (
@@ -40,6 +42,7 @@ DA_PAGINA: tuple[str, ...] = (
     CADEADO_CEGO,
     "hef-posicao",
     "modo-aceso",
+    CAMPO_DO_MODO_QUE_CHEGA,
     CAMPO_DOS_PRIMEIROS_PASSOS,
     CAMPO_DO_TEXTO_DOS_PRIMEIROS_PASSOS,
     "steam-input-aceso",
@@ -99,6 +102,7 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
         "externos": _html_dos_externos(ctx),
         "abas-externos": _abas_dos_externos(ctx),
         **tela,
+        CAMPO_DO_MODO_QUE_CHEGA: _o_modo_chega(ctx.state),
         **_os_primeiros_passos(),
         "blocos": _o_rotulo_do_chip(ctx.state),
     }
@@ -526,6 +530,12 @@ def _estado_da_tela(state: dict[str, Any]) -> dict[str, str]:
         "modo-aceso": aceso,
         "steam-input-aceso": steam,
     }
+
+
+def _o_modo_chega(state: dict[str, Any]) -> str:
+    from hefesto_dualsense4unix.app.actions.rumble_actions import o_pad_nasce
+
+    return MODO_CHEGANDO if o_pad_nasce(state) else ""
 
 
 def _chip_do_caminho(state: dict[str, Any]) -> str:

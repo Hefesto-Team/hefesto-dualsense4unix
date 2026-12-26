@@ -808,6 +808,27 @@
    "de": "            origem = Path(DISCO_DA_MAQUINA) if arquivo == DA_MAQUINA else pasta / arquivo\n",
    "para": "            origem = pasta / arquivo\n",
    "antigos": []
+  },
+  {
+   "o_que": "a soltura dos gatilhos no Nativo não prende o laço",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "if _no_fio_de_um_laco() and correr_fora_do_laco(self._calar_o_controle_no_nativo):",
+   "para": "if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "sair do Nativo espera a escrita da vez",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "                self._esperar_a_soltura_do_nativo()\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a soltura para quando o Nativo acaba",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "soltar(continuar=lambda: self._native_mode)",
+   "para": "soltar()",
+   "antigos": []
   }
  ],
  "nao_mordem": [

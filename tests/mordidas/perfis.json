@@ -650,6 +650,20 @@
       "de": "    for do_jogo, arquivo in contidos.items():\n        donos.setdefault(do_jogo, arquivo)\n",
       "para": "    for do_jogo, arquivo in contidos.items():\n        donos[do_jogo] = arquivo\n",
       "antigos": []
+    },
+    {
+      "o_que": "ligar o Freestyle leva para ele o modo em vigor",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/manager.py",
+      "de": "if apagando_o_freestyle or (e_a_escolha and not manda and e_o_freestyle(name)):",
+      "para": "if False:",
+      "antigos": []
+    },
+    {
+      "o_que": "desligar o Freestyle não reescreve o modo do perfil que volta",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/manager.py",
+      "de": "carregado, profile, gravar=not apagando_o_freestyle)",
+      "para": "carregado, profile, gravar=True)",
+      "antigos": []
     }
   ],
   "nao_mordem": [

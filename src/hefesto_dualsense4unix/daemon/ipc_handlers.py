@@ -74,7 +74,33 @@ def _caminho_publicado(daemon: object) -> str | None:
     return normalizar_caminho(getattr(cfg, "gamepad_caminho", None)) or CAMINHO_DUALSENSE
 
 
-def _mascaras_por_aparelho(handlers: object) -> dict[str, str]:
+def _o_pad_publicado(daemon: Any) -> dict[str, Any]:
+    from hefesto_dualsense4unix.daemon.subsystems.gamepad import o_p1_que_nasce
+    from hefesto_dualsense4unix.integrations.virtual_pad import (
+        CAMINHO_DUALSENSE,
+        normalizar_caminho,
+    )
+
+    nascendo = o_p1_que_nasce(daemon)
+    if nascendo is not None:
+        return {
+            "enabled": True,
+            "flavor": nascendo.key,
+            "caminho": normalizar_caminho(nascendo.caminho_pedido) or CAMINHO_DUALSENSE,
+            "nascendo": True,
+        }
+    cfg = getattr(daemon, "config", None)
+    return {
+        "enabled": bool(getattr(cfg, "gamepad_emulation_enabled", False)),
+        "flavor": str(getattr(cfg, "gamepad_flavor", "dualsense")),
+        "caminho": _caminho_publicado(daemon),
+        "nascendo": False,
+    }
+
+
+def _mascaras_por_aparelho(
+    handlers: object, da_sessao: str | None = None,
+) -> dict[str, str]:
     fora: dict[str, str] = {}
     try:
         from hefesto_dualsense4unix.daemon.subsystems.external_mask import (
@@ -82,7 +108,7 @@ def _mascaras_por_aparelho(handlers: object) -> dict[str, str]:
         )
 
         daemon_cfg = getattr(getattr(handlers, "daemon", None), "config", None)
-        da_sessao = str(getattr(daemon_cfg, "gamepad_flavor", "dualsense"))
+        da_sessao = da_sessao or str(getattr(daemon_cfg, "gamepad_flavor", "dualsense"))
         describe = getattr(getattr(handlers, "controller", None),
                            "describe_controllers", None)
         if not callable(describe):
@@ -1862,12 +1888,10 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
         daemon_cfg = getattr(self.daemon, "config", None) if self.daemon else None
         if daemon_cfg is not None:
             result["mouse_emulation"] = self._mouse_emulation_payload()
-            _flavor_da_sessao = str(getattr(daemon_cfg, "gamepad_flavor", "dualsense"))
+            publicado = _o_pad_publicado(self.daemon)
             result["gamepad_emulation"] = {
-                "enabled": bool(getattr(daemon_cfg, "gamepad_emulation_enabled", False)),
-                "flavor": _flavor_da_sessao,
-                "por_aparelho": _mascaras_por_aparelho(self),
-                "caminho": _caminho_publicado(self.daemon),
+                **publicado,
+                "por_aparelho": _mascaras_por_aparelho(self, publicado["flavor"]),
             }
             gp_dev = getattr(self.daemon, "_gamepad_device", None)
             if gp_dev is not None:

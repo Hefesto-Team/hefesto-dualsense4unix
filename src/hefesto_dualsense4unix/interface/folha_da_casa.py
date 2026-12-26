@@ -98,6 +98,7 @@ FOLHA_DA_CASA = (
     ".hef-sem-item{display:none !important}"
     "select{appearance:none;-webkit-appearance:none}"
     ".hef-em-voo{opacity:.6 !important;cursor:progress !important}"
+    ".chegando .hef-em-voo.on{opacity:1 !important}"
     ".hef-deu-certo{border-color:var(--green,#50fa7b) !important;"
     "outline:1px solid var(--green,#50fa7b) !important}"
     ".hef-recusou{border-color:var(--orange,#ffb86c) !important;"

@@ -13,6 +13,7 @@ from hefesto_dualsense4unix.core import modos
 from hefesto_dualsense4unix.daemon.subsystems.coop import PEDIDO_DE_RECONECTAR
 from hefesto_dualsense4unix.integrations import registro_da_instalacao as rdi
 from hefesto_dualsense4unix.interface import aba01, gerar, mesa_viva, onde, pacotes
+from hefesto_dualsense4unix.interface.folha_da_casa import FOLHA_DA_CASA
 from hefesto_dualsense4unix.interface.pacotes import a01_jogar as jogar
 from hefesto_dualsense4unix.interface.pacotes import perfil
 from hefesto_dualsense4unix.interface.pacotes import primeiros_passos as pp
@@ -778,3 +779,23 @@ def test_a_onda_do_microfone_tem_barras_em_toda_altura_de_cartao(vista: tuple[in
                         [AS_BARRAS_DO_MICROFONE])[0]["barras"]
     assert len(barras) == 14
     assert all(abs(vista_ - pedida) < 0.02 for vista_, pedida in barras), barras
+
+
+O_CARTAO_QUE_CHEGA = """(function(){
+  var folha = document.createElement('style'); folha.textContent = %s; document.head.appendChild(folha);
+  return JSON.stringify({fileiras: Array.prototype.map.call(document.querySelectorAll('.escada'), function(e){
+    var c = e.querySelector('.degrau.on'), ler = function(){ var g = getComputedStyle(c, '::after');
+      return [g.content !== 'none' && g.backgroundImage !== 'none' && parseFloat(g.width) > 0,
+              getComputedStyle(c).opacity]; };
+    c.classList.add('hef-em-voo'); var parado = ler();
+    if(e.dataset.campo === %s) e.classList.add(e.dataset.hefClasse);
+    return {parado: parado, chegando: ler(), quando: e.dataset.hefQuando}; })});
+})()"""
+
+
+def test_o_cartao_do_modo_que_chega_gira_e_fica_inteiro_nas_duas_fileiras() -> None:
+    gerar.garantir()
+    lido = _no_webkit(onde.PUBLICADO / "01-jogar.html", (1212, 809), [
+        O_CARTAO_QUE_CHEGA % (json.dumps(FOLHA_DA_CASA), json.dumps(jogar.CAMPO_DO_MODO_QUE_CHEGA))])[0]["fileiras"]
+    assert lido == [{"parado": [False, "0.6"], "chegando": [True, "1"],
+                     "quando": jogar.MODO_CHEGANDO}] * 2

@@ -188,6 +188,27 @@
       "de": "  .miolo:has(> .pp-intro:not(.pronto)) > .quadro *{pointer-events:none!important}\n",
       "para": "",
       "antigos": []
+    },
+    {
+      "o_que": "o modo que chega gira no cartão",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba01.py",
+      "de": "folha_do_giro(\".hef-q .escada.chegando .degrau.on::after\")",
+      "para": "\"\"",
+      "antigos": []
+    },
+    {
+      "o_que": "as duas fileiras têm o endereço do modo que chega",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba01.py",
+      "de": " data-hef-classe=\"chegando\" data-hef-quando=\"{MODO_CHEGANDO}\">')",
+      "para": " data-hef-quando=\"{MODO_CHEGANDO}\">')",
+      "antigos": []
+    },
+    {
+      "o_que": "o cartão do modo que chega não fica apagado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/folha_da_casa.py",
+      "de": "    \".chegando .hef-em-voo.on{opacity:1 !important}\"\n",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": []
