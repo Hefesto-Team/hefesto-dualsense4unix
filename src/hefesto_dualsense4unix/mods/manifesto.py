@@ -23,6 +23,13 @@ from hefesto_dualsense4unix.core.events import EventTopic
 from hefesto_dualsense4unix.integrations.exame_da_mesa import VIDS_DE_CONTROLE
 from hefesto_dualsense4unix.mods import API_DAS_MODIFICACOES
 from hefesto_dualsense4unix.mods.tema import conferir_o_bloco_e_as_opcoes
+from hefesto_dualsense4unix.mods.valores_validos import (
+    CHAVE_DE_JOGO,
+    chave_do_jogo,
+    endereco_valido,
+    forma_valida,
+    loja_da_chave,
+)
 from hefesto_dualsense4unix.utils.maquina import _CHAVE_DE_LANCADOR
 
 
@@ -190,8 +197,6 @@ BOTOES_DO_POR_BOTAO = (
     "dpad_up", "dpad_down", "dpad_left", "dpad_right", "options", "create",
     "touchpad_left_press", "touchpad_middle_press", "touchpad_right_press",
 )
-PASSOS_DA_FORMA = 16
-SEGUNDOS_DO_PASSO = 10.0
 FORMAS_POR_OPCAO = 16
 FRASE_DA_ABA_DESLIGADA = 30
 ACOES_DA_JANELA = 8
@@ -230,19 +235,6 @@ def acao_do_botao_acao(opcao: Any, token: object) -> bool:
     return bool(opcao.outra_tecla) and token.startswith("KEY_") and acessivel.acao_aceita(token)
 
 
-def forma_valida(nome: object, passos: object) -> bool:
-    if not isinstance(nome, str) or not 1 <= len(nome) <= 20:
-        return False
-    if not isinstance(passos, list) or len(passos) > PASSOS_DA_FORMA:
-        return False
-    for passo in passos:
-        if not (isinstance(passo, (list, tuple)) and len(passo) == 2
-                and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in passo)):
-            return False
-        if not (0.0 <= passo[0] <= 1.0 and 0.0 < passo[1] <= SEGUNDOS_DO_PASSO):
-            return False
-    return True
-
 COR_HEXA = re.compile(r"^#[0-9a-fA-F]{6}\Z")
 COR_DO_JOGADOR = "jogador"
 
@@ -250,48 +242,6 @@ PERMISSOES_DO_ESTADO = ("ler:acessorios.gesto", "publicar:acessorios.estado")
 PRESENTE_NO_ESTADO = "@presente"
 TOPICO_DA_MEMORIA_DO_JOGO = "jogo.memoria"
 TOPICO_DA_IDENTIDADE_DO_JOGO = "jogo.identidade"
-
-_NOME_DE_HOST = re.compile(r"^(?=.{1,253}\Z)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
-                           r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\Z")
-
-
-def endereco_valido(texto: str) -> tuple[str, int] | None:
-    import ipaddress
-
-    host, separador, porta = texto.strip().rpartition(":")
-    if not separador or not (porta.isascii() and porta.isdigit()) or not 1 <= int(porta) <= 65535:
-        return None
-    colchetes = host.startswith("[") and host.endswith("]")
-    if colchetes or host.replace(".", "").isdigit():
-        try:
-            ip: ipaddress.IPv4Address | ipaddress.IPv6Address | None = ipaddress.ip_address(
-                host[1:-1] if colchetes else host)
-        except ValueError:
-            ip = None
-        valido = ip is not None and ip.version == (6 if colchetes else 4)
-        return (host, int(porta)) if valido else None
-    return (host, int(porta)) if _NOME_DE_HOST.match(host) else None
-
-
-PREFIXO_DO_JOGO = "jogo:"
-LOJA_DA_STEAM = "steam"
-CHAVE_DE_JOGO = re.compile(
-    r"^(?:steam_app_[0-9]{1,12}"
-    r"|jogo:(?P<mod>[a-z0-9][a-z0-9_-]{0,31}):[A-Za-z0-9][A-Za-z0-9._-]{0,119})\Z")
-
-
-def chave_do_jogo(mod_id: str, chave: str) -> str:
-    alvo = f"{PREFIXO_DO_JOGO}{mod_id}:{chave}"
-    achado = CHAVE_DE_JOGO.match(alvo)
-    return alvo if achado and achado.group("mod") == mod_id else ""
-
-
-def loja_da_chave(chave: str | None) -> str | None:
-    achado = CHAVE_DE_JOGO.match(chave) if isinstance(chave, str) else None
-    if achado is None:
-        return None
-    return achado.group("mod") or LOJA_DA_STEAM
-
 
 _SPDX = re.compile(r"^[A-Za-z0-9.+-]+(?: (?:AND|OR|WITH) [A-Za-z0-9.+-]+)*\Z")
 _CLAUSULA_DA_FAIXA = re.compile(r"^(>=|<=|==|>|<)?\s*([0-9]{1,6})\Z")
@@ -1970,6 +1920,7 @@ __all__ = [
     "ALCANCE_DOS_ATALHOS",
     "APARELHOS_DECLARADOS",
     "BOTOES_DO_POR_BOTAO",
+    "CHAVE_DE_JOGO",
     "CORES_DA_EXTENSAO",
     "COR_DO_JOGADOR",
     "COR_HEXA",

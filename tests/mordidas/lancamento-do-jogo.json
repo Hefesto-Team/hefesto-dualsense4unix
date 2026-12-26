@@ -2,7 +2,7 @@
  "mordidas": [
   {
    "o_que": "a chave de jogo de fora recusa o nome com espaço",
-   "arquivo": "src/hefesto_dualsense4unix/mods/manifesto.py",
+   "arquivo": "src/hefesto_dualsense4unix/mods/valores_validos.py",
    "de": "    r\"|jogo:(?P<mod>[a-z0-9][a-z0-9_-]{0,31}):[A-Za-z0-9][A-Za-z0-9._-]{0,119})\\Z\")\n",
    "para": "    r\"|jogo:(?P<mod>[a-z0-9][a-z0-9_-]{0,31}):[A-Za-z0-9][A-Za-z0-9._ -]{0,119})\\Z\")\n",
    "antigos": [

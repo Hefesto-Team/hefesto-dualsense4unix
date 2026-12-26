@@ -2879,7 +2879,7 @@ def _o_modo_e_o_da_ponte(perfil: Any, ponte: ponte_escada.Ponte) -> bool:
 VARIAVEL_DO_JOGO = "HEFESTO_JOGO"
 
 def e_jogo_de_fora(jogo: object) -> bool:
-    from hefesto_dualsense4unix.mods.manifesto import LOJA_DA_STEAM, loja_da_chave
+    from hefesto_dualsense4unix.mods.valores_validos import LOJA_DA_STEAM, loja_da_chave
 
     return isinstance(jogo, str) and loja_da_chave(jogo) not in (None, LOJA_DA_STEAM)
 

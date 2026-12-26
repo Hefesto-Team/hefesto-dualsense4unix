@@ -3358,7 +3358,7 @@ _VIVA = _Viva()
 
 
 def passos_da_gravacao(amostras: Sequence[tuple[float, float]]) -> list[list[float]]:
-    from hefesto_dualsense4unix.mods.manifesto import PASSOS_DA_FORMA, SEGUNDOS_DO_PASSO
+    from hefesto_dualsense4unix.mods.valores_validos import PASSOS_DA_FORMA, SEGUNDOS_DO_PASSO
 
     if len(amostras) < 3:
         return []
