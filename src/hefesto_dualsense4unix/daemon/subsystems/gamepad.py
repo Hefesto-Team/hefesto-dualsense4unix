@@ -99,6 +99,18 @@ def _set_controller_grab(daemon: DaemonProtocol, grab: bool) -> None:
     _broker_sync_grab(daemon, grab)
 
 
+def esconder_o_no(daemon: Any, node: str, identity: str) -> None:
+    from hefesto_dualsense4unix.integrations.hidraw_broker_client import broker_client_for
+
+    if not isinstance(getattr(daemon, "_fisicos_sem_esconderijo", None), set):
+        daemon._fisicos_sem_esconderijo = set()
+    faltam: set[str] = daemon._fisicos_sem_esconderijo
+    escondeu = False
+    with contextlib.suppress(Exception):
+        escondeu = bool(broker_client_for(daemon).hide(node))
+    (faltam.discard if escondeu else faltam.add)(identity)
+
+
 def _broker_sync_grab(daemon: DaemonProtocol, grab: bool) -> None:
     with contextlib.suppress(Exception):
         hidraw_fn = getattr(getattr(daemon, "controller", None), "hidraw_path", None)
@@ -115,7 +127,8 @@ def _broker_sync_grab(daemon: DaemonProtocol, grab: bool) -> None:
                 return
             node = hidraw_fn()
             if isinstance(node, str) and node:
-                broker_call_nonblocking(daemon, lambda: client.hide(node))
+                quem = primary_identity(daemon) or ""
+                broker_call_nonblocking(daemon, lambda: esconder_o_no(daemon, node, quem))
         elif isinstance(node := hidraw_fn(), str) and node:
             broker_call_nonblocking(daemon, lambda: client.restore(node))
 
@@ -275,11 +288,11 @@ def rehide_physical_hidraw(daemon: DaemonProtocol) -> None:
     hidraw_fn = getattr(daemon.controller, "hidraw_path", None)
     if not callable(hidraw_fn):
         return
-    nodes: set[str] = set()
+    nodes: dict[str, str] = {}
     if _vpad_vivo(daemon):
         node = hidraw_fn()
         if isinstance(node, str) and node:
-            nodes.add(node)
+            nodes[node] = primary_identity(daemon) or ""
     coop = getattr(daemon, "_coop_manager", None)
     players = getattr(coop, "_players", None) or {}
     for identity, player in list(players.items()):
@@ -287,16 +300,9 @@ def rehide_physical_hidraw(daemon: DaemonProtocol) -> None:
             continue
         n = hidraw_fn(identity)
         if isinstance(n, str) and n:
-            nodes.add(n)
-    if not nodes:
-        return
-    from hefesto_dualsense4unix.integrations.hidraw_broker_client import (
-        broker_client_for,
-    )
-
-    client = broker_client_for(daemon)
+            nodes[n] = identity
     for n in sorted(nodes):
-        client.hide(n)
+        esconder_o_no(daemon, n, nodes[n])
 
 
 def _game_rumble_mult(
@@ -689,14 +695,24 @@ def dedup_status(daemon: DaemonProtocol) -> tuple[bool, list[str]]:
     device = getattr(daemon, "_gamepad_device", None)
     if device is None:
         return False, ["vpad_ausente"]
-    if getattr(device, "flavor", None) != "dualsense":
-        return True, []
     motivos: list[str] = []
+    coop = getattr(daemon, "_coop_manager", None)
+    players = getattr(coop, "_players", None)
+    faltam: Any = getattr(daemon, "_fisicos_sem_esconderijo", None)
+    faltam = faltam if isinstance(faltam, set) else set()
+    if (primary_identity(daemon) or "") in faltam:
+        motivos.append("fisico_sem_esconderijo_p1")
+    if isinstance(players, dict):
+        motivos += [
+            f"fisico_sem_esconderijo_p{_rotulo_do_jogador(coop, player)}"
+            for chave, player in players.items()
+            if chave in faltam and getattr(player, "vpad", None) is not None
+        ]
+    if getattr(device, "flavor", None) != "dualsense":
+        return not motivos, motivos
     motivo_do_p1 = motivo_da_degradacao(device)
     if motivo_do_p1 is not None:
         motivos.append(motivo_do_p1)
-    coop = getattr(daemon, "_coop_manager", None)
-    players = getattr(coop, "_players", None)
     if isinstance(players, dict):
         for player in players.values():
             vpad = getattr(player, "vpad", None)

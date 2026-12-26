@@ -14,7 +14,6 @@ from typing import TYPE_CHECKING, Any
 
 from hefesto_dualsense4unix.core import o_dono_do_evento as _ode
 from hefesto_dualsense4unix.core.numeros_da_sony import (
-    PAR_DUALSENSE_FISICO,
     PAR_NINTENDO_PRO,
     PAR_XBOX360,
     PID_DO_PAD,
@@ -56,8 +55,7 @@ def _par_vidpid(par: Any) -> tuple[int, int] | None:
     return vid, pid
 
 
-def compor_lista_vidpid(pares: Iterable[tuple[int, int]], *, maiusculas: bool) -> str:
-    molde = "0x%04X/0x%04X" if maiusculas else "0x%04x/0x%04x"
+def valor_ignore_devices(pares: Iterable[tuple[int, int]]) -> str:
     vistos: set[tuple[int, int]] = set()
     saida: list[str] = []
     for par in pares:
@@ -68,30 +66,13 @@ def compor_lista_vidpid(pares: Iterable[tuple[int, int]], *, maiusculas: bool) -
         if normal in vistos:
             continue
         vistos.add(normal)
-        saida.append(molde % normal)
+        saida.append("0x{:04x}/0x{:04x}".format(*normal))
     return ",".join(saida)
-
-
-def valor_ignore_devices(pares: Iterable[tuple[int, int]]) -> str:
-    return compor_lista_vidpid(pares, maiusculas=False)
-
-
-def valor_disable_hidraw(pares: Iterable[tuple[int, int]]) -> str:
-    return compor_lista_vidpid(pares, maiusculas=True)
-
-
-_IGNORE_VALUE = valor_ignore_devices(
-    (PAR_DUALSENSE_FISICO, PAR_STEAM_INPUT_VIRTUAL)
-)
-
-_DISABLE_HIDRAW_VALUE = valor_disable_hidraw((PAR_DUALSENSE_FISICO,))
 
 
 PAR_DO_PAD = (VENDOR_SONY, PID_DO_PAD)
 
-_IGNORE_DO_PAD = valor_ignore_devices(
-    p for p in (PAR_DUALSENSE_FISICO, PAR_STEAM_INPUT_VIRTUAL) if p != PAR_DO_PAD
-)
+_IGNORE_SEM_OS_PADS = valor_ignore_devices((PAR_STEAM_INPUT_VIRTUAL,))
 
 
 PAR_DA_MASCARA: dict[str, tuple[int, int]] = {
@@ -1166,12 +1147,9 @@ def compose_env(
     if not native_mode and emulation_enabled and backends:
         if flavor in _MASCARAS_SO_EVDEV:
             env["SDL_JOYSTICK_HIDAPI"] = "0"
-            env["PROTON_DISABLE_HIDRAW"] = _DISABLE_HIDRAW_VALUE
-            if tem_cobertura:
-                env["SDL_GAMECONTROLLER_IGNORE_DEVICES"] = _IGNORE_VALUE
-        elif flavor == "dualsense" and tem_cobertura:
-            env["SDL_GAMECONTROLLER_IGNORE_DEVICES"] = _IGNORE_DO_PAD
-        if not tem_cobertura:
+        if tem_cobertura:
+            env["SDL_GAMECONTROLLER_IGNORE_DEVICES"] = _IGNORE_SEM_OS_PADS
+        else:
             logger.info(
                 "launch_env_ignore_omitido_sem_cobertura",
                 fisicos=fisicos,
@@ -2909,7 +2887,6 @@ __all__ = [
     "FOLHA_EM_BRANCO",
     "JANELA_DE_SOSSEGO_SEC",
     "LAUNCH_ARM_WINDOW_SEC",
-    "PAR_DUALSENSE_FISICO",
     "VARIAVEL_DO_JOGO",
     "WRAPPER_MARKER_WINDOW_SEC",
     "CadernoDoLancamento",
@@ -2925,7 +2902,6 @@ __all__ = [
     "arm_launch_profile",
     "armar_rematerializacao",
     "cobertura_total",
-    "compor_lista_vidpid",
     "compose_env",
     "divergencia_de_mascara",
     "divergencias_publicadas",
@@ -2950,7 +2926,6 @@ __all__ = [
     "steam_input_appids",
     "steam_input_exception_appid",
     "tique_da_escada",
-    "valor_disable_hidraw",
     "valor_ignore_devices",
     "vigiar_a_mesa",
     "wrapper_game_running",

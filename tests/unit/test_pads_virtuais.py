@@ -19457,6 +19457,83 @@ def test_a_troca_que_passa_do_prazo_grava_o_modo_que_ficou(monkeypatch):
     assert gravados == ["xbox"], _DA_TROCA
 
 
+_O_PAR_DO_PAD = "2026-12-24-O-AMBIENTE-DE-UMA-MASCARA-NAO-ESCONDE-O-PAD-DA-OUTRA-01"
+
+
+@pytest.mark.parametrize("quantos", [1, 2, 3, 4])
+@pytest.mark.parametrize("backend", ["uhid", "uinput"])
+@pytest.mark.parametrize("mascara", ["dualsense", "xbox", "nintendo"])
+def test_o_ambiente_de_uma_mascara_nao_esconde_o_pad_da_outra(mascara, backend, quantos):
+    from hefesto_dualsense4unix.integrations import uinput_gamepad as ug
+
+    env = le.compose_env(native_mode=False, emulation_enabled=True, flavor=mascara,
+                         backends=[backend] * quantos, fisicos=quantos)
+    escondidos = {
+        tuple(int(n, 16) for n in par.split("/"))
+        for lista in ("SDL_GAMECONTROLLER_IGNORE_DEVICES", "PROTON_DISABLE_HIDRAW")
+        for par in env.get(lista, "").split(",") if par}
+    dos_pads = {(f["vendor"], f["product"]) for f in ug.FLAVORS.values()} | {
+        (VENDOR_SONY, uhid_gamepad.VPAD_PRODUCT)}
+    assert len(dos_pads) == 3
+    assert not escondidos & dos_pads, _O_PAR_DO_PAD
+    assert escondidos == {(0x28DE, 0x11FF)}, _O_PAR_DO_PAD
+
+
+@pytest.mark.usefixtures("casa_do_jogo")
+@pytest.mark.parametrize("recusa", [False, OSError("sem serviço")], ids=["recusou", "caiu"])
+@pytest.mark.parametrize("transporte", ["usb", "bt"])
+@pytest.mark.parametrize("mascara", _OS_DE_PAD)
+def test_o_fisico_que_ninguem_escondeu_aparece_no_dedup(monkeypatch, mascara, transporte, recusa):
+    from hefesto_dualsense4unix.integrations import hidraw_broker_client as cliente
+
+    jogo = _JogoQueLe(monkeypatch, transporte, 3)
+    atende, recusados = [True], "02"
+
+    class _Servico(_Broker):
+        def hide(self, node):
+            if not atende[0] and node[-1] in recusados and isinstance(recusa, OSError):
+                raise recusa
+            return atende[0] or node[-1] not in recusados
+
+    monkeypatch.setattr(cliente, "broker_client_for", lambda _d: servico)
+    monkeypatch.setattr(gamepad_mod, "_set_controller_grab", gamepad_mod._broker_sync_grab)
+    monkeypatch.setattr(cliente, "broker_call_nonblocking", lambda _d, pedido: pedido())
+    monkeypatch.setattr(
+        jogo.d.controller, "hidraw_path",
+        lambda mac=None: f"/dev/hidraw{jogo.ordem.index(mac or jogo.ordem[0])}", raising=False)
+    servico = _Servico()
+    jogo.abrir(mascara)
+    limpo = gamepad_mod.dedup_status(jogo.d)
+    atende[0] = False
+    gamepad_mod.rehide_physical_hidraw(jogo.d)
+    limpou, motivos = gamepad_mod.dedup_status(jogo.d)
+    assert not limpou
+    assert [m for m in motivos if m not in limpo[1]] == [
+        "fisico_sem_esconderijo_p1", "fisico_sem_esconderijo_p3"], _O_PAR_DO_PAD
+    atende[0] = True
+    gamepad_mod.rehide_physical_hidraw(jogo.d)
+    assert gamepad_mod.dedup_status(jogo.d) == limpo
+
+    atende[0] = False
+    jogo.escolher("xbox" if mascara == "dualsense" else "dualsense")
+    for _ in range(4):
+        jogo.coop.sync()
+    assert {"fisico_sem_esconderijo_p1", "fisico_sem_esconderijo_p3"} <= set(
+        gamepad_mod.dedup_status(jogo.d)[1]), _O_PAR_DO_PAD
+
+
+@pytest.mark.parametrize(("motivo", "diz"), [
+    (None, "cada jogador chega ao jogo uma vez só"),
+    ("vpad_ausente,fisico_sem_esconderijo_p2", "hefesto-hidraw-broker.service"),
+])
+def test_o_doctor_diz_o_fisico_que_ficou_sem_esconderijo(lar, motivo, diz):
+    _servir(_socket(lar), {"gamepad_emulation": {
+        "enabled": True, "dedup_ok": motivo is None, "dedup_motivo": motivo}})
+    saida = _doctor(lar, "check_dedup_ipc")
+    assert diz in saida and (motivo or "[ OK ]") in saida, _O_PAR_DO_PAD
+    assert "Edge" not in saida
+
+
 @pytest.mark.usefixtures("casa_do_jogo")
 @pytest.mark.parametrize("secundarios", [0, 1, 2, 3])
 @pytest.mark.parametrize(

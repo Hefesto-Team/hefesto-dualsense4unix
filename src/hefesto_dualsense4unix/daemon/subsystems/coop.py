@@ -1460,7 +1460,7 @@ class CoopManager:
         return None
 
     def _broker_hide_player(self, player: _SecondaryPlayer) -> None:
-        from hefesto_dualsense4unix.daemon.subsystems.gamepad import vpad_vivo
+        from hefesto_dualsense4unix.daemon.subsystems.gamepad import esconder_o_no, vpad_vivo
 
         if self._e_externo(player.identity) or not vpad_vivo(player.vpad):
             return
@@ -1472,11 +1472,10 @@ class CoopManager:
                 return
             from hefesto_dualsense4unix.integrations.hidraw_broker_client import (
                 broker_call_nonblocking,
-                broker_client_for,
             )
 
-            client = broker_client_for(self._daemon)
-            broker_call_nonblocking(self._daemon, lambda: client.hide(node))
+            broker_call_nonblocking(
+                self._daemon, lambda: esconder_o_no(self._daemon, node, player.identity))
 
     def _broker_restore_player(self, identity: str) -> None:
         with contextlib.suppress(Exception):

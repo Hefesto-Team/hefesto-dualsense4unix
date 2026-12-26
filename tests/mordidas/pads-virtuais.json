@@ -625,8 +625,8 @@
   {
    "o_que": "o ignore do SDL não leva o par do pad junto com o do físico",
    "arquivo": "src/hefesto_dualsense4unix/daemon/launch_env.py",
-   "de": "(PAR_DUALSENSE_FISICO, PAR_STEAM_INPUT_VIRTUAL) if p != PAR_DO_PAD\n",
-   "para": "(PAR_DUALSENSE_FISICO, PAR_STEAM_INPUT_VIRTUAL)\n",
+   "de": "_IGNORE_SEM_OS_PADS = valor_ignore_devices((PAR_STEAM_INPUT_VIRTUAL,))\n",
+   "para": "_IGNORE_SEM_OS_PADS = valor_ignore_devices((PAR_DO_PAD, PAR_STEAM_INPUT_VIRTUAL))\n",
    "antigos": [],
    "sairam": []
   },
@@ -1233,6 +1233,34 @@
    "de": "            if chave in faltam and getattr(player, \"vpad\", None) is not None\n",
    "para": "            if False\n",
    "antigos": []
+  },
+  {
+   "o_que": "o dedup da máscara Xbox não diz que o físico ficou sem esconderijo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "        return not motivos, motivos\n    motivo_do_p1",
+   "para": "        return True, []\n    motivo_do_p1",
+   "antigos": []
+  },
+  {
+   "o_que": "o físico do P1 que nasce sem esconderijo não fica anotado",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "                broker_call_nonblocking(daemon, lambda: esconder_o_no(daemon, node, quem))\n",
+   "para": "                broker_call_nonblocking(daemon, lambda: client.hide(node))\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o físico do jogador que nasce sem esconderijo não fica anotado",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "                self._daemon, lambda: esconder_o_no(self._daemon, node, player.identity))\n",
+   "para": "                self._daemon, lambda: esconder_o_no(self._daemon, node, \"\"))\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o doctor não diz qual serviço deixou o físico sem esconderijo",
+   "arquivo": "scripts/doctor.sh",
+   "de": "    elif [[ \"${dedup_ok}\" == \"False\" && \"${motivo}\" == *fisico_sem_esconderijo_p* ]]; then\n",
+   "para": "    elif false; then\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -1246,7 +1274,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 746269,
+  "valor": 749813,
   "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras). Ainda em 26/12, o comando de rádio no desenho que o SDL escreve (728 127 letras) e a régua do apoio do broker que não lê a função HID da máquina. E o teste do diário que guarda o começo do comando estranho do jogo.; 26/12/2026: os testes do modo pedido, que se publica a caminho e só se avisa quando chega, e os cliques e o Freestyle dados no meio do nascimento; 26/12/2026: os testes de quem conta na volta do modo, do ambiente que não esconde o pad de outra máscara, do físico sem esconderijo e do retrato da trava que não lê o disco"
  }
 }

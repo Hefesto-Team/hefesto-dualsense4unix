@@ -2004,7 +2004,9 @@ PYEOF
     if [[ "${enabled}" != "True" ]]; then
         info "emulação de gamepad desligada — dedup por vpad não se aplica agora"
     elif [[ "${dedup_ok}" == "True" ]]; then
-        pass "dedup POR JOGADOR ok (todos os vpads Edge/uhid, ou máscara Xbox)"
+        pass "cada jogador chega ao jogo uma vez só (o controle físico está fora da vista)"
+    elif [[ "${dedup_ok}" == "False" && "${motivo}" == *fisico_sem_esconderijo_p* ]]; then
+        warn "o serviço que esconde o controle físico não atendeu (${motivo}) — sem ele e sem a regra do controle, o mesmo jogador aparece duas vezes no jogo; confira: systemctl status hefesto-hidraw-broker.service"
     elif [[ "${dedup_ok}" == "False" ]]; then
         warn "dedup QUEBRADA (${motivo:-sem motivo}) — jogo aberto com o IGNORE congelado pode deixar esse jogador com ZERO controles; reinicie o Hefesto na aba Sistema"
     else
@@ -4189,7 +4191,7 @@ PY
         fi
     fi
     if [[ -n "${leaky}" ]]; then
-        warn "jogo(s) em Proton <= 9: ${leaky} — nessa família o PROTON_DISABLE_HIDRAW não existe e o controle físico VAZA duplicado no jogo; trave no Proton pinado"
+        warn "jogo(s) em Proton <= 9: ${leaky} — família antiga, em que o controle pode chegar duplicado ao jogo; trave no Proton pinado"
     fi
 }
 
