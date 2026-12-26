@@ -2569,7 +2569,7 @@ class TestOGemeoRenumber:
 
         assert resultado["ok"] is True
         if not resultado["renumbered"]:
-            pytest.skip("nada a compactar nesta fila — o ramo não é exercitado")
+            pytest.skip("não se aplica: nada a compactar nesta fila — o ramo não é exercitado")
         assert coop.chamadas == [True]
         assert diario == ["coop.sync", "reassert", "external_tick"]
 

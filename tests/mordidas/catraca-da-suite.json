@@ -268,6 +268,69 @@
    "de": "  python3 -I \"$LEITOR_DO_JOGO\" --ha-jogo --proc \"${HEFESTO_RAIZ_PROC:-/proc}\" > /dev/null 2>&1 && return 0\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "o teste que pulou pela máquina no lote sai com 75 e o nome",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "  ! nao_medidos \"$lote.pulados.tsv\" | grep . || return 75\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o teste que pulou pela máquina nos arquivos pedidos não sai verde",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "  if [ \"$sem_medida\" != 0 ]; then\n    rc=75\n",
+   "para": "  if [ \"$sem_medida\" != 0 ]; then\n    :\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pulo que é do caso, e não da máquina, segue verde",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "index($2, \"não se aplica\") != 1 && ",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a passada em que nenhum teste rodou não sai verde",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "nenhum teste rodou nos arquivos pedidos\"; rc=75",
+   "para": "nenhum teste rodou nos arquivos pedidos\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o pulo que é da ilha vai à lista de quem abre a outra",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "  entregar_a_ilha \"$lote\"\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a suíte de mentira de outra árvore não entrega o pulo dela à ilha",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": " && [ \"${RAIZ_DA_ILHA:-}\" = \"$RAIZ\" ]",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a prova da mordida segue com o teste não medido na base",
+   "arquivo": "scripts/troca_de_area.py",
+   "de": "return 0 if so_pulou else feito.returncode, dito",
+   "para": "return feito.returncode, dito",
+   "antigos": []
+  },
+  {
+   "o_que": "a base que não rodou não passa por verde na prova da mordida",
+   "arquivo": "scripts/troca_de_area.py",
+   "de": " and re.search(r\"^NÃO MEDIDO\", dito, re.M)",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a conferência diz não medido, sem travar nem dar por verde",
+   "arquivo": "scripts/conferir.py",
+   "de": "{0: \"ok\", NAO_MEDIDO: \"nao-medido\"}.get(rc, \"trava\")",
+   "para": "\"ok\" if rc == 0 else \"trava\"",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -277,7 +340,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 70408,
-  "porque": "a prova de mordida que diz o teste que caiu e o detector de jogo somam na mesma régua; em 25/12/2026, o guia que cala o gesto da tela somou 941 letras; no mesmo dia, o caso passou a medir os dois guias que citam o gesto: 65128; ainda no mesmo dia, a partilha dos lotes por peso ganhou a régua dela (quatro testes e a árvore com pesos de mentira) e somou 4210 letras: 69338; em 25/12/2026, a saída cortada no meio do acento ganhou a régua dela: 69729; no mesmo dia, o jogo de fora da Steam ganhou a régua dela: 70408"
+  "valor": 75521,
+  "porque": "a prova de mordida que diz o teste que caiu e o detector de jogo somam na mesma régua; em 25/12/2026, o guia que cala o gesto da tela somou 941 letras; no mesmo dia, o caso passou a medir os dois guias que citam o gesto: 65128; ainda no mesmo dia, a partilha dos lotes por peso ganhou a régua dela (quatro testes e a árvore com pesos de mentira) e somou 4210 letras: 69338; em 25/12/2026, a saída cortada no meio do acento ganhou a régua dela: 69729; no mesmo dia, o jogo de fora da Steam ganhou a régua dela: 70408; em 26/12/2026, o teste pulado pela máquina deixou de contar como rodado, com cinco testes e nove mordidas: 75521"
  }
 }

@@ -22,6 +22,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 DADOS = RAIZ / "docs" / "data"
 PACOTE = "hefesto_dualsense4unix"
 MOMENTOS = ("commit", "pr", "entrada")
+NAO_MEDIDO = 75
 DESTINOS = ("conserta", "avisa", "sai", "trava")
 TRAVA_POR = ("teste", "pacote", "segurança", "segredo", "dado pessoal")
 IMAGEM = "ubuntu:24.04"
@@ -434,8 +435,8 @@ def os_testes(linha: dict[str, str], v: Volta, falas: dict[str, dict[str, str]])
     avisos.unlink(missing_ok=True)
     if rc == 0:
         dar_recibo(chaves)
-    resumo = [x for x in saida.splitlines() if re.search(r"testes verdes|^(FAILED|ERROR|FALHA|CORTADO|E  )", x)]
-    item = Item(linha["id"], "ok" if rc == 0 else "trava", linha["regra"],
+    resumo = [x for x in saida.splitlines() if re.search(r"testes verdes|^(FAILED|ERROR|FALHA|CORTADO|NÃO MEDIDO|E  )", x)]
+    item = Item(linha["id"], {0: "ok", NAO_MEDIDO: "nao-medido"}.get(rc, "trava"), linha["regra"],
                 (resumo or saida.splitlines())[-LINHAS_DO_DETALHE:] if rc else resumo[-1:], nota)
     item.da_casa = da_casa
     return item
@@ -645,6 +646,7 @@ def principal(argv: list[str]) -> int:
         print(f"{rotulo:<10} {item.id}" + (f": {item.nota}" if item.nota else ""))
         if item.estado in ("trava", "aviso", "lembrete", "consertado"):
             print(f"    {fala(falas, item.id)}")
+        if item.estado in ("trava", "aviso", "lembrete", "consertado", "nao-medido"):
             for x in item.detalhe:
                 print(f"      {x}")
     travas = [item for item in itens if item.estado == "trava"]

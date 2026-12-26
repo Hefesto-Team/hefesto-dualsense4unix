@@ -10,9 +10,11 @@ import json
 import os
 import pwd
 import re
+import shutil
 import signal
 import subprocess
 import sys
+import sysconfig
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -640,6 +642,69 @@ def test_a_corrida_verde_regrava_o_peso_do_que_rodou(tmp_path):
     assert tabela.read_text() == "arquivo,segundos\ntests/test_dois.py,7\ntests/test_um.py,1\n"
 
 
+def _pula(razao):
+    return f"import pytest\n\n\ndef test_pula():\n    pytest.skip({razao!r})\n"
+
+
+def _com_lote_de_verdade(tmp_path, **corpos):
+    script, _ = _arvore_com_pesos(tmp_path, {}, **corpos)
+    for nome, fora in (("dbus-run-session", 1), ("xvfb-run", 3)):
+        _programa(tmp_path / "bin", nome, f'#!/bin/bash\nshift {fora}\nexec "$@"\n').chmod(0o755)
+    ambiente = _da_suite(tmp_path, "nenhum", HEFESTO_PY=sys.executable, PATH=f"{tmp_path / 'bin'}:{os.environ['PATH']}")
+    for chave in ("PULADOS_EM", "PULADOS_DA_ILHA", "RAIZ_DA_ILHA", "O_PAI_SOMA"):
+        ambiente.pop(chave, None)
+    return script, ambiente
+
+
+@pytest.mark.parametrize("razao, codigo", [("sem o aparelho", 75), ("não se aplica: outro caso", 0)])
+def test_o_teste_que_pulou_pela_maquina_nao_conta_como_rodado(tmp_path, razao, codigo):
+    script, ambiente = _com_lote_de_verdade(tmp_path, test_pulo=_pula(razao), test_passa=UM)
+    lote = tmp_path / "lote.txt"
+    lote.write_text("tests/test_pulo.py\ntests/test_passa.py\n")
+    for pedido in (["--lote", str(lote)], ["tests/test_pulo.py", "tests/test_passa.py"]):
+        feito = _run(["bash", str(script), *pedido], cwd=RAIZ, env=ambiente, timeout=120)
+        assert feito.returncode == codigo, feito.stdout + feito.stderr
+        nomeados = [x for x in feito.stdout.splitlines() if x.startswith("NÃO MEDIDO ")]
+        assert nomeados == ([f"NÃO MEDIDO tests/test_pulo.py::test_pula ({razao})"] if codigo else []), feito.stdout
+    assert ("1 testes verdes, 1 não medidos, " in feito.stdout) == bool(codigo), feito.stdout
+
+
+def test_a_passada_em_que_nenhum_teste_rodou_nao_sai_verde(tmp_path):
+    script, ambiente = _com_lote_de_verdade(tmp_path, test_vazio="A = 1\n")
+    feito = _run(["bash", str(script), "tests/test_vazio.py"], cwd=RAIZ, env=ambiente, timeout=120)
+    assert feito.returncode == 75 and "NÃO MEDIDO: nenhum teste rodou" in feito.stdout, feito.stdout
+
+
+@pytest.mark.parametrize("raiz_da_ilha, entregue", [("arvore", True), ("outra", False)])
+def test_o_pulo_que_e_da_ilha_vai_a_quem_abre_a_outra_e_o_de_mentira_nao(tmp_path, raiz_da_ilha, entregue):
+    script, ambiente = _com_lote_de_verdade(tmp_path, test_pulo=_pula("sem novos privilégios, a caixa não abre"))
+    lote, leva = tmp_path / "lote.txt", tmp_path / "leva.tsv"
+    lote.write_text("tests/test_pulo.py\n")
+    ambiente |= {"PULADOS_DA_ILHA": str(leva), "RAIZ_DA_ILHA": str(tmp_path / raiz_da_ilha)}
+    feito = _run(["bash", str(script), "--lote", str(lote)], cwd=RAIZ, env=ambiente, timeout=120)
+    assert (feito.returncode, leva.exists()) == ((0, True) if entregue else (75, False)), feito.stdout
+    if entregue:
+        python, no, razao = leva.read_text().rstrip("\n").split("\t")
+        assert (python, no, razao[:21]) == (sys.executable, "tests/test_pulo.py::test_pula", "sem novos privilégios")
+
+
+def test_quem_le_o_codigo_da_corrida_diz_nao_medido_sem_verde_nem_vermelho(tmp_path, monkeypatch, capsys):
+    fala = tmp_path / "fala.sh"
+    fala.write_text("echo 'NÃO MEDIDO tests/test_x.py::test_y (sem o aparelho)'; exit 75\n")
+    troca = _roteiro("troca_de_area")
+    assert troca.base_verde(tmp_path, [], f"bash {fala}", sys.executable) == (True, [])
+    assert "troca: NÃO MEDIDO tests/test_x.py::test_y (sem o aparelho)" in capsys.readouterr().out
+    fala.write_text("exit 75\n")
+    assert troca.correr(tmp_path, [], f"bash {fala}", sys.executable)[0] == 75, "a base que não rodou saiu verde"
+    conferir, recibos = _roteiro("conferir"), []
+    monkeypatch.setattr(conferir, "_pasta_dos_recibos", lambda: tmp_path / "recibos")
+    monkeypatch.setattr(conferir, "dar_recibo", recibos.append)
+    monkeypatch.setattr(conferir, "rodar", lambda *_: (75, "NÃO MEDIDO tests/test_x.py::test_y (sem o aparelho)\n"))
+    linha = {"id": "testes", "regra": "", "comando": "testes:tudo"}
+    item = conferir.os_testes(linha, conferir.Volta("pr", sys.executable), {})
+    assert (item.estado, recibos) == ("nao-medido", []) and "test_y" in item.detalhe[0]
+
+
 def test_o_filtro_de_quem_chama_nao_desce_ao_pytest_de_dentro():
     ambiente = {**os.environ, "PYTEST_ADDOPTS": "-k test_a_corrida_verde_regrava_o_peso_do_que_rodou"}
     feito = _run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", __file__], cwd=RAIZ, env=ambiente, timeout=300)
@@ -993,7 +1058,7 @@ def test_from_capture_transport_invalido(tmp_path):
 def test_from_capture_real_do_repo_se_existir():
     real_path = Path("tests/fixtures/hid_capture_usb.bin")
     if not real_path.exists():
-        pytest.skip(f"{real_path} não existe (ok — capture real e opt-in)")
+        pytest.skip(f"não se aplica: {real_path} é captura opcional")
     fc = FakeController.from_capture(real_path)
     fc.connect()
     for _ in range(5):
@@ -1413,7 +1478,32 @@ def test_o_comando_citado_na_memoria_dos_controles_existe():
         "x.flag: hefesto plugin ligar", "y.flag: hefesto plugin ligar"]
 
 
-@pytest.mark.skipif(not (RAIZ / ".venv").is_dir(), reason="o run.sh pede a .venv do instalador")
+def _raiz_com_a_venv(pasta):
+    if (RAIZ / ".venv").is_dir():
+        return RAIZ
+    if not Path(sys.prefix, "pyvenv.cfg").is_file():
+        pytest.skip("o run.sh pede uma .venv, e este Python é o do sistema")
+    pasta.mkdir()
+    for nome in os.listdir(RAIZ):
+        if nome not in (".git", "run.sh"):
+            (pasta / nome).symlink_to(RAIZ / nome)
+    shutil.copy(RAIZ / "run.sh", pasta)
+    caixa = pasta / ".venv" / "bin"
+    caixa.mkdir(parents=True)
+    for nome in ("python", "python3"):
+        (caixa / nome).symlink_to(Path(sys.prefix, "bin", nome))
+    shutil.copy(Path(sys.prefix, "pyvenv.cfg"), caixa.parent)
+    pacotes = Path(sysconfig.get_path("purelib"))
+    meus = caixa.parent / pacotes.relative_to(sys.prefix)
+    meus.mkdir(parents=True)
+    (meus / "da_arvore.pth").write_text(
+        f"import site, sys; site.addsitedir({str(pacotes)!r}); sys.path.insert(0, {str(RAIZ / 'src')!r})\n")
+    (caixa / "activate").write_text(f'export VIRTUAL_ENV="{caixa.parent}" PATH="{caixa}:$PATH"\n')
+    _programa(caixa, "hefesto-dualsense4unix", f"#!{caixa / 'python'}\nimport sys\n\n"
+              "from hefesto_dualsense4unix.cli.app import main\n\nsys.exit(main())\n").chmod(0o755)
+    return pasta
+
+
 def test_o_smoke_roda_num_lar_proprio(tmp_path):
     casa = tmp_path / "casa"
     casa.mkdir()
@@ -1426,7 +1516,7 @@ def test_o_smoke_roda_num_lar_proprio(tmp_path):
         XDG_DATA_HOME=str(casa / "data"),
         HEFESTO_DUALSENSE4UNIX_SMOKE_DURATION="0.5",
     )
-    saida = _run(["bash", "run.sh", "--smoke"], cwd=RAIZ, env=ambiente, timeout=120)
+    saida = _run(["bash", "run.sh", "--smoke"], cwd=_raiz_com_a_venv(tmp_path / "arvore"), env=ambiente, timeout=120)
     assert saida.returncode == 0
     assert re.search(r"poll\.tick = [1-9]", saida.stdout)
     assert list(casa.iterdir()) == []
@@ -1453,14 +1543,13 @@ def _conferir_o_fim_do_dev(saida, casa):
     assert list(casa.iterdir()) == []
 
 
-@pytest.mark.skipif(not (RAIZ / ".venv").is_dir(), reason="o run.sh pede a .venv do instalador")
 def test_o_modo_de_desenvolvimento_sobe_e_limpa_sem_tocar_a_casa(tmp_path):
     casa = tmp_path / "casa"
     casa.mkdir()
     foto = tmp_path / "janela.png"
     saida = _run(
         ["bash", "run.sh", "--dev", "--oculta", "--segundos", "4", "--foto", str(foto)],
-        cwd=RAIZ, env=_ambiente_de_casa_nova(casa, HEFESTO_DUALSENSE4UNIX_DEV_DURATION="20"),
+        cwd=_raiz_com_a_venv(tmp_path / "arvore"), env=_ambiente_de_casa_nova(casa, HEFESTO_DUALSENSE4UNIX_DEV_DURATION="20"),
         timeout=180)
     _conferir_o_fim_do_dev(saida, casa)
     assert foto.stat().st_size > 0

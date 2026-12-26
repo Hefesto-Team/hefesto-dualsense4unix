@@ -240,7 +240,7 @@ def test_a_aba_tem_o_piso_de_gestos(pac, nome):
     mod = importlib.import_module(f"pacotes.{nome}")
     piso = getattr(mod, "PISO_DA_ABA", 0)
     if not piso:
-        pytest.skip(f"{nome} ainda não declarou PISO_DA_ABA — aba não ligada")
+        pytest.skip(f"não se aplica: {nome} ainda não declarou PISO_DA_ABA — aba não ligada")
     pagina = getattr(mod, "PAGINA", "")
     assert pagina
     quantos = sum(1 for (p, _) in pac.GESTOS if p == pagina)
@@ -297,7 +297,7 @@ def test_um_botao_sem_dono_devolve_none(pac):
 
     sem_motor = sorted(a09_sistema.SEM_MOTOR)
     if not sem_motor:
-        pytest.skip("a aba Sistema não tem mais botão sem motor — apague esta régua")
+        pytest.skip("não se aplica: a aba Sistema não tem mais botão sem motor — apague esta régua")
     for nome in sem_motor:
         assert pac.gesto_da_pagina(a09_sistema.PAGINA, nome) is None
 

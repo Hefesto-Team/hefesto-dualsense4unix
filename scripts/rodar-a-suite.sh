@@ -12,7 +12,8 @@ CONTA = os.environ.pop("CONTA_DO_LOTE", "")
 PESAR = os.environ.pop("GRAVAR_OS_PESOS", "")
 SEGUNDOS = {}
 PARCIAL = []
-os.environ.pop("PULADOS_EM", None)
+for nome in ("PULADOS_EM", "PULADOS_DA_ILHA", "RAIZ_DA_ILHA", "O_PAI_SOMA"):
+    os.environ.pop(nome, None)
 AQUI = os.getcwd()
 RAIZ = [AQUI]
 def pytest_configure(config):
@@ -84,6 +85,17 @@ os_argumentos() {
   while read -r linha || [ -n "$linha" ]; do
     case "$linha" in *::*) ARGUMENTOS+=("$linha") ;; *) read -r -a palavras <<< "$linha"; ARGUMENTOS+=(${palavras[@]+"${palavras[@]}"}) ;; esac
   done < "$1"
+}
+
+entregar_a_ilha() {
+  [ -s "$1.pulados.tsv" ] && [ -n "${PULADOS_DA_ILHA:-}" ] && [ "${RAIZ_DA_ILHA:-}" = "$RAIZ" ] || return 0
+  awk -F'\t' -v py="$PY" -v leva="$PULADOS_DA_ILHA" -v fica="$1.ficam" '
+    index($2, "sem novos privilégios") == 1 { print py "\t" $0 >> leva; next } { print > fica }' "$1.pulados.tsv"
+  rm -f "$1.pulados.tsv"; [ ! -f "$1.ficam" ] || mv "$1.ficam" "$1.pulados.tsv"
+}
+
+nao_medidos() {
+  cat "$@" 2> /dev/null | awk -F'\t' 'index($2, "não se aplica") != 1 && !visto[$1]++ { print "NÃO MEDIDO " $1 " (" $2 ")" }'
 }
 
 guardar_a_conta() {
@@ -186,8 +198,11 @@ rodar_um() {
       && { rc=0; sed 's/^/INSTÁVEL, passou na segunda vez: /' "$lote.outra-vez"; }
   fi
   rm -rf --one-file-system "$tmp"; rm -f "$lote.corte" "$lote.marca"
+  entregar_a_ilha "$lote"
   guardar_a_conta
-  [ "$rc" = 0 ] || [ "$rc" = 5 ] || { echo "FALHA $lote.log (código $rc)"; grep -am40 '^E ' "$lote.log" | cut -c1-300; grep -E '^(FAILED|ERROR) ' "$lote.log" || grep -m1 -B6 -A14 'Fatal Python error' "$lote.log" || tail -n 15 "$lote.log"; return 1; }
+  [ "$rc" = 0 ] || [ "$rc" = 5 ] || { echo "FALHA $lote.log (código $rc)"; grep -am40 '^E ' "$lote.log" | cut -c1-300; grep -E '^(FAILED|ERROR) ' "$lote.log" || grep -m1 -B6 -A14 'Fatal Python error' "$lote.log" || tail -n 15 "$lote.log"; [ -n "${PULADOS_EM:-}${O_PAI_SOMA:-}" ] || nao_medidos "$lote.pulados.tsv"; return 1; }
+  [ -z "${PULADOS_EM:-}${O_PAI_SOMA:-}" ] || return 0
+  ! nao_medidos "$lote.pulados.tsv" | grep . || return 75
 }
 if [ "${1:-}" = --lote ]; then rodar_um "$2"; exit; fi
 if [ "${1:-}" = --plugin ]; then printf '%s\n' "$PLUGIN_DO_LOTE"; exit; fi
@@ -228,11 +243,25 @@ calar_os_portais
 inicio=$(date +%s)
 find "$PASTA" -name 'lote-*' | sort | XDG_DATA_HOME="$PASTA/dados" XDG_RUNTIME_DIR="$PASTA/r" PYTHONPATH="$RAIZ/src" \
   dbus-run-session -- env -u XDG_DATA_HOME -u WAYLAND_DISPLAY GDK_BACKEND=x11 GIO_USE_VFS=local NO_AT_BRIDGE=1 xvfb-run -a -s "-screen 0 1280x1024x24" \
-  xargs -P "$FAIXAS" -I{} bash "$RAIZ/scripts/rodar-a-suite.sh" --lote {} 2> "$PASTA/dbus.log"
+  env O_PAI_SOMA=1 xargs -P "$FAIXAS" -I{} bash "$RAIZ/scripts/rodar-a-suite.sh" --lote {} 2> "$PASTA/dbus.log"
 rc=$?
 times > "$PASTA/tempo"
 passaram=$(cat "$PASTA"/lote-*.log | grep -oE '[0-9]+ passed' | awk '{s += $1} END {print s + 0}')
-echo "$(wc -l < "$PASTA/todos") arquivos, $passaram testes verdes, $(($(date +%s) - inicio)) s; processamento: $(tail -1 "$PASTA/tempo")"
+sem_medida=0
+if [ -z "${PULADOS_EM:-}" ]; then
+  nao_medidos "$PASTA"/lote-*.pulados.tsv > "$PASTA/nao-medidos"
+  cat "$PASTA/nao-medidos"; sem_medida=$(wc -l < "$PASTA/nao-medidos")
+fi
+quantos=""; [ "$sem_medida" = 0 ] || quantos="$sem_medida não medidos, "
+echo "$(wc -l < "$PASTA/todos") arquivos, $passaram testes verdes, $quantos$(($(date +%s) - inicio)) s; processamento: $(tail -1 "$PASTA/tempo")"
 [ "$rc" != 0 ] || [ -z "${GRAVAR_OS_PESOS:-}" ] || gravar_os_pesos
-if [ "$rc" = 0 ]; then rm -rf --one-file-system "$PASTA"; else echo "logs em $PASTA"; fi
+if [ "$rc" = 0 ] && [ "$#" -gt 0 ]; then
+  if [ "$sem_medida" != 0 ]; then
+    rc=75
+  elif [ "$passaram" = 0 ] && [ ! -s "${PULADOS_DA_ILHA:-/dev/null}" ] && ! cat "$PASTA"/lote-*.pulados.tsv 2> /dev/null | grep -q . \
+      && ! grep -qE '[0-9]+ (xfailed|xpassed)' "$PASTA"/lote-*.log; then
+    echo "NÃO MEDIDO: nenhum teste rodou nos arquivos pedidos"; rc=75
+  fi
+fi
+if [ "$rc" = 0 ] || [ "$rc" = 75 ]; then rm -rf --one-file-system "$PASTA"; else echo "logs em $PASTA"; fi
 exit "$rc"

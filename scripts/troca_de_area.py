@@ -20,6 +20,7 @@ MAPA = "docs/data/mapa-da-suite.csv"
 MORDIDAS = "tests/mordidas"
 TETO_DE_LETRAS = 60_000
 RODADOR = "bash scripts/rodar-a-suite.sh"
+NAO_MEDIDO = 75
 VEZ = "docs/process/ferramentas-da-leva/vez-do-pytest.sh"
 NA_VAGA = "TROCA_NA_VAGA"
 VERMELHO = re.compile(r"^(?:FAILED|ERROR) (tests/[^\s:]+)", re.M)
@@ -125,7 +126,9 @@ def correr(copia: Path, arquivos: list[str], rodador: str, python: str) -> tuple
         env={**os.environ, "HEFESTO_PY": python, "PYTHONPATH": str(copia / "src"),
              "PYTHONDONTWRITEBYTECODE": "1"},
     )
-    return feito.returncode, feito.stdout + feito.stderr
+    dito = feito.stdout + feito.stderr
+    so_pulou = feito.returncode == NAO_MEDIDO and re.search(r"^NÃO MEDIDO", dito, re.M)
+    return 0 if so_pulou else feito.returncode, dito
 
 
 def rodar(copia: Path, arquivos: list[str], rodador: str, python: str) -> tuple[int, set[str]]:
@@ -152,6 +155,7 @@ def base_verde(copia: Path, arquivos: list[str], rodador: str, python: str) -> t
         codigo, dito = correr(copia, arquivos, rodador, python)
         instaveis += INSTAVEL.findall(dito)
         if codigo == 0:
+            print("".join(f"troca: {linha}\n" for linha in dito.splitlines() if linha.startswith("NÃO MEDIDO ")), end="")
             return True, instaveis
         vermelhos = vermelhos_com_o_erro(dito)
         print(f"troca: {volta} (rc {codigo}):")
