@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import fcntl
+import glob
 import hashlib
 import json
 import os
@@ -169,11 +170,14 @@ def _o_exec_ou_o_motivo(bloco: censo.LancadorDaModificacao, jogo: censo.JogoDoLa
     if argv[0] not in bloco.comandos:
         return None, f"o comando {argv[0]!r} não está em lancador.comandos"
     rom = str(jogo.caminho) if jogo.caminho is not None else ""
+    dos_processos = censo.pastas_que_os_processos_escrevem(lar=censo._onde(lar).lar)
     termos: list[str] = []
     for termo in argv[1:]:
         if rom and termo == rom:
             termo, motivo = porta.rom_conferida(
-                rom, pastas_da_rom(bloco, lar), escritas_das_extensoes(bloco, lar),
+                rom, pastas_da_rom(bloco, lar),
+                [*(glob.escape(str(p)) for p in dos_processos),
+                 *escritas_das_extensoes(bloco, lar)],
                 censo._onde(lar).lar)
         else:
             motivo = porta.motivo_do_termo(termo) or ""
@@ -183,7 +187,8 @@ def _o_exec_ou_o_motivo(bloco: censo.LancadorDaModificacao, jogo: censo.JogoDoLa
     resolvido = ""
     with contextlib.suppress(ValueError, OSError):
         resolvido = porta.comando_fora_da_caixa(
-            argv[0], porta.caminho_da_sessao(), porta.pastas_que_a_caixa_escreve())
+            argv[0], porta.caminho_da_sessao(),
+            (*porta.pastas_que_a_caixa_escreve(), *dos_processos))
     if not resolvido:
         return None, f"o comando {argv[0]!r} não é um lançador conhecido fora da caixa"
     linha = [resolvido, *termos]

@@ -548,6 +548,7 @@ def comando_na_caixa(
     da_pessoa: Path | None = None,
     execucao: tuple[Path, ...],
     jogos: tuple[Path, ...] = (),
+    fontes: tuple[Path, ...] = (),
     pasta: str | None = None,
     ocupada: Callable[[int, bool], bool] | None = None,
     aparelhos: tuple[str, ...] = (),
@@ -589,6 +590,9 @@ def comando_na_caixa(
         argv += ["--bind", bluez, SOQUETE_DO_SISTEMA_NA_CAIXA]
     if PASTA_DO_HID in _sinteticas(manifesto):
         argv += a_pasta_do_hid(hid_da_caixa(manifesto, ()) if hid is None else hid)
+    if "jogos" in manifesto.permissoes:
+        argv += [arg for p in jogos for arg in ("--ro-bind", str(p), str(p))]
+    argv += [arg for p in fontes for arg in ("--bind-try", str(p), str(p))]
     comando = _executavel_a_vista(comando, entram, argv)
     argv += [
         "--ro-bind", str(codigo), str(codigo),
@@ -596,8 +600,6 @@ def comando_na_caixa(
         *(["--ro-bind", str(da_pessoa), OPCOES_NA_CAIXA] if da_pessoa is not None else []),
         "--ro-bind", str(porta), str(porta),
     ]
-    if "jogos" in manifesto.permissoes:
-        argv += [arg for p in jogos for arg in ("--ro-bind", str(p), str(p))]
     if manifesto.rede == "nenhuma" or (manifesto.rede == "maquina" and not propria):
         argv.append("--unshare-net")
     argv += ["--die-with-parent", "--new-session", "--chdir", str(codigo), "--", *comando]
@@ -1334,6 +1336,17 @@ def pastas_dos_jogos(manifesto: Manifesto, casa: Path) -> tuple[Path, ...]:
             if real.is_dir() and real not in pastas:
                 pastas.append(real)
     return tuple(pastas)
+
+
+def pastas_declaradas(manifesto: Manifesto, casa: Path) -> tuple[Path, ...]:
+    if manifesto.processo is None or not manifesto.processo.fontes:
+        return ()
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import pastas_do_processo
+
+    entram = pastas_do_processo(manifesto.processo.fontes, casa)
+    logger.info("mods_pastas_do_processo", mod=manifesto.id,
+                declaradas=len(manifesto.processo.fontes), entram=len(entram))
+    return entram
 
 
 def _execucao_da_sessao(xdg: str | None, porta: Path) -> tuple[Path, ...]:
@@ -2151,6 +2164,9 @@ class Supervisor:
         jogos = await asyncio.to_thread(pastas_dos_jogos, manifesto, casa)
         if jogos:
             ambiente["HEFESTO_MOD_JOGOS"] = os.pathsep.join(str(p) for p in jogos)
+        fontes = await asyncio.to_thread(pastas_declaradas, manifesto, casa)
+        if fontes:
+            ambiente["HEFESTO_MOD_FONTES"] = os.pathsep.join(str(p) for p in fontes)
         pasta = await asyncio.to_thread(pasta_da_caixa, manifesto) if self.bwrap else None
         portas = manifesto.portas
         ocupadas = {(p.porta, p.udp) for p in (portas.para_a_casa if portas else [])
@@ -2191,6 +2207,7 @@ class Supervisor:
                 casa=casa,
                 execucao=_execucao_da_sessao(execucao_bruta, self.porta.caminho),
                 jogos=jogos,
+                fontes=fontes,
                 pasta=pasta,
                 ocupada=ocupada,
                 aparelhos=vigiada.aparelhos,
@@ -2632,6 +2649,7 @@ __all__ = [
     "nos_pela_porta",
     "ocupada_na_casa",
     "parar_o_grupo",
+    "pastas_declaradas",
     "pastas_dos_jogos",
     "pastas_pela_porta",
     "rede_propria_da_caixa",

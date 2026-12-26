@@ -10124,11 +10124,17 @@ def test_lancador_abrir_sem_permissao_recusa_e_com_o_id_de_outra_extensao_recusa
 
 
 @pytest.mark.usefixtures("_limpo_e32")
-def test_o_jogo_que_nao_abre_volta_com_o_motivo(lancador):
+@pytest.mark.parametrize("pela_pasta_do_processo", [False, True])
+def test_o_jogo_que_nao_abre_volta_com_o_motivo(lancador, monkeypatch, pela_pasta_do_processo):
+    abridor = _Abridor(None if pela_pasta_do_processo else OSError("sem systemd"))
+    if pela_pasta_do_processo:
+        monkeypatch.setattr(censo, "pastas_que_os_processos_escrevem",
+                            lambda *_a, **_k: (Path(lancador).parent,))
+
     async def corrida():
         with tempfile.TemporaryDirectory(prefix="pa") as pasta:
             caminho = Path(pasta) / "m.sock"
-            porta = await _porta_e32(caminho, _Abridor(OSError("sem systemd")))
+            porta = await _porta_e32(caminho, abridor)
             com = await _entrar_e32(porta, caminho, "f-c", "hook",
                                 ["lancador", "pedir:lancador.abrir"])
             try:
@@ -16398,6 +16404,148 @@ def test_o_processo_recusa_a_pasta_que_o_configurador_recusa(torta, tmp_path):
         _do_processo(fontes=[torta])
     with pytest.raises(ValueError, match=r"configurador\.fontes"):
         censo.lancador_da_modificacao("emu", _bloco(tmp_path, fontes=[torta]), tmp_path)
+
+
+def _caixa_das_fontes(base, casa, *fontes, comando=("true",), jogos=()):
+    manifesto = _do_processo(fontes=list(fontes))
+    if jogos:
+        manifesto = manifesto.model_copy(update={"permissoes": ["jogos"]})
+    for nome in ("fonte", "dados"):
+        (base / nome).mkdir(exist_ok=True)
+    (base / "porta.sock").touch()
+    return sup.comando_na_caixa(
+        bwrap=shutil.which("bwrap") or "bwrap", comando=list(comando), codigo=base / "fonte",
+        dados=base / "dados", porta=base / "porta.sock", manifesto=manifesto, casa=casa,
+        execucao=(), jogos=jogos, fontes=sup.pastas_declaradas(manifesto, casa))
+
+
+def _gravaveis(argv):
+    return [argv[i + 1] for i, x in enumerate(argv) if x == "--bind-try"]
+
+
+@pytest.fixture
+def casa_das_fontes(curto, monkeypatch):
+    casa = curto / "lar"
+    for pasta in (".local/share/jogo/perfis/um", ".local/share/vizinho/a", ".ssh"):
+        (casa / pasta).mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(casa))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+    return casa
+
+
+def test_a_caixa_do_processo_traz_gravavel_so_a_pasta_declarada_que_existe(curto, casa_das_fontes):
+    casa, dados = casa_das_fontes, casa_das_fontes / ".local/share"
+    (dados / "jogo/arquivo.toml").touch()
+    argv = _caixa_das_fontes(curto, casa, ".local/share/jogo/perfis", ".local/share/ausente",
+                             ".local/share/jogo/arquivo.toml")
+    assert _gravaveis(argv) == [str(dados / "jogo/perfis")]
+    assert argv.index("--bind-try") > argv.index(str(casa))
+    assert _gravaveis(_caixa_das_fontes(curto, casa)) == []
+    com_jogos = _caixa_das_fontes(curto, casa, ".local/share/jogo/perfis", jogos=(dados / "jogo",))
+    assert com_jogos.index("--bind-try") > com_jogos.index(str(dados / "jogo"))
+
+
+@pytest.mark.parametrize("link", ["na_pasta", "acima", "acima_para_o_vizinho", "para_a_chave"])
+def test_o_link_no_caminho_da_pasta_do_processo_deixa_a_pasta_de_fora(
+        curto, casa_das_fontes, link):
+    dados = casa_das_fontes / ".local/share"
+    (dados / "real/a").mkdir(parents=True)
+    (dados / "torto").mkdir()
+    onde, alvo, fonte = {
+        "na_pasta": ("torto/a", dados / "real/a", ".local/share/torto/a"),
+        "acima": ("torto/b", dados / "real", ".local/share/torto/b/a"),
+        "acima_para_o_vizinho": ("torto/c", Path("../vizinho"), ".local/share/torto/c/a"),
+        "para_a_chave": ("torto/d", casa_das_fontes / ".ssh", ".local/share/torto/d"),
+    }[link]
+    (dados / onde).symlink_to(alvo)
+    assert (casa_das_fontes / fonte).is_dir()
+    argv = _caixa_das_fontes(curto, casa_das_fontes, fonte, ".local/share/torto/*",
+                             ".local/share/real/a")
+    assert _gravaveis(argv) == [str(dados / "real/a")]
+
+
+def test_a_pasta_que_guarda_a_de_dados_do_xdg_nao_entra(curto, casa_das_fontes, monkeypatch):
+    (casa_das_fontes / "meus/tudo/dados/hefesto-dualsense4unix").mkdir(parents=True)
+    argv = _caixa_das_fontes(curto, casa_das_fontes, "meus/tudo")
+    assert _gravaveis(argv) == [str(casa_das_fontes / "meus/tudo")]
+    monkeypatch.setenv("XDG_DATA_HOME", str(casa_das_fontes / "meus/tudo/dados"))
+    assert _gravaveis(_caixa_das_fontes(curto, casa_das_fontes, "meus/tudo")) == []
+
+
+def test_o_processo_grava_na_pasta_declarada_e_nao_ve_o_vizinho(curto, casa_das_fontes):
+    exigir_caixa_do_bwrap()
+    dados = casa_das_fontes / ".local/share"
+    roteiro = ('cd "$1" && echo novo > jogo/perfis/um/ajuste.toml; '
+               'echo x > jogo/solto; ls -A . jogo; ls -A "$2"')
+    argv = _caixa_das_fontes(curto, casa_das_fontes, ".local/share/jogo/perfis", comando=(
+        "/bin/sh", "-c", roteiro, "sh", str(dados), str(casa_das_fontes)))
+    feito = subprocess.run(argv, capture_output=True, text=True, timeout=30, check=False)
+    assert feito.returncode == 0, feito.stderr
+    assert (dados / "jogo/perfis/um/ajuste.toml").read_text(encoding="utf-8") == "novo\n"
+    assert not (dados / "jogo/solto").exists()
+    assert "vizinho" not in feito.stdout and ".ssh" not in feito.stdout
+
+
+def test_o_filho_recebe_as_pastas_que_entraram_e_abre_sem_a_que_falta(
+        lar_e1, remoto, monkeypatch):
+    casa = Path(os.environ["HOME"])
+    (casa / ".local/share/um-jogo").mkdir(parents=True, exist_ok=True)
+    _publicar(remoto, "0.1.0", processo={
+        "executar": ["python3", "mod.py"],
+        "fontes": [".local/share/um-jogo", ".local/share/ausente"]})
+    instalar(f"file://{remoto}", lugares=lar_e1)
+    pedidos = pedidos_do_sim(manifesto_instalado("exemplo", lugares=lar_e1))
+    assert pedidos[-2:] == ["pasta-do-processo:.local/share/um-jogo",
+                            "pasta-do-processo:.local/share/ausente"]
+    ligar("exemplo", permissoes_vistas=pedidos, lugares=lar_e1)
+    vistos = []
+
+    def _espiar_a_caixa(**k):
+        vistos.append(k["fontes"])
+        return ["/usr/bin/env", *k["comando"]]
+
+    real = asyncio.create_subprocess_exec
+
+    async def _espiar_o_ambiente(*argv, **mais):
+        vistos.append((mais.get("env") or {}).get("HEFESTO_MOD_FONTES"))
+        return await real(*argv, **mais)
+
+    monkeypatch.setattr(sup, "comando_na_caixa", _espiar_a_caixa)
+    monkeypatch.setattr(sup.asyncio, "create_subprocess_exec", _espiar_o_ambiente)
+    supervisor = _supervisor_e1(lar_e1, bwrap="/usr/bin/true", intervalo_s=0.05,
+                                jogo_aberto=lambda: False)
+
+    async def corrida():
+        await supervisor.reconciliar()
+        try:
+            await _ate_e2(lambda: _rodando_e2(supervisor))
+        finally:
+            await supervisor.parar()
+
+    asyncio.run(corrida())
+    assert vistos[:2] == [(casa / ".local/share/um-jogo",), str(casa / ".local/share/um-jogo")]
+
+
+@pytest.mark.parametrize("nome", ["roms", "[GBA] roms"])
+def test_a_rom_na_pasta_do_processo_de_uma_extensao_ligada_fica_sem_atalho(
+        casa, monkeypatch, nome):
+    pasta = casa / "Jogos" / nome
+    pasta.mkdir(parents=True)
+    rom = _rom(pasta, "feita.3ds")
+    _ultima_leitura(monkeypatch, [str(pasta)])
+    assert atalhos._o_exec_ou_o_motivo(_bloco_com(), _rom_do_jogo(rom), casa)[0] is not None
+    lg = Lugares.do_xdg()
+    (lg.codigo / "outra").mkdir(parents=True)
+    (lg.codigo / "outra/hefesto-mod.json").write_text(
+        _do_processo(fontes=[f"Jogos/{nome}"]).model_dump_json(exclude_defaults=True)
+        .replace('"exemplo"', '"outra"'), encoding="utf-8")
+    entrada = Entrada(id="outra", nome="Outra", versao="0.1.0", origem="local",
+                      endereco="/x", ligada=True)
+    gravar_registro(lg.registro, {**ler_registro(lg.registro), "outra": entrada})
+    assert porta.pastas_que_as_extensoes_escrevem()[-1] == pasta
+    comando, motivo = atalhos._o_exec_ou_o_motivo(_bloco_com(), _rom_do_jogo(rom), casa)
+    assert comando is None and "extensão escreve" in motivo
 
 
 def test_o_sim_lista_cada_pasta_do_processo_e_a_da_leitura_nao_vale_por_ela(monkeypatch, tmp_path):

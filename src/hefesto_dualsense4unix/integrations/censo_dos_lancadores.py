@@ -1146,11 +1146,36 @@ def _relativo_a_casa(caminho: Path, lar: Path) -> tuple[str, ...] | None:
     return real.relative_to(casa).parts
 
 
+def _guarda_a_pasta_do_xdg(partes: tuple[str, ...], lar: Path) -> bool:
+    return any(base is not None and base != padrao and base[:len(partes)] == partes
+               for base, padrao in ((_pasta_do_xdg(variavel, padrao, lar), padrao)
+                                    for _, variavel, padrao in XDG_DAS_FONTES))
+
+
 def _alvo_que_volta(alvo: Path, lar: Path) -> bool:
     partes = _relativo_a_casa(alvo, lar)
     return (alvo.exists() and not alvo.is_symlink() and partes is not None
-            and not _alcanca_o_que_executa(partes)
+            and not _alcanca_o_que_executa(partes) and not _guarda_a_pasta_do_xdg(partes, lar)
             and not fonte_que_executa(str(Path(*_no_padrao(partes, lar)))))
+
+
+def _alvos_da_fonte(declarada: str, lar: Path) -> list[Path]:
+    fonte = _fonte_na_home(declarada, lar)
+    if fonte is None:
+        return []
+    return sorted(lar.glob(fonte)) if "*" in fonte else [lar / fonte]
+
+
+def _sem_atalho_no_caminho(alvo: Path, lar: Path) -> bool:
+    return os.path.realpath(alvo) == os.path.join(
+        os.path.realpath(lar), os.path.relpath(alvo, lar))
+
+
+def pastas_do_processo(fontes: Sequence[str], lar: Path) -> tuple[Path, ...]:
+    return tuple(dict.fromkeys(
+        alvo for fonte in fontes for alvo in _alvos_da_fonte(fonte, lar)
+        if os.path.isdir(alvo) and _sem_atalho_no_caminho(alvo, lar)
+        and _alvo_que_volta(alvo, lar)))
 
 
 def _pasta_que_volta(pasta: str, lar: Path, fontes: Sequence[str], *, escrever: bool) -> bool:
@@ -1182,10 +1207,7 @@ def _a_casa_na_caixa(lar: Path, fontes: Sequence[str], pastas: Sequence[str], *,
     do_bloco = "--bind" if escrever else "--ro-bind"
     for modo, declarada_na_fonte in [*(("--ro-bind", x) for x in so_ler),
                                      *((do_bloco, x) for x in fontes)]:
-        fonte = _fonte_na_home(declarada_na_fonte, lar)
-        if fonte is None:
-            continue
-        for alvo in sorted(lar.glob(fonte)) if "*" in fonte else [lar / fonte]:
+        for alvo in _alvos_da_fonte(declarada_na_fonte, lar):
             irmaos = [alvo.with_name(alvo.name + fim) for fim in ("-wal", "-shm", "-journal")]
             for item in [alvo, *irmaos] if alvo.is_file() else [alvo]:
                 if _alvo_que_volta(item, lar):
@@ -2233,6 +2255,33 @@ class LancadorDaExtensao:
     @property
     def so_pela_porta(self) -> bool:
         return self.pela_porta and self.bloco.leitor is None
+
+
+def pastas_que_os_processos_escrevem(lugares: Any = None,
+                                     lar: Path | None = None) -> tuple[Path, ...]:
+    from hefesto_dualsense4unix.mods.instalador import (
+        InstalacaoRecusadaError,
+        Lugares,
+        ler_registro,
+    )
+    from hefesto_dualsense4unix.mods.manifesto import ManifestoRecusadoError, ler_manifesto
+
+    try:
+        lg = lugares or Lugares.do_xdg()
+        registro = ler_registro(lg.registro)
+    except (InstalacaoRecusadaError, OSError):
+        return ()
+    casa = _onde(lar).lar
+    pastas: list[Path] = []
+    for mod_id, entrada in sorted(registro.items()):
+        if not entrada.ligada:
+            continue
+        try:
+            processo = ler_manifesto(lg.codigo / mod_id).processo
+        except (ManifestoRecusadoError, ValueError, OSError):
+            continue
+        pastas += pastas_do_processo(processo.fontes, casa) if processo is not None else ()
+    return tuple(dict.fromkeys(pastas))
 
 
 def lancadores_das_extensoes(lugares: Any = None) -> tuple[LancadorDaExtensao, ...]:

@@ -223,6 +223,14 @@ def pastas_que_a_caixa_escreve() -> tuple[Path, ...]:
     return (xdg_paths.mods_codigo_dir(), xdg_paths.mods_dados_dir(), Path("/dev"), Path("/proc"))
 
 
+def pastas_que_as_extensoes_escrevem(lar: Path | None = None) -> tuple[Path, ...]:
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import (
+        pastas_que_os_processos_escrevem,
+    )
+
+    return (*pastas_que_a_caixa_escreve(), *pastas_que_os_processos_escrevem(lar=lar))
+
+
 def caminho_da_sessao() -> str:
     from hefesto_dualsense4unix.integrations.ambiente_do_jogo import ambiente_limpo
 
@@ -2379,8 +2387,9 @@ class Porta:
                 CODE_SEM_PERMISSAO,
                 "o jogo só abre com o comando e o id dele: sem opção, sem endereço e sem «=»")
         try:
+            pastas = await asyncio.to_thread(pastas_que_as_extensoes_escrevem)
             argv[0] = await asyncio.to_thread(
-                comando_fora_da_caixa, argv[0], caminho_da_sessao(), pastas_que_a_caixa_escreve())
+                comando_fora_da_caixa, argv[0], caminho_da_sessao(), pastas)
         except ValueError as exc:
             logger.warning("mods_porta_comando_recusado", mod=sessao.mod_id, err=str(exc))
             raise RecusaError(CODE_NAO_ESCREVEU, "o jogo não abriu") from exc
@@ -4099,6 +4108,7 @@ __all__ = [
     "o_jogo_escreve_no_servico",
     "pasta_ampla_demais",
     "pastas_que_a_caixa_escreve",
+    "pastas_que_as_extensoes_escrevem",
     "pulsar_no_servico",
     "recusas_da_linha",
     "rom_conferida",
