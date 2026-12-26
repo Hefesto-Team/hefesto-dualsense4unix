@@ -389,6 +389,33 @@ def test_contrato_o_cenario_com_chave_a_mais_ou_a_menos_e_recusado(
         ler_cenario(tmp_path / "c.json")
 
 
+@pytest.mark.parametrize(("lidas", "estado", "na_faixa", "descendo"), [
+    ((40, 90), "reprovou", "passou", "passou"), ((90, 40), "reprovou", "passou", "passou"),
+    ((40, 50), "passou", "passou", "passou"), ((), "reprovou", "reprovou", "reprovou")])
+def test_contrato_o_teto_vale_para_toda_leitura(lidas: tuple[int, ...], estado: str, na_faixa: str, descendo: str) -> None:
+    visto = [Leitura("c", None, n, float(i)) for i, n in enumerate(lidas)]
+    assert julgar(Espera("unidade.fios", maximo=54), visto).estado == estado
+    assert julgar(Espera("unidade.fios", minimo=40, maximo=54), visto).estado == na_faixa
+    assert julgar(Espera("motores.nivel", maximo=54), visto).estado == descendo
+
+
+def test_contrato_o_teto_sozinho_no_canal_que_muda_e_recusado(tmp_path: Path) -> None:
+    def le(nome: str = "c", **espera: Any) -> Any:
+        (tmp_path / "c.json").write_text(json.dumps(
+            {"id": nome, "prova": ["x"], "nivel": "simulado", "mesa": [], "roteiro": [espera]}), encoding="utf-8")
+        return contrato.ler_cenario(tmp_path / "c.json").roteiro[0]
+
+    with pytest.raises(ValueError, match="use «ausente» com «minimo» logo acima do teto"):
+        le(canal="unidade.fios", maximo=54)
+    assert le(canal="unidade.fios", minimo=55, ausente=True).ausente
+    assert le(canal="unidade.fios", maximo=54, ate_s=0).maximo == 54
+    assert le(canal="som.corte_ms", maximo=0).maximo == 0
+    for nome, canal in contrato.TETOS_A_TROCAR:
+        assert le(nome, canal=canal, maximo=0).canal == canal
+        assert any(i.canal == canal and contrato.teto_sozinho(i) for i in contrato.ler_cenario(
+            rodar.CENARIOS / f"{nome}.json").roteiro if isinstance(i, Espera))
+
+
 @pytest.mark.parametrize("ausente", [False, True])
 def test_contrato_o_tipo_que_nao_se_compara_reprova_dizendo_qual(ausente: bool) -> None:
     dito = julgar(Espera("som.nivel", minimo=3, ausente=ausente), [Leitura("som.nivel", 1, "alto", 0.0)])
@@ -684,6 +711,9 @@ def test_bancada_extra_m0m6_a_ordem_dos_pads_se_le_do_nascimento() -> None:
     assert extra.pads_na_ordem(em_ordem)
     assert not extra.pads_na_ordem(trocada)
     assert not extra.pads_na_ordem(PAD.format(jogador=2, nasceu=9, evento=4) + "\n" + PAD.format(jogador=1, nasceu=12, evento=5))
+    assert not extra.pads_na_ordem(PAD.format(jogador=1, nasceu=9, evento=4) + "\n" + PAD.format(jogador=1, nasceu=12, evento=5))
+    sem_numero = [texto.replace(" P1", "").replace(" P2", "") for texto in (em_ordem, trocada)]
+    assert [extra.pads_na_ordem(texto) for texto in sem_numero] == [True, False]
 
 
 def test_bancada_extra_m0m6_o_modo_vai_e_volta_e_conta_a_troca(monkeypatch: Any) -> None:

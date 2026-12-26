@@ -56,9 +56,13 @@
   {"canal": "pads.na_ordem", "igual": true, "ate_s": 5},
   {"faz": "jogo.abre", "valores": {"le": "evdev", "ate_s": 40}},
   {"canal": "jogo.le", "minimo": 4, "ate_s": 20},
-  {"canal": "jogo.ordem", "em": 1, "igual": 1, "ate_s": 5},
-  {"canal": "jogo.ordem", "em": 2, "igual": 2, "ate_s": 5},
-  {"canal": "jogo.ordem", "em": 3, "igual": 3, "ate_s": 5},
-  {"canal": "jogo.ordem", "em": 4, "igual": 4, "ate_s": 5}
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "cross"}, "por_s": 0.3},
+  {"canal": "jogo.botao", "em": 1, "igual": "cross", "ate_s": 5},
+  {"faz": "controle.botao", "em": 2, "valores": {"botao": "circle"}, "por_s": 0.3},
+  {"canal": "jogo.botao", "em": 2, "igual": "circle", "ate_s": 5},
+  {"faz": "controle.botao", "em": 3, "valores": {"botao": "square"}, "por_s": 0.3},
+  {"canal": "jogo.botao", "em": 3, "igual": "square", "ate_s": 5},
+  {"faz": "controle.botao", "em": 4, "valores": {"botao": "triangle"}, "por_s": 0.3},
+  {"canal": "jogo.botao", "em": 4, "igual": "triangle", "ate_s": 5}
  ]
 }

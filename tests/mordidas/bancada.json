@@ -2053,13 +2053,6 @@
    "antigos": []
   },
   {
-   "o_que": "a ordem dos nós se confere contra o número do jogador",
-   "arquivo": "scripts/bancada/extra_m0m6.py",
-   "de": "    return por_nascimento == por_evento == sorted({numero or 0 for *_, numero in pads})\n",
-   "para": "    return por_nascimento == por_evento\n",
-   "antigos": []
-  },
-  {
    "o_que": "o jogo de mentira diz o posto de cada controle na lista dele",
    "arquivo": "scripts/bancada/jogo.py",
    "de": "        return [pad.no_nome for pad in self.pads.values()]\n",
@@ -2142,10 +2135,52 @@
    "de": "            raise ValueError(f\"som de menos de {BLOCO_DO_ESTALO * 1000 // TAXA} ms\")\n",
    "para": "            return 0\n",
    "antigos": []
+  },
+  {
+   "o_que": "a ordem dos nós se confere contra o número do jogador",
+   "arquivo": "scripts/bancada/extra_m0m6.py",
+   "de": "    return eventos == sorted(eventos) and numeros == sorted(set(numeros))\n",
+   "para": "    return eventos == sorted(eventos)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pad sem número no nome segue conferido pela ordem dos nós",
+   "arquivo": "scripts/bancada/extra_m0m6.py",
+   "de": "    return eventos == sorted(eventos) and numeros == sorted(set(numeros))\n",
+   "para": "    return numeros == sorted(set(numeros))\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o teto vale para toda leitura",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "    casou = bool(servem) and all(servem) if toda else any(servem)\n",
+   "para": "    casou = any(servem)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o teto sem leitura nenhuma não passa",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "    casou = bool(servem) and all(servem) if toda else any(servem)\n",
+   "para": "    casou = all(servem) if toda else any(servem)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o nível que desce até o teto não reprova pelo caminho",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "    toda = teto_sozinho(espera) and espera.canal not in DESCEM_ATE_O_TETO\n",
+   "para": "    toda = teto_sozinho(espera)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o teto sozinho no canal que muda é recusado",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "    return (isinstance(item, Espera) and teto_sozinho(item) and item.canal in CANAIS_DE_ESTADO and item.ate_s > 0\n",
+   "para": "    return (isinstance(item, Espera) and teto_sozinho(item) and item.canal in () and item.ate_s > 0\n",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 145813,
-  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras).; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê, e o aperto dado com o controle fora do ar (136 474 letras).; em 25/12/2026, as réguas da ausência no mesmo lugar, do jogador lido no aparelho, da ordem dos nós no jogo de mentira, do recibo de cada corrida e do som curto pedem os testes que faltavam"
+  "valor": 147814,
+  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras).; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê, e o aperto dado com o controle fora do ar (136 474 letras).; em 25/12/2026, as réguas da ausência no mesmo lugar, do jogador lido no aparelho, da ordem dos nós no jogo de mentira, do recibo de cada corrida, do som curto e do teto que vale para toda leitura pedem os testes que faltavam"
  }
 }

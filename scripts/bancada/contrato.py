@@ -134,6 +134,22 @@ def _item(cru: Mapping[str, Any], onde: str) -> Passo | Espera:
     return item
 
 
+CANAIS_DE_ESTADO = frozenset({
+    "fio.fundo", "jogo.cursor.x", "mira.andou.x", "partida.entrada", "partida.pausa", "partida.quadros", "unidade.fios"})
+DESCEM_ATE_O_TETO = frozenset({"motores.nivel"})
+TETOS_A_TROCAR = frozenset({
+    ("passo-11-tom-no-controle-acima-de-cem", "fio.fundo"), ("passo-11-tom-no-controle-de-mentira", "fio.fundo")})
+
+
+def teto_sozinho(espera: Espera) -> bool:
+    return espera.maximo is not None and espera.igual is None and espera.minimo is None and not espera.ausente
+
+
+def _solta_o_teto(cenario: str, item: Passo | Espera) -> bool:
+    return (isinstance(item, Espera) and teto_sozinho(item) and item.canal in CANAIS_DE_ESTADO and item.ate_s > 0
+            and (cenario, item.canal) not in TETOS_A_TROCAR)
+
+
 def ler_cenario(caminho: Path) -> Cenario:
     onde = caminho.name
     cru = _conhecidas(json.loads(caminho.read_text(encoding="utf-8")), Cenario, onde)
@@ -142,6 +158,9 @@ def ler_cenario(caminho: Path) -> Cenario:
     roteiro = tuple(_item(i, onde) for i in cru["roteiro"])
     if not any(isinstance(i, Espera) for i in roteiro):
         raise ValueError(f"cenário sem nenhuma espera não prova nada: {onde}")
+    if solto := next((i.canal for i in roteiro if isinstance(i, Espera) and _solta_o_teto(cru["id"], i)), ""):
+        raise ValueError(f"«{solto}» muda enquanto se lê, e o teto sozinho para na primeira leitura; use «ausente» com "
+                         f"«mínimo» logo acima do teto: {onde}")
     if not cru.get("reproduz") and any(isinstance(i, Espera) and i.morde for i in roteiro):
         raise ValueError(f"«morde» só vale no cenário que diz o defeito em «reproduz»: {onde}")
     if cru["nivel"] == "humano" and not cru.get("porque"):
@@ -182,7 +201,9 @@ def julgar(espera: Espera, visto: Sequence[Leitura]) -> Veredito:
             estranhos.append(type(v).__name__)
             return False
 
-    casou = any([serve(x) for x in visto])
+    servem = [serve(x) for x in visto]
+    toda = teto_sozinho(espera) and espera.canal not in DESCEM_ATE_O_TETO
+    casou = bool(servem) and all(servem) if toda else any(servem)
     if estranhos and (espera.ausente or not casou):
         return Veredito(espera, "reprovou", tuple(visto),
                         f"o canal «{espera.canal}» trouxe {estranhos[-1]}, que não se compara")

@@ -15,7 +15,6 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from operator import itemgetter
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -280,8 +279,8 @@ def pads_por_nascimento(texto: str, nome: Callable[[str], str] = jogo.nome_do_no
 
 def pads_na_ordem(texto: str) -> bool:
     pads = pads_por_nascimento(texto)
-    por_nascimento, por_evento = ([numero for *_, numero in lista] for lista in (pads, sorted(pads, key=itemgetter(1))))
-    return por_nascimento == por_evento == sorted({numero or 0 for *_, numero in pads})
+    eventos, numeros = [evento for _, evento, _ in pads], [numero for *_, numero in pads if numero is not None]
+    return eventos == sorted(eventos) and numeros == sorted(set(numeros))
 
 
 def cutucar(pasta: Path) -> None:
@@ -636,7 +635,7 @@ class OlhosDoGrupo:
             texto = os_nos()
             nos = pads_por_nascimento(texto)
             valor = {"pads.na_ordem": pads_na_ordem(texto), "pads.quantos": len(nos),
-                     "pads.nos": " ".join(f"P{jogador}=input{n}=event{e}" for n, e, jogador in nos)}[canal]
+                     "pads.nos": " ".join(f"P{jogador or '?'}=input{n}=event{e}" for n, e, jogador in nos)}[canal]
             return [Leitura(canal, em, valor, time.monotonic())]
         if not canal.startswith("partida."):
             return [x for x in Caderno.visto

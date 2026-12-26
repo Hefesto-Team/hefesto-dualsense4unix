@@ -9,7 +9,7 @@
   {"canal": "unidade.diario", "igual": "servico_pronto_avisado", "ate_s": 5},
   {"canal": "unidade.controles", "igual": 0, "ate_s": 5},
   {"canal": "no.virtual", "igual": "Hefesto - Dualsense4Unix Virtual Keyboard", "ate_s": 5},
-  {"canal": "unidade.fios", "maximo": 54, "ate_s": 5},
+  {"canal": "unidade.fios", "minimo": 55, "ausente": true, "ate_s": 5},
   {"canal": "unidade.nivel", "igual": "error", "ausente": true, "ate_s": 5},
   {"canal": "unidade.reinicios", "minimo": 1, "ausente": true, "ate_s": 1}
  ]
