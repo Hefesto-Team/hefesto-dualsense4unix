@@ -1129,6 +1129,55 @@ def _fundo_composto(camadas):
     return tuple(round(v) for v in base)
 
 
+O_MENU_SE_LE_NO_CLARO = "O-MENU-DO-IMPORTAR-E-DO-EXPORTAR-SE-LE-NO-CLARO-01"
+OS_CLIQUES_DO_MENU = {
+    "importar": "document.querySelector('.rodape .r-importar').click();",
+    "exportar": "document.querySelector('.rodape .r-exportar').click();",
+    "direito": "document.body.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 700, clientY: 300}));",
+}
+LER_O_MENU = r"""(function(){
+  document.documentElement.insertAdjacentHTML('beforeend', '<style>*{transition:none!important;animation:none!important}</style>');
+  var menu = document.querySelector('.menu-hefesto.vivo'), sob = [];
+  if(!menu) return 'null';
+  var andar = function(regras){ [...regras].forEach(function(r){
+    if(r.selectorText && r.selectorText.includes('.menu-hefesto button:hover')) sob.push(r.style.cssText);
+    else if(r.cssRules && r.cssRules.length) andar(r.cssRules); }); };
+  [...document.styleSheets].forEach(function(f){ andar(f.cssRules); });
+  var ler = function(b){ var s = getComputedStyle(b);
+    return {letra: s.color, fundo: s.backgroundColor, opacidade: parseFloat(s.opacity)}; };
+  var botoes = [...menu.querySelectorAll('button')].map(function(b){
+    b.disabled = false; var estados = {parado: ler(b)}, antes = b.style.cssText;
+    b.style.cssText = antes + ';' + sob.join(';'); estados.sob_o_mouse = ler(b); b.style.cssText = antes;
+    b.disabled = true; estados.desligado = ler(b);
+    return [b.textContent.trim(), estados]; });
+  return JSON.stringify({menu: getComputedStyle(menu).backgroundColor, regras_do_mouse: sob.length, botoes: botoes,
+    riscos: [...menu.querySelectorAll('hr')].map(function(h){ return getComputedStyle(h).borderTopColor; })});
+})()"""
+
+
+def _razao_no_menu(estado, menu):
+    fundo = _fundo_composto([estado["fundo"], menu])
+    base, alfa = _fundo_composto([menu]), estado["opacidade"]
+    letra, fundo = (tuple(round(c * alfa + b * (1 - alfa)) for c, b in zip(cor, base, strict=True))
+                    for cor in (_cor_css(estado["letra"])[0], fundo))
+    return razao_contraste(letra, fundo)
+
+
+@pytest.mark.parametrize("tema", ["escuro", "claro"])
+@pytest.mark.parametrize(("tela", "menus"), [("10-perfis.html", ("importar", "exportar", "direito")),
+                                             ("mapa-do-radio.html", ("direito",))])
+def test_o_menu_se_le_parado_sob_o_mouse_e_desligado_nos_dois_temas(tela, menus, tema):
+    passos = [p for m in menus for p in ("(function(){" + OS_CLIQUES_DO_MENU[m] + "return 'null'})()", LER_O_MENU)]
+    fracos = []
+    for nome, lido in zip(menus, _no_webkit(tela, passos, tema)[1::2], strict=True):
+        assert lido and lido["botoes"] and lido["regras_do_mouse"], f"{tela}: o clique não abriu o menu {nome}: {lido}"
+        fracos += [f"{nome} «{texto}» {estado}: {razao:.2f}:1" for texto, estados in lido["botoes"]
+                   for estado, cores in estados.items() if (razao := _razao_no_menu(cores, lido["menu"])) < 4.5]
+        fracos += [f"{nome} risco {cor}" for cor in lido["riscos"] if cor != "rgb(52, 55, 70)"]
+        assert bool(lido["riscos"]) == (nome == "direito"), lido
+    assert fracos == [], f"{tela}: o menu some no {tema} ({O_MENU_SE_LE_NO_CLARO}): {fracos}"
+
+
 def _perto(a, b):
     return all(abs(x - y) <= 1 for x, y in zip(a, b, strict=True))
 
