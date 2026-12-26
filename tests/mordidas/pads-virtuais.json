@@ -219,7 +219,7 @@
   {
    "o_que": "a volta do modo do jogo padrão derruba os pads no meio do jogo",
    "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
-   "de": "            \"profile\", padrao.ligou_gamepad and self._gamepad_device is not None,\n",
+   "de": "            \"profile\", padrao.ligou_gamepad and _ha_pad_ou_vem_um(self),\n",
    "para": "            \"profile\", False,\n",
    "antigos": []
   },
@@ -1125,29 +1125,29 @@
   {
    "o_que": "o clique em «Ligado» sem par fica no modo que chega",
    "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
-   "de": "depois_do_p1(self.daemon) if flavor is None else None",
-   "para": "None",
+   "de": "                a_caminho = depois_do_p1(self.daemon) if flavor is None else None\n",
+   "para": "                a_caminho = None\n",
    "antigos": []
   },
   {
    "o_que": "o toque segue do jogo enquanto o pad DualSense nasce",
    "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
-   "de": "publicado[\"enabled\"] and _no_jogo_em_foco(self)",
-   "para": "bool(self.daemon.config.gamepad_emulation_enabled) and _no_jogo_em_foco(self)",
+   "de": "        pad = publicado[\"enabled\"] and _no_jogo_em_foco(self)\n",
+   "para": "        pad = bool(self.daemon.config.gamepad_emulation_enabled) and _no_jogo_em_foco(self)\n",
    "antigos": []
   },
   {
    "o_que": "o modo do perfil e o do jogo contam o pad que ainda nasce",
    "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
-   "de": " or depois_do_p1(daemon) is not None",
-   "para": "",
+   "de": "    return no_ar or depois_do_p1(daemon) is not None\n",
+   "para": "    return no_ar\n",
    "antigos": []
   },
   {
    "o_que": "o mouse pedido no meio do nascimento larga o pad que nascia",
    "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
-   "de": "self._gamepad_device is not None or _ha_pad_ou_vem_um(self)",
-   "para": "self._gamepad_device is not None",
+   "de": "                if self._gamepad_device is not None or _ha_pad_ou_vem_um(self):\n",
+   "para": "                if self._gamepad_device is not None:\n",
    "antigos": []
   },
   {
