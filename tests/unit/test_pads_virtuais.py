@@ -2498,8 +2498,9 @@ class TestOVpadNasceNoGadget:
         finally:
             pad.stop()
 
+    @pytest.mark.parametrize("do_sdl", [True, False])
     @pytest.mark.parametrize("inteiro", [True, False])
-    def test_o_comando_no_formato_do_radio_chega_ao_controle(self, ensaio, inteiro):
+    def test_o_comando_no_formato_do_radio_chega_ao_controle(self, ensaio, inteiro, do_sdl):
         from hefesto_dualsense4unix.core import ds_output_report as rep
 
         luzes: list[tuple[int, int, int]] = []
@@ -2515,6 +2516,11 @@ class TestOVpadNasceNoGadget:
             comum[44:47] = bytes((9, 80, 200))
             time.sleep(0.6)
             relato = bytearray(rep.build_bt_report(comum))
+            if do_sdl:
+                relato = bytearray(rep.BT_REPORT_LEN)
+                relato[0], relato[1] = 0x31, 0x02
+                relato[2:2 + len(comum)] = comum
+                relato[-4:] = rep.bt_crc32(relato[:-4]).to_bytes(4, "little")
             relato[-1] ^= 0 if inteiro else 0xFF
             ensaio.jogo.send(bytes(relato))
             assert ensaio.esperar(lambda: pad.output_count + pad.ff_report_estranho_count == 1)

@@ -448,6 +448,13 @@ Sobre o `[2] = 0x10`, o comentário do próprio driver da Sony é honesto e cont
 valendo: *"Tag must be set. Exact meaning is unclear."* **Ele é obrigatório e
 ninguém sabe por quê** — inclusive quem o escreveu.
 
+**Nota de 26/12/2026: o SDL escreve o `0x31` com outro desenho.** O driver de DualSense do SDL
+(`SDL_hidapi_ps5.c`, lido no fonte da 2.32.10) monta `[0] = 0x31`, `[1] = 0x02` e o `common` já em
+`[2..48]`, um byte antes do desenho do kernel, com o mesmo CRC de semente `0xA2` no fim dos 78 bytes. Os
+dois desenhos se distinguem pelo `[1]`: no do kernel o nibble baixo é zero; no do SDL o bit `0x02` vem
+ligado. Quem recebe um `0x31` de um jogo (o controle virtual) traduz os dois
+(`ds_output_report.do_radio_para_o_cabo`); o que o Hefesto escreve no aparelho segue o desenho do kernel.
+
 **O `common` de 47 bytes vale igual nos três ids medidos.** Ou seja: tudo que o
 §2 desta página diz sobre `common[0..46]` continua valendo dentro de um `0x32`
 ou de um `0x39`. Não há um segundo mapa a aprender para os primeiros 47 bytes.

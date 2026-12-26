@@ -11,6 +11,7 @@ USB_REPORT_LEN = 64
 BT_REPORT_LEN = 78
 
 BT_TAG = 0x10
+BT_SEM_ETIQUETA = 0x02
 
 AUDIO_OUTPUT_REPORT_ID = 0x32
 AUDIO_OUTPUT_REPORT_LEN = 142
@@ -112,12 +113,18 @@ def build_bt_report(common: bytes | bytearray, *, seq: int = 0) -> bytearray:
 
 
 def do_radio_para_o_cabo(report: bytes) -> bytes:
-    if len(report) != BT_REPORT_LEN or report[0] != BT_REPORT_ID or not report[2] & BT_TAG:
+    if len(report) != BT_REPORT_LEN or report[0] != BT_REPORT_ID:
+        return report
+    if report[1] & BT_SEM_ETIQUETA:
+        comeco = 2
+    elif report[2] & BT_TAG:
+        comeco = 3
+    else:
         return report
     fim = BT_REPORT_LEN - 4
     if bt_crc32(report[:fim]) != int.from_bytes(report[fim:], "little"):
         return report
-    return bytes((USB_REPORT_ID, *report[3 : 3 + COMMON_LEN]))
+    return bytes((USB_REPORT_ID, *report[comeco : comeco + COMMON_LEN]))
 
 
 def stamp_bt_seq(report: bytearray | list[int], seq: int) -> None:
