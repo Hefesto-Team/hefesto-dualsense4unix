@@ -1222,11 +1222,11 @@ def test_as_fontes_que_mudam_esperam_parar_e_o_jogo_fechar(lar_e3, tmp_path, mon
         await asyncio.to_thread(nova.mkdir)
         await asyncio.sleep(0.8)
         assert _voltas(lar_e3) == 1
+        mudou = time.monotonic()
         await asyncio.to_thread(nova.with_name("3").mkdir)
         jogo[0] = False
-        await asyncio.sleep(0.2)
-        assert _voltas(lar_e3) == 1
         await _ate_e1(lambda: _voltas(lar_e3) == 2)
+        assert time.monotonic() - mudou >= sup.ESPERA_DAS_FONTES_S
         await asyncio.sleep(0.6)
         assert _voltas(lar_e3) == 2
 
