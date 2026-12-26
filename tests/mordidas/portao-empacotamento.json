@@ -165,6 +165,20 @@
       "de": "    \"assets/glyphs\", \"assets/wireplumber\",\n",
       "para": "    \"assets/glyphs\",\n",
       "antigos": []
+    },
+    {
+      "o_que": "o roteiro do enxuto muda uma letra e o fluxo fica no de antes",
+      "arquivo": "scripts/enxuto.py",
+      "de": "LINHAS_DO_CORPO_IGUAL = 4\n",
+      "para": "LINHAS_DO_CORPO_IGUAL = 5\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o fluxo do enxuto perde o endereço do conteúdo fixado",
+      "arquivo": ".github/workflows/enxuto.yml",
+      "de": "          ENXUTO_BLOB: ",
+      "para": "          ENXUTO_COMMIT: ",
+      "antigos": []
     }
   ],
   "nao_mordem": []

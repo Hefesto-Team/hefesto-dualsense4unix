@@ -465,3 +465,14 @@ def test_a_release_publica_onde_esta_o_fonte_de_terceiros(tmp_path: Path) -> Non
     assert re.search(rf"--exigir .*'{FONTES}'", fluxo)
     assert fluxo.count("name: fontes-") == 3
     assert f"`{FONTES}`" in (RELEASE / "changelog.py").read_text(encoding="utf-8")
+
+
+def test_o_fluxo_do_enxuto_baixa_o_roteiro_desta_arvore():
+    roteiro = (RAIZ / "scripts/enxuto.py").read_bytes()
+    certo = {
+        "ENXUTO_BLOB": hashlib.sha1(b"blob %d\0" % len(roteiro) + roteiro, usedforsecurity=False).hexdigest(),
+        "ENXUTO_SOMA": hashlib.sha256(roteiro).hexdigest(),
+    }
+    fluxo = (RAIZ / ".github/workflows/enxuto.yml").read_text(encoding="utf-8")
+    fixados = dict(re.findall(r"^ +(ENXUTO_\w+): (\S+)$", fluxo, re.M))
+    assert fixados == certo, f"scripts/enxuto.py mudou: no enxuto.yml, no mesmo commit, escreva {certo}"

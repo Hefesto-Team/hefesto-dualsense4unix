@@ -24,17 +24,18 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: O roteiro vem da base do pull request ou de um commit fixo com a soma conferida
+      - name: O roteiro vem da base do pull request ou do conteúdo fixado, com a soma conferida
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          ENXUTO_COMMIT: ee4a6cb3a7ef98953dea252c1854c9f3dcd94d18
-          ENXUTO_SOMA: 72acc27ac456f9a2f68d31dda1ce68642ef6deddb6a96bbe867efb7a44e2ccb4
+          GH_TOKEN: ${{ github.token }}
+          ENXUTO_BLOB: ae118591c6eabaa4435b40540b9434e40150ddcb
+          ENXUTO_SOMA: af0d3e77e09a2899dd3027a8cfa9c07e72032423fa42a3611ae6177bacaa5f94
         run: |
           if git cat-file -e "$BASE:scripts/enxuto.py" 2> /dev/null; then
             git show "$BASE:scripts/enxuto.py" > "$RUNNER_TEMP/enxuto.py"
           else
-            curl -fsSL "https://raw.githubusercontent.com/Hefesto-Team/hefesto-dualsense4unix/$ENXUTO_COMMIT/scripts/enxuto.py" -o "$RUNNER_TEMP/enxuto.py"
-            echo "$ENXUTO_SOMA  $RUNNER_TEMP/enxuto.py" | sha256sum -c - || { echo "enxuto: o roteiro baixado não é o do commit fixado; nada rodou"; exit 1; }
+            gh api -H "Accept: application/vnd.github.raw+json" "repos/Hefesto-Team/hefesto-dualsense4unix/git/blobs/$ENXUTO_BLOB" > "$RUNNER_TEMP/enxuto.py"
+            echo "$ENXUTO_SOMA  $RUNNER_TEMP/enxuto.py" | sha256sum -c - || { echo "enxuto: o roteiro baixado não é o fixado; nada rodou"; exit 1; }
           fi
       - name: Consertar e informar
         env:

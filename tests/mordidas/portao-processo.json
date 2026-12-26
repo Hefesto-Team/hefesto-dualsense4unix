@@ -462,14 +462,14 @@
     {
       "o_que": "o enxuto do pull request volta a baixar o roteiro do ramo",
       "arquivo": ".github/workflows/enxuto.yml",
-      "de": "hefesto-dualsense4unix/$ENXUTO_COMMIT/scripts/enxuto.py\"",
-      "para": "hefesto-dualsense4unix/dev/scripts/enxuto.py\"",
+      "de": "/git/blobs/$ENXUTO_BLOB\"",
+      "para": "/contents/scripts/enxuto.py?ref=dev\"",
       "antigos": []
     },
     {
       "o_que": "o roteiro baixado roda sem a soma conferida",
       "arquivo": ".github/workflows/enxuto.yml",
-      "de": "            echo \"$ENXUTO_SOMA  $RUNNER_TEMP/enxuto.py\" | sha256sum -c - || { echo \"enxuto: o roteiro baixado não é o do commit fixado; nada rodou\"; exit 1; }\n",
+      "de": "            echo \"$ENXUTO_SOMA  $RUNNER_TEMP/enxuto.py\" | sha256sum -c - || { echo \"enxuto: o roteiro baixado não é o fixado; nada rodou\"; exit 1; }\n",
       "para": "            true\n",
       "antigos": []
     },

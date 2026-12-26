@@ -1812,13 +1812,11 @@ def test_toda_acao_de_fora_vem_presa_por_sha_e_o_lado_com_chave_nao_baixa_o_pull
                 continue
             assert not re.search(r"\|\s*(sudo\s+)?(ba|z)?sh\b|\|\s*python", linha), f"{fluxo.name}: {linha.strip()}"
             if "raw.githubusercontent.com" in linha:
-                assert re.search(r"/(\$ENXUTO_COMMIT|[0-9a-f]{40})/", linha) and "sha256sum -c" in texto, fluxo.name
+                assert re.search(r"/[0-9a-f]{40}/", linha) and "sha256sum -c" in texto, fluxo.name
     enxuto = (RAIZ / ".github/workflows/enxuto.yml").read_text(encoding="utf-8")
-    fixado = re.search(r"ENXUTO_COMMIT: ([0-9a-f]{40})\n\s+ENXUTO_SOMA: ([0-9a-f]{64})\n", enxuto)
-    assert fixado and 'git show "$BASE:scripts/enxuto.py"' in enxuto and "\npermissions:\n  contents: read\n" in enxuto
+    assert 'git show "$BASE:scripts/enxuto.py"' in enxuto and "\npermissions:\n  contents: read\n" in enxuto
     assert enxuto.index("sha256sum -c") < enxuto.index('python3 "$RUNNER_TEMP/enxuto.py"')
-    do_commit = subprocess.run(["git", "show", f"{fixado[1]}:scripts/enxuto.py"], cwd=RAIZ, capture_output=True, check=False)
-    assert do_commit.returncode or robo.hashlib.sha256(do_commit.stdout).hexdigest() == fixado[2]
+    assert '"repos/Hefesto-Team/hefesto-dualsense4unix/git/blobs/$ENXUTO_BLOB" > "$RUNNER_TEMP/enxuto.py"\n' in enxuto
     assert "merge_group:" in pr and "scripts/conferir.py --ci" in pr and "cancel-in-progress: true" in pr
     alvos = [f.name for f in FLUXOS if "pull_request_target" in f.read_text(encoding="utf-8")]
     assert alvos == ["chegada.yml"]
