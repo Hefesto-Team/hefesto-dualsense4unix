@@ -1988,14 +1988,15 @@ _PACOTE_DO_PRODUTO = os.sep + "hefesto_dualsense4unix" + os.sep
 
 def pilha_do_produto(ident: int, quantas: int = 4) -> str | None:
     import sys
-    import traceback
 
     quadro = sys._current_frames().get(ident)
-    if quadro is None:
-        return None
-    pilha = reversed(traceback.extract_stack(quadro))
-    nossas = [q for q in pilha if _PACOTE_DO_PRODUTO in q.filename][:quantas]
-    return " < ".join(f"{q.name}@{Path(q.filename).name}:{q.lineno}" for q in nossas) or None
+    nossas: list[str] = []
+    while quadro is not None and len(nossas) < quantas:
+        codigo = quadro.f_code
+        if _PACOTE_DO_PRODUTO in codigo.co_filename:
+            nossas.append(f"{codigo.co_name}@{Path(codigo.co_filename).name}:{quadro.f_lineno}")
+        quadro = quadro.f_back
+    return " < ".join(nossas) or None
 
 
 class TravaDaEntrada:

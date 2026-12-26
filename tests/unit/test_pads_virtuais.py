@@ -19534,6 +19534,35 @@ def test_o_doctor_diz_o_fisico_que_ficou_sem_esconderijo(lar, motivo, diz):
     assert "Edge" not in saida
 
 
+def test_o_retrato_de_quem_prende_a_entrada_nao_le_o_disco(monkeypatch):
+    import linecache
+
+    preso, solta = threading.Event(), threading.Event()
+    espaco: dict[str, Any] = {"preso": preso, "solta": solta}
+    exec(compile(
+        "def parado():\n    preso.set()\n    solta.wait(20)\n\n\n"
+        "def desce(n):\n    return desce(n - 1) if n else parado()\n",
+        "/lar/hefesto_dualsense4unix/fundo.py", "exec"), espaco)
+    exec(compile("def de_fora(chama):\n    chama(4)\n", "/lar/outro/fora.py", "exec"), espaco)
+    fio = threading.Thread(target=espaco["de_fora"], args=(espaco["desce"],), daemon=True)
+    fio.start()
+    assert preso.wait(10)
+    lidos: list[Any] = []
+    monkeypatch.setattr(linecache, "cache", {})
+    monkeypatch.setattr(linecache, "checkcache", lambda *a: lidos.append(a))
+    monkeypatch.setattr(linecache, "getline", lambda *a, **_k: lidos.append(a) or "")
+    monkeypatch.setattr(linecache, "updatecache", lambda *a, **_k: lidos.append(a) or [])
+    try:
+        assert gamepad_mod.pilha_do_produto(fio.ident) == (
+            "parado@fundo.py:3 < desce@fundo.py:7 < desce@fundo.py:7 < desce@fundo.py:7")
+        assert gamepad_mod.pilha_do_produto(fio.ident, 9).count("desce@fundo.py:7") == 5
+    finally:
+        solta.set()
+        fio.join(10)
+    assert lidos == [], "2026-12-24-O-RETRATO-DE-QUEM-PRENDE-A-ENTRADA-NAO-LE-O-DISCO-01"
+    assert gamepad_mod.pilha_do_produto(-1) is None
+
+
 @pytest.mark.usefixtures("casa_do_jogo")
 @pytest.mark.parametrize("secundarios", [0, 1, 2, 3])
 @pytest.mark.parametrize(

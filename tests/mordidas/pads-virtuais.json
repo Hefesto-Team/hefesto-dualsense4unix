@@ -1256,6 +1256,13 @@
    "antigos": []
   },
   {
+   "o_que": "o retrato de quem prende a entrada volta a ler o disco com a trava presa",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "    nossas: list[str] = []\n    while quadro is not None and len(nossas) < quantas:\n        codigo = quadro.f_code\n        if _PACOTE_DO_PRODUTO in codigo.co_filename:\n            nossas.append(f\"{codigo.co_name}@{Path(codigo.co_filename).name}:{quadro.f_lineno}\")\n        quadro = quadro.f_back\n",
+   "para": "    if quadro is None:\n        return None\n    pilha = reversed(__import__(\"traceback\").extract_stack(quadro))\n    nossas = [f\"{q.name}@{Path(q.filename).name}:{q.lineno}\" for q in pilha if _PACOTE_DO_PRODUTO in q.filename][:quantas]\n",
+   "antigos": []
+  },
+  {
    "o_que": "o doctor não diz qual serviço deixou o físico sem esconderijo",
    "arquivo": "scripts/doctor.sh",
    "de": "    elif [[ \"${dedup_ok}\" == \"False\" && \"${motivo}\" == *fisico_sem_esconderijo_p* ]]; then\n",
@@ -1274,7 +1281,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 749813,
+  "valor": 751248,
   "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras). Ainda em 26/12, o comando de rádio no desenho que o SDL escreve (728 127 letras) e a régua do apoio do broker que não lê a função HID da máquina. E o teste do diário que guarda o começo do comando estranho do jogo.; 26/12/2026: os testes do modo pedido, que se publica a caminho e só se avisa quando chega, e os cliques e o Freestyle dados no meio do nascimento; 26/12/2026: os testes de quem conta na volta do modo, do ambiente que não esconde o pad de outra máscara, do físico sem esconderijo e do retrato da trava que não lê o disco"
  }
 }
