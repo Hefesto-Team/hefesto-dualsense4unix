@@ -10,9 +10,11 @@ import os
 import re
 import subprocess
 import sys
+import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -35,6 +37,15 @@ DA_CASA = ("OWNER", "MEMBER", "COLLABORATOR")
 PEQUENA = re.compile(r"^\s*update-type:\s*version-update:semver-(patch|minor|major)\s*$", re.M)
 JA_PODE_ENTRAR = re.compile(r"\b(clean|unstable) status\b", re.I)
 ESTADOS = ("ok", "recibo", "consertado", "aviso", "trava", "lembrete", "nao-medido")
+TETO_DO_COMENTARIO = 60_000
+A_CASA_FALA, O_RESTO_DO_MUNDO = "pt", "en"
+SO_DELA = {
+    "pt": "não uma em com dos ao aos à às foi isso isto também você pelo pela mais são há os do no num numa meu minha agora",
+    "en": "the and of to is this that with it when was not are an from now which fix fixes add adds my have has",
+    "es": "el los las y del es cuando esto está también más pero al lo sin mi ahora hay fue desde ya",
+    "outra": "le les des et est une dans pour avec du sur pas cette der die und ist nicht ein eine mit für auf von wird "
+             "il della che di per sono gli nel è het een van niet voor nie się jest że ve bir bu için och att inte",
+}
 
 
 class Recusa(Exception):
@@ -66,9 +77,45 @@ def todas(caminho: str) -> list[dict]:
     return achados
 
 
-def as_falas() -> dict[str, str]:
+def as_falas(lingua: str = A_CASA_FALA) -> dict[str, str]:
     with (RAIZ / "docs/data/mensagens.csv").open(encoding="utf-8", newline="") as aberto:
-        return {linha["id"]: linha["pt"] for linha in csv.DictReader(aberto)}
+        return {linha["id"]: linha.get(lingua) or linha["pt"] for linha in csv.DictReader(aberto)}
+
+
+def as_linguas() -> dict[str, str]:
+    lista = tomllib.loads((RAIZ / "docs/data/linguas.toml").read_text(encoding="utf-8"))
+    return {lingua["sigla"].partition("_")[0]: lingua["nome"] for lingua in lista["lingua"]}
+
+
+def escrito_por_quem_enviou(pr: dict) -> str:
+    modelo = RAIZ / ".github/PULL_REQUEST_TEMPLATE.md"
+    do_modelo = {linha.strip() for linha in modelo.read_text(encoding="utf-8").splitlines()} if modelo.is_file() else set()
+    corpo = "\n".join(linha for linha in (pr.get("body") or "").splitlines()
+                      if re.sub(r"^- \[[xX]\]", "- [ ]", linha.strip()) not in do_modelo)
+    return re.sub(r"<!--.*?-->|```.*?```|`[^`]*`|https?://\S+", " ", f"{pr.get('title') or ''}\n{corpo}", flags=re.S)
+
+
+def lingua_do_pr(pr: dict) -> str:
+    if (pr.get("user") or {}).get("type") == "Bot":
+        return A_CASA_FALA
+    palavras = re.findall(r"[^\W\d_]+", escrito_por_quem_enviou(pr).lower())
+    letras = "".join(palavras)
+    if sum(letra > "\u024f" for letra in letras) * 3 > len(letras):
+        return O_RESTO_DO_MUNDO
+    contas = {lingua: sum(p in dela.split() for p in palavras) for lingua, dela in SO_DELA.items()}
+    segunda, primeira = sorted(contas, key=lambda lingua: contas[lingua])[-2:]
+    if contas[primeira] >= 2 and contas[primeira] > contas[segunda]:
+        return primeira if primeira in as_linguas() else O_RESTO_DO_MUNDO
+    return O_RESTO_DO_MUNDO if len(palavras) >= 25 and not contas[primeira] else A_CASA_FALA
+
+
+def nas_linguas(pr: dict, marca: str, dizer: Callable[[dict[str, str]], str]) -> str:
+    nomes, lingua = as_linguas(), lingua_do_pr(pr)
+    ditos = {sigla: dizer(as_falas(sigla)).removeprefix(marca).strip() for sigla in nomes}
+    na_dela = f"{marca}\n\n{ditos.pop(lingua)}"
+    inteiro = "\n\n".join([na_dela, *(f"<details><summary>{nomes[sigla]}</summary>\n\n{dito}\n\n</details>"
+                                      for sigla, dito in ditos.items())])
+    return inteiro if len(inteiro) <= TETO_DO_COMENTARIO else na_dela
 
 
 def limpar(texto: object, teto: int = 200) -> str:
@@ -330,12 +377,11 @@ def aplicar(entrada: Path) -> int:
     do_ramo = pr["head"]["repo"]["full_name"]
     conclusao = corrida.get("conclusion") or ""
     if conclusao == "action_required":
-        comentar(repo, numero, f"{MARCA}\n\n{as_falas()['robo.espera']}")
+        comentar(repo, numero, nas_linguas(pr, MARCA, lambda falas: falas["robo.espera"]))
         return 0
     mudados = todas(f"/repos/{repo}/pulls/{numero}/files")
     nomes = [a["filename"] for a in mudados]
     commits = todas(f"/repos/{repo}/pulls/{numero}/commits")
-    falas = as_falas()
     try:
         relato = json.loads((entrada / "relato.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -365,7 +411,8 @@ def aplicar(entrada: Path) -> int:
         except Recusa as erro:
             print(f"robo: o conserto não foi gravado: {erro}")
             conserto = "recusado"
-    comentar(repo, numero, compor(relato, falas, conserto, linha_do_mailmap(pr), listas, conclusao, faltam))
+    comentar(repo, numero, nas_linguas(pr, MARCA, lambda falas: compor(
+        relato, falas, conserto, linha_do_mailmap(pr), listas, conclusao, faltam)))
     rotulos = [r for r in os_rotulos(nomes) if r not in {x["name"] for x in pr.get("labels", [])}]
     if rotulos:
         try:
@@ -377,7 +424,8 @@ def aplicar(entrada: Path) -> int:
     if verde and not pr.get("draft") and not conserto.startswith("gravado"):
         pequeno = pequeno_do_dependabot(pr, commits, nomes)
         if pr["user"]["login"] == DEPENDABOT and not pequeno:
-            comentar(repo, numero, f"{MARCA_DA_CHEGADA}\n\n{falas['robo.dependabot-grande']}", MARCA_DA_CHEGADA, True)
+            comentar(repo, numero, nas_linguas(pr, MARCA_DA_CHEGADA, lambda falas: falas["robo.dependabot-grande"]),
+                     MARCA_DA_CHEGADA, True)
         else:
             print(f"robo: {entrar(repo, pr, pequeno, token_do_app)}")
     return 1 if listas == "vermelho" else 0
@@ -385,18 +433,19 @@ def aplicar(entrada: Path) -> int:
 
 def chegada() -> int:
     evento = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
-    pr, repo, falas = evento["pull_request"], evento["repository"]["full_name"], as_falas()
+    pr, repo = evento["pull_request"], evento["repository"]["full_name"]
     if pr.get("author_association") in DA_CASA or pr["user"].get("type") == "Bot":
         return 0
     autor = pr["user"]["login"]
     if evento.get("action") == "closed":
         if pr.get("merged"):
-            api("POST", f"/repos/{repo}/issues/{pr['number']}/comments", {"body": falas["robo.entrou"].format(autor=autor)})
+            corpo = nas_linguas(pr, "", lambda falas: falas["robo.entrou"].format(autor=autor))
+            api("POST", f"/repos/{repo}/issues/{pr['number']}/comments", {"body": corpo.strip()})
         return 0
     donos = RAIZ / ".github/CODEOWNERS"
     equipe = sorted(set(re.findall(r"(?<!\S)@[\w./-]+", donos.read_text(encoding="utf-8")))) if donos.is_file() else []
-    corpo = "\n\n".join([MARCA_DA_CHEGADA, falas["robo.ola"].format(autor=autor), falas["robo.espera"],
-                         f"{' '.join(equipe)} {falas['robo.equipe']}".strip()])
+    corpo = nas_linguas(pr, MARCA_DA_CHEGADA, lambda falas: "\n\n".join([
+        falas["robo.ola"].format(autor=autor), falas["robo.espera"], f"{' '.join(equipe)} {falas['robo.equipe']}".strip()]))
     comentar(repo, pr["number"], corpo, MARCA_DA_CHEGADA, True)
     return 0
 
