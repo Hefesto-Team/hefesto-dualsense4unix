@@ -115,12 +115,14 @@ class _EspiaoDoDiario:
     def __init__(self, real: Any) -> None:
         self.real = real
         self.eventos: list[tuple[str, str]] = []
+        self.campos: list[dict[str, Any]] = []
 
     def __getattr__(self, nivel: str) -> Callable[..., Any]:
         alvo = getattr(self.real, nivel)
 
         def anotar(evento: str, *args: Any, **kw: Any) -> Any:
             self.eventos.append((nivel, evento))
+            self.campos.append(dict(kw))
             return alvo(evento, *args, **kw)
 
         return anotar

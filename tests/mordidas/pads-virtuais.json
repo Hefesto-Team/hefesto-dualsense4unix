@@ -1051,6 +1051,27 @@
    "de": "    monkeypatch.setattr(pad_usb, \"_MARCAS_QUE_FALTAM\", [()])\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "o diário guarda o começo do comando estranho do jogo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "                self._dizer_o_estranho(report)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a mesma forma de comando estranho é dita uma vez só",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "        if visto in self._estranhos_ditos:\n            return\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o diário não diz mais que oito formas estranhas por sessão",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "        if len(self._estranhos_ditos) >= _ESTRANHOS_DITOS_POR_SESSAO:\n            return\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -1064,7 +1085,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 729200,
-  "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras). Ainda em 26/12, o comando de rádio no desenho que o SDL escreve (728 127 letras) e a régua do apoio do broker que não lê a função HID da máquina."
+  "valor": 730600,
+  "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras). Ainda em 26/12, o comando de rádio no desenho que o SDL escreve (728 127 letras) e a régua do apoio do broker que não lê a função HID da máquina. E o teste do diário que guarda o começo do comando estranho do jogo."
  }
 }

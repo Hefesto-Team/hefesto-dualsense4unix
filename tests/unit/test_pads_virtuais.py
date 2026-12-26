@@ -2498,6 +2498,31 @@ class TestOVpadNasceNoGadget:
         finally:
             pad.stop()
 
+    def test_o_diario_guarda_o_comeco_do_comando_estranho_uma_vez_por_forma(
+            self, ensaio, monkeypatch):
+        from hefesto_dualsense4unix.integrations import uhid_gamepad
+
+        espiao = _EspiaoDoDiario(uhid_gamepad.logger)
+        monkeypatch.setattr(uhid_gamepad, "logger", espiao)
+        pad = ensaio.pad()
+        ensaio.enumerado = ("hidraw9", INTERFACE_DO_GADGET)
+        try:
+            assert pad.start() and ensaio.esperar(lambda: pad.is_bound)
+            time.sleep(0.6)
+            estranho = bytes((0x08, 0x26, 0x01)) + bytes(45)
+            for _ in range(3):
+                ensaio.jogo.send(estranho)
+            for outro in range(0x10, 0x1B):
+                ensaio.jogo.send(bytes((outro,)) + bytes(10))
+            assert ensaio.esperar(lambda: pad.ff_report_estranho_count == 14)
+            ditos = [campos for (_nivel, evento), campos in zip(espiao.eventos, espiao.campos, strict=True)
+                     if evento == "uhid_saida_estranha"]
+            assert ditos[0] == {"player": pad.player, "report_id": 0x08, "tamanho": 48,
+                                "comeco": "082601" + "00" * 13}
+            assert [d["report_id"] for d in ditos] == [0x08, *range(0x10, 0x17)]
+        finally:
+            pad.stop()
+
     @pytest.mark.parametrize("do_sdl", [True, False])
     @pytest.mark.parametrize("inteiro", [True, False])
     def test_o_comando_no_formato_do_radio_chega_ao_controle(self, ensaio, inteiro, do_sdl):

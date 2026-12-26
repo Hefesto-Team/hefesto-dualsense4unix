@@ -252,6 +252,9 @@ def os_bits_dos_botoes(nomes: Collection[str]) -> int:
     return bits
 
 
+_ESTRANHOS_DITOS_POR_SESSAO = 8
+_COMECO_DO_ESTRANHO = 16
+
 _TOUCH_POINT_OFFSETS = (32, 36)
 _TOUCH_INACTIVE = 0x80
 
@@ -501,6 +504,7 @@ class UhidDualSense(entrega_a_parte.PadAParte):
     _rumble_parada_sdl_count: int = 0
     _output_id_estranho_count: int = 0
     _output_id_estranho_amostra: tuple[int, int] | None = None
+    _estranhos_ditos: set[tuple[int, int]] = field(default_factory=set)
     _rumble_anel: list[tuple[float, int, int, int, int, int, str]] = field(
         default_factory=list
     )
@@ -893,6 +897,7 @@ class UhidDualSense(entrega_a_parte.PadAParte):
             self._rumble_parada_sdl_count = 0
             self._output_id_estranho_count = 0
             self._output_id_estranho_amostra = None
+            self._estranhos_ditos = set()
             self._rumble_anel = []
             self._started = False
             self._game_open = False
@@ -1365,6 +1370,16 @@ class UhidDualSense(entrega_a_parte.PadAParte):
         elif event_type == UHID_SET_REPORT:
             self._reply_set_report(data)
 
+    def _dizer_o_estranho(self, report: bytes) -> None:
+        visto = (report[0], len(report))
+        if visto in self._estranhos_ditos:
+            return
+        if len(self._estranhos_ditos) >= _ESTRANHOS_DITOS_POR_SESSAO:
+            return
+        self._estranhos_ditos.add(visto)
+        logger.info("uhid_saida_estranha", player=self.player, report_id=report[0],
+                    tamanho=len(report), comeco=bytes(report[:_COMECO_DO_ESTRANHO]).hex())
+
     def _handle_output(self, data: bytes) -> None:
         payload_size = struct.unpack("<H", data[4 + HID_MAX_DESCRIPTOR_SIZE:
                                                 6 + HID_MAX_DESCRIPTOR_SIZE])[0]
@@ -1374,6 +1389,7 @@ class UhidDualSense(entrega_a_parte.PadAParte):
             if len(report) >= 1:
                 self._output_id_estranho_count += 1
                 self._output_id_estranho_amostra = (report[0], len(report))
+                self._dizer_o_estranho(report)
             return
         eco = self._e_eco_do_driver(report[1:])
         if eco and _e_eco_puro(report[1:]):
