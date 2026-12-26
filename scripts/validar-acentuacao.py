@@ -19,9 +19,6 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import linguas
-
 A = "á"
 E = "é"
 I_ = "í"
@@ -727,15 +724,25 @@ def de_outra_lingua(raiz: Path) -> tuple[re.Pattern[str] | None, re.Pattern[str]
     arquivo = raiz / LISTA_DAS_LINGUAS
     if not arquivo.is_file():
         return None, None
-    conf = linguas.tomllib.loads(arquivo.read_text(encoding="utf-8"))
+    try:
+        import tomllib
+    except ModuleNotFoundError:
+        import tomli as tomllib  # type: ignore[no-redef]
+
+    conf = tomllib.loads(arquivo.read_text(encoding="utf-8"))
     pastas = [re.escape(pasta).replace(re.escape("{lingua}"), "[^/]+") for pasta in conf["pastas"]]
     onde_pode = re.compile("^(?:" + "|".join([re.escape(LISTA_DAS_LINGUAS), *pastas]) + ")")
     frases = {lingua["nome"] for lingua in conf["lingua"] if lingua["sigla"] != conf["partida"]}
-    for po in sorted((raiz / "po").glob("*.po")):
-        for entrada in linguas.ler_po(po.read_text(encoding="utf-8"))[1]:
-            frases.update(forma for forma in entrada.msgstr
-                          if forma not in (entrada.msgid, entrada.plural) and " " in forma.strip()
-                          and len(forma) >= MENOR_FRASE_DE_OUTRA_LINGUA)
+    leitor = Path(__file__).resolve().with_name("linguas.py")
+    if leitor.is_file():
+        sys.path.insert(0, str(leitor.parent))
+        import linguas
+
+        for po in sorted((raiz / "po").glob("*.po")):
+            for entrada in linguas.ler_po(po.read_text(encoding="utf-8"))[1]:
+                frases.update(forma for forma in entrada.msgstr
+                              if forma not in (entrada.msgid, entrada.plural) and " " in forma.strip()
+                              and len(forma) >= MENOR_FRASE_DE_OUTRA_LINGUA)
     if not frases:
         return onde_pode, None
     return onde_pode, re.compile(_como_arvore_de_prefixos(frases).join((r"(?<![^\W_])(?:", r")(?![^\W_])")))

@@ -111,6 +111,27 @@
    "de": "    achados = [a for a in _achados(path, raiz) if _em_prosa(path, a[4], a[1])]",
    "para": "    achados = [(n - 1, 0, a, c, t) for n, a, c, t in checar_arquivo(path, raiz)]",
    "antigos": []
+  },
+  {
+   "o_que": "o portão dos acentos roda sozinho na árvore que não tem a lista das línguas",
+   "arquivo": "scripts/validar-acentuacao.py",
+   "de": "    if not arquivo.is_file():\n        return None, None",
+   "para": "    import linguas\n    if not arquivo.is_file():\n        return None, None",
+   "antigos": []
+  },
+  {
+   "o_que": "o portão dos acentos não roda código da árvore que lê",
+   "arquivo": "scripts/validar-acentuacao.py",
+   "de": "        sys.path.insert(0, str(leitor.parent))",
+   "para": "        sys.path.insert(0, str(raiz / \"scripts\"))",
+   "antigos": []
+  },
+  {
+   "o_que": "o portão copiado sozinho segue sem o leitor do catálogo",
+   "arquivo": "scripts/validar-acentuacao.py",
+   "de": "    if leitor.is_file():",
+   "para": "    if leitor:",
+   "antigos": []
   }
  ],
  "nao_mordem": []

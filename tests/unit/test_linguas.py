@@ -3,6 +3,8 @@ from __future__ import annotations
 import gettext
 import importlib.util
 import json
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -217,6 +219,38 @@ def test_outra_lingua_so_mora_nas_pastas_das_linguas(tmp_path: Path) -> None:
         assert acentuacao.gravar(guia, tmp_path) == 0 and guia.read_bytes() == antes
     finally:
         acentuacao.de_outra_lingua.cache_clear()
+
+
+@pytest.mark.parametrize("com_a_lista", [False, True])
+def test_o_portao_dos_acentos_roda_copiado_sozinho(tmp_path: Path, com_a_lista: bool) -> None:
+    copia = tmp_path / "scripts/validar-acentuacao.py"
+    copia.parent.mkdir()
+    copia.write_bytes((RAIZ / "scripts/validar-acentuacao.py").read_bytes())
+    texto = tmp_path / "guia.md"
+    for frase, rc in (("O guia do controle.\n", 0), ("A configura" + "cao do controle.\n", 1)):
+        texto.write_text(frase, encoding="utf-8")
+        saiu = subprocess.run([sys.executable, str(copia), "--check-file", str(texto)], text=True, check=False,
+                              cwd=RAIZ if com_a_lista else tmp_path, capture_output=True)
+        assert saiu.returncode == rc and "Traceback" not in saiu.stderr, saiu.stdout + saiu.stderr
+
+
+@pytest.mark.parametrize("copiado", [False, True])
+def test_o_portao_dos_acentos_nao_roda_codigo_da_arvore_que_le(tmp_path: Path, copiado: bool) -> None:
+    lida, portao = tmp_path / "lida", RAIZ / "scripts/validar-acentuacao.py"
+    for pasta in ("docs/data", "po", "scripts"):
+        (lida / pasta).mkdir(parents=True)
+    (lida / "docs/data/linguas.toml").write_bytes(linguas.LISTA.read_bytes())
+    (lida / "po/en.po").write_text('msgid "Perfil aplicado."\nmsgstr "Profile applied to it."\n', encoding="utf-8")
+    (lida / "scripts/linguas.py").write_text(
+        "from pathlib import Path\nPath(__file__).with_name('rodou').touch()\n"
+        "def ler_po(texto):\n    return None, []\n", encoding="utf-8")
+    (lida / "guia.md").write_text("Profile applied to it.\n", encoding="utf-8")
+    if copiado:
+        portao = Path(shutil.copy2(portao, tmp_path))
+    saiu = subprocess.run([sys.executable, str(portao), "--check-file", str(lida / "guia.md")], cwd=lida, text=True,
+                          capture_output=True, check=False)
+    assert not (lida / "scripts/rodou").exists()
+    assert saiu.returncode == (0 if copiado else 1) and "Traceback" not in saiu.stderr, saiu.stdout + saiu.stderr
 
 
 PASSOS = [
