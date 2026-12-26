@@ -1445,6 +1445,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .ar-rot,.radio .ar-rot button.rotulo{height:20px}
   .radio .sala{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:2px}
   .radio .sala > .lugar.aberto{grid-column:1 / -1;order:1}
+  .radio .sala > .lugar:nth-child(odd of :not(.aberto)):nth-last-child(1 of :not(.aberto)){grid-column:1 / -1}
   .radio .sala > .lugar{--ad:var(--cor-do-grupo,var(--comment));padding:0;gap:0}
   .radio .lugar-topo{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 10px;
                      border-radius:8px;background:color-mix(in srgb,var(--ad) 11%,var(--panel))}

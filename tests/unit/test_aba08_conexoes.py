@@ -6100,3 +6100,31 @@ def test_o_clique_no_convite_abre_a_medida_e_sem_controle_no_radio_recusa_dizend
     with pytest.raises(RuntimeError, match="controle ligado sem fio"):
         descobrir(ctx, {"alvo": "1a86:e429", "evento": "click"}, _Ponte())
     assert a08._DESCOBERTA.passo == ""
+
+
+AS_FILAS_DA_SALA = r"""(function(){
+  var s = document.querySelector('.radio .sala'), filas = {};
+  s.querySelectorAll(':scope > .lugar').forEach(function(l){
+    var r = l.getBoundingClientRect();
+    (filas[Math.round(r.top)] = filas[Math.round(r.top)] || []).push([l.classList.contains('aberto'), r.width]); });
+  return JSON.stringify([s.getBoundingClientRect().width, Object.keys(filas).map(Number).sort(function(a, b){
+    return a - b; }).map(function(y){ return filas[y]; })]);
+})()"""
+
+
+@pytest.mark.parametrize("vista", [(1800, 1000), VISTA, (606, 404)], ids=["1800", "1212", "606"])
+def test_o_adaptador_fechado_sozinho_na_fila_tem_a_largura_do_aberto(como_a_janela, vista):
+    _a_08()
+    salas = [(n, aberto) for n in (2, 3, 4, 5) for aberto in ("L0", f"L{n - 1}", "")]
+    passos = [NA_ABA % "adaptadores"]
+    for n, aberto in salas:
+        cena = {**a_sala_de(n, 1, 0), "aberto": aberto, "fechados": [f"L{i}" for i in range(n) if f"L{i}" != aberto]}
+        campos = {k: v for k, v in cx.campos_da_secao(cena).items() if isinstance(v, (str, list))}
+        passos += [f"({APLICAR})({json.dumps(campos)}); 1", AS_FILAS_DA_SALA]
+    for (n, aberto), lido in zip(salas, _no_webkit(PAGINA_aprovado, vista, passos)[2::2], strict=True):
+        sala, filas = json.loads(lido)
+        fechados = n - bool(aberto)
+        assert [len(f) for f in filas] == [2] * (fechados // 2) + [1] * (fechados % 2) + [1] * bool(aberto)
+        assert [a for f in filas for a, _w in f].count(True) == bool(aberto)
+        for fila in filas:
+            assert sum(w for _a, w in fila) + 6 * (len(fila) - 1) == pytest.approx(sala, abs=1)
