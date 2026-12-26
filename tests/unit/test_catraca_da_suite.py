@@ -1497,11 +1497,23 @@ def test_o_comando_citado_na_memoria_dos_controles_existe():
         "x.flag: hefesto plugin ligar", "y.flag: hefesto plugin ligar"]
 
 
+def _versao_do_python_do_sistema():
+    sistema = _run(["bash", "-c", ". scripts/lib/saude_da_venv.sh && python_do_sistema"],
+                   cwd=RAIZ).stdout.strip()
+    if not sistema:
+        return ""
+    return _run([sistema, "-c", "import sys; print('%d.%d' % sys.version_info[:2])"]).stdout.strip()
+
+
 def _raiz_com_a_venv(pasta):
     if (RAIZ / ".venv").is_dir():
         return RAIZ
     if not Path(sys.prefix, "pyvenv.cfg").is_file():
         pytest.skip("o run.sh pede uma .venv, e este Python é o do sistema")
+    daqui = f"{sys.version_info[0]}.{sys.version_info[1]}"
+    do_sistema = _versao_do_python_do_sistema()
+    if do_sistema and do_sistema != daqui:
+        pytest.skip(f"o run.sh recusa a .venv de outro Python: este é o {daqui}, o do sistema é o {do_sistema}")
     pasta.mkdir()
     for nome in os.listdir(RAIZ):
         if nome not in (".git", "run.sh"):
@@ -1695,3 +1707,18 @@ def test_a_preparacao_diz_o_que_falta_no_idioma_de_cada_distribuicao(
         assert "sudo" not in linha
     else:
         assert f"{comando} " in linha
+
+
+def test_a_arvore_com_a_venv_nao_se_monta_com_o_python_de_outra_versao(tmp_path, monkeypatch):
+    modulo = sys.modules[__name__]
+    raiz = tmp_path / "raiz"
+    raiz.mkdir()
+    prefixo = tmp_path / "prefixo"
+    prefixo.mkdir()
+    (prefixo / "pyvenv.cfg").write_text("version = 9.9\n", encoding="utf-8")
+    monkeypatch.setattr(modulo, "RAIZ", raiz)
+    monkeypatch.setattr(sys, "prefix", str(prefixo))
+    monkeypatch.setattr(modulo, "_versao_do_python_do_sistema", lambda: "9.9")
+    with pytest.raises(pytest.skip.Exception, match="de outro Python"):
+        _raiz_com_a_venv(tmp_path / "arvore")
+    assert not (tmp_path / "arvore").exists()
