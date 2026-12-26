@@ -2254,8 +2254,8 @@
   {
    "o_que": "o recibo antigo de árvore mudada não se leva à árvore",
    "arquivo": "scripts/bancada/contrato.py",
-   "de": "            and volta[\"data\"] >= da_arvore.get(nome, volta)[\"data\"] and not volta[\"commit\"].endswith(\"-mudado\")}\n",
-   "para": "            and volta[\"data\"] >= da_arvore.get(nome, volta)[\"data\"]}\n",
+   "de": " and not volta[\"commit\"].endswith(\"-mudado\")\n",
+   "para": "\n",
    "antigos": []
   },
   {
@@ -2289,8 +2289,8 @@
   {
    "o_que": "o recibo diz o módulo medido",
    "arquivo": "scripts/bancada/rodar.py",
-   "de": " + (f\" ({ditos})\" if (ditos := os_modulos_ditos(r)) else \"\")",
-   "para": "",
+   "de": "(f\" ({ditos})\" if ditos else \"\")",
+   "para": "\"\"",
    "antigos": []
   },
   {
