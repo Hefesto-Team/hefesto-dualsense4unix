@@ -541,7 +541,7 @@ def a_vez_da_extensao(mod_id: str, lugares: Lugares, de: DeQueAVez, *, prazo: fl
         raise InstalacaoRecusadaError(f"{recusa}: {exc.strerror or exc}.") from exc
     if fd is None:
         logger.warning("mods_sem_a_vez", mod=mod_id, de=de)
-        raise InstalacaoRecusadaError(f"{recusa}: outra mudança segue em curso. Tente de novo.")
+        raise InstalacaoRecusadaError(f"{recusa}.")
     try:
         yield
     finally:

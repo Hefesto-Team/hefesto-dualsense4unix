@@ -1091,7 +1091,7 @@ def test_quem_troca_o_codigo_espera_o_preparo_acabar(lar_e3, tmp_path, monkeypat
         while _voltas(lar_e3) == antes and time.monotonic() < limite:
             time.sleep(0.02)
         entrada = _entrada(lar_e3)
-        with pytest.raises(InstalacaoRecusadaError, match="outra mudança"):
+        with pytest.raises(InstalacaoRecusadaError, match=r"»[^:.]*\.$"):
             {"voltar": lambda: instalador.voltar("exemplo", lugares=lar_e3),
              "voltar_sozinha": lambda: instalador.voltar_para_a_anterior(
                  lar_e3, "exemplo", entrada.commit),
@@ -9099,7 +9099,8 @@ def test_a_vez_que_nao_chega_recusa_no_prazo_e_nada_grava(lar_e1, monkeypatch):
     manifesto = _manifesto_dos_ditos(lar_e1)
     monkeypatch.setattr(opcoes, "PRAZO_DA_VEZ_S", 0.1)
     trava = _a_trava_das_opcoes(manifesto, lar_e1)
-    with _outro_segura(trava), pytest.raises(InstalacaoRecusadaError, match="outra mudança"):
+    with _outro_segura(trava), pytest.raises(
+            InstalacaoRecusadaError, match=r"^A opção de «[^»]+» não foi gravada\.$"):
         opcoes.guardar(manifesto, "forca", 30, lar_e1)
     assert opcoes.ler(manifesto, lar_e1)["forca"] == 100
 
