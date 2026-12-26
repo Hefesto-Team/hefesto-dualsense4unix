@@ -166,12 +166,12 @@ processo,src/hefesto_dualsense4unix/mods/instalador.py,_rodar_fora_da_caixa
 processo,src/hefesto_dualsense4unix/mods/instalador.py,perguntar_ao_remoto
 processo,src/hefesto_dualsense4unix/mods/kit/hefesto_mod.py,PortaDeEnsaio._subir
 processo,src/hefesto_dualsense4unix/mods/kit/hefesto_mod.py,desenhar_a_janela
-processo,src/hefesto_dualsense4unix/mods/supervisor.py,Supervisor._abrir
+processo,src/hefesto_dualsense4unix/mods/supervisor.py,Supervisor._abrir_com
 processo,src/hefesto_dualsense4unix/mods/supervisor.py,Supervisor._abrir_o_proxy
-processo,src/hefesto_dualsense4unix/mods/supervisor.py,bwrap_aceita_o_tamanho
 processo,src/hefesto_dualsense4unix/mods/supervisor.py,bwrap_fecha_o_userns
 processo,src/hefesto_dualsense4unix/mods/supervisor.py,mudar_por_dentro_da_caixa
 processo,src/hefesto_dualsense4unix/mods/supervisor.py,sondar_o_pasta
+processo,src/hefesto_dualsense4unix/utils/bwrap.py,_ajuda_do_bwrap
 processo,src/hefesto_dualsense4unix/utils/maquina.py,autorizar_o_acionador
 processo,src/hefesto_dualsense4unix/utils/memoria_dos_controles.py,Bluetooth._systemctl
 processo,src/hefesto_dualsense4unix/utils/memoria_dos_controles.py,Sistema._systemctl_do_usuario
