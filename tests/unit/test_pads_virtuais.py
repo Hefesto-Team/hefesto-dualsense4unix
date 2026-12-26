@@ -2105,6 +2105,7 @@ class KernelDeMentira:
         self.proximo_menor = 0
         self.concedidos: list[tuple[str, int]] = []
         self.padrao: set[str] = set()
+        self.nascem: list = []
 
     def povoar(self, grupo):
         nome = os.path.basename(grupo)
@@ -2146,11 +2147,25 @@ class KernelDeMentira:
             self.padrao.discard(sub)
         os.rmdir(caminho)
 
+    def ligar(self):
+        vhci = Path(self.raizes.plataforma) / "vhci_hcd.0"
+        for porta, menor, rdev in self.nascem:
+            linhas = (vhci / "status").read_text().splitlines()
+            linhas[porta + 1] = f"hs {porta} 6 3 0 0 1-{porta}"
+            _escrever(vhci / "status", "\n".join(linhas))
+            hid = f"usb1/1-{porta}/1-{porta}:1.0/0003:054C:0CE6.0001"
+            _escrever(vhci / hid / f"hidraw/hidraw{menor}/dev", f"240:{menor}")
+            no = Path(self.raizes.dev) / f"hidraw{menor}"
+            _escrever(no, "")
+            self.rdev[str(no)] = os.makedev(240, rdev)
+        return socket.socketpair()
+
     def ops(self) -> broker.PadUsbOps:
         return broker.PadUsbOps(
             self.raizes,
             remover=self.remover,
             povoar=self.povoar,
+            par_de_sockets=self.ligar,
             abrir=lambda p: os.open(p, os.O_PATH | os.O_CLOEXEC | os.O_NOFOLLOW),
             rdev_de=lambda fd: self.rdev[os.readlink(f"/proc/self/fd/{fd}")],
             conceder=lambda fd, uid: self.concedidos.append(
@@ -2225,6 +2240,17 @@ class TestOBrokerMontaOGadgetSoHid:
         assert (porta, devid, velocidade) == ("0", "0", "3")
         assert resposta["porta"] == 0
         assert kernel.concedidos == [(str(Path(kernel.raizes.dev) / "hidg0"), 1000)]
+
+    @pytest.mark.parametrize("rdev", [7, 9])
+    @pytest.mark.parametrize("p", range(4))
+    def test_so_o_hidraw_do_pad_abre_e_antes_do_hidg(self, kernel, monkeypatch, p, rdev):
+        monkeypatch.setattr(broker, "PAD_USB_ESPERA_DO_HIDRAW_S", 0.05)
+        kernel.nascem, t = [(p + 4, 8, 8), (p, 7, rdev)], time.monotonic()
+        _, fd = kernel.estado().handle_line(7, 1000, _pedido(f"hefesto-pad-0{p + 1}-02fe008a0001"))
+        os.close(fd)
+        abertos = [Path(n).name for n, _ in kernel.concedidos]
+        assert abertos == (["hidraw7", "hidg0"] if rdev == 7 else ["hidg0"])
+        assert time.monotonic() < t + 2
 
     def test_a_porta_livre_pula_a_linha_torta_e_a_ocupada(self, kernel):
         status = Path(kernel.raizes.plataforma) / "vhci_hcd.0/status"

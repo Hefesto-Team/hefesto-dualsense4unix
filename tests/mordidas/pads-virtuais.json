@@ -1268,6 +1268,34 @@
    "de": "    elif [[ \"${dedup_ok}\" == \"False\" && \"${motivo}\" == *fisico_sem_esconderijo_p* ]]; then\n",
    "para": "    elif false; then\n",
    "antigos": []
+  },
+  {
+   "o_que": "o broker não abre o hidraw do pad que ligou, e o udev libera o nó de entrada antes",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "                            self._conceder(fd, uid)\n                            return no\n",
+   "para": "                            return no\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o broker abre o nó sem conferir que o número é o do pad da porta",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "                                and self._rdev_de(fd) == os.makedev(int(maior), int(menor))):\n",
+   "para": "                                and self._rdev_de(fd) >= 0):\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o broker abre o hidraw de qualquer porta",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "            if len(campos) < 7 or not campos[1].isdigit() or int(campos[1]) != porta:\n                continue\n            if campos[2]",
+   "para": "            if len(campos) < 7 or int(campos[1]) < porta + 4:\n                continue\n            if campos[2]",
+   "antigos": []
+  },
+  {
+   "o_que": "o hidraw que nunca nasce segura o broker",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "        limite = time.monotonic() + PAD_USB_ESPERA_DO_HIDRAW_S\n",
+   "para": "        limite = time.monotonic() + 4.0\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -1281,7 +1309,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 751248,
+  "valor": 752588,
   "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras). Ainda em 26/12, o comando de rádio no desenho que o SDL escreve (728 127 letras) e a régua do apoio do broker que não lê a função HID da máquina. E o teste do diário que guarda o começo do comando estranho do jogo.; 26/12/2026: os testes do modo pedido, que se publica a caminho e só se avisa quando chega, e os cliques e o Freestyle dados no meio do nascimento; 26/12/2026: os testes de quem conta na volta do modo, do ambiente que não esconde o pad de outra máscara, do físico sem esconderijo e do retrato da trava que não lê o disco"
  }
 }

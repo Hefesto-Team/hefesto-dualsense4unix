@@ -1446,6 +1446,8 @@ _VELOCIDADES = {"low-speed": 1, "full-speed": 2, "high-speed": 3, "super-speed":
 _VELOCIDADE_PADRAO = 3
 _QUIRK_QUE_ATRASA = 0x2000
 PAD_USB_ESPERA_DA_ENUMERACAO_S = 5.0
+PAD_USB_ESPERA_DO_HIDRAW_S = 1.0
+_PASSO_DO_HIDRAW_S = 0.002
 _PASSO_DA_ESPERA_S = 0.02
 
 
@@ -1633,19 +1635,62 @@ class PadUsbOps:
                 except OSError as exc:
                     _log("pad_usb_quirk_nao_voltou", par=chave[:-1], errno=exc.errno)
 
-    def _quirks_do_pad(self, porta: int, prazo_s: float) -> int | None:
+    def _aparelhos_da_porta(self, porta: int) -> list[str] | None:
         vhci = f"{self.raizes.plataforma}/vhci_hcd.0"
+        for linha in _ler_attr(f"{vhci}/status").splitlines()[1:]:
+            campos = linha.split()
+            if len(campos) < 7 or not campos[1].isdigit() or int(campos[1]) != porta:
+                continue
+            if campos[2].isdigit() and int(campos[2]) == _VHCI_LIVRE:
+                return None
+            with contextlib.suppress(OSError):
+                return [f"{vhci}/{bus}/{campos[6]}" for bus in sorted(os.listdir(vhci))
+                        if bus.startswith("usb") and os.path.isdir(f"{vhci}/{bus}/{campos[6]}")]
+        return []
+
+    def _hidraws_da_porta(self, porta: int) -> list[str] | None:
+        aparelhos = self._aparelhos_da_porta(porta)
+        if aparelhos is None:
+            return None
+        nos: list[str] = []
+        for aparelho in aparelhos:
+            interface = f"{aparelho}/{os.path.basename(aparelho)}:1.0"
+            with contextlib.suppress(OSError):
+                for hid in os.listdir(interface):
+                    if _ID_DO_APARELHO_HID_RE.match(hid):
+                        nos += [f"{interface}/{hid}/hidraw/{no}"
+                                for no in os.listdir(f"{interface}/{hid}/hidraw")]
+        return nos
+
+    def ceder_hidraw(self, porta: int, uid: int) -> str | None:
+        limite = time.monotonic() + PAD_USB_ESPERA_DO_HIDRAW_S
+        while True:
+            nos = self._hidraws_da_porta(porta)
+            if nos is None:
+                return None
+            for pasta in nos:
+                no = f"{self.raizes.dev}/{os.path.basename(pasta)}"
+                with contextlib.suppress(OSError):
+                    fd = self._abrir(no)
+                    try:
+                        maior, _, menor = _ler_attr(f"{pasta}/dev").partition(":")
+                        if (maior.isdigit() and menor.isdigit()
+                                and self._rdev_de(fd) == os.makedev(int(maior), int(menor))):
+                            self._conceder(fd, uid)
+                            return no
+                    finally:
+                        os.close(fd)
+            if time.monotonic() >= limite:
+                return None
+            time.sleep(_PASSO_DO_HIDRAW_S)
+
+    def _quirks_do_pad(self, porta: int, prazo_s: float) -> int | None:
         limite = time.monotonic() + prazo_s
         while True:
-            for linha in _ler_attr(f"{vhci}/status").splitlines()[1:]:
-                campos = linha.split()
-                if len(campos) < 7 or not campos[1].isdigit() or int(campos[1]) != porta:
-                    continue
-                with contextlib.suppress(OSError):
-                    for bus in sorted(os.listdir(vhci)):
-                        valor = _ler_attr(f"{vhci}/{bus}/{campos[6]}/quirks")
-                        if bus.startswith("usb") and valor:
-                            return int(valor, 16)
+            for aparelho in self._aparelhos_da_porta(porta) or ():
+                valor = _ler_attr(f"{aparelho}/quirks")
+                if valor:
+                    return int(valor, 16)
             if time.monotonic() >= limite:
                 return None
             time.sleep(_PASSO_DA_ESPERA_S)
@@ -2980,6 +3025,11 @@ class BrokerState:
         try:
             self._pad_ops.montar(nome, serial, descritor, udcs[0], (vendor, product))
             porta = self._pad_ops.ligar(udcs[0], porta_do_serial(serial), (vendor, product))
+            comeco = time.monotonic()
+            hidraw = self._pad_ops.ceder_hidraw(porta, uid_do_pad)
+            self._log("pad_usb_hidraw_cedido" if hidraw else "pad_usb_hidraw_nao_cedido",
+                      gadget=nome, porta=porta, node=hidraw or "-",
+                      esperou_ms=round((time.monotonic() - comeco) * 1000))
             fd = self._pad_ops.ceder_hidg(nome, uid_do_pad)
         except OSError as exc:
             with contextlib.suppress(OSError):
