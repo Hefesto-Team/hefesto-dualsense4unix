@@ -754,8 +754,12 @@ def test_o_aviso_fica_laranja_no_tema_e_fora_dele():
 OS_SELOS = r"""(function(html){
   document.body.insertAdjacentHTML('beforeend', '<div id="selos">' + html + '</div>');
   return JSON.stringify({selos: Array.from(document.querySelectorAll('#selos .selo')).map(function(e){
-    var s = getComputedStyle(e);
-    return {cara: [s.backgroundColor, s.color, s.boxShadow], sinal: e.querySelector('.sg').textContent,
+    var s = getComputedStyle(e), f = e.querySelector('.sg svg'), t = document.createRange(), c, base;
+    if(f){ t.selectNodeContents(e.lastChild); c = f.getBoundingClientRect();
+      base = f.parentNode.appendChild(document.createElement('i')); base.style.cssText = 'display:inline-block';
+      f = {lida: f.getAttribute('aria-hidden') !== 'true' || f.textContent, naCor: getComputedStyle(f).stroke === s.color,
+           daLetra: c.height / t.getBoundingClientRect().height, abaixo: c.bottom - base.getBoundingClientRect().bottom}; }
+    return {cara: [s.backgroundColor, s.color, s.boxShadow], figura: f, sinal: e.querySelector('.sg').textContent,
             palavra: e.lastChild.textContent, cabe: e.scrollWidth <= e.clientWidth}; })});
 })(%s)"""
 
@@ -767,8 +771,11 @@ def test_o_selo_de_falha_tem_a_cor_do_de_aviso_e_diz_outra_coisa():
     caiu, mudou, sem_pad = vizinha._no_webkit("09-sistema.html", (1212, 809), [passo])[0]["selos"]
     assert caiu == sem_pad
     assert caiu["cara"] == mudou["cara"] and caiu["cabe"]
-    assert (caiu["sinal"], caiu["palavra"]) == ("\N{MULTIPLICATION SIGN}", "FALHA")
-    assert (mudou["sinal"], mudou["palavra"]) == ("!", "AVISO")
+    assert (caiu["sinal"], caiu["palavra"]) == ("", "FALHA")
+    assert (mudou["figura"], mudou["sinal"], mudou["palavra"]) == (None, "!", "AVISO")
+    figura = caiu["figura"]
+    assert not figura["lida"] and figura["naCor"], figura
+    assert 0.4 < figura["daLetra"] < 0.8 and abs(figura["abaixo"]) < 1, figura
 
 
 def test_o_audio_que_nao_esta_bem_diz_a_frase_e_nao_o_rotulo_do_ok():

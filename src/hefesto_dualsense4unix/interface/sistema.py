@@ -73,7 +73,9 @@ SEM_DONO = (
 NAO_DEU = "—"
 
 OK, AVISO, INFO, NEUTRO = "ok", "warn", "info", ""
-GLIFO_OK, GLIFO_AVISO, GLIFO_FALHA, GLIFO_INFO, GLIFO_NENHUM = "✓", "!", "×", "◆", ""
+GLIFO_OK, GLIFO_AVISO, GLIFO_FALHA, GLIFO_INFO, GLIFO_NENHUM = "✓", "!", "figura-falha", "◆", ""
+FIGURAS = {GLIFO_FALHA: '<svg class="fg" viewBox="0 0 10 10" aria-hidden="true">'
+                        '<path d="M1 1 9 9M9 1 1 9"/></svg>'}
 
 
 class Linha(NamedTuple):
@@ -93,6 +95,10 @@ class Leitura(NamedTuple):
     perfil: str | None = None
     sessao: str | None = None
     adaptadores: int | None = None
+
+
+def desenho_do_glifo(g: str) -> str:
+    return FIGURAS.get(g) or html.escape(g)
 
 
 _MARCACAO = re.compile(r"<[^>]+>")
@@ -514,6 +520,7 @@ __all__ = [
     "Linha",
     "autostart_ligado",
     "controles_no_radio",
+    "desenho_do_glifo",
     "exame",
     "forca_do_perfil",
     "frase_do_teto",

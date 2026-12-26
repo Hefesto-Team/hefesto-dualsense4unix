@@ -18,6 +18,7 @@ from onde import RAIZ as R
 
 from hefesto_dualsense4unix.interface.folha_da_casa import MIOLO_NO_PISO, com_o_piso
 from hefesto_dualsense4unix.interface.pacotes.a09_sistema import PEDEM_ACAO, dica_da_linha
+from hefesto_dualsense4unix.interface.sistema import desenho_do_glifo
 
 N = len(CONECTADOS)
 LUGARES = len(MESA)
@@ -172,6 +173,7 @@ CSS = """  .status3{display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(
   .saude:last-child{border-bottom:none}
   .saude .selo{flex:0 0 76px;text-align:center;padding-block:calc(14px - 1em)}
   .selo .sg{margin-right:4px;font-weight:700}
+  .selo .fg{width:.72em;height:.72em;vertical-align:-.05em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
   .selo.ok{background:transparent;color:var(--green);position:relative}
   .selo.ok::after{content:"";position:absolute;inset:0;border:1px solid var(--green);border-radius:inherit}
   .selo.aviso{background:var(--orange);color:var(--app-bg)}
@@ -265,7 +267,7 @@ def linha(selo, cls, g, txt, ident="", href="", dica="", tema="", gesto=""):
     dica = dica_da_linha(txt, dica, cls in PEDEM_ACAO)
     t = f' data-dica="{dica}"' if dica else ""
     return (f'            <{tag} class="saude{vai}"{i}{h}>'
-            f'<span class="selo {cls}"><span class="sg">{g}</span>{selo}</span>'
+            f'<span class="selo {cls}"><span class="sg">{desenho_do_glifo(g)}</span>{selo}</span>'
             f'<span class="txt"{t}><span>{txt}</span></span></{tag}>')
 
 
