@@ -1225,7 +1225,8 @@ outro nem mais permissão:
   O valor que a extensão diz em `acessorios.estado.valores` nunca roda o preparo: o dito durante um preparo dela espera
   o fim dele para virar a escolha guardada.
 - `fontes`: `true` acompanha as `fontes` do `lancador.leitor` (a versão nova do jogo): a data e o tamanho de cada
-  arquivo ou pasta declarados, menos o que cai nas `fontes` do processo. Espera 20 s sem mudança e o jogo fechado. A
+  arquivo ou pasta declarados, menos o que cai nas `fontes` do processo. Espera 20 s sem mudança e o jogo fechado, e
+  descansa 10 min entre uma rodada pelas fontes e a seguinte (a escolha da pessoa não espera o descanso). A
   impressão guardada é a de depois do preparo: o que ele mesmo põe ali não o chama outra vez.
 - Só com a extensão ligada, com o `preparar`, o `desfazer` e as permissões iguais aos que tiveram o «sim», que já diz
   «Roda de novo quando muda: …».

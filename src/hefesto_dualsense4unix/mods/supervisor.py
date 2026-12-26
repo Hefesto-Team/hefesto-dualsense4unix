@@ -117,7 +117,7 @@ INTERVALO_DO_REGISTRO_S = 1.0
 
 REDE_DO_REGISTRO_S = 60.0
 ESPERA_DAS_FONTES_S = 20.0
-"""A rede da vigia que dorme no evento: o editor que grava sem renomear, o uevent perdido."""
+DESCANSO_DAS_FONTES_S = 600.0
 
 PRAZO_DO_PARAR_CURTO_S = 0.3
 VEZ_DA_ESCOLHA_S = 5.0
@@ -1501,6 +1501,7 @@ class Supervisor:
         self._vez_do_preparo = asyncio.Lock()
         self._fontes_vistas: dict[str, tuple[str, float]] = {}
         self._preparo_so_depois: dict[str, float] = {}
+        self._fontes_so_depois: dict[str, float] = {}
         self.systemd_run = systemd_run
         self.piso_da_atualizacao_s = PISO_DA_ATUALIZACAO_S
         self.espera_depois_da_falha_s = ESPERA_DEPOIS_DA_FALHA_S
@@ -1802,6 +1803,8 @@ class Supervisor:
 
     async def _as_fontes_pararam(self, mod_id: str, marca: str) -> bool:
         agora = time.monotonic()
+        if agora < self._fontes_so_depois.get(mod_id, 0.0):
+            return False
         vista, desde = self._fontes_vistas.get(mod_id, ("", agora))
         if marca != vista:
             self._fontes_vistas[mod_id] = (marca, agora)
@@ -1809,6 +1812,7 @@ class Supervisor:
         if agora - desde < ESPERA_DAS_FONTES_S or await asyncio.to_thread(self._jogo_aberto):
             return False
         self._fontes_vistas.pop(mod_id, None)
+        self._fontes_so_depois[mod_id] = agora + DESCANSO_DAS_FONTES_S
         return True
 
     async def _preparar_de_novo(self, mod_id: str, por: str, parar: threading.Event) -> None:

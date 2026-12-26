@@ -1233,6 +1233,27 @@ def test_as_fontes_que_mudam_esperam_parar_e_o_jogo_fechar(lar_e3, tmp_path, mon
     _no_servico(lar_e3, corrida, jogo_aberto=lambda: jogo[0])
 
 
+def test_as_fontes_que_nao_param_de_mudar_esperam_o_descanso_e_a_escolha_nao(
+        lar_e3, tmp_path, monkeypatch):
+    manifesto = _de_novo(lar_e3, tmp_path)
+    monkeypatch.setattr(sup, "ESPERA_DAS_FONTES_S", 0.1)
+    versoes = Path(os.environ["HOME"]) / ".local/share/longshot/versions"
+
+    async def corrida(servico):
+        await asyncio.to_thread((versoes / "2").mkdir)
+        await _ate_e1(lambda: _voltas(lar_e3) == 2 and not servico._preparando)
+        await asyncio.to_thread((versoes / "3").mkdir)
+        await asyncio.sleep(0.8)
+        assert _voltas(lar_e3) == 2
+        await asyncio.to_thread(opcoes.guardar, manifesto, "sdl3", True, lar_e3)
+        await _ate_e1(lambda: _voltas(lar_e3) == 3 and not servico._preparando)
+        await asyncio.to_thread((versoes / "4").mkdir)
+        servico._fontes_so_depois.clear()
+        await _ate_e1(lambda: _voltas(lar_e3) == 4)
+
+    _no_servico(lar_e3, corrida)
+
+
 def test_desligar_no_meio_para_o_preparo_e_o_religar_o_refaz(lar_e3, tmp_path):
     manifesto = _de_novo(lar_e3, tmp_path)
     segura = lar_e3.codigo / "exemplo" / "segura"
