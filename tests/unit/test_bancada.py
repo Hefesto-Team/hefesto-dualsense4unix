@@ -2203,6 +2203,21 @@ def test_som_inteiro_mede_limpo_e_cada_estrago_aparece(nome: str) -> None:
     assert som.fundo_de_escala(np.clip(x.astype(int) * 30, -32767, 32767).astype("<i2")) > 1000
 
 
+def test_som_curto_nao_diz_que_nao_houve_estalo(monkeypatch: pytest.MonkeyPatch) -> None:
+    longo = np.tile(som.tom(s=1.0)[:, None], 2)
+    longo[24000] = 1.0
+    curto = longo[22080:25920].copy()
+    curto[1000:1200] = 0
+    mudo = np.zeros_like(longo)
+    um_lado = np.c_[som.tom(s=1.0), mudo[:, 1]]
+    um_lado[24000:24010, 1] = 0.01
+    assert [som.medir(x).get("estalo") for x in (longo, curto, mudo, mudo[:100], um_lado)] == [1, None, 0, None, None]
+    assert som.estalos(np.c_[longo[:, 0], um_lado[:, 1]]) == 1
+    monkeypatch.setattr(som, "MESA", SimpleNamespace(toques=[_som_toque(1, "tom")], saida=lambda *_: (0.0, curto, mudo)))
+    with pytest.raises(ValueError, match="som de menos de 85 ms"):
+        _som_le("som.estalo")
+
+
 def test_som_que_corta_e_frequencia_que_falta_aparecem() -> None:
     tom = _som_pcm("tom")
     x = tom.copy()

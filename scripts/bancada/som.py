@@ -517,11 +517,17 @@ def parte_ativa(x: np.ndarray, piso_db: float = -70.0) -> np.ndarray:
     return x[alto[0]:alto[-1] + 1] if len(alto) else x[:0]
 
 
-def estalos(x: np.ndarray, taxa: int = TAXA, piso: float = 0.04) -> int:
-    x = parte_ativa(x)
+BLOCO_DO_ESTALO = 4096
+
+
+def estalos(x: np.ndarray, taxa: int = TAXA, piso: float = 0.04) -> int | None:
     if x.ndim == 2:
-        return max((estalos(x[:, c], taxa, piso) for c in range(x.shape[1])), default=0)
-    bloco, ordem, achados = 4096, 24, []
+        lidos = [estalos(x[:, c], taxa, piso) for c in range(x.shape[1])]
+        return max((n for n in lidos if n), default=None if None in lidos else 0)
+    inteiro, x = len(x), parte_ativa(x)
+    bloco, ordem, achados = BLOCO_DO_ESTALO, 24, []
+    if (len(x) or inteiro) < bloco:
+        return None
     for i in range(0, max(0, len(x) - bloco + 1), bloco // 2):
         p = x[i:i + bloco]
         r = np.fft.irfft(np.abs(np.fft.rfft(p * np.hanning(bloco), 2 * bloco)) ** 2)[:ordem + 1]
@@ -1111,6 +1117,8 @@ class Ouve:
         medida = medir(som, TAXA, daqui[2] if daqui else None)
         if canal[4:] in medida:
             return medida[canal[4:]]
+        if canal == "som.estalo":
+            raise ValueError(f"som de menos de {BLOCO_DO_ESTALO * 1000 // TAXA} ms")
         if canal == "haptica.nivel":
             return nivel_db(parte_ativa(haptica))
         if canal == "som.vazamento_db":
@@ -1163,10 +1171,10 @@ def _tons(v: Mapping[str, Any]) -> list[float]:
 
 def medir(x: np.ndarray, taxa: int = TAXA,
           referencia: np.ndarray | None = None) -> dict[str, float]:
-    toca = parte_ativa(x)
+    toca, achados = parte_ativa(x), estalos(x, taxa)
     return {"nivel": max((nivel_db(toca[:, c]) for c in range(toca.shape[1])), default=-120.0),
             "fundo": fundo_de_escala(x),
-            "estalo": estalos(x, taxa), "corte_ms": cortes_ms(x, taxa, referencia)}
+            **({} if achados is None else {"estalo": achados}), "corte_ms": cortes_ms(x, taxa, referencia)}
 
 
 ESTIMULOS = (Toca,)

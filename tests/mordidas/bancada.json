@@ -2128,10 +2128,24 @@
    "de": "        textos = {n: _git(\"show\", f\"{ponto}:{pasta}/{n}.json\").stdout for n in {r[\"cenario\"] for r in relatos}}\n",
    "para": "        textos = {n: _git(\"show\", f\"HEAD:{pasta}/{n}.json\").stdout for n in {r[\"cenario\"] for r in relatos}}\n",
    "antigos": []
+  },
+  {
+   "o_que": "o som curto não diz que não houve estalo",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "    if (len(x) or inteiro) < bloco:\n        return None\n",
+   "para": "    if (len(x) or inteiro) < bloco:\n        return 0\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o som curto diz por que o estalo não se mediu",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "            raise ValueError(f\"som de menos de {BLOCO_DO_ESTALO * 1000 // TAXA} ms\")\n",
+   "para": "            return 0\n",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 145071,
-  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras).; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê, e o aperto dado com o controle fora do ar (136 474 letras).; em 25/12/2026, as réguas da ausência no mesmo lugar, do jogador lido no aparelho, da ordem dos nós no jogo de mentira e do recibo de cada corrida pedem os testes que faltavam"
+  "valor": 145813,
+  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras).; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê, e o aperto dado com o controle fora do ar (136 474 letras).; em 25/12/2026, as réguas da ausência no mesmo lugar, do jogador lido no aparelho, da ordem dos nós no jogo de mentira, do recibo de cada corrida e do som curto pedem os testes que faltavam"
  }
 }
