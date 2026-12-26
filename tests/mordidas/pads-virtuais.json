@@ -1149,6 +1149,13 @@
    "de": "self._gamepad_device is not None or _ha_pad_ou_vem_um(self)",
    "para": "self._gamepad_device is not None",
    "antigos": []
+  },
+  {
+   "o_que": "o Freestyle ligado no meio do nascimento guarda o modo que chega",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py",
+   "de": "    em_voo = _o_p1_em_voo(daemon) if getattr(daemon, \"_gamepad_device\", None) is None else None\n    modo = modo_do_par",
+   "para": "    em_voo = None\n    modo = modo_do_par",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -1162,7 +1169,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 740520,
-  "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras). Ainda em 26/12, o comando de rádio no desenho que o SDL escreve (728 127 letras) e a régua do apoio do broker que não lê a função HID da máquina. E o teste do diário que guarda o começo do comando estranho do jogo.; 26/12/2026: os testes do modo pedido, que se publica a caminho e só se avisa quando chega, e os cliques dados no meio do nascimento"
+  "valor": 741476,
+  "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras). Ainda em 26/12, o comando de rádio no desenho que o SDL escreve (728 127 letras) e a régua do apoio do broker que não lê a função HID da máquina. E o teste do diário que guarda o começo do comando estranho do jogo.; 26/12/2026: os testes do modo pedido, que se publica a caminho e só se avisa quando chega, e os cliques e o Freestyle dados no meio do nascimento"
  }
 }

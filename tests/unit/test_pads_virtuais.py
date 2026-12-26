@@ -19899,3 +19899,30 @@ def test_o_modo_do_jogo_que_ligou_o_pad_o_desliga_na_saida(
     _no_laco(mesa, _jogar)
     assert d._gamepad_device is None
     assert d.config.gamepad_emulation_enabled is False
+
+
+@pytest.mark.parametrize(("de", "para"), [("dualsense", "xbox"), ("xbox", "dualsense")])
+def test_o_freestyle_ligado_no_meio_do_nascimento_fica_no_modo_que_chega(
+    mesa, tmp_path, monkeypatch, de, para,
+):
+    from hefesto_dualsense4unix.profiles.loader import NOME_DO_PADRAO, save_profile
+    from hefesto_dualsense4unix.profiles.manager import gerente_do_daemon
+    from hefesto_dualsense4unix.profiles.schema import MatchAny, Profile, ProfileModeConfig
+
+    d = mesa.daemon
+    servidor = _servidor_da_troca(mesa, tmp_path, monkeypatch, _Diario(), de)
+    save_profile(Profile(name=NOME_DO_PADRAO, match=MatchAny(),
+                         mode=ProfileModeConfig(kind="gamepad", caminho=de)))
+    servidor.profile_manager = gerente_do_daemon(d, store=d.store)
+    d.store.set_freestyle_ligado(False)
+
+    async def _trocar() -> None:
+        pedido = _pedir_em_voo(servidor, d, para)
+        while gp.o_p1_que_nasce(d) is None:
+            await asyncio.sleep(0)
+        assert (await servidor._handle_freestyle_set({"ligado": True}))["freestyle_ligado"] is True
+        assert (await pedido)["status"] == "ok"
+
+    _no_laco(mesa, _trocar)
+    assert hotkey.mascara_atual(d) == para
+    assert mesa.estado.pedidos == ["hefesto-nascimento-do-pad"]
