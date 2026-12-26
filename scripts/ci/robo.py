@@ -24,6 +24,7 @@ TETO_DE_ARQUIVOS = 80
 TETO_DE_BYTES = 2_000_000
 LINHAS_POR_ITEM = 15
 POR_PAGINA, PAGINAS = 100, 10
+ARQUIVO_VAZIO = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
 GERADOS = ("docs/data/mapa-da-suite.csv", "docs/data/mapa-da-bancada.csv", "docs/data/passos-da-bancada.csv",
            "docs/CONTRIBUIDORES.md")
 VEDADOS = (".github/", ".git/")
@@ -163,7 +164,7 @@ def pequeno_do_dependabot(pr: dict, commits: list[dict], arquivos: list[str]) ->
 
 def trechos_que_nao_vieram(mudados: list[dict]) -> list[str]:
     faltam = [f"{a.get('filename')}: o trecho mudado" for a in mudados
-              if a.get("patch") is None and a.get("status") != "removed"
+              if a.get("patch") is None and a.get("status") != "removed" and a.get("sha") != ARQUIVO_VAZIO
               and not (a.get("status") == "renamed" and a.get("changes") == 0)]
     return faltam + ["o resto da lista de arquivos"] * (len(mudados) >= POR_PAGINA * PAGINAS)
 

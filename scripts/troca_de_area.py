@@ -261,7 +261,7 @@ def queixas_da_ficha(nome: str, ficha: object) -> list[str]:
 
 def queixas_das_fichas(raiz: Path) -> tuple[int, list[str]]:
     fichas = sorted((raiz / MORDIDAS).glob("*.json"))
-    queixas: list[str] = []
+    queixas: list[str] = [] if fichas else [f"{MORDIDAS}: nenhuma ficha a ler"]
     for ficha in fichas:
         nome = ficha.relative_to(raiz).as_posix()
         try:

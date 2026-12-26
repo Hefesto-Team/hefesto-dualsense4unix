@@ -1694,6 +1694,8 @@ def test_o_que_nao_veio_na_resposta_do_github_se_diz_nao_conferido_e_nunca_aprov
         ({"arquivos": ({"filename": "a.py", "status": "modified"},)}, "a.py: o trecho mudado"),
         ({"arquivos": ({"filename": "a.py", "status": "removed"},)}, ""),
         ({"arquivos": ({"filename": "a.py", "status": "renamed", "changes": 0},)}, ""),
+        ({"arquivos": ({"filename": "a.py", "status": "added", "changes": 0, "sha": robo.ARQUIVO_VAZIO},)}, ""),
+        ({"arquivos": ({"filename": "a.png", "status": "added", "changes": 0, "sha": "f" * 40},)}, "a.png: o trecho mudado"),
         ({"arquivos": ({"filename": "a.py", "status": "renamed", "changes": 3},)}, "a.py: o trecho mudado"),
         ({"arquivos": ({"filename": "a.py", "patch": "+x"},) * robo.POR_PAGINA}, "o resto da lista de arquivos"),
         ({**do_robo, "commits": (commit,)}, ""),
@@ -1763,6 +1765,11 @@ def test_a_mordida_fora_da_lista_que_o_provador_le_reprova_com_a_ficha_e_o_numer
                                capture_output=True, text=True, check=False)
         return feito.returncode, feito.stdout
 
+    vazia = tmp_path / "vazia"
+    vazia.mkdir()
+    sem_nada = subprocess.run([sys.executable, str(RAIZ / "scripts/troca_de_area.py"), "fichas", "--raiz", str(vazia)],
+                              capture_output=True, text=True, check=False)
+    assert sem_nada.returncode == 1 and "nenhuma ficha a ler" in sem_nada.stdout, sem_nada.stdout
     certa = {"mordidas": [mordida], "nao_mordem": [dispensa], "teto_de_letras": {"valor": 1, "porque": "x"}}
     assert conferida(certa) == (0, "fichas: 1 lidas, 0 erradas\n")
     erradas = (
