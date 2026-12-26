@@ -18,6 +18,7 @@ from hefesto_dualsense4unix.interface.desenho_da_experimental import (
     _linha_da_opcao,
     _nota_da_opcao,
     _radio_da_aba,
+    cartao_das_abas,
     chave_da_aba,
     nota_curta,
 )
@@ -208,16 +209,15 @@ def _abas_html(opcoes: Sequence[OpcaoDaJanela], retrato: Retrato, aba: str, mod:
     por_id = {o.id: o for o in opcoes}
     telas = []
     for n, (nome, itens) in enumerate(grupos.items()):
-        chave, resto = chave_da_aba(nome, itens)
+        chave, resto = chave_da_aba(nome, itens) if len(grupos) > 1 else (None, itens)
         miolo = "".join(_peca(o, retrato, por_id, aparecem) for o in resto)
         if chave is not None:
             miolo = (f'<div class="mj-da-chave{"" if chave.valor else " apagada"}" '
                      f'id="{PEDACO}da-chave-{n}">{miolo}</div>')
-        telas.append(f'{_radio_da_aba(n, nome, aberta, mod)}'
-                     f'<label for="mj-aba-{n}">{_e(nome)}{_bolinha_da_aba(n, chave)}</label>'
-                     f'<div class="mj-tela tm-tela" id="{PEDACO}tela-{n}">{miolo}</div>')
-    return (f'<div class="ac-card mj-abas" style="--n:{len(grupos)}">{"".join(telas)}</div>'
-            if telas else "")
+        telas.append((f'{_radio_da_aba(n, nome, aberta, mod)}'
+                      f'<label for="mj-aba-{n}">{_e(nome)}{_bolinha_da_aba(n, chave)}</label>',
+                      f'<div class="mj-tela tm-tela" id="{PEDACO}tela-{n}">{miolo}</div>'))
+    return cartao_das_abas(telas) if telas else ""
 
 
 def faixa_html(retrato: Retrato) -> str:

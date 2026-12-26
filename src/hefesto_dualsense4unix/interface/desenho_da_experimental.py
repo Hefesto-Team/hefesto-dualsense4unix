@@ -1485,6 +1485,13 @@ def _frase_da_leitura(chave: OpcaoDaJanela) -> str:
     return frase.strip() if isinstance(frase, str) else ""
 
 
+def cartao_das_abas(telas: Sequence[tuple[str, str]]) -> str:
+    if len(telas) == 1:
+        return f'<div class="ac-card mj-abas so-uma">{telas[0][1]}</div>'
+    return (f'<div class="ac-card mj-abas" style="--n:{len(telas)}">'
+            f'{"".join(rotulo + tela for rotulo, tela in telas)}</div>')
+
+
 def _faixa_da_aba(n: int | str, chave: OpcaoDaJanela | None) -> str:
     if chave is None or chave.valor or not chave.desligada:
         return ""
@@ -1498,12 +1505,13 @@ def _faixa_da_aba(n: int | str, chave: OpcaoDaJanela | None) -> str:
 
 def _linhas_da_aba(n: int | str, itens: Sequence[OpcaoDaJanela], chave: OpcaoDaJanela | None,
                    acoes_dos_cartoes: Mapping[str, str] | None = None,
-                   painel: Painel | None = None) -> str:
+                   painel: Painel | None = None, so_uma: bool = False) -> str:
     linhas = _linhas_das_opcoes(itens, acoes_dos_cartoes, painel)
     if chave is None:
         return linhas
+    topo = _linha_da_opcao(chave) if so_uma else _faixa_da_aba(n, chave)
     apagada = not chave.valor or sem_agir_na_aba(chave)
-    return (f'{_faixa_da_aba(n, chave)}<div class="mj-da-chave{" apagada" if apagada else ""}" '
+    return (f'{topo}<div class="mj-da-chave{" apagada" if apagada else ""}" '
             f'id="{PEDACO}da-chave-{n}">{linhas}</div>')
 
 
@@ -2237,10 +2245,10 @@ def _secao_da_opcao(o: OpcaoDaJanela) -> str:
             f'<span>{_e(o.rotulo)}</span>{_nota_da_opcao(o)}</div>{_controle_da_opcao(o)}</div>')
 
 
-def _aba_da_pagina(n: int, pagina: tuple[str, str], aberta: bool, mod: str) -> str:
+def _aba_da_pagina(n: int, pagina: tuple[str, str], aberta: bool, mod: str) -> tuple[str, str]:
     rotulo, area = pagina
     radio = _radio_da_aba(n, rotulo, "", mod, valor=ABA_DA_PAGINA, marcada=aberta)
-    return (f'{radio}<label for="mj-aba-{n}">{_e(rotulo)}</label>'
+    return (f'{radio}<label for="mj-aba-{n}">{_e(rotulo)}</label>',
             f'<div class="mj-tela" id="{PEDACO}tela-{n}">{area}</div>')
 
 
@@ -2256,14 +2264,13 @@ def _abas_das_opcoes(opcoes: Sequence[OpcaoDaJanela], aba: str, mod: str = "",
     telas = []
     for n, (nome, itens) in enumerate(grupos.items()):
         chave, linhas = chave_da_aba(nome, itens)
-        telas.append(
+        telas.append((
             f'{_radio_da_aba(n, nome, aberta, mod)}'
-            f'<label for="mj-aba-{n}">{_e(nome)}{_bolinha_da_aba(n, chave)}</label>'
-            f'<div class="mj-tela" id="{PEDACO}tela-{n}">{_linhas_da_aba(n, linhas, chave)}</div>')
+            f'<label for="mj-aba-{n}">{_e(nome)}{_bolinha_da_aba(n, chave)}</label>',
+            f'<div class="mj-tela" id="{PEDACO}tela-{n}">{_linhas_da_aba(n, linhas, chave)}</div>'))
     if pagina is not None:
         telas.append(_aba_da_pagina(len(telas), pagina, da_pagina, mod))
-    partes = "".join(telas)
-    return f'<div class="ac-card mj-abas" style="--n:{len(telas)}">{partes}</div>'
+    return cartao_das_abas(telas)
 
 
 PEDACOS_DO_AGORA = ("conexoes", "controle", "nivel", "clima", "perfil", "linhas",
@@ -4165,7 +4172,8 @@ def _abas_com_as_pecas(opcoes: Sequence[OpcaoDaJanela], aba: str, *, mod: str,
     em_curso = gestao.em_curso if gestao else frozenset()
     nos_cartoes = acoes_dos_cartoes_html(mod, acoes, em_curso, armada, desligada, vereditos,
                                          estado)
-    telas = []
+    telas: list[tuple[str, str]] = []
+    so_uma = len(nomes) == 1 and pagina is None
     for n, nome in enumerate(nomes):
         partes = []
         fileira = ""
@@ -4179,19 +4187,20 @@ def _abas_com_as_pecas(opcoes: Sequence[OpcaoDaJanela], aba: str, *, mod: str,
                if controles[0] and controles[0] == nome and not (gestao and gestao.controles)
                else "")
         chave, linhas = chave_da_aba(nome, por_aba[nome])
-        das_linhas = _linhas_da_aba(n, linhas, chave, nos_cartoes, painel) if linhas else ""
+        das_linhas = (_linhas_da_aba(n, linhas, chave, nos_cartoes, painel, so_uma)
+                      if linhas or (so_uma and chave) else "")
         if das_linhas and (lista or ccs):
             partes += [fileira, das_linhas, lista, ccs]
         else:
             partes += [f'<div class="mj-sec">{fileira}{lista}</div>' if fileira and lista
                        else fileira + lista, ccs, das_linhas]
-        telas.append(
+        telas.append((
             f'{_radio_da_aba(n, nome, aberta, mod)}'
-            f'<label for="mj-aba-{n}">{_e(nome)}{_bolinha_da_aba(n, chave)}</label>'
-            f'<div class="mj-tela" id="{PEDACO}tela-{n}">{"".join(partes)}</div>')
+            f'<label for="mj-aba-{n}">{_e(nome)}{_bolinha_da_aba(n, chave)}</label>',
+            f'<div class="mj-tela" id="{PEDACO}tela-{n}">{"".join(partes)}</div>'))
     if pagina is not None:
         telas.append(_aba_da_pagina(len(telas), pagina, da_pagina, mod))
-    return f'<div class="ac-card mj-abas" style="--n:{len(telas)}">{"".join(telas)}</div>'
+    return cartao_das_abas(telas)
 
 
 def acoes_por_aba(opcoes: Sequence[OpcaoDaJanela], acoes: Sequence[AcaoDaJanela],

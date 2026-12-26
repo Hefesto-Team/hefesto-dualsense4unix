@@ -111,13 +111,14 @@
 .ja-perfil-nome { flex:1;display:flex;align-items:center;gap:8px;justify-content:center;font-size:12.5px;font-weight:600; color:var(--fg);border:1px solid var(--border-forte);border-radius:6px;height:28px;background:var(--panel) }
 .ja-perfil-linha .passo { width:26px;height:28px }
 .ja-perfil-linha .un { font-size:10.5px;color:var(--fg);white-space:nowrap }
-.ja-linhas { display:grid;grid-template-columns:fit-content(50%) minmax(0,1fr) }
+.ja-linhas { display:grid;grid-template-columns:fit-content(60%) minmax(0,1fr) }
 .ja-par { display:contents }
 .ja-par > span { min-width:0;height:30px;line-height:30px;border-bottom:1px solid var(--border-sutil); white-space:nowrap;overflow:hidden;text-overflow:ellipsis }
 .ja-par:last-child > span { border-bottom:0 }
 .ja-par > .ja-rot { padding-right:10px }
 .ja-par > .ja-rot:only-child { grid-column:1 / -1 }
 .ja-par-valor { font-size:12px;font-weight:500;color:var(--fg) }
+.ja-linhas .ja-par > .ja-par-valor { height:auto;min-height:30px;box-sizing:border-box;padding:8px 0 6px;line-height:15px;white-space:normal;overflow-wrap:anywhere }
 .ky-grade { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px }
 .ky-linha { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;min-height:42px; border-bottom:1px solid var(--border-sutil) }
 .ky-linha:last-child { border-bottom:0 }
@@ -368,6 +369,8 @@
 #mod-janela .ja-opcoes > .ac-card.mj-abas { grid-template-rows:auto minmax(0,1fr);min-height:0;overflow:hidden }
 #mod-janela .mj-abas > .mj-tela { overflow:auto;padding-bottom:6px;padding-right:12px;scrollbar-width:thin;
   scrollbar-color:var(--border-forte) transparent }
+#mod-janela .ac-card.mj-abas.so-uma { grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) }
+#mod-janela .mj-abas.so-uma > .mj-tela { grid-row:1;visibility:visible;border-top:0 }
 #mod-janela .tq-lista { display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:0 16px;padding-top:2px }
 #mod-janela .tql { display:flex;align-items:center;gap:10px;height:30px;border-bottom:1px solid var(--border-sutil);min-width:0 }
 #mod-janela .tq-gl { flex:none;color:var(--fg) }

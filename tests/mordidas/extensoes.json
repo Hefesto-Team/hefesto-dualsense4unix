@@ -1648,6 +1648,48 @@
       "de": "        async with self._vez_do_preparo:\n            if self._preparando == mod_id:",
       "para": "        if True:\n            if self._preparando == mod_id:",
       "antigos": []
+    },
+    {
+      "o_que": "a janela de um grupo só volta a ter o rótulo de aba",
+      "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
+      "de": "    if len(telas) == 1:\n        return f'<div class=\"ac-card mj-abas so-uma\">",
+      "para": "    if False:\n        return f'<div class=\"ac-card mj-abas so-uma\">",
+      "antigos": []
+    },
+    {
+      "o_que": "a chave do grupo único some junto com o rótulo da aba",
+      "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
+      "de": "    topo = _linha_da_opcao(chave) if so_uma else _faixa_da_aba(n, chave)",
+      "para": "    topo = _faixa_da_aba(n, chave)",
+      "antigos": []
+    },
+    {
+      "o_que": "o grupo único que só tem a chave fica vazio",
+      "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
+      "de": "                      if linhas or (so_uma and chave) else \"\")",
+      "para": "                      if linhas else \"\")",
+      "antigos": []
+    },
+    {
+      "o_que": "a janela do tema de um grupo só perde a chave",
+      "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_janela_do_tema.py",
+      "de": "chave_da_aba(nome, itens) if len(grupos) > 1 else (None, itens)",
+      "para": "chave_da_aba(nome, itens)",
+      "antigos": []
+    },
+    {
+      "o_que": "a tela única fica escondida sem o rótulo que a abria",
+      "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
+      "de": "{ grid-row:1;visibility:visible;border-top:0 }",
+      "para": "{ grid-row:1;border-top:0 }",
+      "antigos": []
+    },
+    {
+      "o_que": "o valor da coluna da janela volta a ser cortado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
+      "de": "line-height:15px;white-space:normal;overflow-wrap:anywhere",
+      "para": "line-height:15px;overflow-wrap:anywhere",
+      "antigos": []
     }
   ],
   "nao_mordem": [

@@ -23261,3 +23261,62 @@ def test_a_fonte_do_jogo_so_conta_quem_a_assina_agora():
         return antes, com, tem_assinante(bus, EventTopic.JOGO_SOM)
 
     assert asyncio.run(corrida()) == (False, True, False)
+
+
+def _janela_de_grupos(grupos, *, coluna=True, valor=True, **mais):
+    opcoes = [exp.OpcaoDaJanela(mod=MOD_E26, id=f"o{n}", rotulo=rotulo, tipo="ligado", valor=valor,
+                                grupo=grupo, desligada="Parada")
+              for n, (grupo, rotulo) in enumerate(grupos)]
+    if coluna:
+        mais["acoes"] = (exp.ACOES_DO_DESENHO[0]._replace(grupo=grupos[0][0]),)
+        mais["abas"] = tuple(dict.fromkeys(g for g, _r in grupos))
+    return exp.modificacao_miolo_html("Toque", opcoes, mod=MOD_E26, agora=("linhas",),
+                                      estado={"ligado": True}, **mais)
+
+
+UM_GRUPO = [("Ajustes", "Coice"), ("Ajustes", "Mira")]
+
+
+def test_a_janela_de_um_grupo_so_nao_tem_rotulo_de_aba():
+    html = _janela_de_grupos(UM_GRUPO)
+    assert 'class="ac-card mj-abas so-uma"' in html
+    assert "mj-aba-0" not in html and 'name="mj-aba"' not in html
+    assert html.count('class="mj-tela"') == 1
+    assert "Coice" in html and "Mira" in html
+    varios = _janela_de_grupos([*UM_GRUPO, ("Som", "Volume")])
+    assert re.findall(r'<label for="mj-aba-\d+">([^<]*)', varios) == ["Ajustes", "Som"]
+    assert "so-uma" not in varios
+    com_pagina = _janela_de_grupos(UM_GRUPO,
+                                   pagina=exp.PaginaDaJanela(HTML_DA_EXTENSAO, "Estúdio", 240))
+    assert re.findall(r'<label for="mj-aba-\d+">([^<]*)', com_pagina) == ["Ajustes", "Estúdio"]
+
+
+@pytest.mark.parametrize("valor", [True, False])
+@pytest.mark.parametrize("grupos", [[("Gatilho", "Gatilho"), ("Gatilho", "Batida")],
+                                    [("Gatilho", "Gatilho")]])
+def test_a_chave_do_grupo_unico_vira_linha_e_nao_some_com_o_rotulo(grupos, valor):
+    html = _janela_de_grupos(grupos, valor=valor)
+    assert "mj-aba" not in html.replace("mj-abas", "")
+    assert html.count('id="mod-op-o0"') == 1
+    assert f'data-v="{MOD_E26}:o0' in html
+
+
+def test_a_janela_do_tema_de_um_grupo_so_nao_tem_rotulo_e_guarda_a_chave():
+    from hefesto_dualsense4unix.interface import desenho_da_janela_do_tema as dtema
+    from hefesto_dualsense4unix.mods import retrato_do_tema as rt
+
+    def janela(*grupos):
+        linhas = [exp.OpcaoDaJanela(mod="tema", id=f"o{n}", rotulo=g, tipo="ligado", valor=True,
+                                    grupo=g) for n, g in enumerate(grupos)]
+        return dtema._abas_html(linhas, rt.Retrato(rt.Papeis()), "", "tema", [o.id for o in linhas])
+
+    um = janela("Cores")
+    assert "so-uma" in um and "mj-aba-0" not in um and 'id="mod-op-o0"' in um
+    assert re.findall(r'<label for="mj-aba-\d+">([^<]*)', janela("Cores", "Logo")) == ["Cores", "Logo"]
+
+
+def test_a_folha_mostra_a_tela_unica_sem_a_linha_e_deixa_o_valor_da_coluna_inteiro():
+    regra = exp.CSS.split("#mod-janela .mj-abas.so-uma > .mj-tela {")[1].split("}")[0]
+    assert {"grid-row:1", "visibility:visible", "border-top:0"} <= set(regra.strip().split(";"))
+    valor = exp.CSS.split(".ja-linhas .ja-par > .ja-par-valor {")[1].split("}")[0]
+    assert "white-space:normal" in valor and "height:auto" in valor
