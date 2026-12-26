@@ -30,10 +30,6 @@
   {"canal": "unidade.diario", "igual": "coop_pads_recriados_na_ordem", "ate_s": 5},
   {"canal": "unidade.diario", "igual": "coop_player_added", "ate_s": 15},
   {"canal": "ipc.controles", "igual": 2, "ate_s": 20},
-  {"canal": "luz.jogador", "em": 1, "igual": 1, "ate_s": 15},
-  {"canal": "luz.jogador", "em": 2, "igual": 2, "ate_s": 15},
-  {"canal": "luz.barra", "em": 1, "igual": "#c81428", "ate_s": 5},
-  {"canal": "luz.barra", "em": 2, "igual": "#143cc8", "ate_s": 5},
   {"faz": "tempo.passa", "por_s": 3},
   {"canal": "ipc.jogador", "em": 1, "igual": 1, "ate_s": 15},
   {"canal": "ipc.jogador", "em": 2, "igual": 2, "ate_s": 15},
@@ -46,6 +42,10 @@
   {"faz": "controle.botao", "em": 2, "valores": {"botao": "cross"}, "por_s": 0.2},
   {"canal": "jogo.botao", "em": 2, "igual": "cross"},
   {"canal": "jogo.botao", "em": 1, "ausente": true, "ate_s": 0.5},
-  {"canal": "jogo.preso", "em": 2, "igual": 0}
+  {"canal": "jogo.preso", "em": 2, "igual": 0},
+  {"canal": "fica.jogador", "em": 1, "igual": 1, "ate_s": 0},
+  {"canal": "fica.jogador", "em": 2, "igual": 2, "ate_s": 0},
+  {"canal": "fica.luz", "em": 1, "igual": "#c81428", "ate_s": 0},
+  {"canal": "fica.luz", "em": 2, "igual": "#143cc8", "ate_s": 0}
  ]
 }
