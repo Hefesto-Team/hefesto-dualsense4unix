@@ -1666,18 +1666,23 @@ class Supervisor:
                 continue
             if valores is not vigiada.valores:
                 continue
-            vigiada.valores = {}
             async with self._vez_do_preparo:
-                try:
-                    valeu, novos, vigiada.marca_adotada = await asyncio.to_thread(
-                        opcoes.adotar, manifesto, valores, self.lugares, marca)
-                except (InstalacaoRecusadaError, OSError) as exc:
-                    logger.warning("mods_valores_nao_guardados", mod=manifesto.id, err=str(exc))
-                    return
-                if any(manifesto.prepara_de_novo_com(i) for i in novos):
-                    with contextlib.suppress(InstalacaoRecusadaError, OSError):
-                        await asyncio.to_thread(
-                            dar_as_opcoes_por_preparadas, manifesto, self.lugares)
+                em_curso = self._preparo if self._preparando == manifesto.id else None
+                if em_curso is None:
+                    vigiada.valores = {}
+                    try:
+                        valeu, novos, vigiada.marca_adotada = await asyncio.to_thread(
+                            opcoes.adotar, manifesto, valores, self.lugares, marca)
+                    except (InstalacaoRecusadaError, OSError) as exc:
+                        logger.warning("mods_valores_nao_guardados", mod=manifesto.id, err=str(exc))
+                        return
+                    if any(manifesto.prepara_de_novo_com(i) for i in novos):
+                        with contextlib.suppress(InstalacaoRecusadaError, OSError):
+                            await asyncio.to_thread(
+                                dar_as_opcoes_por_preparadas, manifesto, self.lugares)
+            if em_curso is not None:
+                await asyncio.wait({em_curso})
+                continue
             if not valeu:
                 vigiada.valores = vigiada.valores or valores
             elif novos:

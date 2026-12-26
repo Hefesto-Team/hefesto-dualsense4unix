@@ -1215,7 +1215,8 @@ outro nem mais permissão:
 
 - `opcoes`: ids de opções da própria extensão, dos tipos `ligado`, `escolha`, `cor`, `deslizante` e `numero`, nunca a
   `chave`. O preparo roda quando a pessoa troca o valor. A opção marcada vale para todo jogo: não ganha valor por jogo.
-  O valor que a extensão diz em `acessorios.estado.valores` não roda o preparo.
+  O valor que a extensão diz em `acessorios.estado.valores` nunca roda o preparo: o dito durante um preparo dela espera
+  o fim dele para virar a escolha guardada.
 - `fontes`: `true` acompanha as `fontes` do `lancador.leitor` (a versão nova do jogo): a data e o tamanho de cada
   arquivo ou pasta declarados, menos o que cai nas `fontes` do processo. Espera 20 s sem mudança e o jogo fechado. A
   impressão guardada é a de depois do preparo: o que ele mesmo põe ali não o chama outra vez.

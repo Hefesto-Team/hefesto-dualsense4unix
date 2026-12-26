@@ -1268,6 +1268,25 @@ def test_o_valor_que_a_extensao_diz_nao_roda_o_preparo(lar_e3, tmp_path, monkeyp
     _no_servico(lar_e3, corrida)
 
 
+def test_o_valor_dito_durante_o_preparo_espera_o_fim_e_nao_o_faz_rodar_em_laco(lar_e3, tmp_path):
+    manifesto = _de_novo(lar_e3, tmp_path)
+    (lar_e3.codigo / "exemplo" / "segura").touch()
+
+    async def corrida(servico):
+        servico.vez_da_escolha_s = 0.0
+        await asyncio.to_thread(opcoes.guardar, manifesto, "sdl3", True, lar_e3)
+        await _ate_e1(lambda: _voltas(lar_e3) == 2)
+        servico._ouvir_os_valores("exemplo", {"sdl3": False})
+        await asyncio.sleep(0.4)
+        assert opcoes.ler(manifesto, lar_e3)["sdl3"] is True
+        _solta(lar_e3)
+        await _ate_e1(lambda: opcoes.ler(manifesto, lar_e3)["sdl3"] is False)
+        await asyncio.sleep(0.6)
+        assert _voltas(lar_e3) == 2 and not servico._preparando
+
+    _no_servico(lar_e3, corrida)
+
+
 def test_o_preparo_que_falha_deixa_a_extensao_desligada_com_o_motivo(lar_e3, tmp_path):
     fonte = _fonte_e3(tmp_path)
     instalar(str(fonte), lugares=lar_e3)
