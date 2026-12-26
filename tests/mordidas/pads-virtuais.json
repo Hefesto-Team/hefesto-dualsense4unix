@@ -1037,6 +1037,20 @@
    "de": "    elif report[2] & BT_TAG:\n        comeco = 3\n    else:\n        return report\n",
    "para": "    else:\n        return report\n",
    "antigos": []
+  },
+  {
+   "o_que": "o apoio do broker não mede a função HID da máquina",
+   "arquivo": "tests/unit/apoio_o_broker_veste_o_pid_que_o_pad_pede.py",
+   "de": "    monkeypatch.setattr(pad_usb, \"medir_a_marca_do_f_hid\", lambda *_a: True)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o apoio do broker não herda a marca que faltou",
+   "arquivo": "tests/unit/apoio_o_broker_veste_o_pid_que_o_pad_pede.py",
+   "de": "    monkeypatch.setattr(pad_usb, \"_MARCAS_QUE_FALTAM\", [()])\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -1050,7 +1064,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 728400,
-  "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras). Ainda em 26/12, o comando de rádio no desenho que o SDL escreve (728 127 letras)."
+  "valor": 729200,
+  "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras). Ainda em 26/12, o comando de rádio no desenho que o SDL escreve (728 127 letras) e a régua do apoio do broker que não lê a função HID da máquina."
  }
 }

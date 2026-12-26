@@ -10311,6 +10311,27 @@ def test_o_fisico_fica_fora_do_jogo_com_o_pad_no_mesmo_par(tmp_path, ordem, maqu
         f"{O_FISICO_FICA_FORA_DO_JOGO}: o Proton perde o hidraw do pad junto com o do físico")
 
 
+def test_o_gravador_nao_le_a_funcao_hid_da_maquina(monkeypatch, request):
+    from hefesto_dualsense4unix.integrations import pad_usb
+
+    de_fabrica = (pad_usb.MARCA_SEM_A_QUAL_O_JOGO_CAI,)
+
+    def medir(*_a):
+        pad_usb._MARCAS_QUE_FALTAM[0] = de_fabrica
+        return False
+
+    monkeypatch.setattr(pad_usb, "medir_a_marca_do_f_hid", medir)
+    monkeypatch.setattr(pad_usb, "_MARCAS_QUE_FALTAM", [de_fabrica])
+    gravador = request.getfixturevalue("gravador")
+    pad = uhid_gamepad.UhidDualSense(
+        player=1, blueprint=canonical_blueprint(), identity="aa:bb:cc:00:00:01")
+    try:
+        assert pad.start() is True
+    finally:
+        pad.stop()
+    assert len(gravador.pedidos) == 1
+
+
 @pytest.mark.parametrize("jogador", JOGADORES)
 def test_o_pad_pede_o_gadget_do_comum(gravador, jogador):
     pad = uhid_gamepad.UhidDualSense(
