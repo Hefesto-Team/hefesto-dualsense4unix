@@ -1075,14 +1075,14 @@
   },
   {
    "o_que": "com o pad a nascer, o serviço publica o modo pedido, e não o desligado",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_do_pad.py",
    "de": "    if nascendo is not None:\n        return {\n            \"enabled\": True,",
    "para": "    if False:\n        return {\n            \"enabled\": True,",
    "antigos": []
   },
   {
    "o_que": "o modo que chega leva a marca de a caminho até a tela",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_do_pad.py",
    "de": "            \"nascendo\": True,\n",
    "para": "            \"nascendo\": False,\n",
    "antigos": []
