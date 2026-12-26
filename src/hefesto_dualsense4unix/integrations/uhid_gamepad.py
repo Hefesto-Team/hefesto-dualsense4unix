@@ -3698,6 +3698,12 @@ def parar_fora_do_tique(pad: Any, *, estacionar: bool = True) -> None:
     logger.info("vpad_parou", player=pad.player)
 
 
+def parar_de_vez(pad: Any) -> None:
+    if isinstance(pad, UhidDualSense):
+        pad.__dict__["_descer_com_o_jogo_aberto"] = True
+    pad.stop()
+
+
 def esperar_as_descidas(segundos: float = _DESCIDA_DO_SERIAL_ESPERA_S) -> bool:
     if _DESCIDA_AO_BROKER.esperar_tudo(segundos):
         return True

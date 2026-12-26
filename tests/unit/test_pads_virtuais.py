@@ -5142,6 +5142,43 @@ async def test_o_p2_que_abriu_o_no_no_fio_antes_da_borda_nunca_se_instala(tmp_pa
         coop.disable()
 
 
+@pytest.mark.parametrize(("largada", "escolhida"), [("dualsense", "xbox"), ("xbox", "dualsense")])
+def test_o_pad_largado_ao_nascer_nao_troca_a_ordem_dos_quatro_no_jogo(
+    monkeypatch, largada, escolhida
+):
+    livres, feitos = list(range(40)), []
+    nascendo, solta = threading.Event(), threading.Event()
+
+    def _fabrica(flavor, *, player: int) -> SimpleNamespace:
+        nos = [livres.pop(0) for _ in range(4 if flavor == "dualsense" else 1)]
+        feitos.append(("nasce", flavor))
+        if not nascendo.is_set():
+            nascendo.set()
+            solta.wait(5.0)
+
+        def _parar() -> None:
+            livres[:] = sorted([*livres, *nos])
+            feitos.append(("para", flavor))
+
+        return SimpleNamespace(no=nos[0], player=player, stop=_parar)
+
+    monkeypatch.setattr(virtual_pad, "make_virtual_pad", _fabrica)
+    fio = virtual_pad.FioDeNascimento()
+    try:
+        largado = fio.pedir(largada, player=1)
+        assert nascendo.wait(3.0)
+        largado.descartar()
+        pedidos = [fio.pedir(escolhida, player=n) for n in (1, 2, 3, 4)]
+        solta.set()
+        assert all(p.esperar(3.0) for p in pedidos)
+    finally:
+        solta.set()
+        fio.parar()
+    assert feitos == [("nasce", largada), ("para", largada), *[("nasce", escolhida)] * 4]
+    na_lista_do_jogo = sorted((p.pad for p in pedidos), key=lambda pad: pad.no)
+    assert [pad.player for pad in na_lista_do_jogo] == [1, 2, 3, 4]
+
+
 class _Handlers(IpcHandlersMixin):
     def __init__(self, daemon):
         self.daemon = daemon
@@ -19019,6 +19056,17 @@ def test_na_fila_o_pad_seguinte_so_nasce_depois_de_o_anterior_enumerar(
         )
     finally:
         fio.parar()
+
+
+def test_o_pad_largado_ao_nascer_desce_com_o_jogo_aberto(ensaio):
+    ensaio.enumerado = ("hidraw9", INTERFACE_DO_GADGET)
+    ensaio.jogo_aberto = True
+    pad = ensaio.pad()
+    assert pad.start()
+    assert ensaio.esperar(lambda: pad.is_bound)
+    vp.FioDeNascimento.parar_agora(pad)
+    assert ensaio.clientes[0].desmontados == ["hefesto-pad-0"]
+    assert ensaio.ug._GADGETS_ESTACIONADOS.quantos() == 0
 
 
 @pytest.mark.parametrize("estacionar", [True, False], ids=["parada-comum", "reconectar"])

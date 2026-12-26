@@ -1359,6 +1359,20 @@
    "de": "    if \"dualsense\" in _de_fora(daemon, \"_mascaras_vestidas\", ()):\n",
    "para": "    if False:\n",
    "antigos": []
+  },
+  {
+   "o_que": "o pad largado ao nascer para antes do nascimento do seguinte, e o P1 segue o primeiro na lista do jogo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/virtual_pad.py",
+   "de": "            self._fio.parar_agora(sobra)\n",
+   "para": "            self._fio.parar_o_pad(sobra)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pad largado ao nascer desce mesmo com o jogo aberto, e não fica guardado ao lado do pad novo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/virtual_pad.py",
+   "de": "            parar_de_vez(pad)\n",
+   "para": "            pad.stop()\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -1372,7 +1386,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 755374,
-  "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras). Ainda em 26/12, o comando de rádio no desenho que o SDL escreve (728 127 letras) e a régua do apoio do broker que não lê a função HID da máquina. E o teste do diário que guarda o começo do comando estranho do jogo.; 26/12/2026: os testes do modo pedido, que se publica a caminho e só se avisa quando chega, e os cliques e o Freestyle dados no meio do nascimento; 26/12/2026: os testes de quem conta na volta do modo, do ambiente que não esconde o pad de outra máscara, do físico sem esconderijo e do retrato da trava que não lê o disco; 26/12/2026: os testes do nó trocado, do atalho e da permissão que o broker dá ao hidraw do pad e do físico à vista com o broker parado"
+  "valor": 757222,
+  "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras). Ainda em 26/12, o comando de rádio no desenho que o SDL escreve (728 127 letras) e a régua do apoio do broker que não lê a função HID da máquina. E o teste do diário que guarda o começo do comando estranho do jogo.; 26/12/2026: os testes do modo pedido, que se publica a caminho e só se avisa quando chega, e os cliques e o Freestyle dados no meio do nascimento; 26/12/2026: os testes de quem conta na volta do modo, do ambiente que não esconde o pad de outra máscara, do físico sem esconderijo e do retrato da trava que não lê o disco; 26/12/2026: os testes do nó trocado, do atalho e da permissão que o broker dá ao hidraw do pad e do físico à vista com o broker parado; 26/12/2026: os testes da ordem dos quatro pads quando um é largado ao nascer e da descida dele com o jogo aberto"
  }
 }

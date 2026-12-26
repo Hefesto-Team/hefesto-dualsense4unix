@@ -386,7 +386,7 @@ class PedidoDePad:
                 self.pad = pad
             self._feito.set()
         if sobra is not None:
-            self._fio.parar_o_pad(sobra)
+            self._fio.parar_agora(sobra)
 
     def descartar(self) -> None:
         with self._trava:
@@ -440,14 +440,16 @@ class FioDeNascimento:
         if not fechado:
             return
         if tipo == "parar":
-            self._parar_agora(alvo)
+            self.parar_agora(alvo)
         else:
             alvo._entregar(None, 0.0)
 
     @staticmethod
-    def _parar_agora(pad: Any) -> None:
+    def parar_agora(pad: Any) -> None:
+        from hefesto_dualsense4unix.integrations.uhid_gamepad import parar_de_vez
+
         try:
-            pad.stop()
+            parar_de_vez(pad)
         except Exception as exc:
             logger.warning("vpad_descartado_nao_parou", err=str(exc))
 
@@ -457,7 +459,7 @@ class FioDeNascimento:
             if tipo == "fim":
                 return
             if tipo == "parar":
-                self._parar_agora(alvo)
+                self.parar_agora(alvo)
                 continue
             if alvo.descartado:
                 alvo._entregar(None, 0.0)
