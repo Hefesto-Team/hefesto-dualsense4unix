@@ -123,6 +123,11 @@ def _o_par_do_pad(mode: Any | None) -> tuple[str | None, str]:
     return caminho, pedida or vp.par_da_secao_do_gamepad(caminho, None)[1]
 
 
+def _ha_pad_ou_vem_um(daemon: Any) -> bool:
+    no_ar = daemon.config.gamepad_emulation_enabled and daemon._gamepad_device is not None
+    return no_ar or depois_do_p1(daemon) is not None
+
+
 def _caminho_vivo(daemon: Any) -> str | None:
     from hefesto_dualsense4unix.integrations.virtual_pad import caminho_resolvido
 
@@ -1209,7 +1214,7 @@ class Daemon:
                 _um.SCROLL_SPEED_MIN, min(_um.SCROLL_SPEED_MAX, int(scroll_speed)))
         with self._emu_lock:
             if enabled:
-                if self._gamepad_device is not None:
+                if self._gamepad_device is not None or _ha_pad_ou_vem_um(self):
                     self._stop_gamepad_emulation(origin=origin)
                 ok = start_mouse_emulation(self)
                 if ok and self._mouse_device is not None:
@@ -1788,7 +1793,7 @@ class Daemon:
             MANUAL_PROFILE_LOCK_SEC,
         )
 
-        if self.config.gamepad_emulation_enabled and self._gamepad_device is not None:
+        if _ha_pad_ou_vem_um(self):
             return APLICADO
         lida = _a_preferencia_do_pad(self)
         if lida is None:
@@ -2141,7 +2146,7 @@ class Daemon:
     def _o_modo_espera_o_jogo(self, mode: Any | None, profile: Any | None, origin: str) -> bool:
         kind = getattr(mode, "kind", None)
         if kind not in ("native", "desktop") or not self._a_troca_automatica_espera_o_jogo(
-            origin, self._gamepad_device is not None, motivo=f"modo_do_perfil:{kind}"
+            origin, _ha_pad_ou_vem_um(self), motivo=f"modo_do_perfil:{kind}"
         ):
             return False
         self._agendar_modo_adiado(mode, profile, origin, agora=time.monotonic())
@@ -2179,9 +2184,7 @@ class Daemon:
             self._modo_jogo_padrao = None
             self._modo_jogo_padrao_log = ""
 
-        gamepad_on = (
-            self.config.gamepad_emulation_enabled and self._gamepad_device is not None
-        )
+        gamepad_on = _ha_pad_ou_vem_um(self)
 
         if self._o_modo_espera_o_jogo(mode, profile, origin):
             return ADIADO_JOGO_ABERTO
@@ -2311,9 +2314,7 @@ class Daemon:
             return self._log_modo_jogo_padrao(
                 IGNORADO_GESTO_DO_USUARIO, "modo_nativo_manual", wm_class
             )
-        gamepad_antes = (
-            self.config.gamepad_emulation_enabled and self._gamepad_device is not None
-        )
+        gamepad_antes = _ha_pad_ou_vem_um(self)
         dono_anterior = self._mode_from_profile
         estado = self.apply_profile_mode(
             ProfileModeConfig(
@@ -2324,9 +2325,7 @@ class Daemon:
         )
         if estado != APLICADO:
             return self._log_modo_jogo_padrao(estado, "applier_recusou", wm_class)
-        gamepad_agora = (
-            self.config.gamepad_emulation_enabled and self._gamepad_device is not None
-        )
+        gamepad_agora = _ha_pad_ou_vem_um(self)
         self._modo_jogo_padrao = ModoJogoPadrao(
             ligou_gamepad=(gamepad_agora and not gamepad_antes),
             dono_anterior=dono_anterior,
@@ -2352,7 +2351,7 @@ class Daemon:
         if padrao is None:
             return APLICADO
         if self._a_troca_automatica_espera_o_jogo(
-            "profile", padrao.ligou_gamepad and self._gamepad_device is not None,
+            "profile", padrao.ligou_gamepad and _ha_pad_ou_vem_um(self),
             motivo="modo_do_jogo_padrao",
         ):
             return ADIADO_JOGO_ABERTO
@@ -2365,9 +2364,7 @@ class Daemon:
                 wm_class=wm_class,
             )
             return ADIADO_LOCK_MANUAL
-        gamepad_on = (
-            self.config.gamepad_emulation_enabled and self._gamepad_device is not None
-        )
+        gamepad_on = _ha_pad_ou_vem_um(self)
         desligou = False
         if padrao.ligou_gamepad and gamepad_on:
             self.set_gamepad_emulation(False, origin="profile")
@@ -2524,7 +2521,7 @@ class Daemon:
                     or canal_mudaria
                 )
             )
-        return bool(gamepad_on or self._native_mode)
+        return bool(_ha_pad_ou_vem_um(self) or self._native_mode)
 
     def _drenar_modo_pendente(self) -> None:
         pendencia = self._mode_pendente
@@ -4041,8 +4038,7 @@ class Daemon:
             logger.warning("arranjo_do_desktop_teclas_falharam", err=str(exc))
 
     def _no_desktop(self) -> bool:
-        gamepad_on = self.config.gamepad_emulation_enabled and self._gamepad_device is not None
-        return not self._native_mode and not gamepad_on
+        return not self._native_mode and not _ha_pad_ou_vem_um(self)
 
     def _repor_o_point_and_click(self) -> bool:
         from hefesto_dualsense4unix.utils.session import ARRANJO_POINT_AND_CLICK

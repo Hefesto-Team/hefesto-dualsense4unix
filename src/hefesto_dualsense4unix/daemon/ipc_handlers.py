@@ -2492,10 +2492,9 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
 
         if bool(getattr(self.daemon, "is_native_mode", bool)()):
             return not _na_steam(self)
-        cfg = getattr(self.daemon, "config", None)
-        da_sessao = str(getattr(cfg, "gamepad_flavor", "dualsense"))
-        pad = bool(getattr(cfg, "gamepad_emulation_enabled", True)) and _no_jogo_em_foco(self)
-        return str(mascara_efetiva(uniq, da_sessao)) == "dualsense" and pad
+        publicado = _o_pad_publicado(self.daemon)
+        pad = publicado["enabled"] and _no_jogo_em_foco(self)
+        return str(mascara_efetiva(uniq, publicado["flavor"])) == "dualsense" and pad
 
     def _inputs_passivos(
         self, entry: dict[str, Any], uniq: str | None, com_leitor_coop: set[str]
@@ -4388,6 +4387,11 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             caminho = normalizar_caminho(caminho)
         if self.daemon is None:
             raise ValueError("daemon não disponível para alterar o gamepad virtual")
+        from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
+            EMU_APLICADO,
+            depois_do_p1,
+            esperar_o_p1_que_nasce,
+        )
 
         origem = origem_do_pedido(params)
         if enabled and origem == "manual" and (flavor is not None or caminho is not None):
@@ -4407,6 +4411,11 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
                 do_dono = self._caminho_do_perfil_ativo()
                 if do_dono is not None:
                     modo = {"caminho": do_dono, "caminho_e_escolha": False}
+                a_caminho = depois_do_p1(self.daemon) if flavor is None else None
+                if a_caminho is not None:
+                    flavor = a_caminho.key
+                    modo = {"caminho": a_caminho.caminho_pedido,
+                            "caminho_e_escolha": a_caminho.caminho_e_escolha}
             if enabled and origem == "manual":
                 modo["grava_o_modo"] = _porta_que_grava(origem)
             ok = self.daemon.set_gamepad_emulation(
@@ -4416,12 +4425,6 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
                 **modo,
             )
         if enabled and ok:
-            from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
-                EMU_APLICADO,
-                depois_do_p1,
-                esperar_o_p1_que_nasce,
-            )
-
             nasceu = await esperar_o_p1_que_nasce(self.daemon, depois_do_p1(self.daemon))
             ok = ok if nasceu is None else nasceu == EMU_APLICADO
         active_flavor = getattr(self.daemon.config, "gamepad_flavor", None)

@@ -19808,3 +19808,94 @@ def test_o_modo_sem_pad_pedido_no_meio_do_nascimento_vale_na_hora(
     _no_laco(mesa, _trocar)
     assert vistos == [(para, "")] * 2
     assert d._gamepad_device is None
+
+
+def _pedir_em_voo(servidor, d, para):
+    caminho, mascara = vp.par_do_modo(para)
+    return asyncio.ensure_future(servidor._handle_gamepad_emulation_set(
+        {"enabled": True, "origin": "manual", "caminho": caminho, "flavor": mascara}))
+
+
+@pytest.mark.parametrize("perfil", [None, "dualsense", "xbox"])
+@pytest.mark.parametrize(("de", "para"), [
+    (de, para) for de in ("dualsense", "xbox", "nativo", "navegacao")
+    for para in ("dualsense", "xbox", "nintendo") if de != para
+])
+def test_o_clique_em_ligado_no_meio_do_nascimento_fica_no_modo_que_chega(
+    mesa, tmp_path, monkeypatch, de, para, perfil,
+):
+    from hefesto_dualsense4unix.app.actions.jogar import painel
+    from hefesto_dualsense4unix.daemon import ipc_handlers
+
+    d = mesa.daemon
+    servidor = _servidor_da_troca(mesa, tmp_path, monkeypatch, _Diario(), de)
+    monkeypatch.setattr(servidor, "_caminho_do_perfil_ativo", lambda: perfil)
+    monkeypatch.setattr(ipc_handlers, "_no_jogo_em_foco", lambda _s: True)
+
+    async def _trocar() -> None:
+        pedido = _pedir_em_voo(servidor, d, para)
+        while gp.o_p1_que_nasce(d) is None:
+            await asyncio.sleep(0)
+        voo = gp.o_p1_que_nasce(d)
+        [(metodo, params)] = painel.plano_do_interruptor(
+            True, await servidor._handle_daemon_state_full({}))
+        assert metodo == "gamepad.emulation.set"
+        assert servidor._jogo_tem_toque_proprio(_P1) is (para == "dualsense")
+        resposta = await servidor._handle_gamepad_emulation_set(params)
+        assert resposta["status"] == "ok"
+        assert (voo.desfecho == gp.EMU_APLICADO) is (para not in painel.NO_DESLIGADO)
+        await pedido
+
+    _no_laco(mesa, _trocar)
+    assert hotkey.mascara_atual(d) == ("dualsense" if para in painel.NO_DESLIGADO else para)
+    assert [modo for modo, _pad in mesa.gravados] == ["gamepad"]
+
+
+@pytest.mark.parametrize("gesto", ["perfil", "mouse"])
+@pytest.mark.parametrize("de", ["dualsense", "xbox", "nativo"])
+def test_a_navegacao_pedida_no_meio_do_nascimento_larga_o_pad_que_vinha(
+    mesa, tmp_path, monkeypatch, de, gesto,
+):
+    from hefesto_dualsense4unix.daemon.subsystems import mouse
+    from hefesto_dualsense4unix.profiles.schema import ProfileModeConfig
+
+    d = mesa.daemon
+    servidor = _servidor_da_troca(mesa, tmp_path, monkeypatch, _Diario(), de)
+    monkeypatch.setattr(mouse, "start_mouse_emulation", lambda _d: True)
+
+    async def _trocar() -> None:
+        pedido = _pedir_em_voo(servidor, d, "xbox" if de == "dualsense" else "dualsense")
+        while gp.o_p1_que_nasce(d) is None:
+            await asyncio.sleep(0)
+        if gesto == "perfil":
+            d.apply_profile_mode(ProfileModeConfig(kind="desktop"), origin="manual")
+        else:
+            await servidor._handle_mouse_emulation_set({"enabled": True, "origin": "manual"})
+        assert gp.o_p1_que_nasce(d) is None
+        await pedido
+        await asyncio.sleep(_TIQUE_S * 5)
+
+    _no_laco(mesa, _trocar)
+    assert d._gamepad_device is None
+
+
+@pytest.mark.parametrize("em_voo", [True, False])
+def test_o_modo_do_jogo_que_ligou_o_pad_o_desliga_na_saida(
+    mesa, tmp_path, monkeypatch, em_voo,
+):
+    d = mesa.daemon
+    _servidor_da_troca(mesa, tmp_path, monkeypatch, _Diario(), "navegacao")
+    monkeypatch.setattr(type(d), "display_authority", "game", raising=False)
+    monkeypatch.setattr(d, "_a_troca_automatica_espera_o_jogo", lambda *_a, **_k: False)
+
+    async def _jogar() -> None:
+        assert d.aplicar_modo_jogo_padrao(wm_class="jogo") == "aplicado"
+        while not em_voo and d._gamepad_device is None:
+            await asyncio.sleep(_TIQUE_S)
+        assert d._modo_jogo_padrao.ligou_gamepad is True
+        d.reverter_modo_jogo_padrao(wm_class="mesa")
+        await asyncio.sleep(_TIQUE_S * 5)
+
+    _no_laco(mesa, _jogar)
+    assert d._gamepad_device is None
+    assert d.config.gamepad_emulation_enabled is False
