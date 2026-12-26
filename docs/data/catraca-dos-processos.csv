@@ -3,6 +3,7 @@ fio,src/hefesto_dualsense4unix/app/actions/atualizador.py,conferir_ao_abrir
 fio,src/hefesto_dualsense4unix/app/actions/versao_ao_abrir.py,baixar_ao_abrir
 fio,src/hefesto_dualsense4unix/app/tray.py,AppTray._tick_da_conferencia
 fio,src/hefesto_dualsense4unix/broker/hidraw_broker.py,_PerguntaAoLogind.__init__
+fio,src/hefesto_dualsense4unix/broker/hidraw_broker.py,PadUsbOps._soltar_do_host
 fio,src/hefesto_dualsense4unix/core/backend_pydualsense.py,PyDualSenseController._abrir_cada_um_no_seu_fio
 fio,src/hefesto_dualsense4unix/core/backend_pydualsense.py,PyDualSenseController._abrir_handle_pinado
 fio,src/hefesto_dualsense4unix/core/backend_pydualsense.py,PyDualSenseController._anotar_sem_autor_locked

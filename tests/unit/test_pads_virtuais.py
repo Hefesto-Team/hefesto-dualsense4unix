@@ -67,7 +67,7 @@ from tests.unit import (
     apoio_a_mesa_do_jogo_seguinte as _seguinte, apoio_o_ensaio_do_gadget as recusado,
     pactl_json_de_mentira as pj,
 )
-from tests.unit.apoio_o_vudc_responde_na_ordem import vudc_que_responde
+from tests.unit.apoio_o_ensaio_do_gadget import vudc_que_responde
 from tests.unit.udev_de_mentira import usec_pela_pasta
 from tests.unit.sysfs_de_entrada_de_mentira import publicar_no
 import contextlib

@@ -8,6 +8,7 @@ import pytest
 from hefesto_dualsense4unix.integrations import pad_usb
 import contextlib
 import socket
+import struct
 import threading
 from hefesto_dualsense4unix.integrations import hidraw_broker_client as hbc
 from hefesto_dualsense4unix.integrations.hidraw_broker_client import SOCKET_PATH_ENV
@@ -259,3 +260,14 @@ class Mesa:
 TETO_DO_TIQUE_S = 0.05
 
 
+def vudc_que_responde(servidor: socket.socket, sobra: bytes = b"", muda: bool = False) -> None:
+    def _laco() -> None:
+        with servidor, contextlib.suppress(OSError):
+            servidor.sendall(sobra)
+            while pedido := servidor.recv(48, socket.MSG_WAITALL):
+                comando, seqnum = struct.unpack(">2I", pedido[:8])
+                assert comando == 2
+                if not muda:
+                    servidor.sendall(struct.pack(">6I24x", 4, seqnum, 0, 0, 0, 0))
+
+    threading.Thread(target=_laco, daemon=True).start()
