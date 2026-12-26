@@ -373,25 +373,28 @@
    "antigos": []
   },
   {
-   "o_que": "o botão da abertura conta como aperto de agora",
+   "o_que": "o botão da abertura conta como aperto de agora, e o PS da chegada também (D-2412-O-PS-DA-CHEGADA-ESPERA-SOLTAR)",
    "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
    "de": "        self._da_abertura = set(self._pressed)\n",
    "para": "        for nome in sorted(self._pressed):\n            self._contar_o_aperto(nome)\n",
    "antigos": []
   },
   {
-   "o_que": "a soltura do botão da abertura vira borda sem aperto",
+   "o_que": "a soltura do botão da abertura vira borda sem aperto, e a do PS da chegada também (D-2412-O-PS-DA-CHEGADA-ESPERA-SOLTAR)",
    "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
    "de": "        if nome in self._da_abertura:\n            return\n",
    "para": "",
    "antigos": []
   },
   {
-   "o_que": "o PS que acordou o controle sai do leitor",
+   "o_que": "o PS da chegada volta ao retrato do leitor, em todo lugar, modo e transporte (D-2412-O-PS-DA-CHEGADA-ESPERA-SOLTAR)",
    "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
    "de": "            buttons_pressed=frozenset(self._pressed - ps_da_abertura),\n",
    "para": "            buttons_pressed=frozenset(self._pressed),\n",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_entrada_do_controle.py::test_o_ps_que_acordou_o_controle_nao_faz_gesto_e_o_aperto_de_agora_faz"
+   ]
   },
   {
    "o_que": "o primeiro quadro do kernel sem relatório conta aperto",
@@ -735,11 +738,32 @@
    "de": "        elif op == OP_CURSOR:\n            self._soltar(indice, ABERTO)\n",
    "para": "        elif op == OP_CURSOR:\n            self._soltar(indice, LIVRE)\n",
    "antigos": []
+  },
+  {
+   "o_que": "o aperto do PS depois de soltar faz o que a Navegação diz, e não a ação de fábrica (D-2412-O-PS-DA-CHEGADA-ESPERA-SOLTAR)",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py",
+   "de": "    if do_computador is not None and getattr(do_computador, \"declarada\", False):\n        da_maquina = str(do_computador.faz)\n    else:\n",
+   "para": "    if True:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o estado lido do hidraw não devolve o PS da chegada por fora do leitor (D-2412-O-PS-DA-CHEGADA-ESPERA-SOLTAR)",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "    return do_edge | apertados_desde_a_leitura(handle, {\"micBtn\": \"mic_btn\"})\n",
+   "para": "    return do_edge | apertados_desde_a_leitura(handle, {\"micBtn\": \"mic_btn\", \"ps\": \"ps\"})\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o processo à parte não leva o PS da chegada do relatório cru ao controle virtual (D-2412-O-PS-DA-CHEGADA-ESPERA-SOLTAR)",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrega_a_parte_filho.py",
+   "de": "        if digital & PS or self.do_ps:\n            direto = self._sem_o_do_ps(digital, direto)\n",
+   "para": "        direto |= PS << _DIGITAL_DESLOCA\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 364000,
-  "porque": "os 25 antigos somam 321 465 letras e a junção 326 104: os nomes trocados nas colisões custam o resto. Em 23/12, a régua da volta atrasada passou a injetar a medida do processador em vez de depender do relógio da máquina e a ler pelo vigia o quadro onde o fio da entrada estava (328 325 letras). Em 23/12, as réguas da captura que se solta fora do laço e do acionador preso que se solta fora dele (330 793 letras). Em 24/12, as réguas do botão segurado na abertura do leitor (339 807 letras). Em 24/12, as réguas de quem alterna, trava ou dispara atalho com o botão segurado na volta: os modos que alternam por controle, no jogo e no computador (349 409 letras). Em 24/12, as réguas da entrega por processo à parte: o gesto com o serviço ocupado, a queda, o encerramento e os modos Xbox e Nintendo (359 653 letras). Em 25/12, as réguas do que a tela desliga (touchpad, giroscópio e mira) e do nascimento do processo à parte (361 779 letras). Em 26/12, as réguas do processo que segue falando com o controle mudo e do lugar recém-aberto que não passa por livre (363 905 letras)."
+  "valor": 375000,
+  "porque": "os 25 antigos somam 321 465 letras e a junção 326 104: os nomes trocados nas colisões custam o resto. Em 23/12, a régua da volta atrasada passou a injetar a medida do processador em vez de depender do relógio da máquina e a ler pelo vigia o quadro onde o fio da entrada estava (328 325 letras). Em 23/12, as réguas da captura que se solta fora do laço e do acionador preso que se solta fora dele (330 793 letras). Em 24/12, as réguas do botão segurado na abertura do leitor (339 807 letras). Em 24/12, as réguas de quem alterna, trava ou dispara atalho com o botão segurado na volta: os modos que alternam por controle, no jogo e no computador (349 409 letras). Em 24/12, as réguas da entrega por processo à parte: o gesto com o serviço ocupado, a queda, o encerramento e os modos Xbox e Nintendo (359 653 letras). Em 25/12, as réguas do que a tela desliga (touchpad, giroscópio e mira) e do nascimento do processo à parte (361 779 letras). Em 26/12, as réguas do processo que segue falando com o controle mudo e do lugar recém-aberto que não passa por livre (363 905 letras). Em 26/12, a régua do PS apertado na chegada, que corre por lugar, modo, transporte e volta noutra porta no lugar do caso único (374 104 letras)."
  }
 }

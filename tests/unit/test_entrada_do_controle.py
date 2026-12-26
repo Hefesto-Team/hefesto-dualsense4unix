@@ -23,21 +23,25 @@ from hefesto_dualsense4unix.core.evdev_reader import (
     TouchpadReader, BORDAS_GUARDADAS,
 )
 from hefesto_dualsense4unix.core.events import EventBus, EventTopic
-from hefesto_dualsense4unix.daemon import connection as conn, lifecycle as lc, launch_env as le
+from hefesto_dualsense4unix.daemon import (
+    connection as conn, lifecycle as lc, launch_env as le, servidor_dsu,
+)
 from hefesto_dualsense4unix.daemon.subsystems import vigia_do_laco as vdl
 import errno
 import os
 from pathlib import Path
 from tests.unit.sysfs_de_entrada_de_mentira import publicar_no
 from hefesto_dualsense4unix.integrations import (
-    entrega_a_parte as ep, uhid_gamepad as uhid_ep, uinput_gamepad as uinput_ep,
+    entrega_a_parte as ep, entrega_a_parte_filho as filho, uhid_gamepad as uhid_ep, uinput_gamepad as uinput_ep,
 )
 import pathlib
 from hefesto_dualsense4unix.core.controller import (
     ControllerState, OutputSpec, ResultadoDeSaida,
 )
 from hefesto_dualsense4unix.daemon.sensor_hub import SensorHub
-from hefesto_dualsense4unix.mods.porta import Porta, entradas_de_todo_controle_no_servico
+from hefesto_dualsense4unix.mods.porta import (
+    Porta, botoes_de_todo_controle_no_servico, entradas_de_todo_controle_no_servico,
+)
 from tests.unit.apoio_a_coluna_agora_e_o_parar_tudo_vem_do_servico import curto  # noqa: F401
 from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 from tests.unit.apoio_a_porta_entrega_as_entradas_de_cada_controle import (
@@ -73,7 +77,7 @@ from hefesto_dualsense4unix.utils.maquina import (
 )
 from tests.unit.test_pads_virtuais import (
     CHAVE, NOME, PEDAL, TECLA_1, UNIQS_V4 as UNIQS_E10, _Acionador, _pad_ligado,
-    _ultimo_payload, _pad_v4 as _pad, _sys_de_mentira,
+    _payloads, _ultimo_payload, _pad_v4 as _pad, _sys_de_mentira,
 )
 from tests.unit.test_pads_virtuais import fake_uhid_v40  # noqa: F401
 import itertools
@@ -6698,34 +6702,6 @@ def test_o_analogico_no_minimo_da_abertura_segue_no_meio(monkeypatch):
     assert retrato.buttons_pressed == {"triangle"}
 
 
-def test_o_ps_que_acordou_o_controle_nao_faz_gesto_e_o_aperto_de_agora_faz(monkeypatch):
-    leitor, no = _de_volta(monkeypatch, ecodes.BTN_MODE, ecodes.BTN_SOUTH)
-    observar, feitos = _gestos_de(leitor)
-    assert observar() == [] and leitor.snapshot().buttons_pressed == {"cross"}
-
-    no.lotes = [[BURACO, FIM_DO_QUADRO]]
-    _conduzir(leitor, no)
-    no.lotes = [[_eixo(ecodes.ABS_HAT0Y, -1), FIM_DO_QUADRO]]
-    _conduzir(leitor, no)
-    assert observar() == [], "o PS da abertura fez o combo"
-    no.lotes = [[_eixo(ecodes.ABS_HAT0Y, 0), FIM_DO_QUADRO]]
-    _conduzir(leitor, no)
-    _soltar_e18(leitor, no, ecodes.BTN_MODE)
-    _soltar_e18(leitor, no, ecodes.BTN_SOUTH)
-    assert observar() == [] and "ps" not in leitor.snapshot().apertos
-
-    _apertar_e18(leitor, no, ecodes.BTN_MODE)
-    assert leitor.snapshot().buttons_pressed == {"ps"}
-    observar()
-    _soltar_e18(leitor, no, ecodes.BTN_MODE)
-    assert observar() == ["steam"] and leitor.snapshot().apertos["ps"] == 1
-    _apertar_e18(leitor, no, ecodes.BTN_MODE)
-    no.lotes = [[_eixo(ecodes.ABS_HAT0Y, -1), FIM_DO_QUADRO]]
-    _conduzir(leitor, no)
-    observar()
-    assert feitos == ["steam", "perfil"]
-
-
 def test_o_quadro_que_chega_antes_do_primeiro_relatorio_e_estado_e_nao_aperto(monkeypatch):
     primeiro = (_tecla(ecodes.BTN_MODE, 1), _tecla(ecodes.BTN_NORTH, 1), _eixo(ecodes.ABS_X, 127))
     leitor, no = _de_volta(monkeypatch, no_intervalo=primeiro, ABS_X=0, ABS_Y=0, ABS_RX=0,
@@ -6834,6 +6810,253 @@ def _pelos_dois_lacos(monkeypatch: Any, mesa: Any) -> Any:
 
 
 LUGARES = pytest.mark.parametrize("lugar", ["posto", "jogador", "passivo"])
+
+
+A_REGRA_DO_PS = "D-2412-O-PS-DA-CHEGADA-ESPERA-SOLTAR"
+
+
+O_QUE_O_PS_FAZ: tuple[tuple[str, dict[str, str], list[str]], ...] = (
+    ("none", {"faz": "abrir_a_steam"}, ["steam", "extensao"]),
+    ("steam", {"faz": "nada"}, ["extensao"]),
+    ("steam", {"faz": "script", "script": "/nao/existe/ps"}, ["/nao/existe/ps", "extensao"]),
+    ("steam", {"faz": "nada"}, ["/nao/existe/combinacao", "extensao"]),
+)
+
+
+class _NoDaChegada(_NoDaVolta):
+    def __init__(self, leitor: Any, roteiro: Iterator[list[Any]]) -> None:
+        super().__init__(EIXOS_DO_DUALSENSE, [], leitor)
+        self.valores = {code: (lo + hi) // 2 for code, (lo, hi) in self.eixos.items()}
+        self.valores.update({ecodes.ABS_Z: 0, ecodes.ABS_RZ: 0})
+        self.roteiro = roteiro
+
+    def read(self) -> list[Any]:
+        for lote in self.roteiro:
+            return lote
+        raise OSError(errno.ENODEV, "No such device")
+
+
+class _FioNaHora:
+    def __init__(self, *_a: Any, **_k: Any) -> None:
+        pass
+
+    def disparar(self, ato: Callable[[], None]) -> bool:
+        ato()
+        return True
+
+
+class _PortaQueAnota(Porta):
+    def __init__(self) -> None:
+        self.vistos: list[str] = []
+
+    def le_os_botoes(self) -> bool:
+        return True
+
+    def juntar_os_apertados(self, apertados: Any) -> None:
+        self.vistos += [b for botoes in apertados.values() for b in botoes]
+
+    def botoes_do_tique(self, *_a: Any) -> None:
+        pass
+
+
+class _MesaDaChegada:
+    def __init__(self, monkeypatch: Any, cru: Any, radio: bool, lugar: str, modo: str,
+                 uhid: Any) -> None:
+        from hefesto_dualsense4unix.daemon.subsystems import hotkey
+        from hefesto_dualsense4unix.integrations import steam_launcher
+        from hefesto_dualsense4unix.integrations.uinput_keyboard import UinputKeyboardDevice
+
+        self.feitos: list[str] = []
+        self.cru, self.radio, self.modo = cru, radio, modo
+        self.teclas: set[int] = set()
+        self.tiques, self.saiu_a_parte = 0, False
+        self.contadas: set[int] = set()
+        self.leitor = EvdevReader(device_path=Path("/nao/existe"), target_uniq=UNIQS_E17[0])
+        self.leitor._wait_ready = lambda dev: [dev]
+        do_posto = lugar == "posto"
+        controle = bp.PyDualSenseController(evdev_reader=self.leitor)
+        if not do_posto:
+            controle._evdev = EvdevReader(device_path=None)
+            controle._evdev._device_path = None
+        outro = _handle_e17()
+        outro.state = DSState()
+        do_p1, do_p2 = (cru, outro) if do_posto else (outro, cru)
+        controle._handles = {"AA:BB:CC:00:00:01": do_p1, "AA:BB:CC:00:00:02": do_p2}
+        controle._primary_key = "AA:BB:CC:00:00:01"
+        hub = SensorHub(auto_manutencao=False)
+        self.porta, self.hub, self.pacotes = _PortaQueAnota(), hub, []
+        self.dsu = servidor_dsu.ServidorDsu(porta=0)
+        self.dsu._clientes[("127.0.0.1", 1)] = servidor_dsu._Cliente(("127.0.0.1", 1))
+        self.dsu._mandar = lambda _s, _c, pacote: self.pacotes.append(pacote)
+        self.slot = {0: servidor_dsu.SlotDsu(
+            uniq=UNIQS_E17[0 if do_posto else 1], mac="02:fe:00:00:00:01", transport="usb")}
+        atalhos = {("ps", ab.APERTO_LONGO): "extensao"}
+        self.daemon: Any = SimpleNamespace(
+            store=SimpleNamespace(udp_trigger_thresholds=(0, 0)), controller=controle,
+            config=SimpleNamespace(coop_enabled=True, gamepad_flavor="dualsense",
+                                   ps_button_action="steam"),
+            identity_registry=None, _gamepad_device=None, _coop_manager=None, _maquina=None,
+            _garantir_sensor_hub=lambda: hub,
+            set_emulation_suppressed=lambda *_a, **_k: self.feitos.append("saida"),
+            _mods_supervisor=SimpleNamespace(atalhos_de_agora=lambda: atalhos, porta=self.porta))
+        for alvo, nome, valor in (
+                (gp, "_reconciliar_launch", lambda _d: None),
+                (gp, "_avisar_troca_de_modo", lambda _d: None),
+                (hotkey.fora_do_servico, "FioDeTrabalho", _FioNaHora),
+                (hotkey, "_jogo_aberto_agora", lambda: None),
+                (hotkey, "fazer_o_atalho_da_extensao",
+                 lambda _d, _q, mod, **_k: self.feitos.append(mod)),
+                (hotkey, "_rodar_o_script_do_gesto",
+                 lambda _d, _g, caminho, _q: self.feitos.append(caminho)),
+                (steam_launcher, "open_or_focus_steam", lambda: self.feitos.append("steam"))):
+            monkeypatch.setattr(alvo, nome, valor)
+        hotkey.start_hotkey_manager(self.daemon)
+
+        self.uhid, self.gravador = uhid, _NoQueGravaAsTeclas()
+        self.pad: Any = None
+        if modo == "dualsense":
+            self.pad = _pad_ligado(uhid)
+        elif modo == "xbox":
+            self.pad = _pad("xbox")[0]
+            self.pad._device = self.gravador
+        if self.pad is not None:
+            self.daemon._gamepad_device = _Device() if lugar == "jogador" else self.pad
+            self.movimento = prr.PhysicalReportReader(
+                lambda: None, self.pad, jogo_aberto=lambda: True)
+        if lugar == "jogador" and self.pad is not None:
+            coop = self.daemon._coop_manager = CoopManager(self.daemon)
+            self.leitor._grab_state = "held"
+            coop._players[UNIQS_E17[1]] = _SecondaryPlayer(
+                identity=UNIQS_E17[1], evdev_path="/dev/input/event9", reader=self.leitor,
+                player_index=2, vpad=self.pad)
+        elif not do_posto:
+            hub._gamepad[UNIQS_E17[1]] = self.leitor
+        self.teclado = UinputKeyboardDevice(bindings={"ps": ("KEY_E",)})
+        self.teclado._uinput_mod = SimpleNamespace(KEY_E=(ecodes.EV_KEY, ecodes.KEY_E))
+        self.teclado._device = SimpleNamespace(
+            emit=lambda ev, valor, syn=True: self.gravador.write(*ev, valor), syn=lambda: None)
+        if modo == "mouse_e_teclado":
+            self.daemon._keyboard_device = self.teclado
+            hotkey.definir_acao_do_ps(self.daemon, "KEY_E")
+
+    def tique(self, quantos: int) -> None:
+        for _ in range(quantos):
+            self.tiques += 1
+            agora = self.tiques * 0.1
+            relato = _relato(self.radio, self.tiques, cruz=ecodes.BTN_SOUTH in self.teclas,
+                             ps=ecodes.BTN_MODE in self.teclas)
+            self.cru.readInput(relato)
+            estado = self.daemon.controller.read_state()
+            botoes = estado.buttons_pressed
+            poll.observar_os_atalhos(self.daemon, botoes, now=agora)
+            botoes_de_todo_controle_no_servico(self.daemon, botoes, botoes)
+            self.dsu._enviar_o_slot(
+                None, 0, self.slot, self.hub, {("127.0.0.1", 1): {0}}, agora)
+            if self.pad is None:
+                do_posto = lc._as_maos_do_primario(self.daemon, botoes, estado)[0]
+                self.teclado.dispatch(
+                    mouse.somar(mouse.ler_as_maos(self.daemon, estado, do_posto))[0])
+                continue
+            self.movimento._processar(relato, agora)
+            gp.dispatch_gamepad(self.daemon, estado, botoes)
+            if self.daemon._coop_manager is not None:
+                self.daemon._coop_manager.forward_all()
+            a_parte = filho.Pad(SimpleNamespace(cru=filho.o_corpo_do_relato(relato)), -1,
+                                filho.NO_UHID, None, 0, b"")
+            a_parte.seguir(self.pad._a_regra())
+            if a_parte.compor()[9] & 1:
+                self.saiu_a_parte = True
+
+    def colher(self) -> tuple[list[str], set[str], list[bool]]:
+        feitos, self.feitos = self.feitos, []
+        saiu = {nome for nome, houve in (
+            ("controle", any(p[9] & 1 for p in _payloads(self.uhid))
+             or (ecodes.BTN_MODE, 1) in self.gravador.teclas),
+            ("entrega à parte", self.saiu_a_parte),
+            ("tecla", (ecodes.KEY_E, 1) in self.gravador.teclas),
+            ("porta", "ps" in self.porta.vistos),
+            ("movimento", not self.pacotes or any(any(p[36:40]) for p in self.pacotes)),
+        ) if houve}
+        contadas, retrato = self.contadas, self.leitor.snapshot()
+        self.contadas = {b[0] for b in retrato.bordas}
+        self.saiu_a_parte = False
+        self.uhid.writes.clear()
+        self.gravador.teclas.clear()
+        self.porta.vistos.clear()
+        self.pacotes.clear()
+        return feitos, saiu, [apertou for n, nome, apertou, _ in retrato.bordas
+                              if nome == "ps" and n not in contadas]
+
+
+    def chegada(self, qual: int, visto: list[Any]) -> Iterator[list[Any]]:
+        def mudar(tecla: int, valor: int) -> list[Any]:
+            (self.teclas.add if valor else self.teclas.discard)(tecla)
+            return [_tecla(tecla, valor), FIM_DO_QUADRO]
+
+        de_fabrica, escolha, _ = O_QUE_O_PS_FAZ[qual]
+        self.daemon.config.ps_button_action = de_fabrica
+        self.daemon._maquina = {"gestos": {
+            "ps": escolha, "ps_cross": {"faz": "script", "script": "/nao/existe/combinacao"}}}
+        self.tique(3 if qual % 2 else 25)
+        yield mudar(ecodes.BTN_SOUTH, 1)
+        self.tique(3)
+        yield [BURACO, FIM_DO_QUADRO]
+        self.tique(1)
+        yield mudar(ecodes.BTN_SOUTH, 0)
+        self.tique(1)
+        yield mudar(ecodes.BTN_MODE, 0)
+        self.tique(4)
+        visto.append(self.colher())
+        yield mudar(ecodes.BTN_MODE, 1)
+        self.tique(2)
+        if qual == len(O_QUE_O_PS_FAZ) - 1:
+            yield mudar(ecodes.BTN_SOUTH, 1)
+            self.tique(3)
+            yield mudar(ecodes.BTN_SOUTH, 0)
+        yield mudar(ecodes.BTN_MODE, 0)
+        self.tique(4)
+        yield mudar(ecodes.BTN_MODE, 1)
+        self.tique(11)
+        yield mudar(ecodes.BTN_MODE, 0)
+        self.tique(2)
+        visto.append(self.colher())
+        self.teclas.add(ecodes.BTN_MODE)
+        if qual == len(O_QUE_O_PS_FAZ) - 1:
+            self.leitor._stop_flag.set()
+
+
+@pytest.mark.parametrize("modo", ["dualsense", "xbox", "mouse_e_teclado"])
+@LUGARES
+def test_o_ps_da_chegada_espera_soltar_e_o_aperto_seguinte_faz_o_da_navegacao(
+        monkeypatch, leitor, fake_uhid_v40, lugar, modo):
+    cru, radio = leitor
+    mesa = _MesaDaChegada(monkeypatch, cru, radio, lugar, modo, fake_uhid_v40)
+    visto: list[Any] = []
+    nos = {}
+    for qual in range(len(O_QUE_O_PS_FAZ)):
+        no = nos[f"/nao/existe/porta{qual}"] = _NoDaChegada(mesa.leitor, mesa.chegada(qual, visto))
+        no.teclas = mesa.teclas
+    portas = iter(nos)
+
+    def noutra_porta() -> str:
+        mesa.tique(2)
+        return next(portas)
+
+    mesa.teclas.add(ecodes.BTN_MODE)
+    mesa.leitor._device_path = None
+    mesa.leitor._find_device = noutra_porta
+    monkeypatch.setattr(evdev_reader, "abrir_input_device", lambda caminho: nos[caminho])
+    mesa.leitor._run()
+
+    onde = {"porta"}
+    if modo != "mouse_e_teclado" and lugar != "passivo":
+        onde |= {"controle", "entrega à parte"}
+    esperado: list[Any] = []
+    for _, _, feitos in O_QUE_O_PS_FAZ:
+        digita = modo == "mouse_e_teclado" and "/nao/existe/combinacao" not in feitos
+        esperado += [([], set(), []), (feitos, onde | ({"tecla"} if digita else set()),
+                                       [True, False] * 2)]
+    assert visto == esperado, A_REGRA_DO_PS
 
 
 @LUGARES
@@ -7263,11 +7486,13 @@ def test_o_movimento_segue_descontando_a_taxa_sem_reler_o_kernel():
     assert no.pedidos == 0
 
 
-def _relato(radio: bool, contador: int, *, cruz: bool = False, giro: int = 0) -> bytes:
+def _relato(radio: bool, contador: int, *, cruz: bool = False, giro: int = 0,
+            ps: bool = False) -> bytes:
     corpo = bytearray(63)
     corpo[0:4] = bytes([128, 127, 129, 128])
     corpo[6] = contador & 0xFF
     corpo[7] = 0x08 | (0x20 if cruz else 0)
+    corpo[9] = int(ps)
     corpo[15:27] = bytes([giro & 0xFF] * 12)
     corpo[27:31] = (contador * 4000).to_bytes(4, "little")
     corpo[32], corpo[36], corpo[52] = 0x05, 0x80, 0x18
