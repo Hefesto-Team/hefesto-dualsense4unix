@@ -223,12 +223,10 @@ def pastas_que_a_caixa_escreve() -> tuple[Path, ...]:
     return (xdg_paths.mods_codigo_dir(), xdg_paths.mods_dados_dir(), Path("/dev"), Path("/proc"))
 
 
-def pastas_que_as_extensoes_escrevem(lar: Path | None = None) -> tuple[Path, ...]:
-    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import (
-        pastas_que_os_processos_escrevem,
-    )
+def escritas_das_extensoes() -> list[str]:
+    from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 
-    return (*pastas_que_a_caixa_escreve(), *pastas_que_os_processos_escrevem(lar=lar))
+    return censo.escritas_das_extensoes()
 
 
 def caminho_da_sessao() -> str:
@@ -244,7 +242,8 @@ def _de_um_lancador_conhecido(nome: str, real: Path, caminho: str) -> bool:
             or real in censo.executaveis_dos_atalhos_de_jogo(caminho))
 
 
-def comando_fora_da_caixa(nome: str, caminho: str, pastas: Sequence[Path]) -> str:
+def comando_fora_da_caixa(nome: str, caminho: str, pastas: Sequence[Path],
+                          escritas: Sequence[str]) -> str:
     if not nome or "/" in nome or nome.startswith((".", "-")):
         raise ValueError("o comando não é um nome nu")
     if _nunca_fora_da_caixa(nome):
@@ -264,6 +263,8 @@ def comando_fora_da_caixa(nome: str, caminho: str, pastas: Sequence[Path]) -> st
         raiz = Path(os.path.realpath(pasta))
         if real.is_relative_to(raiz) or Path(achado).is_relative_to(raiz):
             raise ValueError(f"o comando mora em {raiz}, que a caixa alcança")
+    if any(_casa_uma_escrita(alvo, escritas) for alvo in (Path(achado), real)):
+        raise ValueError("o comando mora numa pasta que uma extensão escreve")
     return str(real)
 
 
@@ -2387,9 +2388,10 @@ class Porta:
                 CODE_SEM_PERMISSAO,
                 "o jogo só abre com o comando e o id dele: sem opção, sem endereço e sem «=»")
         try:
-            pastas = await asyncio.to_thread(pastas_que_as_extensoes_escrevem)
             argv[0] = await asyncio.to_thread(
-                comando_fora_da_caixa, argv[0], caminho_da_sessao(), pastas)
+                lambda: comando_fora_da_caixa(argv[0], caminho_da_sessao(),
+                                              pastas_que_a_caixa_escreve(),
+                                              escritas_das_extensoes()))
         except ValueError as exc:
             logger.warning("mods_porta_comando_recusado", mod=sessao.mod_id, err=str(exc))
             raise RecusaError(CODE_NAO_ESCREVEU, "o jogo não abriu") from exc
@@ -3990,6 +3992,12 @@ def _onde_a_extensao_escreve(caminho: str, escritas: Sequence[str] = ()) -> str 
     for pasta in pastas_que_a_caixa_escreve():
         if any(_dentro(alvo, Path(p)) for p in {str(pasta), os.path.realpath(pasta)}):
             return "a ROM está numa pasta que a caixa escreve"
+    if _casa_uma_escrita(alvo, escritas):
+        return "a ROM está numa pasta que uma extensão escreve"
+    return None
+
+
+def _casa_uma_escrita(alvo: Path, escritas: Sequence[str]) -> bool:
     for escrita in escritas:
         moldes = {Path(escrita).parts}
         base = Path(escrita).parent
@@ -3998,8 +4006,8 @@ def _onde_a_extensao_escreve(caminho: str, escritas: Sequence[str] = ()) -> str 
         real = Path(os.path.realpath(base))
         moldes.add((*real.parts, *Path(escrita).parts[len(base.parts):]))
         if any(_casa_o_molde(alvo.parts, molde) for molde in moldes):
-            return "a ROM está numa pasta que uma extensão escreve"
-    return None
+            return True
+    return False
 
 
 def rom_conferida(rom: str, pastas: Sequence[str], escritas: Sequence[str] = (),
@@ -4108,7 +4116,6 @@ __all__ = [
     "o_jogo_escreve_no_servico",
     "pasta_ampla_demais",
     "pastas_que_a_caixa_escreve",
-    "pastas_que_as_extensoes_escrevem",
     "pulsar_no_servico",
     "recusas_da_linha",
     "rom_conferida",

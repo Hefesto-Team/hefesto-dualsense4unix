@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import contextlib
 import fcntl
-import glob
 import hashlib
 import json
 import os
@@ -170,15 +169,12 @@ def _o_exec_ou_o_motivo(bloco: censo.LancadorDaModificacao, jogo: censo.JogoDoLa
     if argv[0] not in bloco.comandos:
         return None, f"o comando {argv[0]!r} não está em lancador.comandos"
     rom = str(jogo.caminho) if jogo.caminho is not None else ""
-    dos_processos = censo.pastas_que_os_processos_escrevem(lar=censo._onde(lar).lar)
+    escritas = censo.escritas_das_extensoes(lar, (bloco,))
     termos: list[str] = []
     for termo in argv[1:]:
         if rom and termo == rom:
             termo, motivo = porta.rom_conferida(
-                rom, pastas_da_rom(bloco, lar),
-                [*(glob.escape(str(p)) for p in dos_processos),
-                 *escritas_das_extensoes(bloco, lar)],
-                censo._onde(lar).lar)
+                rom, pastas_da_rom(bloco, lar), escritas, censo._onde(lar).lar)
         else:
             motivo = porta.motivo_do_termo(termo) or ""
         if motivo:
@@ -187,8 +183,7 @@ def _o_exec_ou_o_motivo(bloco: censo.LancadorDaModificacao, jogo: censo.JogoDoLa
     resolvido = ""
     with contextlib.suppress(ValueError, OSError):
         resolvido = porta.comando_fora_da_caixa(
-            argv[0], porta.caminho_da_sessao(),
-            (*porta.pastas_que_a_caixa_escreve(), *dos_processos))
+            argv[0], porta.caminho_da_sessao(), porta.pastas_que_a_caixa_escreve(), escritas)
     if not resolvido:
         return None, f"o comando {argv[0]!r} não é um lançador conhecido fora da caixa"
     linha = [resolvido, *termos]
@@ -210,20 +205,6 @@ def linha_do_atalho(mod_id: str, chave: str, argv: Sequence[str],
     linha = linha_pelo_hefesto_launch(argv, casa)
     jogo = jogo_de_fora(mod_id, chave) if len(linha) > len(argv) and chave else None
     return ["env", f"{VARIAVEL_DO_JOGO}={jogo}", *linha] if jogo else linha
-
-
-def escritas_das_extensoes(bloco: censo.LancadorDaModificacao,
-                           lar: Path | None = None) -> list[str]:
-    casa = censo._onde(lar).lar
-    blocos = [bloco, *(ext.bloco for ext in censo.lancadores_das_extensoes())]
-    escritas: list[str] = []
-    for um in blocos:
-        for processo in (um.fixador, um.configurador, um.aplicador):
-            for fonte in processo.fontes if processo is not None else ():
-                relativa = censo._fonte_na_home(fonte, casa)
-                if relativa:
-                    escritas.append(str(casa / relativa))
-    return list(dict.fromkeys(escritas))
 
 
 def _o_exec(bloco: censo.LancadorDaModificacao, jogo: censo.JogoDoLancador,

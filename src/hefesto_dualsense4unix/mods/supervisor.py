@@ -23,7 +23,7 @@ from concurrent.futures import Future
 from dataclasses import asdict, dataclass, field
 from io import BytesIO
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, TYPE_CHECKING, Any
 
 from hefesto_dualsense4unix.core.events import EventBus, EventTopic
 from hefesto_dualsense4unix.integrations.bluez_dbus import FILTRO_DO_BLUEZ
@@ -81,6 +81,9 @@ from hefesto_dualsense4unix.utils.xdg_paths import (
     mods_socket_path,
     state_dir,
 )
+
+if TYPE_CHECKING:
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import PastaAberta
 
 logger = get_logger(__name__)
 
@@ -548,7 +551,7 @@ def comando_na_caixa(
     da_pessoa: Path | None = None,
     execucao: tuple[Path, ...],
     jogos: tuple[Path, ...] = (),
-    fontes: tuple[Path, ...] = (),
+    fontes: tuple[PastaAberta, ...] = (),
     pasta: str | None = None,
     ocupada: Callable[[int, bool], bool] | None = None,
     aparelhos: tuple[str, ...] = (),
@@ -592,7 +595,7 @@ def comando_na_caixa(
         argv += a_pasta_do_hid(hid_da_caixa(manifesto, ()) if hid is None else hid)
     if "jogos" in manifesto.permissoes:
         argv += [arg for p in jogos for arg in ("--ro-bind", str(p), str(p))]
-    argv += [arg for p in fontes for arg in ("--bind-try", str(p), str(p))]
+    argv += [arg for p in fontes for arg in ("--bind-fd", str(p.descritor), str(p.caminho))]
     comando = _executavel_a_vista(comando, entram, argv)
     argv += [
         "--ro-bind", str(codigo), str(codigo),
@@ -1217,13 +1220,21 @@ def bwrap_fecha_o_userns(bwrap: str) -> bool:
 
 
 @functools.lru_cache(maxsize=4)
-def bwrap_aceita_o_tamanho(bwrap: str) -> bool:
+def _ajuda_do_bwrap(bwrap: str) -> str:
     try:
         ajuda = subprocess.run([bwrap, "--help"], capture_output=True, text=True, check=False)
     except OSError as exc:
         logger.info("mods_bwrap_sem_ajuda", bwrap=bwrap, err=str(exc))
-        return False
-    return "--size BYTES" in ajuda.stdout + ajuda.stderr
+        return ""
+    return ajuda.stdout + ajuda.stderr
+
+
+def bwrap_aceita_o_tamanho(bwrap: str) -> bool:
+    return "--size BYTES" in _ajuda_do_bwrap(bwrap)
+
+
+def bwrap_monta_pelo_descritor(bwrap: str) -> bool:
+    return "--bind-fd" in _ajuda_do_bwrap(bwrap)
 
 
 async def mudar_por_dentro_da_caixa(pid: int, pedido: dict[str, Any]) -> dict[str, Any] | None:
@@ -1325,8 +1336,10 @@ def _executavel_a_vista(comando: list[str], entram: Sequence[str],
 
 
 def pastas_dos_jogos(manifesto: Manifesto, casa: Path) -> tuple[Path, ...]:
-    if "jogos" not in manifesto.permissoes:
-        return ()
+    return _bibliotecas_da_steam(casa) if "jogos" in manifesto.permissoes else ()
+
+
+def _bibliotecas_da_steam(casa: Path) -> tuple[Path, ...]:
     from hefesto_dualsense4unix.integrations.steam_launch_options import pastas_steamapps
 
     pastas: list[Path] = []
@@ -1338,12 +1351,19 @@ def pastas_dos_jogos(manifesto: Manifesto, casa: Path) -> tuple[Path, ...]:
     return tuple(pastas)
 
 
-def pastas_declaradas(manifesto: Manifesto, casa: Path) -> tuple[Path, ...]:
+def abrir_as_declaradas(manifesto: Manifesto, casa: Path,
+                        bwrap: str | None) -> tuple[PastaAberta, ...]:
     if manifesto.processo is None or not manifesto.processo.fontes:
         return ()
-    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import pastas_do_processo
+    if bwrap and not bwrap_monta_pelo_descritor(bwrap):
+        logger.warning("mods_bwrap_sem_o_descritor", mod=manifesto.id, bwrap=bwrap)
+        return ()
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import (
+        abrir_as_pastas_do_processo,
+    )
 
-    entram = pastas_do_processo(manifesto.processo.fontes, casa)
+    entram = abrir_as_pastas_do_processo(
+        manifesto.processo.fontes, casa, _bibliotecas_da_steam(casa))
     logger.info("mods_pastas_do_processo", mod=manifesto.id,
                 declaradas=len(manifesto.processo.fontes), entram=len(entram))
     return entram
@@ -2130,6 +2150,18 @@ class Supervisor:
     async def _abrir(
         self, vigiada: _Vigiada, manifesto: Manifesto, diario: Path
     ) -> asyncio.subprocess.Process | None:
+        casa = Path(os.environ.get("HOME") or "/nonexistent")
+        fontes = await asyncio.to_thread(abrir_as_declaradas, manifesto, casa, self.bwrap)
+        try:
+            return await self._abrir_com(vigiada, manifesto, diario, casa, fontes)
+        finally:
+            for pasta in fontes:
+                os.close(pasta.descritor)
+
+    async def _abrir_com(
+        self, vigiada: _Vigiada, manifesto: Manifesto, diario: Path, casa: Path,
+        fontes: tuple[PastaAberta, ...]
+    ) -> asyncio.subprocess.Process | None:
         assert manifesto.processo is not None
         codigo = self.lugares.codigo / manifesto.id
         dados = self.lugares.dados / manifesto.id
@@ -2144,7 +2176,6 @@ class Supervisor:
         if comando is None:
             raise ValueError(f"o comando {manifesto.processo.executar[0]} não existe")
         vigiada.ficha = secrets.token_urlsafe(32)
-        casa = Path(os.environ.get("HOME") or "/nonexistent")
         execucao_bruta = os.environ.get("XDG_RUNTIME_DIR")
         ambiente = {
             "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
@@ -2164,9 +2195,8 @@ class Supervisor:
         jogos = await asyncio.to_thread(pastas_dos_jogos, manifesto, casa)
         if jogos:
             ambiente["HEFESTO_MOD_JOGOS"] = os.pathsep.join(str(p) for p in jogos)
-        fontes = await asyncio.to_thread(pastas_declaradas, manifesto, casa)
         if fontes:
-            ambiente["HEFESTO_MOD_FONTES"] = os.pathsep.join(str(p) for p in fontes)
+            ambiente["HEFESTO_MOD_FONTES"] = os.pathsep.join(str(p.caminho) for p in fontes)
         pasta = await asyncio.to_thread(pasta_da_caixa, manifesto) if self.bwrap else None
         portas = manifesto.portas
         ocupadas = {(p.porta, p.udp) for p in (portas.para_a_casa if portas else [])
@@ -2235,6 +2265,7 @@ class Supervisor:
             stderr=asyncio.subprocess.STDOUT,
             start_new_session=True,
             preexec_fn=_morre_com_o_pai(self._prctl),
+            pass_fds=tuple(p.descritor for p in fontes) if self.bwrap else (),
         )
         vigiada.processo = processo
         assert processo.stdout is not None
@@ -2627,6 +2658,7 @@ __all__ = [
     "a_caixa_escapa",
     "a_caixa_quer_saber",
     "a_extensao_na_caixa",
+    "abrir_as_declaradas",
     "abrir_o_aparelho",
     "aparelhos_que_casam",
     "atalho_gravado",
@@ -2649,7 +2681,6 @@ __all__ = [
     "nos_pela_porta",
     "ocupada_na_casa",
     "parar_o_grupo",
-    "pastas_declaradas",
     "pastas_dos_jogos",
     "pastas_pela_porta",
     "rede_propria_da_caixa",

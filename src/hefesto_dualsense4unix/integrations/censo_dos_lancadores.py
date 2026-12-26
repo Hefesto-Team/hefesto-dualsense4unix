@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextlib
 import contextvars
 import fnmatch
+import glob
 import json
 import os
 import re
@@ -857,6 +858,46 @@ FONTES_QUE_EXECUTAM: tuple[str, ...] = (
     ".local/share/keyrings", ".local/bin", ".local/lib", ".ssh", ".gnupg",
 )
 PECAS_QUE_EXECUTAM = frozenset({"site-packages", "dist-packages"})
+FONTES_QUE_SO_SE_LEEM: tuple[str, ...] = (".config/Code - OSS", *(
+    f"{casa}/{nome}" for casa, nomes in (
+    (".config", """
+        plasma-workspace plasmashellrc plasma-org.kde.plasma.desktop-appletsrc kwinrc
+        kwinrulesrc kdeglobals kglobalshortcutsrc khotkeysrc ksmserverrc kded5rc kded6rc
+        krunnerrc konsolerc kwalletd kwalletrc cosmic sway swaylock swayidle swaync hypr i3
+        i3status i3blocks polybar waybar eww ags quickshell rofi wofi fuzzel tofi dunst mako
+        picom openbox fluxbox labwc wayfire wayfire.ini river niri bspwm sxhkd qtile awesome
+        xmonad herbstluftwm leftwm dwm spectrwm mango weston.ini gnome-session gnome-shell dconf
+        cinnamon cinnamon-session mate xfce4 lxsession lxqt lxpanel budgie-desktop enlightenment
+        moksha regolith regolith2 regolith3 autostart-scripts upstart uwsm xdg-desktop-portal
+        xdg-desktop-portal-wlr user-dirs.dirs mimeapps.list menus gtk-2.0 gtk-3.0 gtk-4.0 qt5ct
+        qt6ct Kvantum nautilus nemo caja Thunar ranger lf yazi nnn vifm mc kitty alacritty
+        wezterm ghostty foot terminator tilix tmux zellij byobu starship.toml git gh glab hub jj
+        lazygit nushell elvish xonsh powershell ion oh-my-zsh oh-my-posh direnv mise asdf nvim
+        vim emacs doom helix kak micro nano zed Code VSCodium Cursor sublime-text JetBrains npm
+        yarn pnpm pip pypoetry uv cargo containers docker podman distrobox nix nixpkgs
+        home-manager pipewire wireplumber pulse ibus fcitx fcitx5 input-remapper-2 kanata keyd
+        xremap espanso autokey ulauncher albert conky gamemode.ini gamescope mpv vlc obs-studio
+        spicetify BetterDiscord Vencord Electron electron-flags.conf chromium google-chrome
+        BraveSoftware microsoft-edge vivaldi opera mozilla 1Password Bitwarden KeePassXC
+        keepassxc gnupg ssh rclone topgrade.toml topgrade.d hefesto
+    """),
+    (".local/share", """
+        Steam dbus-1 plasma plasmashell kwin kservices5 kservices6 kio kxmlgui5 kxmlgui6 konsole
+        kwalletd knewstuff3 gnome-shell cinnamon cinnamon-session cosmic nautilus
+        nautilus-python nemo nemo-python caja caja-python Thunar fish bash bash-completion zsh
+        oh-my-zsh nushell elvish xonsh nvim vim emacs helix kak zed JetBrains Code VSCodium pipx
+        uv pnpm npm yarn cargo rustup mise asdf virtualenvs venvs python nix containers docker
+        podman distrobox umu mime desktop-directories icons themes gtksourceview-3.0
+        gtksourceview-4 gtksourceview-5 ibus fcitx fcitx5 ulauncher albert rofi autokey espanso
+        pipewire wireplumber xorg wayland-sessions xsessions gvfs-metadata Trash
+    """),
+    (".var/app", "com.valvesoftware.Steam"),
+) for nome in nomes.split()))
+PECAS_QUE_SO_SE_LEEM = frozenset({
+    "compatibilitytools.d", "steamapps", "autostart", "applications", "systemd"})
+PASTAS_DE_DADOS = frozenset({
+    "profile", "profiles", "perfis", "save", "saves", "savedata", "savegames", "savestates",
+    "states", "screenshots", "settings", "presets"})
 CASAS_DE_LANCADOR: tuple[tuple[str, ...], ...] = ((".config",), (".local", "share"),
                                                  (".var", "app"))
 
@@ -926,12 +967,25 @@ def fonte_que_executa(fonte: str) -> bool:
     return not _na_casa_de_um_lancador(partes)
 
 
-def _alcanca_o_que_executa(partes: tuple[str, ...]) -> bool:
-    if PECAS_QUE_EXECUTAM.intersection(partes):
+def _alcanca(partes: tuple[str, ...], pecas: frozenset[str], caminhos: Sequence[str]) -> bool:
+    if pecas.intersection(partes):
         return True
     return any(all(fnmatch.fnmatchcase(proibida, parte) for proibida, parte
                    in zip(Path(caminho).parts, partes, strict=False))
-               for caminho in FONTES_QUE_EXECUTAM)
+               for caminho in caminhos)
+
+
+def _alcanca_o_que_executa(partes: tuple[str, ...]) -> bool:
+    return _alcanca(partes, PECAS_QUE_EXECUTAM, FONTES_QUE_EXECUTAM)
+
+
+def _alcanca_o_que_so_se_le(partes: tuple[str, ...]) -> bool:
+    return _alcanca(partes, PECAS_QUE_SO_SE_LEEM, FONTES_QUE_SO_SE_LEEM)
+
+
+def _de_dados(partes: tuple[str, ...]) -> bool:
+    fundo = max((len(c) for c in CASAS_DE_LANCADOR if partes[:len(c)] == c), default=0) + 1
+    return len(partes) > fundo and partes[-1].casefold() in PASTAS_DE_DADOS
 
 
 def _fontes_do_leitor(bruto: object, campo: str = "leitor") -> tuple[str, ...]:
@@ -956,7 +1010,23 @@ def _fontes_do_leitor(bruto: object, campo: str = "leitor") -> tuple[str, ...]:
             raise ValueError(
                 f"«{campo}.fontes» tem {fonte!r}, fora da pasta de um lançador ou no que roda "
                 "na sessão")
+        partes = (*do_xdg[1], *Path(do_xdg[2]).parts) if do_xdg else partes
+        if campo != "leitor" and _alcanca_o_que_so_se_le(partes):
+            raise ValueError(
+                f"«{campo}.fontes» tem {fonte!r}, que guarda o que a sessão ou a Steam executa: "
+                "a extensão não escreve ali")
     return limpas
+
+
+def fontes_do_processo(bruto: object) -> tuple[str, ...]:
+    fontes = _fontes_do_leitor(bruto, "processo")
+    for fonte in fontes:
+        do_xdg = _fonte_do_xdg(fonte)
+        if not _de_dados((*do_xdg[1], *Path(do_xdg[2]).parts) if do_xdg else Path(fonte).parts):
+            raise ValueError(
+                f"«processo.fontes» tem {fonte!r}: o processo só escreve numa pasta de dados de "
+                f"um programa, de nome {', '.join(sorted(PASTAS_DE_DADOS))}")
+    return fontes
 
 
 def frase_do_fixador(lancador: object) -> str:
@@ -1152,11 +1222,18 @@ def _guarda_a_pasta_do_xdg(partes: tuple[str, ...], lar: Path) -> bool:
                                     for _, variavel, padrao in XDG_DAS_FONTES))
 
 
-def _alvo_que_volta(alvo: Path, lar: Path) -> bool:
+def _alvo_que_volta(alvo: Path, lar: Path, *, escrever: bool = False) -> bool:
     partes = _relativo_a_casa(alvo, lar)
     return (alvo.exists() and not alvo.is_symlink() and partes is not None
-            and not _alcanca_o_que_executa(partes) and not _guarda_a_pasta_do_xdg(partes, lar)
-            and not fonte_que_executa(str(Path(*_no_padrao(partes, lar)))))
+            and _partes_que_voltam(partes, lar, escrever=escrever))
+
+
+def _partes_que_voltam(partes: tuple[str, ...], lar: Path, *, escrever: bool) -> bool:
+    no_padrao = _no_padrao(partes, lar)
+    return (not _alcanca_o_que_executa(partes) and not _guarda_a_pasta_do_xdg(partes, lar)
+            and not fonte_que_executa(str(Path(*no_padrao)))
+            and not (escrever and (_alcanca_o_que_so_se_le(partes)
+                                   or _alcanca_o_que_so_se_le(no_padrao))))
 
 
 def _alvos_da_fonte(declarada: str, lar: Path) -> list[Path]:
@@ -1166,16 +1243,37 @@ def _alvos_da_fonte(declarada: str, lar: Path) -> list[Path]:
     return sorted(lar.glob(fonte)) if "*" in fonte else [lar / fonte]
 
 
-def _sem_atalho_no_caminho(alvo: Path, lar: Path) -> bool:
-    return os.path.realpath(alvo) == os.path.join(
-        os.path.realpath(lar), os.path.relpath(alvo, lar))
+class PastaAberta(NamedTuple):
+    caminho: Path
+    descritor: int
 
 
-def pastas_do_processo(fontes: Sequence[str], lar: Path) -> tuple[Path, ...]:
-    return tuple(dict.fromkeys(
-        alvo for fonte in fontes for alvo in _alvos_da_fonte(fonte, lar)
-        if os.path.isdir(alvo) and _sem_atalho_no_caminho(alvo, lar)
-        and _alvo_que_volta(alvo, lar)))
+def _abrir_sem_atalho(lar: Path, partes: Sequence[str]) -> int:
+    modo = os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC
+    atual = os.open(os.path.realpath(lar), modo)
+    for parte in partes:
+        try:
+            seguinte = os.open(parte, modo | os.O_NOFOLLOW, dir_fd=atual)
+        finally:
+            os.close(atual)
+        atual = seguinte
+    return atual
+
+
+def abrir_as_pastas_do_processo(fontes: Sequence[str], lar: Path,
+                                jogos: Sequence[Path] = ()) -> tuple[PastaAberta, ...]:
+    casa = Path(os.path.realpath(lar))
+    abertas: dict[Path, PastaAberta] = {}
+    for alvo in dict.fromkeys(a for fonte in fontes for a in _alvos_da_fonte(fonte, lar)):
+        partes = alvo.relative_to(lar).parts
+        real = casa.joinpath(*partes)
+        if (not _de_dados(_no_padrao(partes, lar))
+                or not _partes_que_voltam(partes, lar, escrever=True)
+                or any(real.is_relative_to(j) or j.is_relative_to(real) for j in jogos)):
+            continue
+        with contextlib.suppress(OSError):
+            abertas[alvo] = PastaAberta(alvo, _abrir_sem_atalho(lar, partes))
+    return tuple(abertas.values())
 
 
 def _pasta_que_volta(pasta: str, lar: Path, fontes: Sequence[str], *, escrever: bool) -> bool:
@@ -1210,7 +1308,7 @@ def _a_casa_na_caixa(lar: Path, fontes: Sequence[str], pastas: Sequence[str], *,
         for alvo in _alvos_da_fonte(declarada_na_fonte, lar):
             irmaos = [alvo.with_name(alvo.name + fim) for fim in ("-wal", "-shm", "-journal")]
             for item in [alvo, *irmaos] if alvo.is_file() else [alvo]:
-                if _alvo_que_volta(item, lar):
+                if _alvo_que_volta(item, lar, escrever=modo == "--bind"):
                     argv += [modo, str(item), str(item)]
     for declarada in pastas:
         if _pasta_que_volta(declarada, lar, fontes, escrever=escrever):
@@ -2257,8 +2355,16 @@ class LancadorDaExtensao:
         return self.pela_porta and self.bloco.leitor is None
 
 
-def pastas_que_os_processos_escrevem(lugares: Any = None,
-                                     lar: Path | None = None) -> tuple[Path, ...]:
+def _molde_da_fonte(fonte: str, casa: Path) -> str | None:
+    relativa = _fonte_na_home(fonte, casa)
+    if not relativa:
+        return None
+    return os.path.join(glob.escape(str(casa)), relativa if "*" in relativa
+                        else glob.escape(relativa))
+
+
+def escritas_das_extensoes(lar: Path | None = None, blocos: Sequence[LancadorDaModificacao] = (),
+                           lugares: Any = None) -> list[str]:
     from hefesto_dualsense4unix.mods.instalador import (
         InstalacaoRecusadaError,
         Lugares,
@@ -2266,22 +2372,26 @@ def pastas_que_os_processos_escrevem(lugares: Any = None,
     )
     from hefesto_dualsense4unix.mods.manifesto import ManifestoRecusadoError, ler_manifesto
 
-    try:
+    fontes = [f for bloco in blocos for peca in (bloco.fixador, bloco.configurador, bloco.aplicador)
+              if peca is not None for f in peca.fontes]
+    with contextlib.suppress(InstalacaoRecusadaError, OSError):
         lg = lugares or Lugares.do_xdg()
-        registro = ler_registro(lg.registro)
-    except (InstalacaoRecusadaError, OSError):
-        return ()
+        for mod_id, entrada in sorted(ler_registro(lg.registro).items()):
+            if not entrada.ligada:
+                continue
+            try:
+                manifesto = ler_manifesto(lg.codigo / mod_id)
+                if manifesto.processo is not None:
+                    fontes += manifesto.processo.fontes
+                if manifesto.lancador is None:
+                    continue
+                bloco = lancador_da_modificacao(mod_id, manifesto.lancador, lg.codigo / mod_id)
+            except (ManifestoRecusadoError, ValueError, OSError):
+                continue
+            fontes += [f for peca in (bloco.fixador, bloco.configurador, bloco.aplicador)
+                       if peca is not None for f in peca.fontes]
     casa = _onde(lar).lar
-    pastas: list[Path] = []
-    for mod_id, entrada in sorted(registro.items()):
-        if not entrada.ligada:
-            continue
-        try:
-            processo = ler_manifesto(lg.codigo / mod_id).processo
-        except (ManifestoRecusadoError, ValueError, OSError):
-            continue
-        pastas += pastas_do_processo(processo.fontes, casa) if processo is not None else ()
-    return tuple(dict.fromkeys(pastas))
+    return list(dict.fromkeys(m for f in fontes if (m := _molde_da_fonte(f, casa))))
 
 
 def lancadores_das_extensoes(lugares: Any = None) -> tuple[LancadorDaExtensao, ...]:

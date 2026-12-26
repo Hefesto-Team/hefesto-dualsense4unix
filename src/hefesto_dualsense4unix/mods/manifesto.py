@@ -549,9 +549,9 @@ class Processo(BaseModel):
     @field_validator("fontes")
     @classmethod
     def _fontes_da_home(cls, valor: list[str]) -> list[str]:
-        from hefesto_dualsense4unix.integrations.censo_dos_lancadores import _fontes_do_leitor
+        from hefesto_dualsense4unix.integrations.censo_dos_lancadores import fontes_do_processo
 
-        return list(_fontes_do_leitor(valor, "processo"))
+        return list(fontes_do_processo(valor))
 
 
 def _comando_dentro_da_pasta(valor: list[str], campo: str) -> list[str]:

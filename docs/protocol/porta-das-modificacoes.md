@@ -103,17 +103,20 @@ gravar a pasta de um programa (os ajustes de um jogo, por exemplo) a declara em 
 
 ```json
 "processo": {"executar": ["python3", "-I", "ponte.py"],
-             "fontes": [".local/share/um-jogo/profiles", "$XDG_CONFIG_HOME/um-jogo"]}
+             "fontes": [".local/share/um-jogo/profiles", "$XDG_CONFIG_HOME/um-jogo/settings"]}
 ```
 
-- **A forma:** uma lista de até 16 textos, com a mesma validação das `fontes` do `configurador` («O leitor no
-  manifesto»): o caminho é relativo à `HOME`, numa pasta visível dela ou na pasta de um programa em
-  `.config/<programa>`, `.local/share/<programa>` ou `.var/app/<id>`; valem os prefixos `$XDG_CONFIG_HOME/` e
-  `$XDG_DATA_HOME/`, e o `*` só no último pedaço. O caminho absoluto, o `~`, o `..`, a `HOME` inteira, a pasta que
-  junta vários programas (`.config`, `.local/share`) e o que roda na sessão ou guarda chave recusam o manifesto. Sem o
-  campo, ou com a lista vazia, nada muda.
+- **A forma:** uma lista de até 16 textos, com a validação das `fontes` do `configurador` («O leitor no manifesto») e
+  mais uma regra: só vale a **pasta de dados de um programa**, cujo último pedaço é `profile`, `profiles`, `perfis`,
+  `save`, `saves`, `savedata`, `savegames`, `savestates`, `states`, `screenshots`, `settings` ou `presets`, abaixo da
+  pasta do programa (`.config/<programa>`, `.local/share/<programa>`, `.var/app/<id>`) ou de uma pasta visível. Valem os
+  prefixos `$XDG_CONFIG_HOME/` e `$XDG_DATA_HOME/`; o `*` não. A pasta do programa inteira, a de versões ou de plugins e
+  o que está em «O que nenhuma peça escreve» recusam o manifesto. Sem o campo, ou com a lista vazia, nada muda.
 - **Na caixa:** cada pasta entra gravável, no mesmo caminho dentro da `HOME`, com tudo o que há debaixo dela. Só pasta:
-  o arquivo declarado não entra.
+  o arquivo declarado não entra. A pasta que toca uma biblioteca da Steam, por cima ou por dentro, fica de fora.
+- **O que se confere é o que se monta:** o Hefesto abre a pasta pedaço a pedaço, sem seguir atalho, e a caixa monta o
+  descritor aberto (`bwrap --bind-fd`, do bubblewrap 0.10). Com um bwrap que não o tem, nenhuma pasta entra e o processo
+  abre sem elas (o diário do Hefesto diz `mods_bwrap_sem_o_descritor`).
 - **A que não existe** na hora de abrir fica de fora, e o processo abre assim mesmo. Ela só aparece na próxima abertura
   do processo. Para alcançar o que nasce depois (o perfil novo de um jogo), declare a pasta de cima, que já existe.
 - **O atalho (link)** na pasta declarada, ou em qualquer pedaço do caminho até ela, deixa a pasta de fora, mesmo quando
@@ -126,8 +129,16 @@ gravar a pasta de um programa (os ajustes de um jogo, por exemplo) a declara em 
 
 Com `rede:local` ou `rede:internet`, o que o processo lê nessas pastas pode sair do computador: declare a menor pasta que
 serve. O Hefesto até a 0.9.6.0 recusa o manifesto com `processo.fontes`: declare em `hefesto` a versão seguinte. A pasta
-que o processo de uma extensão ligada escreve não serve de origem para a ROM de um atalho de menu nem para o comando que
-o `lancador.abrir` abre, como as `fontes` do fixador.
+que uma extensão ligada escreve (as `fontes` do processo, do fixador, do configurador e do aplicador, com o `*` e o
+arquivo solto) não serve de origem para a ROM de um atalho de menu nem para o comando que o atalho ou o `lancador.abrir`
+abre.
+
+**O que nenhuma peça escreve.** O processo, o fixador, o configurador e o aplicador não declaram, nem por cima nem por
+dentro, o que a sessão ou a Steam executa: os ambientes de janela (`.config/plasma-workspace`, `cosmic`, `sway`, `hypr`,
+`i3`, `.local/share/gnome-shell` e afins), os terminais, os shells, os editores, o `git`, os gerenciadores de pacote, os
+navegadores, a `.local/share/Steam`, a `.var/app/com.valvesoftware.Steam` e qualquer caminho com `compatibilitytools.d`,
+`steamapps`, `autostart`, `applications` ou `systemd`. O leitor, que só lê e roda sem rede, segue podendo. A lista mora
+em `FONTES_QUE_SO_SE_LEEM`.
 
 ## O enquadramento
 
