@@ -3,8 +3,11 @@ from __future__ import annotations
 
 import argparse
 import ast
+import csv
 import difflib
 import gettext
+import hashlib
+import io
 import json
 import math
 import re
@@ -761,6 +764,193 @@ def conferir(po: Path = PO, *, colheita: Colheita | None = None) -> list[str]:
     return erros
 
 
+LINHA_DAS_LINGUAS = re.compile(r"\[[^\]]+\]\([^)]+\)(?: · \[[^\]]+\]\([^)]+\))+")
+MARCA_DO_ORIGINAL = re.compile(r"<!-- original: (\S+) (\S+) -->")
+BLOCO_DA_LINGUA = re.compile(r"^<!-- lingua: (\w+)(?: (\S+))? -->$", re.M)
+ENTRE_CRASES = re.compile(r"`([^`]+)`")
+LIGACAO = re.compile(r"\]\(([^)\s]+)\)")
+ENTRE_LINGUAS = " · "
+CAMPOS_COM_FRASE = ("name", "description", "about", "label", "placeholder", "value")
+
+
+def _sem_a_linha_das_linguas(texto: str) -> str:
+    primeira, _, resto = texto.partition("\n")
+    return resto if LINHA_DAS_LINGUAS.match(primeira) else texto
+
+
+def marca(texto: str) -> str:
+    corrido = " ".join(_sem_a_linha_das_linguas(texto).split())
+    return hashlib.sha256(corrido.encode()).hexdigest()[:10]
+
+
+def _ligacao(alvo: str) -> str:
+    alvo = re.sub(r"(docs\.github\.com/)\w\w/", r"\1", alvo.partition("#")[0])
+    return re.sub(r"\.\w\w(?=\.md$)", "", alvo)
+
+
+def _sinais(texto: str) -> tuple[list[str], ...]:
+    codigos = sorted(re.sub(r"<[^>]*>", "<>", c) for c in ENTRE_CRASES.findall(texto))
+    prosa = ENTRE_CRASES.sub(" ", texto)
+    return (codigos, sorted(map(_ligacao, LIGACAO.findall(prosa))),
+            sorted(re.findall(r"\d+(?:\.\d+)*", LIGACAO.sub("]", prosa))))
+
+
+def unidades(texto: str) -> list[tuple[str, str]]:
+    achadas: list[tuple[str, str]] = []
+    cerca = False
+    for crua in _sem_a_linha_das_linguas(texto).splitlines():
+        linha, antes = crua.strip(), achadas[-1][0] if achadas else ""
+        item = re.match(r"(#+|[-*]|\d+\.) ", linha)
+        if linha.startswith("```"):
+            cerca = not cerca
+            achadas.append(("codigo", linha))
+        elif cerca or (crua.startswith("    ") and antes in ("", "codigo")):
+            achadas.append(("codigo", re.sub(r"(^|\s+)# .*", "", linha)))
+        elif not linha:
+            achadas.append(("", ""))
+        elif item or linha.startswith("|"):
+            achadas.append((item.group(1) if item else "|" * linha.count("|"), linha))
+        elif antes in ("", "codigo") or antes[0] in "#|":
+            achadas.append(("texto", linha))
+        else:
+            achadas[-1] = (antes, f"{achadas[-1][1]} {linha}")
+    return [u for u in achadas if u[0]]
+
+
+def diferenca(original: str, traducao: str) -> str:
+    um, outro = unidades(original), unidades(traducao)
+    for n in range(max(len(um), len(outro))):
+        if n >= len(um):
+            return f"sobra «{outro[n][1][:70]}»"
+        if n >= len(outro):
+            return f"falta o que diz «{um[n][1][:70]}»"
+        (tipo, dito), (tipo_da_outra, da_outra) = um[n], outro[n]
+        iguais = dito == da_outra if tipo == "codigo" else _sinais(dito) == _sinais(da_outra)
+        if tipo != tipo_da_outra or not iguais:
+            return f"«{da_outra[:70]}» não acompanha «{dito[:70]}» (parágrafo, comando, link ou número)"
+    return ""
+
+
+def _blocos(texto: str) -> dict[str, tuple[str, str]]:
+    achados = list(BLOCO_DA_LINGUA.finditer(texto))
+    fins = [a.start() for a in achados[1:]] + [len(texto)]
+    return {a.group(1): (a.group(2) or "", texto[a.end():fim]) for a, fim in zip(achados, fins, strict=True)}
+
+
+def _textos_do_formulario(no: Any) -> Iterator[str]:
+    if isinstance(no, list):
+        for filho in no:
+            yield from _textos_do_formulario(filho)
+    elif isinstance(no, dict):
+        for nome, valor in no.items():
+            if nome == "options":
+                yield from (str(v) for v in valor)
+            elif nome in CAMPOS_COM_FRASE and isinstance(valor, str):
+                yield valor
+            else:
+                yield from _textos_do_formulario(valor)
+
+
+def grupos_de_linhas(texto: str, nomes: dict[str, str]) -> list[dict[str, list[str]]]:
+    grupos: list[dict[str, list[str]]] = []
+    aberto: dict[str, list[str]] = {}
+    for crua in texto.splitlines():
+        linha = crua.strip()
+        if linha in ("", "<!--", "-->"):
+            continue
+        partes = linha.split(ENTRE_LINGUAS)
+        if len(partes) == len(nomes) + 1:
+            grupos.append({s: [p] for s, p in zip(["pt", *nomes], partes, strict=True)})
+            aberto = {}
+            continue
+        sigla = next((s for s, nome in nomes.items() if linha.startswith(f"{nome}: ")), "pt")
+        if not aberto or (sigla == "pt" and set(aberto) != {"pt"}):
+            aberto = {}
+            grupos.append(aberto)
+        aberto.setdefault(sigla, []).append(linha if sigla == "pt" else linha.partition(": ")[2])
+    return grupos
+
+
+def _das_linhas(arquivo: Path, nomes: dict[str, str], ficam: list[str]) -> tuple[str, list[str]]:
+    texto = arquivo.read_text(encoding="utf-8")
+    if arquivo.suffix == ".yml":
+        import yaml
+
+        textos = [t for t in _textos_do_formulario(yaml.safe_load(texto)) if t not in ficam]
+    else:
+        textos = [texto]
+    portugues, erros = [], []
+    for grupo in (g for t in textos for g in grupos_de_linhas(t, nomes)):
+        dito = " ".join(grupo.get("pt", []))
+        portugues.append(dito)
+        for sigla, nome in nomes.items():
+            if _sinais(" ".join(grupo.get(sigla, []))) != _sinais(dito) or len(grupo.get(sigla, [])) != len(grupo.get("pt", [])):
+                erros.append(f"{nome}: falta ou não acompanha «{dito[:70]}»")
+    return "\n".join(portugues), erros
+
+
+def _das_colunas(arquivo: Path, siglas: list[str]) -> tuple[str, list[str], list[str]]:
+    linhas = list(csv.DictReader(io.StringIO(arquivo.read_text(encoding="utf-8"))))
+    erros, vazias = [], []
+    for linha in linhas:
+        for sigla in siglas:
+            dito, traducao = linha["pt"], linha.get(sigla) or ""
+            if not traducao:
+                vazias.append(f"{linha['id']}: sem tradução em {sigla}")
+            elif (set(CAMPO.findall(dito)), _sinais(dito)) != (set(CAMPO.findall(traducao)), _sinais(traducao)):
+                erros.append(f"{linha['id']}, coluna {sigla}: o campo entre chaves, o comando ou o número não é o do português")
+    return "\n".join(linha["pt"] for linha in linhas), erros, vazias
+
+
+def documentos(raiz: Path = RAIZ) -> tuple[list[str], list[str]]:
+    conf = tomllib.loads((raiz / LISTA.relative_to(RAIZ)).read_text(encoding="utf-8"))
+    docs, da_lista = conf["documentos"], linguas_da_lista(conf)
+    nomes = {sigla: da_lista[sigla]["nome"] for sigla in docs["linguas"]}
+    tortos: list[str] = []
+    atrasadas: list[str] = []
+
+    def comparar(nome: str, original: str, traducao: str, marcada: str) -> None:
+        hoje = marca(original)
+        if marcada != hoje:
+            atrasadas.append(f"{nome}: o português mudou; traduza o que mudou e troque a marca para {hoje}")
+        elif dito := diferenca(original, traducao):
+            tortos.append(f"{nome}: {dito}")
+
+    for rel in docs["ao_lado"]:
+        original = (raiz / rel).read_text(encoding="utf-8")
+        primeira = original.partition("\n")[0]
+        for sigla in nomes:
+            nome = f"{rel.removesuffix('.md')}.{sigla}.md"
+            if not (raiz / nome).is_file():
+                tortos.append(f"{nome}: o arquivo falta")
+                continue
+            traducao = (raiz / nome).read_text(encoding="utf-8")
+            alto = traducao.partition("\n")[0]
+            achado = MARCA_DO_ORIGINAL.search(alto)
+            if not achado or achado.group(1) != rel or alto[:achado.start()].strip() != primeira:
+                tortos.append(f"{nome}: a primeira linha é a do português, mais <!-- original: {rel} {marca(original)} -->")
+            else:
+                comparar(nome, original, traducao, achado.group(2))
+    for rel in docs["em_blocos"]:
+        blocos = _blocos((raiz / rel).read_text(encoding="utf-8"))
+        for sigla, nome_da_lingua in nomes.items():
+            if "pt" not in blocos or sigla not in blocos:
+                tortos.append(f"{rel}: falta o bloco <!-- lingua: {sigla} --> ({nome_da_lingua}) ou o do português")
+            else:
+                comparar(f"{rel}, bloco {sigla}", blocos["pt"][1], blocos[sigla][1], blocos[sigla][0])
+    for rel in (*docs["em_linhas"], *docs["em_colunas"]):
+        if rel in docs["em_linhas"]:
+            portugues, erros = _das_linhas(raiz / rel, nomes, docs["ficam_iguais"])
+        else:
+            portugues, erros, vazias = _das_colunas(raiz / rel, list(nomes))
+            atrasadas += [f"{rel}, {v}" for v in vazias]
+        tortos += [f"{rel}, {e}" for e in erros]
+        if docs["marcas"].get(rel) != marca(portugues):
+            atrasadas.append(f"{rel}: o português mudou; traduza o que mudou e ponha {marca(portugues)} em "
+                             "docs/data/linguas.toml, em documentos.marcas")
+    return tortos, atrasadas
+
+
 def main(argv: list[str]) -> int:
     sys.path.insert(0, str(RAIZ / "src"))
     p = argparse.ArgumentParser(description="As línguas do Hefesto: o catálogo sai da tela e do programa.")
@@ -772,6 +962,7 @@ def main(argv: list[str]) -> int:
     f = sub.add_parser("falsa", help="monta a língua falsa, cada frase 1,4 vez mais comprida")
     f.add_argument("--saida", default="")
     sub.add_parser("conferir", help="reprova o catálogo fora de sincronia e a tradução com campo trocado")
+    sub.add_parser("documentos", help="diz a tradução de documento que ficou atrás do português ou não diz o mesmo")
     args = p.parse_args(argv)
     try:
         if args.comando == "extrair":
@@ -793,6 +984,10 @@ def main(argv: list[str]) -> int:
                 Path(args.saida).write_text(texto, encoding="utf-8")
             else:
                 print(texto)
+        elif args.comando == "documentos":
+            tortos, atrasadas = documentos()
+            print("\n".join([*tortos, *atrasadas]) or "os documentos estão em dia nas três línguas")
+            return 1 if tortos or atrasadas else 0
         else:
             erros = conferir()
             print("\n".join(erros))

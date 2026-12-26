@@ -105,6 +105,40 @@ nao_se_traduz = [
 # A mesma frase que pede traduções diferentes ganha uma entrada por página: a frase e as páginas em que ela é outra.
 [contexto]
 
+# Os documentos de quem chega, em mais de uma língua. `python3 scripts/linguas.py documentos` confere cada um.
+[documentos]
+linguas = ["en", "es"]
+
+# O original em português e um arquivo ao lado por língua: `X.md`, `X.en.md`, `X.es.md`.
+ao_lado = [".github/CONTRIBUTING.md", ".github/ROTEIRO.md"]
+
+# O GitHub só mostra um arquivo de cada: as línguas moram nele, cada uma no bloco `<!-- lingua: xx -->`.
+em_blocos = [".github/CODE_OF_CONDUCT.md", ".github/SECURITY.md"]
+
+# A pergunta de um formulário: as línguas na mesma linha, com ` · ` entre elas, ou uma linha por língua.
+em_linhas = [
+  ".github/PULL_REQUEST_TEMPLATE.md", ".github/ISSUE_TEMPLATE/bug.yml", ".github/ISSUE_TEMPLATE/config.yml",
+  ".github/ISSUE_TEMPLATE/ideia.yml", ".github/ISSUE_TEMPLATE/jogo.yml",
+]
+
+# A tabela com uma coluna por língua; a coluna `pt` é a fonte.
+em_colunas = ["docs/data/mensagens.csv"]
+
+# A resposta de formulário que é nome próprio, igual em toda língua.
+ficam_iguais = [
+  "Bluetooth", "DualSense", "DualSense Edge", "Heroic", "Lutris", "RetroArch", "Steam",
+  "Fedora 42, Ubuntu 24.04, Pop!_OS 24.04...",
+]
+
+# A marca do português que as traduções acompanham, nos arquivos sem lugar para ela.
+[documentos.marcas]
+".github/PULL_REQUEST_TEMPLATE.md" = "f9e1bc0ef4"
+".github/ISSUE_TEMPLATE/bug.yml" = "c1ba257d66"
+".github/ISSUE_TEMPLATE/config.yml" = "9f974ecdf9"
+".github/ISSUE_TEMPLATE/ideia.yml" = "aa8ca31bfb"
+".github/ISSUE_TEMPLATE/jogo.yml" = "974b8fd0b5"
+"docs/data/mensagens.csv" = "fbdcc07539"
+
 [[lingua]]
 sigla = "pt_BR"
 nome = "Português"

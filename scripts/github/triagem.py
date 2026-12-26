@@ -66,7 +66,7 @@ def _mascarador() -> Callable[[str], str]:
 
 def saida_do_campo(corpo: str) -> str | None:
     achou = re.search(
-        rf"^### {re.escape(CAMPO)}[ \t]*\n(.*?)(?=^### |\Z)", corpo or "", re.DOTALL | re.MULTILINE)
+        rf"^### {re.escape(CAMPO)}(?: · [^\n]*)?[ \t]*\n(.*?)(?=^### |\Z)", corpo or "", re.DOTALL | re.MULTILINE)
     if achou is None:
         return None
     texto = re.sub(r"^```\w*\n?|\n?```\s*$", "", achou.group(1).strip())

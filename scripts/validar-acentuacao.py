@@ -719,6 +719,35 @@ LISTA_DAS_LINGUAS = "docs/data/linguas.toml"
 MENOR_FRASE_DE_OUTRA_LINGUA = 12
 
 
+_DOCUMENTOS: dict[Path, tuple[dict[str, Any], dict[str, str]]] = {}
+_LINHA_DAS_LINGUAS = re.compile(r"\[[^\]]+\]\([^)]+\)(?: · \[[^\]]+\]\([^)]+\))+")
+_BLOCO_DA_LINGUA = re.compile(r"<!-- lingua: (\w+)")
+_ATE_O_PORTUGUES = re.compile(r'(?:"(?:[^"]|"")*"|[^,"]*),(?:"(?:[^"]|"")*"|[^,"]*)')
+
+
+def so_o_portugues(rel: str, linhas: list[str], raiz: Path) -> list[str]:
+    de_outra_lingua(raiz)
+    docs, nomes = _DOCUMENTOS.get(raiz, ({}, {}))
+    siglas = docs.get("linguas", [])
+    if any(rel == f"{original.removesuffix('.md')}.{sigla}.md" for original in docs.get("ao_lado", [])
+           for sigla in siglas):
+        return [""] * len(linhas)
+    if rel in docs.get("em_colunas", []):
+        return [achado.group() if (achado := _ATE_O_PORTUGUES.match(linha)) else linha for linha in linhas]
+    if rel in docs.get("em_linhas", []):
+        prefixos = tuple(f"{nomes[sigla]}: " for sigla in siglas)
+        return ["" if linha.strip().startswith(prefixos) else
+                linha.split(" · ")[0] if linha.count(" · ") == len(siglas) else linha for linha in linhas]
+    if rel not in (*docs.get("ao_lado", []), *docs.get("em_blocos", [])):
+        return linhas
+    ficam, lingua = [], "pt"
+    for numero, linha in enumerate(linhas):
+        if bloco := _BLOCO_DA_LINGUA.match(linha):
+            lingua = bloco.group(1)
+        ficam.append("" if lingua != "pt" or (not numero and _LINHA_DAS_LINGUAS.match(linha)) else linha)
+    return ficam
+
+
 @cache
 def de_outra_lingua(raiz: Path) -> tuple[re.Pattern[str] | None, re.Pattern[str] | None]:
     arquivo = raiz / LISTA_DAS_LINGUAS
@@ -730,6 +759,7 @@ def de_outra_lingua(raiz: Path) -> tuple[re.Pattern[str] | None, re.Pattern[str]
         import tomli as tomllib  # type: ignore[no-redef]
 
     conf = tomllib.loads(arquivo.read_text(encoding="utf-8"))
+    _DOCUMENTOS[raiz] = (conf.get("documentos", {}), {lingua["sigla"]: lingua["nome"] for lingua in conf["lingua"]})
     pastas = [re.escape(pasta).replace(re.escape("{lingua}"), "[^/]+") for pasta in conf["pastas"]]
     onde_pode = re.compile("^(?:" + "|".join([re.escape(LISTA_DAS_LINGUAS), *pastas]) + ")")
     frases = {lingua["nome"] for lingua in conf["lingua"] if lingua["sigla"] != conf["partida"]}
@@ -760,7 +790,7 @@ def frases_de_outra_lingua(rel: str, linhas: list[str], raiz: Path) -> list[tupl
 
 def checar_arquivo(path: Path, raiz: Path) -> list[tuple[int, str, str, str]]:
     rel, conteudo = _ler(path, raiz)
-    return frases_de_outra_lingua(rel, conteudo.splitlines(), raiz) + [
+    return frases_de_outra_lingua(rel, so_o_portugues(rel, conteudo.splitlines(), raiz), raiz) + [
         (idx + 1, errada, correta, texto.strip()) for idx, _ini, errada, correta, texto in _achados(path, raiz)]
 
 
@@ -804,8 +834,8 @@ def _ler(path: Path, raiz: Path) -> tuple[str, str]:
 
 
 def _achados(path: Path, raiz: Path) -> list[tuple[int, int, str, str, str]]:
-    conteudo = _ler(path, raiz)[1]
-    linhas = conteudo.splitlines()
+    rel, conteudo = _ler(path, raiz)
+    linhas = so_o_portugues(rel, conteudo.splitlines(), raiz)
     pular_idx: set[int] = set()
     eh_markdown = path.suffix.lower() == ".md"
     if eh_markdown:

@@ -1,5 +1,5 @@
-name: Algo não funciona
-description: Conte o que aconteceu, para a gente conseguir repetir.
+name: Algo não funciona · Something does not work · Algo no funciona
+description: Conte o que aconteceu, para a gente conseguir repetir. · Tell us what happened, so we can reproduce it. · Cuenta qué pasó, para que podamos repetirlo.
 title: "[Defeito] "
 labels: ["bug"]
 type: Bug
@@ -7,72 +7,84 @@ body:
   - type: markdown
     attributes:
       value: |
-        Obrigado por avisar. Quanto mais preciso o relato, mais rápido sai a correção.
-        Esta issue é pública. Não cole senha, e-mail, endereço de controle nem o nome da sua conta.
-        Para uma dúvida de uso, prefira as [Discussões](https://github.com/Hefesto-Team/hefesto-dualsense4unix/discussions/categories/q-a).
+        Obrigado por avisar. Quanto mais preciso o relato, mais rápido sai a correção. Esta issue é pública. Não cole senha, e-mail, endereço de controle nem o nome da sua conta. Para uma dúvida de uso, prefira as [Discussões](https://github.com/Hefesto-Team/hefesto-dualsense4unix/discussions/categories/q-a).
+
+        English: Thank you for telling us. The more precise the report, the faster the fix. This issue is public. Do not paste passwords, emails, controller addresses or your account name. For a question about using it, please go to [Discussions](https://github.com/Hefesto-Team/hefesto-dualsense4unix/discussions/categories/q-a).
+
+        Español: Gracias por avisar. Cuanto más preciso sea el informe, antes llega la corrección. Esta issue es pública. No pegues contraseñas, correos, direcciones de mandos ni el nombre de tu cuenta. Para una duda de uso, mejor las [Discusiones](https://github.com/Hefesto-Team/hefesto-dualsense4unix/discussions/categories/q-a).
   - type: textarea
     id: o-que-aconteceu
     attributes:
-      label: O que aconteceu
-      description: O que você fez, o que viu e o que esperava ver.
+      label: O que aconteceu · What happened · Qué pasó
+      description: O que você fez, o que viu e o que esperava ver. · What you did, what you saw and what you expected to see. · Qué hiciste, qué viste y qué esperabas ver.
     validations:
       required: true
   - type: textarea
     id: como-repetir
     attributes:
-      label: Como repetir
-      description: Os passos, a partir do controle ligado.
+      label: Como repetir · How to reproduce it · Cómo repetirlo
+      description: Os passos, a partir do controle ligado. · The steps, starting with the controller connected. · Los pasos, a partir del mando conectado.
       placeholder: |
-        1. Conecto o controle por cabo.
-        2. Abro a aba Gatilhos.
-        3. ...
+        1. Conecto o controle por cabo. 2. Abro a aba Gatilhos. 3. ...
+        English: 1. I connect the controller by cable. 2. I open the Triggers tab. 3. ...
+        Español: 1. Conecto el mando por cable. 2. Abro la pestaña Gatillos. 3. ...
     validations:
       required: true
   - type: dropdown
     id: connection
     attributes:
-      label: Como o controle está ligado
+      label: Como o controle está ligado · How the controller is connected · Cómo está conectado el mando
       options:
-        - Cabo
+        - Cabo · Cable · Por cable
         - Bluetooth
-        - Os dois, em controles diferentes
+        - Os dois, em controles diferentes · Both, on different controllers · Los dos, en mandos distintos
     validations:
       required: true
   - type: dropdown
     id: controle
     attributes:
-      label: Qual controle
+      label: Qual controle · Which controller · Qué mando
       options:
         - DualSense
         - DualSense Edge
-        - Outro (diga qual na descrição)
+        - Outro (diga qual na descrição) · Another one (say which in the description) · Otro (di cuál en la descripción)
     validations:
       required: true
   - type: input
     id: distro
     attributes:
-      label: Distribuição e versão
+      label: Distribuição e versão · Distribution and version · Distribución y versión
       placeholder: Fedora 42, Ubuntu 24.04, Pop!_OS 24.04...
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: Versão do Hefesto
-      description: A saída de `hefesto-dualsense4unix --version`.
+      label: Versão do Hefesto · Hefesto version · Versión de Hefesto
+      description: A saída de `hefesto-dualsense4unix --version`. · The output of `hefesto-dualsense4unix --version`. · La salida de `hefesto-dualsense4unix --version`.
     validations:
       required: true
   - type: textarea
     id: doctor
     attributes:
-      label: Saída do doctor
-      description: Rode `hefesto-dualsense4unix doctor --para-colar` e cole o resultado aqui. Essa saída não traz o endereço do controle nem o nome da sua conta.
+      label: Saída do doctor · Doctor output · Salida del doctor
+      description: |
+        Rode `hefesto-dualsense4unix doctor --para-colar` e cole o resultado aqui. Essa saída não traz o endereço do controle nem o nome da sua conta.
+
+        English: Run `hefesto-dualsense4unix doctor --para-colar` and paste the result here. This output contains neither the controller's address nor your account name.
+
+        Español: Ejecuta `hefesto-dualsense4unix doctor --para-colar` y pega el resultado aquí. Esa salida no incluye la dirección del mando ni el nombre de tu cuenta.
       render: shell
     validations:
       required: true
   - type: textarea
     id: registro
     attributes:
-      label: Registro do serviço
-      description: O fim de `journalctl --user -u hefesto-dualsense4unix --since "10 min ago"`, se o problema aparece ali. Leia antes de colar; aparecem os nomes dos jogos e, às vezes, o caminho das suas pastas.
+      label: Registro do serviço · Service log · Registro del servicio
+      description: |
+        O fim de `journalctl --user -u hefesto-dualsense4unix --since "10 min ago"`, se o problema aparece ali. Leia antes de colar; aparecem os nomes dos jogos e, às vezes, o caminho das suas pastas.
+
+        English: The end of `journalctl --user -u hefesto-dualsense4unix --since "10 min ago"`, if the problem shows up there. Read it before you paste it; it shows the names of your games and, sometimes, the paths of your folders.
+
+        Español: El final de `journalctl --user -u hefesto-dualsense4unix --since "10 min ago"`, si el problema aparece ahí. Léelo antes de pegarlo; aparecen los nombres de los juegos y, a veces, la ruta de tus carpetas.
       render: shell

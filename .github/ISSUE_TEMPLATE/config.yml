@@ -1,11 +1,11 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Tirar uma dúvida
+  - name: Tirar uma dúvida · Ask a question · Preguntar una duda
     url: https://github.com/Hefesto-Team/hefesto-dualsense4unix/discussions/categories/q-a
-    about: Para perguntar como usar, a conversa é nas Discussões.
-  - name: Mostrar o seu setup
+    about: Para perguntar como usar, a conversa é nas Discussões. · To ask how to use it, go to Discussions. · Para preguntar cómo se usa, ve a las Discusiones.
+  - name: Mostrar o seu setup · Show your setup · Mostrar tu setup
     url: https://github.com/Hefesto-Team/hefesto-dualsense4unix/discussions/categories/show-and-tell
-    about: Conte com qual controle, jogo e distribuição você usa o Hefesto.
-  - name: Relatar uma falha de segurança
+    about: Conte com qual controle, jogo e distribuição você usa o Hefesto. · Tell us your controller, game and distribution. · Cuenta con qué mando, juego y distribución lo usas.
+  - name: Relatar uma falha de segurança · Report a security flaw · Informar de un fallo de seguridad
     url: https://github.com/Hefesto-Team/hefesto-dualsense4unix/security/advisories/new
-    about: Em privado, sem abrir uma issue pública.
+    about: Em privado, sem abrir uma issue pública. · In private, without opening a public issue. · En privado, sin abrir una issue pública.

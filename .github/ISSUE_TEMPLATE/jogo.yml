@@ -1,57 +1,72 @@
-name: Um jogo ou emulador
-description: O controle não é reconhecido, ou não se comporta direito, num jogo ou emulador.
+name: Um jogo ou emulador · A game or emulator · Un juego o emulador
+description: O controle não aparece ou falha num jogo ou emulador. · The controller is missing or misbehaves in a game or emulator. · El mando no aparece o falla en un juego o emulador.
 title: "[Jogo] "
 labels: ["jogo ou emulador"]
 type: Jogo ou emulador
 body:
   - type: markdown
     attributes:
-      value: Esta issue é pública. Não cole senha, e-mail, endereço de controle nem o nome da sua conta.
+      value: |
+        Esta issue é pública. Não cole senha, e-mail, endereço de controle nem o nome da sua conta.
+
+        English: This issue is public. Do not paste passwords, emails, controller addresses or your account name.
+
+        Español: Esta issue es pública. No pegues contraseñas, correos, direcciones de mandos ni el nombre de tu cuenta.
   - type: input
     id: nome
     attributes:
-      label: Nome do jogo ou do emulador
+      label: Nome do jogo ou do emulador · Name of the game or emulator · Nombre del juego o del emulador
     validations:
       required: true
   - type: dropdown
     id: origem
     attributes:
-      label: De onde ele roda
+      label: De onde ele roda · Where it runs from · Desde dónde se ejecuta
       options:
         - Steam
         - Heroic
         - Lutris
         - RetroArch
-        - Direto no Linux
-        - Outro
+        - Direto no Linux · Directly on Linux · Directamente en Linux
+        - Outro · Other · Otro
     validations:
       required: true
   - type: input
     id: proton
     attributes:
-      label: Versão do Proton ou do Wine
-      description: Deixe em branco se o jogo é nativo.
+      label: Versão do Proton ou do Wine · Proton or Wine version · Versión de Proton o de Wine
+      description: Deixe em branco se o jogo é nativo. · Leave it blank if the game is native. · Déjalo en blanco si el juego es nativo.
   - type: textarea
     id: o-que-acontece
     attributes:
-      label: O que acontece com o controle
-      description: Se não aparece, aparece como outro controle, ou algum recurso não chega ao jogo.
+      label: O que acontece com o controle · What happens with the controller · Qué pasa con el mando
+      description: |
+        Se não aparece, aparece como outro controle, ou algum recurso não chega ao jogo.
+
+        English: Whether it does not show up, shows up as another controller, or some feature does not reach the game.
+
+        Español: Si no aparece, aparece como otro mando, o alguna función no llega al juego.
     validations:
       required: true
   - type: dropdown
     id: connection
     attributes:
-      label: Como o controle está ligado
+      label: Como o controle está ligado · How the controller is connected · Cómo está conectado el mando
       options:
-        - Cabo
+        - Cabo · Cable · Por cable
         - Bluetooth
     validations:
       required: true
   - type: textarea
     id: doctor
     attributes:
-      label: Saída do doctor
-      description: Rode `hefesto-dualsense4unix doctor --para-colar` com o jogo aberto e cole o resultado aqui. Essa saída não traz o endereço do controle nem o nome da sua conta.
+      label: Saída do doctor · Doctor output · Salida del doctor
+      description: |
+        Rode `hefesto-dualsense4unix doctor --para-colar` com o jogo aberto e cole o resultado aqui. Essa saída não traz o endereço do controle nem o nome da sua conta.
+
+        English: Run `hefesto-dualsense4unix doctor --para-colar` with the game open and paste the result here. This output contains neither the controller's address nor your account name.
+
+        Español: Ejecuta `hefesto-dualsense4unix doctor --para-colar` con el juego abierto y pega el resultado aquí. Esa salida no incluye la dirección del mando ni el nombre de tu cuenta.
       render: shell
     validations:
       required: true

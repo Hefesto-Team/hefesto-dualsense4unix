@@ -1,3 +1,5 @@
+[Português](ROTEIRO.md) · [English](ROTEIRO.en.md) · [Español](ROTEIRO.es.md)
+
 # Para quem programa com um assistente
 
 Este arquivo vale para qualquer assistente de código e para quem o usa. Não é preciso assistente, conta paga nem

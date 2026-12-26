@@ -8583,8 +8583,8 @@ def _triagem():
     return modulo
 
 
-def _corpo(doctor):
-    campo = f"### Saída do doctor\n\n```shell\n{doctor}\n```"
+def _corpo(doctor, rotulo="Saída do doctor"):
+    campo = f"### {rotulo}\n\n```shell\n{doctor}\n```"
     return f"### O que aconteceu\n\nx\n\n{campo}\n\n### Mais\n\ny"
 
 
@@ -8607,6 +8607,10 @@ def test_a_triagem_aceita_a_saida_mascarada_e_tira_o_rotulo_depois_da_edicao():
     assert t.decidir(_corpo(mascarada), ["bug", t.ROTULO], "edited") == {
         "adicionar": [], "remover": [t.ROTULO], "comentar": False,
     }
+    for formulario in ("bug", "jogo"):
+        texto = (RAIZ / f".github/ISSUE_TEMPLATE/{formulario}.yml").read_text(encoding="utf-8")
+        rotulo = re.search(rf"label: ({t.CAMPO}.*)", texto)[1]
+        assert t.decidir(_corpo(mascarada, rotulo), ["bug"], "opened")["adicionar"] == []
     cru = f"[WARN] o controle {ENDERECO} está pela metade e o resto da saida"
     assert t.decidir(_corpo(cru), ["bug", t.ROTULO], "edited") == {
         "adicionar": [], "remover": [], "comentar": False,

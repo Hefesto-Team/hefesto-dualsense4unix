@@ -1,3 +1,5 @@
+[Português](CONTRIBUTING.md) · [English](CONTRIBUTING.en.md) · [Español](CONTRIBUTING.es.md)
+
 # Contribuindo
 
 Como ajudar o Hefesto, onde está cada coisa e como as peças falam. Três jeitos de ajudar, do mais

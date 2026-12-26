@@ -221,6 +221,89 @@ def test_outra_lingua_so_mora_nas_pastas_das_linguas(tmp_path: Path) -> None:
         acentuacao.de_outra_lingua.cache_clear()
 
 
+def _com_os_documentos(pasta: Path) -> Path:
+    docs = linguas.lista()["documentos"]
+    ao_lado = [f"{rel.removesuffix('.md')}{fim}.md" for rel in docs["ao_lado"] for fim in ("", ".en", ".es")]
+    for rel in ("docs/data/linguas.toml", *ao_lado, *docs["em_blocos"], *docs["em_linhas"], *docs["em_colunas"]):
+        (pasta / rel).parent.mkdir(parents=True, exist_ok=True)
+        (pasta / rel).write_bytes((RAIZ / rel).read_bytes())
+    return pasta
+
+
+def _trocar(arquivo: Path, de: str, para: str) -> None:
+    texto = arquivo.read_text(encoding="utf-8")
+    assert texto.count(de) == 1, (arquivo.name, de, texto.count(de))
+    arquivo.write_text(texto.replace(de, para), encoding="utf-8")
+
+
+def test_as_tres_linguas_dizem_o_mesmo_nos_documentos_de_quem_chega() -> None:
+    assert linguas.documentos()[0] == []
+
+
+@pytest.mark.parametrize(("arquivo", "de", "para", "acusa"), [
+    ("CONTRIBUTING.es.md", "\nEl trabajo diario entra en `dev`. `main` solo recibe versiones terminadas.\n", "", "CONTRIBUTING.es.md"),
+    ("CONTRIBUTING.en.md", "`python3 scripts/conferir.py` runs on", "`python3 scripts/conferi.py` runs on", "CONTRIBUTING.en.md"),
+    ("CONTRIBUTING.en.md", "python3 scripts/conferir.py                 #", "python3 scripts/outro.py #", "CONTRIBUTING.en.md"),
+    ("CONTRIBUTING.es.md", "](../docs/ADR.md)", "](../docs/REGRAS.md)", "CONTRIBUTING.es.md"),
+    ("CONTRIBUTING.es.md", "original: .github/CONTRIBUTING.md", "original: .github/ROTEIRO.md", "CONTRIBUTING.es.md"),
+    ("SECURITY.md", "within 7 days", "within 9 days", "SECURITY.md, bloco en"),
+    ("SECURITY.md", "\n- Un mando virtual creado por Hefesto que tenga efecto en otra cuenta del ordenador.", "", "SECURITY.md, bloco es"),
+    ("PULL_REQUEST_TEMPLATE.md", "Español: Qué ejecutaste", "Qué ejecutaste", "PULL_REQUEST_TEMPLATE.md, Español"),
+    ("ISSUE_TEMPLATE/ideia.yml", " · Cable only · Solo cable", " · Cable only", "ideia.yml, English"),
+    ("ISSUE_TEMPLATE/bug.yml", "The output of `hefesto-dualsense4unix --version`", "The version", "bug.yml, English"),
+])
+def test_a_traducao_que_deixa_de_dizer_o_mesmo_e_acusada(
+        tmp_path: Path, arquivo: str, de: str, para: str, acusa: str) -> None:
+    raiz = _com_os_documentos(tmp_path)
+    _trocar(raiz / ".github" / arquivo, de, para)
+    tortos, atrasadas = linguas.documentos(raiz)
+    assert tortos and acusa in tortos[0]
+    assert atrasadas == [] or arquivo in atrasadas[0]
+
+
+def test_a_mensagem_com_o_campo_em_uma_lingua_so_e_acusada(tmp_path: Path) -> None:
+    raiz = _com_os_documentos(tmp_path)
+    _trocar(raiz / "docs/data/mensagens.csv", "All green in {segundos} s. You can push.", "All green. You can push.")
+    _trocar(raiz / "docs/data/mensagens.csv", ",Todo en verde en {segundos} s. Ya puedes enviarlo.", ",")
+    tortos, atrasadas = linguas.documentos(raiz)
+    assert [t.partition(":")[0] for t in tortos] == ["docs/data/mensagens.csv, fala.verde, coluna en"]
+    assert atrasadas == ["docs/data/mensagens.csv, fala.verde: sem tradução em es"]
+
+
+def test_o_portugues_que_muda_deixa_as_traducoes_atrasadas_e_o_espaco_nao(tmp_path: Path) -> None:
+    raiz = _com_os_documentos(tmp_path)
+    guia = raiz / ".github/CONTRIBUTING.md"
+    _trocar(guia, "O trabalho do dia entra no", "O trabalho do dia\nentra  no")
+    assert linguas.documentos(raiz) == ([], [])
+    _trocar(guia, "entra  no", "sempre entra no")
+    _trocar(raiz / ".github/SECURITY.md", "em até 7 dias", "em até 5 dias")
+    _trocar(raiz / ".github/ISSUE_TEMPLATE/ideia.yml", "- Só cabo", "- Apenas cabo")
+    tortos, atrasadas = linguas.documentos(raiz)
+    assert tortos == [] and [a.partition(":")[0].removeprefix(".github/") for a in atrasadas] == [
+        "CONTRIBUTING.en.md", "CONTRIBUTING.es.md", "SECURITY.md, bloco en", "SECURITY.md, bloco es",
+        "ISSUE_TEMPLATE/ideia.yml"]
+
+
+def test_o_portao_dos_acentos_le_so_o_portugues_dos_documentos(tmp_path: Path) -> None:
+    raiz = _com_os_documentos(tmp_path)
+    errada, alvos = "configura" + "cao", ("CONTRIBUTING.es.md", "SECURITY.md", "ISSUE_TEMPLATE/ideia.yml")
+    _trocar(raiz / ".github/CONTRIBUTING.es.md", "El trabajo diario", f"La {errada} diaria")
+    _trocar(raiz / ".github/SECURITY.md", "# Política de seguridad\n", f"# Política de {errada}\n")
+    _trocar(raiz / ".github/ISSUE_TEMPLATE/ideia.yml", " · Cable only · Solo cable", f" · Cable only · Solo {errada}")
+    _trocar(raiz / "docs/data/mensagens.csv", "Todo en verde en {segundos} s. Ya puedes", f"{errada} {{segundos}} s. Ya puedes")
+    acentuacao.de_outra_lingua.cache_clear()
+    try:
+        todos = [raiz / ".github" / a for a in (*alvos, "CONTRIBUTING.md", "ROTEIRO.en.md")] + [raiz / "docs/data/mensagens.csv"]
+        assert [acentuacao.checar_arquivo(a, raiz) for a in todos] == [[]] * len(todos)
+        _trocar(raiz / ".github/SECURITY.md", "## Como relatar", f"## A {errada}")
+        _trocar(raiz / ".github/ISSUE_TEMPLATE/ideia.yml", "- Só cabo", f"- Só {errada}")
+        _trocar(raiz / "docs/data/mensagens.csv", "fala.verde,Tudo verde", f"fala.verde,{errada}")
+        assert [[a for _n, a, _s, _t in acentuacao.checar_arquivo(raiz / c, raiz)] for c in (
+            ".github/SECURITY.md", ".github/ISSUE_TEMPLATE/ideia.yml", "docs/data/mensagens.csv")] == [[errada]] * 3
+    finally:
+        acentuacao.de_outra_lingua.cache_clear()
+
+
 @pytest.mark.parametrize("com_a_lista", [False, True])
 def test_o_portao_dos_acentos_roda_copiado_sozinho(tmp_path: Path, com_a_lista: bool) -> None:
     copia = tmp_path / "scripts/validar-acentuacao.py"

@@ -132,6 +132,83 @@
    "de": "    if leitor.is_file():",
    "para": "    if leitor:",
    "antigos": []
+  },
+  {
+   "o_que": "o parágrafo que falta numa língua é acusado",
+   "arquivo": ".github/CONTRIBUTING.es.md",
+   "de": "\nEl trabajo diario entra en `dev`. `main` solo recibe versiones terminadas.\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a mensagem em inglês sem o campo entre chaves é acusada",
+   "arquivo": "docs/data/mensagens.csv",
+   "de": "{n} more line(s)",
+   "para": "More line(s)",
+   "antigos": []
+  },
+  {
+   "o_que": "a régua dos documentos compara a estrutura",
+   "arquivo": "scripts/linguas.py",
+   "de": "        elif dito := diferenca(original, traducao):",
+   "para": "        elif dito := \"\":",
+   "antigos": []
+  },
+  {
+   "o_que": "o comando, o link e o número são os do português",
+   "arquivo": "scripts/linguas.py",
+   "de": "        iguais = dito == da_outra if tipo == \"codigo\" else _sinais(dito) == _sinais(da_outra)",
+   "para": "        iguais = True",
+   "antigos": []
+  },
+  {
+   "o_que": "o português que muda deixa a tradução atrasada",
+   "arquivo": "scripts/linguas.py",
+   "de": "        if marcada != hoje:",
+   "para": "        if not marcada:",
+   "antigos": []
+  },
+  {
+   "o_que": "a marca não muda com o espaço nem com a quebra de linha",
+   "arquivo": "scripts/linguas.py",
+   "de": "    corrido = \" \".join(_sem_a_linha_das_linguas(texto).split())",
+   "para": "    corrido = _sem_a_linha_das_linguas(texto)",
+   "antigos": []
+  },
+  {
+   "o_que": "a pergunta de formulário sem uma das línguas é acusada",
+   "arquivo": "scripts/linguas.py",
+   "de": "                erros.append(f\"{nome}: falta ou não acompanha «{dito[:70]}»\")",
+   "para": "                pass",
+   "antigos": []
+  },
+  {
+   "o_que": "a mensagem sem tradução é dita",
+   "arquivo": "scripts/linguas.py",
+   "de": "            if not traducao:",
+   "para": "            if traducao is None:",
+   "antigos": []
+  },
+  {
+   "o_que": "o acento da tradução ao lado não se julga pelo português",
+   "arquivo": "scripts/validar-acentuacao.py",
+   "de": "        return [\"\"] * len(linhas)\n    if rel in docs.get(\"em_colunas\"",
+   "para": "        return linhas\n    if rel in docs.get(\"em_colunas\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o português dos blocos segue conferido",
+   "arquivo": "scripts/validar-acentuacao.py",
+   "de": "\"\" if lingua != \"pt\" or (",
+   "para": "\"\" if lingua or (",
+   "antigos": []
+  },
+  {
+   "o_que": "a coluna em português segue conferida",
+   "arquivo": "scripts/validar-acentuacao.py",
+   "de": "[achado.group() if (achado := _ATE_O_PORTUGUES.match(linha)) else linha for linha in linhas]",
+   "para": "[\"\" for linha in linhas]",
+   "antigos": []
   }
  ],
  "nao_mordem": []
