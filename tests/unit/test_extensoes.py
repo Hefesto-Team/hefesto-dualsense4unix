@@ -1108,7 +1108,7 @@ def test_quem_troca_o_codigo_espera_o_preparo_acabar(lar_e3, tmp_path, monkeypat
         fio.join(10)
 
 
-def test_a_volta_do_servico_para_antes_o_preparo_que_roda(lar_e3, tmp_path):
+def test_a_volta_do_servico_para_antes_o_preparo_que_roda(lar_e3, tmp_path, monkeypatch):
     manifesto = _de_novo(lar_e3, tmp_path)
     instalador.atualizar("exemplo", lugares=lar_e3)
     ligar("exemplo", permissoes_vistas=instalador.pedidos_do_sim(manifesto), lugares=lar_e3)
@@ -1119,9 +1119,16 @@ def test_a_volta_do_servico_para_antes_o_preparo_que_roda(lar_e3, tmp_path):
         await _ate_e1(lambda: servico._preparando == "exemplo")
         servico._registro_lido["exemplo"] = servico._registro_lido["exemplo"].model_copy(
             update={"em_prova": True})
+        tentados = []
+
+        def voltar(*_a):
+            time.sleep(0.5)
+            tentados.append(servico._preparo.done())
+
+        monkeypatch.setattr(sup, "voltar_para_a_anterior", voltar)
         comeco = time.monotonic()
-        await servico._voltar_para_a_anterior("exemplo")
-        assert servico._preparo.done() and time.monotonic() - comeco < 8
+        assert await servico._voltar_para_a_anterior("exemplo") == ""
+        assert tentados == [True] and time.monotonic() - comeco < 8
 
     _no_servico(lar_e3, corrida)
 

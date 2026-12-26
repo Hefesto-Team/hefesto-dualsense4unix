@@ -2248,14 +2248,15 @@ class Supervisor:
         entrada = self._registro_lido.get(mod_id)
         if entrada is None or not entrada.em_prova:
             return ""
-        if self._preparando == mod_id:
-            await self._parar_o_preparo()
-        try:
-            voltou = await asyncio.to_thread(
-                voltar_para_a_anterior, self.lugares, mod_id, entrada.commit)
-        except (OSError, InstalacaoRecusadaError) as exc:
-            logger.warning("mods_volta_falhou", mod=mod_id, err=str(exc))
-            return ""
+        async with self._vez_do_preparo:
+            if self._preparando == mod_id:
+                await self._parar_o_preparo()
+            try:
+                voltou = await asyncio.to_thread(
+                    voltar_para_a_anterior, self.lugares, mod_id, entrada.commit)
+            except (OSError, InstalacaoRecusadaError) as exc:
+                logger.warning("mods_volta_falhou", mod=mod_id, err=str(exc))
+                return ""
         if voltou is None:
             return ""
         logger.warning("mods_voltou_para_a_anterior", mod=mod_id, versao=voltou.versao,
