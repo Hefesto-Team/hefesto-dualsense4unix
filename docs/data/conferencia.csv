@@ -22,6 +22,7 @@ contrato-ipc,o documento do socket acompanha o serviço,avisa,,,pr,,,portao:cont
 tela-citada,o documento cita aba e botão que a tela tem,avisa,,,pr,,,portao:tela-citada,,3,conferencia-para-quem-chega
 arquivo-citado,"caminho, teste e prova citados existem",avisa,,,pr,,,portao:arquivo-citado,,2,conferencia-para-quem-chega
 sem-uso,definição sem uso e corpo repetido em src/,avisa,,,pr,src/* scripts/enxuto.py,,portao:sem-uso,,10,conferencia-para-quem-chega
+fichas-de-mordida,a ficha de mordida traz cada entrada na lista certa,trava,,teste,pr,tests/mordidas/* scripts/troca_de_area.py,,portao:fichas-de-mordida,,8,conferencia-para-quem-chega
 registro,toda regra tem registro e quem a cumpra,avisa,,,pr,docs/data/conferencia.csv docs/data/mensagens.csv docs/ADR.md scripts/portoes.sh,,{py} scripts/conferir.py --registro,,7,regra-nova-com-registro-e-robo
 testes-do-que-mudou,os testes que citam o que mudou,trava,,teste,pr,src/* tests/* scripts/* assets/* install.sh uninstall.sh run.sh pyproject.toml packaging/* docs/data/*,bin:xvfb-run bin:dbus-run-session,testes:mudou,,8,conferencia-para-quem-chega
 suite,a suíte inteira,trava,,teste,entrada,,bin:xvfb-run bin:dbus-run-session,testes:tudo,,,conferencia-para-quem-chega

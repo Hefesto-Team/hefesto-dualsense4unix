@@ -23,6 +23,7 @@ LISTA=(
   "vocabulario-vedado|$PY scripts/check_o_vocabulario_vedado_fica_fora.py"
   "autoria|$PY scripts/check_autoria.py arvore"
   "sem-uso|$PY scripts/enxuto.py sem-uso"
+  "fichas-de-mordida|$PY scripts/troca_de_area.py fichas"
   "mapa-da-bancada|$PY scripts/bancada/mapa.py conferir"
   "linguas|$PY scripts/linguas.py conferir"
 )

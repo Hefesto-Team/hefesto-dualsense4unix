@@ -22,6 +22,7 @@ contrato-ipc,"O documento `docs/protocol/ipc-unix-socket.md` ficou diferente dos
 tela-citada,Um documento cita uma aba ou um botão que a tela não tem. A linha abaixo diz qual; acerte o nome no documento.
 arquivo-citado,"Um documento cita um caminho ou um teste que não existe, ou uma linha de `docs/data/mapa-controles.csv` afirma sem teste que prove. A lista abaixo diz qual."
 sem-uso,"Regra 10 (encolha sem perder função): sobrou em `src/` uma definição que ninguém chama, ou um corpo repetido. A lista abaixo diz qual; se só o teste a usa, ela pode sair com o teste."
+fichas-de-mordida,"Regra 8 (faça o teste morder): uma ficha de `tests/mordidas/` traz uma mordida fora da lista `mordidas`, que ninguém roda, ou uma dispensa sem o `porque`. A linha abaixo diz a ficha e o número da entrada; confira com `python3 scripts/troca_de_area.py fichas`."
 registro,"Uma regra da tabela `docs/data/conferencia.csv` está sem registro em `docs/ADR.md`, sem mensagem ou sem quem a cumpra. Regra nova entra com a ADR curta e o roteiro que a corrige; sem roteiro, entra como aviso. Isto é com quem mantém."
 testes-do-que-mudou,Um teste que cita o que você mudou reprovou. O nome do teste e o erro estão abaixo; para repetir só ele: `bash scripts/rodar-a-suite.sh <arquivo do teste>`.
 suite,Um teste da suíte inteira reprovou. O nome do teste e o erro estão abaixo; para repetir: `bash scripts/rodar-a-suite.sh <arquivo do teste>`.
@@ -69,6 +70,7 @@ robo.inacabada,"a corrida não fechou verde, e o motivo não está nesta lista: 
 robo.avisos,Avisos para quem mantém (não impedem a entrada):
 robo.revisao,Perguntas para quem revisa:
 robo.nao-medido,Não medido nesta corrida:
+robo.nao-conferido,"Não conferido: a resposta do GitHub veio sem uma parte do que o robô lê. Uma pessoa da equipe confere e decide a entrada. Faltou:"
 robo.mailmap,"Linha proposta para o `.mailmap`, com o endereço `noreply` do GitHub (nunca o e-mail pessoal): `{linha}`"
 robo.entrou,"Entrou no `dev`. Obrigado, @{autor}! O seu nome vai nas notas da próxima versão e na lista de quem contribuiu."
 robo.dependabot-grande,Esta atualização muda a versão principal de uma biblioteca ou mexe nos fluxos do GitHub: espera a aprovação de uma pessoa da equipe.

@@ -1604,11 +1604,14 @@ def test_o_robo_acha_o_pull_request_pela_cabeca_da_corrida(monkeypatch: pytest.M
 
 class _PullRequestDeMentira:
     def __init__(self, pasta: Path, monkeypatch: pytest.MonkeyPatch, *, do_fork: bool = True, conclusao: str = "success",
-                 app: str = "", conserto: bool = False, revisoes: tuple = (), resposta: str = "", itens: tuple = ()):
+                 app: str = "", conserto: bool = False, revisoes: tuple = (), resposta: str = "", itens: tuple = (),
+                 autor: str = "visitante", arquivos: tuple = ({"filename": "a.py", "patch": "+x"},), commits: tuple = ()):
         dono = "fora/projeto" if do_fork else "casa/projeto"
         self.pr = {"number": 5, "node_id": "n", "labels": [], "draft": False, "author_association": "NONE",
                    "user": {"login": "visitante", "id": 1, "type": "User"},
                    "head": {"sha": "s" * 40, "ref": "ramo", "repo": {"full_name": dono}}}
+        self.pr["user"].update(login=autor, type="Bot" if autor == robo.DEPENDABOT else "User")
+        self.arquivos, self.commits = list(arquivos), list(commits) or [{"author": {"login": "visitante"}}]
         self.revisoes, self.resposta = list(revisoes), resposta
         self.escritas: list[tuple[str, str, object, str]] = []
         self.entrada = pasta / "entrada"
@@ -1634,8 +1637,8 @@ class _PullRequestDeMentira:
             if caminho == "/graphql":
                 return {"errors": [{"message": self.resposta}]} if self.resposta else {"data": {}}
             return {"sha": "f" * 40}
-        for fim, valor in (("/files", [{"filename": "a.py", "patch": "+x"}]), ("/reviews", self.revisoes),
-                           ("/commits", [{"author": {"login": "visitante"}}]), ("/comments", [])):
+        for fim, valor in (("/files", self.arquivos), ("/reviews", self.revisoes),
+                           ("/commits", self.commits), ("/comments", [])):
             if caminho.split("?")[0].endswith(fim):
                 return valor
         return {"tree": [{"path": "a.py", "mode": "100644"}]} if "/git/trees/" in caminho else [self.pr]
@@ -1677,6 +1680,36 @@ def test_sem_o_aplicativo_o_robo_so_comenta_e_nunca_diz_verde_do_que_nao_fechou(
     assert "if: steps.app.outputs.token != ''\n" in semana and "github.token" not in semana
 
 
+def test_o_que_nao_veio_na_resposta_do_github_se_diz_nao_conferido_e_nunca_aprova(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    falas = robo.as_falas()
+    monkeypatch.setattr(robo, "PAGINAS", 1)
+    commit = {"sha": "c" * 40, "author": {"login": robo.DEPENDABOT}, "committer": {"login": robo.GRAVADO_PELO_GITHUB},
+              "commit": {"verification": {"verified": True}, "committer": {"email": "noreply@github.com"},
+                         "message": "updated-dependencies:\n- dependency-name: x\n  update-type: version-update:semver-minor\n"}}
+    lib = {"filename": "pyproject.toml", "patch": "+x"}
+    do_robo = {"autor": robo.DEPENDABOT, "arquivos": (lib,)}
+    casos = (
+        ({}, ""),
+        ({"arquivos": ({"filename": "a.py", "status": "modified"},)}, "a.py: o trecho mudado"),
+        ({"arquivos": ({"filename": "a.py", "status": "removed"},)}, ""),
+        ({"arquivos": ({"filename": "a.py", "status": "renamed", "changes": 0},)}, ""),
+        ({"arquivos": ({"filename": "a.py", "status": "renamed", "changes": 3},)}, "a.py: o trecho mudado"),
+        ({"arquivos": ({"filename": "a.py", "patch": "+x"},) * robo.POR_PAGINA}, "o resto da lista de arquivos"),
+        ({**do_robo, "commits": (commit,)}, ""),
+        ({**do_robo, "commits": ({**commit, "committer": None},)}, "cccccccccc: quem gravou"),
+        ({**do_robo, "commits": ({**commit, "commit": {**commit["commit"], "verification": None}},)}, "cccccccccc: a assinatura"),
+    )
+    for n, (como, falta) in enumerate(casos):
+        github = _PullRequestDeMentira(tmp_path / str(n), monkeypatch, **como)
+        monkeypatch.setenv("AUTORIA_VEDADOS", LISTAS_DE_MENTIRA["AUTORIA_VEDADOS"])
+        corpo, caminhos = github.rodar()
+        assert (falas["robo.nao-conferido"] in corpo) == bool(falta) and falta in corpo, como
+        assert (falas["robo.verde"] in corpo) == ("/graphql" in caminhos) == (not falta), como
+        estado = [dado["state"] for _, caminho, dado, _ in github.escritas if "/statuses/" in caminho]
+        assert estado == ["error" if falta and "commits" not in como else "success"], como
+
+
 def test_a_aprovacao_que_chega_antes_do_verde_nao_deixa_o_pull_request_parado(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def revisao(quem="ana", estado="APPROVED", papel="MEMBER", sha="s" * 40):
@@ -1716,6 +1749,33 @@ def test_o_aviso_mostra_o_que_e_de_quem_mudou_e_so_conta_o_resto(monkeypatch: py
     assert detalhe("src/novo.py") == ["cabeçalho", "SEM-USO\tsrc/novo.py:7\tmeu", "71 sem uso",
                                       conferir.fala(falas, "fala.de-outros", n=60)]
     assert detalhe("src/outro.py") == saida.splitlines()[-25:] == detalhe("src/novo.py", "trava")
+
+
+def test_a_mordida_fora_da_lista_que_o_provador_le_reprova_com_a_ficha_e_o_numero(tmp_path: Path) -> None:
+    mordida = {"o_que": "a cura", "arquivo": "src/a.py", "de": "a = 1", "para": ""}
+    dispensa = {"arquivo": "tests/unit/test_velho.py", "porque": "saiu"}
+    pasta = tmp_path / "tests/mordidas"
+    pasta.mkdir(parents=True)
+
+    def conferida(ficha: object) -> tuple[int, str]:
+        (pasta / "area.json").write_text(ficha if isinstance(ficha, str) else json.dumps(ficha), encoding="utf-8")
+        feito = subprocess.run([sys.executable, str(RAIZ / "scripts/troca_de_area.py"), "fichas", "--raiz", str(tmp_path)],
+                               capture_output=True, text=True, check=False)
+        return feito.returncode, feito.stdout
+
+    certa = {"mordidas": [mordida], "nao_mordem": [dispensa], "teto_de_letras": {"valor": 1, "porque": "x"}}
+    assert conferida(certa) == (0, "fichas: 1 lidas, 0 erradas\n")
+    erradas = (
+        ({**certa, "nao_mordem": [dispensa, {**mordida, "porque": "x"}]}, "nao_mordem #1: a mordida está fora"),
+        ({**certa, "outra": [{"para": ""}]}, "outra #0: a mordida está fora"),
+        ({**certa, "nao_mordem": [{"arquivo": "tests/unit/test_velho.py"}]}, "nao_mordem #0: a dispensa não diz"),
+        ({**certa, "mordidas": [mordida, {"arquivo": "src/a.py", "de": "a"}]}, "mordidas #1: a mordida não traz para"),
+        ([], "a ficha não é um mapa"),
+        ("{", "a ficha não se lê"),
+    )
+    for ficha, dito in erradas:
+        codigo, saida = conferida(ficha)
+        assert codigo == 1 and saida.startswith("FICHA ERRADA tests/mordidas/area.json") and dito in saida, saida
 
 
 FLUXOS = sorted((RAIZ / ".github" / "workflows").glob("*.yml"))

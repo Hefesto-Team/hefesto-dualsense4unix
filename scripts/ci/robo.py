@@ -23,6 +23,7 @@ STATUS_DAS_LISTAS = "Listas em segredo"
 TETO_DE_ARQUIVOS = 80
 TETO_DE_BYTES = 2_000_000
 LINHAS_POR_ITEM = 15
+POR_PAGINA, PAGINAS = 100, 10
 GERADOS = ("docs/data/mapa-da-suite.csv", "docs/data/mapa-da-bancada.csv", "docs/data/passos-da-bancada.csv",
            "docs/CONTRIBUIDORES.md")
 VEDADOS = (".github/", ".git/")
@@ -56,10 +57,10 @@ def api(metodo: str, caminho: str, corpo: object = None, token: str | None = Non
 
 def todas(caminho: str) -> list[dict]:
     achados: list[dict] = []
-    for pagina in range(1, 11):
-        lote = api("GET", f"{caminho}{'&' if '?' in caminho else '?'}per_page=100&page={pagina}")
+    for pagina in range(1, PAGINAS + 1):
+        lote = api("GET", f"{caminho}{'&' if '?' in caminho else '?'}per_page={POR_PAGINA}&page={pagina}")
         achados += lote
-        if len(lote) < 100:
+        if len(lote) < POR_PAGINA:
             break
     return achados
 
@@ -160,6 +161,24 @@ def pequeno_do_dependabot(pr: dict, commits: list[dict], arquivos: list[str]) ->
     return all(any(fnmatch.fnmatchcase(a, g) for g in DE_DEPENDENCIA) for a in arquivos)
 
 
+def trechos_que_nao_vieram(mudados: list[dict]) -> list[str]:
+    faltam = [f"{a.get('filename')}: o trecho mudado" for a in mudados
+              if a.get("patch") is None and a.get("status") != "removed"
+              and not (a.get("status") == "renamed" and a.get("changes") == 0)]
+    return faltam + ["o resto da lista de arquivos"] * (len(mudados) >= POR_PAGINA * PAGINAS)
+
+
+def campos_que_nao_vieram(commits: list[dict]) -> list[str]:
+    faltam = []
+    for c in commits:
+        dentro = c.get("commit") or {}
+        campos = {"o autor": (c.get("author") or {}).get("login"), "quem gravou": (c.get("committer") or {}).get("login"),
+                  "o endereço de quem gravou": (dentro.get("committer") or {}).get("email"),
+                  "a assinatura": (dentro.get("verification") or {}).get("verified"), "a mensagem": dentro.get("message")}
+        faltam += [f"{str(c.get('sha'))[:10]}: {campo}" for campo, valor in campos.items() if valor is None]
+    return faltam
+
+
 def os_rotulos(arquivos: list[str]) -> list[str]:
     alvo = RAIZ / ".github/labeler.yml"
     if not alvo.is_file():
@@ -190,7 +209,7 @@ def os_itens(relato: object) -> list[dict]:
 
 
 def compor(relato: object, falas: dict[str, str], conserto: str, mailmap: str = "", listas: str = "",
-           conclusao: str = "success") -> str:
+           conclusao: str = "success", faltam: list[str] | None = None) -> str:
     grupos: dict[str, list[str]] = {}
     vistos: set[str] = set()
     for item in os_itens(relato):
@@ -217,7 +236,10 @@ def compor(relato: object, falas: dict[str, str], conserto: str, mailmap: str = 
         partes += [f"### {falas[titulo]}", *grupos["consertado"]]
         if conserto == "gravado-sem-corrida":
             partes.append(falas["robo.consertei-espera"])
-    if not grupos.get("trava") and (not grupos.get("consertado") or conserto.startswith("gravado")):
+    if faltam:
+        vistas = "\n".join(f"  {limpar(x)}" for x in faltam[:LINHAS_POR_ITEM])
+        partes.append(f"### {falas['robo.nao-conferido']}\n\n  ```\n{vistas}\n  ```")
+    if not grupos.get("trava") and not faltam and (not grupos.get("consertado") or conserto.startswith("gravado")):
         partes.insert(1, f"### {falas['robo.verde']}")
     for estado, titulo in (("lembrete", "robo.revisao"), ("aviso", "robo.avisos"), ("nao-medido", "robo.nao-medido")):
         if grupos.get(estado):
@@ -237,18 +259,20 @@ def comentar(repo: str, numero: int, corpo: str, marca: str = MARCA, so_uma_vez:
     api("POST", f"/repos/{repo}/issues/{numero}/comments", {"body": corpo})
 
 
-def as_listas(repo: str, sha: str, remendos: list[str]) -> str:
+def as_listas(repo: str, sha: str, remendos: list[str], faltam: list[str]) -> str:
     if not os.environ.get("AUTORIA_VEDADOS", "").strip():
         return ""
     novas = "\n".join(linha[1:] for remendo in remendos for linha in remendo.splitlines()
                       if linha.startswith("+") and not linha.startswith("+++"))
     feito = subprocess.run([sys.executable, "-I", str(RAIZ / "scripts/check_autoria.py"), "texto", "--conteudo"],
                            input=novas, text=True, capture_output=True, cwd=RAIZ, check=False)
-    estado = "verde" if feito.returncode == 0 else "vermelho"
+    estado = "vermelho" if feito.returncode else "nao-conferido" if faltam else "verde"
+    situacao, dito = {"verde": ("success", "nenhum termo das listas"),
+                      "vermelho": ("failure", "há termo de uma lista guardada em segredo"),
+                      "nao-conferido": ("error", "não conferido: o GitHub não mandou todo o trecho mudado")}[estado]
     try:
         api("POST", f"/repos/{repo}/statuses/{sha}", {
-            "state": "success" if estado == "verde" else "failure", "context": STATUS_DAS_LISTAS,
-            "description": "nenhum termo das listas" if estado == "verde" else "há termo de uma lista guardada em segredo"})
+            "state": situacao, "context": STATUS_DAS_LISTAS, "description": dito})
     except Recusa as erro:
         print(f"robo: o status das listas não foi gravado: {erro}")
     return estado
@@ -315,7 +339,10 @@ def aplicar(entrada: Path) -> int:
         relato = json.loads((entrada / "relato.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         relato = {}
-    listas = as_listas(repo, sha, [a.get("patch") or "" for a in mudados])
+    faltam = trechos_que_nao_vieram(mudados)
+    listas = as_listas(repo, sha, [a.get("patch") or "" for a in mudados], faltam)
+    if pr["user"]["login"] == DEPENDABOT:
+        faltam += campos_que_nao_vieram(commits)
     conserto = ""
     try:
         manifesto = json.loads((entrada / "conserto/manifesto.json").read_text(encoding="utf-8"))
@@ -337,7 +364,7 @@ def aplicar(entrada: Path) -> int:
         except Recusa as erro:
             print(f"robo: o conserto não foi gravado: {erro}")
             conserto = "recusado"
-    comentar(repo, numero, compor(relato, falas, conserto, linha_do_mailmap(pr), listas, conclusao))
+    comentar(repo, numero, compor(relato, falas, conserto, linha_do_mailmap(pr), listas, conclusao, faltam))
     rotulos = [r for r in os_rotulos(nomes) if r not in {x["name"] for x in pr.get("labels", [])}]
     if rotulos:
         try:
@@ -345,7 +372,7 @@ def aplicar(entrada: Path) -> int:
         except Recusa as erro:
             print(f"robo: os rótulos não entraram: {erro}")
     travas = [i for i in os_itens(relato) if i.get("estado") == "trava"]
-    verde = conclusao == "success" and not travas and listas != "vermelho"
+    verde = conclusao == "success" and not travas and listas != "vermelho" and not faltam
     if verde and not pr.get("draft") and not conserto.startswith("gravado"):
         pequeno = pequeno_do_dependabot(pr, commits, nomes)
         if pr["user"]["login"] == DEPENDABOT and not pequeno:

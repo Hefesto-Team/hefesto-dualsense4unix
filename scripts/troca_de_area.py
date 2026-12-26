@@ -242,6 +242,35 @@ def provar(raiz: Path, area: str, rodador: str, python: str, so: int | None) -> 
     return 0 if not (ruins or descobertos or dobrados) and letras <= teto and igual else 1
 
 
+def queixas_da_ficha(nome: str, ficha: object) -> list[str]:
+    if not isinstance(ficha, dict):
+        return [f"{nome}: a ficha não é um mapa"]
+    queixas: list[str] = []
+    for lista, entradas in ficha.items():
+        for numero, entrada in enumerate(entradas if isinstance(entradas, list) else [entradas]):
+            campos = entrada if isinstance(entrada, dict) else {}
+            faltam = [c for c in ("arquivo", "de") if not campos.get(c)] + ["para"] * ("para" not in campos)
+            if lista == "mordidas" and faltam:
+                queixas.append(f"{nome} {lista} #{numero}: a mordida não traz {', '.join(faltam)}")
+            elif lista != "mordidas" and campos.keys() & {"de", "para"}:
+                queixas.append(f"{nome} {lista} #{numero}: a mordida está fora da lista `mordidas`, e ninguém a roda")
+            elif lista == "nao_mordem" and not campos.get("porque"):
+                queixas.append(f"{nome} {lista} #{numero}: a dispensa não diz o `porque`")
+    return queixas
+
+
+def queixas_das_fichas(raiz: Path) -> tuple[int, list[str]]:
+    fichas = sorted((raiz / MORDIDAS).glob("*.json"))
+    queixas: list[str] = []
+    for ficha in fichas:
+        nome = ficha.relative_to(raiz).as_posix()
+        try:
+            queixas += queixas_da_ficha(nome, json.loads(ficha.read_text(encoding="utf-8")))
+        except (OSError, ValueError) as erro:
+            queixas.append(f"{nome}: a ficha não se lê ({type(erro).__name__})")
+    return len(fichas), queixas
+
+
 def ja_na_vaga() -> bool:
     if any(os.environ.get(nome) for nome in ("VEZ_COM_AS_VAGAS", "VEZ_NA_ILHA")):
         return True
@@ -261,7 +290,7 @@ def pedir_a_vaga(raiz: Path) -> None:
 
 def main() -> int:
     analise = argparse.ArgumentParser()
-    analise.add_argument("gesto", choices=("listar", "provar", "sobras"))
+    analise.add_argument("gesto", choices=("listar", "provar", "sobras", "fichas"))
     analise.add_argument("area", nargs="?", default="")
     analise.add_argument("--raiz", type=Path, default=Path(__file__).resolve().parents[1])
     analise.add_argument("--rodador", default=RODADOR)
@@ -272,6 +301,10 @@ def main() -> int:
     if opcoes.gesto == "sobras":
         print("\n".join(sobras(raiz)))
         return 0
+    if opcoes.gesto == "fichas":
+        lidas, queixas = queixas_das_fichas(raiz)
+        print("\n".join([*(f"FICHA ERRADA {q}" for q in queixas), f"fichas: {lidas} lidas, {len(queixas)} erradas"]))
+        return 1 if queixas else 0
     if not opcoes.area:
         analise.error("falta a área")
     if opcoes.gesto == "listar":
