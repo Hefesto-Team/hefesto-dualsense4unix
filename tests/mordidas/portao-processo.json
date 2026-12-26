@@ -700,15 +700,15 @@
     {
       "o_que": "a língua da tela sem coluna de mensagem não entra no comentário",
       "arquivo": "scripts/ci/robo.py",
-      "de": "for sigla in (A_CASA_FALA, *lista[\"documentos\"][\"linguas\"])}",
-      "para": "for sigla in nomes}",
+      "de": "    return {sigla: nomes[sigla] for sigla in (A_CASA_FALA, *lista[\"documentos\"][\"linguas\"])}",
+      "para": "    return {sigla: nomes[sigla] for sigla in nomes}",
       "antigos": []
     },
     {
       "o_que": "a linha das três línguas não vira a descrição da página",
       "arquivo": "scripts/wiki/gerar.py",
-      "de": " or LINHA_DAS_LINGUAS.match(limpa)",
-      "para": "",
+      "de": "                r\"\\d+\\.\\s\", limpa) or LINHA_DAS_LINGUAS.match(limpa) or (not paragrafo and linha[:1].isspace()):",
+      "para": "                r\"\\d+\\.\\s\", limpa) or (not paragrafo and linha[:1].isspace()):",
       "antigos": []
     }
   ],
