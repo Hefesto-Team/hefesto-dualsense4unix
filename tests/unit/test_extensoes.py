@@ -927,6 +927,236 @@ def test_atualizar_para_a_versao_nova_roda_o_preparo_de_novo(lar_e3, tmp_path):
     assert entrada.preparada_em == entrada.instalada_em
 
 
+_ANOTA_O_PREPARO = """#!/bin/sh
+test -f ./falha && { echo "faltou a peça"; exit 4; }
+echo volta >> "$HEFESTO_MOD_DADOS/voltas"
+cp "$HEFESTO_MOD_OPCOES" "$HEFESTO_MOD_DADOS/vistas" 2>/dev/null || echo '{}' > "$HEFESTO_MOD_DADOS/vistas"
+touch "$HOME/.local/share/longshot/versions/1/posto-pelo-preparo"
+while test -f ./segura; do sleep 0.05; done
+"""
+_CHAVES_DO_PREPARO = [
+    {"id": "sdl3", "rotulo": "SDL3", "tipo": "ligado", "padrao": False},
+    {"id": "forca", "rotulo": "Força", "tipo": "deslizante", "minimo": 0, "maximo": 100, "passo": 1,
+     "padrao": 50}]
+_LANCADOR_DO_PREPARO = {
+    "rotulo": "Longshot", "atalhos": ["longshot"], "janelas": ["dev.longshot"],
+    "processos": ["Longshot"], "leitor": {
+        "executar": ["python3", "mod.py"], "prazo_s": 5, "fontes": [
+            ".local/share/longshot/versions/*", ".local/share/longshot/profiles"]}}
+
+
+def _de_novo(lugares, tmp_path, **mais):
+    versoes = Path(os.environ["HOME"]) / ".local/share/longshot/versions"
+    (versoes / "1").mkdir(parents=True)
+    (versoes.parent / "profiles").mkdir()
+    corpo = {"tipos": ["processo", "lancador"], "permissoes": ["lancador"], "opcoes": _CHAVES_DO_PREPARO,
+             "processo": {"executar": ["python3", "mod.py"],
+                          "fontes": [".local/share/longshot/profiles"]},
+             "lancador": _LANCADOR_DO_PREPARO,
+             "preparar_de_novo": {"opcoes": ["sdl3"], "fontes": True}, **mais}
+    fonte = _fonte_e3(tmp_path, **corpo)
+    (fonte / "prepara.sh").write_text(_ANOTA_O_PREPARO, encoding="utf-8")
+    instalar(str(fonte), lugares=lugares)
+    manifesto = manifesto_instalado("exemplo", lugares=lugares)
+    ligar("exemplo", permissoes_vistas=instalador.pedidos_do_sim(manifesto), lugares=lugares)
+    return manifesto
+
+
+def _voltas(lugares):
+    arquivo = lugares.dados / "exemplo" / "voltas"
+    return len(arquivo.read_text(encoding="utf-8").splitlines()) if arquivo.exists() else 0
+
+
+def _refaz(lugares):
+    return instalador.refazer_o_preparo("exemplo", lugares=lugares, parar=threading.Event())
+
+
+@pytest.mark.parametrize(("mais", "pedaco"), [
+    ({"preparar": None}, "pede o preparar"),
+    ({"preparar_de_novo": {}}, "não diz quando"),
+    ({"preparar_de_novo": {"opcoes": ["outra"]}}, "não existe"),
+    ({"preparar_de_novo": {"opcoes": ["sdl3", "sdl3"]}}, "repetida"),
+    ({"preparar_de_novo": {"opcoes": ["css"]}}, "fora da lista"),
+    ({"preparar_de_novo": {"opcoes": ["sdl3"]}, "chave": "sdl3",
+      "permissoes": ["publicar:acessorios.estado"], "api": ">=2,<3"}, "é a chave"),
+    ({"preparar_de_novo": {"fontes": True}}, "lancador.leitor"),
+    ({"preparar_de_novo": {"opcoes": ["sdl3"], "comando": ["x"]}}, "comando"),
+])
+def test_o_preparar_de_novo_so_marca_o_que_a_extensao_declara(tmp_path, mais, pedaco):
+    corpo = {"opcoes": [*_CHAVES_DO_PREPARO, {"id": "css", "rotulo": "Página", "tipo": "endereco"}],
+             "preparar_de_novo": {"opcoes": ["sdl3"]}, **mais}
+    with pytest.raises(ManifestoRecusadoError, match=pedaco):
+        ler_manifesto(_fonte_e3(tmp_path, **corpo))
+
+
+def test_a_opcao_marcada_que_muda_roda_o_preparo_uma_vez_com_o_valor_novo(lar_e3, tmp_path):
+    manifesto = _de_novo(lar_e3, tmp_path)
+    assert "Roda de novo quando muda: «SDL3», os arquivos do jogo." in instalador.frase_do_preparo(manifesto)
+    assert _voltas(lar_e3) == 1 and instalador.pede_o_preparo("exemplo", lar_e3) is None
+    opcoes.guardar(manifesto, "forca", 80, lar_e3)
+    assert _refaz(lar_e3) is None and _voltas(lar_e3) == 1
+
+    opcoes.guardar(manifesto, "sdl3", True, lar_e3)
+    assert instalador.pede_o_preparo("exemplo", lar_e3).por == "opcoes"
+    assert _refaz(lar_e3) == "" and _voltas(lar_e3) == 2
+    vistas = json.loads((lar_e3.dados / "exemplo" / "vistas").read_text(encoding="utf-8"))
+    assert vistas["sdl3"] is True
+    assert _refaz(lar_e3) is None and _voltas(lar_e3) == 2 and _entrada(lar_e3).ligada
+
+
+def test_a_versao_nova_do_jogo_pede_o_preparo_e_o_que_a_extensao_escreve_nao(lar_e3, tmp_path):
+    _de_novo(lar_e3, tmp_path)
+    casa = Path(os.environ["HOME"]) / ".local/share/longshot"
+    (casa / "profiles" / "ajuste.json").write_text("{}", encoding="utf-8")
+    assert instalador.pede_o_preparo("exemplo", lar_e3) is None
+    (casa / "versions" / "2").mkdir()
+    assert instalador.pede_o_preparo("exemplo", lar_e3).por == "fontes"
+    assert _refaz(lar_e3) == "" and instalador.pede_o_preparo("exemplo", lar_e3) is None
+
+
+@pytest.mark.parametrize("campo", ["ligada", "preparo_aceito", "desfazer_aceito", "preparada_em",
+                                   "alcances_aceitos"])
+def test_sem_o_sim_do_preparo_nada_roda_de_novo(lar_e3, tmp_path, campo):
+    manifesto = _de_novo(lar_e3, tmp_path)
+    opcoes.guardar(manifesto, "sdl3", True, lar_e3)
+    torto = {"ligada": False, "preparo_aceito": ["sh", "outro.sh"], "desfazer_aceito": ["sh", "x.sh"],
+             "preparada_em": "", "alcances_aceitos": []}[campo]
+    instalador.mudar_o_registro(lar_e3, lambda r: setattr(r["exemplo"], campo, torto))
+    assert _refaz(lar_e3) is None and _voltas(lar_e3) == 1
+
+
+def test_a_opcao_marcada_e_uma_so_para_todo_jogo(lar_e3, tmp_path):
+    manifesto = _de_novo(lar_e3, tmp_path)
+    por_id = {o.id: o for o in manifesto.opcoes}
+    assert opcoes.vale_por_jogo(manifesto, por_id["forca"])
+    assert not opcoes.vale_por_jogo(manifesto, por_id["sdl3"])
+
+
+def test_o_preparo_de_novo_que_falha_desliga_e_o_parado_nao(lar_e3, tmp_path):
+    manifesto = _de_novo(lar_e3, tmp_path)
+    opcoes.guardar(manifesto, "sdl3", True, lar_e3)
+    parado = threading.Event()
+    parado.set()
+    codigo = lar_e3.codigo / "exemplo"
+    (codigo / "segura").touch()
+    assert instalador.refazer_o_preparo("exemplo", lugares=lar_e3, parar=parado) is None
+    entrada = _entrada(lar_e3)
+    assert entrada.ligada and entrada.motivo_do_preparo == ""
+    assert instalador.pede_o_preparo("exemplo", lar_e3) is not None
+
+    (codigo / "segura").unlink()
+    (codigo / "falha").touch()
+    assert "faltou a peça" in _refaz(lar_e3)
+    entrada = _entrada(lar_e3)
+    assert not entrada.ligada and "código 4" in entrada.motivo_do_preparo
+
+
+def _solta(lugares):
+    fio = threading.Thread(target=(lugares.codigo / "exemplo" / "segura").unlink, args=(True,))
+    fio.start()
+    fio.join()
+
+
+def _no_servico(lugares, corrida, **mais):
+    async def inteira():
+        servico = _supervisor_rapido(lugares, **mais)
+        await servico.iniciar()
+        try:
+            await _ate_e1(lambda: _rodando(servico))
+            await corrida(servico)
+        finally:
+            _solta(lugares)
+            await servico.parar()
+
+    asyncio.run(inteira())
+
+
+def test_o_servico_prepara_de_novo_sem_reabrir_a_extensao_e_o_agora_o_diz(lar_e3, tmp_path):
+    from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
+
+    manifesto = _de_novo(lar_e3, tmp_path)
+    segura = lar_e3.codigo / "exemplo" / "segura"
+    segura.touch()
+
+    async def corrida(servico):
+        ipc = SimpleNamespace(daemon=SimpleNamespace(_mods_supervisor=servico),
+                              _mod_do_pedido=lambda p: p["mod"])
+
+        async def agora():
+            return await IpcHandlersMixin._handle_mods_agora(ipc, {"mod": "exemplo"})
+
+        antes = _pid(servico)
+        assert "preparando" not in await agora()
+        await asyncio.to_thread(opcoes.guardar, manifesto, "sdl3", True, lar_e3)
+        assert (await agora())["preparando"] is True
+        await _ate_e1(lambda: _voltas(lar_e3) == 2)
+        no_meio = await agora()
+        await asyncio.sleep(0.5)
+        juntas = _voltas(lar_e3)
+        await asyncio.to_thread(opcoes.guardar, manifesto, "sdl3", False, lar_e3)
+        _solta(lar_e3)
+        assert no_meio["preparando"] is True and juntas == 2
+        await _ate_e1(lambda: _voltas(lar_e3) == 3 and not servico._preparando)
+        await asyncio.sleep(0.3)
+        assert _voltas(lar_e3) == 3 and _pid(servico) == antes
+        assert "preparando" not in await agora()
+
+    _no_servico(lar_e3, corrida)
+
+
+def test_as_fontes_que_mudam_esperam_parar_e_o_jogo_fechar(lar_e3, tmp_path, monkeypatch):
+    _de_novo(lar_e3, tmp_path)
+    monkeypatch.setattr(sup, "ESPERA_DAS_FONTES_S", 0.4)
+    nova = Path(os.environ["HOME"]) / ".local/share/longshot/versions/2"
+    jogo = [True]
+
+    async def corrida(servico):
+        await asyncio.to_thread(nova.mkdir)
+        await asyncio.sleep(0.8)
+        assert _voltas(lar_e3) == 1
+        await asyncio.to_thread(nova.with_name("3").mkdir)
+        jogo[0] = False
+        await asyncio.sleep(0.2)
+        assert _voltas(lar_e3) == 1
+        await _ate_e1(lambda: _voltas(lar_e3) == 2)
+        await asyncio.sleep(0.6)
+        assert _voltas(lar_e3) == 2
+
+    _no_servico(lar_e3, corrida, jogo_aberto=lambda: jogo[0])
+
+
+def test_desligar_no_meio_para_o_preparo_e_o_religar_o_refaz(lar_e3, tmp_path):
+    manifesto = _de_novo(lar_e3, tmp_path)
+    segura = lar_e3.codigo / "exemplo" / "segura"
+    segura.touch()
+
+    async def corrida(servico):
+        await asyncio.to_thread(opcoes.guardar, manifesto, "sdl3", True, lar_e3)
+        await _ate_e1(lambda: _voltas(lar_e3) == 2)
+        await asyncio.to_thread(instalador.desligar, "exemplo", lugares=lar_e3)
+        await _ate_e1(lambda: not servico._preparando)
+        _solta(lar_e3)
+        assert not _entrada(lar_e3).ligada and _entrada(lar_e3).motivo_do_preparo == ""
+        await asyncio.to_thread(
+            ligar, "exemplo", permissoes_vistas=instalador.pedidos_do_sim(manifesto), lugares=lar_e3)
+        await _ate_e1(lambda: _voltas(lar_e3) == 3)
+
+    _no_servico(lar_e3, corrida)
+
+
+def test_o_valor_que_a_extensao_diz_nao_roda_o_preparo(lar_e3, tmp_path):
+    manifesto = _de_novo(lar_e3, tmp_path)
+
+    async def corrida(servico):
+        servico.vez_da_escolha_s = 0.0
+        servico._ouvir_os_valores("exemplo", {"sdl3": True})
+        await _ate_e1(lambda: opcoes.ler(manifesto, lar_e3)["sdl3"] is True)
+        await asyncio.sleep(0.5)
+        assert _voltas(lar_e3) == 1
+
+    _no_servico(lar_e3, corrida)
+
+
 def test_o_preparo_que_falha_deixa_a_extensao_desligada_com_o_motivo(lar_e3, tmp_path):
     fonte = _fonte_e3(tmp_path)
     instalar(str(fonte), lugares=lar_e3)

@@ -109,11 +109,32 @@
    "de": "        f'<button class=\"cx-escolha{\" marcada\" if n == atual else \"\"}\" '",
    "para": "        f'<button class=\"cx-escolha{\" marcada\" if n == atual else \"\"}\" value=\"{_a(n)}\" '",
    "antigos": []
+  },
+  {
+   "o_que": "a linha da opção marcada não gira",
+   "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
+   "de": "    if o.preparando:\n",
+   "para": "    if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o giratório não para no fim",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
+   "de": "            f\"preparando:{(estado or {}).get('preparando') is True}\",\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a janela sem a coluna «Agora» não recebe o estado e não gira",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
+   "de": "               or manifesto.preparar_de_novo\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 72855,
-  "porque": "23/12/2026: o teto trava no piso medido, 69 383 letras (c9e1d78195); desde o teto de 64 100, medido em 09bd0774db com 77 testes, entraram 10 testes e nenhum saiu, e o enxugo não achou mais nenhum teste que prove a mesma coisa duas vezes; descer mais pede tirar teste que nenhuma mordida cobre no lugar dele; em 24/12/2026 sobe ao piso medido, 71 414 letras, com as duas réguas do estado da extensão (a cor sem vermelho nos três lugares e a frase de tentar de novo), e o leitor delas mora no apoio; 23/12/2026: o teto trava no piso medido, 69 383 letras (c9e1d78195); desde o teto de 64 100, medido em 09bd0774db com 77 testes, entraram 10 testes e nenhum saiu, e o enxugo não achou mais nenhum teste que prove a mesma coisa duas vezes; descer mais pede tirar teste que nenhuma mordida cobre no lugar dele. Em 24/12/2026 entra a régua das listas da extensão que mandam o identificador com o texto trocado, e a da página sem opção sem identificador: 70 821 letras.; em 25/12/2026, três letras do navegador achado pelo nome"
+  "valor": 73862,
+  "porque": "23/12/2026: o teto trava no piso medido, 69 383 letras (c9e1d78195); desde o teto de 64 100, medido em 09bd0774db com 77 testes, entraram 10 testes e nenhum saiu, e o enxugo não achou mais nenhum teste que prove a mesma coisa duas vezes; descer mais pede tirar teste que nenhuma mordida cobre no lugar dele; em 24/12/2026 sobe ao piso medido, 71 414 letras, com as duas réguas do estado da extensão (a cor sem vermelho nos três lugares e a frase de tentar de novo), e o leitor delas mora no apoio; 23/12/2026: o teto trava no piso medido, 69 383 letras (c9e1d78195); desde o teto de 64 100, medido em 09bd0774db com 77 testes, entraram 10 testes e nenhum saiu, e o enxugo não achou mais nenhum teste que prove a mesma coisa duas vezes; descer mais pede tirar teste que nenhuma mordida cobre no lugar dele. Em 24/12/2026 entra a régua das listas da extensão que mandam o identificador com o texto trocado, e a da página sem opção sem identificador: 70 821 letras.; em 25/12/2026, três letras do navegador achado pelo nome Em 26/12/2026, com o preparo que roda de novo: 73862 letras."
  }
 }

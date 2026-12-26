@@ -731,6 +731,7 @@ a.nj-tog { text-decoration:none }
   font-size:11.5px;white-space:nowrap;cursor:pointer }
 #mod-janela .tql .mj-espera { margin-left:auto;flex:0 1 176px }
 #mod-janela .mj-gira { display:inline-block;width:13px;height:13px;flex:none }
+#mod-janela .mj-preparo { display:inline-flex;align-items:center;margin-right:8px;flex:none }
 @media (max-width:1199px) { #mod-janela .mj-lados { gap:0 16px } }
 #mod-janela .mj-atalho { display:inline-flex;align-items:center;justify-content:center;height:26px;min-width:40px;
   padding:0 9px;border:1px solid var(--border-forte);border-radius:6px;background:var(--panel);cursor:pointer;color:var(--fg) }

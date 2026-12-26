@@ -2100,14 +2100,28 @@ def assinatura_das_bibliotecas(
             linhas.append((ext.bloco.chave, volta_da_porta(), 0))
             continue
         linhas.append((ext.bloco.chave, len(leitor.fontes), 0))
-        for declarada_na_fonte in leitor.fontes:
-            fonte = _fonte_na_home(declarada_na_fonte, onde.lar, config=onde.config,
-                                   dados=onde.dados)
-            if fonte is not None:
-                linhas.extend(_impressoes_do_padrao(onde.lar, fonte))
+        linhas.extend(_impressoes_das_fontes(leitor.fontes, onde))
         for declarada in pastas_da_ultima_leitura(leitor.modificacao):
             linhas.append(_impressao(Path(declarada)))
     return tuple(linhas)
+
+
+def _impressoes_das_fontes(fontes: Sequence[str], onde: Any) -> list[tuple[str, int, int]]:
+    linhas: list[tuple[str, int, int]] = []
+    for declarada in fontes:
+        fonte = _fonte_na_home(declarada, onde.lar, config=onde.config, dados=onde.dados)
+        if fonte is not None:
+            linhas.extend(_impressoes_do_padrao(onde.lar, fonte))
+    return linhas
+
+
+def assinatura_das_fontes(fontes: Sequence[str], menos: Sequence[str] = ()
+                          ) -> tuple[tuple[str, int, int], ...]:
+    onde = _onde(None, None, None)
+    da_extensao = [onde.lar / f for d in menos if (
+        f := _fonte_na_home(d, onde.lar, config=onde.config, dados=onde.dados)) is not None]
+    return tuple(linha for linha in _impressoes_das_fontes(fontes, onde)
+                 if not any(Path(linha[0]).is_relative_to(p) for p in da_extensao))
 
 
 def _impressoes_do_padrao(base: Path, padrao: str) -> list[tuple[str, int, int]]:

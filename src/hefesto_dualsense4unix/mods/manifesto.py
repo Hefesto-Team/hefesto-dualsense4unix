@@ -554,6 +554,16 @@ class Processo(BaseModel):
         return list(fontes_do_processo(valor))
 
 
+TIPOS_QUE_A_EXTENSAO_DIZ = frozenset({"ligado", "escolha", "cor", "deslizante", "numero"})
+
+
+class PrepararDeNovo(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    opcoes: list[str] = Field(default_factory=list, max_length=32)
+    fontes: bool = False
+
+
 def _comando_dentro_da_pasta(valor: list[str], campo: str) -> list[str]:
     primeiro = valor[0]
     if not primeiro.strip():
@@ -1323,6 +1333,7 @@ class Manifesto(BaseModel):
     processo: Processo | None = None
     preparar: list[str] | None = None
     desfazer: list[str] | None = None
+    preparar_de_novo: PrepararDeNovo | None = None
     permissoes: list[str] = Field(default_factory=list)
     opcoes: list[Opcao] = Field(default_factory=list)
     agora: list[
@@ -1503,7 +1514,36 @@ class Manifesto(BaseModel):
         self._conferir_o_alvo()
         self._conferir_os_pares()
         self._conferir_as_curvas()
+        self._conferir_o_preparar_de_novo()
         return self
+
+    def _conferir_o_preparar_de_novo(self) -> None:
+        de_novo = self.preparar_de_novo
+        if de_novo is None:
+            return
+        if self.preparar is None:
+            raise ValueError("preparar_de_novo pede o preparar: é ele que roda de novo")
+        if not de_novo.opcoes and not de_novo.fontes:
+            raise ValueError("preparar_de_novo não diz quando: falta opções ou fontes")
+        if len(set(de_novo.opcoes)) != len(de_novo.opcoes):
+            raise ValueError("preparar_de_novo: opção repetida")
+        por_id = {o.id: o for o in self.opcoes}
+        for ident in de_novo.opcoes:
+            opcao = por_id.get(ident)
+            if opcao is None:
+                raise ValueError(f"preparar_de_novo: a opção {ident!r} não existe")
+            if ident == self.chave or opcao.tipo not in TIPOS_QUE_A_EXTENSAO_DIZ:
+                raise ValueError(f"preparar_de_novo: a opção {ident!r} é a chave ou de tipo fora "
+                                 f"da lista: {', '.join(sorted(TIPOS_QUE_A_EXTENSAO_DIZ))}")
+        if de_novo.fontes and not self.fontes_do_leitor():
+            raise ValueError("preparar_de_novo: fontes pede as fontes do lancador.leitor")
+
+    def fontes_do_leitor(self) -> list[str]:
+        leitor = (self.lancador or {}).get("leitor")
+        return _textos(leitor.get("fontes")) if isinstance(leitor, dict) else []
+
+    def prepara_de_novo_com(self, opcao_id: str) -> bool:
+        return self.preparar_de_novo is not None and opcao_id in self.preparar_de_novo.opcoes
 
     def _conferir_as_curvas(self) -> None:
         por_id = {o.id: o for o in self.opcoes}

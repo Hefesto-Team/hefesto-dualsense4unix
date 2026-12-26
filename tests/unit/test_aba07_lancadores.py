@@ -351,6 +351,24 @@ def test_a_janela_da_extensao_traz_o_valor_de_agora_de_cada_opcao(lar, ctx, tmp_
     assert 'value="50"' in janela and "Nunca" in janela
 
 
+def test_a_linha_marcada_gira_enquanto_o_preparo_roda_e_para_no_fim(lar, ctx, tmp_path, monkeypatch):
+    fonte = _fonte(tmp_path, opcoes=_OPCOES, extra={"preparar": ["sh", "prepara.sh"],
+                                                       "preparar_de_novo": {"opcoes": ["avisar"]}})
+    (fonte / "prepara.sh").write_text("exit 0\n", encoding="utf-8")
+    _instalar(ctx, fonte)
+    estado = {"mod": "toque", "preparando": True}
+    monkeypatch.setattr(a07._AGORA, "agora", lambda: estado)
+    janela = janela_pintada(_g(a07.configurar_modificacao, ctx)["blocos"])
+    assert janela.count("mj-preparo") == 1
+    assert re.search(r'mj-preparo.{0,200}data-v="toque:avisar"', janela, re.S)
+    manifesto = a07._a_instalada("toque").manifesto
+    girando = a07._o_que_muda_a_janela(manifesto, estado)
+    del estado["preparando"]
+    assert a07._o_que_muda_a_janela(manifesto, estado) != girando
+    a07._redesenhar_se_mudou([a07._a_instalada("toque")])
+    assert "mj-preparo" not in a07._MEXIDA.html_mod
+
+
 def _guardado(lar):
     arquivo = lar.da_pessoa / "toque" / "opcoes.json"
     return json.loads(_texto(arquivo)) if arquivo.exists() else {}

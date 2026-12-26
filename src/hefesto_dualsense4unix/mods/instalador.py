@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextlib
 import copy
 import fcntl
+import hashlib
 import json
 import os
 import re
@@ -280,6 +281,8 @@ class Entrada(BaseModel):
     desfazer_aceito: list[str] = []
     preparada_em: str = ""
     motivo_do_preparo: str = ""
+    preparo_das_opcoes: str = ""
+    preparo_das_fontes: str = ""
     em_troca: str = ""
     sem_caixa: bool = False
     ja_teve_processo: bool = False
@@ -1046,12 +1049,15 @@ def _por_no_ambiente(valores: Mapping[str, str | None]) -> None:
 
 
 def _ambiente_do_preparo(lg: Lugares, mod_id: str) -> dict[str, str]:
+    from hefesto_dualsense4unix.mods import opcoes
+
     ambiente = {k: os.environ[k] for k in _DA_SESSAO_NO_PREPARO if k in os.environ}
     ambiente.setdefault("PATH", "/usr/bin:/bin")
     ambiente.setdefault("LANG", "C.UTF-8")
     ambiente.update({
         "HEFESTO_MOD_ID": mod_id,
         "HEFESTO_MOD_DADOS": str(lg.dados / mod_id),
+        "HEFESTO_MOD_OPCOES": str(opcoes.caminho_do_que_vale(mod_id, lg)),
         "HEFESTO_MOD_API": str(API_DAS_MODIFICACOES),
     })
     return ambiente
@@ -1073,9 +1079,20 @@ def _parar_o_preparo(processo: subprocess.Popen[bytes]) -> None:
     processo.wait()
 
 
+def _esperar_o_fim(processo: subprocess.Popen[bytes], parar: threading.Event | None) -> int:
+    ate = time.monotonic() + PRAZO_DO_PREPARO_S
+    while True:
+        resta = max(0.0, ate - time.monotonic())
+        try:
+            return processo.wait(timeout=resta if parar is None else min(resta, 0.2))
+        except subprocess.TimeoutExpired:
+            if parar is None or parar.is_set() or time.monotonic() >= ate:
+                raise
+
+
 def _rodar_fora_da_caixa(
     lg: Lugares, manifesto: Manifesto, declarado: list[str], *, o_que: str, arquivo_do_diario: str,
-    herda_o_diario_velho: bool,
+    herda_o_diario_velho: bool, parar: threading.Event | None = None,
 ) -> str:
     from hefesto_dualsense4unix.mods.supervisor import (
         _mudar_o_diario_velho,
@@ -1111,7 +1128,7 @@ def _rodar_fora_da_caixa(
             )
             saiu: int | None = None
             try:
-                saiu = processo.wait(timeout=PRAZO_DO_PREPARO_S)
+                saiu = _esperar_o_fim(processo, parar)
             except subprocess.TimeoutExpired:
                 _parar_o_preparo(processo)
             except BaseException:
@@ -1129,11 +1146,17 @@ def _rodar_fora_da_caixa(
     return ""
 
 
-def _preparar(lg: Lugares, manifesto: Manifesto) -> str:
+def _preparar(lg: Lugares, manifesto: Manifesto, parar: threading.Event | None = None) -> str:
+    from hefesto_dualsense4unix.mods import opcoes
+
     assert manifesto.preparar
+    try:
+        opcoes.deixar_a_copia(manifesto.id, lg, manifesto=manifesto)
+    except (OSError, InstalacaoRecusadaError) as exc:
+        logger.warning("mods_preparo_sem_opcoes", mod=manifesto.id, err=str(exc))
     return _rodar_fora_da_caixa(
         lg, manifesto, manifesto.preparar, o_que="O preparo", arquivo_do_diario=DIARIO_DO_PREPARO,
-        herda_o_diario_velho=True)
+        herda_o_diario_velho=True, parar=parar)
 
 
 def _desfazer(lg: Lugares, manifesto: Manifesto) -> str:
@@ -1143,10 +1166,103 @@ def _desfazer(lg: Lugares, manifesto: Manifesto) -> str:
         herda_o_diario_velho=False)
 
 
-def _rodar_o_preparo(lg: Lugares, manifesto: Manifesto, entrada: Entrada) -> None:
+def _marca_das_opcoes(lg: Lugares, manifesto: Manifesto) -> str:
+    from hefesto_dualsense4unix.mods import opcoes
+
+    if manifesto.preparar_de_novo is None or not manifesto.preparar_de_novo.opcoes:
+        return ""
+    valores = opcoes.ler(manifesto, lg)
+    return _marca_de([[i, valores[i]] for i in sorted(manifesto.preparar_de_novo.opcoes)])
+
+
+def _marca_das_fontes(manifesto: Manifesto) -> str:
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import assinatura_das_fontes
+
+    if manifesto.preparar_de_novo is None or not manifesto.preparar_de_novo.fontes:
+        return ""
+    return _marca_de(assinatura_das_fontes(
+        manifesto.fontes_do_leitor(),
+        manifesto.processo.fontes if manifesto.processo is not None else ()))
+
+
+def _marca_de(visto: Any) -> str:
+    return hashlib.sha256(json.dumps(visto).encode("utf-8")).hexdigest()
+
+
+class PedidoDoPreparo(NamedTuple):
+    por: Literal["opcoes", "fontes"]
+    marca: str
+
+
+def acompanha_o_preparo(entrada: Entrada) -> bool:
+    return bool(entrada.preparo_das_opcoes or entrada.preparo_das_fontes)
+
+
+def pede_o_preparo(mod_id: str, lugares: Lugares) -> PedidoDoPreparo | None:
+    entrada = ler_registro(lugares.registro).get(mod_id)
+    if entrada is None or not entrada.ligada or troca_viva(entrada):
+        return None
+    try:
+        manifesto = ler_manifesto(lugares.codigo / mod_id)
+    except ManifestoRecusadoError:
+        return None
+    if (manifesto.preparar_de_novo is None or manifesto.preparar != entrada.preparo_aceito
+            or (manifesto.desfazer or []) != entrada.desfazer_aceito
+            or entrada.preparada_em != entrada.instalada_em
+            or permissoes_novas(aceitos_de(entrada), pedidos_do_sim(manifesto))
+            or aviso_por_ver(entrada, manifesto)):
+        return None
+    if (marca := _marca_das_opcoes(lugares, manifesto)) != entrada.preparo_das_opcoes:
+        return PedidoDoPreparo("opcoes", marca)
+    if (marca := _marca_das_fontes(manifesto)) != entrada.preparo_das_fontes:
+        return PedidoDoPreparo("fontes", marca)
+    return None
+
+
+_CAMPOS_DO_PREPARO = (
+    "preparo_aceito", "desfazer_aceito", "preparada_em", "motivo_do_preparo",
+    "preparo_das_opcoes", "preparo_das_fontes",
+)
+
+
+def refazer_o_preparo(mod_id: str, *, lugares: Lugares, parar: threading.Event) -> str | None:
+    if pede_o_preparo(mod_id, lugares) is None:
+        return None
+    feita = ler_registro(lugares.registro)[mod_id]
+    _rodar_o_preparo(lugares, ler_manifesto(lugares.codigo / mod_id), feita, parar)
+    if parar.is_set():
+        return None
+
+    def _leva(registro: dict[str, Entrada]) -> None:
+        atual = registro.get(mod_id)
+        if atual is None or (atual.commit, atual.instalada_em) != (
+                feita.commit, feita.instalada_em):
+            return
+        for campo in _CAMPOS_DO_PREPARO:
+            setattr(atual, campo, copy.deepcopy(getattr(feita, campo)))
+        atual.ligada = atual.ligada and feita.ligada
+
+    mudar_o_registro(lugares, _leva)
+    return feita.motivo_do_preparo
+
+
+def dar_as_opcoes_por_preparadas(manifesto: Manifesto, lugares: Lugares) -> None:
+    marca = _marca_das_opcoes(lugares, manifesto)
+
+    def _anota(registro: dict[str, Entrada]) -> None:
+        if (atual := registro.get(manifesto.id)) is not None:
+            atual.preparo_das_opcoes = marca
+
+    mudar_o_registro(lugares, _anota)
+
+
+def _rodar_o_preparo(lg: Lugares, manifesto: Manifesto, entrada: Entrada,
+                     parar: threading.Event | None = None) -> None:
+    entrada.preparo_das_opcoes = _marca_das_opcoes(lg, manifesto)
     entrada.preparo_aceito = list(manifesto.preparar or [])
     entrada.desfazer_aceito = list(manifesto.desfazer or [])
-    entrada.motivo_do_preparo = _preparar(lg, manifesto)
+    entrada.motivo_do_preparo = _preparar(lg, manifesto, parar)
+    entrada.preparo_das_fontes = _marca_das_fontes(manifesto)
     entrada.preparada_em = "" if entrada.motivo_do_preparo else entrada.instalada_em
     if entrada.motivo_do_preparo:
         entrada.ligada = False
@@ -1158,7 +1274,17 @@ def frase_do_preparo(manifesto: Manifesto) -> str:
     comandos = f"`{' '.join(manifesto.preparar)}`"
     if manifesto.desfazer:
         comandos += f" e, ao ser removida, `{' '.join(manifesto.desfazer)}`"
-    return f"Roda {comandos} fora da caixa, com acesso à sua pasta pessoal."
+    return (f"Roda {comandos} fora da caixa, com acesso à sua pasta pessoal."
+            f"{_quando_de_novo(manifesto)}")
+
+
+def _quando_de_novo(manifesto: Manifesto) -> str:
+    de_novo = manifesto.preparar_de_novo
+    if de_novo is None:
+        return ""
+    quando = [f"«{o.rotulo}»" for o in manifesto.opcoes if o.id in de_novo.opcoes]
+    quando += ["os arquivos do jogo"] if de_novo.fontes else []
+    return f" Roda de novo quando muda: {', '.join(quando)}."
 
 
 def _preparo_novo(lg: Lugares, anterior: Entrada, manifesto: Manifesto) -> bool:
@@ -1937,8 +2063,7 @@ def _atalhos_de_menu(gesto: str, mod_id: str, lg: Lugares) -> None:
 
 _CAMPOS_DO_LIGAR = (
     "permissoes_aceitas", "aparelhos_aceitos", "alcances_aceitos", "aviso_aceito",
-    "preparo_aceito", "desfazer_aceito", "preparada_em", "motivo_do_preparo", "ligada",
-    "espera_o_sim", "ligada_em",
+    *_CAMPOS_DO_PREPARO, "ligada", "espera_o_sim", "ligada_em",
 )
 
 
@@ -2173,6 +2298,7 @@ __all__ = [
     "SemRespostaDoGitError",
     "VersaoRecusadaError",
     "aceitos_de",
+    "acompanha_o_preparo",
     "anotar_o_gesto",
     "atualizar",
     "aviso_por_ver",
@@ -2181,6 +2307,7 @@ __all__ = [
     "commit_novo",
     "conferir_a_cifra",
     "conferir_remocao",
+    "dar_as_opcoes_por_preparadas",
     "dar_por_provada",
     "desligar",
     "esperar_parar",
@@ -2200,8 +2327,10 @@ __all__ = [
     "nome_na_frase",
     "o_css_que_fica",
     "origem_da_tag",
+    "pede_o_preparo",
     "perguntar_ao_remoto",
     "quando_foi_o_gesto",
+    "refazer_o_preparo",
     "remover",
     "rodar_sem_caixa",
     "tirar_da_caixa",

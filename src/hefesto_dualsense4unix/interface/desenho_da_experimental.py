@@ -671,6 +671,7 @@ class OpcaoDaJanela(NamedTuple):
     so_o_longo: tuple[str, ...] = ()
     sem_atalho: str = ""
     so_os_marcados: bool = False
+    preparando: bool = False
     em_cena: str = ""
     jogo_da_janela: str = ""
     mostrados: tuple[tuple[str, str], ...] = ()
@@ -877,6 +878,9 @@ def fora_da_barra(opcoes: Sequence[OpcaoDaJanela], selos: bool) -> list[OpcaoDaJ
 
 
 def _controle_da_opcao(o: OpcaoDaJanela) -> str:
+    if o.preparando:
+        return (f'<span class="mj-preparo" role="status" aria-label="{EM_CURSO}">{GIRATORIO}</span>'
+                + _controle_da_opcao(o._replace(preparando=False)))
     alvo = f'data-gesto="guardar-opcao-da-modificacao" data-v="{_a(o.mod)}:{_a(o.id)}"'
     if o.tipo == "memoria":
         return _chave_da_memoria(o)
@@ -1023,10 +1027,13 @@ def _lista_das_acoes(o: OpcaoDaJanela, botao: str, atual: str) -> str:
             f'aria-label="{_a(nome_do_botao(botao))}">{itens}{outra}</select>')
 
 
+GIRATORIO = '<i class="mj-gira" aria-hidden="true"></i>'
+
+
 def espera_html(frase: str, gesto_: str, alvo: str, espera: str) -> str:
     return (f'<button type="button" class="mj-espera" data-espera="{_a(espera)}" '
             f'data-gesto="{_a(gesto_)}" data-v="{_a(alvo)}" data-dica="{DICA_DA_ESPERA}">'
-            f'<i class="mj-gira" aria-hidden="true"></i>{_e(frase)}</button>')
+            f'{GIRATORIO}{_e(frase)}</button>')
 
 
 def _valor_do_botao(o: OpcaoDaJanela, botao: str) -> str:

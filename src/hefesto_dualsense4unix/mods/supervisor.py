@@ -36,9 +36,11 @@ from hefesto_dualsense4unix.mods.instalador import (
     SemRespostaDoGitError,
     VersaoRecusadaError,
     aceitos_de,
+    acompanha_o_preparo,
     atualizar,
     aviso_por_ver,
     commit_novo,
+    dar_as_opcoes_por_preparadas,
     dar_por_provada,
     ler_registro,
     manifesto_instalado,
@@ -46,6 +48,8 @@ from hefesto_dualsense4unix.mods.instalador import (
     migrar_os_aparelhos,
     mudar_o_registro,
     pasta_da_pessoa,
+    pede_o_preparo,
+    refazer_o_preparo,
     troca_viva,
     voltar_para_a_anterior,
 )
@@ -110,6 +114,7 @@ PRAZO_PARA_PARAR_S = 3.0
 INTERVALO_DO_REGISTRO_S = 1.0
 
 REDE_DO_REGISTRO_S = 60.0
+ESPERA_DAS_FONTES_S = 20.0
 """A rede da vigia que dorme no evento: o editor que grava sem renomear, o uevent perdido."""
 
 PRAZO_DO_PARAR_CURTO_S = 0.3
@@ -1511,6 +1516,13 @@ class Supervisor:
         self._parar_curtos: set[asyncio.Task[bool]] = set()
         self.chaves = tuple(chaves)
         self._jogo_aberto = jogo_aberto
+        self._encerrando = False
+        self._preparando = ""
+        self._preparo: asyncio.Task[None] | None = None
+        self._parou_o_preparo = threading.Event()
+        self._vez_do_preparo = asyncio.Lock()
+        self._fontes_vistas: dict[str, tuple[str, float]] = {}
+        self._preparo_so_depois: dict[str, float] = {}
         self.systemd_run = systemd_run
         self.piso_da_atualizacao_s = PISO_DA_ATUALIZACAO_S
         self.espera_depois_da_falha_s = ESPERA_DEPOIS_DA_FALHA_S
@@ -1584,6 +1596,7 @@ class Supervisor:
         return gravar_sem_parar_o_laco(f"mods-estado:{caminho}", gravar)
 
     async def iniciar(self) -> None:
+        self._encerrando = False
         await asyncio.to_thread(fechar_as_pastas_do_produto)
         await self.reconciliar()
         self._laco = asyncio.create_task(self._vigiar_o_registro(), name="mods-registro")
@@ -1603,12 +1616,14 @@ class Supervisor:
         ouvinte, self._ouvinte_do_parar = self._ouvinte_do_parar, None
         do_jogo, self._ouvinte_do_jogo = self._ouvinte_do_jogo, None
         atualizando, self._atualizando = self._atualizando, None
+        self._encerrando = True
         ouvido, self._ouvido = self._ouvido, None
         for tarefa in (laco, ouvinte, do_jogo, atualizando, ouvido, *self._parar_curtos):
             if tarefa is not None:
                 tarefa.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
                     await tarefa
+        await self._parar_o_preparo()
         await asyncio.gather(
             *(self._parar_uma(mod_id) for mod_id in list(self._vigiadas)),
             return_exceptions=True,
@@ -1684,6 +1699,10 @@ class Supervisor:
             if not valeu:
                 vigiada.valores = vigiada.valores or valores
             elif novos:
+                if any(manifesto.prepara_de_novo_com(i) for i in novos):
+                    with contextlib.suppress(InstalacaoRecusadaError, OSError):
+                        await asyncio.to_thread(
+                            dar_as_opcoes_por_preparadas, manifesto, self.lugares)
                 logger.info("mods_valores_guardados", mod=manifesto.id, opcoes=sorted(novos))
 
     async def conferir_o_parar(self, mod: str | None = None) -> bool:
@@ -1749,6 +1768,8 @@ class Supervisor:
         prazos = [agora + REDE_DO_REGISTRO_S]
         if any(e.estado == "atualizando" for e in self._estados.values()):
             prazos.append(agora + self.intervalo_s)
+        if self._fontes_vistas and not self._preparando:
+            prazos.append(agora + ESPERA_DAS_FONTES_S)
         if self._atualizando is None or self._atualizando.done():
             prazos.extend(
                 self._proxima_conferencia.get(e.id, agora) for e in self._registro_lido.values()
@@ -1760,8 +1781,70 @@ class Supervisor:
             await self._conferir_o_registro()
             await self._conferir_os_aparelhos()
             self._talvez_atualizar()
+            await self._talvez_preparar()
         except Exception as exc:
             logger.error("mods_vigia_falhou", err=str(exc), exc_info=True)
+
+    async def conferir_o_preparo(self, mod_id: str) -> bool:
+        if (entrada := self._registro_lido.get(mod_id)) is not None:
+            try:
+                await self._talvez_preparar([entrada])
+            except (InstalacaoRecusadaError, OSError) as exc:
+                logger.warning("mods_preparo_sem_conferir", mod=mod_id, err=str(exc))
+        return self._preparando == mod_id
+
+    async def _talvez_preparar(self, entradas: Sequence[Entrada] | None = None) -> None:
+        async with self._vez_do_preparo:
+            for entrada in entradas or list(self._registro_lido.values()):
+                if self._encerrando or (self._preparo is not None and not self._preparo.done()):
+                    return
+                if not entrada.ligada or not acompanha_o_preparo(entrada) or (
+                        time.monotonic() < self._preparo_so_depois.get(entrada.id, 0.0)):
+                    continue
+                pedido = await asyncio.to_thread(pede_o_preparo, entrada.id, self.lugares)
+                if pedido is None or pedido.por == "opcoes":
+                    self._fontes_vistas.pop(entrada.id, None)
+                elif not await self._as_fontes_pararam(entrada.id, pedido.marca):
+                    continue
+                if pedido is None or self._encerrando:
+                    continue
+                self._parou_o_preparo = threading.Event()
+                self._preparando = entrada.id
+                self._preparo = asyncio.create_task(
+                    self._preparar_de_novo(entrada.id, pedido.por, self._parou_o_preparo),
+                    name=f"mods-preparo-{entrada.id}")
+
+    async def _as_fontes_pararam(self, mod_id: str, marca: str) -> bool:
+        agora = time.monotonic()
+        vista, desde = self._fontes_vistas.get(mod_id, ("", agora))
+        if marca != vista:
+            self._fontes_vistas[mod_id] = (marca, agora)
+            return False
+        if agora - desde < ESPERA_DAS_FONTES_S or await asyncio.to_thread(self._jogo_aberto):
+            return False
+        self._fontes_vistas.pop(mod_id, None)
+        return True
+
+    async def _preparar_de_novo(self, mod_id: str, por: str, parar: threading.Event) -> None:
+        logger.info("mods_preparo_de_novo", mod=mod_id, por=por)
+        try:
+            motivo = await asyncio.to_thread(
+                refazer_o_preparo, mod_id, lugares=self.lugares, parar=parar)
+        except Exception as exc:
+            self._preparo_so_depois[mod_id] = time.monotonic() + REDE_DO_REGISTRO_S
+            logger.warning("mods_preparo_nao_gravado", mod=mod_id, err=str(exc), exc_info=True)
+        else:
+            if motivo:
+                logger.warning("mods_preparo_falhou", mod=mod_id, motivo=motivo)
+        finally:
+            self._preparando = ""
+            if self._acordar_a_vigia is not None:
+                self._acordar_a_vigia.set()
+
+    async def _parar_o_preparo(self) -> None:
+        self._parou_o_preparo.set()
+        if self._preparo is not None and not self._preparo.done():
+            await asyncio.wait({self._preparo})
 
     async def _ouvir_o_barramento(self) -> None:
         from hefesto_dualsense4unix.daemon.subsystems.ouvido_do_usb import (
@@ -1974,6 +2057,8 @@ class Supervisor:
     async def _parar_as_que_sairam(self, registro: dict[str, Entrada]) -> dict[str, Entrada]:
         em_troca = {k for k, v in registro.items() if v.ligada and troca_viva(v)}
         ligadas = {k: v for k, v in registro.items() if v.ligada and k not in em_troca}
+        if self._preparando and self._preparando not in ligadas:
+            await self._parar_o_preparo()
         for mod_id in [m for m in self._vigiadas if m not in ligadas]:
             await self._parar_uma(mod_id, "atualizando" if mod_id in em_troca else "desligada")
         for mod_id in [m for m in self._estados if m not in registro]:

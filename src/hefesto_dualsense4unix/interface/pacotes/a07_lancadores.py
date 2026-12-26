@@ -1609,6 +1609,7 @@ def _montar_a_janela_da_extensao(mod_id: str, item: _Instalada | None = None) ->
         do_jogo=_MEXIDA.jogo[1] if _tem_o_proprio(manifesto, x, proprios) else "",
         no_padrao=_dito_na_tela(x, guardados[x.id]) if _tem_o_proprio(manifesto, x, proprios)
         else "", lugar=x.lugar or "", fora_de_uso=x.fora_de_uso(valores),
+        preparando=bool((estado or {}).get("preparando")) and manifesto.prepara_de_novo_com(x.id),
         **_pecas_da_linha(manifesto, x, valores, mod_id))
         for x in manifesto.opcoes
         if (x.id in aparecem or retrato is not None) and x.id != manifesto.chave
@@ -3416,6 +3417,7 @@ def _o_modo_de(manifesto: Any, valores: dict[str, Any]) -> str:
 def _estado_da_janela(manifesto: Any) -> dict[str, Any] | None:
     precisa = (_MEXIDA.agora or manifesto.aparelhos_acoes or manifesto.aparelhos_controles
                or _muda_com_o_estado(manifesto) or any(a.pedida for a in manifesto.acoes)
+               or manifesto.preparar_de_novo
                or any(x.tipo == "atalho" or x.so_os_marcados for x in manifesto.opcoes))
     return _BARRAS.no_estado(_MEXIDA.mod, _AGORA.agora()) if precisa else None
 
@@ -3474,7 +3476,9 @@ def _o_que_as_pecas_leem(manifesto: Any, estado: dict[str, Any] | None) -> tuple
     cegas = sorted(i for i, x in exp.leituras_do_estado(estado).items() if x.get("cego") is True)
     jogo = (estado or {}).get("jogo") if any(
         x.tipo == "jogos" and x.so_os_marcados for x in manifesto.opcoes) else ""
-    return (f"modo:{_MEXIDA.modo if 'atalho' in tipos else ''}", *(f"cego:{i}" for i in cegas),
+    return (f"modo:{_MEXIDA.modo if 'atalho' in tipos else ''}",
+            f"preparando:{(estado or {}).get('preparando') is True}",
+            *(f"cego:{i}" for i in cegas),
             f"jogo:{jogo if isinstance(jogo, str) else ''}")
 
 

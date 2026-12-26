@@ -1176,7 +1176,9 @@ dados, o certificado), e é o instalador que o roda (`mods/instalador.py`, `_pre
 - depois de trocar o código e antes de gravar a linha do registro, ao instalar e ao atualizar;
 - fora da caixa, como quem usa, nunca como root, com a entrada vazia (sem terminal, vale o padrão do
   comando), na pasta do código e com um ambiente curto: `PATH`, `LANG`, `HOME`, `USER`, `LOGNAME`, as
-  `XDG_*` e o proxy da sessão, mais `HEFESTO_MOD_ID`, `HEFESTO_MOD_DADOS` e `HEFESTO_MOD_API`;
+  `XDG_*` e o proxy da sessão, mais `HEFESTO_MOD_ID`, `HEFESTO_MOD_DADOS`, `HEFESTO_MOD_API` e
+  `HEFESTO_MOD_OPCOES` (26/12/2026: o mesmo `opcoes-de-agora.json` que o processo lê; o que falta nele, ou o arquivo
+  que ainda não existe, vale o `padrao` do manifesto);
 - com prazo de 600 s, dez minutos (`PRAZO_DO_PREPARO_S`): passado ele, o grupo de processos que o instalador abriu
   recebe o `SIGKILL`;
 - com a saída em `preparo.log`, em `<dados>/.diarios/<id>/`, onde a caixa não alcança (a da última vez, até 256 KiB).
@@ -1191,6 +1193,29 @@ versão espera o «Atualizar» com a frase «A versão X traz um preparo novo.»
 
 Um Hefesto anterior a este campo recusa o manifesto que o declara («O hefesto-mod.json tem o campo
 «preparar», que este Hefesto não conhece.»).
+
+### O preparo que roda de novo (26/12/2026)
+
+O campo `preparar_de_novo` (opcional, só com o `preparar`) diz quando o Hefesto roda outra vez o mesmo comando, sem
+outro nem mais permissão:
+
+```json
+"preparar": ["python3", "-I", "preparo.py"],
+"preparar_de_novo": {"opcoes": ["sdl3"], "fontes": true}
+```
+
+- `opcoes`: ids de opções da própria extensão, dos tipos `ligado`, `escolha`, `cor`, `deslizante` e `numero`, nunca a
+  `chave`. O preparo roda quando a pessoa troca o valor. A opção marcada vale para todo jogo: não ganha valor por jogo.
+  O valor que a extensão diz em `acessorios.estado.valores` não roda o preparo.
+- `fontes`: `true` acompanha as `fontes` do `lancador.leitor` (a versão nova do jogo): a data e o tamanho de cada
+  arquivo ou pasta declarados, menos o que cai nas `fontes` do processo. Espera 20 s sem mudança e o jogo fechado. A
+  impressão guardada é a de depois do preparo: o que ele mesmo põe ali não o chama outra vez.
+- Só com a extensão ligada, com o `preparar`, o `desfazer` e as permissões iguais aos que tiveram o «sim», que já diz
+  «Roda de novo quando muda: …».
+- Um preparo por vez, e a mudança no meio pede só mais um. O prazo, o `preparo.log` e a falha são os de sempre: a que
+  falha desliga a extensão com o motivo. O processo da extensão não reabre. Desligar, atualizar ou remover no meio para
+  o preparo, que se refaz no ligar seguinte; por isso o comando precisa ser idempotente.
+- Enquanto roda, o `mods.agora` traz `preparando: true`, e a linha da opção marcada mostra o giratório.
 
 O campo `desfazer` (opcional, só com o `preparar`) é a contraparte dele: um comando com as mesmas regras (um
 arquivo da pasta ou um nome do `PATH`, nunca caminho absoluto nem `..`), que apaga o que o preparo pôs fora do
@@ -1460,7 +1485,7 @@ ele mostra; sem nenhuma das duas o manifesto é recusado. O `parar_tudo` não pe
 
 - `mods.agora {mod}` devolve o último `acessorios.estado` daquela extensão, `{mod, ligado, nivel, perfil,
   aparelhos, conexoes, ajustes}`, mais `ao_vivo` (com a extensão conectada), `linhas`, `presentes`, `limiar`, `trilhas` e <!-- noqa-acento: chave do estado -->
-  `jogo` (o jogo em cena) quando os há. O `ao_vivo` (desde 16/11/2026) é `{controles: [{jogador, cor, apertados?}], escritas: [{canal,
+  `jogo` (o jogo em cena) quando os há, e `preparando: true` enquanto o preparo roda de novo (26/12/2026). O `ao_vivo` (desde 16/11/2026) é `{controles: [{jogador, cor, apertados?}], escritas: [{canal,
   controle, ha_ms, todos?, efeito?}]}`: os controles ligados, com o nome do plástico, e a última escrita de cada canal em
   cada controle nos últimos 2 s (há quantos milissegundos), sem o `uniq`. O `controle` é o lugar do controle na
   lista `controles`, e nulo quando a escrita foi a um controle fora da lista (o de fora, que não tem o desenho do

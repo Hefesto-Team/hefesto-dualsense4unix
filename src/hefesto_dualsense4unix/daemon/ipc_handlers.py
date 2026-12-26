@@ -4499,8 +4499,10 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
         supervisor = getattr(self.daemon, "_mods_supervisor", None) if self.daemon else None
         if supervisor is None:
             return estado_vazio_dos_acessorios(mod)
+        conferir = getattr(supervisor, "conferir_o_preparo", None)
+        preparando = conferir is not None and await conferir(mod)
         agora: dict[str, Any] = supervisor.porta.agora_de(mod)
-        return agora
+        return {**agora, "preparando": True} if preparando else agora
 
     async def _handle_mods_parar_tudo(self, params: dict[str, Any]) -> dict[str, Any]:
         from hefesto_dualsense4unix.mods.instalador import (

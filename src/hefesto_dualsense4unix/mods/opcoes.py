@@ -24,6 +24,7 @@ from hefesto_dualsense4unix.mods.manifesto import (
     COR_HEXA,
     MODOS_DO_LIVRE,
     PRESENTE_NO_ESTADO,
+    TIPOS_QUE_A_EXTENSAO_DIZ,
     Manifesto,
     Opcao,
     acao_do_botao_acao,
@@ -43,7 +44,6 @@ NOME_DO_QUE_VALE = "opcoes-de-agora.json"
 TIPOS_POR_JOGO = frozenset({"ligado", "escolha", "cor", "deslizante", "numero", "endereco",
                             "botao_acao"})
 CHAVES_DO_JOGO = frozenset({"memoria", "nativo"})
-TIPOS_QUE_A_EXTENSAO_DIZ = frozenset({"ligado", "escolha", "cor", "deslizante", "numero"})
 TETO_DO_ARQUIVO = 1024 * 1024
 PROFUNDIDADE_MAXIMA = 32
 
@@ -66,7 +66,8 @@ def caminho_do_em_cena(mod_id: str, lugares: Lugares) -> Path:
 
 
 def vale_por_jogo(manifesto: Manifesto, opcao: Opcao) -> bool:
-    return opcao.tipo in TIPOS_POR_JOGO and opcao.id != manifesto.chave
+    return (opcao.tipo in TIPOS_POR_JOGO and opcao.id != manifesto.chave
+            and not manifesto.prepara_de_novo_com(opcao.id))
 
 
 def caminho_do_que_vale(mod_id: str, lugares: Lugares) -> Path:
