@@ -23,7 +23,7 @@ from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import (
     EstadoDoCanal,
     Receita,
     _bloco_do_efeito,
-    _o_modo_cala_o_motor,
+    _volta_ao_perfil,
     decidir,
 )
 from hefesto_dualsense4unix.integrations.telemetria_de_corrida import (
@@ -447,7 +447,7 @@ class AtuadorDaTelemetria:
             estado = estado_de(uniq)
             if estado is None or not decidir(CANAL_GATILHO, estado):
                 if self.segura(uniq):
-                    if estado is not None and not _o_modo_cala_o_motor(estado):
+                    if estado is not None and not _volta_ao_perfil(CANAL_GATILHO, estado):
                         motor.contadores["soltos_ao_jogo"] += 1
                         self.soltar(uniq)
                     else:

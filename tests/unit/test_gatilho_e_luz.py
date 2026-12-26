@@ -7507,6 +7507,100 @@ def test_o_automatico_da_corrida_vibra_o_freio_depois_de_800_ms(
         _perfil_g22(estilo="fps", triggers=AUTOMATICO_G22)).momentos_da_imersao
 
 
+def _a_haptica_e_do_jogo(mesa: Mesa, *uniqs: str) -> None:
+    mesa.motor.haptica_do_jogo = lambda uniq: uniq in uniqs
+
+
+def test_no_automatico_o_jogo_que_fala_com_o_controle_fica_com_o_gatilho(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mesa = _mesa_g22(monkeypatch, _perfil_g22(estilo="corrida", triggers=AUTOMATICO_G22))
+    pad = mesa.daemon._gamepad_device
+    pad.game_open = True
+    _a_haptica_e_do_jogo(mesa, P1)
+    for uniq in (P1, P2):
+        mesa.apertar(uniq, "esquerdo")
+    mesa.rodar(1.0)
+    assert mesa.backend.de(P1) == [] and mesa.backend.de(P2, "left")
+    [controle] = [c for c in tv.controles_do_daemon(mesa.daemon) if c.uniq == P1]
+    assert mesa.passo._o_que_e_do_jogo(controle, True) == {tv.CANAL_GATILHO, tv.CANAL_LUZ}
+    mesa.motor.provas = {P1: mesa.t}
+    assert mesa.passo._o_que_e_do_jogo(controle, True) == set()
+    mesa.motor.provas = {}
+    _a_haptica_e_do_jogo(mesa)
+    for uniq in (P1, P2):
+        mesa.soltar(uniq, "esquerdo")
+    mesa.rodar(0.1)
+    mesa.apertar(P1, "esquerdo")
+    mesa.rodar(1.0)
+    assert mesa.backend.de(P1) == []
+    pad.game_open = False
+    mesa.soltar(P1, "esquerdo")
+    mesa.rodar(0.1)
+    mesa.apertar(P1, "esquerdo")
+    mesa.rodar(1.0)
+    assert mesa.backend.de(P1, "left")
+
+
+def test_o_gatilho_do_estilo_no_ar_volta_quando_o_jogo_comeca_a_falar(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mesa = _mesa_g22(monkeypatch, _perfil_g22(estilo="corrida", triggers=AUTOMATICO_G22))
+    mesa.apertar(P1, "esquerdo")
+    mesa.rodar(1.0)
+    assert mesa.backend.de(P1, "left") and mesa.backend.sessoes == []
+    _a_haptica_e_do_jogo(mesa, P1)
+    mesa.rodar(0.1)
+    assert [u for _t, u in mesa.backend.sessoes] == [P1]
+    assert mesa.motor.contadores["soltos_ao_jogo"] == 0
+
+
+@pytest.mark.parametrize("canal", sorted(tv._CARIMBO_DO_CANAL))
+@pytest.mark.parametrize("escreveu", [False, True])
+def test_o_pendente_do_canal_do_jogo_volta_ao_perfil_e_o_ja_escrito_se_solta(
+    canal: str, escreveu: bool,
+) -> None:
+    gestos: list[str] = []
+    motor = tv.TatoVivo([SimpleNamespace(
+        canal=canal, responde_a=lambda *_a: False,
+        devolver=lambda *_a: gestos.append("devolver"),
+        soltar=lambda *_a: gestos.append("soltar"))])
+    motor._pendentes[(P1, canal)] = 99.0
+    estado = tv.EstadoDoCanal(
+        tv.MODO_DUALSENSE, ha_jogo=True, do_jogo=frozenset({canal}),
+        visto_ha_s={tv._CARIMBO_DO_CANAL[canal]: 0.0} if escreveu else {})
+    motor.tique(1.0, lambda _uniq: estado, tv.DESLIGADA)
+    assert gestos == ["soltar" if escreveu else "devolver"]
+
+
+def test_no_personalizado_a_escolha_vale_com_o_jogo_falando(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mesa = _mesa_g22(monkeypatch, _perfil_g22(estilo="corrida", triggers={"right": PINO}))
+    _a_haptica_e_do_jogo(mesa, P1)
+    mesa.apertar(P1)
+    mesa.rodar(1.0)
+    assert [b for _t, b in mesa.backend.de(P1)] == [_bloco("Resistance", start=5, force=8)]
+
+
+@pytest.mark.parametrize(("secao", "canais"), [
+    ({"triggers": AUTOMATICO_G22}, {tv.CANAL_GATILHO}),
+    ({"leds": AUTOMATICO_G22}, {tv.CANAL_LUZ}),
+    ({"rumble": AUTOMATICO_G22}, {tv.CANAL_HAPTICA, tv.CANAL_MOTORES}),
+    ({"controles_modo": "automatico"}, {tv.CANAL_SOM}),
+])
+def test_cada_secao_no_automatico_entrega_ao_jogo_so_os_canais_dela(
+    monkeypatch: pytest.MonkeyPatch, secao: dict[str, Any], canais: set[str],
+) -> None:
+    pessoal = {"modo": "personalizado"}
+    campos = {"triggers": pessoal, "leds": pessoal, "rumble": pessoal,
+              "controles_modo": "personalizado", **secao}
+    mesa = _mesa_g22(monkeypatch, _perfil_g22(estilo="corrida", **campos))
+    assert tv.canais_no_automatico(mesa.daemon, P1) == canais
+    dele = tv.EstadoDoCanal(tv.MODO_DUALSENSE, ha_jogo=True, do_jogo=frozenset(canais))
+    assert {c for c in tv._CARIMBO_DO_CANAL if not tv.decidir(c, dele)} == canais
+
+
 def test_a_variante_da_corrida_vale_no_momento(monkeypatch: pytest.MonkeyPatch) -> None:
     mesa = _mesa_g22(monkeypatch, _perfil_g22(triggers={"right": FREIO_DA_CORRIDA}))
     apertou = mesa.t

@@ -366,6 +366,55 @@
    "de": "            self._sentar(uniq, True, autoridade_de_presenca, lambda _key: None)\n",
    "para": "            self._sentar(uniq, True, autoridade_de_presenca, self._posicao_locked)\n",
    "antigos": []
+  },
+  {
+   "o_que": "no Automático, o canal do jogo que fala com o controle não recebe o estilo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "    if canal in estado.do_jogo:\n        return False\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a volta pendente do canal que passou ao jogo vai ao perfil",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "                if (canal in estado.do_jogo or canal == CANAL_MOTORES) and (\n                        _volta_ao_perfil(canal, estado)):\n",
+   "para": "                if canal == CANAL_MOTORES and _o_modo_cala_o_motor(estado):\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o silêncio do jogo na pausa não devolve o canal ao estilo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "        if not manda and not (aberta and uniq in self._jogo_mandou):\n",
+   "para": "        if not manda:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "fechado o jogo, o estilo volta a valer",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "        aberta = jogo and bool(getattr(controle.vpad, \"game_open\", False))\n",
+   "para": "        aberta = True\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a seção fora do Automático não entrega o canal ao jogo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "        if pilulas.get(\"vibracao\" if c == CANAL_MOTORES else SECAO_DO_CANAL[c]) == MODO_AUTOMATICO)\n",
+   "para": "        if pilulas)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o botão de prova toca com o jogo no comando",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "        return frozenset() if uniq in self.motor.provas else canais\n",
+   "para": "        return canais\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o gatilho do estilo que estava no ar volta quando o jogo começa a falar",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+   "de": "                if estado is not None and _volta_ao_perfil(CANAL_GATILHO, estado):\n                    self.devolver(uniq, agora)\n                elif self._na_sessao(uniq):\n",
+   "para": "                if estado is not None and _o_modo_cala_o_motor(estado):\n                    self.devolver(uniq, agora)\n                elif self._na_sessao(uniq):\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -375,7 +424,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 330000,
-  "porque": "os 27 antigos somam 327 611 letras e a junção 327 134: a junção tirou o que se repetia. Em 24/12, a régua da cor que conta os lugares uma vez."
+  "valor": 333318,
+  "porque": "os 27 antigos somam 327 611 letras e a junção 327 134: a junção tirou o que se repetia. Em 24/12, a régua da cor que conta os lugares uma vez. Em 25/12/2026, os casos do jogo que fala com o controle no Automático."
  }
 }

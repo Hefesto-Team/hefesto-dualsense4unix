@@ -136,6 +136,7 @@ class EstadoDoCanal:
     ha_jogo: bool = False
     sessao_ha_s: float | None = None
     motores_no_audio: bool = False
+    do_jogo: frozenset[str] = frozenset()
 
 
 FOLGA_DA_SESSAO_S = 0.25
@@ -159,7 +160,14 @@ def _vence_o_modo(atuador: Any, uniq: str, estado: EstadoDoCanal) -> bool:
             and bool(vence(uniq)))
 
 
+def _volta_ao_perfil(canal: str, estado: EstadoDoCanal) -> bool:
+    return _o_modo_cala_o_motor(estado) or (
+        canal in estado.do_jogo and decidir(canal, replace(estado, do_jogo=frozenset())))
+
+
 def decidir(canal: str, estado: EstadoDoCanal) -> bool:
+    if canal in estado.do_jogo:
+        return False
     if canal == CANAL_MOTORES and estado.motores_no_audio:
         return estado.ha_jogo and estado.modo != MODO_NATIVO
     if _o_modo_cala_o_motor(estado):
@@ -622,7 +630,8 @@ class TatoVivo:
             estado = estado_de(uniq)
             if estado is not None and not decidir(canal, estado) and not _vence_o_modo(
                     self._atuador(canal), uniq, estado):
-                if canal == CANAL_MOTORES and _o_modo_cala_o_motor(estado):
+                if (canal in estado.do_jogo or canal == CANAL_MOTORES) and (
+                        _volta_ao_perfil(canal, estado)):
                     self._devolver(uniq, canal, agora)
                     continue
                 del self._pendentes[(uniq, canal)]
@@ -1722,7 +1731,7 @@ class AtuadorDosMomentos:
         for uniq in uniqs:
             estado = estado_de(uniq)
             if estado is None or not decidir(CANAL_GATILHO, estado):
-                if estado is not None and _o_modo_cala_o_motor(estado):
+                if estado is not None and _volta_ao_perfil(CANAL_GATILHO, estado):
                     self.devolver(uniq, agora)
                 elif self._na_sessao(uniq):
                     motor.contadores["soltos_ao_jogo"] += 1
@@ -1940,7 +1949,7 @@ class AtuadorDoDedo:
             estado = estado_de(uniq)
             if estado is None or not decidir(CANAL_GATILHO, estado):
                 if self.segura(uniq):
-                    if estado is not None and not _o_modo_cala_o_motor(estado):
+                    if estado is not None and not _volta_ao_perfil(CANAL_GATILHO, estado):
                         motor.contadores["soltos_ao_jogo"] += 1
                         self.soltar(uniq)
                     else:
@@ -2338,7 +2347,7 @@ class AtuadorDoPadraoNoGatilho:
                 self.soltar(uniq)
                 continue
             if not decidir(CANAL_GATILHO, estado):
-                if _o_modo_cala_o_motor(estado):
+                if _volta_ao_perfil(CANAL_GATILHO, estado):
                     self.devolver(uniq, agora)
                 else:
                     motor.contadores["soltos_ao_jogo"] += 1
@@ -2625,7 +2634,7 @@ def jogo_do_ouvido(daemon: Any) -> str:
 
 def estado_do_controle(
     controle: Controle, jogo: bool, sessao_ha_s: float | None = None,
-    *, motores_no_audio: bool = False,
+    *, motores_no_audio: bool = False, do_jogo: frozenset[str] = frozenset(),
 ) -> EstadoDoCanal:
     vpad = controle.vpad
     visto: Mapping[str, float] = {}
@@ -2640,6 +2649,7 @@ def estado_do_controle(
         ha_jogo=jogo,
         sessao_ha_s=sessao_ha_s,
         motores_no_audio=motores_no_audio,
+        do_jogo=do_jogo,
     )
 
 
@@ -2807,6 +2817,15 @@ def _pilula_do_canal(
     secao = SECAO_DO_CANAL[canal]
     pilulas = pilulas_do_controle(daemon, uniq, vivas)
     return None if pilulas is None else pilulas.get(secao)
+
+
+def canais_no_automatico(daemon: Any, uniq: str) -> frozenset[str]:
+    from hefesto_dualsense4unix.profiles.schema import MODO_AUTOMATICO
+
+    pilulas = pilulas_do_controle(daemon, uniq) or {}
+    return frozenset(
+        c for c in _CARIMBO_DO_CANAL
+        if pilulas.get("vibracao" if c == CANAL_MOTORES else SECAO_DO_CANAL[c]) == MODO_AUTOMATICO)
 
 
 def a_secao_e_da_extensao(origem: str, canal: str, uniq: str, *, daemon: Any) -> bool:
@@ -3144,7 +3163,7 @@ class QuedaDoCorpo:
     def _andar_um(
         self, uniq: str, agora: float, estado: EstadoDoCanal | None, calado: bool
     ) -> None:
-        if estado is None or _o_modo_cala_o_motor(estado) or (
+        if estado is None or _volta_ao_perfil(CANAL_MOTORES, estado) or (
                 self._rota_de(uniq) != padroes_de_vibracao.ROTA_MOTOR):
             self.soltar(uniq)
             return
@@ -4604,6 +4623,7 @@ class Passo:
         self._vivas: frozenset[str] = frozenset()
         self._nome_lido = ""
         self._aberta_em: dict[str, float | None] = {}
+        self._jogo_mandou: dict[str, frozenset[str]] = {}
         self._filtro_do_corpo = formas_de_haptica.FiltroDoCorpo()
         self._corpo: deque[Any] = deque(maxlen=CORPO_MAX_PEDACOS)
         self._filtro_so_dos_efeitos: formas_de_haptica.FiltroDoCorpoSoDosEfeitos | None = None
@@ -4962,6 +4982,7 @@ class Passo:
                 self.motor.parar(agora)
             self.motor.ligado = False
             self._aberta_em.clear()
+            self._jogo_mandou.clear()
             self.motor.acordados_pelo_som = self._corpo_discreto = frozenset()
             self.motor.cena.esquecer()
             self._som_para_a_porta()
@@ -4982,7 +5003,8 @@ class Passo:
             c.uniq: com_o_rumble_anotado(
                 estado_do_controle(
                     c, jogo, self._sessao_ha_s(c, agora), motores_no_audio=(
-                        rota_do_padrao(self.daemon, c.uniq) == padroes_de_vibracao.ROTA_AUDIO)),
+                        rota_do_padrao(self.daemon, c.uniq) == padroes_de_vibracao.ROTA_AUDIO),
+                    do_jogo=self._o_que_e_do_jogo(c, jogo)),
                 self.motor.rumble_visto_em.get(norm_mac(c.uniq) or c.uniq),
                 agora,
             )
@@ -5002,6 +5024,22 @@ class Passo:
         self._levar_o_grao(receita, tuple(por_uniq), por_uniq.get)
         self._levar_o_motor_de_epoca(receita, tuple(por_uniq), por_uniq.get, vpads.get)
         return escritas
+
+    def _o_que_e_do_jogo(self, controle: Controle, jogo: bool) -> frozenset[str]:
+        uniq = controle.uniq
+        aberta = jogo and bool(getattr(controle.vpad, "game_open", False))
+        manda = jogo and self.motor.o_jogo_manda_a_haptica(uniq)
+        if not manda and not (aberta and uniq in self._jogo_mandou):
+            self._jogo_mandou.pop(uniq, None)
+            return frozenset()
+        from hefesto_dualsense4unix.daemon.subsystems.vibracao_do_jogo import _jogador_de
+
+        canais = canais_no_automatico(self.daemon, uniq)
+        if self._jogo_mandou.get(uniq) != canais:
+            self._jogo_mandou[uniq] = canais
+            logger.info("tato_vivo_o_jogo_manda", jogador=_jogador_de(self.daemon, uniq),
+                        canais=sorted(canais))
+        return frozenset() if uniq in self.motor.provas else canais
 
     def _anotar_o_disparo(self, controle: Controle) -> None:
         for lado, valor in zip(
