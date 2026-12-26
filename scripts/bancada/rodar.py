@@ -6,6 +6,7 @@ import importlib
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -64,6 +65,7 @@ TENTATIVAS_NO_ENGASGO = 3
 ENGASGOU = "a máquina virtual engasgou"
 RELATORIOS = "relatorios.jsonl"
 MODULOS_DA_ARVORE = "modulos.txt"
+NOTEBOOK = "notebook.txt"
 MODULOS_DO_KERNEL = Path("/sys/module")
 SEM_MODULO = "nenhum módulo da casa"
 SEM_COMMIT = "há mudança sem commit em src, scripts ou assets, e o recibo só vale para um commit"
@@ -118,6 +120,11 @@ def o_roubo() -> list[tuple[int, int]]:
                for linha in Path("/proc/stat").read_text().splitlines()
                if linha.startswith("cpu") and linha[3].isdigit()]
     return [(contas[7], sum(contas)) for contas in nucleos]
+
+
+def o_notebook(saida: Path) -> str:
+    dito = saida / NOTEBOOK
+    return " ".join(re.sub(r"[^\w .-]", " ", dito.read_text(encoding="utf-8")).split()) if dito.is_file() else ""
 
 
 def os_modulos_medidos(saida: Path) -> tuple[dict[str, str], str]:
@@ -349,7 +356,8 @@ def relatar(cenario: Cenario, pecas: Pecas) -> dict[str, Any]:
     estado, nota = o_estado(cenario, juizos)
     medidos: dict[str, Any] = {}
     if cenario.nivel == "kernel" and not motivo_do_nivel(cenario):
-        medidos["modulos"], outro = os_modulos_medidos(Path(os.environ["BANCADA_SAIDA"]))
+        medidos["modulos"], outro = os_modulos_medidos(saida := Path(os.environ["BANCADA_SAIDA"]))
+        medidos["notebook"] = o_notebook(saida)
         if outro and os.environ.get("BANCADA_NUA") != "1":
             estado, nota = NAO_MEDIDO, outro
     relato = {
@@ -394,6 +402,8 @@ def dizer(relato: dict[str, Any]) -> None:
         print(f"  {DITO[espera['estado']]:<10} {a_condicao(espera)} [{espera['levou_s']:g} s]{porque}")
     if modulos := os_modulos_ditos(relato):
         print(f"  módulos    {modulos}")
+    if notebook := relato.get("notebook"):
+        print(f"  notebook   {notebook}")
     nota = f" ({relato['nota']})" if relato["nota"] else ""
     if relato.get("tentativas", 1) > 1:
         nota += f" na {relato['tentativas']}ª tentativa"
@@ -523,10 +533,16 @@ def rodou(relato: dict[str, Any]) -> bool:
     return not engasgou(relato) and (relato["estado"] != NAO_MEDIDO or any(e["visto"] for e in relato["esperas"]))
 
 
+def o_lugar(relato: Mapping[str, Any]) -> str:
+    no = f" no {notebook}" if (notebook := relato.get("notebook")) else ""
+    ditos = os_modulos_ditos(relato)
+    return ONDE[relato["nivel"]] + no + (f" ({ditos})" if ditos else "")
+
+
 def recibos_de(relatos: Sequence[dict[str, Any]], somas: Mapping[str, str], commit: str,
                dia: str) -> dict[str, dict[str, str]]:
     valem = [r for r in relatos if rodou(r) and r["cenario"] in somas]
-    onde = {r["cenario"]: ONDE[r["nivel"]] + (f" ({ditos})" if (ditos := os_modulos_ditos(r)) else "") for r in valem}
+    onde = {r["cenario"]: o_lugar(r) for r in valem}
     return {nome: {"cenario": nome, "soma": somas[nome], "commit": commit, "estado": DITO[estado], "data": dia,
                    "onde": onde[nome]} for nome, estado in fechar(valem)["cenarios"].items()}
 

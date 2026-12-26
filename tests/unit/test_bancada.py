@@ -210,6 +210,8 @@ def test_casa_o_modulo_da_arvore_entra_no_lugar_do_instalado(tmp_path: Path) -> 
     lar, bloco, corrida = _casa_a_corrida(tmp_path, CASA_SETE)
     subprocess.run(**corrida, check=False, timeout=20)
     assert "a árvore não traz o módulo" in (bloco / "modulos/lista.txt").read_text()
+    modelo = Path("/sys/class/dmi/id/product_name")
+    assert (bloco.parent / f"{bloco.name}.saida" / rodar.NOTEBOOK).read_text() == (modelo.read_text() if modelo.is_file() else "")
     entrada = (bloco / "entrada.sh").read_text()
     poe, resto = entrada[entrada.index("{\n    DA_CASA"):].split("} >", 1)
     assert "bash /tmp/comando.sh" in resto and entrada.count("lar /home") == resto.count("lar /home") == 1
@@ -238,6 +240,7 @@ def test_casa_o_modulo_carregado_que_nao_e_o_da_arvore_nao_mede(
     (tmp_path / "sys/usb_f_hid/srcversion").write_text("AAA\n")
     if lista is not None:
         (tmp_path / rodar.MODULOS_DA_ARVORE).write_text(lista)
+        (tmp_path / rodar.NOTEBOOK).write_text("Modelo (X)/15-52\n")
     for nome, valor in {"BANCADA_NA_VM": "1", "BANCADA_SAIDA": str(tmp_path), "BANCADA_NUA": nua}.items():
         monkeypatch.setenv(nome, valor)
     monkeypatch.setattr(rodar, "MODULOS_DO_KERNEL", tmp_path / "sys")
@@ -248,14 +251,19 @@ def test_casa_o_modulo_carregado_que_nao_e_o_da_arvore_nao_mede(
     rodar.dizer(relato)
     onde = rodar.recibos_de([relato], {relato["cenario"]: "s"}, "c", "2026-12-26")[relato["cenario"]]["onde"]
     if lista is not None:
-        assert "usb_f_hid AAA" in capsys.readouterr().out and onde == "máquina virtual (usb_f_hid AAA)"
+        assert "usb_f_hid AAA" in (dito := capsys.readouterr().out) and "Modelo X 15-52" in dito
+        assert onde == "máquina virtual no Modelo X 15-52 (usb_f_hid AAA)"
 
 
 def test_casa_o_recibo_diz_quando_nenhum_modulo_da_casa_entrou() -> None:
-    relatos = [_recibo_relato("novo", PASSOU, modulos={}), _recibo_relato("velho", PASSOU)]
-    recibos = rodar.recibos_de(relatos, dict.fromkeys(("novo", "velho"), "s"), "c", "2026-12-26")
-    assert recibos["novo"]["onde"] == f"máquina virtual ({rodar.SEM_MODULO})"
-    assert contrato.sem_modulo_dito(recibos) == ["velho"]
+    relatos = [_recibo_relato("novo", PASSOU, modulos={}, notebook="N 1"), _recibo_relato("velho", PASSOU),
+               _recibo_relato("so-modulo", PASSOU, modulos={}), _recibo_relato("so-notebook", PASSOU, notebook="N 1"),
+               _recibo_relato("daqui", PASSOU, nivel="simulado")]
+    somas = {r["cenario"]: "s" for r in relatos}
+    recibos = rodar.recibos_de(relatos, somas, "c", "2026-12-26")
+    assert recibos["novo"]["onde"] == f"máquina virtual no N 1 ({rodar.SEM_MODULO})"
+    assert contrato.sem_modulo_dito(recibos) == ["so-modulo", "so-notebook", "velho"]
+    assert sorted(contrato.a_promover(recibos, {}, somas)) == sorted(mapa.corridas_de(recibos, somas)) == ["daqui", "novo"]
 
 
 def test_casa_quem_pede_a_maquina_e_morre_a_leva_junto(tmp_path: Path) -> None:
@@ -1604,7 +1612,7 @@ def test_mapa_a_catraca_so_desce() -> None:
 def test_mapa_so_a_corrida_que_passou_com_o_conteudo_de_hoje_conta(
         estado: str, soma: str, falta: str, sem_corrida: int) -> None:
     um = _mapa_cenario(_mapa_aperta(), Espera("jogo.botao", 1, "cross"))
-    corridas = mapa.corridas_de({"um": {"estado": estado, "soma": soma}} if estado else {}, {"um": "hoje"})
+    corridas = mapa.corridas_de({"um": {"estado": estado, "soma": soma, "onde": "simulado"}} if estado else {}, {"um": "hoje"})
     linhas, descoberto, sem = mapa.montar([MAPA_CRUZ], [um], MAPA_TUDO, corridas)
     assert (descoberto, sem) == (3, sem_corrida)
     assert linhas[0]["falta"].split("; ")[1:] == ([falta] if falta else [])
@@ -1665,9 +1673,9 @@ def test_mapa_a_volta_comum_guarda_o_recibo_fora_da_arvore(
     assert hoje["soma"] != contrato.soma_do_cenario(json.dumps({**cru, "mesa": [{"lugar": 1}]}))
     rodar.guardar_recibos({"um": {**hoje, "data": "2026-01-01", "estado": "reprovou"}}, arvore / "r.csv")
     assert contrato.ler_recibos(arvore / "r.csv")["um"] == hoje
-    assert mapa.main(["conferir"]) == 0 and "módulo dito" not in capsys.readouterr().out
+    assert mapa.main(["conferir"]) == 0 and "módulo ditos" not in capsys.readouterr().out
     contrato.gravar_recibos({"um": {**hoje, "onde": contrato.NA_MAQUINA}}, arvore / "r.csv")
-    assert mapa.main(["conferir"]) == 0 and "1 recibos sem o módulo dito" in capsys.readouterr().out
+    assert mapa.main(["conferir"]) == 0 and "1 recibos sem o notebook e o módulo ditos" in capsys.readouterr().out
 
 
 def test_mapa_o_que_nao_rodou_nao_vira_recibo() -> None:

@@ -4,6 +4,7 @@ import csv
 import hashlib
 import json
 import os
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, fields
 from pathlib import Path
@@ -15,6 +16,7 @@ MAPA = RAIZ / "docs" / "data" / "mapa-da-bancada.csv"
 RECIBOS = RAIZ / "docs" / "data" / "recibos-da-bancada.csv"
 COLUNAS_DO_RECIBO = ("cenario", "soma", "commit", "estado", "data", "onde")
 NA_MAQUINA = "máquina virtual"
+MAQUINA_DITA = re.compile(rf"{NA_MAQUINA} no [^()]+ \(.+\)")
 
 Transporte = Literal["cabo", "radio"]
 Modelo = Literal["dualsense", "edge", "dualshock4", "externo"]
@@ -195,11 +197,16 @@ def a_promover(das_voltas: Mapping[str, dict[str, str]], da_arvore: Mapping[str,
                somas: Mapping[str, str]) -> dict[str, dict[str, str]]:
     return {nome: volta for nome, volta in das_voltas.items()
             if volta["soma"] == somas.get(nome) and volta != da_arvore.get(nome)
-            and volta["data"] >= da_arvore.get(nome, volta)["data"] and not volta["commit"].endswith("-mudado")}
+            and volta["data"] >= da_arvore.get(nome, volta)["data"] and not volta["commit"].endswith("-mudado")
+            and diz_a_maquina(volta)}
+
+
+def diz_a_maquina(recibo: Mapping[str, str]) -> bool:
+    return not recibo["onde"].startswith(NA_MAQUINA) or bool(MAQUINA_DITA.fullmatch(recibo["onde"]))
 
 
 def sem_modulo_dito(recibos: Mapping[str, Mapping[str, str]]) -> list[str]:
-    return sorted(nome for nome, recibo in recibos.items() if recibo["onde"] == NA_MAQUINA)
+    return sorted(nome for nome, recibo in recibos.items() if not diz_a_maquina(recibo))
 
 
 def gravar_recibos(recibos: Mapping[str, Mapping[str, str]], arquivo: Path) -> None:

@@ -32,6 +32,7 @@ from bancada.contrato import (
     Espera,
     Passo,
     a_promover,
+    diz_a_maquina,
     gravar_recibos,
     ler_cenario,
     ler_recibos,
@@ -542,7 +543,7 @@ def _nos_pares(diz: str, pares: set[tuple[str, str]], coisa: Coisa) -> str:
 
 def corridas_de(recibos: Mapping[str, Mapping[str, str]], somas: Mapping[str, str]) -> dict[str, str]:
     return {nome: VALE if recibo["soma"] == somas[nome] else VELHA for nome, recibo in recibos.items()
-            if nome in somas and recibo["estado"] == "passou"}
+            if nome in somas and recibo["estado"] == "passou" and diz_a_maquina(recibo)}
 
 
 def montar(coisas: Sequence[Coisa], cenarios: Sequence[Cenario], tem: Pecas,
@@ -775,7 +776,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if fora := pecas_de_fora():
             print(f"sem {', '.join(fora)} na árvore, o nome de gesto e de canal dos cenários não se conferiu")
         if velhos := sem_modulo_dito(ler_recibos(RECIBOS)):
-            print(f"{len(velhos)} recibos sem o módulo dito: a máquina virtual média o do notebook, e não o da árvore")
+            print(f"{len(velhos)} recibos sem o notebook e o módulo ditos: não contam como corrida; rode o cenário de novo")
         if novos := a_promover(ler_recibos(recibos_das_voltas()), ler_recibos(RECIBOS), somas_dos_cenarios()):
             print(f"{len(novos)} recibos de voltas fora da árvore: python3 scripts/bancada/rodar.py --gravar-recibo")
         return int(bool(ruins))
