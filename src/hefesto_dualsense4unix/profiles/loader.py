@@ -1393,13 +1393,14 @@ DesfechoDaSemeadura = Literal[
     "criado",
     "ja_tinha_perfil",
     "ja_semeado",
+    "reapontado",
     "nome_ocupado",
     "casa_com_a_loja",
     "sem_slug",
     "sem_endereco",
 ]
 
-_DESFECHOS_QUE_MARCAM: frozenset[str] = frozenset({"criado", "ja_tinha_perfil"})
+_DESFECHOS_QUE_MARCAM: frozenset[str] = frozenset({"criado", "ja_tinha_perfil", "reapontado"})
 
 
 @dataclass(frozen=True)
@@ -1775,7 +1776,7 @@ def semear_perfis_dos_jogos(
         ocupados = {p.name for p in directory.glob("*.json")}
         semeaveis = [j for j in jogos if not j.programa]
         for jogo in sorted(semeaveis, key=lambda j: (j.nome.casefold(), j.appid, j.chave)):
-            linha = _semear_um_jogo(jogo, directory, ja_processados, donos, ocupados)
+            linha = _semear_um_jogo(jogo, directory, ja_processados, donos, ocupados, fontes)
             linhas.append(linha)
             if linha.desfecho == "criado":
                 criados.append(linha.arquivo)
@@ -1943,12 +1944,48 @@ def _declarar_as_classes_de_jogo(
         )
 
 
+def _o_perfil_ganha_a_janela_nova(
+    alvo: Path, slug: str, regra: MatchCriteria, fontes: _FontesLidas
+) -> bool:
+    if not fontes.janelas_lidas or regra.window_title_regex or any(
+            e_janela_do_cliente_steam(c) for c in regra.window_class):
+        return False
+    with _anota_o_perfil(alvo), FileLock(str(_lock_path(alvo))):
+        bruto = _bytes_se_existe(alvo)
+        dados = _dados_crus_do_perfil(alvo) if bruto is not None else None
+        if bruto is None or dados is None:
+            return False
+        forma, match = _forma_do_match(dados.get("match")), dados.get("match")
+        if forma is None or forma[1] or not isinstance(match, dict):
+            return False
+        antigas = _classes_do_match(dados)
+        if any(_identidade("", c) in fontes.presentes for c in antigas):
+            return False
+        try:
+            if slugify(str(dados.get("name") or "")) != slug:
+                return False
+        except ValueError:
+            return False
+        if _arquivar_versao(alvo.stem, bruto, raiz=alvo.parent) is None:
+            return False
+        classes = [*antigas, *regra.window_class]
+        try:
+            _atomic_write_json(alvo, {**dados, "match": {**match, "window_class": classes}})
+        except OSError as exc:
+            logger.warning("perfil_de_jogo_nao_reapontou", arquivo=alvo.name, err=str(exc))
+            return False
+    logger.info("perfil_de_jogo_reapontado", arquivo=alvo.name, antes=antigas,
+                janela=list(regra.window_class))
+    return True
+
+
 def _semear_um_jogo(
     jogo: JogoLocal,
     directory: Path,
     ja_processados: set[str],
     donos: dict[str, str],
     ocupados: set[str],
+    fontes: _FontesLidas,
 ) -> PerfilSemeado:
     identidade = _identidade(jogo.appid, jogo.chave, jogo.jogo)
     linha = partial(PerfilSemeado, jogo.appid, jogo.nome, chave=jogo.chave, chave_de_jogo=jogo.jogo)
@@ -1966,7 +2003,8 @@ def _semear_um_jogo(
         return linha("sem_slug", "")
     arquivo = f"{slug}.json"
     if arquivo in ocupados:
-        return linha("nome_ocupado", arquivo)
+        mudou = _o_perfil_ganha_a_janela_nova(directory / arquivo, slug, regra, fontes)
+        return linha("reapontado" if mudou else "nome_ocupado", arquivo)
     if any(e_janela_do_cliente_steam(c) for c in regra.window_class):
         return linha("casa_com_a_loja", arquivo)
     perfil = _perfil_do_jogo(jogo)

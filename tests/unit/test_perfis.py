@@ -1276,6 +1276,47 @@ def test_o_perfil_semeado_do_lancador_sai_com_copia_e_o_editado_fica(tmp_path: P
     assert store.active_profile is None
 
 
+def test_o_jogo_que_mudou_de_janela_segue_com_o_perfil_dele(tmp_path: Path) -> None:
+    menu, pasta = tmp_path / ".local/share/applications", loader.profiles_dir(ensure=True)
+    _atalho(menu, "Jogo de Mentira", "StartupWMClass=nome-velho")
+    assert loader.semear_perfis_dos_jogos(home=tmp_path).criados == ("jogo_de_mentira.json",)
+    editado = loader.load_profile("Jogo de Mentira").model_copy(update={"estilo": "aventura"})
+    loader.save_profile(editado)
+    antes = (pasta / "jogo_de_mentira.json").read_bytes()
+    (menu / "Jogo de Mentira.desktop").unlink()
+    _atalho(menu, "Jogo de Mentira", "StartupWMClass=org.exemplo.Novo")
+    for desfecho in ("reapontado", "ja_semeado"):
+        [linha] = loader.semear_perfis_dos_jogos(home=tmp_path).linhas
+        assert (linha.desfecho, linha.arquivo) == (desfecho, "jogo_de_mentira.json")
+    perfil = loader.load_profile("Jogo de Mentira")
+    assert perfil.estilo == "aventura"
+    assert perfil.match.window_class == ["nome-velho", "org.exemplo.Novo"]
+    copias = [c.read_bytes() for c in (pasta / ".historico/jogo_de_mentira").glob("*.json")]
+    assert antes in copias
+    sw, store = _troca({})
+    for t in (0.0, 0.6):
+        sw._tick({"wm_class": "org.exemplo.Novo", "wm_name": "J"}, t)
+    assert store.active_profile == "Jogo de Mentira"
+
+
+@pytest.mark.parametrize("match", [
+    {"type": "any"},
+    {"type": "criteria", "window_class": ["outro-jogo"]},
+    {"type": "criteria", "window_class": ["x"], "window_title_regex": "Fase"},
+    {"type": "criteria", "window_class": ["x"], "process_name": ["x"]},
+])
+def test_o_perfil_que_nao_e_do_jogo_que_mudou_nao_ganha_a_janela(
+        tmp_path: Path, match: dict[str, object]) -> None:
+    menu, pasta = tmp_path / ".local/share/applications", loader.profiles_dir(ensure=True)
+    _atalho(menu, "Outro", "StartupWMClass=outro-jogo")
+    _atalho(menu, "Jogo de Mentira", "StartupWMClass=org.exemplo.Novo")
+    alvo = pasta / "jogo_de_mentira.json"
+    alvo.write_text(json.dumps({"name": "Jogo de Mentira", "match": match}), encoding="utf-8")
+    antes = alvo.read_bytes()
+    linhas = loader.semear_perfis_dos_jogos(home=tmp_path).linhas
+    assert "nome_ocupado" in [x.desfecho for x in linhas] and alvo.read_bytes() == antes
+
+
 def test_o_jogo_conhecido_que_registra_link_ganha_perfil_e_o_programa_desconhecido_nao(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo

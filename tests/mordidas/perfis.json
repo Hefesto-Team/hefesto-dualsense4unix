@@ -594,6 +594,34 @@
       "arquivo": "src/hefesto_dualsense4unix/mods/vitrine.py",
       "de": "CHAVE_PUBLICA = \"RWTyFRrFpe6l076rdFeE3UmTEhpyMbVgJ8TL7rbiRDT9xpAeZ3a9+r7F\"",
       "para": "CHAVE_PUBLICA = \"RWRsvpXda7nQaYoylSuh7T/EnLZkT+oVI+Snnok9KNqlRsrhojRS+rOF\""
+    },
+    {
+      "o_que": "o jogo que mudou de janela segue com o perfil dele",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "        mudou = _o_perfil_ganha_a_janela_nova(directory / arquivo, slug, regra, fontes)\n",
+      "para": "        mudou = False\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o perfil de um jogo que segue na biblioteca não ganha a janela de outro",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "        if any(_identidade(\"\", c) in fontes.presentes for c in antigas):\n            return False\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o perfil que casa pelo título não ganha janela",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "        if forma is None or forma[1] or not isinstance(match, dict):\n",
+      "para": "        if forma is None or not isinstance(match, dict):\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a cópia do perfil sai antes de a janela nova entrar",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "        if _arquivar_versao(alvo.stem, bruto, raiz=alvo.parent) is None:\n            return False\n        classes",
+      "para": "        classes",
+      "antigos": []
     }
   ],
   "nao_mordem": [
@@ -611,7 +639,7 @@
     }
   ],
   "teto_de_letras": {
-    "valor": 72661,
-    "porque": "as réguas da NA-LISTA-DE-PERFIS-SO-ENTRA-JOGO-01 (o atalho do lançador não vira perfil nem último jogo; o perfil semeado errado sai com cópia e o editado fica; o jogo conhecido que registra link ganha perfil; da extensão só entram os jogos, pela porta, pelo leitor, no emulador e com o nome do mod) e o caso da O-PERFIL-ATIVO-QUE-SAIU-DA-PASTA-SAI-DE-CENA-01 somam às 57 944 letras que a área tinha; nenhuma outra área do serviço tem folga para elas Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 68271 letras.; e a chave do programa confere a assinatura publicada das receitas, da A-CHAVE-DAS-RECEITAS-NO-PROGRAMA-E-A-DO-REPOSITORIO-01 Em 25/12/2026 a costura do lote soma testes de dois ramos: 72643 letras. Em 25/12/2026 a costura do lote soma testes de dois ramos: 72661 letras."
+    "valor": 74909,
+    "porque": "as réguas da NA-LISTA-DE-PERFIS-SO-ENTRA-JOGO-01 (o atalho do lançador não vira perfil nem último jogo; o perfil semeado errado sai com cópia e o editado fica; o jogo conhecido que registra link ganha perfil; da extensão só entram os jogos, pela porta, pelo leitor, no emulador e com o nome do mod) e o caso da O-PERFIL-ATIVO-QUE-SAIU-DA-PASTA-SAI-DE-CENA-01 somam às 57 944 letras que a área tinha; nenhuma outra área do serviço tem folga para elas Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 68271 letras.; e a chave do programa confere a assinatura publicada das receitas, da A-CHAVE-DAS-RECEITAS-NO-PROGRAMA-E-A-DO-REPOSITORIO-01 Em 25/12/2026 a costura do lote soma testes de dois ramos: 72643 letras. Em 25/12/2026 a costura do lote soma testes de dois ramos: 72661 letras. Em 25/12/2026, os casos do jogo que mudou de janela."
   }
 }
