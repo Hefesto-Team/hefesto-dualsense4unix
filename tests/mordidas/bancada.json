@@ -2099,7 +2099,10 @@
    "arquivo": "scripts/bancada/rodar.py",
    "de": "    guardar_recibos(recibos_de(relatos, somas, commit, date.today().isoformat()),\n",
    "para": "    guardar_recibos({},\n",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_bancada.py::test_mapa_cada_corrida_de_cenario_grava_o_recibo"
+   ]
   },
   {
    "o_que": "o cenário que não rodou não vira recibo",
