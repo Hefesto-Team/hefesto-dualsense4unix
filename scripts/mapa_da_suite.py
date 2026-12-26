@@ -12,7 +12,7 @@ from collections import Counter
 from pathlib import Path
 
 PACOTE = "hefesto_dualsense4unix"
-TETO_DE_AREAS = 40
+TETO_DE_AREAS = 41
 A_DECIDIR = "a-decidir"
 A_MAO = "docs/data/mapa-da-suite-a-mao.csv"
 CABECALHO = ("arquivo", "area", "linhas", "testes", "primeira", "votos", "segunda", "votos_da_segunda", "origem")
@@ -98,6 +98,7 @@ PORTOES = (
      r"|check_a_biblioteca_pessoal|formas_do_endereco"),
     ("portao-texto-da-tela", r"frases_banidas|validar-acentuacao|validar-glifos|vocabulario_vedado"
      r"|gerar-frases-de-tela|i18n"),
+    ("linguas", r"scripts/linguas|linguas\.toml"),
     ("portao-desenho", r"regua_do_mockup|mockup/|mesa_do_mockup|gerar_as_paginas|interface\.gerar|interface\.monta"
      r"|tokens_do_topo|folha_da_casa"),
     ("portao-fronteiras", r"nao_escreve_nome_de_lancador|tem_um_dono|tem_dono|fronteira"),

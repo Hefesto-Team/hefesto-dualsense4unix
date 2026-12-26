@@ -27,7 +27,7 @@ from hefesto_dualsense4unix.utils import i18n
 
 RAIZ = Path(__file__).resolve().parents[2]
 CSV = RAIZ / "docs" / "data" / "mapa-da-suite.csv"
-TETO_DE_ARQUIVOS = 40
+TETO_DE_ARQUIVOS = 41
 
 
 @pytest.fixture(autouse=True)
