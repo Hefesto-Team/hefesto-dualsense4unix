@@ -2306,7 +2306,12 @@ def chave_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, 
     if manifesto is None or not manifesto.chave:
         raise RuntimeError("Esta extensão não tem a chave Ligado/Desligado. Nada foi guardado.")
     ligada = not bool(opcoes.ler(manifesto, _lugares())[manifesto.chave])
-    _guardar_a_chave_da_modificacao(mod_id, ligada)
+    try:
+        _guardar_a_chave_da_modificacao(mod_id, ligada)
+    except Exception:
+        if not ligada:
+            p.chamar_com_o_corpo(METODO_DO_PARAR, mod=mod_id)
+        raise
     recado = "Ligada." if ligada else "Desligada: os aparelhos estão a zero."
     if not ligada:
         ok, _motivo, corpo = p.chamar_com_o_corpo(METODO_DO_PARAR, mod=mod_id)

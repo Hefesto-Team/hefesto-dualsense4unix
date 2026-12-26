@@ -74,6 +74,7 @@ from hefesto_dualsense4unix.mods.porta import (
     UniqDoPosto,
     chave_dos_apelidos,
 )
+from hefesto_dualsense4unix.utils.bwrap import bwrap_aceita_o_tamanho, bwrap_monta_pelo_descritor
 from hefesto_dualsense4unix.utils.escrita_inteira import escrever_inteiro, gravar_sem_parar_o_laco
 from hefesto_dualsense4unix.utils.espera import prontos_para_ler
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -1229,24 +1230,6 @@ def bwrap_fecha_o_userns(bwrap: str) -> bool:
     return "--disable-userns" in ajuda.stdout + ajuda.stderr
 
 
-@functools.lru_cache(maxsize=4)
-def _ajuda_do_bwrap(bwrap: str) -> str:
-    try:
-        ajuda = subprocess.run([bwrap, "--help"], capture_output=True, text=True, check=False)
-    except OSError as exc:
-        logger.info("mods_bwrap_sem_ajuda", bwrap=bwrap, err=str(exc))
-        return ""
-    return ajuda.stdout + ajuda.stderr
-
-
-def bwrap_aceita_o_tamanho(bwrap: str) -> bool:
-    return "--size BYTES" in _ajuda_do_bwrap(bwrap)
-
-
-def bwrap_monta_pelo_descritor(bwrap: str) -> bool:
-    return "--bind-fd" in _ajuda_do_bwrap(bwrap)
-
-
 async def mudar_por_dentro_da_caixa(pid: int, pedido: dict[str, Any]) -> dict[str, Any] | None:
     processo = await asyncio.create_subprocess_exec(
         sys.executable, "-I", "-S", str(POR_DENTRO_DA_CAIXA), str(pid),
@@ -1350,15 +1333,9 @@ def pastas_dos_jogos(manifesto: Manifesto, casa: Path) -> tuple[Path, ...]:
 
 
 def _bibliotecas_da_steam(casa: Path) -> tuple[Path, ...]:
-    from hefesto_dualsense4unix.integrations.steam_launch_options import pastas_steamapps
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import bibliotecas_da_steam
 
-    pastas: list[Path] = []
-    for pasta in pastas_steamapps(casa):
-        with contextlib.suppress(OSError):
-            real = pasta.resolve()
-            if real.is_dir() and real not in pastas:
-                pastas.append(real)
-    return tuple(pastas)
+    return bibliotecas_da_steam(casa)
 
 
 def abrir_as_declaradas(manifesto: Manifesto, casa: Path,
@@ -1690,19 +1667,20 @@ class Supervisor:
             if valores is not vigiada.valores:
                 continue
             vigiada.valores = {}
-            try:
-                valeu, novos, vigiada.marca_adotada = await asyncio.to_thread(
-                    opcoes.adotar, manifesto, valores, self.lugares, marca)
-            except (InstalacaoRecusadaError, OSError) as exc:
-                logger.warning("mods_valores_nao_guardados", mod=manifesto.id, err=str(exc))
-                return
-            if not valeu:
-                vigiada.valores = vigiada.valores or valores
-            elif novos:
+            async with self._vez_do_preparo:
+                try:
+                    valeu, novos, vigiada.marca_adotada = await asyncio.to_thread(
+                        opcoes.adotar, manifesto, valores, self.lugares, marca)
+                except (InstalacaoRecusadaError, OSError) as exc:
+                    logger.warning("mods_valores_nao_guardados", mod=manifesto.id, err=str(exc))
+                    return
                 if any(manifesto.prepara_de_novo_com(i) for i in novos):
                     with contextlib.suppress(InstalacaoRecusadaError, OSError):
                         await asyncio.to_thread(
                             dar_as_opcoes_por_preparadas, manifesto, self.lugares)
+            if not valeu:
+                vigiada.valores = vigiada.valores or valores
+            elif novos:
                 logger.info("mods_valores_guardados", mod=manifesto.id, opcoes=sorted(novos))
 
     async def conferir_o_parar(self, mod: str | None = None) -> bool:
@@ -2255,6 +2233,8 @@ class Supervisor:
         entrada = self._registro_lido.get(mod_id)
         if entrada is None or not entrada.em_prova:
             return ""
+        if self._preparando == mod_id:
+            await self._parar_o_preparo()
         try:
             voltou = await asyncio.to_thread(
                 voltar_para_a_anterior, self.lugares, mod_id, entrada.commit)
@@ -2605,9 +2585,11 @@ class Supervisor:
                     return None
                 lidas = await asyncio.to_thread(opcoes.ler, manifesto, self.lugares)
                 if lidas.get(manifesto.chave) is True:
-                    await asyncio.to_thread(
-                        opcoes.guardar, manifesto, manifesto.chave, False, self.lugares)
-                    self.porta.parar_tudo(mod_id)
+                    try:
+                        await asyncio.to_thread(
+                            opcoes.guardar, manifesto, manifesto.chave, False, self.lugares)
+                    finally:
+                        self.porta.parar_tudo(mod_id)
                     logger.info("mods_chave_desligada_pelo_atalho", mod=mod_id)
                     return False
             except (InstalacaoRecusadaError, OSError) as exc:

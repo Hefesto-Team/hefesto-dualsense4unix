@@ -140,6 +140,15 @@ navegadores, a `.local/share/Steam`, a `.var/app/com.valvesoftware.Steam` e qual
 `steamapps`, `autostart`, `applications` ou `systemd`. O leitor, que só lê e roda sem rede, segue podendo. A lista mora
 em `FONTES_QUE_SO_SE_LEEM`.
 
+**As fontes que entram na caixa**, depois da 0.9.6.0, valem igual para o leitor, o fixador, o configurador e o aplicador:
+
+- O caminho em `.var/app/<id>` também se confere como a `HOME` que ele é por dentro (`config` é `.config`, `data` é
+  `.local/share`): `.var/app/<id>/config/autostart` é recusado como `.config/autostart`. Quem escreve não declara o `<id>`
+  inteiro, nem o `config` ou o `data` dele: declare a pasta do programa (`.var/app/<id>/config/dolphin-emu`).
+- O atalho (link) é resolvido antes, a regra vale sobre o destino, e a caixa monta o descritor aberto. Com um bwrap sem
+  `--bind-fd`, nenhuma fonte entra, e o diário do Hefesto diz `mods_bwrap_sem_o_descritor`.
+- Quem escreve não recebe a pasta que toca uma biblioteca da Steam, por cima ou por dentro.
+
 ## O enquadramento
 
 É o mesmo do IPC principal: um objeto JSON-RPC 2.0 por linha, terminado em `\n`, com até 64 KiB por

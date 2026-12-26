@@ -4530,6 +4530,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
                     opcoes.guardar, manifesto, manifesto.chave, False, supervisor.lugares
                 )
             except (InstalacaoRecusadaError, OSError) as exc:
+                supervisor.porta.parar_tudo(mod)
                 raise ValueError(f"A chave de «{manifesto.nome}» não foi gravada: {exc}") from exc
         return {"parado": bool(supervisor.porta.parar_tudo(mod))}
 

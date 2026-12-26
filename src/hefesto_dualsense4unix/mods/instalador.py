@@ -18,7 +18,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Literal, NamedTuple, TypeVar
+from typing import Any, Literal, NamedTuple, TypeVar, get_args
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -99,6 +99,7 @@ def chaves_da_lista(relativo: str = LISTA_DE_QUEM_ASSINA,
 CHAVES_OFICIAIS: tuple[str, ...] = chaves_da_lista()
 
 PRAZO_PARA_PARAR_S = 5.0
+PRAZO_DA_VEZ_DO_CODIGO_S = 10.0
 
 CADENCIA_DA_ESPERA_S = 0.05
 
@@ -425,6 +426,7 @@ def _mudar_o_que_e_da_pessoa(lg: Lugares, mod_id: str, entrada: Entrada) -> bool
 
 SUFIXO_DA_TRAVA = ".trava"
 SUFIXO_DA_COPIA = ".antes"
+DeQueAVez = Literal["codigo", "opcoes"]
 
 _T = TypeVar("_T")
 _NA_TRAVA = threading.local()
@@ -491,6 +493,65 @@ def _a_trava_do_registro(caminho: Path) -> Iterator[None]:
             _NA_TRAVA.dentro = False
     finally:
         os.close(fd)
+
+
+def lugar_da_vez(mod_id: str, lugares: Lugares, de: DeQueAVez) -> Path:
+    return lugares.registro.with_name(f"{lugares.registro.name}.{mod_id}.{de}{SUFIXO_DA_TRAVA}")
+
+
+def _pegou_a_vez(fd: int) -> bool:
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return False
+    return True
+
+
+def _segue_no_lugar(fd: int, lugar: Path) -> bool:
+    try:
+        return os.path.samestat(os.fstat(fd), lugar.lstat())
+    except FileNotFoundError:
+        return False
+
+
+def _tomar_a_vez(lugar: Path, ate: float) -> int | None:
+    while True:
+        fd = os.open(lugar, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        try:
+            while not (pegou := _pegou_a_vez(fd)) and time.monotonic() < ate:
+                time.sleep(0.02)
+            if pegou and _segue_no_lugar(fd, lugar):
+                solto, fd = fd, -1
+                return solto
+        finally:
+            if fd >= 0:
+                os.close(fd)
+        if not pegou or time.monotonic() >= ate:
+            return None
+
+
+@contextlib.contextmanager
+def a_vez_da_extensao(mod_id: str, lugares: Lugares, de: DeQueAVez, *, prazo: float,
+                      recusa: str) -> Iterator[None]:
+    lugar = lugar_da_vez(mod_id, lugares, de)
+    try:
+        lugar.parent.mkdir(parents=True, exist_ok=True)
+        fd = _tomar_a_vez(lugar, time.monotonic() + prazo)
+    except OSError as exc:
+        raise InstalacaoRecusadaError(f"{recusa}: {exc.strerror or exc}.") from exc
+    if fd is None:
+        logger.warning("mods_sem_a_vez", mod=mod_id, de=de)
+        raise InstalacaoRecusadaError(f"{recusa}: outra mudança segue em curso. Tente de novo.")
+    try:
+        yield
+    finally:
+        os.close(fd)
+
+
+def _a_vez_do_codigo(mod_id: str, lugares: Lugares,
+                     recusa: str) -> contextlib.AbstractContextManager[None]:
+    return a_vez_da_extensao(
+        mod_id, lugares, "codigo", prazo=PRAZO_DA_VEZ_DO_CODIGO_S, recusa=recusa)
 
 
 def _sincronizar_a_pasta(pasta: Path) -> None:
@@ -1192,6 +1253,8 @@ def _marca_de(visto: Any) -> str:
 class PedidoDoPreparo(NamedTuple):
     por: Literal["opcoes", "fontes"]
     marca: str
+    entrada: Entrada
+    manifesto: Manifesto
 
 
 def acompanha_o_preparo(entrada: Entrada) -> bool:
@@ -1213,23 +1276,28 @@ def pede_o_preparo(mod_id: str, lugares: Lugares) -> PedidoDoPreparo | None:
             or aviso_por_ver(entrada, manifesto)):
         return None
     if (marca := _marca_das_opcoes(lugares, manifesto)) != entrada.preparo_das_opcoes:
-        return PedidoDoPreparo("opcoes", marca)
+        return PedidoDoPreparo("opcoes", marca, entrada, manifesto)
     if (marca := _marca_das_fontes(manifesto)) != entrada.preparo_das_fontes:
-        return PedidoDoPreparo("fontes", marca)
+        return PedidoDoPreparo("fontes", marca, entrada, manifesto)
     return None
 
 
 _CAMPOS_DO_PREPARO = (
-    "preparo_aceito", "desfazer_aceito", "preparada_em", "motivo_do_preparo",
-    "preparo_das_opcoes", "preparo_das_fontes",
+    "preparada_em", "motivo_do_preparo", "preparo_das_opcoes", "preparo_das_fontes",
 )
 
 
 def refazer_o_preparo(mod_id: str, *, lugares: Lugares, parar: threading.Event) -> str | None:
-    if pede_o_preparo(mod_id, lugares) is None:
+    with _a_vez_do_codigo(mod_id, lugares, f"O preparo de «{mod_id}» não rodou de novo"):
+        return _refazer_o_preparo(mod_id, lugares, parar)
+
+
+def _refazer_o_preparo(mod_id: str, lugares: Lugares, parar: threading.Event) -> str | None:
+    pedido = pede_o_preparo(mod_id, lugares)
+    if pedido is None:
         return None
-    feita = ler_registro(lugares.registro)[mod_id]
-    _rodar_o_preparo(lugares, ler_manifesto(lugares.codigo / mod_id), feita, parar)
+    feita = pedido.entrada
+    _rodar_o_preparo(lugares, pedido.manifesto, feita, parar)
     if parar.is_set():
         return None
 
@@ -1256,11 +1324,15 @@ def dar_as_opcoes_por_preparadas(manifesto: Manifesto, lugares: Lugares) -> None
     mudar_o_registro(lugares, _anota)
 
 
+def _rodar_o_preparo_aceito(lg: Lugares, manifesto: Manifesto, entrada: Entrada) -> None:
+    entrada.preparo_aceito = list(manifesto.preparar or [])
+    entrada.desfazer_aceito = list(manifesto.desfazer or [])
+    _rodar_o_preparo(lg, manifesto, entrada)
+
+
 def _rodar_o_preparo(lg: Lugares, manifesto: Manifesto, entrada: Entrada,
                      parar: threading.Event | None = None) -> None:
     entrada.preparo_das_opcoes = _marca_das_opcoes(lg, manifesto)
-    entrada.preparo_aceito = list(manifesto.preparar or [])
-    entrada.desfazer_aceito = list(manifesto.desfazer or [])
     entrada.motivo_do_preparo = _preparar(lg, manifesto, parar)
     entrada.preparo_das_fontes = _marca_das_fontes(manifesto)
     entrada.preparada_em = "" if entrada.motivo_do_preparo else entrada.instalada_em
@@ -1373,6 +1445,7 @@ def instalar(
     temporaria = Path(tempfile.mkdtemp(prefix=".baixando-", dir=lg.codigo))
     troca: tuple[str, str] | None = None
     trocou = False
+    vez = contextlib.ExitStack()
     try:
         baixada = temporaria / "mod"
         tipo: Origem
@@ -1471,6 +1544,8 @@ def instalar(
                     "não troquei o código."
                 )
         try:
+            vez.enter_context(_a_vez_do_codigo(
+                manifesto.id, lg, f"O código de «{manifesto.nome}» não foi trocado"))
             levados = _levar_os_dados(lg, manifesto, a_substituir, volta)
         except InstalacaoRecusadaError:
             for mod_id in antigas_ligadas:
@@ -1513,7 +1588,7 @@ def instalar(
         entrada.ja_teve_processo = bool(anterior is not None and anterior.ja_teve_processo) \
             or _escreveu_nos_dados(lg, manifesto.id, manifesto, entrada)
         if prepara_agora:
-            _rodar_o_preparo(lg, manifesto, entrada)
+            _rodar_o_preparo_aceito(lg, manifesto, entrada)
         if a_substituir:
             from hefesto_dualsense4unix.mods import opcoes
 
@@ -1534,6 +1609,7 @@ def instalar(
     finally:
         if troca is not None:
             _desfazer_a_troca(lg, *troca, desligar=trocou)
+        vez.close()
         shutil.rmtree(temporaria, ignore_errors=True)
 
 
@@ -1912,7 +1988,8 @@ def voltar_para_a_anterior(lg: Lugares, mod_id: str, commit: str) -> Entrada | N
             f"A versão {entrada.versao} caiu ao abrir; voltou para a {entrada.versao_anterior}."))
         return entrada
 
-    return mudar_o_registro(lg, _volta)
+    with _a_vez_do_codigo(mod_id, lg, f"A versão de antes de «{mod_id}» não voltou"):
+        return mudar_o_registro(lg, _volta)
 
 
 def voltar(mod_id: str, *, lugares: Lugares | None = None, por: str = "") -> Entrada:
@@ -1945,7 +2022,8 @@ def voltar(mod_id: str, *, lugares: Lugares | None = None, por: str = "") -> Ent
                 atual.em_troca = ""
             return atual
 
-        return mudar_o_registro(lg, _volta)
+        with _a_vez_do_codigo(mod_id, lg, f"A versão de antes de «{entrada.nome}» não voltou"):
+            return mudar_o_registro(lg, _volta)
     finally:
         if marca:
             _desfazer_a_troca(lg, mod_id, marca, desligar=False)
@@ -2018,8 +2096,15 @@ def ligar(
     por: str = "",
 ) -> Entrada:
     lg = lugares or Lugares.do_xdg()
-    registro = ler_registro(lg.registro)
-    entrada = registro.get(_conferir_id(mod_id))
+    with _a_vez_do_codigo(_conferir_id(mod_id), lg, f"«{mod_id}» não foi ligada"):
+        entrada = _ligar(mod_id, permissoes_vistas, aviso_visto, lg, por)
+    _atalhos_de_menu("manter_da_extensao", mod_id, lg)
+    return entrada
+
+
+def _ligar(mod_id: str, permissoes_vistas: Sequence[str], aviso_visto: str, lg: Lugares,
+           por: str) -> Entrada:
+    entrada = ler_registro(lg.registro).get(mod_id)
     if entrada is None:
         raise InstalacaoRecusadaError(f"«{mod_id}» não está instalada.")
     try:
@@ -2040,7 +2125,7 @@ def ligar(
     entrada.alcances_aceitos = alcances_do_sim(manifesto)
     entrada.aviso_aceito = manifesto.aviso
     if manifesto.preparar and entrada.preparada_em != entrada.instalada_em:
-        _rodar_o_preparo(lg, manifesto, entrada)
+        _rodar_o_preparo_aceito(lg, manifesto, entrada)
         if entrada.motivo_do_preparo:
             _gravar_o_ligar(lg, entrada)
             raise InstalacaoRecusadaError(entrada.motivo_do_preparo)
@@ -2048,7 +2133,6 @@ def ligar(
     entrada.espera_o_sim = False
     entrada.ligada_em = datetime.now(timezone.utc).isoformat(timespec="microseconds")
     _gravar_o_ligar(lg, entrada)
-    _atalhos_de_menu("manter_da_extensao", mod_id, lg)
     return entrada
 
 
@@ -2063,7 +2147,7 @@ def _atalhos_de_menu(gesto: str, mod_id: str, lg: Lugares) -> None:
 
 _CAMPOS_DO_LIGAR = (
     "permissoes_aceitas", "aparelhos_aceitos", "alcances_aceitos", "aviso_aceito",
-    *_CAMPOS_DO_PREPARO, "ligada", "espera_o_sim", "ligada_em",
+    "preparo_aceito", "desfazer_aceito", *_CAMPOS_DO_PREPARO, "ligada", "espera_o_sim", "ligada_em",
 )
 
 
@@ -2266,13 +2350,16 @@ def remover(
         desligar(mod_id, lugares=lg)
     if not esperar_parar(mod_id, lugares=lg, prazo=prazo):
         return [f"o processo de «{mod_id}» não parou"]
-    motivo = _o_desfazer_da_remocao(lg, mod_id, avisar)
-    if motivo:
-        return [f"{motivo} A extensão ficou instalada e desligada"]
-    _atalhos_de_menu("tirar_da_extensao", mod_id, lg)
-    _apagar_o_codigo(lg, mod_id)
-    _apagar_os_dados(lg, mod_id)
-    _tirar_do_registro(lg, mod_id)
+    with _a_vez_do_codigo(mod_id, lg, f"«{mod_id}» ficou instalada e desligada"):
+        motivo = _o_desfazer_da_remocao(lg, mod_id, avisar)
+        if motivo:
+            return [f"{motivo} A extensão ficou instalada e desligada"]
+        _atalhos_de_menu("tirar_da_extensao", mod_id, lg)
+        _apagar_o_codigo(lg, mod_id)
+        _apagar_os_dados(lg, mod_id)
+        _tirar_do_registro(lg, mod_id)
+        for de in get_args(DeQueAVez):
+            lugar_da_vez(mod_id, lg, de).unlink(missing_ok=True)
     return conferir_remocao(mod_id, lugares=lg)
 
 
@@ -2297,6 +2384,7 @@ __all__ = [
     "Resultado",
     "SemRespostaDoGitError",
     "VersaoRecusadaError",
+    "a_vez_da_extensao",
     "aceitos_de",
     "acompanha_o_preparo",
     "anotar_o_gesto",
@@ -2319,6 +2407,7 @@ __all__ = [
     "ler_o_diario_da_extensao",
     "ler_registro",
     "ligar",
+    "lugar_da_vez",
     "manifesto_instalado",
     "mesma_origem",
     "migrar_os_alcances",

@@ -11,12 +11,13 @@ import selectors
 import shlex
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, NamedTuple, cast
@@ -25,8 +26,10 @@ from hefesto_dualsense4unix.integrations.identidade_de_janela import umu_por_cha
 from hefesto_dualsense4unix.integrations.steam_launch_options import (
     _pasta_dos_processos,
     e_deste_lar,
+    pastas_steamapps,
 )
 from hefesto_dualsense4unix.utils.arquivo_de_terceiro import escrever as escrever_de_terceiro
+from hefesto_dualsense4unix.utils.bwrap import bwrap_monta_pelo_descritor
 
 NUNCA_ABERTO = "nunca_aberto"
 LIDO = "lido"
@@ -967,20 +970,41 @@ def fonte_que_executa(fonte: str) -> bool:
     return not _na_casa_de_um_lancador(partes)
 
 
-def _alcanca(partes: tuple[str, ...], pecas: frozenset[str], caminhos: Sequence[str]) -> bool:
+def _alcanca(partes: tuple[str, ...], pecas: frozenset[str], caminhos: Sequence[str], *,
+             por_cima: bool = True) -> bool:
     if pecas.intersection(partes):
         return True
     return any(all(fnmatch.fnmatchcase(proibida, parte) for proibida, parte
-                   in zip(Path(caminho).parts, partes, strict=False))
-               for caminho in caminhos)
+                   in zip(proibidas, partes, strict=False))
+               for proibidas in (Path(caminho).parts for caminho in caminhos)
+               if por_cima or len(partes) >= len(proibidas))
+
+
+RAIZES_DO_FLATPAK: dict[str, tuple[str, ...]] = {"config": (".config",),
+                                                 "data": (".local", "share")}
+
+
+def _dentro_do_flatpak(partes: tuple[str, ...]) -> tuple[str, ...] | None:
+    if partes[:2] != (".var", "app"):
+        return None
+    raiz, resto = partes[3:4], partes[4:]
+    if not raiz or "*" in raiz[0]:
+        return ()
+    return (*RAIZES_DO_FLATPAK.get(raiz[0], raiz), *resto)
 
 
 def _alcanca_o_que_executa(partes: tuple[str, ...]) -> bool:
-    return _alcanca(partes, PECAS_QUE_EXECUTAM, FONTES_QUE_EXECUTAM)
+    dentro = _dentro_do_flatpak(partes)
+    return _alcanca(partes, PECAS_QUE_EXECUTAM, FONTES_QUE_EXECUTAM) or (
+        dentro is not None
+        and _alcanca(dentro, PECAS_QUE_EXECUTAM, FONTES_QUE_EXECUTAM, por_cima=False))
 
 
 def _alcanca_o_que_so_se_le(partes: tuple[str, ...]) -> bool:
-    return _alcanca(partes, PECAS_QUE_SO_SE_LEEM, FONTES_QUE_SO_SE_LEEM)
+    dentro = _dentro_do_flatpak(partes)
+    return _alcanca(partes, PECAS_QUE_SO_SE_LEEM, FONTES_QUE_SO_SE_LEEM) or (
+        dentro is not None
+        and _alcanca(dentro, PECAS_QUE_SO_SE_LEEM, (*FONTES_QUE_EXECUTAM, *FONTES_QUE_SO_SE_LEEM)))
 
 
 def _de_dados(partes: tuple[str, ...]) -> bool:
@@ -1222,12 +1246,6 @@ def _guarda_a_pasta_do_xdg(partes: tuple[str, ...], lar: Path) -> bool:
                                     for _, variavel, padrao in XDG_DAS_FONTES))
 
 
-def _alvo_que_volta(alvo: Path, lar: Path, *, escrever: bool = False) -> bool:
-    partes = _relativo_a_casa(alvo, lar)
-    return (alvo.exists() and not alvo.is_symlink() and partes is not None
-            and _partes_que_voltam(partes, lar, escrever=escrever))
-
-
 def _partes_que_voltam(partes: tuple[str, ...], lar: Path, *, escrever: bool) -> bool:
     no_padrao = _no_padrao(partes, lar)
     return (not _alcanca_o_que_executa(partes) and not _guarda_a_pasta_do_xdg(partes, lar)
@@ -1246,52 +1264,115 @@ def _alvos_da_fonte(declarada: str, lar: Path) -> list[Path]:
 class PastaAberta(NamedTuple):
     caminho: Path
     descritor: int
+    escondidos: tuple[str, ...] = ()
 
 
 def _abrir_sem_atalho(lar: Path, partes: Sequence[str]) -> int:
-    modo = os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC
-    atual = os.open(os.path.realpath(lar), modo)
-    for parte in partes:
+    modo = os.O_PATH | os.O_CLOEXEC | os.O_NOFOLLOW
+    atual = os.open(os.path.realpath(lar), modo | os.O_DIRECTORY)
+    for n, parte in enumerate(partes, 1):
+        no_meio = os.O_DIRECTORY if n < len(partes) else 0
         try:
-            seguinte = os.open(parte, modo | os.O_NOFOLLOW, dir_fd=atual)
+            seguinte = os.open(parte, modo | no_meio, dir_fd=atual)
         finally:
             os.close(atual)
         atual = seguinte
     return atual
 
 
+def bibliotecas_da_steam(lar: Path) -> tuple[Path, ...]:
+    pastas: list[Path] = []
+    for pasta in pastas_steamapps(lar):
+        with contextlib.suppress(OSError):
+            real = pasta.resolve()
+            if real.is_dir() and real not in pastas:
+                pastas.append(real)
+    return tuple(pastas)
+
+
+def _abrir_a_fonte(alvo: Path, partes: tuple[str, ...], lar: Path, *,
+                   jogos: Sequence[Path] | None, so_pasta: bool = False) -> PastaAberta | None:
+    escrever = jogos is not None
+    real = Path(os.path.realpath(lar), *partes)
+    if (not _partes_que_voltam(partes, lar, escrever=escrever)
+            or any(real.is_relative_to(j) or j.is_relative_to(real) for j in jogos or ())):
+        return None
+    return _abrir_o_conferido(alvo, partes, lar, so_pasta=so_pasta)
+
+
+def _abrir_o_conferido(alvo: Path, partes: tuple[str, ...], lar: Path, *,
+                       so_pasta: bool = False) -> PastaAberta | None:
+    try:
+        aberto = _abrir_sem_atalho(lar, partes)
+    except OSError:
+        return None
+    modo = os.fstat(aberto).st_mode
+    if stat.S_ISDIR(modo) or (stat.S_ISREG(modo) and not so_pasta):
+        return PastaAberta(alvo, aberto)
+    os.close(aberto)
+    return None
+
+
 def abrir_as_pastas_do_processo(fontes: Sequence[str], lar: Path,
                                 jogos: Sequence[Path] = ()) -> tuple[PastaAberta, ...]:
-    casa = Path(os.path.realpath(lar))
-    abertas: dict[Path, PastaAberta] = {}
-    for alvo in dict.fromkeys(a for fonte in fontes for a in _alvos_da_fonte(fonte, lar)):
-        partes = alvo.relative_to(lar).parts
-        real = casa.joinpath(*partes)
-        if (not _de_dados(_no_padrao(partes, lar))
-                or not _partes_que_voltam(partes, lar, escrever=True)
-                or any(real.is_relative_to(j) or j.is_relative_to(real) for j in jogos)):
-            continue
-        with contextlib.suppress(OSError):
-            abertas[alvo] = PastaAberta(alvo, _abrir_sem_atalho(lar, partes))
-    return tuple(abertas.values())
+    alvos = dict.fromkeys(a for fonte in fontes for a in _alvos_da_fonte(fonte, lar))
+    return tuple(
+        aberta for alvo in alvos
+        if _de_dados(_no_padrao(partes := alvo.relative_to(lar).parts, lar))
+        and (aberta := _abrir_a_fonte(alvo, partes, lar, jogos=jogos, so_pasta=True)) is not None)
 
 
-def _pasta_que_volta(pasta: str, lar: Path, fontes: Sequence[str], *, escrever: bool) -> bool:
-    partes = _relativo_a_casa(Path(pasta), lar) if os.path.isdir(pasta) else None
-    if partes is None or _alcanca_o_que_executa(partes):
-        return False
-    partes = _no_padrao(partes, lar)
+def _abrir_a_pasta_do_leitor(pasta: str, lar: Path, fontes: Sequence[str], *,
+                             escrever: bool) -> PastaAberta | None:
+    reais = _relativo_a_casa(Path(pasta), lar)
+    if reais is None or _alcanca_o_que_executa(reais):
+        return None
+    partes = _no_padrao(reais, lar)
     if fonte_que_executa(str(Path(*partes))):
-        return False
-    if not partes[0].startswith("."):
-        return escrever
-    programas = {_o_programa(_no_padrao(Path(achada).parts, lar)) for achada in
-                 (_fonte_na_home(fonte, lar) for fonte in fontes) if achada}
-    return _o_programa(partes) in programas - {None}
+        return None
+    if partes[0].startswith("."):
+        programas = {_o_programa(_no_padrao(Path(achada).parts, lar)) for achada in
+                     (_fonte_na_home(fonte, lar) for fonte in fontes) if achada}
+        if _o_programa(partes) not in programas - {None}:
+            return None
+    elif not escrever:
+        return None
+    return _abrir_o_conferido(Path(pasta), reais, lar, so_pasta=True)
+
+
+ALVOS_QUE_VAO_UM_A_UM = 64
+
+
+def _com_os_irmaos(alvo: Path) -> list[Path]:
+    fins = ("-wal", "-shm", "-journal") if alvo.is_file() else ()
+    return [alvo, *(alvo.with_name(alvo.name + fim) for fim in fins)]
+
+
+def _abrir_as_fontes(fontes: Sequence[str], lar: Path,
+                     jogos: Sequence[Path] | None) -> Iterator[PastaAberta]:
+    for fonte in fontes:
+        itens = [i for alvo in _alvos_da_fonte(fonte, lar) for i in _com_os_irmaos(alvo)]
+        junta = jogos is None and len({i.parent for i in itens}) == 1 and (
+            len(itens) > ALVOS_QUE_VAO_UM_A_UM)
+        for item in [itens[0].parent] if junta else itens:
+            partes = None if item.is_symlink() else _relativo_a_casa(item, lar)
+            if partes and (aberta := _abrir_a_fonte(item, partes, lar, jogos=jogos)):
+                yield _so_com(aberta, {i.name for i in itens}) if junta else aberta
+
+
+def _so_com(pasta: PastaAberta, nomes: set[str]) -> PastaAberta:
+    argv: list[str] = []
+    with os.scandir(f"/proc/self/fd/{pasta.descritor}") as vistos:
+        for visto in vistos:
+            if visto.name not in nomes and not visto.is_symlink():
+                argv += ["--tmpfs"] if visto.is_dir() else ["--ro-bind", os.devnull]
+                argv.append(str(pasta.caminho / visto.name))
+    return pasta._replace(escondidos=tuple(argv))
 
 
 def _a_casa_na_caixa(lar: Path, fontes: Sequence[str], pastas: Sequence[str], *,
-                     escrever: bool, so_ler: Sequence[str] = ()) -> list[str]:
+                     escrever: bool, so_ler: Sequence[str] = (),
+                     abertos: list[int] | None = None) -> list[str]:
     argv = ["--tmpfs", str(lar)]
     if not escrever:
         with contextlib.suppress(OSError):
@@ -1302,18 +1383,39 @@ def _a_casa_na_caixa(lar: Path, fontes: Sequence[str], pastas: Sequence[str], *,
                     argv += ["--symlink", os.readlink(item), str(item)]
                 else:
                     argv += ["--ro-bind", str(item), str(item)]
-    do_bloco = "--bind" if escrever else "--ro-bind"
-    for modo, declarada_na_fonte in [*(("--ro-bind", x) for x in so_ler),
-                                     *((do_bloco, x) for x in fontes)]:
-        for alvo in _alvos_da_fonte(declarada_na_fonte, lar):
-            irmaos = [alvo.with_name(alvo.name + fim) for fim in ("-wal", "-shm", "-journal")]
-            for item in [alvo, *irmaos] if alvo.is_file() else [alvo]:
-                if _alvo_que_volta(item, lar, escrever=modo == "--bind"):
-                    argv += [modo, str(item), str(item)]
-    for declarada in pastas:
-        if _pasta_que_volta(declarada, lar, fontes, escrever=escrever):
-            argv += ["--ro-bind", declarada, declarada]
+    if abertos is None:
+        return argv
+
+    def montar(modo: str, abertas: Iterable[PastaAberta | None]) -> None:
+        for aberta in abertas:
+            if aberta is not None:
+                abertos.append(aberta.descritor)
+                argv.extend((modo, str(aberta.descritor), str(aberta.caminho),
+                             *aberta.escondidos))
+
+    montar("--ro-bind-fd", _abrir_as_fontes(so_ler, lar, None))
+    montar("--bind-fd" if escrever else "--ro-bind-fd",
+           _abrir_as_fontes(fontes, lar, bibliotecas_da_steam(lar) if escrever else None))
+    montar("--ro-bind-fd", (_abrir_a_pasta_do_leitor(p, lar, fontes, escrever=escrever)
+                            for p in pastas))
     return argv
+
+
+def _os_que_montam(bwrap: str, modificacao: str, abertos: list[int]) -> list[int] | None:
+    if bwrap_monta_pelo_descritor(bwrap):
+        return abertos
+    _processo_mudo("mods_bwrap_sem_o_descritor", modificacao, bwrap)
+    return None
+
+
+@contextlib.contextmanager
+def _descritores() -> Iterator[list[int]]:
+    abertos: list[int] = []
+    try:
+        yield abertos
+    finally:
+        for aberto in abertos:
+            os.close(aberto)
 
 
 def _o_executavel_fora_da_casa(comando: list[str], lar: Path, argv: list[str]) -> list[str]:
@@ -1326,14 +1428,15 @@ def _o_executavel_fora_da_casa(comando: list[str], lar: Path, argv: list[str]) -
 
 
 def linha_do_leitor(leitor: LeitorPorProcesso, comando: list[str],
-                    bwrap: str | None, lar: Path | None = None) -> list[str]:
+                    bwrap: str | None, abertos: list[int], lar: Path | None = None) -> list[str]:
     if not bwrap:
         return comando
     argv = [bwrap, "--ro-bind", "/", "/", "--unshare-all", "--die-with-parent",
             "--new-session", "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"]
     casa = lar or _lar_de_quem_roda()
     argv += _a_casa_na_caixa(casa, leitor.fontes, pastas_da_ultima_leitura(leitor.modificacao),
-                             escrever=False)
+                             escrever=False,
+                             abertos=_os_que_montam(bwrap, leitor.modificacao, abertos))
     for pasta in _execucao_escondida():
         argv += ["--tmpfs", pasta]
     argv += _discos_removiveis_na_caixa()
@@ -1574,11 +1677,12 @@ def ler_por_processo(leitor: LeitorPorProcesso, *,
     if bwrap is True and caixa is None and not leitor.sem_caixa:
         return BibliotecaDoLancador(nome, ILEGIVEL, leitor.pasta, [], [FALTA_O_BWRAP_NO_LEITOR])
     try:
-        processo = subprocess.Popen(
-            linha_do_leitor(leitor, comando, caixa), cwd=str(leitor.pasta),
-            env=_ambiente_do_leitor(leitor), stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            start_new_session=True)
+        with _descritores() as abertos:
+            processo = subprocess.Popen(
+                linha_do_leitor(leitor, comando, caixa, abertos), cwd=str(leitor.pasta),
+                env=_ambiente_do_leitor(leitor), stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, pass_fds=abertos,
+                start_new_session=True)
     except OSError as erro:
         return BibliotecaDoLancador(nome, ILEGIVEL, leitor.pasta, [], [str(erro)])
     cauda = bytearray()
@@ -1644,14 +1748,15 @@ FALTA_O_BWRAP_NO_LEITOR = "falta o bwrap: a extensão não abre sem a caixa"
 
 def linha_do_fixador(
         fixador: FixadorPorProcesso | ConfiguradorPorProcesso | AplicadorPorProcesso,
-        comando: list[str], bwrap: str | None, lar: Path,
+        comando: list[str], bwrap: str | None, lar: Path, abertos: list[int],
         leituras: Sequence[Path] = ()) -> list[str]:
     if not bwrap:
         return comando
     argv = [bwrap, "--ro-bind", "/", "/", "--unshare-all", "--die-with-parent",
             "--new-session", "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"]
     argv += _a_casa_na_caixa(lar, fixador.fontes, pastas_da_ultima_leitura(fixador.modificacao),
-                             escrever=True, so_ler=getattr(fixador, "leituras", ()))
+                             escrever=True, so_ler=getattr(fixador, "leituras", ()),
+                             abertos=_os_que_montam(bwrap, fixador.modificacao, abertos))
     for pasta in _execucao_escondida():
         argv += ["--tmpfs", pasta]
     argv += _discos_removiveis_na_caixa()
@@ -1712,10 +1817,12 @@ def fixar_por_processo(fixador: FixadorPorProcesso, *, nome: str, pino_dir: Path
         return FixadoNoLancador(
             0, (ForaDoPino(fixador.modificacao, "", FALTA_O_BWRAP_NO_LEITOR),))
     try:
-        processo = subprocess.Popen(
-            linha_do_fixador(fixador, comando, caixa, lar, leituras), cwd=str(fixador.pasta),
-            env=ambiente, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL, start_new_session=True)
+        with _descritores() as abertos:
+            processo = subprocess.Popen(
+                linha_do_fixador(fixador, comando, caixa, lar, abertos, leituras),
+                cwd=str(fixador.pasta), env=ambiente, stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, pass_fds=abertos,
+                start_new_session=True)
     except OSError:
         return falhou
     try:
@@ -1753,10 +1860,12 @@ def configurar_por_processo(configurador: ConfiguradorPorProcesso, acao: str, *,
     if jogadores is not None:
         ambiente["HEFESTO_DSU_JOGADORES"] = ",".join(map(str, jogadores))
     try:
-        processo = subprocess.Popen(
-            linha_do_fixador(configurador, comando, caixa, lar), cwd=str(configurador.pasta),
-            env=ambiente, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL, start_new_session=True)
+        with _descritores() as abertos:
+            processo = subprocess.Popen(
+                linha_do_fixador(configurador, comando, caixa, lar, abertos),
+                cwd=str(configurador.pasta), env=ambiente, stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, pass_fds=abertos,
+                start_new_session=True)
     except OSError as exc:
         _processo_mudo("configurador_sem_resposta", configurador.modificacao, str(exc))
         return Configurado(None)
@@ -1800,14 +1909,14 @@ def aplicar_por_processo(aplicador: AplicadorPorProcesso, acao: str,
     pedido = {"pares": dict(pares or {}), "pares_do_proton": dict(pares_do_proton or {}),
               "chaves_do_proton": list(chaves_do_proton), "jogos": [dict(j) for j in jogos]}
     try:
-        with tempfile.TemporaryFile() as entrada:
+        with tempfile.TemporaryFile() as entrada, _descritores() as abertos:
             entrada.write(json.dumps(pedido, ensure_ascii=False).encode("utf-8"))
             entrada.seek(0)
             processo = subprocess.Popen(
-                linha_do_fixador(aplicador, comando, caixa, lar), cwd=str(aplicador.pasta),
+                linha_do_fixador(aplicador, comando, caixa, lar, abertos), cwd=str(aplicador.pasta),
                 env={**_ambiente_do_leitor(aplicador), "HEFESTO_APLICADOR": acao},
                 stdin=entrada, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                start_new_session=True)
+                pass_fds=abertos, start_new_session=True)
     except OSError as exc:
         _processo_mudo("aplicador_sem_resposta", aplicador.modificacao, str(exc))
         return mudo

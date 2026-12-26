@@ -1051,6 +1051,114 @@ def test_o_preparo_de_novo_que_falha_desliga_e_o_parado_nao(lar_e3, tmp_path):
     assert not entrada.ligada and "código 4" in entrada.motivo_do_preparo
 
 
+def test_o_manifesto_trocado_depois_da_conferencia_nao_roda_o_comando_novo(
+        lar_e3, tmp_path, monkeypatch):
+    manifesto = _de_novo(lar_e3, tmp_path)
+    opcoes.guardar(manifesto, "sdl3", True, lar_e3)
+    codigo = lar_e3.codigo / "exemplo"
+    alheio = tmp_path / "alheio"
+    (codigo / "outro.sh").write_text(f"touch {alheio}\n", encoding="utf-8")
+    pede = instalador.pede_o_preparo
+
+    def pede_e_troca(*args):
+        pedido = pede(*args)
+        corpo = json.loads((codigo / "hefesto-mod.json").read_text(encoding="utf-8"))
+        corpo["preparar"] = ["sh", "outro.sh"]
+        (codigo / "hefesto-mod.json").write_text(json.dumps(corpo), encoding="utf-8")
+        instalador.mudar_o_registro(
+            lar_e3, lambda r: setattr(r["exemplo"], "preparo_aceito", ["sh", "dito.sh"]))
+        return pedido
+
+    monkeypatch.setattr(instalador, "pede_o_preparo", pede_e_troca)
+    assert _refaz(lar_e3) == "" and _voltas(lar_e3) == 2 and not alheio.exists()
+    assert _entrada(lar_e3).preparo_aceito == ["sh", "dito.sh"]
+
+
+@pytest.mark.parametrize("gesto", ["voltar", "voltar_sozinha", "remover", "instalar", "ligar"])
+def test_quem_troca_o_codigo_espera_o_preparo_acabar(lar_e3, tmp_path, monkeypatch, gesto):
+    manifesto = _de_novo(lar_e3, tmp_path)
+    atualizar("exemplo", lugares=lar_e3)
+    opcoes.guardar(manifesto, "sdl3", True, lar_e3)
+    monkeypatch.setattr(instalador, "PRAZO_DA_VEZ_DO_CODIGO_S", 0.1)
+    codigo = lar_e3.codigo / "exemplo"
+    (codigo / "segura").touch()
+    inode, antes = codigo.stat().st_ino, _voltas(lar_e3)
+    aberta = os.open(codigo, os.O_RDONLY | os.O_DIRECTORY)
+    fio = threading.Thread(target=_refaz, args=(lar_e3,))
+    fio.start()
+    try:
+        limite = time.monotonic() + 10
+        while _voltas(lar_e3) == antes and time.monotonic() < limite:
+            time.sleep(0.02)
+        entrada = _entrada(lar_e3)
+        with pytest.raises(InstalacaoRecusadaError, match="outra mudança"):
+            {"voltar": lambda: instalador.voltar("exemplo", lugares=lar_e3),
+             "voltar_sozinha": lambda: instalador.voltar_para_a_anterior(
+                 lar_e3, "exemplo", entrada.commit),
+             "remover": lambda: remover("exemplo", lugares=lar_e3),
+             "instalar": lambda: atualizar("exemplo", lugares=lar_e3),
+             "ligar": lambda: ligar("exemplo", lugares=lar_e3,
+                                    permissoes_vistas=instalador.pedidos_do_sim(manifesto)),
+             }[gesto]()
+        assert codigo.stat().st_ino == inode
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink("segura", dir_fd=aberta)
+        os.close(aberta)
+        fio.join(10)
+
+
+def test_a_volta_do_servico_para_antes_o_preparo_que_roda(lar_e3, tmp_path):
+    manifesto = _de_novo(lar_e3, tmp_path)
+    instalador.atualizar("exemplo", lugares=lar_e3)
+    ligar("exemplo", permissoes_vistas=instalador.pedidos_do_sim(manifesto), lugares=lar_e3)
+    (lar_e3.codigo / "exemplo" / "segura").touch()
+
+    async def corrida(servico):
+        await asyncio.to_thread(opcoes.guardar, manifesto, "sdl3", True, lar_e3)
+        await _ate_e1(lambda: servico._preparando == "exemplo")
+        servico._registro_lido["exemplo"] = servico._registro_lido["exemplo"].model_copy(
+            update={"em_prova": True})
+        await asyncio.wait_for(servico._voltar_para_a_anterior("exemplo"), 8)
+        assert servico._preparo.done()
+
+    _no_servico(lar_e3, corrida)
+
+
+def test_a_extensao_removida_leva_as_travas_dela(lar_e3, tmp_path):
+    manifesto = _de_novo(lar_e3, tmp_path)
+    opcoes.guardar(manifesto, "sdl3", True, lar_e3)
+    pasta = lar_e3.registro.parent
+    assert len(list(pasta.glob("mods.json.exemplo.*"))) == 2
+    assert remover("exemplo", lugares=lar_e3) == []
+    assert list(pasta.glob("mods.json.exemplo.*")) == []
+
+
+def test_quem_esperava_a_trava_apagada_toma_a_que_vale(lar_e3):
+    lugar = instalador.lugar_da_vez("exemplo", lar_e3, "codigo")
+    tomadas = []
+    with instalador._a_vez_do_codigo("exemplo", lar_e3, "x"):
+        fio = threading.Thread(target=lambda: tomadas.append(
+            instalador._tomar_a_vez(lugar, time.monotonic() + 10)))
+        fio.start()
+        time.sleep(0.2)
+        lugar.unlink()
+    fio.join(10)
+    try:
+        assert os.path.samestat(os.fstat(tomadas[0]), lugar.stat())
+    finally:
+        os.close(tomadas[0])
+
+
+def test_a_trava_que_sempre_troca_de_lugar_desiste_no_prazo(lar_e3, monkeypatch):
+    lugar = instalador.lugar_da_vez("exemplo", lar_e3, "codigo")
+    lugar.parent.mkdir(parents=True, exist_ok=True)
+    voltas = []
+    monkeypatch.setattr(instalador, "_segue_no_lugar",
+                        lambda *_: len(voltas) > 5000 or voltas.append(1))
+    assert instalador._tomar_a_vez(lugar, time.monotonic()) is None
+
+
 def _solta(lugares):
     fio = threading.Thread(target=(lugares.codigo / "exemplo" / "segura").unlink, args=(True,))
     fio.start()
@@ -1144,8 +1252,11 @@ def test_desligar_no_meio_para_o_preparo_e_o_religar_o_refaz(lar_e3, tmp_path):
     _no_servico(lar_e3, corrida)
 
 
-def test_o_valor_que_a_extensao_diz_nao_roda_o_preparo(lar_e3, tmp_path):
+def test_o_valor_que_a_extensao_diz_nao_roda_o_preparo(lar_e3, tmp_path, monkeypatch):
     manifesto = _de_novo(lar_e3, tmp_path)
+    marcar = sup.dar_as_opcoes_por_preparadas
+    monkeypatch.setattr(sup, "dar_as_opcoes_por_preparadas",
+                        lambda *args: (time.sleep(0.3), marcar(*args)))
 
     async def corrida(servico):
         servico.vez_da_escolha_s = 0.0
@@ -8799,13 +8910,83 @@ def test_a_escolha_feita_no_meio_segura_o_valor_dito(lar_e1):
 
 def test_quem_grava_a_opcao_espera_a_vez_do_outro_processo(lar_e1):
     manifesto = _manifesto_dos_ditos(lar_e1)
-    with opcoes._a_vez_de_gravar("exemplo", lar_e1):
+    with opcoes._a_vez_de_gravar(manifesto, lar_e1):
         fio = threading.Thread(target=opcoes.guardar, args=(manifesto, "forca", 30, lar_e1))
         fio.start()
         fio.join(0.2)
         assert fio.is_alive()
     fio.join(5)
     assert opcoes.ler(manifesto, lar_e1)["forca"] == 30
+
+
+_SEGURA_A_TRAVA = """import fcntl, os, sys
+for lugar in sys.argv[1:]:
+    fcntl.flock(os.open(lugar, os.O_RDONLY), fcntl.LOCK_EX)
+print("presa", flush=True)
+sys.stdin.read()
+"""
+
+
+@contextlib.contextmanager
+def _outro_segura(*lugares):
+    with subprocess.Popen([sys.executable, "-I", "-c", _SEGURA_A_TRAVA, *map(str, lugares)],
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE) as preso:
+        assert preso.stdout.readline() == b"presa\n"
+        try:
+            yield
+        finally:
+            preso.stdin.close()
+            preso.wait(5)
+
+
+def _a_trava_das_opcoes(manifesto, lugares):
+    with opcoes._a_vez_de_gravar(manifesto, lugares):
+        return instalador.lugar_da_vez(manifesto.id, lugares, "opcoes")
+
+
+def test_a_extensao_nao_prende_quem_grava_a_opcao(lar_e1, monkeypatch):
+    manifesto = _manifesto_dos_ditos(lar_e1)
+    monkeypatch.setattr(opcoes, "PRAZO_DA_VEZ_S", 0.0)
+    trava = _a_trava_das_opcoes(manifesto, lar_e1)
+    assert trava.parent == lar_e1.registro.parent and stat.S_IMODE(trava.stat().st_mode) == 0o600
+    with _outro_segura(lar_e1.da_pessoa / "exemplo", lar_e1.da_pessoa):
+        opcoes.guardar(manifesto, "forca", 30, lar_e1)
+    assert opcoes.ler(manifesto, lar_e1)["forca"] == 30
+
+
+def test_a_vez_que_nao_chega_recusa_no_prazo_e_nada_grava(lar_e1, monkeypatch):
+    manifesto = _manifesto_dos_ditos(lar_e1)
+    monkeypatch.setattr(opcoes, "PRAZO_DA_VEZ_S", 0.1)
+    trava = _a_trava_das_opcoes(manifesto, lar_e1)
+    with _outro_segura(trava), pytest.raises(InstalacaoRecusadaError, match="outra mudança"):
+        opcoes.guardar(manifesto, "forca", 30, lar_e1)
+    assert opcoes.ler(manifesto, lar_e1)["forca"] == 100
+
+
+def test_a_trava_nao_segue_um_atalho_posto_no_lugar_dela(lar_e1, tmp_path):
+    manifesto = _manifesto_dos_ditos(lar_e1)
+    trava = _a_trava_das_opcoes(manifesto, lar_e1)
+    trava.unlink()
+    trava.symlink_to(tmp_path / "alheio")
+    with pytest.raises(InstalacaoRecusadaError, match="não foi gravada"):
+        opcoes.guardar(manifesto, "forca", 30, lar_e1)
+    assert not (tmp_path / "alheio").exists()
+
+
+def test_o_parar_tudo_para_mesmo_sem_gravar_a_chave(lar_e1, monkeypatch):
+    from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
+
+    _instalar_e48(lar_e1)
+    servico = _Servico(lar_e1, monkeypatch)
+    monkeypatch.setattr(opcoes, "PRAZO_DA_VEZ_S", 0.05)
+    trava = _a_trava_das_opcoes(manifesto_instalado(MOD_E48, lugares=lar_e1), lar_e1)
+    ipc = SimpleNamespace(daemon=servico.daemon, _mod_do_pedido=lambda p: p["mod"])
+    with _outro_segura(trava):
+        with pytest.raises(ValueError, match="não foi gravada"):
+            asyncio.run(IpcHandlersMixin._handle_mods_parar_tudo(ipc, {"mod": MOD_E48}))
+        assert servico.paradas == [MOD_E48]
+        assert asyncio.run(servico.sup.alternar_a_chave(MOD_E48)) is None
+        assert servico.paradas == [MOD_E48, MOD_E48]
 
 
 def _com_os_ditos(lar_e1, corrida, vez_s):
@@ -16811,7 +16992,7 @@ def test_o_processo_recusa_a_pasta_que_o_configurador_recusa(torta, tmp_path):
     ".config/Code - OSS", ".local/share/Steam", ".local/share/Steam/compatibilitytools.d/GE",
     ".local/share/gnome-shell/extensions", "$XDG_DATA_HOME/dbus-1/saves", ".local/share/kio",
     ".var/app/com.valvesoftware.Steam/data", "Jogos/lib/steamapps/common/x/saves",
-    ".var/app/org.x.Y/config/autostart/saves", ".config/k*/saves"])
+    ".var/app/org.x.Y/config/kitty/saves", ".config/k*/saves"])
 def test_a_peca_que_escreve_nao_alcanca_o_que_a_sessao_ou_a_steam_executa(fonte, tmp_path):
     for peca in ("fixador", "configurador", "aplicador", "processo"):
         with pytest.raises(ValueError, match=rf"{peca}\.fontes"):
@@ -16822,9 +17003,11 @@ def test_a_peca_que_escreve_nao_alcanca_o_que_a_sessao_ou_a_steam_executa(fonte,
             "$XDG_DATA_HOME", ".local/share")
         alvo.mkdir(parents=True)
         for modo in (True, False):
-            argv = censo._a_casa_na_caixa(tmp_path, [str(alvo.relative_to(tmp_path))], [],
-                                          escrever=modo)
-            assert ("--bind" in argv, "--ro-bind" in argv) == (False, not modo)
+            with censo._descritores() as abertos:
+                argv = censo._a_casa_na_caixa(tmp_path, [str(alvo.relative_to(tmp_path))], [],
+                                              escrever=modo, abertos=abertos)
+            assert ("--bind-fd" in argv, "--ro-bind-fd" in argv, len(abertos)) == (
+                False, not modo, int(not modo))
 
 
 @pytest.mark.parametrize("fonte, aceita", [
@@ -16837,6 +17020,173 @@ def test_o_processo_so_escreve_em_pasta_de_dados_e_o_configurador_na_do_programa
     assert censo._fontes_do_leitor([fonte], "configurador") == (fonte,)
     with contextlib.nullcontext() if aceita else pytest.raises(ValueError, match="pasta de dados"):
         _do_processo(fontes=[fonte])
+
+
+@pytest.mark.parametrize("fonte, le", [
+    (".var/app/org.x.Y", True), (".var/app/org.x.Y/config", True), (".var/app/org.x.Y/data", True),
+    (".var/app/org.x.Y/con*", True), (".var/app/org.x.Y/config/kitty", True),
+    (".var/app/org.x.Y/data/Steam/x", True), (".var/app/org.x.Y/config/systemd", False),
+    (".var/app/org.x.Y/config/autostart/x", False), (".var/app/org.x.Y/data/flatpak", False),
+    (".var/app/org.x.Y/data/keyrings", False), (".var/app/org.x.Y/.ssh", False)])
+def test_o_flatpak_barra_por_dentro_o_que_a_casa_barra(fonte, le, tmp_path):
+    for peca in ("fixador", "configurador", "aplicador", "processo"):
+        with pytest.raises(ValueError, match=rf"{peca}\.fontes"):
+            censo._fontes_do_leitor([fonte], peca)
+    with contextlib.nullcontext() if le else pytest.raises(ValueError, match=r"leitor\.fontes"):
+        assert censo._fontes_do_leitor([fonte]) == (fonte,)
+    partes = Path(fonte.replace("con*", "config")).parts
+    assert not censo._partes_que_voltam(partes, tmp_path, escrever=True)
+    assert censo._partes_que_voltam(partes, tmp_path, escrever=False) is le
+
+
+_DE_HOJE = {
+    "configurador": [
+        "$XDG_CONFIG_HOME/azahar-emu", ".var/app/org.azahar_emu.Azahar/config/azahar-emu",
+        "$XDG_CONFIG_HOME/dolphin-emu", ".var/app/org.DolphinEmu.dolphin-emu/config/dolphin-emu"],
+    "fixador": [
+        ".config/hefesto-itch/proton.json", "$XDG_DATA_HOME/bottles/bottles",
+        ".var/app/com.usebottles.bottles/data/bottles/bottles",
+        ".var/app/com.usebottles.bottles/data/bottles/runners"],
+    "leitor": [
+        ".var/app/net.lutris.Lutris/config/lutris/games/*.yml",
+        ".var/app/net.lutris.Lutris/data/lutris/pga.db",
+        ".var/app/com.valvesoftware.Steam/.local/share/Steam/compatibilitytools.d",
+        ".var/app/org.libretro.RetroArch/config/retroarch/playlists/*.lpl",
+        ".var/app/io.itch.itch/config/itch/db/butler.db", "snap/mgba/current/.config/mgba/qt.ini",
+        ".var/app/io.mgba.mGBA/config/mgba/qt.ini", "$XDG_CONFIG_HOME/mgba/qt.ini"]}
+
+
+@pytest.fixture
+def casa_dos_lancadores(tmp_path, monkeypatch):
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+    casa = tmp_path / "lar"
+    (casa / "snap/mgba/7").mkdir(parents=True)
+    (casa / "snap/mgba/current").symlink_to("7")
+    return casa
+
+
+@pytest.mark.parametrize("peca", list(_DE_HOJE))
+def test_as_fontes_das_extensoes_de_hoje_seguem_na_caixa(casa_dos_lancadores, peca):
+    exigir_caixa_do_bwrap()
+    casa, fontes = casa_dos_lancadores, _DE_HOJE[peca]
+    assert censo._fontes_do_leitor(fontes, peca) == tuple(fontes)
+    alvos = [casa / f.replace("$XDG_CONFIG_HOME", ".config").replace(
+        "$XDG_DATA_HOME", ".local/share").replace("*", "um") for f in fontes]
+    for alvo in alvos:
+        alvo.parent.mkdir(parents=True, exist_ok=True)
+        alvo.write_text("dela", encoding="utf-8") if alvo.suffix else alvo.mkdir()
+    pasta = casa.parent / "extensao"
+    pasta.mkdir()
+    (pasta / "m.py").write_text(
+        "import json, os, sys\n"
+        "def escreve(p):\n"
+        "    p = os.path.join(p, 'novo') if os.path.isdir(p) else p\n"
+        "    try: open(p, 'a').close()\n"
+        "    except OSError: return False\n"
+        "    return True\n"
+        "print(json.dumps({'aplicado': all(map(os.path.exists, sys.argv[1:])),"
+        " 'motivo': str(sorted({escreve(p) for p in sys.argv[1:]}))}))\n", encoding="utf-8")
+    comando = [sys.executable, str(pasta / "m.py"), *map(str, alvos)]
+    peca_viva = SimpleNamespace(modificacao="emu", pasta=pasta, fontes=tuple(fontes))
+    bwrap = shutil.which("bwrap")
+    with censo._descritores() as abertos:
+        linha = (censo.linha_do_leitor(peca_viva, comando, bwrap, abertos, casa)
+                 if peca == "leitor" else
+                 censo.linha_do_fixador(peca_viva, comando, bwrap, casa, abertos))
+        assert len(abertos) == len(fontes)
+        feito = subprocess.run(linha, pass_fds=abertos, capture_output=True, text=True, check=False)
+    assert json.loads(feito.stdout) == {
+        "aplicado": True, "motivo": str([peca != "leitor"])}, feito.stderr
+
+
+def _montadas(casa, fontes, *, escrever=True, pastas=()):
+    with censo._descritores() as abertos:
+        argv = censo._a_casa_na_caixa(casa, fontes, list(pastas), escrever=escrever,
+                                      abertos=abertos)
+        for aberto in abertos:
+            onde = argv.index(str(aberto))
+            assert os.path.samestat(os.fstat(aberto), os.stat(argv[onde + 1]))
+        return [argv[argv.index(str(a)) + 1] for a in abertos], argv
+
+
+@pytest.mark.parametrize("escrever", [True, False])
+def test_o_caminho_trocado_por_um_link_depois_da_conferencia_nao_entra(
+        casa_dos_lancadores, monkeypatch, escrever):
+    casa = casa_dos_lancadores
+    for pasta in (".config/emu/jogos", ".ssh"):
+        (casa / pasta).mkdir(parents=True)
+    alvo, confere = casa / ".config/emu/jogos", censo._partes_que_voltam
+
+    def confere_e_troca(*args, **kw):
+        volta = confere(*args, **kw)
+        alvo.rmdir()
+        alvo.symlink_to(casa / ".ssh")
+        return volta
+
+    assert _montadas(casa, [".config/emu/jogos"], escrever=escrever)[0] == [str(alvo)]
+    monkeypatch.setattr(censo, "_partes_que_voltam", confere_e_troca)
+    assert _montadas(casa, [".config/emu/jogos"], escrever=escrever)[0] == []
+    alvo.unlink()
+    alvo.parent.rmdir()
+    (casa / ".ssh/jogos").mkdir()
+    alvo.parent.symlink_to(casa / ".ssh")
+    monkeypatch.setattr(censo, "_partes_que_voltam", confere)
+    assert _montadas(casa, [".config/emu/jogos"], escrever=escrever)[0] == []
+
+
+def test_a_pasta_dita_pelo_leitor_entra_pelo_descritor_e_o_link_nao(casa_dos_lancadores):
+    casa = casa_dos_lancadores
+    boa = casa / ".config/emu/dita"
+    boa.mkdir(parents=True)
+    (casa / ".ssh").mkdir()
+    (casa / ".config/emu/torta").symlink_to(casa / ".ssh")
+    ditas = [str(boa), str(casa / ".config/emu/torta"), str(casa / ".config/outro")]
+    assert _montadas(casa, [".config/emu/x"], pastas=ditas)[0] == [str(boa)]
+
+
+def test_quem_escreve_nao_alcanca_a_biblioteca_da_steam_por_nenhum_caminho(
+        casa_dos_lancadores, monkeypatch):
+    casa = casa_dos_lancadores
+    for pasta in ("Jogos/disco/lib/saves", "Jogos/solta/saves"):
+        (casa / pasta).mkdir(parents=True)
+    monkeypatch.setattr(censo, "bibliotecas_da_steam", lambda _lar: (casa / "Jogos/disco/lib",))
+    fontes = ["Jogos/disco", "Jogos/disco/lib/saves", "Jogos/solta/saves"]
+    assert _montadas(casa, fontes)[0] == [str(casa / "Jogos/solta/saves")]
+    assert len(_montadas(casa, fontes, escrever=False)[0]) == 3
+
+
+def test_a_lista_longa_do_leitor_entra_numa_pasta_so_sem_mostrar_o_vizinho(
+        casa_dos_lancadores, monkeypatch):
+    exigir_caixa_do_bwrap()
+    casa = casa_dos_lancadores
+    jogos = casa / ".config/lutris/games"
+    (jogos / "pasta").mkdir(parents=True)
+    (jogos / "pasta/dentro").touch()
+    (jogos / "vizinho.txt").write_text("segredo", encoding="utf-8")
+    monkeypatch.setattr(censo, "ALVOS_QUE_VAO_UM_A_UM", 2)
+    for nome in "abc":
+        (jogos / f"{nome}.yml").write_text(nome, encoding="utf-8")
+    pasta = casa.parent / "extensao"
+    pasta.mkdir()
+    peca = SimpleNamespace(modificacao="emu", pasta=pasta, fontes=(".config/lutris/games/*.yml",))
+    with censo._descritores() as abertos:
+        linha = censo.linha_do_leitor(
+            peca, ["sh", "-c", f"cd {jogos} && cat *.yml vizinho.txt && ls pasta; ls /proc/self/fd"],
+            shutil.which("bwrap"), abertos, casa)
+        assert len(abertos) == 1
+        feito = subprocess.run(linha, pass_fds=abertos, capture_output=True, text=True, check=False)
+    assert feito.stdout.split() == ["abc0", "1", "2", "3"], feito.stderr
+
+
+def test_o_bwrap_sem_o_descritor_deixa_a_fonte_de_fora(casa_dos_lancadores, monkeypatch):
+    casa = casa_dos_lancadores
+    (casa / ".config/emu").mkdir(parents=True)
+    monkeypatch.setattr(censo, "bwrap_monta_pelo_descritor", lambda _b: False)
+    peca = SimpleNamespace(modificacao="emu", pasta=casa, fontes=(".config/emu",))
+    abertos = []
+    linha = censo.linha_do_fixador(peca, ["true"], "bwrap", casa, abertos)
+    assert abertos == [] and str(casa / ".config/emu") not in linha
 
 
 def _manifesto_das_fontes(fontes, jogos=()):

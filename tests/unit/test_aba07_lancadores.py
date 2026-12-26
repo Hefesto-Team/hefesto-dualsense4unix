@@ -1249,6 +1249,23 @@ def test_o_quadro_do_produto_so_traz_a_engrenagem_de_quem_tem_o_que_abrir(lar, c
     assert 'data-gesto="configurar-modificacao"' in _linha_do_quadro(ctx, "heroic")
 
 
+def test_desligar_a_chave_manda_parar_mesmo_sem_gravar(lar, ctx, tmp_path, monkeypatch):
+    from hefesto_dualsense4unix.mods import opcoes
+
+    _instalar(ctx, _fonte(tmp_path, opcoes=[
+        {"id": "liga", "rotulo": "Ligada", "tipo": "ligado", "padrao": True}],
+        permissoes=("publicar:acessorios.estado",), extra={"chave": "liga"}))
+
+    def recusa(*_args):
+        raise InstalacaoRecusadaError("A opção não foi gravada")
+
+    monkeypatch.setattr(opcoes, "guardar", recusa)
+    ponte = _ponte_do_servico()
+    with pytest.raises(RuntimeError, match="não foi gravada"):
+        a07.chave_da_modificacao(ctx, {"v": "toque"}, ponte)
+    assert ponte.chamadas == [("mods.parar_tudo", {"mod": "toque"})]
+
+
 def test_a_extensao_com_parar_tudo_e_sem_opcoes_segue_com_a_janela(lar, ctx, tmp_path):
     _instalar(ctx, _fonte_do_lancador(tmp_path, "lutris", configuracao=None, parar_tudo=True))
     _instalar(ctx, _fonte_do_lancador(tmp_path, "retroarch", parar_tudo=True))

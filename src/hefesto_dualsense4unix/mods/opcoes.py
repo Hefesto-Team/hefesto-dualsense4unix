@@ -1,10 +1,8 @@
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import json
-import os
-from collections.abc import Collection, Iterable, Iterator, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +10,7 @@ from hefesto_dualsense4unix.core.acoes_de_botao import TOKEN_NADA
 from hefesto_dualsense4unix.mods.instalador import (
     InstalacaoRecusadaError,
     Lugares,
+    a_vez_da_extensao,
     gravar_na_caixa,
     manifesto_instalado,
     pasta_da_pessoa,
@@ -46,6 +45,7 @@ TIPOS_POR_JOGO = frozenset({"ligado", "escolha", "cor", "deslizante", "numero", 
 CHAVES_DO_JOGO = frozenset({"memoria", "nativo"})
 TETO_DO_ARQUIVO = 1024 * 1024
 PROFUNDIDADE_MAXIMA = 32
+PRAZO_DA_VEZ_S = 2.0
 
 Formas = dict[str, list[list[float]]]
 Botoes = dict[str, str]
@@ -89,18 +89,10 @@ def marca_do_que_vale(mod_id: str, lugares: Lugares) -> Marca:
     return visto.st_mtime_ns, visto.st_ino
 
 
-@contextlib.contextmanager
-def _a_vez_de_gravar(mod_id: str, lugares: Lugares) -> Iterator[None]:
-    try:
-        fd = os.open(pasta_da_pessoa(mod_id, lugares), os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
-    except OSError:
-        yield
-        return
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
-        yield
-    finally:
-        os.close(fd)
+def _a_vez_de_gravar(manifesto: Manifesto,
+                     lugares: Lugares) -> contextlib.AbstractContextManager[None]:
+    return a_vez_da_extensao(manifesto.id, lugares, "opcoes", prazo=PRAZO_DA_VEZ_S,
+                             recusa=f"A opção de «{manifesto.nome}» não foi gravada")
 
 
 def deixar_a_copia(mod_id: str, lugares: Lugares, jogo: str | None = None,
@@ -527,7 +519,7 @@ def _validos_do_jogo(manifesto: Manifesto, brutos: dict[str, Any]) -> dict[str, 
 
 def guardar(manifesto: Manifesto, opcao_id: str, valor: Any, lugares: Lugares,
             jogo: str | None = None) -> Valor:
-    with _a_vez_de_gravar(manifesto.id, lugares):
+    with _a_vez_de_gravar(manifesto, lugares):
         return _guardar(manifesto, opcao_id, valor, lugares, jogo)
 
 
@@ -596,7 +588,7 @@ def _sem_os_que_se_cruzam(manifesto: Manifesto, novos: dict[str, Valor], globais
 
 def adotar(manifesto: Manifesto, ditos: dict[str, Any], lugares: Lugares,
            marca: Marca) -> tuple[bool, dict[str, Valor], Marca]:
-    with _a_vez_de_gravar(manifesto.id, lugares):
+    with _a_vez_de_gravar(manifesto, lugares):
         if marca_do_que_vale(manifesto.id, lugares) != marca:
             return False, {}, None
         jogo = em_cena(manifesto.id, lugares)
@@ -684,7 +676,7 @@ def _guardar_por_jogo(manifesto: Manifesto, opcao_id: str, valor: Any, lugares: 
 
 
 def ao_padrao(manifesto: Manifesto, opcao_id: str, jogo: str, lugares: Lugares) -> None:
-    with _a_vez_de_gravar(manifesto.id, lugares):
+    with _a_vez_de_gravar(manifesto, lugares):
         _ao_padrao(manifesto, opcao_id, jogo, lugares)
 
 
