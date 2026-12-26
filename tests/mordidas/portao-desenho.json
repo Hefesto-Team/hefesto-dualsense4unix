@@ -470,15 +470,15 @@
     {
       "o_que": "a letra do menu do Importar e do Exportar que segue o tema sobre o fundo escuro fixo, e some no Claro, é acusada",
       "arquivo": "src/hefesto_dualsense4unix/interface/base-comum.css",
-      "de": ".menu-hefesto{--fg:#f8f8f2;--border-sutil:#343746;position:fixed;",
-      "para": ".menu-hefesto{position:fixed;",
+      "de": ".menu-hefesto{--fg:#f8f8f2;--border-sutil:#343746;position:fixed;z-index:2147482000;min-width:190px;padding:6px;border-radius:12px;\n",
+      "para": ".menu-hefesto{position:fixed;z-index:2147482000;min-width:190px;padding:6px;border-radius:12px;\n",
       "antigos": []
     },
     {
       "o_que": "a cópia do menu na página do mapa do rádio que volta a seguir o tema é acusada",
       "arquivo": "src/hefesto_dualsense4unix/interface/paginas/mapa-do-radio.html",
-      "de": ".menu-hefesto{--fg:#f8f8f2;--border-sutil:#343746;position:fixed;",
-      "para": ".menu-hefesto{position:fixed;",
+      "de": ".menu-hefesto{--fg:#f8f8f2;--border-sutil:#343746;position:fixed;z-index:2147482000;min-width:190px;padding:6px;border-radius:12px;\n",
+      "para": ".menu-hefesto{position:fixed;z-index:2147482000;min-width:190px;padding:6px;border-radius:12px;\n",
       "antigos": []
     },
     {
