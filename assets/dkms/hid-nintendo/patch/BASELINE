@@ -43,12 +43,22 @@
 # gcc-13 13.3.0, o mesmo do kernel): rc=0, vermagic 7.2.6-76070206-generic, os
 # parâmetros do 0001 ao 0004 no `.ko`.
 #
-# O 7.3 (medido no v7.3-rc7, sha 0ed50272…): o 0001 cai em três de nove
-# pedaços, porque o mainline ganhou o próprio limitador de subcomando com recuo
-# (joycon_enforce_subcmd_rate_legacy, JC_SUBCMD_RATE_MAX_FAILURES), que é o
-# problema que o 0001 resolve do nosso lado. A série do 7.3 decide, medindo no
-# aparelho, se o 0001 continua ou sai. Até lá o 7.3 fica fora do pino, e o de
-# fábrica dele assume.
+# O 7.3.9-76070309 (26/12/2026): o de fábrica é o do pop-os/linux em 43b369082,
+# sha ad76be49…, igual ao do stable v7.3.9 e ao módulo que o Pop entrega (o
+# `srcversion` confere). O mainline do 7.3 ganhou o próprio limitador de
+# subcomando com recuo (joycon_enforce_subcmd_rate_legacy,
+# JC_SUBCMD_RATE_MAX_FAILURES): depois de quatro esgotamentos ele troca, sem
+# volta, para o espaço fixo de 25 ms. O 0001 e o 0004 foram refeitos por cima.
+# O 0001 FICA, decidido pela medida na máquina virtual (controle de mentira por
+# uhid): com a resposta de informação perdida no rádio, o de fábrica e a série
+# sem os parâmetros do 0001 perdem o controle, e com eles ele chega em 20,3 s.
+# No cabo, quem recebe o controle mudo na chegada é o 0003 (4,3 s), e as novas
+# tentativas do 0001 levam essa chegada a 16,6 s. Em 10 minutos com cinco
+# controles juntos, nenhum caiu, com o 0001 e sem ele. O 0004 passou a valer
+# também no espaço fixo: sem isso, o controle calado seguia recebendo comando
+# (24 em 12 s; com ele, nenhum).
+# Não medido: a queda do rádio no aparelho, com o `skip_tx_on_rate_exceeded`
+# ligado e desligado (o parâmetro troca sem recompilar).
 #
 # O KERNEL NOVO (31/10/2026, OS-DKMS-COMPILAM-NO-KERNEL-QUE-RODA-01) não pede
 # ritual: o `preparar-o-fonte.py` (PRE_BUILD do dkms.conf) usa o cache quando o
@@ -64,11 +74,11 @@
 #   2. o patchado compila contra os headers dele, com os parâmetros no `.ko`
 #      (`modinfo -p`: bt_probe_retries, usb_probe_degrade…);
 #   3. o build entra em KERNELS_VALIDADOS, e a pasta guarda o fonte patchado (o
-#      cache). A lista, o `raiz.txt` e as pastas dizem o mesmo; a régua que
-#      cobrava isso saiu do repositório em 12/12/2026.
+#      cache). A lista, o `raiz.txt` e as pastas dizem o mesmo; a régua é a
+#      `test_o_driver_nintendo_do_kernel_sai_da_serie_e_do_fonte_de_fabrica_dele`.
 KERNEL_BASE=v7.0.11
 KERNEL_TESTED=7.0.11-76070011-generic
-KERNELS_VALIDADOS=7.0.11-76070011 7.1.5-76070105 7.2.6-76070206 7.2.15-76070215
+KERNELS_VALIDADOS=7.0.11-76070011 7.1.5-76070105 7.2.6-76070206 7.2.15-76070215 7.3.9-76070309
 POP_LINUX_COMMIT=3af2f9de43174ce5063110f94b7b01226499ba13
 SHA256_VANILLA_C=6b71cb4925c9eea5f98d0f02c41bba85f6bb6bda242a6ee27d57ce2b79db2975
 SHA256_PATCHED_C=7f9bb881319ac4bfc95e3b77d220a2e16cdbf09f968fb0cb0b09cca6ba9d07b5
@@ -80,3 +90,4 @@ PATCH=0004-HID-nintendo-stop-waiting-on-a-controller-that-has-g.patch
 PATCH=0005-HID-nintendo-say-that-the-file-was-changed-and-when.patch
 POR_KERNEL=7.2.6-76070206 KERNEL_BASE=v7.2.6 POP_LINUX_COMMIT=8b969b992b134ea1103abf368be2dc3913d677a7 SHA256_VANILLA_C=da55d516f8f608e8ccaa43fd1646c3d43bca64962e5ef99fc4dac6fc26c74359 SHA256_PATCHED_C=7c7f8ee55957e830218f03ac8b072f360128e48bc64b53170944b49beeec849c SHA256_HID_IDS_H=330e393ecb01d5cde4ad347cc174ba6e177d822430918166a5fff06473d2293d
 POR_KERNEL=7.2.15-76070215 KERNEL_BASE=v7.2.15 POP_LINUX_COMMIT=d8e9a1a3852588f2fcebc4b730c3720ad2af524c SHA256_VANILLA_C=da55d516f8f608e8ccaa43fd1646c3d43bca64962e5ef99fc4dac6fc26c74359 SHA256_PATCHED_C=7c7f8ee55957e830218f03ac8b072f360128e48bc64b53170944b49beeec849c SHA256_HID_IDS_H=d264d751a72255199af7f7347d8babf9409ab901d2b2c65abe5310fc9d9bf9e9 SRCVERSION_DE_FABRICA=283B81807DB5B49E33E3E08
+POR_KERNEL=7.3.9-76070309 KERNEL_BASE=v7.3.9 POP_LINUX_COMMIT=43b3690826af0afd2b45c2e5c11e32702ebbc534 SHA256_VANILLA_C=ad76be4948d68f74b4e8f45d572759ea60d93ea72c0af10c1956b6a562533727 SHA256_PATCHED_C=13529abb575b13efd52d5d416eb0a1ba6d2ce9af6e69c5de1b438bcdf540667d SHA256_HID_IDS_H=a83edb7ddbd4ba129bcb0a16fc4588bb5c5cc9cb22483794b670169eea3f004b SRCVERSION_DE_FABRICA=A23F6B5E022434536137407

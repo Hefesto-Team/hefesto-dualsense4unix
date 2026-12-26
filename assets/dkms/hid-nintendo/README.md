@@ -293,7 +293,10 @@ com -F0. O cache:
 - `fonte-por-kernel/7.2.6-76070206/` tem o `.c` sobre o de fábrica do 7.2.6
   do Pop (`da55d516…`, o do stable v7.2.10), o `hid-ids.h` dele e a série
   rebaseada em `patch/`. O pedaço do 0003 no `joycon_init` foi refeito por cima
-  do ramo do HORI (`LIC_PRO`), e o do 0001 mantém o `err_io_stop` novo.
+  do ramo do HORI (`LIC_PRO`), e o do 0001 mantém o `err_io_stop` novo;
+- `fonte-por-kernel/7.3.9-76070309/` tem o mesmo sobre o de fábrica do 7.3.9
+  (`ad76be49…`, o do stable v7.3.9), com o 0001 e o 0004 refeitos por cima do
+  limitador de subcomando que o 7.3 trouxe.
 
 Quando o fonte não se acha ou nenhuma série aplica: o DKMS pula (rc 77), o de
 fábrica assume com os consertos dele, e o doctor diz o motivo. O ritual inteiro, com os sha256 de cada pasta, está em
@@ -303,10 +306,23 @@ motivo está no cabeçalho do `dkms.conf`. O `patch/` viaja para o source
 copiado: é a série que o `preparar-o-fonte.py` aplica num kernel fora do cache.
 
 **O 0001 e o 7.3.** O mainline do 7.3 traz o próprio limitador de subcomando
-com recuo (`joycon_enforce_subcmd_rate_legacy`, `JC_SUBCMD_RATE_MAX_FAILURES`),
-que é o problema que o 0001 resolve do nosso lado, e o 0001 deixa de aplicar
-(três de nove pedaços, no v7.3-rc7). A série do 7.3 decide, medindo no
-aparelho, se o 0001 continua ou sai.
+com recuo (`joycon_enforce_subcmd_rate_legacy`, `JC_SUBCMD_RATE_MAX_FAILURES`).
+Ele cobre o espaço entre os comandos, e não a chegada do controle. O 0001
+continua, medido em 26/12/2026 na máquina virtual, com um Pro Controller de
+mentira por uhid:
+
+| Cenário | De fábrica do 7.3.9 | Série sem os parâmetros do 0001 | Série inteira |
+|---|---|---|---|
+| Rádio, resposta de informação perdida | não chega | não chega | chega em 20,3 s |
+| Cabo, controle mudo na chegada | não chega | chega em 4,3 s | chega em 16,6 s |
+| Rádio, controle que se cala por 12 s | 12 comandos no silêncio | nenhum | nenhum |
+| Cinco controles juntos por 10 minutos | não medido | nenhum cai | nenhum cai |
+
+Quem recebe o controle mudo no cabo é o 0003; as novas tentativas do 0001 só
+atrasam essa chegada, e são elas que salvam a do rádio. No enlace ruim por 10
+minutos, a série inteira mandou 2409 comandos, e sem os parâmetros do 0001 foram
+3004. A máquina virtual não derruba o rádio: se mandar menos segura a ligação no
+7.3, só o aparelho diz, trocando o `skip_tx_on_rate_exceeded` sem recompilar.
 
 ## Upstream
 

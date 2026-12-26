@@ -636,6 +636,38 @@ def test_o_driver_que_fala_com_aparelho_nao_usa_o_fonte_do_vizinho(tmp_path):
     assert rc == 77 and estado not in ("vizinho", "cache", "fabrica")
 
 
+def _do_baseline(texto):
+    return dict(par.split("=", 1) for par in texto.split())
+
+
+@pytest.mark.parametrize("build", ["7.2.6-76070206", "7.2.15-76070215", "7.3.9-76070309"])
+def test_o_driver_nintendo_do_kernel_sai_da_serie_e_do_fonte_de_fabrica_dele(tmp_path, build):
+    pasta = tmp_path / "hid-nintendo"
+    shutil.copytree(MODULOS / "hid-nintendo", pasta)
+    linhas = _texto(pasta / "patch" / "BASELINE").splitlines()
+    pino = next(_do_baseline(linha) for linha in linhas if linha.startswith(f"POR_KERNEL={build} "))
+    validados = next(linha for linha in linhas if linha.startswith("KERNELS_VALIDADOS="))
+    feito = subprocess.run(
+        [sys.executable, str(pasta / NOME), f"{build}-generic", str(tmp_path / "sem-headers")],
+        capture_output=True, text=True, timeout=60, check=False,
+        env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)})
+    assert feito.returncode == 0 and f"o fonte conferido de {build}" in feito.stdout
+    assert build in validados.partition("=")[2].split()
+    fonte = pasta / "hid-nintendo.c"
+
+    def soma(caminho):
+        return hashlib.sha256(caminho.read_bytes()).hexdigest()
+
+    assert (soma(fonte), soma(pasta / "hid-ids.h")) == (pino["SHA256_PATCHED_C"], pino["SHA256_HID_IDS_H"])
+    por_kernel = pasta / "fonte-por-kernel"
+    herda = por_kernel / build / "herda.txt"
+    serie = por_kernel / (_texto(herda).strip() if herda.is_file() else build) / "patch"
+    for patch in sorted(serie.glob("*.patch"), reverse=True):
+        subprocess.run(["patch", "-R", "-F0", "--batch", str(fonte), str(patch)],
+                       capture_output=True, text=True, timeout=60, check=True)
+    assert soma(fonte) == pino["SHA256_VANILLA_C"]
+
+
 def test_a_reinstalacao_repoe_o_modulo_nos_outros_kernels_que_o_tinham(tmp_path):
     livro = tmp_path / "livro"
     for kernel in ("7.2", "7.3"):
