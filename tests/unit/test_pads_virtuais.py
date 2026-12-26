@@ -2252,6 +2252,50 @@ class TestOBrokerMontaOGadgetSoHid:
         assert abertos == (["hidraw7", "hidg0"] if rdev == 7 else ["hidg0"])
         assert time.monotonic() < t + 2
 
+    @pytest.mark.parametrize("caso", ["atalho", "arquivo", "trocado", "recusou"])
+    def test_o_no_que_deixa_de_ser_o_do_pad_nao_ganha_permissao(self, kernel, monkeypatch, caso):
+        monkeypatch.setattr(broker, "PAD_USB_ESPERA_DO_HIDRAW_S", 0.02)
+        kernel.nascem = [(0, 7, 7)]
+        for ponta in kernel.ligar():
+            ponta.close()
+        no, usb = Path(kernel.raizes.dev) / "hidraw7", Path(kernel.raizes.plataforma) / "vhci_hcd.0/usb1"
+        dev = usb / "1-0/1-0:1.0/0003:054C:0CE6.0001/hidraw/hidraw7/dev"
+        de_mentira = {"rdev_de": lambda _fd: os.makedev(240, 7)}
+        tentou: list[int] = []
+        if caso == "atalho":
+            no.unlink()
+            no.symlink_to("/dev/null")
+            dev.write_text("1:3")
+        elif caso == "arquivo":
+            dev.write_text("0:0")
+        elif caso == "trocado":
+            de_mentira["abrir"] = lambda p: (
+                os.rename(usb / "1-0", usb / "1-9") if (usb / "1-0").exists() else None,
+                os.open(p, os.O_PATH))[1]
+
+        def _concede(fd, _uid):
+            tentou.append(fd)
+            if caso == "recusou":
+                raise OSError(5, "o nó recusou")
+
+        ops = broker.PadUsbOps(kernel.raizes, conceder=_concede,
+                               **({} if caso in ("atalho", "arquivo") else de_mentira))
+        antes = len(os.listdir("/proc/self/fd"))
+        assert ops.ceder_hidraw(0, 1000) is None
+        assert bool(tentou) is (caso == "recusou")
+        assert len(os.listdir("/proc/self/fd")) == antes
+
+    def test_a_permissao_do_no_e_a_mesma_que_a_regra_do_udev_da(self, tmp_path):
+        no = tmp_path / "hidraw7"
+        no.touch(0o600)
+        fd, uid = os.open(no, os.O_PATH), os.getuid()
+        broker._conceder_ao_uid(fd, uid)
+        os.close(fd)
+        assert no.stat().st_mode & 0o7777 == 0o660
+        assert os.getxattr(no, "system.posix_acl_access").hex() == (
+            f"0200000001000600ffffffff02000600{uid.to_bytes(4, 'little').hex()}"
+            "04000600ffffffff10000600ffffffff20000000ffffffff")
+
     def test_a_porta_livre_pula_a_linha_torta_e_a_ocupada(self, kernel):
         status = Path(kernel.raizes.plataforma) / "vhci_hcd.0/status"
         _escrever(status, "\n".join([

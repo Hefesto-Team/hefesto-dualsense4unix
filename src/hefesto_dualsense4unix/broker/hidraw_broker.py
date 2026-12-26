@@ -1485,6 +1485,11 @@ def _conceder_ao_uid(fd: int, uid: int) -> None:
     os.setxattr(ref, _ACL_XATTR, encode_access_acl(uid))
 
 
+def _rdev_do_aparelho(fd: int) -> int | None:
+    st = os.fstat(fd)
+    return st.st_rdev if stat_mod.S_ISCHR(st.st_mode) else None
+
+
 def _ler_attr(caminho: str) -> str:
     try:
         with open(caminho, encoding="ascii", errors="replace") as fh:
@@ -1500,7 +1505,7 @@ class PadUsbOps:
         *,
         remover: Callable[[str], None] = os.rmdir,
         abrir: Callable[[str], int] | None = None,
-        rdev_de: Callable[[int], int] | None = None,
+        rdev_de: Callable[[int], int | None] | None = None,
         conceder: Callable[[int, int], None] | None = None,
         par_de_sockets: Callable[[], tuple[socket.socket, socket.socket]] | None = None,
         povoar: Callable[[str], None] | None = None,
@@ -1511,7 +1516,7 @@ class PadUsbOps:
         self._abrir = abrir or (
             lambda p: os.open(p, os.O_PATH | os.O_CLOEXEC | os.O_NOFOLLOW)
         )
-        self._rdev_de = rdev_de or (lambda fd: os.fstat(fd).st_rdev)
+        self._rdev_de = rdev_de or _rdev_do_aparelho
         self._conceder = conceder or _conceder_ao_uid
         self._par = par_de_sockets or (
             lambda: socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)

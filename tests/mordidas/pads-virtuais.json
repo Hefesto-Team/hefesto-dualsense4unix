@@ -1296,6 +1296,48 @@
    "de": "        limite = time.monotonic() + PAD_USB_ESPERA_DO_HIDRAW_S\n",
    "para": "        limite = time.monotonic() + 4.0\n",
    "antigos": []
+  },
+  {
+   "o_que": "o broker dá permissão ao que não é nó de aparelho",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "    return st.st_rdev if stat_mod.S_ISCHR(st.st_mode) else None\n",
+   "para": "    return st.st_rdev\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o broker segue o atalho no lugar do nó do pad",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "            lambda p: os.open(p, os.O_PATH | os.O_CLOEXEC | os.O_NOFOLLOW)\n",
+   "para": "            lambda p: os.open(p, os.O_PATH | os.O_CLOEXEC)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o broker lê o número do pad antes de abrir o nó, e o aparelho que tomou o número ganha a permissão",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "                    fd = self._abrir(no)\n                    try:\n                        maior, _, menor = _ler_attr(f\"{pasta}/dev\").partition(\":\")\n",
+   "para": "                    maior, _, menor = _ler_attr(f\"{pasta}/dev\").partition(\":\")\n                    fd = self._abrir(no)\n                    try:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o nó que recusa a permissão fica aberto no broker",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "                            return no\n                    finally:\n                        os.close(fd)\n",
+   "para": "                            return no\n                    finally:\n                        pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o nó que recusa a permissão derruba a montagem do pad",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "                with contextlib.suppress(OSError):\n                    fd = self._abrir(no)\n",
+   "para": "                with contextlib.nullcontext():\n                    fd = self._abrir(no)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o broker abre o nó do pad a todo mundo",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "    os.chmod(ref, 0o660)\n    os.setxattr(ref, _ACL_XATTR, encode_access_acl(uid))\n\n\ndef _rdev",
+   "para": "    os.chmod(ref, 0o666)\n\n\ndef _rdev",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -1309,7 +1351,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 752588,
-  "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras). Ainda em 26/12, o comando de rádio no desenho que o SDL escreve (728 127 letras) e a régua do apoio do broker que não lê a função HID da máquina. E o teste do diário que guarda o começo do comando estranho do jogo.; 26/12/2026: os testes do modo pedido, que se publica a caminho e só se avisa quando chega, e os cliques e o Freestyle dados no meio do nascimento; 26/12/2026: os testes de quem conta na volta do modo, do ambiente que não esconde o pad de outra máscara, do físico sem esconderijo e do retrato da trava que não lê o disco"
+  "valor": 754643,
+  "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras). Ainda em 26/12, o comando de rádio no desenho que o SDL escreve (728 127 letras) e a régua do apoio do broker que não lê a função HID da máquina. E o teste do diário que guarda o começo do comando estranho do jogo.; 26/12/2026: os testes do modo pedido, que se publica a caminho e só se avisa quando chega, e os cliques e o Freestyle dados no meio do nascimento; 26/12/2026: os testes de quem conta na volta do modo, do ambiente que não esconde o pad de outra máscara, do físico sem esconderijo e do retrato da trava que não lê o disco; 26/12/2026: os testes do nó trocado, do atalho e da permissão que o broker dá ao hidraw do pad"
  }
 }
