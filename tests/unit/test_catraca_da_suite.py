@@ -706,19 +706,22 @@ def test_o_pulo_que_e_da_ilha_vai_a_quem_abre_a_outra_e_o_de_mentira_nao(tmp_pat
 
 def test_quem_le_o_codigo_da_corrida_diz_nao_medido_sem_verde_nem_vermelho(tmp_path, monkeypatch, capsys):
     fala = tmp_path / "fala.sh"
-    fala.write_text("echo 'NÃO MEDIDO tests/test_x.py::test_y (sem o aparelho)'; exit 75\n")
+    fala.write_text("[ -z \"$PULADOS_EM\" ] || exit 0; echo 'NÃO MEDIDO tests/test_x.py::test_y (sem o aparelho)'; exit 75\n")
+    monkeypatch.setenv("PULADOS_EM", str(tmp_path))
     troca = _roteiro("troca_de_area")
     assert troca.base_verde(tmp_path, [], f"bash {fala}", sys.executable) == (True, [])
     assert "troca: NÃO MEDIDO tests/test_x.py::test_y (sem o aparelho)" in capsys.readouterr().out
-    fala.write_text("exit 75\n")
-    assert troca.correr(tmp_path, [], f"bash {fala}", sys.executable)[0] == 75, "a base que não rodou saiu verde"
+    fala.write_text("echo 'NÃO MEDIDO: nada'; exit 75\n")
+    assert troca.correr(tmp_path, [], f"bash {fala}", sys.executable)[0] == 75
     conferir, recibos = _roteiro("conferir"), []
     monkeypatch.setattr(conferir, "_pasta_dos_recibos", lambda: tmp_path / "recibos")
     monkeypatch.setattr(conferir, "dar_recibo", recibos.append)
-    monkeypatch.setattr(conferir, "rodar", lambda *_: (75, "NÃO MEDIDO tests/test_x.py::test_y (sem o aparelho)\n"))
     linha = {"id": "testes", "regra": "", "comando": "testes:tudo"}
-    item = conferir.os_testes(linha, conferir.Volta("pr", sys.executable), {})
-    assert (item.estado, recibos) == ("nao-medido", []) and "test_y" in item.detalhe[0]
+    for rc, vale in (75, "nao-medido"), (0, "nao-medido"), (1, "trava"):
+        monkeypatch.setattr(conferir, "rodar", lambda *_, rc=rc: (rc, "NÃO MEDIDO y"))
+        item = conferir.os_testes(linha, conferir.Volta("pr", ""), {})
+        assert (item.estado, item.detalhe) == (vale, ["NÃO MEDIDO y"])
+    assert recibos == [[]]
 
 
 def test_o_filtro_de_quem_chama_nao_desce_ao_pytest_de_dentro():

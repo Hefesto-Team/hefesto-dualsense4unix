@@ -436,8 +436,9 @@ def os_testes(linha: dict[str, str], v: Volta, falas: dict[str, dict[str, str]])
     if rc == 0:
         dar_recibo(chaves)
     resumo = [x for x in saida.splitlines() if re.search(r"testes verdes|^(FAILED|ERROR|FALHA|CORTADO|NÃO MEDIDO|E  )", x)]
-    item = Item(linha["id"], {0: "ok", NAO_MEDIDO: "nao-medido"}.get(rc, "trava"), linha["regra"],
-                (resumo or saida.splitlines())[-LINHAS_DO_DETALHE:] if rc else resumo[-1:], nota)
+    pulou = rc == NAO_MEDIDO or (rc == 0 and any(x.startswith("NÃO MEDIDO ") for x in resumo))
+    item = Item(linha["id"], "nao-medido" if pulou else "trava" if rc else "ok", linha["regra"],
+                (resumo or saida.splitlines())[-LINHAS_DO_DETALHE:] if rc or pulou else resumo[-1:], nota)
     item.da_casa = da_casa
     return item
 

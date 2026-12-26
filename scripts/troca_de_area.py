@@ -123,11 +123,11 @@ def copiar(raiz: Path, destino: Path, fora: str = "") -> None:
 def correr(copia: Path, arquivos: list[str], rodador: str, python: str) -> tuple[int, str]:
     feito = subprocess.run(
         [*shlex.split(rodador), *arquivos], cwd=copia, capture_output=True, text=True, errors="replace", check=False,
-        env={**os.environ, "HEFESTO_PY": python, "PYTHONPATH": str(copia / "src"),
-             "PYTHONDONTWRITEBYTECODE": "1"},
+        env={**{k: v for k, v in os.environ.items() if k != "PULADOS_EM"}, "HEFESTO_PY": python,
+             "PYTHONPATH": str(copia / "src"), "PYTHONDONTWRITEBYTECODE": "1"},
     )
     dito = feito.stdout + feito.stderr
-    so_pulou = feito.returncode == NAO_MEDIDO and re.search(r"^NÃO MEDIDO", dito, re.M)
+    so_pulou = feito.returncode == NAO_MEDIDO and re.search(r"^NÃO MEDIDO ", dito, re.M)
     return 0 if so_pulou else feito.returncode, dito
 
 
