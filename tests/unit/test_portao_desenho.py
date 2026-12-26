@@ -932,7 +932,7 @@ def test_nenhuma_cor_dos_donos_repete_a_variavel_do_tema_como_literal():
 
 
 @recolhe_a_pagina
-def _no_webkit(pagina, passos, tema="escuro", letra_da_gtk=None):
+def _no_webkit(pagina, passos, tema="escuro", letra_da_gtk=None, largura=1212):
     exigir_gi_real("lê a página num WebKit")
     import gi
 
@@ -952,7 +952,7 @@ def _no_webkit(pagina, passos, tema="escuro", letra_da_gtk=None):
                                                    WebKit2.UserStyleLevel.USER, None, None))
     view = WebKit2.WebView.new_with_user_content_manager(ucm)
     janela = Gtk.OffscreenWindow()
-    janela.set_default_size(1212, 809)
+    janela.set_default_size(largura, 809)
     janela.add(view)
     janela.show_all()
 
@@ -1212,6 +1212,37 @@ def _o_que_some(achados):
         if erro := _o_contorno_errado([plastico], fundo, sombra, marca, falta):
             somem.append(f"{a['onde']} {a['plastico']} sobre {fundo}: {erro}")
     return somem, contornados
+
+
+O_NOME_CABE_NA_PILULA = "O-NOME-DO-CONTROLE-CABE-NA-PILULA-01"
+MEDIR_AS_PILULAS = """(function(casos){
+  var j = document.getElementById('mod-janela'); j.parentNode.style.display = 'flex';
+  return JSON.stringify(casos.map(function(html){
+    j.innerHTML = '<div class="ja-corpo"><div class="ja-agora"><div class="cv-controle">' + html + '</div></div><div></div></div>';
+    return [...j.querySelectorAll('.cv-pl')].map(function(p){
+      var letras = document.createRange(), nome = p.querySelector('.cv-pl-nome') || p; letras.selectNodeContents(p);
+      var caixa = p.getBoundingClientRect(), tinta = letras.getBoundingClientRect(), corte = nome === p ? caixa : nome.getBoundingClientRect();
+      return {nome: p.textContent, dica: p.title, esquerda: tinta.left - caixa.left, direita: caixa.right - Math.min(tinta.right, corte.right),
+              cortado: tinta.right > corte.right + .5, reticencias: nome !== p && getComputedStyle(nome).textOverflow === 'ellipsis',
+              largura: caixa.width}})}))})"""
+
+
+@pytest.mark.parametrize("largura", [1212, 1000])
+@pytest.mark.parametrize("tema", ["escuro", "claro"])
+def test_o_nome_do_controle_nunca_encosta_na_borda_da_pilula(tema, largura):
+    with open(cor_do_plastico.TABELA_DAS_CORES, encoding="utf-8") as f:
+        nomes = sorted({linha["nome"] for linha in csv.DictReader(f)}, key=len)
+    mesa = [nomes[-1], "Galactic Purple", "White", nomes[-2]]
+    casos = [controle_vivo.chips_html(controle_vivo.Vivo(tuple(controle_vivo.ControleDoVivo(i, n, "", "#8866aa")
+                                                               for i, n in enumerate(mesa[:k], 1)), 0), "gesto", "mod")
+             for k in (1, 2, 3, 4)]
+    lido = _no_webkit("07-lancadores.html", [f"{MEDIR_AS_PILULAS}({json.dumps(casos)})"], tema, largura=largura)[0]
+    assert [len(c) for c in lido] == [0, 2, 3, 4] and all(p["largura"] > 60 for c in lido for p in c), lido
+    pilulas = [p for c in lido for p in c]
+    assert any(p["cortado"] for p in pilulas) and not all(p["cortado"] for p in pilulas), pilulas
+    erradas = [p for p in pilulas if min(p["esquerda"], p["direita"]) < 9 or p["dica"] != p["nome"]
+               or (p["cortado"] and not p["reticencias"])]
+    assert erradas == [], f"o nome encosta ou corta sem dizer ({O_NOME_CABE_NA_PILULA}): {erradas}"
 
 
 def _tons_das_31_cores():
