@@ -1131,6 +1131,97 @@
       "de": "                                              escritas_das_extensoes()))",
       "para": "                                              ()))",
       "antigos": []
+    },
+    {
+      "o_que": "a extensão não diz o valor da chave nem do que não é valor simples",
+      "arquivo": "src/hefesto_dualsense4unix/mods/opcoes.py",
+      "de": "opcao.id not in ditos or opcao.id == manifesto.chave\n                or opcao.tipo not in TIPOS_QUE_A_EXTENSAO_DIZ",
+      "para": "opcao.id not in ditos\n                or False",
+      "antigos": []
+    },
+    {
+      "o_que": "o valor igual ao guardado não regrava",
+      "arquivo": "src/hefesto_dualsense4unix/mods/opcoes.py",
+      "de": "            if certo != agora[opcao.id]:",
+      "para": "            if True:",
+      "antigos": []
+    },
+    {
+      "o_que": "o par que se cruza nos valores ditos cai inteiro",
+      "arquivo": "src/hefesto_dualsense4unix/mods/opcoes.py",
+      "de": "if not cruzados.intersection(novos):",
+      "para": "if True:",
+      "antigos": []
+    },
+    {
+      "o_que": "o valor dito vai ao jogo em cena na opção que ele tem própria",
+      "arquivo": "src/hefesto_dualsense4unix/mods/opcoes.py",
+      "de": "no_jogo = {k: v for k, v in novos.items() if k in proprios}",
+      "para": "no_jogo = {}",
+      "antigos": []
+    },
+    {
+      "o_que": "a escolha gravada entre a conferência e a adoção segura o valor dito",
+      "arquivo": "src/hefesto_dualsense4unix/mods/opcoes.py",
+      "de": "if marca_do_que_vale(manifesto.id, lugares) != marca:",
+      "para": "if False:",
+      "antigos": []
+    },
+    {
+      "o_que": "duas gravações das opções não se atropelam entre processos",
+      "arquivo": "src/hefesto_dualsense4unix/mods/opcoes.py",
+      "de": "        fcntl.flock(fd, fcntl.LOCK_EX)\n",
+      "para": "        pass\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a escolha da pessoa vale até a extensão a alcançar",
+      "arquivo": "src/hefesto_dualsense4unix/mods/supervisor.py",
+      "de": "if 0 < espera <= self.vez_da_escolha_s:",
+      "para": "if False:",
+      "antigos": []
+    },
+    {
+      "o_que": "o que o Hefesto adotou não conta como escolha da pessoa",
+      "arquivo": "src/hefesto_dualsense4unix/mods/supervisor.py",
+      "de": "if marca and marca != vigiada.marca_adotada else 0.0",
+      "para": "if marca else 0.0",
+      "antigos": []
+    },
+    {
+      "o_que": "o arrasto ao vivo segura a adoção",
+      "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+      "de": "            self.ao_mexer_na_opcao(mod_id)\n",
+      "para": "            pass\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o valor torto cai sem derrubar o estado",
+      "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+      "de": "len(v) <= LETRAS_DO_VALOR",
+      "para": "True",
+      "antigos": []
+    },
+    {
+      "o_que": "o estado sem valores solta o que a extensão tinha dito",
+      "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+      "de": "estado.get(\"valores\", {}))",
+      "para": "estado.get(\"valores\") or {\"velho\": 1})",
+      "antigos": []
+    },
+    {
+      "o_que": "a extensão que sai solta os valores que tinha dito",
+      "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+      "de": "= vazio\n        self._dizer_os_valores(con.sessao.mod_id, {})",
+      "para": "= vazio",
+      "antigos": []
+    },
+    {
+      "o_que": "a janela aberta redesenha quando o valor guardado muda",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
+      "de": "            or _as_opcoes_no_disco(_MEXIDA.mod) != _MEXIDA.opcoes_vistas\n",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": [
@@ -1144,7 +1235,7 @@
     }
   ],
   "teto_de_letras": {
-    "valor": 957109,
-    "porque": "os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras. 25/12: o tópico dos botões fala os nomes do guia.; os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras. Em 25/12/2026, sobe ao piso com o configurador do emulador que recebe quem joga, 930 774 letras. Em 25/12/2026, sobe só o que o teste das luzes de jogador escreve, 1965 letras.; os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras. 25/12: o tópico dos botões fala os nomes do guia.; os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras. Em 25/12/2026, sobe ao piso com o configurador do emulador que recebe quem joga, 930 774 letras. Em 25/12/2026, sobe ao piso com o aplicador do ajuste por jogo (estado, aplicar, devolver, a caixa e o silêncio), 937 994 letras. Em 26/12/2026, o caso do arquivo comum no importar (O-IMPORTAR-DA-EXTENSAO-ACEITA-ARQUIVO-COMUM-01): 941916 letras. Em 26/12/2026, sobe ao piso com as pastas do processo (o validador, o «sim», a caixa pelo descritor, a pasta de dados, o que a sessão executa e a lista única do que as extensões escrevem): 957109 letras."
+    "valor": 965184,
+    "porque": "os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras. 25/12: o tópico dos botões fala os nomes do guia.; os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras. Em 25/12/2026, sobe ao piso com o configurador do emulador que recebe quem joga, 930 774 letras. Em 25/12/2026, sobe só o que o teste das luzes de jogador escreve, 1965 letras.; os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras. 25/12: o tópico dos botões fala os nomes do guia.; os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras. Em 25/12/2026, sobe ao piso com o configurador do emulador que recebe quem joga, 930 774 letras. Em 25/12/2026, sobe ao piso com o aplicador do ajuste por jogo (estado, aplicar, devolver, a caixa e o silêncio), 937 994 letras. Em 26/12/2026, o caso do arquivo comum no importar (O-IMPORTAR-DA-EXTENSAO-ACEITA-ARQUIVO-COMUM-01): 941916 letras. Em 26/12/2026, sobe ao piso com as pastas do processo (o validador, o «sim», a caixa pelo descritor, a pasta de dados, o que a sessão executa e a lista única do que as extensões escrevem): 957109 letras. No mesmo dia, com o valor de agora que a extensão diz à janela: 965184 letras."
   }
 }

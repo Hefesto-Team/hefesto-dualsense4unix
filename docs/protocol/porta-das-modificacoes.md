@@ -169,7 +169,7 @@ desconhecida ou um processo que não foi o supervisor que abriu fecham a conexã
 | `alto_falante.ligar` | `{uniq, fonte?: jogo\|tudo, volume? (0 a 1), ate_ms (1 a 10000)}` | `escrever:alto_falante` | `{status, alto_falante?, motivo?}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `acessivel.ligar` | `{mao: direita\|esquerda\|desligada, ate_ms (1 a 2000), cursor?: {velocidade (1 a 12)}, rolagem?: {segurando?, velocidade? (1 a 5)}, botoes?: {<botão>: <ação>}, auto_clique?: {acao?, inicio_cps, teto_cps, ate_o_teto_ms, acelera?, curso_ate_o_teto?, ativar?}}` | `pedir:acessivel` | `{status, mao, cps_maximo, valendo?, estado?, atende?, modo?}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `eventos.publicar` | `{topico, dados}` | `publicar:<tópico>` | `{publicado}` |
-| `acessorios.estado` | `{ligado?, nivel (0 a 10), perfil?, aparelhos: [...], conexoes: [...], ajustes?, linhas?, presentes?, situacao?, leituras?, maximos?, trilhas?}` | `ler:acessorios.gesto` ou `publicar:acessorios.estado` | `{recebido}` |
+| `acessorios.estado` | `{ligado?, nivel (0 a 10), perfil?, aparelhos: [...], conexoes: [...], ajustes?, linhas?, presentes?, situacao?, leituras?, maximos?, valores?, trilhas?}` | `ler:acessorios.gesto` ou `publicar:acessorios.estado` | `{recebido}` |
 | `luz.pulso` | `{uniq, cor: [r, g, b], cor_quente?, fundo (0 a 1), periodo_s}` ou `{uniq, parar: true}` | `pedir:luz.pulso` | `{aplicado, motivo, periodo_s?}` |
 | `lancador.jogos` | `{jogos: [{chave, nome, abrir: [...], janela?}]}` | `lancador` | `{recebidos}` |
 | `lancador.abrir` | `{chave}` | `pedir:lancador.abrir` | `{aberto, chave}` |
@@ -299,6 +299,23 @@ Desde 08/12/2026 o estado pode levar `maximos`, `{id da opção: número}`, até
 `deslizante`, quando ele depende do computador. A janela usa o menor entre o declarado e o publicado, nunca abaixo
 de `minimo + passo`; o valor guardado acima dele aparece no teto, sem se regravar. O id fora da forma de chave ou o
 valor que não é número (o booleano também) recusa o estado. O Hefesto de antes descarta o campo.
+
+Desde 26/12/2026 o estado pode levar `valores`, `{id da opção: valor}`, até 32: o valor que cada opção tem agora fora da
+janela (no arquivo do jogo, por exemplo). Ele passa a ser a escolha guardada da opção, e a janela o mostra:
+
+- **O que vale:** opção da própria extensão, do tipo `ligado`, `escolha`, `cor`, `deslizante` ou `numero`, menos a
+  `chave`. O valor passa pela mesma conferência do gesto na janela (o `deslizante` se arredonda ao `passo`). O id
+  desconhecido, o valor fora da faixa ou da lista e o par que se cruza caem sozinhos, sem recusar o estado; só o
+  `valores` que não é objeto recusa.
+- **Onde se guarda:** no valor próprio do jogo em cena, se ele tem um para aquela opção; senão, no padrão. O valor igual
+  ao guardado não regrava nada.
+- **A escolha da pessoa vem antes:** por 5 s depois de um gesto na janela, da troca do jogo em cena ou da abertura do
+  processo, o Hefesto não troca o guardado. Passados os 5 s, vale o último `valores` publicado.
+- **O que a extensão faz:** ao abrir, aplica o que leu em `HEFESTO_MOD_OPCOES` antes de publicar; a escolha que ainda
+  não pôde aplicar (o jogo aberto, por exemplo) fica **fora** do `valores` até valer, senão a escolha se desfaz.
+  Publicar sem o campo solta o que estava dito.
+
+O Hefesto de antes descarta o campo.
 
 `falhou` é só o que a pessoa tem de consertar: a permissão, o endereço que falta, o aparelho sem suporte, o serviço
 que não abre. O aparelho, o adaptador ou o serviço que só não está ligado ao computador é `desligado`, com o `motivo`

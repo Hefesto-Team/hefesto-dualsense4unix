@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import contextlib
+import fcntl
 import json
-from collections.abc import Collection, Iterable, Sequence
+import os
+from collections.abc import Collection, Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -41,6 +43,7 @@ NOME_DO_QUE_VALE = "opcoes-de-agora.json"
 TIPOS_POR_JOGO = frozenset({"ligado", "escolha", "cor", "deslizante", "numero", "endereco",
                             "botao_acao"})
 CHAVES_DO_JOGO = frozenset({"memoria", "nativo"})
+TIPOS_QUE_A_EXTENSAO_DIZ = frozenset({"ligado", "escolha", "cor", "deslizante", "numero"})
 TETO_DO_ARQUIVO = 1024 * 1024
 PROFUNDIDADE_MAXIMA = 32
 
@@ -72,6 +75,31 @@ def caminho_do_que_vale(mod_id: str, lugares: Lugares) -> Path:
 
 def copia_da_extensao(mod_id: str, lugares: Lugares) -> Path:
     return lugares.dados / mod_id / NOME_DO_ARQUIVO
+
+
+Marca = tuple[int, int] | None
+
+
+def marca_do_que_vale(mod_id: str, lugares: Lugares) -> Marca:
+    try:
+        visto = caminho_do_que_vale(mod_id, lugares).stat()
+    except OSError:
+        return None
+    return visto.st_mtime_ns, visto.st_ino
+
+
+@contextlib.contextmanager
+def _a_vez_de_gravar(mod_id: str, lugares: Lugares) -> Iterator[None]:
+    try:
+        fd = os.open(pasta_da_pessoa(mod_id, lugares), os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    except OSError:
+        yield
+        return
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
 
 
 def deixar_a_copia(mod_id: str, lugares: Lugares, jogo: str | None = None,
@@ -498,6 +526,12 @@ def _validos_do_jogo(manifesto: Manifesto, brutos: dict[str, Any]) -> dict[str, 
 
 def guardar(manifesto: Manifesto, opcao_id: str, valor: Any, lugares: Lugares,
             jogo: str | None = None) -> Valor:
+    with _a_vez_de_gravar(manifesto.id, lugares):
+        return _guardar(manifesto, opcao_id, valor, lugares, jogo)
+
+
+def _guardar(manifesto: Manifesto, opcao_id: str, valor: Any, lugares: Lugares,
+             jogo: str | None) -> Valor:
     if jogo:
         return _guardar_por_jogo(manifesto, opcao_id, valor, lugares, jogo)
     opcao = next((o for o in manifesto.opcoes if o.id == opcao_id), None)
@@ -517,12 +551,70 @@ def guardar(manifesto: Manifesto, opcao_id: str, valor: Any, lugares: Lugares,
     atuais.update(empurrados)
     todos = _objeto_de(caminho_por_jogo(manifesto.id, lugares)) if (
         manifesto.pares_dos_deslizantes) else {}
-    nos_jogos = _o_par_nos_jogos(manifesto, todos, atuais, [opcao_id, *empurrados], list(todos))
-    memorias = {o.id for o in manifesto.opcoes if o.tipo in CHAVES_DO_JOGO}
-    _gravar(manifesto, {k: v for k, v in atuais.items() if k not in memorias}, lugares)
-    if nos_jogos:
+    if _gravar_o_padrao(manifesto, atuais, [opcao_id, *empurrados], todos, lugares):
         _gravar_por_jogo(manifesto, todos, lugares)
     return certo
+
+
+def _gravar_o_padrao(manifesto: Manifesto, atuais: dict[str, Any], mexidos: list[str],
+                     todos: dict[str, Any], lugares: Lugares) -> bool:
+    nos_jogos = _o_par_nos_jogos(manifesto, todos, atuais, mexidos, list(todos))
+    memorias = {o.id for o in manifesto.opcoes if o.tipo in CHAVES_DO_JOGO}
+    _gravar(manifesto, {k: v for k, v in atuais.items() if k not in memorias}, lugares)
+    return nos_jogos
+
+
+def _os_ditos_validos(manifesto: Manifesto, ditos: dict[str, Any],
+                      agora: dict[str, Any]) -> dict[str, Valor]:
+    saida: dict[str, Valor] = {}
+    for opcao in manifesto.opcoes:
+        if (opcao.id not in ditos or opcao.id == manifesto.chave
+                or opcao.tipo not in TIPOS_QUE_A_EXTENSAO_DIZ):
+            continue
+        with contextlib.suppress(InstalacaoRecusadaError):
+            certo = validar(opcao, ditos[opcao.id], formas_extras=aceitas_de(
+                manifesto, opcao, agora, ditos[opcao.id]))
+            if certo != agora[opcao.id]:
+                saida[opcao.id] = certo
+    return saida
+
+
+def _sem_os_que_se_cruzam(manifesto: Manifesto, novos: dict[str, Valor], globais: dict[str, Any],
+                          proprios: dict[str, Any]) -> dict[str, Valor]:
+    novos = dict(novos)
+    for _vez in range(len(manifesto.pares_dos_deslizantes) + 1):
+        no_padrao = {**globais, **{k: v for k, v in novos.items() if k not in proprios}}
+        cruzados = {um for par in manifesto.pares_dos_deslizantes for um in par
+                    if any(_numero_de(vista[par[0]]) > _numero_de(vista[par[1]])
+                           for vista in (no_padrao, {**globais, **proprios, **novos}))}
+        if not cruzados.intersection(novos):
+            break
+        novos = {k: v for k, v in novos.items() if k not in cruzados}
+    return novos
+
+
+def adotar(manifesto: Manifesto, ditos: dict[str, Any], lugares: Lugares,
+           marca: Marca) -> tuple[bool, dict[str, Valor], Marca]:
+    with _a_vez_de_gravar(manifesto.id, lugares):
+        if marca_do_que_vale(manifesto.id, lugares) != marca:
+            return False, {}, None
+        jogo = em_cena(manifesto.id, lugares)
+        globais, proprios = ler(manifesto, lugares), do_jogo(manifesto, jogo, lugares)
+        novos = _sem_os_que_se_cruzam(
+            manifesto, _os_ditos_validos(manifesto, ditos, {**globais, **proprios}),
+            globais, proprios)
+        no_jogo = {k: v for k, v in novos.items() if k in proprios}
+        no_padrao = {k: v for k, v in novos.items() if k not in proprios}
+        todos = _objeto_de(caminho_por_jogo(manifesto.id, lugares))
+        if no_jogo:
+            todos[jogo] = {**_com_o_herdado(manifesto, todos[jogo]), **no_jogo}
+        mudou_o_jogo = bool(no_jogo)
+        if no_padrao:
+            mudou_o_jogo |= _gravar_o_padrao(
+                manifesto, {**globais, **no_padrao}, list(no_padrao), todos, lugares)
+        if mudou_o_jogo:
+            _gravar_por_jogo(manifesto, todos, lugares)
+        return True, novos, marca_do_que_vale(manifesto.id, lugares)
 
 
 def _o_par_nos_jogos(manifesto: Manifesto, todos: dict[str, Any], globais: dict[str, Any],
@@ -591,6 +683,11 @@ def _guardar_por_jogo(manifesto: Manifesto, opcao_id: str, valor: Any, lugares: 
 
 
 def ao_padrao(manifesto: Manifesto, opcao_id: str, jogo: str, lugares: Lugares) -> None:
+    with _a_vez_de_gravar(manifesto.id, lugares):
+        _ao_padrao(manifesto, opcao_id, jogo, lugares)
+
+
+def _ao_padrao(manifesto: Manifesto, opcao_id: str, jogo: str, lugares: Lugares) -> None:
     _opcao_por_jogo(manifesto, opcao_id, jogo)
     todos = _objeto_de(caminho_por_jogo(manifesto.id, lugares))
     proprios = todos.get(jogo)

@@ -8493,6 +8493,179 @@ def test_o_alto_do_desenho_e_o_maximo_que_o_estado_publica(janela):
     assert 'data-papel="teto" min="1" max="20"' in html
 
 
+OPCOES_DITAS = [
+    {"id": "liga", "rotulo": "Chave", "tipo": "ligado", "padrao": True},
+    {"id": "forca", "rotulo": "Força", "tipo": "deslizante", "minimo": 0, "maximo": 200,
+     "passo": 10, "padrao": 100},
+    {"id": "piso", "rotulo": "Piso", "tipo": "deslizante", "minimo": 0, "maximo": 10, "passo": 1,
+     "padrao": 2, "nunca_acima_de": "alto"},
+    {"id": "alto", "rotulo": "Alto", "tipo": "deslizante", "minimo": 0, "maximo": 10, "passo": 1,
+     "padrao": 8},
+    {"id": "gatilhos", "rotulo": "Gatilhos", "tipo": "ligado", "padrao": False},
+    {"id": "toque", "rotulo": "Toque", "tipo": "escolha", "escolhas": ["Pausa", "Mapa"]},
+    {"id": "luz", "rotulo": "Luz", "tipo": "cor", "padrao": "#112233"},
+    {"id": "onde", "rotulo": "Onde", "tipo": "endereco"}]
+
+
+def _manifesto_dos_ditos(lugares, **mais):
+    manifesto = Manifesto.model_validate({
+        "id": "exemplo", "nome": "Exemplo", "versao": "0.1.0", "api": ">=2,<3", "licenca": "MIT",
+        "tipos": ["processo"], "processo": {"executar": ["python3", "ponte.py"]},
+        "opcoes": OPCOES_DITAS, "chave": "liga", "permissoes": ["publicar:acessorios.estado"], **mais})
+    opcoes.caminho(manifesto.id, lugares).parent.mkdir(parents=True, exist_ok=True)
+    return manifesto
+
+
+def _adotar(manifesto, lugares, **ditos):
+    marca = opcoes.marca_do_que_vale(manifesto.id, lugares)
+    valeu, novos, _marca = opcoes.adotar(manifesto, ditos, lugares, marca)
+    assert valeu
+    return novos
+
+
+def test_o_valor_que_a_extensao_diz_vira_a_escolha_guardada_e_o_torto_cai(lar_e1):
+    manifesto = _manifesto_dos_ditos(lar_e1)
+    novos = _adotar(manifesto, lar_e1, forca=198, gatilhos=True, toque="Mapa", luz="#AABBCC",
+                    piso=99, liga=False, onde="http://x.local", outra=1)
+    assert novos == {"forca": 200, "gatilhos": True, "toque": "Mapa", "luz": "#aabbcc"}
+    lidas = opcoes.ler(manifesto, lar_e1)
+    assert {k: lidas[k] for k in novos} == novos
+    assert (lidas["liga"], lidas["piso"], lidas["onde"]) == (True, 2, "")
+    agora = json.loads(opcoes.caminho_do_que_vale("exemplo", lar_e1).read_text("utf-8"))
+    assert agora["forca"] == 200
+
+
+def test_o_valor_igual_ao_guardado_nao_regrava(lar_e1):
+    manifesto = _manifesto_dos_ditos(lar_e1)
+    assert _adotar(manifesto, lar_e1, forca=198)
+    antes = opcoes.marca_do_que_vale("exemplo", lar_e1)
+    assert _adotar(manifesto, lar_e1, forca=198, gatilhos=False) == {}
+    assert opcoes.marca_do_que_vale("exemplo", lar_e1) == antes
+
+
+def test_o_par_que_se_cruza_nos_ditos_cai_inteiro_e_o_resto_vale(lar_e1):
+    manifesto = _manifesto_dos_ditos(lar_e1)
+    assert _adotar(manifesto, lar_e1, piso=9, alto=3, forca=50) == {"forca": 50}
+    assert _adotar(manifesto, lar_e1, piso=9, alto=10) == {"piso": 9, "alto": 10}
+
+
+def test_o_valor_dito_vai_ao_jogo_em_cena_so_na_opcao_que_ele_tem_propria(lar_e1):
+    manifesto = _manifesto_dos_ditos(lar_e1)
+    opcoes.guardar(manifesto, "forca", 50, lar_e1, jogo=JOGO_E23)
+    opcoes.deixar_o_em_cena("exemplo", lar_e1, JOGO_E23, manifesto)
+    assert _adotar(manifesto, lar_e1, forca=70, gatilhos=True) == {"forca": 70, "gatilhos": True}
+    padrao = opcoes.ler(manifesto, lar_e1)
+    assert (padrao["forca"], padrao["gatilhos"]) == (100, True)
+    assert opcoes.do_jogo(manifesto, JOGO_E23, lar_e1) == {"forca": 70}
+
+
+def test_a_escolha_feita_no_meio_segura_o_valor_dito(lar_e1):
+    manifesto = _manifesto_dos_ditos(lar_e1)
+    velha = opcoes.marca_do_que_vale("exemplo", lar_e1)
+    opcoes.guardar(manifesto, "forca", 30, lar_e1)
+    assert opcoes.adotar(manifesto, {"forca": 90}, lar_e1, velha) == (False, {}, None)
+    assert opcoes.ler(manifesto, lar_e1)["forca"] == 30
+
+
+def test_quem_grava_a_opcao_espera_a_vez_do_outro_processo(lar_e1):
+    manifesto = _manifesto_dos_ditos(lar_e1)
+    with opcoes._a_vez_de_gravar("exemplo", lar_e1):
+        fio = threading.Thread(target=opcoes.guardar, args=(manifesto, "forca", 30, lar_e1))
+        fio.start()
+        fio.join(0.2)
+        assert fio.is_alive()
+    fio.join(5)
+    assert opcoes.ler(manifesto, lar_e1)["forca"] == 30
+
+
+def _com_os_ditos(lar_e1, corrida, vez_s):
+    manifesto = _manifesto_dos_ditos(lar_e1)
+
+    async def rodar():
+        supervisor = _supervisor_rapido(lar_e1)
+        supervisor.vez_da_escolha_s = vez_s
+        vigiada = supervisor._vigiadas["exemplo"] = sup._Vigiada(
+            "exemplo", manifesto=manifesto)
+        await corrida(manifesto, supervisor, vigiada)
+
+    asyncio.run(rodar())
+    return manifesto
+
+
+def test_a_escolha_da_pessoa_vale_ate_a_extensao_a_alcancar(lar_e1):
+    async def corrida(manifesto, supervisor, vigiada):
+        await asyncio.to_thread(opcoes.guardar, manifesto, "forca", 30, lar_e1)
+        supervisor.porta.ao_dizer_os_valores("exemplo", {"forca": 100})
+        await asyncio.sleep(0.2)
+        assert opcoes.ler(manifesto, lar_e1)["forca"] == 30
+        supervisor.porta.ao_dizer_os_valores("exemplo", {"forca": 30})
+        await asyncio.wait_for(vigiada.adotando, 5)
+
+    manifesto = _com_os_ditos(lar_e1, corrida, 0.6)
+    assert opcoes.ler(manifesto, lar_e1)["forca"] == 30
+
+
+def test_passada_a_vez_da_escolha_vale_o_que_a_extensao_segue_dizendo(lar_e1):
+    async def corrida(manifesto, supervisor, vigiada):
+        await asyncio.to_thread(opcoes.guardar, manifesto, "forca", 30, lar_e1)
+        supervisor.porta.ao_dizer_os_valores("exemplo", {"forca": 100})
+        await asyncio.wait_for(vigiada.adotando, 5)
+        assert opcoes.ler(manifesto, lar_e1)["forca"] == 100
+        supervisor.vez_da_escolha_s = 60
+        supervisor.porta.ao_dizer_os_valores("exemplo", {"forca": 80})
+        await asyncio.wait_for(vigiada.adotando, 5)
+        assert opcoes.ler(manifesto, lar_e1)["forca"] == 80
+
+    _com_os_ditos(lar_e1, corrida, 0.3)
+
+
+def test_o_arrasto_ao_vivo_e_o_estado_sem_valores_seguram_a_adocao(lar_e1):
+    async def corrida(manifesto, supervisor, vigiada):
+        supervisor.porta._conexoes_de = lambda _mod: [object()]
+        assert supervisor.porta.opcao_viva("exemplo", "forca", 60)
+        supervisor.porta.ao_dizer_os_valores("exemplo", {"forca": 60})
+        await asyncio.sleep(0.15)
+        assert opcoes.ler(manifesto, lar_e1)["forca"] == 100
+        supervisor.porta.ao_dizer_os_valores("exemplo", {})
+        await asyncio.wait_for(vigiada.adotando, 5)
+        assert opcoes.ler(manifesto, lar_e1)["forca"] == 100
+
+    _com_os_ditos(lar_e1, corrida, 0.5)
+
+
+def test_o_estado_leva_os_valores_e_o_torto_cai_sem_derrubar():
+    dito = {"forca": 3, "nome": "x" * 201, "Torta!": 1, "lista": [1], "sem": None,
+            "nan": float("nan"), "ok": True}
+    assert estado_dos_acessorios("m", {"valores": dito})["valores"] == {"forca": 3, "ok": True}
+    cheio = estado_dos_acessorios("m", {"valores": {f"o{i}": i for i in range(40)}})
+    assert len(cheio["valores"]) == 32
+    assert "valores" not in estado_dos_acessorios("m", {})
+    with pytest.raises(RecusaError, match="valores"):
+        estado_dos_acessorios("m", {"valores": ["forca"]})
+
+
+def test_a_porta_entrega_os_valores_ditos_e_esvazia_quando_a_extensao_sai():
+    porta = porta_mod.Porta.__new__(porta_mod.Porta)
+    ditos = []
+    porta.ao_dizer_os_valores = lambda mod, valores: ditos.append((mod, valores))
+    porta._series, porta._estados_dos_acessorios = {}, {}
+    con = SimpleNamespace(deu_o_estado=False, sessao=SimpleNamespace(
+        mod_id="exemplo", permissoes=frozenset({"publicar:acessorios.estado"}),
+        acoes_dos_aparelhos=frozenset()))
+    porta._estado_dos_acessorios(con, {"ligado": True, "valores": {"forca": 5}})
+    porta._estado_dos_acessorios(con, {"ligado": True})
+    porta._esvaziar_o_estado(con)
+    assert ditos == [("exemplo", {"forca": 5}), ("exemplo", {}), ("exemplo", {})]
+
+
+def test_a_janela_aberta_mostra_o_valor_que_a_extensao_disse(janela, ctx, lar):
+    a07, _ponte, html = _abrir_e24(janela)
+    manifesto = ler_manifesto(lar.codigo / AUTO, exigir_api=False)
+    assert _pega(html, "teto") == (30, 50)
+    assert _adotar(manifesto, lar, cps_teto=20) == {"cps_teto": 20}
+    assert _pega(_pintura(a07, ctx), "teto")[1] != 50
+
+
 def test_o_ritmo_grava_os_numeros_dele_e_o_chip_aceso_segue_os_valores(janela, ctx, lar):
     a07, ponte, _html = _abrir_e24(janela)
     m = ler_manifesto(lar.codigo / AUTO, exigir_api=False)

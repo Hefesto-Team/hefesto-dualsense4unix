@@ -113,6 +113,7 @@ REDE_DO_REGISTRO_S = 60.0
 """A rede da vigia que dorme no evento: o editor que grava sem renomear, o uevent perdido."""
 
 PRAZO_DO_PARAR_CURTO_S = 0.3
+VEZ_DA_ESCOLHA_S = 5.0
 
 TETO_DA_MEMORIA = "512M"
 
@@ -291,6 +292,10 @@ class _Vigiada:
     proxy: asyncio.subprocess.Process | None = None
     sincronia: int | None = None
     soquete: Path | None = None
+    valores: dict[str, Any] = field(default_factory=dict)
+    adotando: asyncio.Task[None] | None = None
+    marca_adotada: opcoes.Marca = None
+    mexida_em: float = 0.0
 
 
 _A_HORA_DA_LINHA = re.compile(r"^(?:\d{4}-\d{2}-\d{2} )?\d{2}:\d{2}:\d{2} ")
@@ -1477,6 +1482,9 @@ class Supervisor:
                 lambda: _uniqs_de_agora(controles, uniq_do_posto)),
         )
         self.porta.ao_recusar = self._avisar_a_recusa
+        self.porta.ao_dizer_os_valores = self._ouvir_os_valores
+        self.porta.ao_mexer_na_opcao = self._ouvir_a_mexida
+        self.vez_da_escolha_s = VEZ_DA_ESCOLHA_S
         self.bwrap = bwrap or (shutil.which("bwrap") if procurar_bwrap else None)
         self.proxy_dbus = proxy_dbus or (
             shutil.which("xdg-dbus-proxy") if procurar_proxy_dbus else None)
@@ -1641,6 +1649,42 @@ class Supervisor:
                                 getattr(vigiada, "manifesto", None))
         finally:
             self.bus.unsubscribe(EventTopic.JOGO_IDENTIDADE, fila)
+
+    def _ouvir_os_valores(self, mod_id: str, valores: dict[str, Any]) -> None:
+        vigiada = self._vigiadas.get(mod_id)
+        if vigiada is None or vigiada.manifesto is None:
+            return
+        vigiada.valores = valores
+        if valores and (vigiada.adotando is None or vigiada.adotando.done()):
+            vigiada.adotando = asyncio.create_task(
+                self._adotar_os_valores(vigiada, vigiada.manifesto), name=f"mods-valores-{mod_id}")
+
+    def _ouvir_a_mexida(self, mod_id: str) -> None:
+        if (vigiada := self._vigiadas.get(mod_id)) is not None:
+            vigiada.mexida_em = time.time()
+
+    async def _adotar_os_valores(self, vigiada: _Vigiada, manifesto: Manifesto) -> None:
+        while valores := vigiada.valores:
+            marca = await asyncio.to_thread(
+                opcoes.marca_do_que_vale, manifesto.id, self.lugares)
+            escolhida_em = marca[0] / 1e9 if marca and marca != vigiada.marca_adotada else 0.0
+            espera = self.vez_da_escolha_s - (time.time() - max(escolhida_em, vigiada.mexida_em))
+            if 0 < espera <= self.vez_da_escolha_s:
+                await asyncio.sleep(espera)
+                continue
+            if valores is not vigiada.valores:
+                continue
+            vigiada.valores = {}
+            try:
+                valeu, novos, vigiada.marca_adotada = await asyncio.to_thread(
+                    opcoes.adotar, manifesto, valores, self.lugares, marca)
+            except (InstalacaoRecusadaError, OSError) as exc:
+                logger.warning("mods_valores_nao_guardados", mod=manifesto.id, err=str(exc))
+                return
+            if not valeu:
+                vigiada.valores = vigiada.valores or valores
+            elif novos:
+                logger.info("mods_valores_guardados", mod=manifesto.id, opcoes=sorted(novos))
 
     async def conferir_o_parar(self, mod: str | None = None) -> bool:
         antes = self._estado_para_o_parar(mod)
@@ -2383,6 +2427,8 @@ class Supervisor:
         if vigiada is None:
             return
         vigiada.quer_parar.set()
+        if vigiada.adotando is not None:
+            vigiada.adotando.cancel()
         processo = vigiada.processo
         if processo is not None and processo.returncode is None:
             await parar_o_grupo(processo, self.prazo_para_parar_s)

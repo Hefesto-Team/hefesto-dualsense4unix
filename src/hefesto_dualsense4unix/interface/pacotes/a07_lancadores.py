@@ -944,7 +944,7 @@ class _Mexida:
         self.jogo = ("", "")
         self.perfil_ativo = self.perfil_da_janela = None
         self.vivas = None
-        self.opcoes_vistas: tuple[int, int] | None = None
+        self.opcoes_vistas: tuple[tuple[int, int] | None, ...] = ()
         self.controle_vivo = None
         self.clima = []
         self.vereditos = {}
@@ -2427,14 +2427,12 @@ def _o_pedido_da_chave(o: dict[str, Any], item: _Instalada, opcao: Any) -> bool:
     return not bool(_valor_na_janela(item, opcao))
 
 
-def _as_opcoes_no_disco(mod_id: str) -> tuple[int, int] | None:
+def _as_opcoes_no_disco(mod_id: str) -> tuple[tuple[int, int] | None, ...]:
     from hefesto_dualsense4unix.mods import opcoes
 
-    alvo = opcoes.caminho(mod_id, _lugares())
-    if not alvo.is_file():
-        return None
-    visto = alvo.stat()
-    return visto.st_mtime_ns, visto.st_size
+    alvos = (opcoes.caminho(mod_id, _lugares()), opcoes.caminho_por_jogo(mod_id, _lugares()))
+    vistos = [alvo.stat() if alvo.is_file() else None for alvo in alvos]
+    return tuple(None if v is None else (v.st_mtime_ns, v.st_size) for v in vistos)
 
 
 def _a_extensao_volta_ao_guardado(item: _Instalada, opcao_id: str, p: Any) -> None:

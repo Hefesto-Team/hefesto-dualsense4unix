@@ -102,6 +102,7 @@ ESTADOS_DA_CONEXAO = (*ESTADOS_DO_ACESSORIO, "esperando")
 TRANSPORTES_DA_CONEXAO = ("usb", "bluetooth", "rede", "local")
 TEXTO_DA_ACAO = 120
 ITENS_DO_ESTADO = 32
+LETRAS_DO_VALOR = 200
 ESCOLHAS_DA_CONEXAO = 8
 LINHAS_DO_AGORA = 6
 ROTULO_DA_LINHA = 20
@@ -1122,6 +1123,8 @@ def _linhas_e_presentes(params: dict[str, Any]) -> dict[str, Any]:
         saida["leituras"] = [_leitura_do_estado(x) for x in leituras[:ITENS_DO_ESTADO]]
     if params.get("maximos") is not None:
         saida["maximos"] = _maximos_do_estado(params["maximos"])
+    if params.get("valores") is not None:
+        saida["valores"] = _valores_do_estado(params["valores"])
     if params.get("acoes") is not None:
         saida["acoes"] = _acoes_do_estado(params["acoes"])
     if params.get("trilhas") is not None:
@@ -1496,6 +1499,8 @@ class Porta:
             servico_acessivel if servico_acessivel is not None
             else escritor.acessivel if isinstance(escritor, EscritorDoServico) else None)
         self.ao_recusar: Callable[[str], None] | None = None
+        self.ao_dizer_os_valores: Callable[[str, dict[str, Any]], None] | None = None
+        self.ao_mexer_na_opcao: Callable[[str], None] | None = None
         self._parede = parede
         self._recusas: dict[str, deque[tuple[float, float, int, str]]] = {}
         self._abrir_o_jogo = abrir_o_jogo
@@ -1763,6 +1768,7 @@ class Porta:
             return
         vazio = estado_vazio_dos_acessorios(con.sessao.mod_id)
         self._estados_dos_acessorios[con.sessao.mod_id] = vazio
+        self._dizer_os_valores(con.sessao.mod_id, {})
         if "ler:acessorios.gesto" in con.sessao.permissoes:
             self.bus.publish(EventTopic.ACESSORIOS_ESTADO, vazio)
 
@@ -2329,6 +2335,10 @@ class Porta:
             "t": self._relogio(),
         })
 
+    def _dizer_os_valores(self, mod_id: str, valores: dict[str, Any]) -> None:
+        if self.ao_dizer_os_valores is not None:
+            self.ao_dizer_os_valores(mod_id, valores)
+
     def _estado_dos_acessorios(self, con: _Conexao, params: dict[str, Any]) -> dict[str, Any]:
         assert con.sessao is not None
         if not con.sessao.permissoes & set(PERMISSOES_DO_ESTADO):
@@ -2342,6 +2352,7 @@ class Porta:
         con.deu_o_estado = True
         serie = self._series[con.sessao.mod_id] = self._series.get(con.sessao.mod_id, 0) + 1
         self._estados_dos_acessorios[con.sessao.mod_id] = {**estado, "serie": serie}
+        self._dizer_os_valores(con.sessao.mod_id, estado.get("valores", {}))
         if estado.get("ligado") is not True:
             self._esquecer_as_escritas(con.sessao.mod_id)
         if "ler:acessorios.gesto" in con.sessao.permissoes:
@@ -2837,6 +2848,8 @@ class Porta:
     def opcao_viva(self, mod_id: str, opcao_id: str, valor: float) -> bool:
         if not self._conexoes_de(mod_id):
             return False
+        if self.ao_mexer_na_opcao is not None:
+            self.ao_mexer_na_opcao(mod_id)
         chave = (mod_id, opcao_id)
         compasso = self._opcoes_vivas.setdefault(chave, _Compasso())
         compasso.pendente = {"mod": mod_id, "id": opcao_id, "valor": valor}
@@ -3544,6 +3557,15 @@ def _maximos_do_estado(bruto: Any) -> dict[str, float]:
             for k, v in bruto.items()):
         raise _recusa_do_estado("os máximos são um objeto {id da opção: número}.")
     return dict(list(bruto.items())[:ITENS_DO_ESTADO])
+
+
+def _valores_do_estado(bruto: Any) -> dict[str, bool | float | str]:
+    if not isinstance(bruto, dict):
+        raise _recusa_do_estado("os valores são um objeto {id da opção: valor}.")
+    return {k: v for k, v in list(bruto.items())[:ITENS_DO_ESTADO]
+            if isinstance(k, str) and _CHAVE_DE_LANCADOR.match(k)
+            and (isinstance(v, bool) or _numero(v)
+                 or (isinstance(v, str) and len(v) <= LETRAS_DO_VALOR))}
 
 
 class EscritorDoServico:
