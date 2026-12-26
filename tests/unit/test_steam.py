@@ -1509,7 +1509,7 @@ def test_gesto_destrutivo_varre_de_verdade(proc_contado) -> None:
 
 def _secao(corpo: str, classe: str) -> str:
     achado = re.search(
-        rf'<div class="hef-modo {classe}">\s*<div class="escada">(.*?)</div>',
+        rf'<div class="hef-modo {classe}">\s*<div class="escada"[^>]*>(.*?)</div>',
         corpo, re.S)
     assert achado, f"a seção `{classe}` sumiu do mockup da 01"
     return achado.group(1)
