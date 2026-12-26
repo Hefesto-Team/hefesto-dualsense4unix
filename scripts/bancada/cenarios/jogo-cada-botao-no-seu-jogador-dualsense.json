@@ -21,6 +21,10 @@
   {"canal": "jogo.botao", "em": 2, "igual": "cross"},
   {"canal": "jogo.botao", "em": 1, "ausente": true, "ate_s": 0.5},
   {"canal": "jogo.preso", "em": 2, "igual": 0},
+  {"faz": "jogo.vibra", "em": 1, "valores": {"forte": 200, "fraca": 200}},
+  {"canal": "vibracao", "em": 1, "minimo": 1},
+  {"faz": "jogo.vibra", "em": 1, "valores": {"forte": 0, "fraca": 0}},
+  {"canal": "vibracao.parada", "em": 1, "minimo": 0, "ate_s": 5},
   {"faz": "jogo.vibra", "em": 2, "valores": {"forte": 200, "fraca": 200}},
   {"canal": "vibracao", "em": 2, "minimo": 1},
   {"canal": "vibracao", "em": 1, "minimo": 1, "ausente": true, "ate_s": 0.5}
