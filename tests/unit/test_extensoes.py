@@ -1119,8 +1119,9 @@ def test_a_volta_do_servico_para_antes_o_preparo_que_roda(lar_e3, tmp_path):
         await _ate_e1(lambda: servico._preparando == "exemplo")
         servico._registro_lido["exemplo"] = servico._registro_lido["exemplo"].model_copy(
             update={"em_prova": True})
-        await asyncio.wait_for(servico._voltar_para_a_anterior("exemplo"), 8)
-        assert servico._preparo.done()
+        comeco = time.monotonic()
+        await servico._voltar_para_a_anterior("exemplo")
+        assert servico._preparo.done() and time.monotonic() - comeco < 8
 
     _no_servico(lar_e3, corrida)
 
