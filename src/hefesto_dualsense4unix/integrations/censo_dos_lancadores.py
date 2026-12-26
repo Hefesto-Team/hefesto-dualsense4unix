@@ -860,7 +860,12 @@ FONTES_QUE_EXECUTAM: tuple[str, ...] = (
     ".local/share/applications", ".local/share/systemd", ".local/share/flatpak",
     ".local/share/keyrings", ".local/bin", ".local/lib", ".ssh", ".gnupg",
 )
-PECAS_QUE_EXECUTAM = frozenset({"site-packages", "dist-packages"})
+PECAS_QUE_EXECUTAM = frozenset({
+    "site-packages", "dist-packages", ".ssh", ".gnupg", ".pki", ".mozilla", ".thunderbird",
+    "keyrings", "kwalletd"})
+MARCAS_DE_NAVEGADOR_OU_EDITOR = (
+    "cookies.sqlite", "key4.db", "key3.db", "logins.json", "Login Data", "browsedata.db",
+    "globalStorage/state.vscdb")
 FONTES_QUE_SO_SE_LEEM: tuple[str, ...] = (".config/Code - OSS", *(
     f"{casa}/{nome}" for casa, nomes in (
     (".config", """
@@ -984,7 +989,9 @@ RAIZES_DO_FLATPAK: dict[str, tuple[str, ...]] = {"config": (".config",),
                                                  "data": (".local", "share")}
 
 
-def _dentro_do_flatpak(partes: tuple[str, ...]) -> tuple[str, ...] | None:
+def _dentro_do_pacote(partes: tuple[str, ...]) -> tuple[str, ...] | None:
+    if partes[:1] == ("snap",):
+        return partes[3:]
     if partes[:2] != (".var", "app"):
         return None
     raiz, resto = partes[3:4], partes[4:]
@@ -994,14 +1001,14 @@ def _dentro_do_flatpak(partes: tuple[str, ...]) -> tuple[str, ...] | None:
 
 
 def _alcanca_o_que_executa(partes: tuple[str, ...]) -> bool:
-    dentro = _dentro_do_flatpak(partes)
+    dentro = _dentro_do_pacote(partes)
     return _alcanca(partes, PECAS_QUE_EXECUTAM, FONTES_QUE_EXECUTAM) or (
         dentro is not None
         and _alcanca(dentro, PECAS_QUE_EXECUTAM, FONTES_QUE_EXECUTAM, por_cima=False))
 
 
 def _alcanca_o_que_so_se_le(partes: tuple[str, ...]) -> bool:
-    dentro = _dentro_do_flatpak(partes)
+    dentro = _dentro_do_pacote(partes)
     return _alcanca(partes, PECAS_QUE_SO_SE_LEEM, FONTES_QUE_SO_SE_LEEM) or (
         dentro is not None
         and _alcanca(dentro, PECAS_QUE_SO_SE_LEEM, (*FONTES_QUE_EXECUTAM, *FONTES_QUE_SO_SE_LEEM)))
@@ -1290,12 +1297,22 @@ def bibliotecas_da_steam(lar: Path) -> tuple[Path, ...]:
     return tuple(pastas)
 
 
+def _tem_marca_de_navegador_ou_editor(partes: tuple[str, ...], lar: Path) -> bool:
+    pasta = Path(os.path.realpath(lar), *partes)
+    vistas = [pasta, *pasta.parents[:len(partes) - 1]]
+    with contextlib.suppress(OSError), os.scandir(pasta) as dentro:
+        vistas += [Path(i.path) for i in dentro if i.is_dir()]
+    return any(os.path.lexists(v / marca) for v in vistas
+               for marca in MARCAS_DE_NAVEGADOR_OU_EDITOR)
+
+
 def _abrir_a_fonte(alvo: Path, partes: tuple[str, ...], lar: Path, *,
                    jogos: Sequence[Path] | None, so_pasta: bool = False) -> PastaAberta | None:
     escrever = jogos is not None
     real = Path(os.path.realpath(lar), *partes)
     if (not _partes_que_voltam(partes, lar, escrever=escrever)
-            or any(real.is_relative_to(j) or j.is_relative_to(real) for j in jogos or ())):
+            or any(real.is_relative_to(j) or j.is_relative_to(real) for j in jogos or ())
+            or (escrever and _tem_marca_de_navegador_ou_editor(partes, lar))):
         return None
     return _abrir_o_conferido(alvo, partes, lar, so_pasta=so_pasta)
 

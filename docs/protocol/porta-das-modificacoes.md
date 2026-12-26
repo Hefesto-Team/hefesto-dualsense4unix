@@ -140,6 +140,13 @@ navegadores, a `.local/share/Steam`, a `.var/app/com.valvesoftware.Steam` e qual
 `steamapps`, `autostart`, `applications` ou `systemd`. O leitor, que só lê e roda sem rede, segue podendo. A lista mora
 em `FONTES_QUE_SO_SE_LEEM`.
 
+Como nenhuma lista de nomes fecha, valem mais duas regras (26/12/2026): `.ssh`, `.gnupg`, `.pki`, `.mozilla`,
+`.thunderbird`, `keyrings` e `kwalletd` são recusados em qualquer altura do caminho, também para o leitor, e o que está
+em `snap/<programa>/<revisão>/` se confere como a `HOME` que ele é por dentro. Na hora de montar, a pasta de quem
+escreve fica de fora se ela, uma pasta logo dentro dela ou uma acima tem a marca de um navegador ou de um editor
+(`MARCAS_DE_NAVEGADOR_OU_EDITOR`: `cookies.sqlite`, `key4.db`, `logins.json`, `Login Data`, `globalStorage/state.vscdb` e
+afins), chame-se como se chamar.
+
 **As fontes que entram na caixa**, depois da 0.9.6.0, valem igual para o leitor, o fixador, o configurador e o aplicador:
 
 - O caminho em `.var/app/<id>` também se confere como a `HOME` que ele é por dentro (`config` é `.config`, `data` é

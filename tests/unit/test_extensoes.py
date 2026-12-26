@@ -17167,6 +17167,42 @@ def test_as_fontes_das_extensoes_de_hoje_seguem_na_caixa(casa_dos_lancadores, pe
         "aplicado": True, "motivo": str([peca != "leitor"])}, feito.stderr
 
 
+@pytest.mark.parametrize("fonte", [
+    "snap/firefox/common/.mozilla/firefox/profiles", "snap/x/common/.ssh/saves",
+    "snap/code/current/.config/Code/User/profiles", "snap/x/12/.local/share/Steam/saves",
+    ".var/app/org.mozilla.firefox/.mozilla/firefox/profiles", "Jogos/lar/.gnupg/saves",
+    ".config/jogo/.mozilla/saves", ".local/share/jogo/keyrings/saves"])
+def test_o_que_guarda_segredo_barra_em_qualquer_altura_e_empacotamento(fonte):
+    for peca in ("fixador", "configurador", "aplicador", "processo"):
+        with pytest.raises(ValueError, match=rf"{peca}\.fontes"):
+            censo._fontes_do_leitor([fonte], peca)
+
+
+@pytest.mark.parametrize("pasta, marca", [
+    (".config/falkon/profiles", "default/browsedata.db"),
+    (".config/librewolf/profiles", "um/cookies.sqlite"), (".config/zen/profiles", "key4.db"),
+    (".config/google-chrome-beta/Default/settings", "../Login Data"),
+    (".config/Code - Insiders/User/profiles", "../globalStorage/state.vscdb"),
+    (".var/app/org.x.Y/config/outro/profiles", "um/logins.json"),
+    ("Jogos/portatil/Data/profile", "key4.db")])
+def test_a_pasta_com_marca_de_navegador_ou_de_editor_nao_entra_gravavel(
+        casa_dos_lancadores, pasta, marca):
+    casa = casa_dos_lancadores
+    fontes = [pasta, ".config/jogo/saves"]
+    for uma in fontes:
+        (casa / uma).mkdir(parents=True)
+    (casa / ".config/jogo/Local State").touch()
+    assert _montadas(casa, fontes)[0] == [str(casa / uma) for uma in fontes]
+    arquivo = casa / pasta / marca
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
+    arquivo.touch()
+    assert _montadas(casa, fontes)[0] == [str(casa / ".config/jogo/saves")]
+    abertas = censo.abrir_as_pastas_do_processo(fontes, casa)
+    for aberta in abertas:
+        os.close(aberta.descritor)
+    assert [a.caminho for a in abertas] == [casa / ".config/jogo/saves"]
+
+
 def _montadas(casa, fontes, *, escrever=True, pastas=()):
     with censo._descritores() as abertos:
         argv = censo._a_casa_na_caixa(casa, fontes, list(pastas), escrever=escrever,
