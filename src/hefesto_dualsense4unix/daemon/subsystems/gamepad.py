@@ -27,6 +27,7 @@ from hefesto_dualsense4unix.utils.logging_config import get_logger
 if TYPE_CHECKING:
     from hefesto_dualsense4unix.daemon.launch_env import FolhaDoLancamento
     from hefesto_dualsense4unix.daemon.protocols import DaemonProtocol
+    from hefesto_dualsense4unix.daemon.subsystems.coop import NosVistos
     from hefesto_dualsense4unix.integrations.virtual_pad import VirtualPad
 
 logger = get_logger(__name__)
@@ -1136,6 +1137,8 @@ class VoltaDoModo:
     modo: str
     voltar: Callable[[bool], object]
     ate: float
+    ligados: set[str] = field(default_factory=set)
+    falta_ler_os_nos: bool = True
 
 
 @dataclass
@@ -1267,6 +1270,8 @@ def start_gamepad_emulation_desfecho(
         quer_uhid,
     )
 
+    if origin in ORIGENS_GESTO_DO_USUARIO:
+        marcar_quem_estava_na_troca(daemon)
     key = normalize_flavor(
         flavor if flavor is not None else getattr(daemon.config, "gamepad_flavor", None)
     )
@@ -1434,17 +1439,42 @@ def instalar_o_p1(
         else:
             fechar_o_p1_que_nasceu(SimpleNamespace(_p1_que_nasceu=[contexto]))
     if contexto.desfecho == EMU_FALHOU:
-        voltar_ao_modo_de_antes(daemon, gravou=False)
+        da_troca = contexto.origin in ORIGENS_GESTO_DO_USUARIO
+        quem = None if da_troca else contexto.identity or ""
+        voltar_ao_modo_de_antes(daemon, gravou=False, quem=quem)
     return contexto.desfecho
 
 
-def voltar_ao_modo_de_antes(daemon: Any, *, gravou: bool) -> bool:
+def marcar_quem_estava_na_troca(daemon: Any) -> None:
     volta = getattr(daemon, "_volta_do_modo", None)
     if not isinstance(volta, VoltaDoModo):
+        return
+    descritos: Any = []
+    with contextlib.suppress(Exception):
+        descritos = daemon.controller.describe_controllers()
+    volta.ligados = {str(c["uniq"]) for c in descritos if c.get("connected") and c.get("uniq")}
+    volta.falta_ler_os_nos = True
+    nos = getattr(getattr(daemon, "_coop_manager", None), "_nos_vistos", None)
+    if nos is not None:
+        os_nos_da_troca_chegaram(daemon, nos)
+
+
+def os_nos_da_troca_chegaram(daemon: Any, nos: NosVistos) -> None:
+    volta = getattr(daemon, "_volta_do_modo", None)
+    if not isinstance(volta, VoltaDoModo) or not volta.falta_ler_os_nos:
+        return
+    volta.falta_ler_os_nos = False
+    volta.ligados.update(nos.de_fora, (c for c in nos.dualsenses if c.startswith("path:")))
+
+
+def voltar_ao_modo_de_antes(daemon: Any, *, gravou: bool, quem: str | None) -> bool:
+    volta = getattr(daemon, "_volta_do_modo", None)
+    if not isinstance(volta, VoltaDoModo) or time.monotonic() > volta.ate:
+        return False
+    if quem is not None and quem not in volta.ligados:
+        logger.info("quem_chegou_depois_nao_desfaz_o_modo", identity=quem)
         return False
     daemon._volta_do_modo = None
-    if time.monotonic() > volta.ate:
-        return False
     logger.warning("modo_escolhido_nao_subiu", volta_para=volta.modo, gravou=gravou)
     try:
         volta.voltar(gravou)

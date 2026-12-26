@@ -19336,6 +19336,127 @@ def test_o_modo_que_nao_sobe_volta_ao_de_antes_com_todos(monkeypatch, de, cai):
     assert jogo.d.config.gamepad_flavor == ("xbox" if de == "xbox" else "dualsense")
 
 
+_DA_TROCA = "D-2412-A-VOLTA-DO-MODO-SO-CONTA-QUEM-ESTAVA-NA-TROCA"
+_DE_FORA_NA_TROCA = "02fe00000031"
+
+
+@pytest.mark.usefixtures("casa_do_jogo")
+@pytest.mark.parametrize("transporte", ["usb", "bt"])
+@pytest.mark.parametrize("quem", ["p2", "p1", "de-fora", "sem-mac"])
+@pytest.mark.parametrize("estava", ["estava", "chegou-depois", "estava-e-o-prazo-venceu"])
+@pytest.mark.parametrize(("de", "para"), [
+    ("dualsense", "xbox"), ("xbox", "dualsense"), ("nativo", "xbox"), ("navegacao", "dualsense")])
+def test_a_volta_do_modo_so_conta_quem_estava_na_troca(
+    monkeypatch, de, para, estava, quem, transporte
+):
+    jogo = _JogoQueLe(monkeypatch, transporte, 1)
+    d, coop, p2 = jogo.d, jogo.coop, _seguinte.SECUNDARIOS[1]
+    chave = {"de-fora": _DE_FORA_NA_TROCA, "sem-mac": "path:/dev/input/event9"}.get(quem, p2)
+    nos = {mac: Path(_seguinte.NOS[mac]) for mac in jogo.ordem}
+    de_fora: dict[str, Any] = {}
+    monkeypatch.setattr(coop_mod, "descobrir_os_nos", lambda: coop_mod.NosVistos(
+        dict(nos), dict(de_fora)))
+    monkeypatch.setattr(
+        coop, "_pedir_o_esconderijo", lambda c, _h: coop._esconderijo.update({c: True}))
+    falha: list[str] = []
+    fabrica = vp.make_virtual_pad
+
+    def _nasce(flavor, **kw):
+        if str(kw.get("identity")) == chave and falha and flavor == para:
+            falha.append(chave)
+            return None
+        return fabrica(flavor, **kw)
+
+    monkeypatch.setattr(vp, "make_virtual_pad", _nasce)
+
+    def _liga(no):
+        if quem == "de-fora":
+            de_fora[chave] = (no, None, None)
+            return
+        nos[chave] = Path(no)
+        if quem != "sem-mac":
+            jogo.ordem.append(chave)
+
+    def _sai():
+        nos.pop(chave, None)
+        de_fora.pop(chave, None)
+        if chave in jogo.ordem:
+            jogo.ordem.remove(chave)
+
+    def _sincroniza():
+        for _ in range(3):
+            coop.sync(force=True)
+
+    if estava != "chegou-depois":
+        _liga("/dev/input/event9")
+    jogo.abrir(de)
+    jogo.escolher(para)
+    _sincroniza()
+    assert {p.flavor for p in jogo.de_pe()} == {para}
+    _sai()
+    _sincroniza()
+    if estava == "estava-e-o-prazo-venceu":
+        d._volta_do_modo.ate = time.monotonic() - 1.0
+
+    falha.append("a partir daqui")
+    _liga("/dev/input/event9" if quem == "sem-mac" else "/dev/input/event40")
+    if quem == "p1":
+        monkeypatch.setattr(d.controller, "primary_uniq", chave, raising=False)
+        coop._derrubar_para_renascer(coop_mod._CHAVE_DO_P1)
+        coop._reerguer_o_p1()
+    _sincroniza()
+
+    modo = de if estava == "estava" else para
+    assert len(falha) > 1, "premissa: o pad de quem chegou foi pedido e não nasceu"
+    assert d.is_native_mode() is (modo == "nativo"), _DA_TROCA
+    assert (d._mouse_device is not None) is (modo == "navegacao"), _DA_TROCA
+    assert modo not in _OS_DE_PAD or d.config.gamepad_flavor == modo, _DA_TROCA
+    if modo == para and quem == "p1":
+        return
+    assert {p.flavor for p in jogo.de_pe()} == ({modo} if modo in _OS_DE_PAD else set()), _DA_TROCA
+    if modo == para:
+        assert len(falha) > 2, f"{_DA_TROCA}: só ele é tentado de novo"
+        falha.clear()
+        _sincroniza()
+        assert coop._players[chave].vpad.flavor == para
+
+
+@pytest.mark.usefixtures("casa_do_jogo")
+def test_a_segunda_troca_conta_quem_ligou_entre_as_duas(monkeypatch):
+    jogo = _JogoQueLe(monkeypatch, "usb", 1)
+    volta = gamepad_mod.VoltaDoModo("gamepad", lambda _g: None, time.monotonic() + 10.0)
+    jogo.d._volta_do_modo = volta
+    jogo.coop._nos_vistos = coop_mod.NosVistos({}, {})
+    gamepad_mod.marcar_quem_estava_na_troca(jogo.d)
+    assert volta.ligados == set(jogo.ordem)
+    jogo.coop._nos_vistos = coop_mod.NosVistos(
+        {"path:/dev/input/event9": Path("/dev/input/event9")},
+        {_DE_FORA_NA_TROCA: ("/dev/input/event8", None, None)})
+    gamepad_mod.marcar_quem_estava_na_troca(jogo.d)
+    assert volta.ligados == {*jogo.ordem, _DE_FORA_NA_TROCA, "path:/dev/input/event9"}, _DA_TROCA
+
+
+@pytest.mark.usefixtures("casa_do_jogo")
+def test_a_troca_que_passa_do_prazo_grava_o_modo_que_ficou(monkeypatch):
+    jogo = _JogoQueLe(monkeypatch, "usb", 3)
+    jogo.abrir("dualsense")
+    gravados: list[str] = []
+    monkeypatch.setattr(
+        jogo.d, "gravar_o_modo_escolhido", lambda _k, **kw: gravados.append(kw["caminho"]))
+    fabrica = vp.make_virtual_pad
+
+    def _o_ultimo_demora_e_nao_sobe(flavor, **kw):
+        if kw.get("identity") == jogo.ordem[3]:
+            jogo.d._volta_do_modo.ate = time.monotonic() - 1.0
+            return None
+        return fabrica(flavor, **kw)
+
+    monkeypatch.setattr(vp, "make_virtual_pad", _o_ultimo_demora_e_nao_sobe)
+    jogo.escolher("xbox")
+    assert {p.flavor for p in jogo.de_pe()} == {"xbox"}
+    assert gravados == ["xbox"], _DA_TROCA
+
+
 @pytest.mark.usefixtures("casa_do_jogo")
 @pytest.mark.parametrize("secundarios", [0, 1, 2, 3])
 @pytest.mark.parametrize(

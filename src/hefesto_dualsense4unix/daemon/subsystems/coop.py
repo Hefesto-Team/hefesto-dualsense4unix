@@ -318,7 +318,10 @@ class CoopManager:
                 self.disable()
             return
 
-        from hefesto_dualsense4unix.daemon.subsystems.gamepad import vpad_vivo
+        from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
+            os_nos_da_troca_chegaram,
+            vpad_vivo,
+        )
 
         activated = not self._was_active
         self._was_active = True
@@ -363,6 +366,7 @@ class CoopManager:
             self._repintar_se_o_numero_mudou()
             return
         leitura_nova, self._nos_vistos = achados is not self._nos_vistos, achados
+        os_nos_da_troca_chegaram(self._daemon, achados)
         vistos = achados.dualsenses
         sozinho = not vistos and not _a_mesa_tem_dualsense(self)
         self._seguir_o_p1_emprestado(sozinho)
@@ -1263,7 +1267,7 @@ class CoopManager:
             )
 
             self._fila_do_nascimento = (player.identity, *self._fila_do_nascimento)
-            if voltar_ao_modo_de_antes(self._daemon, gravou=True):
+            if voltar_ao_modo_de_antes(self._daemon, gravou=True, quem=player.identity):
                 return
             self._tirar_da_fila(player.identity)
             self._teardown_player(player.identity)

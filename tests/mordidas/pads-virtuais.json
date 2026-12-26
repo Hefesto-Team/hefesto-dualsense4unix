@@ -142,7 +142,7 @@
   {
    "o_que": "o pad que não sobe não devolve o modo de antes ao P1",
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
-   "de": "    if contexto.desfecho == EMU_FALHOU:\n        voltar_ao_modo_de_antes(daemon, gravou=False)\n",
+   "de": "        voltar_ao_modo_de_antes(daemon, gravou=False, quem=quem)\n",
    "para": "",
    "antigos": []
   },
@@ -177,7 +177,7 @@
   {
    "o_que": "o jogador que não ganha pad não devolve o modo de antes a todos",
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
-   "de": "            if voltar_ao_modo_de_antes(self._daemon, gravou=True):\n                return\n",
+   "de": "            if voltar_ao_modo_de_antes(self._daemon, gravou=True, quem=player.identity):\n                return\n",
    "para": "",
    "antigos": []
   },
@@ -1156,6 +1156,83 @@
    "de": "    em_voo = _o_p1_em_voo(daemon) if getattr(daemon, \"_gamepad_device\", None) is None else None\n    modo = modo_do_par",
    "para": "    em_voo = None\n    modo = modo_do_par",
    "antigos": []
+  },
+  {
+   "o_que": "quem ligou depois da troca, e não ganhou pad, desfaz o modo de todos",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "    if quem is not None and quem not in volta.ligados:\n",
+   "para": "    if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a troca não guarda quem estava ligado na hora dela",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "    volta.ligados = {str(c[\"uniq\"]) for c in descritos if c.get(\"connected\") and c.get(\"uniq\")}\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a segunda troca não olha de novo os nós de quem está ligado",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "    volta.falta_ler_os_nos = True\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a troca não conta o controle de fora nem o que não diz o endereço",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "    volta.ligados.update(nos.de_fora, (c for c in nos.dualsenses if c.startswith(\"path:\")))\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a primeira leitura dos nós depois da troca não entra na conta de quem estava",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "        os_nos_da_troca_chegaram(self._daemon, achados)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle que liga depois entra na conta da troca a cada leitura dos nós",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "    volta.falta_ler_os_nos = False\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a falha depois do prazo ainda desfaz o modo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "    if not isinstance(volta, VoltaDoModo) or time.monotonic() > volta.ate:\n        return False\n    if quem",
+   "para": "    if not isinstance(volta, VoltaDoModo):\n        return False\n    if quem",
+   "antigos": []
+  },
+  {
+   "o_que": "a troca que passa do prazo não grava o modo que ficou",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "    if not isinstance(volta, VoltaDoModo) or time.monotonic() > volta.ate:\n        return False\n    if quem",
+   "para": "    if not isinstance(volta, VoltaDoModo) or time.monotonic() > volta.ate:\n        daemon._volta_do_modo = None\n        return False\n    if quem",
+   "antigos": []
+  },
+  {
+   "o_que": "o P1 que renasce fora da troca conta como se fosse o da troca",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "        quem = None if da_troca else contexto.identity or \"\"\n",
+   "para": "        quem = None\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o físico que o serviço não escondeu do P1 não aparece no dedup",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "        motivos.append(\"fisico_sem_esconderijo_p1\")\n",
+   "para": "        pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o físico que o serviço não escondeu dos outros jogadores não aparece no dedup",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "            if chave in faltam and getattr(player, \"vpad\", None) is not None\n",
+   "para": "            if False\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -1169,7 +1246,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 741476,
-  "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras). Ainda em 26/12, o comando de rádio no desenho que o SDL escreve (728 127 letras) e a régua do apoio do broker que não lê a função HID da máquina. E o teste do diário que guarda o começo do comando estranho do jogo.; 26/12/2026: os testes do modo pedido, que se publica a caminho e só se avisa quando chega, e os cliques e o Freestyle dados no meio do nascimento"
+  "valor": 746269,
+  "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras). Ainda em 26/12, o comando de rádio no desenho que o SDL escreve (728 127 letras) e a régua do apoio do broker que não lê a função HID da máquina. E o teste do diário que guarda o começo do comando estranho do jogo.; 26/12/2026: os testes do modo pedido, que se publica a caminho e só se avisa quando chega, e os cliques e o Freestyle dados no meio do nascimento; 26/12/2026: os testes de quem conta na volta do modo, do ambiente que não esconde o pad de outra máscara, do físico sem esconderijo e do retrato da trava que não lê o disco"
  }
 }
