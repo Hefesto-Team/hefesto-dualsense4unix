@@ -8357,6 +8357,20 @@ def test_a_porta_diz_o_jogo_em_cena_a_janela(curto):
     assert porta.agora_de("x")["jogo"] == JOGO_E23
 
 
+@pytest.mark.parametrize("torto", [
+    {"valores": {"n": 10**400}}, {"maximos": {"n": 10**400}}, {"nivel": 10**400},
+    *({"aparelhos": [{"id": "a", "nome": "A", "controles": [
+        {"id": "a", "tipo": "deslizante", "valor": valor, "minimo": 0, "maximo": 9, "passo": 1,
+         **faixa}]}]} for valor, faixa in (
+             (1, {"minimo": -1e308, "maximo": 1e308}), (1, {"minimo": -10**308, "maximo": 10**308}),
+             (10**400, {})))])
+def test_o_numero_que_nao_cabe_e_recusado_sem_derrubar_a_conexao(torto):
+    with contextlib.suppress(RecusaError):
+        assert "10000" not in str(estado_dos_acessorios("m", {"ligado": True, **torto}))
+    barra = mf.BarraDoAparelho(id="a", rotulo="A", minimo=0, maximo=9, passo=1)
+    assert not barra.valor_na_faixa(10**400) and barra.valor_na_faixa(9)
+
+
 def test_as_linhas_cortam_no_teto():
     from hefesto_dualsense4unix.mods.porta import (
         LINHAS_DO_AGORA,

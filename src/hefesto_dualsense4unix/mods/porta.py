@@ -530,7 +530,11 @@ def _pedido_do_gatilho(params: dict[str, Any], uniq: str) -> dict[str, Any]:
 
 
 def _numero(valor: Any) -> bool:
-    return isinstance(valor, (int, float)) and not isinstance(valor, bool) and math.isfinite(valor)
+    try:
+        return (isinstance(valor, (int, float)) and not isinstance(valor, bool)
+                and math.isfinite(valor))
+    except OverflowError:
+        return False
 
 
 def _funcoes_do_acessorio(dados: Any) -> dict[str, float]:
@@ -969,8 +973,9 @@ def _faixa_do_deslizante(bruto: dict[str, Any]) -> dict[str, Any]:
     if not (_numero(minimo) and _numero(maximo) and _numero(passo)) or not (
             minimo < maximo and passo > 0):
         raise _recusa_do_estado("o deslizante leva mínimo menor que o máximo e passo positivo.")
-    passos = (maximo - minimo) / passo
-    if abs(passos - round(passos)) > 1e-9 or round(passos) + 1 > PASSOS_DO_DESLIZANTE:
+    passos = (float(maximo) - float(minimo)) / float(passo)
+    if not math.isfinite(passos) or abs(passos - round(passos)) > 1e-9 or (
+            round(passos) + 1 > PASSOS_DO_DESLIZANTE):
         raise _recusa_do_estado(
             f"o passo do deslizante divide a faixa em até {PASSOS_DO_DESLIZANTE} valores.")
     unidade = bruto.get("unidade")

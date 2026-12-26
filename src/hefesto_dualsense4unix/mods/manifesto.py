@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import contextlib
 import json
-import math
 import re
 import threading
 import unicodedata
@@ -947,7 +946,7 @@ class BarraDoAparelho(BaseModel):
 
     def valor_na_faixa(self, valor: Any) -> bool:
         return (not isinstance(valor, bool) and isinstance(valor, (int, float))
-                and math.isfinite(valor) and self.minimo <= valor <= self.maximo)
+                and self.minimo <= valor <= self.maximo)
 
 
 class AcoesDosAparelhos(BaseModel):
