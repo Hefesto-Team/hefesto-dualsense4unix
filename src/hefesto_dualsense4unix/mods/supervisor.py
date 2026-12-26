@@ -121,6 +121,7 @@ DESCANSO_DAS_FONTES_S = 600.0
 
 PRAZO_DO_PARAR_CURTO_S = 0.3
 VEZ_DA_ESCOLHA_S = 5.0
+PAUSA_ENTRE_VALORES_S = 1.0
 
 TETO_DA_MEMORIA = "512M"
 
@@ -1468,6 +1469,7 @@ class Supervisor:
         self.porta.ao_dizer_os_valores = self._ouvir_os_valores
         self.porta.ao_mexer_na_opcao = self._ouvir_a_mexida
         self.vez_da_escolha_s = VEZ_DA_ESCOLHA_S
+        self.pausa_entre_valores_s = PAUSA_ENTRE_VALORES_S
         self.bwrap = bwrap or (shutil.which("bwrap") if procurar_bwrap else None)
         self.proxy_dbus = proxy_dbus or (
             shutil.which("xdg-dbus-proxy") if procurar_proxy_dbus else None)
@@ -1691,6 +1693,7 @@ class Supervisor:
                 vigiada.valores = vigiada.valores or valores
             elif novos:
                 logger.info("mods_valores_guardados", mod=manifesto.id, opcoes=sorted(novos))
+                await asyncio.sleep(self.pausa_entre_valores_s)
 
     async def conferir_o_parar(self, mod: str | None = None) -> bool:
         antes = self._estado_para_o_parar(mod)

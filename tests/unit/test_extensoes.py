@@ -1327,6 +1327,29 @@ def test_o_valor_dito_nao_engole_a_troca_da_pessoa_que_ainda_espera_o_preparo(la
     _no_servico(lar_e3, corrida)
 
 
+def test_a_extensao_que_alterna_o_valor_sem_parar_nao_grava_sem_parar(lar_e3, tmp_path, monkeypatch):
+    _de_novo(lar_e3, tmp_path)
+    gravadas, adotar = [], opcoes.adotar
+
+    def _conta(manifesto, ditos, *resto):
+        gravadas.append(ditos)
+        return adotar(manifesto, ditos, *resto)
+
+    monkeypatch.setattr(opcoes, "adotar", _conta)
+
+    async def corrida(servico):
+        servico.vez_da_escolha_s, servico.pausa_entre_valores_s = 0.0, 60.0
+        servico._ouvir_os_valores("exemplo", {"forca": 31})
+        await _ate_e1(lambda: opcoes.ler(servico._vigiadas["exemplo"].manifesto,
+                                         lar_e3)["forca"] == 31)
+        for n in range(30):
+            servico._ouvir_os_valores("exemplo", {"forca": n})
+            await asyncio.sleep(0.02)
+        assert gravadas == [{"forca": 31}]
+
+    _no_servico(lar_e3, corrida)
+
+
 def test_o_preparo_parado_no_meio_se_refaz_mesmo_com_a_opcao_de_volta(lar_e3, tmp_path):
     manifesto = _de_novo(lar_e3, tmp_path)
     opcoes.guardar(manifesto, "sdl3", True, lar_e3)
