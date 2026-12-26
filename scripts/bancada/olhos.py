@@ -19,6 +19,7 @@ from hefesto_dualsense4unix.core import ds_output_report as rep
 from hefesto_dualsense4unix.core import modos
 from hefesto_dualsense4unix.core.formas_do_endereco import mascarar
 from hefesto_dualsense4unix.core.led_control import player_led_pattern
+from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
 CRC = 4
 DEGRAUS = {0x32: 142, 0x33: 206, 0x34: 270, 0x35: 334, 0x36: 398, 0x37: 462, 0x38: 526, 0x39: 547}
@@ -355,24 +356,32 @@ def _modo(estado: Mapping[str, Any]) -> str:
     return modo_do_par(pad.get("caminho"), pad.get("flavor"))
 
 
-def do_estado(estado: Mapping[str, Any]) -> list[tuple[str, int | None, Any]]:
+def lugares_da_mesa() -> dict[str | None, int]:
+    mesa = importlib.import_module("bancada.controle").na_mesa()
+    return {norm_mac(c.endereco): lugar for lugar, c in tuple(mesa.controles.items())} if mesa else {}
+
+
+def do_estado(estado: Mapping[str, Any], lugares: Mapping[str | None, int]) -> list[tuple[str, int | None, Any]]:
     ligados = [c for c in estado.get("controllers") or () if c.get("connected")]
     visto: list[tuple[str, int | None, Any]] = [
         ("ipc.estado", None, "vivo"), ("ipc.controles", None, len(ligados)),
         ("ipc.perfil", None, estado.get("active_profile")), ("ipc.modo", None, _modo(estado))]
     for c in ligados:
-        jogador = c.get("player")
-        visto.append(("ipc.jogador", jogador, jogador))
-        visto.append(("ipc.transporte", jogador, {"usb": "cabo", "bt": "radio"}.get(c.get("transport"))))
+        lugar = lugares.get(norm_mac(c.get("uniq")))
+        if lugar is None:
+            visto.append(("ipc.sem_lugar", None, f"{mascarar(str(c.get('uniq')))} é o jogador {c.get('player')}"))
+            continue
+        visto.append(("ipc.jogador", lugar, c.get("player")))
+        visto.append(("ipc.transporte", lugar, {"usb": "cabo", "bt": "radio"}.get(c.get("transport"))))
         if c.get("battery_pct") is not None:
-            visto.append(("ipc.bateria", jogador, c["battery_pct"]))
+            visto.append(("ipc.bateria", lugar, c["battery_pct"]))
     for pad in (estado.get("rumble_ff") or {}).get("per_vpad") or ():
         visto.append(("ipc.movimento", pad.get("player"), bool(pad.get("motion_streaming"))))
     return visto
 
 
 class OlhoDoIpc(_Olho):
-    canais = frozenset(f"ipc.{o}" for o in ("estado", "controles", "perfil", "modo", "jogador", "transporte", "bateria", "movimento"))
+    canais = frozenset(f"ipc.{o}" for o in ("estado", "controles", "perfil", "modo", "jogador", "transporte", "bateria", "movimento", "sem_lugar"))
 
     def __init__(self, soquete: str = "") -> None:
         super().__init__()
@@ -394,6 +403,10 @@ class OlhoDoIpc(_Olho):
             self._fio.join(timeout=5)
             self._fio = None
 
+    def diario(self) -> str:
+        ditos = dict.fromkeys(x.valor for x in self.caderno.ler("ipc.sem_lugar", None, 0.0))
+        return "\n".join(f"controle que a mesa não conhece: {x}" for x in ditos)
+
     def _onde(self) -> str:
         achados = glob.glob("/run/user/*/hefesto-dualsense4unix/hefesto-dualsense4unix.sock")
         return self._soquete or os.environ.get("BANCADA_SOQUETE", "") or (achados or [""])[0]
@@ -402,7 +415,7 @@ class OlhoDoIpc(_Olho):
         while not self._pare.is_set():
             try:
                 visto = do_estado(perguntar_ao_servico(
-                    self._onde(), entradas=False, saude=False))
+                    self._onde(), entradas=False, saude=False), lugares_da_mesa())
             except (OSError, ValueError):
                 visto = [("ipc.estado", None, "calado")]
             agora = time.monotonic()

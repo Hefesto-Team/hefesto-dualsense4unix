@@ -8,7 +8,7 @@
 "tests/unit/test_aba08_conexoes.py","aba08-conexoes",6102,298,"janela-e-bandeja",17,"cabo-e-portas",15,"area"
 "tests/unit/test_aba09_sistema.py","aba09-sistema",2451,106,"janela-e-bandeja",10,"aba09-sistema",7,"area"
 "tests/unit/test_aba10_perfis.py","aba10-perfis",863,40,"janela-e-bandeja",11,"perfis",8,"area"
-"tests/unit/test_bancada.py","bancada",2747,177,"bancada",4,"extensoes",2,"area"
+"tests/unit/test_bancada.py","bancada",2766,178,"bancada",4,"extensoes",2,"area"
 "tests/unit/test_broker.py","broker",5879,265,"broker",4,"install-e-sistema",4,"area"
 "tests/unit/test_cabo_e_portas.py","cabo-e-portas",7371,359,"cabo-e-portas",16,"janela-e-bandeja",6,"area"
 "tests/unit/test_catraca_da_suite.py","catraca-da-suite",1589,92,"catraca-da-suite",27,"janela-e-bandeja",7,"area"

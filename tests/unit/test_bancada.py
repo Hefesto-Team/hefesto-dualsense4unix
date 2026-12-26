@@ -1751,7 +1751,9 @@ def test_olhos_o_jogo_acaba(fim, codigo):
 def test_olhos_leem_o_estado_do_servico(monkeypatch):
     resta = [{"rumble_ff": {"per_vpad": [{"player": 2, "motion_streaming": True}]},
               "gamepad_emulation": {"enabled": True, "flavor": "xbox", "caminho": "xbox"}, "controllers": [
-        {"connected": True, "player": 1, "transport": "usb"}, {"connected": False, "player": 3, "transport": "bt"}]}]
+        {"connected": True, "player": 1, "transport": "usb", "uniq": "aabbcc000001"},
+        {"connected": False, "player": 3, "transport": "bt", "uniq": "aabbcc000003"}]}]
+    monkeypatch.setattr(olhos, "lugares_da_mesa", lambda: {"aabbcc000001": 1, "aabbcc000003": 3})
     monkeypatch.setattr(olhos, "INTERVALO_DO_SERVICO_S", 0.01)
     monkeypatch.setattr(olhos, "perguntar_ao_servico", lambda onde, entradas, saude: (
         resta.pop() if resta and not (entradas or saude) else json.loads("calado")))
@@ -1763,6 +1765,23 @@ def test_olhos_leem_o_estado_do_servico(monkeypatch):
     assert [x.valor for x in olho.ler("ipc.estado", None, 0.0)][:2] == ["vivo", "calado"]
     assert [_olhos_um(olho, f"ipc.{x}", n) for x, n in (("controles", None), ("modo", None), ("transporte", 1), ("transporte", 3), ("movimento", 2))] == [
         1, "xbox", "cabo", None, True]
+
+
+def test_olhos_o_jogador_do_estado_e_do_aparelho_e_nao_do_numero(monkeypatch):
+    mesa = SimpleNamespace(controles={n: SimpleNamespace(endereco=ct.endereco_do_lugar(n)) for n in (1, 2)})
+    monkeypatch.setattr(ct, "na_mesa", lambda: mesa)
+
+    def lidas(*numeros):
+        liga = [{"connected": True, "player": n, "transport": "usb", "battery_pct": 10 * n, "uniq": ct.endereco_do_lugar(lugar).replace(":", "")}
+                for lugar, n in enumerate(numeros, 1)]
+        return [Leitura(*x, 0.0) for x in olhos.do_estado({"controllers": liga}, olhos.lugares_da_mesa())]
+
+    def julga(lidos):
+        return julgar(Espera("ipc.jogador", 2, 2), [x for x in lidos if (x.canal, x.em) == ("ipc.jogador", 2)]).estado
+
+    assert (julga(lidas(1, 2)), julga(lidas(2, 1))) == (PASSOU, REPROVOU)
+    assert [(x.em, x.valor) for x in lidas(2, 1) if x.canal == "ipc.bateria"] == [(1, 20), (2, 10)]
+    assert [x.valor for x in lidas(1, 2, 3) if x.canal == "ipc.sem_lugar"] == [f"{ct.endereco_do_lugar(3).replace(':', '')} é o jogador 3"]
 
 
 def test_olhos_fora_da_vm_nada_abrem(monkeypatch):
