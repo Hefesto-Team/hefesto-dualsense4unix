@@ -38,7 +38,7 @@ import copy
 import pathlib
 from types import SimpleNamespace, MappingProxyType
 from collections.abc import Callable, Awaitable
-from hefesto_dualsense4unix.core.events import EventBus, TOPICOS_DE_ESTADO, EventTopic
+from hefesto_dualsense4unix.core.events import EventBus, TOPICOS_DE_ESTADO, EventTopic, tem_assinante
 from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin, CAMADA_DA_EXTENSAO
 from tests.unit.test_aba07_lancadores import _a07, _fonte, _instalar, _Ponte
 from tests.unit.test_aba07_lancadores import ctx  # noqa: F401
@@ -23240,3 +23240,15 @@ def test_o_validar_confere_o_lancador_de_fabrica_e_recusa_a_copia_dele(nome, tmp
     copia = shutil.copytree(de_fabrica, tmp_path / nome)
     resultado = _rodar("validar", str(copia))
     assert resultado.exit_code == 1 and "que não existe" in resultado.output
+
+
+def test_a_fonte_do_jogo_so_conta_quem_a_assina_agora():
+    async def corrida():
+        bus = EventBus()
+        antes = tem_assinante(bus, EventTopic.JOGO_SOM)
+        fila = bus.subscribe(EventTopic.JOGO_SOM)
+        com = tem_assinante(bus, EventTopic.JOGO_SOM)
+        bus.unsubscribe(EventTopic.JOGO_SOM, fila)
+        return antes, com, tem_assinante(bus, EventTopic.JOGO_SOM)
+
+    assert asyncio.run(corrida()) == (False, True, False)
