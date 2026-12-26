@@ -70,7 +70,7 @@ def documento(v: Vista = EXEMPLO) -> str:
            f'<title>Hefesto — {TITULO.lower()}</title>\n<style>'
            f'{caixa_da_janela.letra_da_casa()}\n{_raizes_da_casa(base)}\n'
            '  html,body{height:100%;margin:0}\n'
-           '  body{background:var(--fundo-da-pagina);overflow:hidden;padding:0 16px}\n'
+           '  body{background:var(--fundo-da-pagina);overflow:hidden;display:flow-root;padding:0 16px}\n'
            f'{CSS}</style>\n</head>\n<body>\n{corpo}\n</body>\n</html>\n')
     return str(monta.com_a_base(doc))
 

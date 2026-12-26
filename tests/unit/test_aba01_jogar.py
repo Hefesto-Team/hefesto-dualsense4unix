@@ -764,6 +764,25 @@ def test_o_chip_aceso_segue_a_cor_do_tema_e_se_le_no_claro() -> None:
                 assert chip["borda"] == list(modos.POR_CHAVE[chip["chave"]].cor), (O_CHIP_SEGUE_O_TEMA, vista, chip)
 
 
+QUANTO_A_PAGINA_ROLA = """(function(){
+  var r = document.scrollingElement, c = document.querySelector('.bv-pag').getBoundingClientRect();
+  r.scrollTop = 9999;
+  return JSON.stringify({rola: r.scrollTop, sobra: r.scrollHeight - innerHeight, folgas: [c.top, innerHeight - c.bottom]});
+})()"""
+
+
+@pytest.mark.parametrize("vista", [(1212, 809), (606, 404)])
+def test_a_pagina_dos_primeiros_passos_tem_a_altura_da_janela(vista: tuple[int, int], tmp_path: Path) -> None:
+    from hefesto_dualsense4unix.interface import pagina_dos_primeiros_passos as pagina
+
+    gerar.garantir()
+    solta = tmp_path / pagina.PAGINA
+    solta.write_text(pagina.documento(), encoding="utf-8")
+    lido = _no_webkit(solta, vista, [QUANTO_A_PAGINA_ROLA])[0]
+    assert (lido["rola"], lido["sobra"]) == (0, 0), lido
+    assert lido["folgas"] == [16, 16], lido
+
+
 AS_BARRAS_DO_MICROFONE = """(function(){
   var o = Array.prototype.filter.call(document.querySelectorAll('.moldura[data-bloco="microfone"] .onda'),
     function(e){ return e.getBoundingClientRect().height > 0; })[0], h = o.getBoundingClientRect().height;

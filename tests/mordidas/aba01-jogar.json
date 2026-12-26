@@ -209,6 +209,13 @@
       "de": "    \".chegando .hef-em-voo.on{opacity:1 !important}\"\n",
       "para": "",
       "antigos": []
+    },
+    {
+      "o_que": "a margem do cartão volta a empurrar a página dos Primeiros passos, que rola 16 px",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pagina_dos_primeiros_passos.py",
+      "de": "overflow:hidden;display:flow-root;padding:0 16px}",
+      "para": "overflow:hidden;padding:0 16px}",
+      "antigos": []
     }
   ],
   "nao_mordem": []
