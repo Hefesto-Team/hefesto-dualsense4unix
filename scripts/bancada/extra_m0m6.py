@@ -15,6 +15,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
+from operator import itemgetter
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -29,7 +30,8 @@ TAMANHO_DO_DISCO = 512 << 20
 ESFRIADAS = {"produto": RAIZ / "src", "pacotes": Path("/tmp/pacotes")}
 FASE = re.compile(r"\bpartida_fase\b.*\bnome=(\w+)")
 PASSO_DA_MEDIDA_S = 0.5
-PRAZO_DOS_DOIS_PADS_S = 8.0
+PRAZO_DOS_PADS_S = 8.0
+PADS_NA_MESA = range(2, 5)
 ASSENTA_S = 1.0
 CUTUCA_DEPOIS_S = 3.0
 PERFIS = casa.LAR / casa.DO_LAR[0] / "profiles"
@@ -262,21 +264,24 @@ def os_nos() -> str:
     return Path("/proc/bus/input/devices").read_text(encoding="utf-8")
 
 
-def pads_por_nascimento(texto: str, nome: Callable[[str], str] = jogo.nome_do_no) -> list[tuple[int, int]]:
+def pads_por_nascimento(texto: str, nome: Callable[[str], str] = jogo.nome_do_no) -> list[tuple[int, int, int | None]]:
     achados = []
     for bloco in texto.split("\n\n"):
         nasceu = re.search(r"^S: Sysfs=.*/input(\d+)$", bloco, re.M)
         evento = re.search(r"^H: Handlers=(?=.*\bjs\d).*\bevent(\d+)", bloco, re.M)
-        if nasceu and evento and not re.search(r'^N: Name=".*(Motion Sensors|Touchpad)"$', bloco, re.M) and (
-                re.search(r'^N: Name=".*Hefesto', bloco, re.M)
-                or not jogo.por_ultimo(nome(f"event{evento[1]}"))):
-            achados.append((int(nasceu[1]), int(evento[1])))
+        dito = re.search(r'^N: Name="(.*)"$', bloco, re.M)
+        if not (nasceu and evento and dito) or dito[1].endswith(("Motion Sensors", "Touchpad")):
+            continue
+        chamado = dito[1] if "Hefesto" in dito[1] else nome(f"event{evento[1]}")
+        if not jogo.por_ultimo(chamado):
+            achados.append((int(nasceu[1]), int(evento[1]), jogo.numero_do_nome(chamado)))
     return sorted(achados)
 
 
 def pads_na_ordem(texto: str) -> bool:
-    eventos = [evento for _, evento in pads_por_nascimento(texto)]
-    return eventos == sorted(eventos)
+    pads = pads_por_nascimento(texto)
+    por_nascimento, por_evento = ([numero for *_, numero in lista] for lista in (pads, sorted(pads, key=itemgetter(1))))
+    return por_nascimento == por_evento == sorted({numero or 0 for *_, numero in pads})
 
 
 def cutucar(pasta: Path) -> None:
@@ -287,14 +292,15 @@ def cutucar(pasta: Path) -> None:
 
 def ir_e_voltar(vezes: int, pede: Callable[[Passo], None], le: Callable[[], str]) -> tuple[int, int]:
     trocadas = medidas = 0
+    esperar_ate(PRAZO_DOS_PADS_S, lambda: len(pads_por_nascimento(le())) in PADS_NA_MESA)
+    time.sleep(ASSENTA_S)
+    quantos = len(pads_por_nascimento(le()))
     for _ in range(vezes):
         pede(Passo("servico.modo", None, {"modo": "xbox"}))
-        fim = time.monotonic() + PRAZO_DOS_DOIS_PADS_S
-        while time.monotonic() < fim and len(pads_por_nascimento(le())) != 2:
-            time.sleep(0.05)
+        esperar_ate(PRAZO_DOS_PADS_S, lambda: len(pads_por_nascimento(le())) == quantos)
         time.sleep(ASSENTA_S)
         texto = le()
-        if len(pads_por_nascimento(texto)) == 2:
+        if quantos in PADS_NA_MESA and len(pads_por_nascimento(texto)) == quantos:
             medidas += 1
             trocadas += not pads_na_ordem(texto)
         pede(Passo("servico.modo", None, {"modo": "dualsense"}))
@@ -630,7 +636,7 @@ class OlhosDoGrupo:
             texto = os_nos()
             nos = pads_por_nascimento(texto)
             valor = {"pads.na_ordem": pads_na_ordem(texto), "pads.quantos": len(nos),
-                     "pads.nos": " ".join(f"input{n}=event{e}" for n, e in nos)}[canal]
+                     "pads.nos": " ".join(f"P{jogador}=input{n}=event{e}" for n, e, jogador in nos)}[canal]
             return [Leitura(canal, em, valor, time.monotonic())]
         if not canal.startswith("partida."):
             return [x for x in Caderno.visto

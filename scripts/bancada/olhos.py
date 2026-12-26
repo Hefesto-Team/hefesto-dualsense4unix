@@ -261,7 +261,7 @@ class OlhoDoJogo(_Olho):
     canais = frozenset({
         "jogo.le", "jogo.morreu", "jogo.recusa", "jogo.botao", "jogo.solto", "jogo.preso", "jogo.jogador",
         "jogo.dobro", "jogo.eixo", "jogo.giro", "jogo.cursor", "jogo.cursor.x", "jogo.cursor.y", "jogo.tecla",
-        "jogo.tecla.solta", "jogo.atraso", "jogo.controle", "jogo.toque", "jogo.bateria",
+        "jogo.tecla.solta", "jogo.atraso", "jogo.controle", "jogo.toque", "jogo.bateria", "jogo.ordem",
         *(f"jogo.eixo.{e}" for e in ("lx", "ly", "rx", "ry", "l2", "r2"))})
 
     def __init__(self) -> None:
@@ -269,12 +269,14 @@ class OlhoDoJogo(_Olho):
         self._presos: dict[int | None, set[tuple[str, str]]] = {}
         self._ultimo: dict[str, tuple[str, float]] = {}
         self._fora: dict[tuple[str, str], bool] = {}
+        self._ordem: list[int | None] = []
 
     def comecar(self, cenario: Cenario) -> None:
         super().comecar(cenario)
         self._presos.clear()
         self._ultimo.clear()
         self._fora.clear()
+        self._ordem = []
 
     def do_jogo(self, linha: Mapping[str, Any]) -> None:
         tipo, em, quando = linha["tipo"], linha.get("jogador"), float(linha["t"])
@@ -293,7 +295,11 @@ class OlhoDoJogo(_Olho):
             anotar("jogo.cursor", em, abs(float(valor or 0.0)), quando)
         elif tipo == "tecla":
             anotar("jogo.tecla" if valor else "jogo.tecla.solta", em, nome, quando)
+        elif tipo == "ordem":
+            self._ordem = list(valor or ())
         else:
+            if tipo == "morreu":
+                self._ordem = []
             anotar(f"jogo.{tipo}", em, valor, quando)
 
     def _botao(self, tipo: str, em: int | None, nome: str, no: str, quando: float) -> None:
@@ -313,6 +319,9 @@ class OlhoDoJogo(_Olho):
         anotar("jogo.preso", em, len(presos), quando)
 
     def ler(self, canal: str, em: int | None, desde: float) -> Sequence[Leitura]:
+        if canal == "jogo.ordem":
+            agora = time.monotonic()
+            return [Leitura(canal, posto, numero, agora) for posto, numero in enumerate(self._ordem, 1) if em in (None, posto)]
         if canal != "jogo.atraso":
             return super().ler(canal, em, desde)
         vistos = [x for c in ("jogo.botao", "jogo.eixo", "jogo.tecla", "jogo.cursor")

@@ -61,6 +61,11 @@ def por_ultimo(nome: str) -> bool:
     return "hefesto" not in nome.lower()
 
 
+def numero_do_nome(nome: str) -> int | None:
+    marca = _MARCA.search(nome)
+    return int(marca.group(1)) if marca else None
+
+
 def dizer(tipo: str, *, jogador: int | None = None, nome: str = "", valor: Any = None, no: str = "",
           t: float | None = None) -> None:
     linha = {"t": time.monotonic() if t is None else t, "tipo": tipo, "jogador": jogador, "nome": nome,
@@ -90,6 +95,7 @@ class Pad:
     def __init__(self, no: str, jogador: int, diz: Diz) -> None:
         self.no, self.jogador, self.diz = no, jogador, diz
         self.nosso = False
+        self.no_nome: int | None = None
         self.valores: dict[str, Any] = {}
         self.botoes: frozenset[str] = frozenset()
         self.eixos: dict[str, float] = {}
@@ -179,9 +185,9 @@ class Leitor:
         self.chegadas = 0
 
     def abrir_pad(self, no: str, nome: str) -> Pad:
-        marca, nosso = _MARCA.search(nome), not por_ultimo(nome)
-        pad = Pad(no, int(marca.group(1)) if marca else self._livre(so_nossos=nosso), self.diz)
-        pad.nosso = nosso
+        numero, nosso = numero_do_nome(nome), not por_ultimo(nome)
+        pad = Pad(no, self._livre(so_nossos=nosso) if numero is None else numero, self.diz)
+        pad.nosso, pad.no_nome = nosso, numero
         for outro in self.pads.values():
             if nosso and not outro.nosso and outro.jogador == pad.jogador:
                 outro.jogador = self._livre(pad.jogador)
@@ -199,6 +205,9 @@ class Leitor:
         if pad is not None:
             pad.viu_botoes(())
             self.diz("controle", jogador=pad.jogador, valor="saiu", no=no)
+
+    def a_ordem(self) -> list[int | None]:
+        return [pad.no_nome for pad in self.pads.values()]
 
     def escolhidos(self, jogador: int | None) -> list[str]:
         return [no for no, p in self.pads.items() if jogador is None or p.jogador == jogador]
@@ -238,7 +247,7 @@ class LeitorHidraw(Leitor):
 
     def revistar(self) -> None:
         novos = []
-        for pasta in sorted(Path("/sys/class/hidraw").glob("hidraw*")):
+        for pasta in sorted(Path("/sys/class/hidraw").glob("hidraw*"), key=lambda p: int(p.name.removeprefix("hidraw"))):
             if f"/dev/{pasta.name}" not in self.pads:
                 with contextlib.suppress(OSError):
                     linhas = (pasta / "device/uevent").read_text().splitlines()
@@ -417,8 +426,8 @@ class LeitorEvdev(Leitor):
             self._do_giro_ou_toque(aparelho).viu_giro(math.sqrt(sum(v * v for v in visto.values())), t)
 
     def _do_giro_ou_toque(self, aparelho: Any) -> Pad:
-        marca = _MARCA.search(nome_do_no(aparelho.path))
-        return self._giros.setdefault(aparelho.path, Pad(aparelho.path, int(marca.group(1)) if marca else 0, self.diz))
+        numero = numero_do_nome(nome_do_no(aparelho.path))
+        return self._giros.setdefault(aparelho.path, Pad(aparelho.path, numero or 0, self.diz))
 
     def _do_pad(self, aparelho: Any, pad: Pad, e: Any, t: float) -> None:
         no = aparelho.path
@@ -586,6 +595,7 @@ def jogar(leitor: Leitor, ordens: int = 0) -> int:
             agora = (len(leitor.pads) + leitor.da_tela, leitor.chegadas)
             if agora != contados:
                 contados = agora
+                leitor.diz("ordem", valor=leitor.a_ordem())
                 leitor.diz("le", valor=agora[0])
         with selectors.DefaultSelector() as olho:
             for fd in (ordens, *leitor.fds()):

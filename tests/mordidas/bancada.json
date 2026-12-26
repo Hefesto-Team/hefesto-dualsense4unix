@@ -1249,8 +1249,8 @@
   {
    "o_que": "só conta a troca de modo com os dois pads",
    "arquivo": "scripts/bancada/extra_m0m6.py",
-   "de": "        if len(pads_por_nascimento(texto)) == 2:\n",
-   "para": "        if True:\n",
+   "de": "        if quantos in PADS_NA_MESA and len(pads_por_nascimento(texto)) == quantos:\n",
+   "para": "        if quantos in PADS_NA_MESA:\n",
    "antigos": []
   },
   {
@@ -1942,15 +1942,15 @@
   {
    "o_que": "o controle virtual que sobe pela USB, sem «Hefesto» no nome, também se conta",
    "arquivo": "scripts/bancada/extra_m0m6.py",
-   "de": "                or not jogo.por_ultimo(nome(f\"event{evento[1]}\"))):\n",
-   "para": "                ):\n",
+   "de": "        chamado = dito[1] if \"Hefesto\" in dito[1] else nome(f\"event{evento[1]}\")\n",
+   "para": "        chamado = dito[1]\n",
    "antigos": []
   },
   {
    "o_que": "o sensor de movimento do controle virtual não conta como outro controle",
    "arquivo": "scripts/bancada/extra_m0m6.py",
-   "de": " and not re.search(r'^N: Name=\".*(Motion Sensors|Touchpad)\"$', bloco, re.M) and (\n",
-   "para": " and (\n",
+   "de": "        if not (nasceu and evento and dito) or dito[1].endswith((\"Motion Sensors\", \"Touchpad\")):\n",
+   "para": "        if not (nasceu and evento and dito):\n",
    "antigos": []
   },
   {
@@ -2044,10 +2044,31 @@
    "de": "            visto.append((\"ipc.sem_lugar\", None, f\"{mascarar(str(c.get('uniq')))} é o jogador {c.get('player')}\"))\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "a troca de modo se mede com dois, três e quatro pads",
+   "arquivo": "scripts/bancada/extra_m0m6.py",
+   "de": "PADS_NA_MESA = range(2, 5)\n",
+   "para": "PADS_NA_MESA = range(2, 3)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a ordem dos nós se confere contra o número do jogador",
+   "arquivo": "scripts/bancada/extra_m0m6.py",
+   "de": "    return por_nascimento == por_evento == sorted({numero or 0 for *_, numero in pads})\n",
+   "para": "    return por_nascimento == por_evento\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o jogo de mentira diz o posto de cada controle na lista dele",
+   "arquivo": "scripts/bancada/jogo.py",
+   "de": "        return [pad.no_nome for pad in self.pads.values()]\n",
+   "para": "        return sorted((pad.no_nome for pad in self.pads.values()), key=lambda n: n or 99)\n",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 138609,
-  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras).; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê, e o aperto dado com o controle fora do ar (136 474 letras).; em 25/12/2026, as réguas da ausência no mesmo lugar e do jogador lido no aparelho."
+  "valor": 140331,
+  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras).; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê, e o aperto dado com o controle fora do ar (136 474 letras).; em 25/12/2026, as réguas da ausência no mesmo lugar, do jogador lido no aparelho e da ordem dos nós no jogo de mentira pedem os testes que faltavam"
  }
 }

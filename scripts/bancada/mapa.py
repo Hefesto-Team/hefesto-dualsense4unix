@@ -120,7 +120,7 @@ REGRAS: tuple[Regra, ...] = (
     Regra(r"plataforma\.porta\..*", "porta.pede", "porta.resposta"),
     Regra(r"porta\..*", "porta.pede", "porta.resposta", valores={"metodo": "{item}"}),
     Regra(r"plataforma\.(vpad|slot_jogador).*", "controle.volta controle.botao controle.eixo controle.gatilho",
-          "jogo.controle jogo.jogador jogo.botao jogo.eixo luz.jogador", origem=DUALSENSE),
+          "jogo.controle jogo.jogador jogo.botao jogo.eixo jogo.ordem luz.jogador", origem=DUALSENSE),
     Regra(r"plataforma\.(crc32|escada_de_output|escrita_crua|limitador_subcomando)", "jogo.vibra ipc.pede",
           "vibracao luz.barra gatilho", origem=DUALSENSE),
     Regra(r"plataforma\.(vigia_zumbi|diagnostico_morte_radio)", "controle.silencio",

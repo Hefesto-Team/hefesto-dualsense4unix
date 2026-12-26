@@ -677,22 +677,26 @@ def test_bancada_extra_m0m6_a_ordem_dos_pads_se_le_do_nascimento() -> None:
     em_ordem = PAD.format(jogador=1, nasceu=9, evento=4) + "\n" + PAD.format(jogador=2, nasceu=12, evento=5)
     trocada = PAD.format(jogador=1, nasceu=12, evento=4) + "\n" + PAD.format(jogador=2, nasceu=9, evento=5)
     de_fora = PAD.format(jogador=3, nasceu=2, evento=30).replace("Hefesto", "Outro")
-    assert extra.pads_por_nascimento(f"{em_ordem}\n{de_fora}", lambda _: "Outro") == [(9, 4), (12, 5)]
+    assert extra.pads_por_nascimento(f"{em_ordem}\n{de_fora}", lambda _: "Outro") == [(9, 4, 1), (12, 5, 2)]
     pela_usb = extra.pads_por_nascimento(de_fora, {"event30": "Controle hefesto-pad-1"}.__getitem__)
-    assert pela_usb == [(2, 30)]
+    assert pela_usb == [(2, 30, 1)]
     assert not extra.pads_por_nascimento(em_ordem.replace(')"', ') Motion Sensors"'))
     assert extra.pads_na_ordem(em_ordem)
     assert not extra.pads_na_ordem(trocada)
+    assert not extra.pads_na_ordem(PAD.format(jogador=2, nasceu=9, evento=4) + "\n" + PAD.format(jogador=1, nasceu=12, evento=5))
 
 
 def test_bancada_extra_m0m6_o_modo_vai_e_volta_e_conta_a_troca(monkeypatch: Any) -> None:
     pedidos: list = []
     trocada = PAD.format(jogador=1, nasceu=12, evento=4) + "\n" + PAD.format(jogador=2, nasceu=9, evento=5)
     monkeypatch.setattr(extra, "ASSENTA_S", 0)
-    monkeypatch.setattr(extra, "PRAZO_DOS_DOIS_PADS_S", 0)
+    monkeypatch.setattr(extra, "PRAZO_DOS_PADS_S", 0)
     assert extra.ir_e_voltar(2, lambda p: pedidos.append(p.valores["modo"]), lambda: trocada) == (2, 2)
     assert pedidos == ["xbox", "dualsense"] * 2
-    assert extra.ir_e_voltar(1, lambda _p: None, lambda: PAD.format(jogador=1, nasceu=1, evento=1)) == (0, 0)
+    certos = {n: "\n".join(PAD.format(jogador=j, nasceu=j, evento=j) for j in range(1, n + 1)) for n in range(1, 6)}
+    assert [extra.ir_e_voltar(1, lambda _p: None, lambda n=n: certos[n]) for n in certos] == [(0, 0), (0, 1), (0, 1), (0, 1), (0, 0)]
+    vinham = iter([certos[4]] * 2)
+    assert extra.ir_e_voltar(1, lambda _p: None, lambda: next(vinham, trocada)) == (0, 0)
 
 
 def test_bancada_extra_m0m6_a_entrada_do_boot_so_vale_inteira(tmp_path: Path) -> None:
@@ -1706,6 +1710,28 @@ def test_olhos_o_jogo_numera_pelo_lugar_do_pad():
     for pad, marca in ((nosso, jogo.SONY), (fisico, jogo.MICROSOFT)):
         leitor._do_pad(SimpleNamespace(path=pad.no, info=SimpleNamespace(vendor=marca)), pad, SimpleNamespace(type=1, code=0x133, value=1), 1.0)
     assert ditas == [("botao", "triangle"), ("botao", "square")]
+
+
+def test_olhos_o_posto_na_lista_do_jogo_nao_e_o_numero_do_nome(monkeypatch):
+    olho = _olhos_abre(olhos.OlhoDoJogo())
+    leitor = jogo.LeitorEvdev(lambda tipo, **resto: olho.do_jogo({"tipo": tipo, "t": 1.0, **resto}))
+    nomes = {"event10": OLHOS_P3.replace("P3", "P1"), "event2": OLHOS_P3.replace("P3", "P2"), "event3": "Controle de fora"}
+    monkeypatch.setattr(jogo, "nome_do_no", lambda no: nomes[no])
+    monkeypatch.setattr(jogo.fcntl, "ioctl", lambda *_: 0)
+    monkeypatch.setattr(leitor, "_evdev", SimpleNamespace(list_devices=lambda: list(nomes), InputDevice=lambda no: SimpleNamespace(
+        path=no, name=nomes[no], fd=int(no[5:]), capabilities=lambda **_: {1: [0x130], 3: [0]})))
+    monkeypatch.setattr(leitor, "_ja_apertado", lambda *_: None)
+    monkeypatch.setattr(leitor, "fds", list)
+    monkeypatch.setattr(leitor, "fechar", lambda: None)
+    monkeypatch.setattr(jogo.Path, "write_text", lambda *_, **__: 0)
+    le, escreve = os.pipe()
+    os.close(escreve)
+    assert jogo.jogar(leitor, le) == 0
+    os.close(le)
+    assert [(x.em, x.valor) for x in olho.ler("jogo.ordem", None, 0.0)] == [(1, 2), (2, 1), (3, None)]
+    assert [x.valor for x in olho.ler("jogo.ordem", 2, 0.0)] == [1]
+    olho.do_jogo({"tipo": "morreu", "t": 2.0, "valor": 0})
+    assert not olho.ler("jogo.ordem", None, 0.0)
 
 
 def test_olhos_o_jogo_diz_de_novo_o_pad_trocado_no_mesmo_numero(monkeypatch):
