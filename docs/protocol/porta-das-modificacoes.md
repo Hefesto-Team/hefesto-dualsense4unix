@@ -1224,7 +1224,8 @@ outro nem mais permissão:
   «Roda de novo quando muda: …».
 - Um preparo por vez, e a mudança no meio pede só mais um. O prazo, o `preparo.log` e a falha são os de sempre: a que
   falha desliga a extensão com o motivo. O processo da extensão não reabre. Desligar, atualizar ou remover no meio para
-  o preparo, que se refaz no ligar seguinte; por isso o comando precisa ser idempotente.
+  o preparo, que se refaz no ligar seguinte; por isso o comando precisa ser idempotente. O interrompido no meio, mesmo
+  pelo computador que desligou, se refaz quando o serviço volta, ainda que a opção tenha voltado ao valor de antes.
 - Enquanto roda, o `mods.agora` traz `preparando: true`, e a linha da opção marcada mostra o giratório.
 
 O campo `desfazer` (opcional, só com o `preparar`) é a contraparte dele: um comando com as mesmas regras (um

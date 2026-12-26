@@ -1306,6 +1306,21 @@ def test_o_valor_dito_nao_engole_a_troca_da_pessoa_que_ainda_espera_o_preparo(la
     _no_servico(lar_e3, corrida)
 
 
+def test_o_preparo_parado_no_meio_se_refaz_mesmo_com_a_opcao_de_volta(lar_e3, tmp_path):
+    manifesto = _de_novo(lar_e3, tmp_path)
+    opcoes.guardar(manifesto, "sdl3", True, lar_e3)
+    parado = threading.Event()
+    parado.set()
+    segura = lar_e3.codigo / "exemplo" / "segura"
+    segura.touch()
+    assert instalador.refazer_o_preparo("exemplo", lugares=lar_e3, parar=parado) is None
+    segura.unlink()
+    antes = _voltas(lar_e3)
+    opcoes.guardar(manifesto, "sdl3", False, lar_e3)
+    assert _refaz(lar_e3) == "" and _voltas(lar_e3) == antes + 1
+    assert instalador.pede_o_preparo("exemplo", lar_e3) is None
+
+
 def test_o_preparo_que_falha_deixa_a_extensao_desligada_com_o_motivo(lar_e3, tmp_path):
     fonte = _fonte_e3(tmp_path)
     instalar(str(fonte), lugares=lar_e3)

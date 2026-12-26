@@ -1282,6 +1282,7 @@ def pede_o_preparo(mod_id: str, lugares: Lugares) -> PedidoDoPreparo | None:
     return None
 
 
+PREPARO_POR_REFAZER = "por refazer"
 _CAMPOS_DO_PREPARO = (
     "preparada_em", "motivo_do_preparo", "preparo_das_opcoes", "preparo_das_fontes",
 )
@@ -1297,6 +1298,12 @@ def _refazer_o_preparo(mod_id: str, lugares: Lugares, parar: threading.Event) ->
     if pedido is None:
         return None
     feita = pedido.entrada
+
+    def _por_refazer(registro: dict[str, Entrada]) -> None:
+        if (atual := registro.get(mod_id)) is not None:
+            atual.preparo_das_opcoes = PREPARO_POR_REFAZER
+
+    mudar_o_registro(lugares, _por_refazer)
     _rodar_o_preparo(lugares, pedido.manifesto, feita, parar)
     if parar.is_set():
         return None
