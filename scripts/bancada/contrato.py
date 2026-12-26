@@ -194,7 +194,7 @@ def a_promover(das_voltas: Mapping[str, dict[str, str]], da_arvore: Mapping[str,
                somas: Mapping[str, str]) -> dict[str, dict[str, str]]:
     return {nome: volta for nome, volta in das_voltas.items()
             if volta["soma"] == somas.get(nome) and volta != da_arvore.get(nome)
-            and volta["data"] >= da_arvore.get(nome, volta)["data"]}
+            and volta["data"] >= da_arvore.get(nome, volta)["data"] and not volta["commit"].endswith("-mudado")}
 
 
 def gravar_recibos(recibos: Mapping[str, Mapping[str, str]], arquivo: Path) -> None:

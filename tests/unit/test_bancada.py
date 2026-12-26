@@ -1573,6 +1573,8 @@ def test_mapa_a_volta_comum_guarda_o_recibo_fora_da_arvore(
     assert len(hoje["soma"]) == 10
     assert mapa.main(["conferir"]) == 0 and "1 recibos" in (dito := capsys.readouterr().out) and "--gravar-recibo" in dito
     velho = {"dois": {**hoje, "cenario": "dois"}}
+    sujo = {"um": {**hoje, "commit": "0b41257745-mudado"}}
+    assert contrato.a_promover(sujo, {}, {"um": hoje["soma"]}) == {}
     contrato.gravar_recibos({"um": hoje, **velho}, contrato.recibos_das_voltas())
     assert rodar.main(["--gravar-recibo"]) == 0
     assert contrato.ler_recibos(arvore / "r.csv") == {"um": hoje}
