@@ -2493,8 +2493,10 @@ def editar_o_css_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dic
 
 TITULO_DO_IMPORTAR = {"css": "Escolha o CSS para importar", "tema": "Escolha o tema para importar",
                       "logo": "Escolha a logo para importar",
-                      "json": "Escolha o arquivo JSON para importar"}
-FILTRO_DO_IMPORTAR = {"css": "*.css", "tema": "*.css", "logo": "*", "json": "*.json"}
+                      "json": "Escolha o arquivo JSON para importar",
+                      "arquivo": "Escolha o arquivo para importar"}
+FILTRO_DO_IMPORTAR = {"css": "*.css", "tema": "*.css", "logo": "*", "json": "*.json",
+                      "arquivo": "*"}
 
 
 def _opcao_de_importar(o: dict[str, Any], gesto_: str, *tipos: str) -> tuple[_Instalada, Any]:

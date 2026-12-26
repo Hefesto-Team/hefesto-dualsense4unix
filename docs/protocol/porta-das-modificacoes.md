@@ -1285,10 +1285,13 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
   escolha feita), e arrastar empurra o outro. O `mostra_o_maximo` escreve o máximo de agora embaixo do fim da
   trilha. Recusam o manifesto, com o id: o par que aponta para opção que não existe ou não é `deslizante`, o par
   consigo mesmo, os dois campos na mesma outra e o padrão que já cruza. O Hefesto de antes recusa o campo.
-- **`formato`**: só no `importar`, e o `importar` só com ele (sem `padrao`): `tema`, `logo` ou `json`. A pessoa escolhe o
+- **`formato`**: só no `importar`, e o `importar` só com ele (sem `padrao`): `tema`, `logo`, `json` ou `arquivo`. A pessoa escolhe o
   arquivo na janela, e o Hefesto o confere antes de gravar a cópia em `<config>/mods/<id>/<opção>.importado`: o `tema`
   passa pela conferência da folha de «A extensão de tema» (só em extensão de tema), a `logo` é PNG, JPEG ou WebP conferida pelos
-  bytes, até 256 KB e de 16 a 1024 px de lado (nunca SVG), e o `json` vale a qualquer extensão, até 64 KB. O valor da
+  bytes, até 256 KB e de 16 a 1024 px de lado (nunca SVG), e o `json` vale a qualquer extensão, até 64 KB. O `arquivo`
+  (desde 26/12/2026) é o arquivo comum de qualquer extensão, até 64 KB e nunca vazio, que o Hefesto guarda como veio, sem
+  conferir o conteúdo: quem o confere é a extensão, que o lê na caixa em `<opção>.importado`, ao lado do arquivo de
+  `HEFESTO_MOD_OPCOES`; o Hefesto de antes recusa o manifesto pelo formato. O valor da
   opção é o nome do arquivo de origem, só para a tela; vazio é «nada importado». A linha mostra o nome, a pasta
   (trocar) e o × (tirar); importar grava só o arquivo e não muda nenhuma outra opção (fora da extensão de tema).
 - **`em_uso_com`** (desde 20/12/2026): só no `importar`, um par

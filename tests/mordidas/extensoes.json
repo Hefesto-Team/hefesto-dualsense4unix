@@ -1,940 +1,982 @@
 {
- "mordidas": [
-  {
-   "o_que": "a extensão instalada pelo git se atualiza sozinha",
-   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
-   "de": "        versao = f\"{e.versao} · a {esperando} espera o «Atualizar»\"",
-   "para": "        versao = None",
-   "antigos": [
-    "tests/unit/test_a_extensao_instalada_pelo_git_se_atualiza_sozinha.py"
-   ]
-  },
-  {
-   "o_que": "a atualização da extensão espera o jogo e volta se cair",
-   "arquivo": "src/hefesto_dualsense4unix/mods/instalador.py",
-   "de": "        entrada = registro.get(mod_id)\n        guarda = _guarda_do_codigo(lg.codigo / mod_id)",
-   "para": "        entrada = None\n        guarda = _guarda_do_codigo(lg.codigo / mod_id)",
-   "antigos": [
-    "tests/unit/test_a_atualizacao_da_extensao_espera_o_jogo_e_volta_se_cair.py"
-   ]
-  },
-  {
-   "o_que": "a extensão instalada roda o preparo",
-   "arquivo": "src/hefesto_dualsense4unix/mods/instalador.py",
-   "de": "                _parar_o_preparo(processo)\n            except BaseException:",
-   "para": "                pass\n            except BaseException:",
-   "antigos": [
-    "tests/unit/test_a_extensao_instalada_roda_o_preparo.py"
-   ]
-  },
-  {
-   "o_que": "a janela da extensão age e gere os aparelhos",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
-   "de": "            raise ValueError(\"o alvo é o id de um aparelho, de 1 a 40 letras\")",
-   "para": "            pass",
-   "antigos": [
-    "tests/unit/test_a_janela_da_extensao_age_e_gere_os_aparelhos.py"
-   ]
-  },
-  {
-   "o_que": "a janela das extensões desenha os botões que viram ação",
-   "arquivo": "src/hefesto_dualsense4unix/core/acessivel.py",
-   "de": "    if not isinstance(token, str):",
-   "para": "    if not (not isinstance(token, str)):",
-   "antigos": [
-    "tests/unit/test_a_janela_das_extensoes_desenha_os_botoes_que_viram_acao.py"
-   ]
-  },
-  {
-   "o_que": "a porta ouve o jogo e o microfone",
-   "arquivo": "src/hefesto_dualsense4unix/core/events.py",
-   "de": "        quantos = contar(topico)",
-   "para": "        quantos = None",
-   "antigos": [
-    "tests/unit/test_a_porta_ouve_o_jogo_e_o_microfone.py"
-   ]
-  },
-  {
-   "o_que": "a porta devolve a luz e o gatilho que a extensão tomou",
-   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
-   "de": "    return futuro\n\n\ndef _quando_sair(origem: Future[Any], montar: Callable[[Any], Any]) -> Future[Any]:",
-   "para": "    return None\n\n\ndef _quando_sair(origem: Future[Any], montar: Callable[[Any], Any]) -> Future[Any]:",
-   "antigos": [
-    "tests/unit/test_a_porta_devolve_a_luz_e_o_gatilho_que_a_extensao_tomou.py"
-   ]
-  },
-  {
-   "o_que": "a volta dos acessórios se sente no controle",
-   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
-   "de": "            return r.saida\n        uniq = self._key_to_uniq(key)",
-   "para": "            return None\n        uniq = self._key_to_uniq(key)",
-   "antigos": [
-    "tests/unit/test_a_volta_dos_acessorios_se_sente_no_controle.py"
-   ]
-  },
-  {
-   "o_que": "a porta ganha gesto, notificação e bandeja",
-   "arquivo": "src/hefesto_dualsense4unix/core/acoes_de_botao.py",
-   "de": "    tabela = tabela_efetiva(escolhas, key_bindings)\n\n    do_mouse: dict[str, str] = {}",
-   "para": "    tabela = None\n\n    do_mouse: dict[str, str] = {}",
-   "antigos": [
-    "tests/unit/test_a_porta_ganha_gesto_notificacao_e_bandeja.py"
-   ]
-  },
-  {
-   "o_que": "a porta lê o estado que a receita declara",
-   "arquivo": "src/hefesto_dualsense4unix/integrations/leitor_do_estado.py",
-   "de": "            raise LeituraRecusadaError(f\"O nome «{nome}» não serve para um valor da receita.\")",
-   "para": "            pass",
-   "antigos": [
-    "tests/unit/test_a_porta_le_o_estado_que_a_receita_declara.py"
-   ]
-  },
-  {
-   "o_que": "o Hefesto mantém o atalho no menu de cada jogo da extensão de lançador",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/launch_env.py",
-   "de": "    return chave_do_jogo(mod_id, chave) or None",
-   "para": "    return None",
-   "antigos": [
-    "tests/unit/test_o_hefesto_mantem_o_atalho_no_menu_de_cada_jogo_da_extensao_de_lancador.py"
-   ]
-  },
-  {
-   "o_que": "o tema por escolha importa e personaliza",
-   "arquivo": "src/hefesto_dualsense4unix/mods/importados.py",
-   "de": "        raise InstalacaoRecusadaError(exc.frase) from None\n\n",
-   "para": "        pass\n\n",
-   "antigos": [
-    "tests/unit/test_o_tema_por_escolha_importa_e_personaliza.py"
-   ]
-  },
-  {
-   "o_que": "a porta pede o corpo, o lado e a fonte",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
-   "de": "        return MODO_DUALSENSE",
-   "para": "        return None",
-   "antigos": [
-    "tests/unit/test_a_porta_pede_o_corpo_o_lado_e_a_fonte.py"
-   ]
-  },
-  {
-   "o_que": "toda escrita de extensão passa pelo teto do tato vivo",
-   "arquivo": "src/hefesto_dualsense4unix/core/trigger_effects.py",
-   "de": "    zonas = _bitmask_de_zonas(z for z, f in forcas_por_zona.items() if f > 0)\n    return TriggerEffect(\n        mode=TriggerMode.VIBRATION,",
-   "para": "    zonas = None\n    return TriggerEffect(\n        mode=TriggerMode.VIBRATION,",
-   "antigos": [
-    "tests/unit/test_toda_escrita_de_extensao_passa_pelo_teto_do_tato_vivo.py"
-   ]
-  },
-  {
-   "o_que": "a porta pede o peso da mira no giroscópio",
-   "arquivo": "src/hefesto_dualsense4unix/core/roteador_de_movimento.py",
-   "de": "        if not GANHO_MINIMO_DA_MIRA <= ganho <= 1.0:",
-   "para": "        if not (not GANHO_MINIMO_DA_MIRA <= ganho <= 1.0):",
-   "antigos": [
-    "tests/unit/test_a_porta_pede_o_peso_da_mira_no_giroscopio.py"
-   ]
-  },
-  {
-   "o_que": "a aba Botões da extensão ganha a vista do controle",
-   "arquivo": "src/hefesto_dualsense4unix/interface/controle_vivo.py",
-   "de": "    slug = next((c.id for c in TABELA.values() if c.nome.casefold() == alvo and c.id), \"\")",
-   "para": "    slug = None",
-   "antigos": [
-    "tests/unit/test_a_aba_botoes_da_extensao_ganha_a_vista_controle.py"
-   ]
-  },
-  {
-   "o_que": "a caixa com rede abre só as portas declaradas",
-   "arquivo": "src/hefesto_dualsense4unix/mods/manifesto.py",
-   "de": "            raise ValueError(\"portas: porta repetida\")",
-   "para": "            pass",
-   "antigos": [
-    "tests/unit/test_a_caixa_com_rede_abre_so_as_portas_declaradas.py"
-   ]
-  },
-  {
-   "o_que": "a porta tem teto de assinaturas, pedidos e conexões",
-   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
-   "de": "    memoria = params.get(\"memoria\")",
-   "para": "    memoria = None",
-   "antigos": [
-    "tests/unit/test_a_porta_tem_teto_de_assinaturas_pedidos_e_conexoes.py"
-   ]
-  },
-  {
-   "o_que": "a caixa sem bwrap não abre calada",
-   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
-   "de": "        if entrada is not None and entrada.sem_caixa:",
-   "para": "        if not (entrada is not None and entrada.sem_caixa):",
-   "antigos": [
-    "tests/unit/test_a_caixa_sem_bwrap_nao_abre_calada.py"
-   ]
-  },
-  {
-   "o_que": "a porta vê a tela ligada ao portal",
-   "arquivo": "src/hefesto_dualsense4unix/integrations/tela_do_jogo.py",
-   "de": "        self.frase = frase",
-   "para": "        self.frase = None",
-   "antigos": [
-    "tests/unit/test_a_porta_ve_a_tela_ligada_ao_portal.py"
-   ]
-  },
-  {
-   "o_que": "a caixa só enxerga o que entra na lista",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/ouvido_do_usb.py",
-   "de": "        if igual:",
-   "para": "        if not (igual):",
-   "antigos": [
-    "tests/unit/test_a_caixa_so_enxerga_o_que_entra_na_lista.py"
-   ]
-  },
-  {
-   "o_que": "a saúde do sistema diz o que fazer",
-   "arquivo": "src/hefesto_dualsense4unix/integrations/curas_da_casa.py",
-   "de": "    caidas = [c for c in respostas if c.estado == CAIU]",
-   "para": "    caidas = None",
-   "antigos": [
-    "tests/unit/test_a_saude_do_sistema_diz_o_que_fazer.py"
-   ]
-  },
-  {
-   "o_que": "a troca de id diz quem saiu e deixa voltar a versão",
-   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
-   "de": "    if not ids:",
-   "para": "    if not (not ids):",
-   "antigos": [
-    "tests/unit/test_a_troca_de_id_diz_quem_saiu_e_deixa_voltar_a_versao.py"
-   ]
-  },
-  {
-   "o_que": "a conexão da extensão se escolhe no clique",
-   "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
-   "de": "        return f'<div class=\"cx-linha\"{dica}>{conteudo}{estado_html(estado)}</div>'",
-   "para": "        return None",
-   "antigos": [
-    "tests/unit/test_a_conexao_da_extensao_se_escolhe_no_clique.py"
-   ]
-  },
-  {
-   "o_que": "a validação do tema custa linear",
-   "arquivo": "src/hefesto_dualsense4unix/mods/tema.py",
-   "de": "        if fecha < 0:\n            break",
-   "para": "        if fecha < 0:\n            pedacos.append(texto[i:abre + 2])\n            i = abre + 2\n            continue",
-   "antigos": [
-    "tests/unit/test_a_validacao_do_tema_custa_linear.py"
-   ]
-  },
-  {
-   "o_que": "a conexão que fecha só solta a extensão quando é a última",
-   "arquivo": "src/hefesto_dualsense4unix/core/roteador_de_movimento.py",
-   "de": "            self._desligados.add((dono, self._chave(alvo)))",
-   "para": "            pass",
-   "antigos": [
-    "tests/unit/test_a_conexao_que_fecha_so_solta_a_extensao_quando_e_a_ultima.py"
-   ]
-  },
-  {
-   "o_que": "a versão recusada não se baixa de novo",
-   "arquivo": "src/hefesto_dualsense4unix/mods/instalador.py",
-   "de": "        super().__init__(frase)\n        self.commit = commit",
-   "para": "        pass\n        self.commit = commit",
-   "antigos": [
-    "tests/unit/test_a_versao_recusada_nao_se_baixa_de_novo.py"
-   ]
-  },
-  {
-   "o_que": "a extensão de fábrica por endereço chega pelo install",
-   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
-   "de": "        feitos = trazer(de_novo=de_novo or ())",
-   "para": "        feitos = None",
-   "antigos": [
-    "tests/unit/test_a_extensao_de_fabrica_por_endereco_chega_pelo_install.py"
-   ]
-  },
-  {
-   "o_que": "a extensão que substitui outra herda as escolhas",
-   "arquivo": "src/hefesto_dualsense4unix/mods/instalador.py",
-   "de": "            motivo = _quem_toma_o_lugar(registro, manifesto, a_substituir)",
-   "para": "            motivo = None",
-   "antigos": [
-    "tests/unit/test_a_extensao_que_substitui_outra_herda_as_escolhas.py"
-   ]
-  },
-  {
-   "o_que": "a extensão só escreve na seção que a pílula lhe dá",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
-   "de": "    secao = SECAO_DO_CANAL[canal]",
-   "para": "    secao = None",
-   "antigos": [
-    "tests/unit/test_a_extensao_so_escreve_na_secao_que_a_pilula_lhe_da.py"
-   ]
-  },
-  {
-   "o_que": "a extensão só fica verde depois de se apresentar",
-   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
-   "de": "        evento = self._apresentadas.get(ficha)\n        return evento is not None and evento.is_set()",
-   "para": "        evento = None\n        return evento is not None and evento.is_set()",
-   "antigos": [
-    "tests/unit/test_a_extensao_so_fica_verde_depois_de_se_apresentar.py"
-   ]
-  },
-  {
-   "o_que": "a vitrine das extensões",
-   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
-   "de": "    entrada = _a_vitrine().entrada(_id_do_clique(o, exp.GESTO_DA_VITRINE))",
-   "para": "    entrada = None",
-   "antigos": [
-    "tests/unit/test_a_vitrine_das_extensoes.py"
-   ]
-  },
-  {
-   "o_que": "a extensão volta para a versão de antes",
-   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
-   "de": "        entrada = voltar(mod_id, por=\"comando\")",
-   "para": "        entrada = None",
-   "antigos": [
-    "tests/unit/test_a_extensao_volta_para_a_versao_de_antes.py"
-   ]
-  },
-  {
-   "o_que": "Aparelhos abre só o aparelho declarado",
-   "arquivo": "src/hefesto_dualsense4unix/mods/leitura_da_caixa.py",
-   "de": "    visto = os.fstat(descritor)",
-   "para": "    visto = None",
-   "antigos": [
-    "tests/unit/test_aparelhos_abre_so_o_aparelho_declarado.py"
-   ]
-  },
-  {
-   "o_que": "a janela da extensão ganha a página que a extensão desenha",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
-   "de": "        mod = self._mod_do_pedido(params)\n        achado = await self._manifesto_da_janela(mod)",
-   "para": "        mod = None\n        achado = await self._manifesto_da_janela(mod)",
-   "antigos": [
-    "tests/unit/test_a_janela_da_extensao_ganha_a_pagina_que_a_extensao_desenha.py"
-   ]
-  },
-  {
-   "o_que": "a janela da extensão mostra o que o modo imersão pede",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/autoswitch.py",
-   "de": "        itens = []",
-   "para": "        itens = None",
-   "antigos": [
-    "tests/unit/test_a_janela_da_extensao_mostra_o_que_o_modo_imersao_pede.py"
-   ]
-  },
-  {
-   "o_que": "a janela das extensões desenha a curva dos cliques",
-   "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
-   "de": "        return curva_html(o)",
-   "para": "        return None",
-   "antigos": [
-    "tests/unit/test_a_janela_das_extensoes_desenha_a_curva_dos_cliques.py"
-   ]
-  },
-  {
-   "o_que": "a janela das extensões grava o atalho e lista os jogos",
-   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py",
-   "de": "    return leitura_das_chaves_de_janela(lar)[0]",
-   "para": "    return None",
-   "antigos": [
-    "tests/unit/test_a_janela_das_extensoes_grava_o_atalho_e_lista_os_jogos.py"
-   ]
-  },
-  {
-   "o_que": "a janela das extensões tem a coluna Agora do controle e a faixa ao vivo",
-   "arquivo": "src/hefesto_dualsense4unix/interface/controle_vivo.py",
-   "de": "    itens = []",
-   "para": "    itens = None",
-   "antigos": [
-    "tests/unit/test_a_janela_das_extensoes_tem_a_coluna_agora_do_controle_e_a_faixa_ao_vivo.py"
-   ]
-  },
-  {
-   "o_que": "a janela do tema importa e diz a recusa",
-   "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
-   "de": "        return _controle_de_importar(o)",
-   "para": "        return None",
-   "antigos": [
-    "tests/unit/test_a_janela_do_tema_importa_e_diz_a_recusa.py"
-   ]
-  },
-  {
-   "o_que": "as extensões e o leitor esperam o evento",
-   "arquivo": "src/hefesto_dualsense4unix/core/o_dono_do_evento.py",
-   "de": "        self._ler = ler if ler is not None else os.read",
-   "para": "        self._ler = None",
-   "antigos": [
-    "tests/unit/test_as_extensoes_e_o_leitor_esperam_o_evento.py"
-   ]
-  },
-  {
-   "o_que": "a linha de comando das extensões responde com frase",
-   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
-   "de": "            _dizer(aviso.frase)",
-   "para": "            pass",
-   "antigos": [
-    "tests/unit/test_a_linha_de_comando_das_extensoes_responde_com_frase.py"
-   ]
-  },
-  {
-   "o_que": "o atalho da extensão liga e desliga sem chegar ao jogo",
-   "arquivo": "src/hefesto_dualsense4unix/core/ativacao_de_botao.py",
-   "de": "    if isinstance(mapa, Mapping) and uniq:",
-   "para": "    if not (isinstance(mapa, Mapping) and uniq):",
-   "antigos": [
-    "tests/unit/test_o_atalho_da_extensao_liga_e_desliga_sem_chegar_ao_jogo.py"
-   ]
-  },
-  {
-   "o_que": "a opção da extensão vale por jogo",
-   "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
-   "de": "    marcados = set(o.valor) if isinstance(o.valor, (list, tuple)) else set()",
-   "para": "    marcados = None",
-   "antigos": [
-    "tests/unit/test_a_opcao_da_extensao_vale_por_jogo.py"
-   ]
-  },
-  {
-   "o_que": "o atalho do jogo do emulador abre a ROM",
-   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
-   "de": "    if not ler:",
-   "para": "    if not (not ler):",
-   "antigos": [
-    "tests/unit/test_o_atalho_do_jogo_do_emulador_abre_a_rom.py"
-   ]
-  },
-  {
-   "o_que": "o Bluetooth da extensão fala só com o BlueZ",
-   "arquivo": "src/hefesto_dualsense4unix/mods/supervisor.py",
-   "de": "        argv += [\"--bind\", bluez, SOQUETE_DO_SISTEMA_NA_CAIXA]",
-   "para": "        argv = None",
-   "antigos": [
-    "tests/unit/test_o_bluetooth_da_extensao_fala_so_com_o_bluez.py"
-   ]
-  },
-  {
-   "o_que": "a opção que muda de nome leva a escolha",
-   "arquivo": "src/hefesto_dualsense4unix/mods/opcoes.py",
-   "de": "            if not achou:",
-   "para": "            if not (not achou):",
-   "antigos": [
-    "tests/unit/test_a_opcao_que_muda_de_nome_leva_a_escolha.py"
-   ]
-  },
-  {
-   "o_que": "a pasta de dados da extensão nasce fechada",
-   "arquivo": "src/hefesto_dualsense4unix/mods/supervisor.py",
-   "de": "            dados.chmod(0o700)",
-   "para": "            pass",
-   "antigos": [
-    "tests/unit/test_a_pasta_de_dados_da_extensao_nasce_fechada.py"
-   ]
-  },
-  {
-   "o_que": "a porta abre o jogo e ajusta por controle",
-   "arquivo": "src/hefesto_dualsense4unix/core/roteador_de_movimento.py",
-   "de": "        return 0.0\n    piso = max(0.0, min(1.0, arranjo.piso))",
-   "para": "        return None\n    piso = max(0.0, min(1.0, arranjo.piso))",
-   "antigos": [
-    "tests/unit/test_a_porta_abre_o_jogo_e_ajusta_por_controle.py"
-   ]
-  },
-  {
-   "o_que": "a porta desassina o tópico",
-   "arquivo": "src/hefesto_dualsense4unix/core/controller.py",
-   "de": "        if not (0 <= self.battery_pct <= 100):",
-   "para": "        if not (not (0 <= self.battery_pct <= 100)):",
-   "antigos": [
-    "tests/unit/test_a_porta_desassina_o_topico.py"
-   ]
-  },
-  {
-   "o_que": "o desfazer da extensão só roda com o sim que o aceitou",
-   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
-   "de": "        _dizer(frase_do_preparo(manifesto))\n    _dizer_a_rede(manifesto)\n    if manifesto.processo is not None and shutil.which(\"bwrap\") is None:",
-   "para": "        pass\n    _dizer_a_rede(manifesto)\n    if manifesto.processo is not None and shutil.which(\"bwrap\") is None:",
-   "antigos": [
-    "tests/unit/test_o_desfazer_da_extensao_so_roda_com_o_sim_que_o_aceitou.py"
-   ]
-  },
-  {
-   "o_que": "o diário da extensão se lê no menu",
-   "arquivo": "src/hefesto_dualsense4unix/core/formas_do_endereco.py",
-   "de": "    limpo = valor.strip()",
-   "para": "    limpo = None",
-   "antigos": [
-    "tests/unit/test_o_diario_da_extensao_se_le_no_menu.py"
-   ]
-  },
-  {
-   "o_que": "o doctor olha as extensões",
-   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_doctor.py",
-   "de": "    if not isinstance(nascidos, int) or isinstance(nascidos, bool) or nascidos <= 0:",
-   "para": "    if not (not isinstance(nascidos, int) or isinstance(nascidos, bool) or nascidos <= 0):",
-   "antigos": [
-    "tests/unit/test_o_doctor_olha_as_extensoes.py"
-   ]
-  },
-  {
-   "o_que": "o emulador já vem configurado",
-   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py",
-   "de": "    nomes = [Path(a).name.casefold() for a in argv if a]",
-   "para": "    nomes = None",
-   "antigos": [
-    "tests/unit/test_o_emulador_ja_vem_configurado.py"
-   ]
-  },
-  {
-   "o_que": "o estado da extensão não tem forma de acessório",
-   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
-   "de": "            self._esquecer_as_escritas(con.sessao.mod_id)",
-   "para": "            pass",
-   "antigos": [
-    "tests/unit/test_o_estado_da_extensao_nao_tem_forma_de_acessorio.py"
-   ]
-  },
-  {
-   "o_que": "o estilo pedido vem da extensão que o traz",
-   "arquivo": "src/hefesto_dualsense4unix/app/actions/perfis_web.py",
-   "de": "    if preset in AMBIENTE_DO_PRESET:",
-   "para": "    if not (preset in AMBIENTE_DO_PRESET):",
-   "antigos": [
-    "tests/unit/test_o_estilo_pedido_vem_da_extensao_que_o_traz.py"
-   ]
-  },
-  {
-   "o_que": "o kit de quem faz extensão",
-   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
-   "de": "        _dizer(f\"«{manifesto.nome}» ligada; o serviço abre em um segundo.\")",
-   "para": "        pass",
-   "antigos": [
-    "tests/unit/test_o_kit_de_quem_faz_extensao.py"
-   ]
-  },
-  {
-   "o_que": "o modo que a extensão pede fica ao lado do automático",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/caderno_do_tique.py",
-   "de": "    if not isinstance(avisos, dict):\n        return 0",
-   "para": "    if not (not isinstance(avisos, dict)):\n        return 0",
-   "antigos": [
-    "tests/unit/test_o_modo_que_a_extensao_pede_fica_ao_lado_do_automatico.py"
-   ]
-  },
-  {
-   "o_que": "o par do modo da extensão nas cinco abas",
-   "arquivo": "src/hefesto_dualsense4unix/app/actions/mode_transition.py",
-   "de": "    if state.get(\"native_mode\"):",
-   "para": "    if not (state.get(\"native_mode\")):",
-   "antigos": [
-    "tests/unit/test_o_par_do_modo_da_extensao_nas_cinco_abas.py"
-   ]
-  },
-  {
-   "o_que": "o pedido do jogo ao acessório passa de uma extensão a outra",
-   "arquivo": "src/hefesto_dualsense4unix/mods/manifesto.py",
-   "de": "            raise ValueError(f\"permissão desconhecida: {', '.join(estranhas)}\")",
-   "para": "            pass",
-   "antigos": [
-    "tests/unit/test_o_pedido_do_jogo_ao_acessorio_passa_de_uma_extensao_a_outra.py"
-   ]
-  },
-  {
-   "o_que": "o tema aceita o CSS de quem usa",
-   "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
-   "de": "    casa = _tema_das_mods.tema_da_casa()\n    _dizer_uma_vez(\"css\", (casa.recusa_do_css,))",
-   "para": "    casa = None\n    _dizer_uma_vez(\"css\", (casa.recusa_do_css,))",
-   "antigos": [
-    "tests/unit/test_o_tema_aceita_o_css_de_quem_usa.py"
-   ]
-  },
-  {
-   "o_que": "o teto da extensão é de cada aparelho",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
-   "de": "            return _barra_do_aparelho(manifesto, porta, mod, alvo, valor, params.get(\"soltou\"))",
-   "para": "            return None",
-   "antigos": [
-    "tests/unit/test_o_teto_da_extensao_e_de_cada_aparelho.py"
-   ]
-  },
-  {
-   "o_que": "os deslizantes da extensão valem ao arrastar",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
-   "de": "        mod = self._mod_do_pedido(params)\n        opcao_id, valor = params.get(\"id\"), params.get(\"valor\")",
-   "para": "        mod = None\n        opcao_id, valor = params.get(\"id\"), params.get(\"valor\")",
-   "antigos": [
-    "tests/unit/test_os_deslizantes_da_extensao_valem_ao_arrastar.py"
-   ]
-  },
-  {
-   "o_que": "os gestos do PS comandam os acessórios",
-   "arquivo": "src/hefesto_dualsense4unix/core/remapeamento_de_botao.py",
-   "de": "    if isinstance(por_peca, Mapping) and uniq:",
-   "para": "    if not (isinstance(por_peca, Mapping) and uniq):",
-   "antigos": [
-    "tests/unit/test_os_gestos_do_ps_comandam_os_acessorios.py"
-   ]
-  },
-  {
-   "o_que": "o CSS de quem usa alcança a barra da janela",
-   "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
-   "de": "            continue\n        aceitas.append(regra)\n",
-   "para": "            pass\n        aceitas.append(regra)\n",
-   "antigos": [
-    "tests/unit/test_o_css_de_quem_usa_alcanca_a_barra_da_janela.py"
-   ]
-  },
-  {
-   "o_que": "no Nativo, a pílula da extensão vence o modo naquele controle, e a seção em automático segue com o jogo",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
-   "de": "    if not o_modo_cala_a_extensao(modo) or (modo == MODO_NATIVO and a_secao_e_dela()):\n",
-   "para": "    if not o_modo_cala_a_extensao(modo):\n",
-   "antigos": [],
-   "sairam": [
-    "tests/unit/test_extensoes.py::test_no_nativo_a_extensao_soma_onde_o_jogo_cala"
-   ]
-  },
-  {
-   "o_que": "cinquenta recusas iguais da porta calada dão uma linha no diário",
-   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
-   "de": "        if antes is not None and antes[0] == motivo:\n            return\n",
-   "para": "",
-   "antigos": []
-  },
-  {
-   "o_que": "a recusa da seção leva o motivo secao nos dados",
-   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
-   "de": "{\"canal\": canal, \"secao\": secao, \"modo\": modo, \"motivo\": \"secao\"}, conta=False)",
-   "para": "{\"canal\": canal, \"secao\": secao, \"modo\": modo}, conta=False)",
-   "antigos": []
-  },
-  {
-   "o_que": "a recusa com o uniq que nenhum controle tem cai num balde só",
-   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
-   "de": "        return chave if chave in mesa else UNIQ_FORA_DA_MESA\n",
-   "para": "        return chave\n",
-   "antigos": []
-  },
-  {
-   "o_que": "as portas caladas de uma extensão ficam no teto",
-   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
-   "de": "        if antes is None and sum(1 for c in caladas if c[0] == mod_id) >= (\n                PORTAS_CALADAS_POR_EXTENSAO):\n            return\n",
-   "para": "",
-   "antigos": []
-  },
-  {
-   "o_que": "a conexão que fecha leva as portas caladas da extensão",
-   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
-   "de": "            (\"caladas\", lambda: self._abrir_a_porta_calada(m, None, None)\n             if (m := da_ultima()) else None),\n",
-   "para": "",
-   "antigos": []
-  },
-  {
-   "o_que": "a vibração da porta diz a extensão que pede",
-   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
-   "de": "        if canal == \"vibracao\":\n            pedido = {**pedido, CAMPO_DA_EXTENSAO: _origem(sessao)}\n",
-   "para": "",
-   "antigos": []
-  },
-  {
-   "o_que": "no Nativo, o corpo.ligar inteiro segue a Vibração da extensão",
-   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
-   "de": "        if fonte.cala_pelo_modo(_origem(sessao), \"corpo\", uniq):\n            raise RecusaError(",
-   "para": "        if fonte.cala_pelo_modo(_origem(sessao), \"gatilho\", uniq):\n            raise RecusaError(",
-   "antigos": []
-  },
-  {
-   "o_que": "a régua do kit acha a importação do núcleo por dentro",
-   "arquivo": "src/hefesto_dualsense4unix/mods/kit/hefesto_mod.py",
-   "de": "    return modulo != A_PORTA_DO_KIT and not modulo.startswith(f\"{A_PORTA_DO_KIT}.\")\n",
-   "para": "    return False\n",
-   "antigos": []
-  },
-  {
-   "o_que": "o mod validar reprova o código da extensão que importa o núcleo por dentro",
-   "arquivo": "src/hefesto_dualsense4unix/mods/instalador.py",
-   "de": "    defeitos, avisos = as_importacoes_de_dentro(pasta)\n",
-   "para": "    defeitos, avisos = [], []\n",
-   "antigos": []
-  },
-  {
-   "o_que": "o teste do molde da extensão nova reprova a importação por dentro",
-   "arquivo": "src/hefesto_dualsense4unix/mods/kit/molde/testes/test_servidor.py.molde",
-   "de": "    assert kit.importacoes_de_dentro(Path(__file__).resolve().parent.parent) == []\n",
-   "para": "    assert kit.importacoes_de_dentro(Path(__file__).resolve().parent.parent) is not None\n",
-   "antigos": []
-  },
-  {
-   "o_que": "a extensão de fora, feita só com o kit, recebe o botão do controle que apertou e acende a luz dele",
-   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
-   "de": "                    carga = {\"button\": botao, \"botao\": botao, \"pressed\": apertado,\n                             \"uniq\": uniq, \"jogador\": jogador}\n",
-   "para": "                    carga = {\"button\": botao, \"botao\": botao, \"pressed\": apertado,\n                             \"uniq\": next(iter(apertados), uniq), \"jogador\": jogador}\n",
-   "antigos": []
-  },
-  {
-   "o_que": "a extensão que abre grava o jogo em cena no fio do laço",
-   "arquivo": "src/hefesto_dualsense4unix/mods/supervisor.py",
-   "de": "                await asyncio.to_thread(opcoes.deixar_o_em_cena, manifesto.id, self.lugares,\n                                        self.porta._jogo_aberto(), manifesto)\n",
-   "para": "                opcoes.deixar_o_em_cena(manifesto.id, self.lugares,\n                                        self.porta._jogo_aberto(), manifesto)\n",
-   "antigos": []
-  },
-  {
-   "o_que": "o estado das extensões se grava no fio do laço",
-   "arquivo": "src/hefesto_dualsense4unix/mods/supervisor.py",
-   "de": "        return gravar_sem_parar_o_laco(f\"mods-estado:{caminho}\", gravar)\n",
-   "para": "        return gravar()\n",
-   "antigos": []
-  },
-  {
-   "o_que": "a extensão desligada no meio da partida parte com a entrada velha",
-   "arquivo": "src/hefesto_dualsense4unix/mods/supervisor.py",
-   "de": "        if self._registro_lido.get(entrada.id) != entrada:\n            return False\n        if manifesto is None:\n",
-   "para": "        if manifesto is None:\n",
-   "antigos": []
-  },
-  {
-   "o_que": "a extensão desligada enquanto a porta abre parte com a entrada velha",
-   "arquivo": "src/hefesto_dualsense4unix/mods/supervisor.py",
-   "de": "            await self.porta.iniciar()\n            if self._registro_lido.get(entrada.id) != entrada:\n                return False\n",
-   "para": "            await self.porta.iniciar()\n",
-   "antigos": []
-  },
-  {
-   "o_que": "a parada da extensão se entrelaça com a partida e ela parte duas vezes",
-   "arquivo": "src/hefesto_dualsense4unix/mods/supervisor.py",
-   "de": "        async with self._vez_de_comecar:\n            ligadas = await self._parar_as_que_sairam(registro)\n",
-   "para": "        ligadas = await self._parar_as_que_sairam(registro)\n",
-   "antigos": []
-  },
-  {
-   "o_que": "desligar a extensão para o pulso da luz no mesmo tique",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
-   "de": "        self._parar_os_pulsos(lambda dono, _u: dono == origem)\n",
-   "para": "",
-   "antigos": []
-  },
-  {
-   "o_que": "desligar a extensão zera o motor do toque que ela tinha no ar",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
-   "de": "            if toque.origem == origem:\n                toque.ate = min(toque.ate, agora)\n",
-   "para": "            if toque.origem == origem:\n                self.toques = {k: t for k, t in self.toques.items() if t is not toque}\n",
-   "antigos": []
-  },
-  {
-   "o_que": "parar o toque pela extensão, no rádio sem ponte, zera o motor na hora",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
-   "de": "                atual.ate = min(atual.ate, agora)\n",
-   "para": "                del self.toques[chave]\n",
-   "antigos": []
-  },
-  {
-   "o_que": "parar o toque de um lado não cala o toque do outro lado no motor",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
-   "de": "                            outro.motor_escrito = -1.0\n",
-   "para": "                            pass\n",
-   "antigos": []
-  },
-  {
-   "o_que": "o arrastar sai no compasso de vinte por segundo",
-   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
-   "de": "                1.0 / LIVRE_POR_SEGUNDO, self._fim_do_compasso, chave)",
-   "para": "                0.0, self._fim_do_compasso, chave)",
-   "antigos": []
-  },
-  {
-   "o_que": "o arrastar da barra de um aparelho sai no compasso de vinte por segundo",
-   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
-   "de": "                1.0 / LIVRE_POR_SEGUNDO, self._fim_do_compasso, chave, self._barras,",
-   "para": "                0.0, self._fim_do_compasso, chave, self._barras,",
-   "antigos": []
-  },
-  {
-   "o_que": "o arrastar de uma opção deslizante sai no compasso de vinte por segundo",
-   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
-   "de": "                1.0 / LIVRE_POR_SEGUNDO, self._fim_do_compasso, chave, self._opcoes_vivas,",
-   "para": "                0.0, self._fim_do_compasso, chave, self._opcoes_vivas,",
-   "antigos": []
-  },
-  {
-   "o_que": "a extensão que não declara modo de aba escreve quando está ligada",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
-   "de": "    return _tem_pilula(origem, vivas)\n",
-   "para": "    return True\n",
-   "antigos": []
-  },
-  {
-   "o_que": "a extensão que declara modo de aba se cala fora da pílula dela",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
-   "de": "    return _tem_pilula(origem, vivas)\n",
-   "para": "    return False\n",
-   "antigos": [],
-   "sairam": [
-    "tests/unit/test_extensoes.py::test_a_pilula_que_sai_do_modo_dela_solta_o_corpo_e_devolve_a_luz",
-    "tests/unit/test_extensoes.py::test_sem_vista_lida_a_extensao_se_cala",
-    "tests/unit/test_extensoes.py::test_mira_ligada_so_no_modo_da_extensao_e_o_todos_vira_esse_conjunto"
-   ]
-  },
-  {
-   "o_que": "a extensão sem modo de aba não passa por cima da pílula de outra",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
-   "de": "    if pilula is not None and pilula.startswith(PREFIXO_DA_EXTENSAO):\n        return True\n",
-   "para": "    if pilula is not None and pilula.startswith(PREFIXO_DA_EXTENSAO):\n        return False\n",
-   "antigos": []
-  },
-  {
-   "o_que": "a extensão que sai devolve a seção ao perfil",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
-   "de": "        for chave in list(self._vivos):\n            self.soltar(origem, chave[1], chave[0], (chave[2],))\n",
-   "para": "        for _chave in list(self._vivos):\n            pass\n",
-   "antigos": []
-  },
-  {
-   "o_que": "o efeito da luz do perfil espera a extensão soltar a barra",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
-   "de": "            seguros |= self.de_fora.segurando_a_barra()\n",
-   "para": "            pass\n",
-   "antigos": []
-  },
-  {
-   "o_que": "o desenho da janela lê o manifesto inteiro da pasta",
-   "arquivo": "src/hefesto_dualsense4unix/cli/ensaio_de_extensao.py",
-   "de": "tela._Instalada(entrada, manifesto, \"\", nota))",
-   "para": "tela._Instalada(entrada, manifesto.model_copy(update={\"opcoes\": []}), \"\", nota))",
-   "antigos": []
-  },
-  {
-   "o_que": "o ensaio serve a porta de verdade, e não a de mentira",
-   "arquivo": "src/hefesto_dualsense4unix/cli/ensaio_de_extensao.py",
-   "de": "        self._porta = self._abrir_a_porta(socket)\n",
-   "para": "        from hefesto_dualsense4unix.mods.kit.hefesto_mod import PortaDeMentira\n        falsa = PortaDeMentira(self.controles)\n        vars(falsa)[\"FICHA\"] = PortaDeEnsaio.FICHA\n        await asyncio.start_unix_server(falsa._atender, path=str(socket))\n        _dizer_no_diario(diario=\"pronta\", id=self.mod_id, controles=self.controles)\n        await fim.wait()\n        self._porta = self._abrir_a_porta(socket)\n",
-   "antigos": []
-  },
-  {
-   "o_que": "a porta de mentira do kit cobra a seção como a porta",
-   "arquivo": "src/hefesto_dualsense4unix/mods/kit/hefesto_mod.py",
-   "de": "                        raise da_secao\n",
-   "para": "                        pass\n",
-   "antigos": []
-  },
-  {
-   "o_que": "a recusa do bloco lançador é uma oração só",
-   "arquivo": "src/hefesto_dualsense4unix/mods/instalador.py",
-   "de": "        raise InstalacaoRecusadaError(f\"No hefesto-mod.json, {exc}.\") from exc\n",
-   "para": "        raise InstalacaoRecusadaError(f\"O hefesto-mod.json tem {exc}.\") from exc\n",
-   "antigos": []
-  },
-  {
-   "o_que": "o kit das extensões não espera pelo wait_for",
-   "arquivo": "src/hefesto_dualsense4unix/mods/kit/hefesto_mod.py",
-   "de": "await _com_prazo(espera, PRAZO_DO_PEDIDO_S)",
-   "para": "await asyncio.wait_for(espera, PRAZO_DO_PEDIDO_S)",
-   "antigos": []
-  },
-  {
-   "o_que": "o pedido do kit não troca o cancelamento pela resposta",
-   "arquivo": "src/hefesto_dualsense4unix/mods/kit/hefesto_mod.py",
-   "de": "        espera.cancel()\n    if not feitos:\n",
-   "para": "        espera.cancel()\n        if espera.done() and not espera.cancelled():\n            return espera.result()\n    if not feitos:\n",
-   "antigos": []
-  },
-  {
-   "o_que": "o conferidor das extensões recusa o que o mod validar recusa",
-   "arquivo": "scripts/conferir_as_extensoes.py",
-   "de": "    recusas = [*defeitos,\n",
-   "para": "    recusas = [\n",
-   "antigos": []
-  },
-  {
-   "o_que": "a casa que a caixa não enxerga é recusada",
-   "arquivo": "src/hefesto_dualsense4unix/mods/instalador.py",
-   "de": "    if na_caixa and escondida is not None and not any(\n",
-   "para": "    if False and escondida is not None and not any(\n",
-   "antigos": []
-  },
-  {
-   "o_que": "o leitor lê a casa dada, e não a de quem roda",
-   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
-   "de": "    with na_casa(casa) if casa is not None else contextlib.nullcontext():\n",
-   "para": "    with contextlib.nullcontext():\n",
-   "antigos": []
-  },
-  {
-   "o_que": "o leitor da pasta de agora abre na caixa",
-   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
-   "de": "    pasta = pasta.resolve()\n",
-   "para": "    pasta = Path(pasta)\n",
-   "antigos": []
-  },
-  {
-   "o_que": "o gatilho volta a chegar à extensão com um nome que o guia não tem",
-   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
-   "de": "        apertados = {uniq: pelo_id(botoes) for uniq, botoes in lidos.items()}\n",
-   "para": "        apertados = lidos\n",
-   "antigos": []
-  },
-  {
-   "o_que": "o configurador recebe quem joga",
-   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py",
-   "de": "    if jogadores is not None:\n        ambiente[",
-   "para": "    if False:\n        ambiente[",
-   "antigos": []
-  },
-  {
-   "o_que": "o estado do configurador sabe quem joga agora",
-   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
-   "de": "jogadores=_MEXIDA.quem_joga)",
-   "para": "jogadores=_MEXIDA.quem_joga if acao != \"estado\" else None)",
-   "antigos": []
-  },
-  {
-   "o_que": "o clique faz o que o item mostra, mesmo com quem joga trocado",
-   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
-   "de": "    ligar = mostrado[0] != exp.ROTULO_DO_DESFAZER_MOVIMENTO\n",
-   "para": "    ligar = not _o_movimento_ligado(bloco).aplicado\n",
-   "antigos": []
-  },
-  {
-   "o_que": "o efeito da luz do perfil espera a extensão soltar as luzes de jogador",
-   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/luz_animada.py",
-   "de": "        donos = (getattr(motor, \"volta\", None), getattr(motor, \"de_fora\", None))\n",
-   "para": "        donos = (getattr(motor, \"volta\", None),)\n",
-   "antigos": []
-  },
-  {
-   "o_que": "a fonte do aplicador fora da pasta do lançador é recusada",
-   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py",
-   "de": "    fontes = _fontes_do_leitor(cast(\"dict[str, object]\", bruto).get(\"fontes\", []), \"aplicador\")\n",
-   "para": "    fontes = tuple(cast(\"dict[str, list[str]]\", bruto).get(\"fontes\", []))\n",
-   "antigos": []
-  },
-  {
-   "o_que": "o silêncio do aplicador não conta como aplicado",
-   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py",
-   "de": "mudo = tuple(AjusteDoJogo(x, None, O_APLICADOR_NAO_RESPONDEU)",
-   "para": "mudo = tuple(AjusteDoJogo(x, True, O_APLICADOR_NAO_RESPONDEU)",
-   "antigos": []
-  },
-  {
-   "o_que": "o aplicador sem a caixa só roda com o «sem caixa» dito",
-   "arquivo": "src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py",
-   "de": "caixa is None and not aplicador.sem_caixa",
-   "para": "caixa is None and False",
-   "antigos": []
+  "mordidas": [
+    {
+      "o_que": "a extensão instalada pelo git se atualiza sozinha",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
+      "de": "        versao = f\"{e.versao} · a {esperando} espera o «Atualizar»\"",
+      "para": "        versao = None",
+      "antigos": [
+        "tests/unit/test_a_extensao_instalada_pelo_git_se_atualiza_sozinha.py"
+      ]
+    },
+    {
+      "o_que": "a atualização da extensão espera o jogo e volta se cair",
+      "arquivo": "src/hefesto_dualsense4unix/mods/instalador.py",
+      "de": "        entrada = registro.get(mod_id)\n        guarda = _guarda_do_codigo(lg.codigo / mod_id)",
+      "para": "        entrada = None\n        guarda = _guarda_do_codigo(lg.codigo / mod_id)",
+      "antigos": [
+        "tests/unit/test_a_atualizacao_da_extensao_espera_o_jogo_e_volta_se_cair.py"
+      ]
+    },
+    {
+      "o_que": "a extensão instalada roda o preparo",
+      "arquivo": "src/hefesto_dualsense4unix/mods/instalador.py",
+      "de": "                _parar_o_preparo(processo)\n            except BaseException:",
+      "para": "                pass\n            except BaseException:",
+      "antigos": [
+        "tests/unit/test_a_extensao_instalada_roda_o_preparo.py"
+      ]
+    },
+    {
+      "o_que": "a janela da extensão age e gere os aparelhos",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+      "de": "            raise ValueError(\"o alvo é o id de um aparelho, de 1 a 40 letras\")",
+      "para": "            pass",
+      "antigos": [
+        "tests/unit/test_a_janela_da_extensao_age_e_gere_os_aparelhos.py"
+      ]
+    },
+    {
+      "o_que": "a janela das extensões desenha os botões que viram ação",
+      "arquivo": "src/hefesto_dualsense4unix/core/acessivel.py",
+      "de": "    if not isinstance(token, str):",
+      "para": "    if not (not isinstance(token, str)):",
+      "antigos": [
+        "tests/unit/test_a_janela_das_extensoes_desenha_os_botoes_que_viram_acao.py"
+      ]
+    },
+    {
+      "o_que": "a porta ouve o jogo e o microfone",
+      "arquivo": "src/hefesto_dualsense4unix/core/events.py",
+      "de": "        quantos = contar(topico)",
+      "para": "        quantos = None",
+      "antigos": [
+        "tests/unit/test_a_porta_ouve_o_jogo_e_o_microfone.py"
+      ]
+    },
+    {
+      "o_que": "a porta devolve a luz e o gatilho que a extensão tomou",
+      "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+      "de": "    return futuro\n\n\ndef _quando_sair(origem: Future[Any], montar: Callable[[Any], Any]) -> Future[Any]:",
+      "para": "    return None\n\n\ndef _quando_sair(origem: Future[Any], montar: Callable[[Any], Any]) -> Future[Any]:",
+      "antigos": [
+        "tests/unit/test_a_porta_devolve_a_luz_e_o_gatilho_que_a_extensao_tomou.py"
+      ]
+    },
+    {
+      "o_que": "a volta dos acessórios se sente no controle",
+      "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+      "de": "            return r.saida\n        uniq = self._key_to_uniq(key)",
+      "para": "            return None\n        uniq = self._key_to_uniq(key)",
+      "antigos": [
+        "tests/unit/test_a_volta_dos_acessorios_se_sente_no_controle.py"
+      ]
+    },
+    {
+      "o_que": "a porta ganha gesto, notificação e bandeja",
+      "arquivo": "src/hefesto_dualsense4unix/core/acoes_de_botao.py",
+      "de": "    tabela = tabela_efetiva(escolhas, key_bindings)\n\n    do_mouse: dict[str, str] = {}",
+      "para": "    tabela = None\n\n    do_mouse: dict[str, str] = {}",
+      "antigos": [
+        "tests/unit/test_a_porta_ganha_gesto_notificacao_e_bandeja.py"
+      ]
+    },
+    {
+      "o_que": "a porta lê o estado que a receita declara",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/leitor_do_estado.py",
+      "de": "            raise LeituraRecusadaError(f\"O nome «{nome}» não serve para um valor da receita.\")",
+      "para": "            pass",
+      "antigos": [
+        "tests/unit/test_a_porta_le_o_estado_que_a_receita_declara.py"
+      ]
+    },
+    {
+      "o_que": "o Hefesto mantém o atalho no menu de cada jogo da extensão de lançador",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/launch_env.py",
+      "de": "    return chave_do_jogo(mod_id, chave) or None",
+      "para": "    return None",
+      "antigos": [
+        "tests/unit/test_o_hefesto_mantem_o_atalho_no_menu_de_cada_jogo_da_extensao_de_lancador.py"
+      ]
+    },
+    {
+      "o_que": "o tema por escolha importa e personaliza",
+      "arquivo": "src/hefesto_dualsense4unix/mods/importados.py",
+      "de": "        raise InstalacaoRecusadaError(exc.frase) from None\n\n",
+      "para": "        pass\n\n",
+      "antigos": [
+        "tests/unit/test_o_tema_por_escolha_importa_e_personaliza.py"
+      ]
+    },
+    {
+      "o_que": "a porta pede o corpo, o lado e a fonte",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+      "de": "        return MODO_DUALSENSE",
+      "para": "        return None",
+      "antigos": [
+        "tests/unit/test_a_porta_pede_o_corpo_o_lado_e_a_fonte.py"
+      ]
+    },
+    {
+      "o_que": "toda escrita de extensão passa pelo teto do tato vivo",
+      "arquivo": "src/hefesto_dualsense4unix/core/trigger_effects.py",
+      "de": "    zonas = _bitmask_de_zonas(z for z, f in forcas_por_zona.items() if f > 0)\n    return TriggerEffect(\n        mode=TriggerMode.VIBRATION,",
+      "para": "    zonas = None\n    return TriggerEffect(\n        mode=TriggerMode.VIBRATION,",
+      "antigos": [
+        "tests/unit/test_toda_escrita_de_extensao_passa_pelo_teto_do_tato_vivo.py"
+      ]
+    },
+    {
+      "o_que": "a porta pede o peso da mira no giroscópio",
+      "arquivo": "src/hefesto_dualsense4unix/core/roteador_de_movimento.py",
+      "de": "        if not GANHO_MINIMO_DA_MIRA <= ganho <= 1.0:",
+      "para": "        if not (not GANHO_MINIMO_DA_MIRA <= ganho <= 1.0):",
+      "antigos": [
+        "tests/unit/test_a_porta_pede_o_peso_da_mira_no_giroscopio.py"
+      ]
+    },
+    {
+      "o_que": "a aba Botões da extensão ganha a vista do controle",
+      "arquivo": "src/hefesto_dualsense4unix/interface/controle_vivo.py",
+      "de": "    slug = next((c.id for c in TABELA.values() if c.nome.casefold() == alvo and c.id), \"\")",
+      "para": "    slug = None",
+      "antigos": [
+        "tests/unit/test_a_aba_botoes_da_extensao_ganha_a_vista_controle.py"
+      ]
+    },
+    {
+      "o_que": "a caixa com rede abre só as portas declaradas",
+      "arquivo": "src/hefesto_dualsense4unix/mods/manifesto.py",
+      "de": "            raise ValueError(\"portas: porta repetida\")",
+      "para": "            pass",
+      "antigos": [
+        "tests/unit/test_a_caixa_com_rede_abre_so_as_portas_declaradas.py"
+      ]
+    },
+    {
+      "o_que": "a porta tem teto de assinaturas, pedidos e conexões",
+      "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+      "de": "    memoria = params.get(\"memoria\")",
+      "para": "    memoria = None",
+      "antigos": [
+        "tests/unit/test_a_porta_tem_teto_de_assinaturas_pedidos_e_conexoes.py"
+      ]
+    },
+    {
+      "o_que": "a caixa sem bwrap não abre calada",
+      "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
+      "de": "        if entrada is not None and entrada.sem_caixa:",
+      "para": "        if not (entrada is not None and entrada.sem_caixa):",
+      "antigos": [
+        "tests/unit/test_a_caixa_sem_bwrap_nao_abre_calada.py"
+      ]
+    },
+    {
+      "o_que": "a porta vê a tela ligada ao portal",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/tela_do_jogo.py",
+      "de": "        self.frase = frase",
+      "para": "        self.frase = None",
+      "antigos": [
+        "tests/unit/test_a_porta_ve_a_tela_ligada_ao_portal.py"
+      ]
+    },
+    {
+      "o_que": "a caixa só enxerga o que entra na lista",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/ouvido_do_usb.py",
+      "de": "        if igual:",
+      "para": "        if not (igual):",
+      "antigos": [
+        "tests/unit/test_a_caixa_so_enxerga_o_que_entra_na_lista.py"
+      ]
+    },
+    {
+      "o_que": "a saúde do sistema diz o que fazer",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/curas_da_casa.py",
+      "de": "    caidas = [c for c in respostas if c.estado == CAIU]",
+      "para": "    caidas = None",
+      "antigos": [
+        "tests/unit/test_a_saude_do_sistema_diz_o_que_fazer.py"
+      ]
+    },
+    {
+      "o_que": "a troca de id diz quem saiu e deixa voltar a versão",
+      "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
+      "de": "    if not ids:",
+      "para": "    if not (not ids):",
+      "antigos": [
+        "tests/unit/test_a_troca_de_id_diz_quem_saiu_e_deixa_voltar_a_versao.py"
+      ]
+    },
+    {
+      "o_que": "a conexão da extensão se escolhe no clique",
+      "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
+      "de": "        return f'<div class=\"cx-linha\"{dica}>{conteudo}{estado_html(estado)}</div>'",
+      "para": "        return None",
+      "antigos": [
+        "tests/unit/test_a_conexao_da_extensao_se_escolhe_no_clique.py"
+      ]
+    },
+    {
+      "o_que": "a validação do tema custa linear",
+      "arquivo": "src/hefesto_dualsense4unix/mods/tema.py",
+      "de": "        if fecha < 0:\n            break",
+      "para": "        if fecha < 0:\n            pedacos.append(texto[i:abre + 2])\n            i = abre + 2\n            continue",
+      "antigos": [
+        "tests/unit/test_a_validacao_do_tema_custa_linear.py"
+      ]
+    },
+    {
+      "o_que": "a conexão que fecha só solta a extensão quando é a última",
+      "arquivo": "src/hefesto_dualsense4unix/core/roteador_de_movimento.py",
+      "de": "            self._desligados.add((dono, self._chave(alvo)))",
+      "para": "            pass",
+      "antigos": [
+        "tests/unit/test_a_conexao_que_fecha_so_solta_a_extensao_quando_e_a_ultima.py"
+      ]
+    },
+    {
+      "o_que": "a versão recusada não se baixa de novo",
+      "arquivo": "src/hefesto_dualsense4unix/mods/instalador.py",
+      "de": "        super().__init__(frase)\n        self.commit = commit",
+      "para": "        pass\n        self.commit = commit",
+      "antigos": [
+        "tests/unit/test_a_versao_recusada_nao_se_baixa_de_novo.py"
+      ]
+    },
+    {
+      "o_que": "a extensão de fábrica por endereço chega pelo install",
+      "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
+      "de": "        feitos = trazer(de_novo=de_novo or ())",
+      "para": "        feitos = None",
+      "antigos": [
+        "tests/unit/test_a_extensao_de_fabrica_por_endereco_chega_pelo_install.py"
+      ]
+    },
+    {
+      "o_que": "a extensão que substitui outra herda as escolhas",
+      "arquivo": "src/hefesto_dualsense4unix/mods/instalador.py",
+      "de": "            motivo = _quem_toma_o_lugar(registro, manifesto, a_substituir)",
+      "para": "            motivo = None",
+      "antigos": [
+        "tests/unit/test_a_extensao_que_substitui_outra_herda_as_escolhas.py"
+      ]
+    },
+    {
+      "o_que": "a extensão só escreve na seção que a pílula lhe dá",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+      "de": "    secao = SECAO_DO_CANAL[canal]",
+      "para": "    secao = None",
+      "antigos": [
+        "tests/unit/test_a_extensao_so_escreve_na_secao_que_a_pilula_lhe_da.py"
+      ]
+    },
+    {
+      "o_que": "a extensão só fica verde depois de se apresentar",
+      "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+      "de": "        evento = self._apresentadas.get(ficha)\n        return evento is not None and evento.is_set()",
+      "para": "        evento = None\n        return evento is not None and evento.is_set()",
+      "antigos": [
+        "tests/unit/test_a_extensao_so_fica_verde_depois_de_se_apresentar.py"
+      ]
+    },
+    {
+      "o_que": "a vitrine das extensões",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
+      "de": "    entrada = _a_vitrine().entrada(_id_do_clique(o, exp.GESTO_DA_VITRINE))",
+      "para": "    entrada = None",
+      "antigos": [
+        "tests/unit/test_a_vitrine_das_extensoes.py"
+      ]
+    },
+    {
+      "o_que": "a extensão volta para a versão de antes",
+      "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
+      "de": "        entrada = voltar(mod_id, por=\"comando\")",
+      "para": "        entrada = None",
+      "antigos": [
+        "tests/unit/test_a_extensao_volta_para_a_versao_de_antes.py"
+      ]
+    },
+    {
+      "o_que": "Aparelhos abre só o aparelho declarado",
+      "arquivo": "src/hefesto_dualsense4unix/mods/leitura_da_caixa.py",
+      "de": "    visto = os.fstat(descritor)",
+      "para": "    visto = None",
+      "antigos": [
+        "tests/unit/test_aparelhos_abre_so_o_aparelho_declarado.py"
+      ]
+    },
+    {
+      "o_que": "a janela da extensão ganha a página que a extensão desenha",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+      "de": "        mod = self._mod_do_pedido(params)\n        achado = await self._manifesto_da_janela(mod)",
+      "para": "        mod = None\n        achado = await self._manifesto_da_janela(mod)",
+      "antigos": [
+        "tests/unit/test_a_janela_da_extensao_ganha_a_pagina_que_a_extensao_desenha.py"
+      ]
+    },
+    {
+      "o_que": "a janela da extensão mostra o que o modo imersão pede",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/autoswitch.py",
+      "de": "        itens = []",
+      "para": "        itens = None",
+      "antigos": [
+        "tests/unit/test_a_janela_da_extensao_mostra_o_que_o_modo_imersao_pede.py"
+      ]
+    },
+    {
+      "o_que": "a janela das extensões desenha a curva dos cliques",
+      "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
+      "de": "        return curva_html(o)",
+      "para": "        return None",
+      "antigos": [
+        "tests/unit/test_a_janela_das_extensoes_desenha_a_curva_dos_cliques.py"
+      ]
+    },
+    {
+      "o_que": "a janela das extensões grava o atalho e lista os jogos",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py",
+      "de": "    return leitura_das_chaves_de_janela(lar)[0]",
+      "para": "    return None",
+      "antigos": [
+        "tests/unit/test_a_janela_das_extensoes_grava_o_atalho_e_lista_os_jogos.py"
+      ]
+    },
+    {
+      "o_que": "a janela das extensões tem a coluna Agora do controle e a faixa ao vivo",
+      "arquivo": "src/hefesto_dualsense4unix/interface/controle_vivo.py",
+      "de": "    itens = []",
+      "para": "    itens = None",
+      "antigos": [
+        "tests/unit/test_a_janela_das_extensoes_tem_a_coluna_agora_do_controle_e_a_faixa_ao_vivo.py"
+      ]
+    },
+    {
+      "o_que": "a janela do tema importa e diz a recusa",
+      "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
+      "de": "        return _controle_de_importar(o)",
+      "para": "        return None",
+      "antigos": [
+        "tests/unit/test_a_janela_do_tema_importa_e_diz_a_recusa.py"
+      ]
+    },
+    {
+      "o_que": "as extensões e o leitor esperam o evento",
+      "arquivo": "src/hefesto_dualsense4unix/core/o_dono_do_evento.py",
+      "de": "        self._ler = ler if ler is not None else os.read",
+      "para": "        self._ler = None",
+      "antigos": [
+        "tests/unit/test_as_extensoes_e_o_leitor_esperam_o_evento.py"
+      ]
+    },
+    {
+      "o_que": "a linha de comando das extensões responde com frase",
+      "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
+      "de": "            _dizer(aviso.frase)",
+      "para": "            pass",
+      "antigos": [
+        "tests/unit/test_a_linha_de_comando_das_extensoes_responde_com_frase.py"
+      ]
+    },
+    {
+      "o_que": "o atalho da extensão liga e desliga sem chegar ao jogo",
+      "arquivo": "src/hefesto_dualsense4unix/core/ativacao_de_botao.py",
+      "de": "    if isinstance(mapa, Mapping) and uniq:",
+      "para": "    if not (isinstance(mapa, Mapping) and uniq):",
+      "antigos": [
+        "tests/unit/test_o_atalho_da_extensao_liga_e_desliga_sem_chegar_ao_jogo.py"
+      ]
+    },
+    {
+      "o_que": "a opção da extensão vale por jogo",
+      "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
+      "de": "    marcados = set(o.valor) if isinstance(o.valor, (list, tuple)) else set()",
+      "para": "    marcados = None",
+      "antigos": [
+        "tests/unit/test_a_opcao_da_extensao_vale_por_jogo.py"
+      ]
+    },
+    {
+      "o_que": "o atalho do jogo do emulador abre a ROM",
+      "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
+      "de": "    if not ler:",
+      "para": "    if not (not ler):",
+      "antigos": [
+        "tests/unit/test_o_atalho_do_jogo_do_emulador_abre_a_rom.py"
+      ]
+    },
+    {
+      "o_que": "o Bluetooth da extensão fala só com o BlueZ",
+      "arquivo": "src/hefesto_dualsense4unix/mods/supervisor.py",
+      "de": "        argv += [\"--bind\", bluez, SOQUETE_DO_SISTEMA_NA_CAIXA]",
+      "para": "        argv = None",
+      "antigos": [
+        "tests/unit/test_o_bluetooth_da_extensao_fala_so_com_o_bluez.py"
+      ]
+    },
+    {
+      "o_que": "a opção que muda de nome leva a escolha",
+      "arquivo": "src/hefesto_dualsense4unix/mods/opcoes.py",
+      "de": "            if not achou:",
+      "para": "            if not (not achou):",
+      "antigos": [
+        "tests/unit/test_a_opcao_que_muda_de_nome_leva_a_escolha.py"
+      ]
+    },
+    {
+      "o_que": "a pasta de dados da extensão nasce fechada",
+      "arquivo": "src/hefesto_dualsense4unix/mods/supervisor.py",
+      "de": "            dados.chmod(0o700)",
+      "para": "            pass",
+      "antigos": [
+        "tests/unit/test_a_pasta_de_dados_da_extensao_nasce_fechada.py"
+      ]
+    },
+    {
+      "o_que": "a porta abre o jogo e ajusta por controle",
+      "arquivo": "src/hefesto_dualsense4unix/core/roteador_de_movimento.py",
+      "de": "        return 0.0\n    piso = max(0.0, min(1.0, arranjo.piso))",
+      "para": "        return None\n    piso = max(0.0, min(1.0, arranjo.piso))",
+      "antigos": [
+        "tests/unit/test_a_porta_abre_o_jogo_e_ajusta_por_controle.py"
+      ]
+    },
+    {
+      "o_que": "a porta desassina o tópico",
+      "arquivo": "src/hefesto_dualsense4unix/core/controller.py",
+      "de": "        if not (0 <= self.battery_pct <= 100):",
+      "para": "        if not (not (0 <= self.battery_pct <= 100)):",
+      "antigos": [
+        "tests/unit/test_a_porta_desassina_o_topico.py"
+      ]
+    },
+    {
+      "o_que": "o desfazer da extensão só roda com o sim que o aceitou",
+      "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
+      "de": "        _dizer(frase_do_preparo(manifesto))\n    _dizer_a_rede(manifesto)\n    if manifesto.processo is not None and shutil.which(\"bwrap\") is None:",
+      "para": "        pass\n    _dizer_a_rede(manifesto)\n    if manifesto.processo is not None and shutil.which(\"bwrap\") is None:",
+      "antigos": [
+        "tests/unit/test_o_desfazer_da_extensao_so_roda_com_o_sim_que_o_aceitou.py"
+      ]
+    },
+    {
+      "o_que": "o diário da extensão se lê no menu",
+      "arquivo": "src/hefesto_dualsense4unix/core/formas_do_endereco.py",
+      "de": "    limpo = valor.strip()",
+      "para": "    limpo = None",
+      "antigos": [
+        "tests/unit/test_o_diario_da_extensao_se_le_no_menu.py"
+      ]
+    },
+    {
+      "o_que": "o doctor olha as extensões",
+      "arquivo": "src/hefesto_dualsense4unix/cli/cmd_doctor.py",
+      "de": "    if not isinstance(nascidos, int) or isinstance(nascidos, bool) or nascidos <= 0:",
+      "para": "    if not (not isinstance(nascidos, int) or isinstance(nascidos, bool) or nascidos <= 0):",
+      "antigos": [
+        "tests/unit/test_o_doctor_olha_as_extensoes.py"
+      ]
+    },
+    {
+      "o_que": "o emulador já vem configurado",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py",
+      "de": "    nomes = [Path(a).name.casefold() for a in argv if a]",
+      "para": "    nomes = None",
+      "antigos": [
+        "tests/unit/test_o_emulador_ja_vem_configurado.py"
+      ]
+    },
+    {
+      "o_que": "o estado da extensão não tem forma de acessório",
+      "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+      "de": "            self._esquecer_as_escritas(con.sessao.mod_id)",
+      "para": "            pass",
+      "antigos": [
+        "tests/unit/test_o_estado_da_extensao_nao_tem_forma_de_acessorio.py"
+      ]
+    },
+    {
+      "o_que": "o estilo pedido vem da extensão que o traz",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/perfis_web.py",
+      "de": "    if preset in AMBIENTE_DO_PRESET:",
+      "para": "    if not (preset in AMBIENTE_DO_PRESET):",
+      "antigos": [
+        "tests/unit/test_o_estilo_pedido_vem_da_extensao_que_o_traz.py"
+      ]
+    },
+    {
+      "o_que": "o kit de quem faz extensão",
+      "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
+      "de": "        _dizer(f\"«{manifesto.nome}» ligada; o serviço abre em um segundo.\")",
+      "para": "        pass",
+      "antigos": [
+        "tests/unit/test_o_kit_de_quem_faz_extensao.py"
+      ]
+    },
+    {
+      "o_que": "o modo que a extensão pede fica ao lado do automático",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/caderno_do_tique.py",
+      "de": "    if not isinstance(avisos, dict):\n        return 0",
+      "para": "    if not (not isinstance(avisos, dict)):\n        return 0",
+      "antigos": [
+        "tests/unit/test_o_modo_que_a_extensao_pede_fica_ao_lado_do_automatico.py"
+      ]
+    },
+    {
+      "o_que": "o par do modo da extensão nas cinco abas",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/mode_transition.py",
+      "de": "    if state.get(\"native_mode\"):",
+      "para": "    if not (state.get(\"native_mode\")):",
+      "antigos": [
+        "tests/unit/test_o_par_do_modo_da_extensao_nas_cinco_abas.py"
+      ]
+    },
+    {
+      "o_que": "o pedido do jogo ao acessório passa de uma extensão a outra",
+      "arquivo": "src/hefesto_dualsense4unix/mods/manifesto.py",
+      "de": "            raise ValueError(f\"permissão desconhecida: {', '.join(estranhas)}\")",
+      "para": "            pass",
+      "antigos": [
+        "tests/unit/test_o_pedido_do_jogo_ao_acessorio_passa_de_uma_extensao_a_outra.py"
+      ]
+    },
+    {
+      "o_que": "o tema aceita o CSS de quem usa",
+      "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
+      "de": "    casa = _tema_das_mods.tema_da_casa()\n    _dizer_uma_vez(\"css\", (casa.recusa_do_css,))",
+      "para": "    casa = None\n    _dizer_uma_vez(\"css\", (casa.recusa_do_css,))",
+      "antigos": [
+        "tests/unit/test_o_tema_aceita_o_css_de_quem_usa.py"
+      ]
+    },
+    {
+      "o_que": "o teto da extensão é de cada aparelho",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+      "de": "            return _barra_do_aparelho(manifesto, porta, mod, alvo, valor, params.get(\"soltou\"))",
+      "para": "            return None",
+      "antigos": [
+        "tests/unit/test_o_teto_da_extensao_e_de_cada_aparelho.py"
+      ]
+    },
+    {
+      "o_que": "os deslizantes da extensão valem ao arrastar",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+      "de": "        mod = self._mod_do_pedido(params)\n        opcao_id, valor = params.get(\"id\"), params.get(\"valor\")",
+      "para": "        mod = None\n        opcao_id, valor = params.get(\"id\"), params.get(\"valor\")",
+      "antigos": [
+        "tests/unit/test_os_deslizantes_da_extensao_valem_ao_arrastar.py"
+      ]
+    },
+    {
+      "o_que": "os gestos do PS comandam os acessórios",
+      "arquivo": "src/hefesto_dualsense4unix/core/remapeamento_de_botao.py",
+      "de": "    if isinstance(por_peca, Mapping) and uniq:",
+      "para": "    if not (isinstance(por_peca, Mapping) and uniq):",
+      "antigos": [
+        "tests/unit/test_os_gestos_do_ps_comandam_os_acessorios.py"
+      ]
+    },
+    {
+      "o_que": "o CSS de quem usa alcança a barra da janela",
+      "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
+      "de": "            continue\n        aceitas.append(regra)\n",
+      "para": "            pass\n        aceitas.append(regra)\n",
+      "antigos": [
+        "tests/unit/test_o_css_de_quem_usa_alcanca_a_barra_da_janela.py"
+      ]
+    },
+    {
+      "o_que": "no Nativo, a pílula da extensão vence o modo naquele controle, e a seção em automático segue com o jogo",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+      "de": "    if not o_modo_cala_a_extensao(modo) or (modo == MODO_NATIVO and a_secao_e_dela()):\n",
+      "para": "    if not o_modo_cala_a_extensao(modo):\n",
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_extensoes.py::test_no_nativo_a_extensao_soma_onde_o_jogo_cala"
+      ]
+    },
+    {
+      "o_que": "cinquenta recusas iguais da porta calada dão uma linha no diário",
+      "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+      "de": "        if antes is not None and antes[0] == motivo:\n            return\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "a recusa da seção leva o motivo secao nos dados",
+      "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+      "de": "{\"canal\": canal, \"secao\": secao, \"modo\": modo, \"motivo\": \"secao\"}, conta=False)",
+      "para": "{\"canal\": canal, \"secao\": secao, \"modo\": modo}, conta=False)",
+      "antigos": []
+    },
+    {
+      "o_que": "a recusa com o uniq que nenhum controle tem cai num balde só",
+      "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+      "de": "        return chave if chave in mesa else UNIQ_FORA_DA_MESA\n",
+      "para": "        return chave\n",
+      "antigos": []
+    },
+    {
+      "o_que": "as portas caladas de uma extensão ficam no teto",
+      "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+      "de": "        if antes is None and sum(1 for c in caladas if c[0] == mod_id) >= (\n                PORTAS_CALADAS_POR_EXTENSAO):\n            return\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "a conexão que fecha leva as portas caladas da extensão",
+      "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+      "de": "            (\"caladas\", lambda: self._abrir_a_porta_calada(m, None, None)\n             if (m := da_ultima()) else None),\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "a vibração da porta diz a extensão que pede",
+      "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+      "de": "        if canal == \"vibracao\":\n            pedido = {**pedido, CAMPO_DA_EXTENSAO: _origem(sessao)}\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "no Nativo, o corpo.ligar inteiro segue a Vibração da extensão",
+      "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+      "de": "        if fonte.cala_pelo_modo(_origem(sessao), \"corpo\", uniq):\n            raise RecusaError(",
+      "para": "        if fonte.cala_pelo_modo(_origem(sessao), \"gatilho\", uniq):\n            raise RecusaError(",
+      "antigos": []
+    },
+    {
+      "o_que": "a régua do kit acha a importação do núcleo por dentro",
+      "arquivo": "src/hefesto_dualsense4unix/mods/kit/hefesto_mod.py",
+      "de": "    return modulo != A_PORTA_DO_KIT and not modulo.startswith(f\"{A_PORTA_DO_KIT}.\")\n",
+      "para": "    return False\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o mod validar reprova o código da extensão que importa o núcleo por dentro",
+      "arquivo": "src/hefesto_dualsense4unix/mods/instalador.py",
+      "de": "    defeitos, avisos = as_importacoes_de_dentro(pasta)\n",
+      "para": "    defeitos, avisos = [], []\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o teste do molde da extensão nova reprova a importação por dentro",
+      "arquivo": "src/hefesto_dualsense4unix/mods/kit/molde/testes/test_servidor.py.molde",
+      "de": "    assert kit.importacoes_de_dentro(Path(__file__).resolve().parent.parent) == []\n",
+      "para": "    assert kit.importacoes_de_dentro(Path(__file__).resolve().parent.parent) is not None\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a extensão de fora, feita só com o kit, recebe o botão do controle que apertou e acende a luz dele",
+      "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+      "de": "                    carga = {\"button\": botao, \"botao\": botao, \"pressed\": apertado,\n                             \"uniq\": uniq, \"jogador\": jogador}\n",
+      "para": "                    carga = {\"button\": botao, \"botao\": botao, \"pressed\": apertado,\n                             \"uniq\": next(iter(apertados), uniq), \"jogador\": jogador}\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a extensão que abre grava o jogo em cena no fio do laço",
+      "arquivo": "src/hefesto_dualsense4unix/mods/supervisor.py",
+      "de": "                await asyncio.to_thread(opcoes.deixar_o_em_cena, manifesto.id, self.lugares,\n                                        self.porta._jogo_aberto(), manifesto)\n",
+      "para": "                opcoes.deixar_o_em_cena(manifesto.id, self.lugares,\n                                        self.porta._jogo_aberto(), manifesto)\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o estado das extensões se grava no fio do laço",
+      "arquivo": "src/hefesto_dualsense4unix/mods/supervisor.py",
+      "de": "        return gravar_sem_parar_o_laco(f\"mods-estado:{caminho}\", gravar)\n",
+      "para": "        return gravar()\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a extensão desligada no meio da partida parte com a entrada velha",
+      "arquivo": "src/hefesto_dualsense4unix/mods/supervisor.py",
+      "de": "        if self._registro_lido.get(entrada.id) != entrada:\n            return False\n        if manifesto is None:\n",
+      "para": "        if manifesto is None:\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a extensão desligada enquanto a porta abre parte com a entrada velha",
+      "arquivo": "src/hefesto_dualsense4unix/mods/supervisor.py",
+      "de": "            await self.porta.iniciar()\n            if self._registro_lido.get(entrada.id) != entrada:\n                return False\n",
+      "para": "            await self.porta.iniciar()\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a parada da extensão se entrelaça com a partida e ela parte duas vezes",
+      "arquivo": "src/hefesto_dualsense4unix/mods/supervisor.py",
+      "de": "        async with self._vez_de_comecar:\n            ligadas = await self._parar_as_que_sairam(registro)\n",
+      "para": "        ligadas = await self._parar_as_que_sairam(registro)\n",
+      "antigos": []
+    },
+    {
+      "o_que": "desligar a extensão para o pulso da luz no mesmo tique",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+      "de": "        self._parar_os_pulsos(lambda dono, _u: dono == origem)\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "desligar a extensão zera o motor do toque que ela tinha no ar",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+      "de": "            if toque.origem == origem:\n                toque.ate = min(toque.ate, agora)\n",
+      "para": "            if toque.origem == origem:\n                self.toques = {k: t for k, t in self.toques.items() if t is not toque}\n",
+      "antigos": []
+    },
+    {
+      "o_que": "parar o toque pela extensão, no rádio sem ponte, zera o motor na hora",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+      "de": "                atual.ate = min(atual.ate, agora)\n",
+      "para": "                del self.toques[chave]\n",
+      "antigos": []
+    },
+    {
+      "o_que": "parar o toque de um lado não cala o toque do outro lado no motor",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+      "de": "                            outro.motor_escrito = -1.0\n",
+      "para": "                            pass\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o arrastar sai no compasso de vinte por segundo",
+      "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+      "de": "                1.0 / LIVRE_POR_SEGUNDO, self._fim_do_compasso, chave)",
+      "para": "                0.0, self._fim_do_compasso, chave)",
+      "antigos": []
+    },
+    {
+      "o_que": "o arrastar da barra de um aparelho sai no compasso de vinte por segundo",
+      "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+      "de": "                1.0 / LIVRE_POR_SEGUNDO, self._fim_do_compasso, chave, self._barras,",
+      "para": "                0.0, self._fim_do_compasso, chave, self._barras,",
+      "antigos": []
+    },
+    {
+      "o_que": "o arrastar de uma opção deslizante sai no compasso de vinte por segundo",
+      "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+      "de": "                1.0 / LIVRE_POR_SEGUNDO, self._fim_do_compasso, chave, self._opcoes_vivas,",
+      "para": "                0.0, self._fim_do_compasso, chave, self._opcoes_vivas,",
+      "antigos": []
+    },
+    {
+      "o_que": "a extensão que não declara modo de aba escreve quando está ligada",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+      "de": "    return _tem_pilula(origem, vivas)\n",
+      "para": "    return True\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a extensão que declara modo de aba se cala fora da pílula dela",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+      "de": "    return _tem_pilula(origem, vivas)\n",
+      "para": "    return False\n",
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_extensoes.py::test_a_pilula_que_sai_do_modo_dela_solta_o_corpo_e_devolve_a_luz",
+        "tests/unit/test_extensoes.py::test_sem_vista_lida_a_extensao_se_cala",
+        "tests/unit/test_extensoes.py::test_mira_ligada_so_no_modo_da_extensao_e_o_todos_vira_esse_conjunto"
+      ]
+    },
+    {
+      "o_que": "a extensão sem modo de aba não passa por cima da pílula de outra",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+      "de": "    if pilula is not None and pilula.startswith(PREFIXO_DA_EXTENSAO):\n        return True\n",
+      "para": "    if pilula is not None and pilula.startswith(PREFIXO_DA_EXTENSAO):\n        return False\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a extensão que sai devolve a seção ao perfil",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+      "de": "        for chave in list(self._vivos):\n            self.soltar(origem, chave[1], chave[0], (chave[2],))\n",
+      "para": "        for _chave in list(self._vivos):\n            pass\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o efeito da luz do perfil espera a extensão soltar a barra",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+      "de": "            seguros |= self.de_fora.segurando_a_barra()\n",
+      "para": "            pass\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o desenho da janela lê o manifesto inteiro da pasta",
+      "arquivo": "src/hefesto_dualsense4unix/cli/ensaio_de_extensao.py",
+      "de": "tela._Instalada(entrada, manifesto, \"\", nota))",
+      "para": "tela._Instalada(entrada, manifesto.model_copy(update={\"opcoes\": []}), \"\", nota))",
+      "antigos": []
+    },
+    {
+      "o_que": "o ensaio serve a porta de verdade, e não a de mentira",
+      "arquivo": "src/hefesto_dualsense4unix/cli/ensaio_de_extensao.py",
+      "de": "        self._porta = self._abrir_a_porta(socket)\n",
+      "para": "        from hefesto_dualsense4unix.mods.kit.hefesto_mod import PortaDeMentira\n        falsa = PortaDeMentira(self.controles)\n        vars(falsa)[\"FICHA\"] = PortaDeEnsaio.FICHA\n        await asyncio.start_unix_server(falsa._atender, path=str(socket))\n        _dizer_no_diario(diario=\"pronta\", id=self.mod_id, controles=self.controles)\n        await fim.wait()\n        self._porta = self._abrir_a_porta(socket)\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a porta de mentira do kit cobra a seção como a porta",
+      "arquivo": "src/hefesto_dualsense4unix/mods/kit/hefesto_mod.py",
+      "de": "                        raise da_secao\n",
+      "para": "                        pass\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a recusa do bloco lançador é uma oração só",
+      "arquivo": "src/hefesto_dualsense4unix/mods/instalador.py",
+      "de": "        raise InstalacaoRecusadaError(f\"No hefesto-mod.json, {exc}.\") from exc\n",
+      "para": "        raise InstalacaoRecusadaError(f\"O hefesto-mod.json tem {exc}.\") from exc\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o kit das extensões não espera pelo wait_for",
+      "arquivo": "src/hefesto_dualsense4unix/mods/kit/hefesto_mod.py",
+      "de": "await _com_prazo(espera, PRAZO_DO_PEDIDO_S)",
+      "para": "await asyncio.wait_for(espera, PRAZO_DO_PEDIDO_S)",
+      "antigos": []
+    },
+    {
+      "o_que": "o pedido do kit não troca o cancelamento pela resposta",
+      "arquivo": "src/hefesto_dualsense4unix/mods/kit/hefesto_mod.py",
+      "de": "        espera.cancel()\n    if not feitos:\n",
+      "para": "        espera.cancel()\n        if espera.done() and not espera.cancelled():\n            return espera.result()\n    if not feitos:\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o conferidor das extensões recusa o que o mod validar recusa",
+      "arquivo": "scripts/conferir_as_extensoes.py",
+      "de": "    recusas = [*defeitos,\n",
+      "para": "    recusas = [\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a casa que a caixa não enxerga é recusada",
+      "arquivo": "src/hefesto_dualsense4unix/mods/instalador.py",
+      "de": "    if na_caixa and escondida is not None and not any(\n",
+      "para": "    if False and escondida is not None and not any(\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o leitor lê a casa dada, e não a de quem roda",
+      "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
+      "de": "    with na_casa(casa) if casa is not None else contextlib.nullcontext():\n",
+      "para": "    with contextlib.nullcontext():\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o leitor da pasta de agora abre na caixa",
+      "arquivo": "src/hefesto_dualsense4unix/cli/cmd_mod.py",
+      "de": "    pasta = pasta.resolve()\n",
+      "para": "    pasta = Path(pasta)\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o gatilho volta a chegar à extensão com um nome que o guia não tem",
+      "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+      "de": "        apertados = {uniq: pelo_id(botoes) for uniq, botoes in lidos.items()}\n",
+      "para": "        apertados = lidos\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o configurador recebe quem joga",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py",
+      "de": "    if jogadores is not None:\n        ambiente[",
+      "para": "    if False:\n        ambiente[",
+      "antigos": []
+    },
+    {
+      "o_que": "o estado do configurador sabe quem joga agora",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
+      "de": "jogadores=_MEXIDA.quem_joga)",
+      "para": "jogadores=_MEXIDA.quem_joga if acao != \"estado\" else None)",
+      "antigos": []
+    },
+    {
+      "o_que": "o clique faz o que o item mostra, mesmo com quem joga trocado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
+      "de": "    ligar = mostrado[0] != exp.ROTULO_DO_DESFAZER_MOVIMENTO\n",
+      "para": "    ligar = not _o_movimento_ligado(bloco).aplicado\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o efeito da luz do perfil espera a extensão soltar as luzes de jogador",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/luz_animada.py",
+      "de": "        donos = (getattr(motor, \"volta\", None), getattr(motor, \"de_fora\", None))\n",
+      "para": "        donos = (getattr(motor, \"volta\", None),)\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a fonte do aplicador fora da pasta do lançador é recusada",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py",
+      "de": "    fontes = _fontes_do_leitor(cast(\"dict[str, object]\", bruto).get(\"fontes\", []), \"aplicador\")\n",
+      "para": "    fontes = tuple(cast(\"dict[str, list[str]]\", bruto).get(\"fontes\", []))\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o silêncio do aplicador não conta como aplicado",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py",
+      "de": "mudo = tuple(AjusteDoJogo(x, None, O_APLICADOR_NAO_RESPONDEU)",
+      "para": "mudo = tuple(AjusteDoJogo(x, True, O_APLICADOR_NAO_RESPONDEU)",
+      "antigos": []
+    },
+    {
+      "o_que": "o aplicador sem a caixa só roda com o «sem caixa» dito",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py",
+      "de": "caixa is None and not aplicador.sem_caixa",
+      "para": "caixa is None and False",
+      "antigos": []
+    },
+    {
+      "o_que": "o arquivo comum vazio não entra pelo importar",
+      "arquivo": "src/hefesto_dualsense4unix/mods/importados.py",
+      "de": "        if not dados:\n            raise InstalacaoRecusadaError(\"O arquivo está vazio.\")\n",
+      "para": "        pass\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o arquivo comum do importar tem o teto de 64 KB",
+      "arquivo": "src/hefesto_dualsense4unix/mods/importados.py",
+      "de": "\"arquivo\": TAMANHO_DO_ARQUIVO}",
+      "para": "\"arquivo\": TAMANHO_DO_ARQUIVO * 9}",
+      "antigos": []
+    },
+    {
+      "o_que": "o arquivo comum entra como veio, sem passar pela conferência da logo",
+      "arquivo": "src/hefesto_dualsense4unix/mods/importados.py",
+      "de": "    elif formato == \"arquivo\":\n        if not dados:\n            raise InstalacaoRecusadaError(\"O arquivo está vazio.\")\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "todo formato do importar tem título e filtro na janela",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py",
+      "de": ",\n                      \"arquivo\": \"*\"}",
+      "para": "}",
+      "antigos": []
+    },
+    {
+      "o_que": "o manifesto aceita o formato arquivo no importar",
+      "arquivo": "src/hefesto_dualsense4unix/mods/manifesto.py",
+      "de": "Literal[\"tema\", \"logo\", \"json\", \"arquivo\"]",
+      "para": "Literal[\"tema\", \"logo\", \"json\"]",
+      "antigos": []
+    },
+    {
+      "o_que": "a extensão que não é de tema importa o arquivo comum, e só ele e o JSON",
+      "arquivo": "src/hefesto_dualsense4unix/mods/tema.py",
+      "de": "o.formato not in (\"json\", \"arquivo\")]",
+      "para": "o.formato != \"json\"]",
+      "antigos": []
+    }
+  ],
+  "nao_mordem": [
+    {
+      "arquivo": "tests/unit/test_plugin_api.py",
+      "porque": "o plugin de antes (plugin_api, o carregador da pasta, o contexto, o PluginsSubsystem com o tique e o vigia dos lentos) saiu do serviço em 5aae8d27c9; a extensão pela porta é o caminho"
+    },
+    {
+      "arquivo": "tests/unit/test_extensoes.py::test_com_um_jogo_no_para_o_botao_grava_so_no_jogo",
+      "porque": "o seletor «Para» da janela da extensão saiu em 520c93372c: o jogo vem do perfil ativo, e test_com_o_perfil_de_um_jogo_o_botao_grava_so_no_jogo cobre a gravação só no jogo"
+    }
+  ],
+  "teto_de_letras": {
+    "valor": 941916,
+    "porque": "os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras. 25/12: o tópico dos botões fala os nomes do guia.; os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras. Em 25/12/2026, sobe ao piso com o configurador do emulador que recebe quem joga, 930 774 letras. Em 25/12/2026, sobe só o que o teste das luzes de jogador escreve, 1965 letras.; os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras. 25/12: o tópico dos botões fala os nomes do guia.; os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras. Em 25/12/2026, sobe ao piso com o configurador do emulador que recebe quem joga, 930 774 letras. Em 25/12/2026, sobe ao piso com o aplicador do ajuste por jogo (estado, aplicar, devolver, a caixa e o silêncio), 937 994 letras. Em 26/12/2026, o caso do arquivo comum no importar (O-IMPORTAR-DA-EXTENSAO-ACEITA-ARQUIVO-COMUM-01): 941916 letras."
   }
- ],
- "nao_mordem": [
-  {
-   "arquivo": "tests/unit/test_plugin_api.py",
-   "porque": "o plugin de antes (plugin_api, o carregador da pasta, o contexto, o PluginsSubsystem com o tique e o vigia dos lentos) saiu do serviço em 5aae8d27c9; a extensão pela porta é o caminho"
-  },
-  {
-   "arquivo": "tests/unit/test_extensoes.py::test_com_um_jogo_no_para_o_botao_grava_so_no_jogo",
-   "porque": "o seletor «Para» da janela da extensão saiu em 520c93372c: o jogo vem do perfil ativo, e test_com_o_perfil_de_um_jogo_o_botao_grava_so_no_jogo cobre a gravação só no jogo"
-  }
- ],
- "teto_de_letras": {
-  "valor": 939959,
-  "porque": "os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras. 25/12: o tópico dos botões fala os nomes do guia.; os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras. Em 25/12/2026, sobe ao piso com o configurador do emulador que recebe quem joga, 930 774 letras. Em 25/12/2026, sobe só o que o teste das luzes de jogador escreve, 1965 letras.; os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras. 25/12: o tópico dos botões fala os nomes do guia.; os 65 antigos somam 891 336 letras e a junção 877 358: a junção tirou o que se repetia. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com a régua da extensão que muda no meio da partida e a do Automático em que só o jogo vibra, 896 901 letras. Em 24/12/2026, sobe ao piso com a tabela de quem escreve em cada seção (a extensão com e sem modo de aba), 901 632 letras. Em 25/12/2026, sobe ao piso com o efeito da luz que espera a extensão soltar a barra, 903 138 letras. Em 25/12/2026, sobe ao piso com o ensaio e o desenho da janela, que rodam o comando de verdade, 913 473 letras. Em 25/12/2026, sobe ao piso com a cobrança da seção na porta de mentira do kit, comparada com a da porta, 918 246 letras. Em 25/12/2026, sobe ao piso com a recusa do bloco lançador, o cancelamento do pedido do kit e o conferidor das extensões, 928 563 letras. Em 25/12/2026, sobe ao piso com o configurador do emulador que recebe quem joga, 930 774 letras. Em 25/12/2026, sobe ao piso com o aplicador do ajuste por jogo (estado, aplicar, devolver, a caixa e o silêncio), 937 994 letras."
- }
 }

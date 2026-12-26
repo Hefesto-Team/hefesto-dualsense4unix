@@ -21,8 +21,10 @@ LADO_MAXIMO_DA_LOGO = 1024
 LADO_MINIMO_DA_LOGO = 16
 TAMANHO_DO_NOME = 60
 TAMANHO_DO_JSON = 64 * 1024
+TAMANHO_DO_ARQUIVO = 64 * 1024
 TAMANHO_POR_FORMATO = {"tema": tema.TAMANHO_MAXIMO, "logo": TAMANHO_DA_LOGO,
-                       "css": meu_css.TAMANHO_MAXIMO, "json": TAMANHO_DO_JSON}
+                       "css": meu_css.TAMANHO_MAXIMO, "json": TAMANHO_DO_JSON,
+                       "arquivo": TAMANHO_DO_ARQUIVO}
 
 
 def caminho(mod_id: str, opcao_id: str, lugares: Any) -> Path:
@@ -171,6 +173,9 @@ def importar(manifesto: Any, opcao_id: str, origem: Path, lugares: Any) -> str:
         dados = tema_valido(dados).encode("utf-8")
     elif formato == "json":
         json_valido(dados)
+    elif formato == "arquivo":
+        if not dados:
+            raise InstalacaoRecusadaError("O arquivo está vazio.")
     else:
         logo_valida(dados)
     gravar_na_caixa(caminho(manifesto.id, opcao_id, lugares), dados, _NAO_GRAVOU)

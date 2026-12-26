@@ -372,7 +372,8 @@ def _mapa_de_escolhas(bloco: dict[str, Any], chave: str, opcao: Any) -> dict[str
 
 def conferir_o_bloco_e_as_opcoes(bloco: dict[str, Any] | None, opcoes: Sequence[Any],
                                  tipos: Sequence[str]) -> None:
-    importar = [o for o in opcoes if o.tipo == "importar" and o.formato != "json"]
+    importar = [o for o in opcoes
+                if o.tipo == "importar" and o.formato not in ("json", "arquivo")]
     if importar and "tema" not in tipos:
         raise ValueError(f"a opção {importar[0].id} importa, e só uma extensão de tema importa")
     if not bloco:

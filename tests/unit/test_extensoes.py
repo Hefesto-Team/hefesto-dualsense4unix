@@ -21347,6 +21347,46 @@ def _linha_da_receita(html):
     return achado.group(0) if achado else ""
 
 
+COMUM_E64 = {"id": "leitura", "rotulo": "Leitura", "tipo": "importar", "formato": "arquivo"}
+
+
+def test_o_arquivo_comum_entra_como_veio_pela_janela_e_o_vazio_e_o_grande_recusam(
+        lar, ctx, tmp_path, monkeypatch):
+    from typing import get_args
+
+    a07 = _a07()
+    a07._MEXIDA.limpar()
+    monkeypatch.setattr(a07, "_AGORA", a07._Agora())
+    monkeypatch.setattr(a07, "_VIVA", a07._Viva())
+    _instalar(ctx, _fonte(tmp_path, opcoes=[COMUM_E64]))
+    from hefesto_dualsense4unix.mods.manifesto import Opcao
+
+    formatos = {f for parte in get_args(Opcao.model_fields["formato"].annotation)
+                for f in get_args(parte)}
+    for tabela in (importados.TAMANHO_POR_FORMATO, a07.TITULO_DO_IMPORTAR, a07.FILTRO_DO_IMPORTAR):
+        assert formatos | {"css"} == set(tabela), tabela
+    tema.conferir_o_bloco_e_as_opcoes(None, [Opcao.model_validate(COMUM_E64)], ["processo"])
+    with pytest.raises(ValueError, match="só uma extensão de tema importa"):
+        tema.conferir_o_bloco_e_as_opcoes(
+            None, [Opcao.model_validate({**COMUM_E64, "formato": "logo"})], ["processo"])
+    bruto = bytes(range(256)) * 2
+    arquivo = tmp_path / "Figura de Mentira.bin"
+    arquivo.write_bytes(bruto)
+    ponte = _PonteDaReceita(arquivo)
+    a07.configurar_modificacao(ctx, {"v": "toque"}, ponte)
+    a07.importar_na_modificacao(ctx, {"v": "toque:leitura"}, ponte)
+    manifesto = instalador.manifesto_instalado("toque", lugares=lar)
+    assert opcoes.ler(manifesto, lar)["leitura"] == "Figura de Mentira.bin"
+    copia = importados.caminho("toque", "leitura", lar)
+    assert copia.read_bytes() == bruto
+    for dados, trecho in ((b"", "vazio"), (b"x" * (importados.TAMANHO_DO_ARQUIVO + 1), "64 KB")):
+        arquivo.write_bytes(dados)
+        with pytest.raises(InstalacaoRecusadaError, match=trecho):
+            importados.importar(manifesto, "leitura", arquivo, lar)
+        assert copia.read_bytes() == bruto
+    a07._MEXIDA.limpar()
+
+
 def test_importar_nao_muda_o_ajuste_e_a_linha_diz_fora_de_uso_ate_sua_receita(
         janela_da_receita, ctx, lar, tmp_path):
     a07 = janela_da_receita
