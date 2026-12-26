@@ -88,6 +88,7 @@ from hefesto_dualsense4unix.daemon.state_store import StateStore
 from hefesto_dualsense4unix.daemon.subsystems.chegada import Chegada, PontasDaChegada
 from hefesto_dualsense4unix.profiles.manager import ProfileManager
 from tests.unit import apoio_o_avanco_do_dev_so_com_commit_assinado as assinado
+from tests.unit.apoio_o_vudc_responde_na_ordem import vudc_que_responde
 from typer.testing import CliRunner
 from hefesto_dualsense4unix.cli.app import app
 import types
@@ -6381,7 +6382,9 @@ class _KernelDoVhci:
 
         def _escrever(caminho, valor):
             original(caminho, valor)
-            if caminho == str(self.vhci / "attach"):
+            if caminho.endswith("/usbip_sockfd"):
+                vudc_que_responde(socket.socket(fileno=os.dup(int(valor))))
+            elif caminho == str(self.vhci / "attach"):
                 self._enumerar()
             elif caminho == str(self.quirks):
                 self.vistos.append(self.quirks.read_text(encoding="ascii").strip())

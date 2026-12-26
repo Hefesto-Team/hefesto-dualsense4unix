@@ -1449,6 +1449,12 @@ PAD_USB_ESPERA_DA_ENUMERACAO_S = 5.0
 PAD_USB_ESPERA_DO_HIDRAW_S = 1.0
 _PASSO_DO_HIDRAW_S = 0.002
 _PASSO_DA_ESPERA_S = 0.02
+PAD_USB_ESPERA_DA_RESPOSTA_S = 0.2
+PAD_USB_ESPERA_DO_SOLTAR_S = 0.3
+_SOBRA_TETO_DE_BYTES = 256 * 1024
+_USBIP_CABECALHO = struct.Struct(">6I24x")
+_USBIP_CMD_UNLINK = 2
+_USBIP_RET_UNLINK = 4
 
 
 class PadUsbComAtrasoError(OSError):
@@ -1672,7 +1678,7 @@ class PadUsbOps:
         while True:
             nos = self._hidraws_da_porta(porta)
             if nos is None:
-                return None
+                raise OSError(errno.ENODEV, f"a ligação da porta {porta} caiu ao nascer")
             for pasta in nos:
                 no = f"{self.raizes.dev}/{os.path.basename(pasta)}"
                 with contextlib.suppress(OSError):
@@ -1688,6 +1694,61 @@ class PadUsbOps:
             if time.monotonic() >= limite:
                 return None
             time.sleep(_PASSO_DO_HIDRAW_S)
+
+    @staticmethod
+    def _esvaziar_a_fila(cliente: socket.socket, udc: str) -> None:
+        marca = int.from_bytes(os.urandom(4), "big")
+        ultima = _USBIP_CABECALHO.pack(_USBIP_RET_UNLINK, marca, 0, 0, 0, 0)
+        limite = time.monotonic() + PAD_USB_ESPERA_DA_RESPOSTA_S
+        fim, lidos, motivo = b"", 0, "teto"
+        try:
+            cliente.settimeout(PAD_USB_ESPERA_DA_RESPOSTA_S)
+            cliente.sendall(_USBIP_CABECALHO.pack(_USBIP_CMD_UNLINK, marca, 0, 0, 0, 0))
+            while lidos < _SOBRA_TETO_DE_BYTES:
+                cliente.settimeout(max(0.001, limite - time.monotonic()))
+                parte = cliente.recv(4096)
+                if not parte:
+                    motivo = "fechou"
+                    break
+                lidos += len(parte)
+                fim = (fim + parte)[-len(ultima):]
+                if fim == ultima:
+                    if lidos > len(ultima):
+                        _log("pad_usb_sobra_da_ligacao_anterior", udc=udc,
+                             bytes=lidos - len(ultima))
+                    return
+        except OSError as exc:
+            motivo = "prazo" if isinstance(exc, TimeoutError) else str(exc.errno)
+        finally:
+            cliente.settimeout(None)
+        _log("pad_usb_fila_sem_resposta", udc=udc, motivo=motivo, bytes=lidos)
+
+    def _aparelhos_do_serial(self, serial: str) -> list[str]:
+        vhci = f"{self.raizes.plataforma}/vhci_hcd.0"
+        if not serial:
+            return []
+        with contextlib.suppress(OSError):
+            return [f"{vhci}/{bus}/{no}" for bus in sorted(os.listdir(vhci))
+                    if bus.startswith("usb") and os.path.isdir(f"{vhci}/{bus}")
+                    for no in sorted(os.listdir(f"{vhci}/{bus}"))
+                    if _ler_attr(f"{vhci}/{bus}/{no}/serial") == serial]
+        return []
+
+    @staticmethod
+    def _soltar_do_host(aparelhos: list[str]) -> None:
+        def _desautorizar() -> None:
+            for aparelho in aparelhos:
+                with contextlib.suppress(OSError):
+                    _escrever_attr(f"{aparelho}/authorized", "0")
+
+        if not aparelhos:
+            return
+        fio = threading.Thread(target=_desautorizar, name="soltar-do-host", daemon=True)
+        fio.start()
+        fio.join(PAD_USB_ESPERA_DO_SOLTAR_S)
+        if fio.is_alive():
+            _log("pad_usb_soltar_passou_do_prazo", aparelho=os.path.basename(aparelhos[0]),
+                 prazo_s=PAD_USB_ESPERA_DO_SOLTAR_S)
 
     def _quirks_do_pad(self, porta: int, prazo_s: float) -> int | None:
         limite = time.monotonic() + prazo_s
@@ -1718,6 +1779,7 @@ class PadUsbOps:
             servidor, cliente = self._par()
             try:
                 _escrever_attr(vudc, str(servidor.fileno()))
+                self._esvaziar_a_fila(cliente, udc)
                 _escrever_attr(attach, f"{porta} {cliente.fileno()} 0 {velocidade}")
             finally:
                 servidor.close()
@@ -1725,6 +1787,7 @@ class PadUsbOps:
             if janela:
                 quirks = self._quirks_do_pad(porta, PAD_USB_ESPERA_DA_ENUMERACAO_S)
         if quirks is None or quirks & _QUIRK_QUE_ATRASA:
+            self._soltar_do_host(self._aparelhos_da_porta(porta) or [])
             with contextlib.suppress(OSError):
                 _escrever_attr(f"{self.raizes.plataforma}/vhci_hcd.0/detach", str(porta))
             raise PadUsbComAtrasoError(
@@ -1757,10 +1820,14 @@ class PadUsbOps:
         raise OSError(errno.ENOENT, f"nenhum {self.raizes.dev}/hidg* tem o dev {alvo}")
 
     def desmontar(self, nome: str, porta: int | None) -> None:
-        if porta is not None:
+        g = f"{self.raizes.configfs}/{nome}"
+        if porta is None:
+            serial = _ler_attr(f"{g}/strings/0x409/serialnumber")
+            self._soltar_do_host(self._aparelhos_do_serial(serial))
+        else:
+            self._soltar_do_host(self._aparelhos_da_porta(porta) or [])
             with contextlib.suppress(OSError):
                 _escrever_attr(f"{self.raizes.plataforma}/vhci_hcd.0/detach", str(porta))
-        g = f"{self.raizes.configfs}/{nome}"
         if not os.path.isdir(g):
             return
         with contextlib.suppress(OSError):

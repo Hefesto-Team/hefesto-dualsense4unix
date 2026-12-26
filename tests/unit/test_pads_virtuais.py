@@ -67,6 +67,7 @@ from tests.unit import (
     apoio_a_mesa_do_jogo_seguinte as _seguinte, apoio_o_ensaio_do_gadget as recusado,
     pactl_json_de_mentira as pj,
 )
+from tests.unit.apoio_o_vudc_responde_na_ordem import vudc_que_responde
 from tests.unit.udev_de_mentira import usec_pela_pasta
 from tests.unit.sysfs_de_entrada_de_mentira import publicar_no
 import contextlib
@@ -2106,6 +2107,8 @@ class KernelDeMentira:
         self.concedidos: list[tuple[str, int]] = []
         self.padrao: set[str] = set()
         self.nascem: list = []
+        self.sobra, self.vudc_mudo, self.cai_ao_nascer = b"", False, False
+        self.lado_do_vhci: list[socket.socket] = []
 
     def povoar(self, grupo):
         nome = os.path.basename(grupo)
@@ -2158,10 +2161,34 @@ class KernelDeMentira:
             no = Path(self.raizes.dev) / f"hidraw{menor}"
             _escrever(no, "")
             self.rdev[str(no)] = os.makedev(240, rdev)
-        return socket.socketpair()
+        servidor, cliente = socket.socketpair()
+        vudc_que_responde(servidor.dup(), self.sobra, self.vudc_mudo)
+        self.lado_do_vhci.append(cliente.dup())
+        return servidor, cliente
+
+    def marcar_a_porta(self, porta, estado) -> None:
+        status = Path(self.raizes.plataforma) / "vhci_hcd.0/status"
+        linhas = status.read_text().splitlines()
+        campos = linhas[porta + 1].split()
+        campos[2] = estado
+        linhas[porta + 1] = " ".join(campos)
+        _escrever(status, "\n".join(linhas) + "\n")
 
     def ops(self) -> broker.PadUsbOps:
-        return broker.PadUsbOps(
+        kernel = self
+
+        class _Ops(broker.PadUsbOps):
+            def ligar(self, *args, **kw):
+                porta = super().ligar(*args, **kw)
+                kernel.marcar_a_porta(porta, "004" if kernel.cai_ao_nascer else "006")
+                return porta
+
+            def desmontar(self, nome, porta):
+                super().desmontar(nome, porta)
+                if porta is not None:
+                    kernel.marcar_a_porta(porta, "004")
+
+        return _Ops(
             self.raizes,
             remover=self.remover,
             povoar=self.povoar,
@@ -2295,6 +2322,101 @@ class TestOBrokerMontaOGadgetSoHid:
         assert os.getxattr(no, "system.posix_acl_access").hex() == (
             f"0200000001000600ffffffff02000600{uid.to_bytes(4, 'little').hex()}"
             "04000600ffffffff10000600ffffffff20000000ffffffff")
+
+    @pytest.mark.parametrize("p", range(4))
+    def test_a_sobra_da_ligacao_anterior_nao_chega_ao_pad_novo(self, kernel, p):
+        resposta_velha = struct.pack(">6I24x", 3, 540362, 0, 0, 0, 0)
+        kernel.sobra = (resposta_velha + b"\x01" * 64) * 3
+        kernel.nascem = [(p, 7, 7)]
+        resposta, fd = kernel.estado().handle_line(
+            7, 1000, _pedido(f"hefesto-pad-0{p + 1}-02fe00000001"))
+        assert resposta["ok"] is True and resposta["porta"] == p
+        os.close(fd)
+        (vhci,) = kernel.lado_do_vhci
+        vhci.setblocking(False)
+        with pytest.raises(BlockingIOError):
+            vhci.recv(1)
+
+    @pytest.mark.parametrize("estraga", ["mudo", "sem_fim"])
+    def test_a_fila_que_nao_responde_nao_prende_o_broker_e_o_pad_nasce(
+            self, kernel, monkeypatch, estraga):
+        monkeypatch.setattr(broker, "PAD_USB_ESPERA_DA_RESPOSTA_S", 0.1)
+        monkeypatch.setattr(broker, "_SOBRA_TETO_DE_BYTES", 4096)
+        kernel.vudc_mudo = estraga == "mudo"
+        kernel.sobra = b"\x01" * 8192 if estraga == "sem_fim" else b""
+        kernel.nascem = [(0, 7, 7)]
+        ditos: list = []
+        monkeypatch.setattr(broker, "_log", lambda evento, **campos: ditos.append((evento, campos)))
+        comeco = time.monotonic()
+        resposta, fd = kernel.estado().handle_line(7, 1000, _pedido())
+        assert time.monotonic() - comeco < 1.5
+        assert resposta["ok"] is True
+        os.close(fd)
+        (dito,) = [c for e, c in ditos if e == "pad_usb_fila_sem_resposta"]
+        assert dito["motivo"] == ("prazo" if estraga == "mudo" else "teto")
+
+    def _aparelho_na_porta(self, kernel, porta, serial):
+        vhci = Path(kernel.raizes.plataforma) / "vhci_hcd.0"
+        linhas = (vhci / "status").read_text().splitlines()
+        linhas[porta + 1] = f"hs  {porta:04d} 006 003 00000000 000000 3-{porta + 1}"
+        _escrever(vhci / "status", "\n".join(linhas) + "\n")
+        aparelho = vhci / f"usb3/3-{porta + 1}"
+        aparelho.mkdir(parents=True, exist_ok=True)
+        _escrever(aparelho / "authorized", "1")
+        _escrever(aparelho / "serial", serial + "\n")
+        return aparelho
+
+    @pytest.mark.parametrize("p", range(4))
+    @pytest.mark.parametrize("sabe_a_porta", [True, False])
+    def test_o_pad_so_se_desliga_depois_de_o_kernel_soltar_o_aparelho(
+            self, kernel, monkeypatch, p, sabe_a_porta):
+        serial = f"hefesto-pad-0{p + 1}-02fe00000001"
+        resposta, fd = kernel.estado().handle_line(7, 1000, _pedido(serial))
+        os.close(fd)
+        aparelho = self._aparelho_na_porta(kernel, p, serial)
+        vizinho = self._aparelho_na_porta(kernel, (p + 1) % 4, "hefesto-pad-09-02fe00000009")
+        escritas: list[str] = []
+        de_verdade = broker._escrever_attr
+
+        def _anota(caminho, valor):
+            escritas.append(os.path.basename(caminho))
+            de_verdade(caminho, valor)
+
+        monkeypatch.setattr(broker, "_escrever_attr", _anota)
+        kernel.ops().desmontar(resposta["gadget"], p if sabe_a_porta else None)
+        assert escritas == (["authorized", "detach", "UDC"] if sabe_a_porta
+                            else ["authorized", "UDC"])
+        assert (aparelho / "authorized").read_text() == "0"
+        assert (vizinho / "authorized").read_text() == "1"
+
+    def test_o_aparelho_preso_no_kernel_nao_prende_o_broker(self, kernel, monkeypatch):
+        serial = "hefesto-pad-01-02fe00000001"
+        resposta, fd = kernel.estado().handle_line(7, 1000, _pedido(serial))
+        os.close(fd)
+        self._aparelho_na_porta(kernel, 0, serial)
+        solta = threading.Event()
+        de_verdade = broker._escrever_attr
+
+        def _preso(caminho, valor):
+            if caminho.endswith("/authorized"):
+                solta.wait(5.0)
+                return
+            de_verdade(caminho, valor)
+
+        monkeypatch.setattr(broker, "_escrever_attr", _preso)
+        monkeypatch.setattr(broker, "PAD_USB_ESPERA_DO_SOLTAR_S", 0.05)
+        comeco = time.monotonic()
+        kernel.ops().desmontar(resposta["gadget"], 0)
+        solta.set()
+        assert time.monotonic() - comeco < 1.0
+        assert kernel.lido(Path(kernel.raizes.plataforma) / "vhci_hcd.0/detach") == "0"
+        assert os.listdir(kernel.raizes.configfs) == []
+
+    def test_o_pad_que_cai_ao_nascer_nao_se_diz_montado(self, kernel):
+        kernel.cai_ao_nascer = True
+        resposta, fd = kernel.estado().handle_line(7, 1000, _pedido())
+        assert (resposta["ok"], resposta["error"], fd) == (False, "pad_usb_falhou", None)
+        assert os.listdir(kernel.raizes.configfs) == []
 
     def test_a_porta_livre_pula_a_linha_torta_e_a_ocupada(self, kernel):
         status = Path(kernel.raizes.plataforma) / "vhci_hcd.0/status"
