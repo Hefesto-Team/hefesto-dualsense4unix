@@ -997,7 +997,10 @@
       "arquivo": "src/hefesto_dualsense4unix/mods/supervisor.py",
       "de": "(\"--bind-fd\", str(p.descritor), str(p.caminho))]",
       "para": "()]",
-      "antigos": []
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_extensoes.py::test_o_processo_grava_na_pasta_declarada_e_nao_ve_o_vizinho"
+      ]
     },
     {
       "o_que": "a pasta conferida é a montada, mesmo com o atalho trocado no meio",
