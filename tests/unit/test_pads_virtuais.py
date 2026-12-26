@@ -19549,6 +19549,11 @@ def test_o_ambiente_de_uma_mascara_nao_esconde_o_pad_da_outra(mascara, backend, 
     assert escondidos == {(0x28DE, 0x11FF)}, _O_PAR_DO_PAD
 
 
+def _o_que_o_jogo_nao_ve(daemon, mascara) -> tuple[set[str], str | None]:
+    env = _env(mascara, le._pares_de_fora(daemon))
+    return _ignore(env), env.get("PROTON_DISABLE_HIDRAW")
+
+
 @pytest.mark.usefixtures("casa_do_jogo")
 @pytest.mark.parametrize("recusa", [False, OSError("sem serviço")], ids=["recusou", "caiu"])
 @pytest.mark.parametrize("transporte", ["usb", "bt"])
@@ -19574,15 +19579,23 @@ def test_o_fisico_que_ninguem_escondeu_aparece_no_dedup(monkeypatch, mascara, tr
     servico = _Servico()
     jogo.abrir(mascara)
     limpo = gamepad_mod.dedup_status(jogo.d)
+    escondidos = _o_que_o_jogo_nao_ve(jogo.d, mascara)
+    assert escondidos == ({"0x28de/0x11ff"}, None)
     atende[0] = False
     gamepad_mod.rehide_physical_hidraw(jogo.d)
     limpou, motivos = gamepad_mod.dedup_status(jogo.d)
     assert not limpou
     assert [m for m in motivos if m not in limpo[1]] == [
         "fisico_sem_esconderijo_p1", "fisico_sem_esconderijo_p3"], _O_PAR_DO_PAD
+    assert _o_que_o_jogo_nao_ve(jogo.d, mascara) == (escondidos if mascara == "dualsense" else (
+        {"0x28de/0x11ff", "0x054c/0x0ce6", "0x054c/0x0df2"}, "0x054C/0x0CE6,0x054C/0x0DF2"))
+    jogo.coop._players[jogo.ordem[1]].vpad.flavor = "dualsense"
+    assert _o_que_o_jogo_nao_ve(jogo.d, mascara) == escondidos
+    jogo.coop._players[jogo.ordem[1]].vpad.flavor = mascara
     atende[0] = True
     gamepad_mod.rehide_physical_hidraw(jogo.d)
     assert gamepad_mod.dedup_status(jogo.d) == limpo
+    assert _o_que_o_jogo_nao_ve(jogo.d, mascara) == escondidos
 
     atende[0] = False
     jogo.escolher("xbox" if mascara == "dualsense" else "dualsense")

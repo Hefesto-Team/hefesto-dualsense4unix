@@ -17,6 +17,7 @@ from hefesto_dualsense4unix.core.numeros_da_sony import (
     PAR_NINTENDO_PRO,
     PAR_XBOX360,
     PID_DO_PAD,
+    PIDS_DUALSENSE,
     VENDOR_SONY,
 )
 from hefesto_dualsense4unix.integrations import ponte_escada, ponte_tentativa
@@ -71,6 +72,10 @@ def valor_ignore_devices(pares: Iterable[tuple[int, int]]) -> str:
 
 
 PAR_DO_PAD = (VENDOR_SONY, PID_DO_PAD)
+
+PARES_DO_FISICO = tuple((VENDOR_SONY, pid) for pid in sorted(PIDS_DUALSENSE))
+
+_SEM_O_HIDRAW_DO_FISICO = ",".join("0x{:04X}/0x{:04X}".format(*p) for p in PARES_DO_FISICO)
 
 _IGNORE_SEM_OS_PADS = valor_ignore_devices((PAR_STEAM_INPUT_VIRTUAL,))
 
@@ -1254,7 +1259,17 @@ def _de_fora(daemon: Any, pergunta: str, vazio: Any) -> Any:
 
 def _pares_de_fora(daemon: Any) -> tuple[tuple[int, int], ...]:
     pares = _de_fora(daemon, "pares_de_fora_escondidos", ())
-    return tuple(p for p in pares if _par_vidpid(p) is not None) if isinstance(pares, tuple) else ()
+    pares = pares if isinstance(pares, tuple) else ()
+    return (*(p for p in pares if _par_vidpid(p) is not None), *_o_fisico_a_vista(daemon))
+
+
+def _o_fisico_a_vista(daemon: Any) -> tuple[tuple[int, int], ...]:
+    from hefesto_dualsense4unix.daemon.subsystems.gamepad import dedup_status
+
+    if "dualsense" in _de_fora(daemon, "_mascaras_vestidas", ()):
+        return ()
+    a_vista = any(m.startswith("fisico_sem_esconderijo") for m in dedup_status(daemon)[1])
+    return PARES_DO_FISICO if a_vista else ()
 
 
 SeloDosPerfis = tuple[tuple[str, int, int], ...]
@@ -1682,6 +1697,8 @@ def env_do_modo(
     if ignore and externos:
         vestido = PAR_DA_MASCARA.get(modo.mascara, PAR_DO_PAD)
         env["SDL_GAMECONTROLLER_IGNORE_DEVICES"] = _com_os_de_fora(ignore, externos, vestido)
+        if vestido != PAR_DO_PAD and PAR_DO_PAD in externos:
+            env["PROTON_DISABLE_HIDRAW"] = _SEM_O_HIDRAW_DO_FISICO
     return env
 
 
