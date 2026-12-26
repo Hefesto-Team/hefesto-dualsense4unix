@@ -479,6 +479,7 @@ class FioGadget(_FioDoKernel):
 
     def _soltar_a_porta(self, porta: int) -> None:
         vhci = Path(self._ops.raizes.plataforma) / "vhci_hcd.0"
+        self._ops._soltar_do_host(self._ops._aparelhos_da_porta(porta) or [])
         try:
             (vhci / "detach").write_text(str(porta), encoding="ascii")
         except OSError as exc:

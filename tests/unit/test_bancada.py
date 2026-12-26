@@ -2945,3 +2945,19 @@ def test_ar_comparar_reprova_o_resto():
                         ({"crc": "errado"}, "escritos"), ({"luz": 2}, "escritos")):
         visto = comparar.comparar(a, _ar_lado(**muda))
         assert visto["veredito"] == "reprovou" and [*visto["diferencas"]] == [parte]
+
+
+def test_controle_solta_o_aparelho_antes_da_porta(tmp_path):
+    vhci, ordem = tmp_path / "vhci_hcd.0", []
+    vhci.mkdir()
+
+    def soltar(aparelhos):
+        ordem.append((aparelhos, (vhci / "detach").exists()))
+
+    fio = ct.FioGadget()
+    fio._ops = SimpleNamespace(
+        raizes=SimpleNamespace(plataforma=str(tmp_path)), porta_livre=lambda porta: porta,
+        _aparelhos_da_porta=lambda porta: [f"3-{porta + 1}"], _soltar_do_host=soltar)
+    fio._soltar_a_porta(4)
+    assert ordem == [(["3-5"], False)]
+    assert (vhci / "detach").read_text() == "4"

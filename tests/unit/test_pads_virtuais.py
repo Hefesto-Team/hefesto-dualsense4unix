@@ -2412,6 +2412,26 @@ class TestOBrokerMontaOGadgetSoHid:
         assert kernel.lido(Path(kernel.raizes.plataforma) / "vhci_hcd.0/detach") == "0"
         assert os.listdir(kernel.raizes.configfs) == []
 
+    @pytest.mark.parametrize("p", range(4))
+    def test_o_kernel_que_recusa_soltar_o_aparelho_fica_no_diario(self, kernel, monkeypatch, p):
+        serial = f"hefesto-pad-0{p + 1}-02fe00000001"
+        resposta, fd = kernel.estado().handle_line(7, 1000, _pedido(serial))
+        os.close(fd)
+        self._aparelho_na_porta(kernel, p, serial)
+        de_verdade = broker._escrever_attr
+
+        def _recusa(caminho, valor):
+            if caminho.endswith("/authorized"):
+                raise OSError(errno.EROFS, "sistema de arquivos somente leitura")
+            de_verdade(caminho, valor)
+
+        ditos: list = []
+        monkeypatch.setattr(broker, "_escrever_attr", _recusa)
+        monkeypatch.setattr(broker, "_log", lambda evento, **campos: ditos.append((evento, campos)))
+        kernel.ops().desmontar(resposta["gadget"], p)
+        assert ("pad_usb_soltar_falhou", {"aparelho": f"3-{p + 1}", "errno": errno.EROFS}) in ditos
+        assert kernel.lido(Path(kernel.raizes.plataforma) / "vhci_hcd.0/detach") == str(p)
+
     def test_o_pad_que_cai_ao_nascer_nao_se_diz_montado(self, kernel):
         kernel.cai_ao_nascer = True
         resposta, fd = kernel.estado().handle_line(7, 1000, _pedido())

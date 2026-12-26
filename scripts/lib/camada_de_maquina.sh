@@ -1157,6 +1157,17 @@ _usb_f_hid_quem_segura() {
     printf '%s' "${_quem}"
 }
 
+_usb_f_hid_soltar_do_host() {
+    local _serial _a
+    _serial="$(cat "$1/strings/0x409/serialnumber" 2>/dev/null || true)"
+    [[ -n "${_serial}" ]] || return 0
+    for _a in "${HEFESTO_VHCI_SYS:-/sys/devices/platform/vhci_hcd.0}"/usb*/*/serial; do
+        [[ "$(cat "${_a}" 2>/dev/null || true)" == "${_serial}" ]] || continue
+        printf '0' | sudo timeout -k 1 2 tee "${_a%/serial}/authorized" >/dev/null 2>&1 \
+            || warn "o kernel não soltou o aparelho do $(basename "$1") antes de desligar"
+    done
+}
+
 _usb_f_hid_desmontar_o_que_sobrou() {
     local _gadgets="$1" _g _l _d _sobrou=0
     for _g in "${_gadgets}"/hefesto-pad-*/; do
@@ -1164,6 +1175,7 @@ _usb_f_hid_desmontar_o_que_sobrou() {
         _g="${_g%/}"
         _sobrou=1
         if [[ -n "$(cat "${_g}/UDC" 2>/dev/null)" ]]; then
+            _usb_f_hid_soltar_do_host "${_g}"
             printf '\n' | sudo tee "${_g}/UDC" >/dev/null 2>&1 || true
         fi
         for _l in "${_g}"/configs/*/*; do

@@ -9503,3 +9503,45 @@ def test_o_install_nao_aceita_o_servico_que_sobe_e_cai(tmp_path: Path) -> None:
     saida, _pedidos = _reiniciar_pelo_install(
         tmp_path, ["active running", "failed failed"])
     assert "NO AR" not in saida
+
+
+def _desligar_o_que_sobrou(tmp_path: Path, p: int, preso: bool = False) -> tuple[list[str], list[str], str]:
+    gadget = tmp_path / "gadgets" / f"hefesto-pad-{p}"
+    (gadget / "strings/0x409").mkdir(parents=True)
+    (gadget / "strings/0x409/serialnumber").write_text(f"hefesto-pad-0{p + 1}-02fe00000001\n")
+    (gadget / "UDC").write_text(f"usbip-vudc.{p}\n")
+    aparelhos = [tmp_path / f"vhci/usb3/3-{n + 1}" for n in range(4)]
+    for n, aparelho in enumerate(aparelhos):
+        aparelho.mkdir(parents=True)
+        (aparelho / "serial").write_text(f"hefesto-pad-0{n + 1}-02fe00000001\n")
+        (aparelho / "authorized").write_text("1")
+    ordem, bin_ = tmp_path / "ordem", tmp_path / "bin"
+    bin_.mkdir()
+    (bin_ / "tee").write_text(
+        f'#!/bin/bash\necho "${{1##*/}}" >> "{ordem}"\n'
+        f'if [[ {int(preso)} -eq 1 && "$1" == */authorized ]]; then exec sleep 20; fi\ncat > "$1"\n')
+    (bin_ / "tee").chmod(0o755)
+    roteiro = "\n".join([
+        f'ROOT_DIR="{RAIZ}"', f'source "{CAMADA_DE_MAQUINA}"', 'warn() { echo "AVISO $*"; }',
+        'sudo() { "$@"; }', f'_usb_f_hid_desmontar_o_que_sobrou "{tmp_path / "gadgets"}"',
+    ])
+    feito = subprocess.run(
+        ["bash", "-c", roteiro], capture_output=True, text=True, check=True, timeout=30,
+        env={"PATH": f"{bin_}:{os.environ['PATH']}", "HEFESTO_VHCI_SYS": str(tmp_path / "vhci")})
+    return ordem.read_text().split(), [(a / "authorized").read_text() for a in aparelhos], feito.stdout
+
+
+@pytest.mark.parametrize("p", range(4))
+def test_o_install_solta_o_aparelho_antes_de_desligar_o_pad_que_sobrou(tmp_path: Path, p: int) -> None:
+    ordem, autorizados, saida = _desligar_o_que_sobrou(tmp_path, p)
+    assert ordem == ["authorized", "UDC"]
+    assert autorizados == ["0" if n == p else "1" for n in range(4)]
+    assert "AVISO" not in saida
+
+
+def test_o_aparelho_preso_no_kernel_nao_prende_o_install(tmp_path: Path) -> None:
+    comeco = time.monotonic()
+    ordem, _autorizados, saida = _desligar_o_que_sobrou(tmp_path, 0, preso=True)
+    assert time.monotonic() - comeco < 12
+    assert ordem == ["authorized", "UDC"]
+    assert "AVISO o kernel não soltou o aparelho do hefesto-pad-0" in saida

@@ -1738,8 +1738,13 @@ class PadUsbOps:
     def _soltar_do_host(aparelhos: list[str]) -> None:
         def _desautorizar() -> None:
             for aparelho in aparelhos:
-                with contextlib.suppress(OSError):
+                try:
                     _escrever_attr(f"{aparelho}/authorized", "0")
+                except FileNotFoundError:
+                    continue
+                except OSError as exc:
+                    _log("pad_usb_soltar_falhou", aparelho=os.path.basename(aparelho),
+                         errno=exc.errno)
 
         if not aparelhos:
             return
