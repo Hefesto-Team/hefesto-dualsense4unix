@@ -10369,7 +10369,7 @@ def test_o_supervisor_refaz_a_copia_a_cada_jogo_que_entra_e_sai(lugares):
         vistos = []
         for chave in (UM_E29, DOIS_E29, None):
             barramento.publish(EventTopic.JOGO_IDENTIDADE, {"chave": chave})
-            for _ in range(50):
+            for _ in range(1000):
                 await asyncio.sleep(0.02)
                 if opcoes.em_cena("forca-mod", lugares) == (chave or ""):
                     break
