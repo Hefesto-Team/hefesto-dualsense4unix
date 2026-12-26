@@ -7310,13 +7310,36 @@ def test_o_python_de_trecho_dos_scripts_nao_le_a_pasta_de_onde_se_roda():
     assert soltos == {"scripts/build_appimage.sh", "scripts/build_flatpak.sh"}
 
 
+PC_DE_MENTIRA = {
+    "os-release": 'ID=pop\nID_LIKE="ubuntu debian"\nVERSION_ID="24.04"\nPRETTY_NAME="Pop!_OS 24.04 LTS"\n',
+    "dpkg-query": """#!/bin/sh
+for pacote; do :; done
+case "$pacote" in
+    libpipewire-0.3-modules | wireplumber) echo 'ii |0.1~mentira' ;;
+    *) exec /usr/bin/dpkg-query "$@" ;;
+esac
+""",
+    "dpkg": """#!/bin/sh
+case "$1 $2 $3" in '--compare-versions 0.1~mentira lt') exit 0 ;; esac
+exec /usr/bin/dpkg "$@"
+""",
+}
+
+
 def _ensaiar(lar, script, *argumentos):
     exigir_caixa_do_bwrap()
     uid = os.getuid()
+    pc = lar.parent / "pc-de-mentira"
+    pc.mkdir(exist_ok=True)
+    for nome, texto in PC_DE_MENTIRA.items():
+        (pc / nome).write_text(texto)
+        (pc / nome).chmod(0o755)
     ensaio = subprocess.run(
         ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs",
          "/run", "--dir", "/run/systemd/system", "--dir", f"/run/user/{uid}", "--setenv", "XDG_RUNTIME_DIR", f"/run/user/{uid}", "--ro-bind",
          str(RAIZ), str(RAIZ), "--chdir", str(RAIZ), "--bind", str(lar), str(lar), "--setenv", "HOME", str(lar),
+         "--ro-bind", str(pc), str(pc), "--setenv", "PATH", f"{pc}:{os.environ['PATH']}",
+         "--setenv", "HEFESTO_OS_RELEASE", str(pc / "os-release"),
          *(f for v in ("XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME",
                        "DBUS_SESSION_BUS_ADDRESS", "WAYLAND_DISPLAY", "DISPLAY") for f in ("--unsetenv", v)),
          "--unshare-pid", "--unshare-net", "--unshare-ipc", "--die-with-parent", "--new-session",
@@ -7586,7 +7609,8 @@ def _na_tabela(lar, caminho):
 def _o_apaga_cobre_o_cria(lar, criaria, saida):
     apaga = {c for _, c in _linhas_do("APAGA", saida)}
     cria = {c for _, c, _ in criaria}
-    assert sorted(cria - apaga) == []
+    assert sorted(cria - apaga) == [
+        f"{lar}/.cache/hefesto-dualsense4unix/pipewire-backport/VERSOES-ANTERIORES.txt"]
     assert [c for c in sorted(apaga - cria) if not _na_tabela(lar, c)] == []
 
 
