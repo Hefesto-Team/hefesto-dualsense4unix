@@ -17311,6 +17311,22 @@ def test_a_pasta_dita_pelo_leitor_entra_pelo_descritor_e_o_link_nao(casa_dos_lan
     assert _montadas(casa, [".config/emu/x"], pastas=ditas)[0] == [str(boa)]
 
 
+def test_o_asterisco_com_arquivos_demais_nao_esgota_os_descritores(
+        casa_dos_lancadores, monkeypatch):
+    casa = casa_dos_lancadores
+    jogos = casa / ".config/emu/jogos"
+    jogos.mkdir(parents=True)
+    for n in range(9):
+        (jogos / f"{n}.ini").touch()
+    monkeypatch.setattr(censo, "DESCRITORES_POR_CAIXA", 5)
+    ditos = []
+    monkeypatch.setattr(censo, "_processo_mudo", lambda *a: ditos.append(a[0]))
+    antes = len(os.listdir("/proc/self/fd"))
+    assert len(_montadas(casa, [".config/emu/jogos/*.ini"])[0]) == 5
+    assert ditos == ["mods_fontes_demais"]
+    assert len(os.listdir("/proc/self/fd")) == antes
+
+
 def test_quem_escreve_nao_alcanca_a_biblioteca_da_steam_por_nenhum_caminho(
         casa_dos_lancadores, monkeypatch):
     casa = casa_dos_lancadores

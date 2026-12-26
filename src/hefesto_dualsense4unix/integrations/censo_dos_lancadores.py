@@ -1358,6 +1358,7 @@ def _abrir_a_pasta_do_leitor(pasta: str, lar: Path, fontes: Sequence[str], *,
 
 
 ALVOS_QUE_VAO_UM_A_UM = 64
+DESCRITORES_POR_CAIXA = 512
 
 
 def _com_os_irmaos(alvo: Path) -> list[Path]:
@@ -1405,6 +1406,11 @@ def _a_casa_na_caixa(lar: Path, fontes: Sequence[str], pastas: Sequence[str], *,
 
     def montar(modo: str, abertas: Iterable[PastaAberta | None]) -> None:
         for aberta in abertas:
+            if aberta is not None and len(abertos) >= DESCRITORES_POR_CAIXA:
+                os.close(aberta.descritor)
+                _processo_mudo("mods_fontes_demais", str(aberta.caminho.parent),
+                               f"mais de {DESCRITORES_POR_CAIXA}")
+                break
             if aberta is not None:
                 abertos.append(aberta.descritor)
                 argv.extend((modo, str(aberta.descritor), str(aberta.caminho),

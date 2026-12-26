@@ -154,6 +154,8 @@ afins), chame-se como se chamar.
   inteiro, nem o `config` ou o `data` dele: declare a pasta do programa (`.var/app/<id>/config/dolphin-emu`).
 - O atalho (link) é resolvido antes, a regra vale sobre o destino, e a caixa monta o descritor aberto. Com um bwrap sem
   `--bind-fd`, nenhuma fonte entra, e o diário do Hefesto diz `mods_bwrap_sem_o_descritor`.
+- Cada caixa recebe até 512 fontes abertas; o que passa disso fica de fora, e o diário do Hefesto diz
+  `mods_fontes_demais`. Quem tem muitos arquivos declara a pasta, não o `*`.
 - Quem escreve não recebe a pasta que toca uma biblioteca da Steam, por cima ou por dentro.
 
 ## O enquadramento
