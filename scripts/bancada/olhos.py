@@ -106,7 +106,9 @@ class OQueOControleSente:
 
     def receber(self, dados: bytes) -> dict[str, Any]:
         saida = abrir_saida(dados)
-        visto = self._do_common(saida.common) if saida.common else {}
+        visto = {"luz.jogador": 0, "luz.barra": "solta"} if saida.transporte == "radio" and saida.common and (
+            saida.common[1] & rep.VALID_FLAG1_RELEASE_LEDS) else {}
+        visto |= self._do_common(saida.common) if saida.common else {}
         if saida.haptica:
             visto["haptica"] = _pico(saida.haptica)
             visto["haptica.esquerda"] = _pico(saida.haptica[0::2])

@@ -1554,9 +1554,17 @@ def test_mapa_a_volta_comum_guarda_o_recibo_fora_da_arvore(
                              (mapa, "RECIBOS", arvore / "r.csv"), (mapa, "conferir", lambda _: []),
                              (mapa, "somas_dos_cenarios", lambda: contrato.somas_dos_cenarios(arvore))):
         monkeypatch.setattr(onde, nome, vale)
+    git = {"rev-parse": "0b41257745120b4125774512", "status": " M scripts/x.py"}
     monkeypatch.setattr(rodar, "_git", lambda *pede: SimpleNamespace(
-        stdout="0b41257745120b4125774512"[:int(pede[1][8:])] if pede[0] == "rev-parse" else "", returncode=0))
+        stdout=git[pede[0]][:int(pede[1][8:]) if pede[0] == "rev-parse" else None], returncode=0))
     monkeypatch.setattr(rodar, "rodar_aqui", lambda *_: [_recibo_relato("um", PASSOU, nivel="simulado")])
+    for sem in (git, {"rev-parse": "", "status": ""}):
+        git |= sem
+        assert rodar.main(["um"]) == 0 and "sem recibo" in capsys.readouterr().out
+        assert not contrato.recibos_das_voltas().exists()
+        with pytest.raises(SystemExit, match="sem commit"):
+            rodar.main(["--gravar-recibo", "um"])
+    git["rev-parse"] = "0b41257745120b4125774512"
     assert rodar.main(["um"]) == 0
     assert [x.name for x in arvore.iterdir()] == ["um.json"]
     hoje = contrato.ler_recibos(contrato.recibos_das_voltas())["um"]
@@ -1760,6 +1768,16 @@ def test_olhos_leem_o_que_volta_ao_controle(via):
         200, 80, "#123456", 2, "piscando", "direito arma", None]
     fila += [_olhos_e(2, agora + 4, "saiu"), _olhos_e(2, agora + 5, "saida", OLHOS_VIAS[via](OLHOS_LUZ))]
     assert _olhos_um(olho, "saida.recusada", 3) and len(olho.ler("vibracao", 2, 0.0)) == 1
+
+
+def test_olhos_a_luz_solta_no_radio_nao_fica_com_a_cor_de_antes():
+    olho, solta = _olhos_abre(olhos.OlhoDoControle(lambda desde: [])), bytearray(rep.COMMON_LEN)
+    solta[1] = rep.VALID_FLAG1_RELEASE_LEDS
+    for via, fica in (("cabo", "#010203"), ("radio", "solta")):
+        for c in (OLHOS_LUZ, bytes(solta)):
+            olho.recebeu(1, OLHOS_VIAS[via](c), 1.0)
+        assert (_olhos_um(olho, "luz.barra"), olho.controles[1].sente["luz.barra"]) == (fica, fica)
+    assert olho.controles[1].sente["luz.jogador"] == 0
 
 
 def test_olhos_leem_a_licenca_e_a_haptica():

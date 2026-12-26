@@ -62,6 +62,7 @@ FATIA_DO_TRANCO_S = 0.1
 TENTATIVAS_NO_ENGASGO = 3
 ENGASGOU = "a máquina virtual engasgou"
 RELATORIOS = "relatorios.jsonl"
+SEM_COMMIT = "há mudança sem commit em src, scripts ou assets, e o recibo só vale para um commit"
 DA_MAQUINA_NUA = ("maquina.instala", "maquina.desinstala")
 ONDE = {"kernel": "máquina virtual", "pousado": "pousado", "simulado": "simulado"}
 
@@ -479,8 +480,8 @@ def _git(*pede: str) -> subprocess.CompletedProcess[str]:
 
 def o_commit(ponto: str = "") -> str:
     commit = _git("rev-parse", "--short=10", ponto or "HEAD").stdout.strip()
-    mudado = not ponto and _git("diff", "--quiet", "HEAD", "--", "src", "scripts", "assets").returncode != 0
-    return f"{commit}-mudado" if mudado else commit
+    mudado = not ponto and _git("status", "--porcelain", "--", "src", "scripts", "assets").stdout.strip()
+    return "" if mudado else commit
 
 
 def rodou(relato: dict[str, Any]) -> bool:
@@ -547,6 +548,8 @@ def main(argumentos: Sequence[str] | None = None) -> int:
         relatos = rodar_aqui(caminhos, pedido.vezes, Path(os.environ["BANCADA_SAIDA"]) / RELATORIOS)
         return SAIDA[fechar(relatos)["estado"]]
     commit = o_commit()
+    if pedido.gravar_recibo and not commit:
+        raise SystemExit(f"rodar.py: {SEM_COMMIT}")
     somas = {c.stem: soma_do_cenario(c.read_text(encoding="utf-8")) for c in caminhos if c.is_relative_to(CENARIOS)}
     with tempfile.TemporaryDirectory(prefix="bancada-") as temporaria:
         pasta = Path(temporaria)
@@ -556,8 +559,10 @@ def main(argumentos: Sequence[str] | None = None) -> int:
         if do_kernel:
             relatos += rodar_na_vm(do_kernel, pedido.vezes, pasta)
     inteiro = fechar(relatos)
-    guardar_recibos(recibos_de(relatos, somas, commit, date.today().isoformat()),
+    guardar_recibos(recibos_de(relatos, somas, commit, date.today().isoformat()) if commit else {},
                     RECIBOS if pedido.gravar_recibo else recibos_das_voltas())
+    if not commit:
+        print(f"sem recibo: {SEM_COMMIT}")
     if pedido.saida:
         pedido.saida.write_text(json.dumps(inteiro, ensure_ascii=False, indent=1) + "\n",
                                 encoding="utf-8")

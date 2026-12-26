@@ -2097,7 +2097,7 @@
   {
    "o_que": "cada corrida de cenário grava o recibo",
    "arquivo": "scripts/bancada/rodar.py",
-   "de": "    guardar_recibos(recibos_de(relatos, somas, commit, date.today().isoformat()),\n",
+   "de": "    guardar_recibos(recibos_de(relatos, somas, commit, date.today().isoformat()) if commit else {},\n",
    "para": "    guardar_recibos({},\n",
    "antigos": [],
    "sairam": [
@@ -2222,10 +2222,38 @@
    "de": "            print(f\"{len(novos)} recibos de voltas fora da árvore: python3 scripts/bancada/rodar.py --gravar-recibo\")\n",
    "para": "            pass\n",
    "antigos": []
+  },
+  {
+   "o_que": "a luz solta no rádio não fica com a cor de antes",
+   "arquivo": "scripts/bancada/olhos.py",
+   "de": "            saida.common[1] & rep.VALID_FLAG1_RELEASE_LEDS) else {}\n",
+   "para": "            False) else {}\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a volta na árvore mudada não deixa recibo",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "    mudado = not ponto and _git(\"status\", \"--porcelain\", \"--\", \"src\", \"scripts\", \"assets\").stdout.strip()\n",
+   "para": "    mudado = False\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a volta na cópia sem git não deixa recibo",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "    guardar_recibos(recibos_de(relatos, somas, commit, date.today().isoformat()) if commit else {},\n",
+   "para": "    guardar_recibos(recibos_de(relatos, somas, commit, date.today().isoformat()),\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o recibo pedido na árvore mudada é recusado antes de rodar",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "    if pedido.gravar_recibo and not commit:\n",
+   "para": "    if False:\n",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 149064,
-  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras).; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê, e o aperto dado com o controle fora do ar (136 474 letras).; em 25/12/2026, as réguas da ausência no mesmo lugar, do jogador lido no aparelho, da ordem dos nós no jogo de mentira, do recibo de cada corrida, do som curto e do teto que vale para toda leitura pedem os testes que faltavam; em 26/12/2026, a volta comum que não escreve na árvore e a soma sem a forma de endereço (149064 letras)"
+  "valor": 150034,
+  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras).; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê, e o aperto dado com o controle fora do ar (136 474 letras).; em 25/12/2026, as réguas da ausência no mesmo lugar, do jogador lido no aparelho, da ordem dos nós no jogo de mentira, do recibo de cada corrida, do som curto e do teto que vale para toda leitura pedem os testes que faltavam; em 26/12/2026, a volta comum que não escreve na árvore e a soma sem a forma de endereço (149064 letras); em 26/12/2026, a volta sem commit que não deixa recibo e a luz solta no rádio (150034 letras)"
  }
 }
