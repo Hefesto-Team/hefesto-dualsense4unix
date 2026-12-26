@@ -243,11 +243,15 @@ PASSOS = [
     "window.__p.volta = window.__p.retrato(); hefesto.lingua('xx', window.__p.pacote); 'ok'",
     "window.__p.de_novo = window.__p.retrato(); document.body.dispatchEvent("
     "new MouseEvent('contextmenu', {bubbles: true, clientX: 40, clientY: 40})); 'ok'",
-    r"""(() => { const p = window.__p; return JSON.stringify({
+    r"""(() => { const p = window.__p, lido = JSON.stringify({
       volta: p.iguais(p.volta, p.antes), de_novo: p.iguais(p.de_novo, p.falsa),
       menu: [...document.querySelectorAll('.menu-hefesto.vivo button')]
         .flatMap(b => [b.textContent, b.dataset.dica || '']),
-      molde: [hefesto.t('Ordenar por {coluna}', {coluna: 'X'}), hefesto.linguaEmUso()]}); })()""",
+      molde: [hefesto.t('Ordenar por {coluna}', {coluna: 'X'}), hefesto.linguaEmUso()]});
+      document.querySelector('.menu-hefesto.vivo [data-menu=desligar]').click(); return lido; })()""",
+    "(() => { const b = document.querySelector('.menu-hefesto.vivo [data-menu=desligar]'), lido = b ? b.textContent : '';"
+    " if (b) b.click(); return lido; })()",
+    "String(document.querySelectorAll('.menu-hefesto.vivo').length)",
 ]
 
 
@@ -323,4 +327,5 @@ def test_com_a_lingua_falsa_a_pagina_troca_volta_e_troca_de_novo(pagina: str,
     assert fim["menu"] == [frases[x] if x else "" for x in (
         "Copiar", "", "Atualizar", "", "Desligar", "O Hefesto sai da frente e o jogo lê o controle direto",
         "Reiniciar", "", "Reconectar controles", "Desliga e liga de novo todos os controles", "Fechar", "")]
+    assert lido[6:] == [frases["Confirma?"], "0"], f"{pagina}: o segundo toque no Desligar não valeu: {lido[6:]}"
     assert fim["molde"] == [frases["Ordenar por {coluna}"].replace("{coluna}", "X"), "xx"]

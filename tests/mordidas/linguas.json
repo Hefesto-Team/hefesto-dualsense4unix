@@ -97,6 +97,13 @@
    "de": "    \"docs/process/\",\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "o segundo toque no Desligar do menu vale em qualquer língua",
+   "arquivo": "src/hefesto_dualsense4unix/interface/base-comum.js",
+   "de": "if (!('confirma' in b.dataset))",
+   "para": "if (b.textContent.trim() !== 'Confirma?')",
+   "antigos": []
   }
  ],
  "nao_mordem": []
