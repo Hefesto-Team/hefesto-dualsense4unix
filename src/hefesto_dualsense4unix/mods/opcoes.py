@@ -89,10 +89,10 @@ def marca_do_que_vale(mod_id: str, lugares: Lugares) -> Marca:
     return visto.st_mtime_ns, visto.st_ino
 
 
-def _a_vez_de_gravar(manifesto: Manifesto,
-                     lugares: Lugares) -> contextlib.AbstractContextManager[None]:
-    return a_vez_da_extensao(manifesto.id, lugares, "opcoes", prazo=PRAZO_DA_VEZ_S,
-                             recusa=f"A opção de «{manifesto.nome}» não foi gravada")
+def a_vez_de_gravar(mod_id: str, nome: str,
+                    lugares: Lugares) -> contextlib.AbstractContextManager[None]:
+    return a_vez_da_extensao(mod_id, lugares, "opcoes", prazo=PRAZO_DA_VEZ_S,
+                             recusa=f"A opção de «{nome}» não foi gravada")
 
 
 def deixar_a_copia(mod_id: str, lugares: Lugares, jogo: str | None = None,
@@ -127,7 +127,8 @@ def deixar_o_em_cena(mod_id: str, lugares: Lugares, jogo: str | None,
     else:
         with contextlib.suppress(OSError):
             alvo.unlink()
-    deixar_a_copia(mod_id, lugares, jogo or "", manifesto)
+    with a_vez_de_gravar(mod_id, manifesto.nome if manifesto else mod_id, lugares):
+        deixar_a_copia(mod_id, lugares, jogo or "", manifesto)
 
 
 def _o_instalado(mod_id: str, lugares: Lugares, manifesto: Manifesto | None) -> Manifesto | None:
@@ -519,7 +520,7 @@ def _validos_do_jogo(manifesto: Manifesto, brutos: dict[str, Any]) -> dict[str, 
 
 def guardar(manifesto: Manifesto, opcao_id: str, valor: Any, lugares: Lugares,
             jogo: str | None = None) -> Valor:
-    with _a_vez_de_gravar(manifesto, lugares):
+    with a_vez_de_gravar(manifesto.id, manifesto.nome, lugares):
         return _guardar(manifesto, opcao_id, valor, lugares, jogo)
 
 
@@ -588,7 +589,7 @@ def _sem_os_que_se_cruzam(manifesto: Manifesto, novos: dict[str, Valor], globais
 
 def adotar(manifesto: Manifesto, ditos: dict[str, Any], lugares: Lugares,
            marca: Marca) -> tuple[bool, dict[str, Valor], Marca]:
-    with _a_vez_de_gravar(manifesto, lugares):
+    with a_vez_de_gravar(manifesto.id, manifesto.nome, lugares):
         if marca_do_que_vale(manifesto.id, lugares) != marca:
             return False, {}, None
         jogo = em_cena(manifesto.id, lugares)
@@ -676,7 +677,7 @@ def _guardar_por_jogo(manifesto: Manifesto, opcao_id: str, valor: Any, lugares: 
 
 
 def ao_padrao(manifesto: Manifesto, opcao_id: str, jogo: str, lugares: Lugares) -> None:
-    with _a_vez_de_gravar(manifesto, lugares):
+    with a_vez_de_gravar(manifesto.id, manifesto.nome, lugares):
         _ao_padrao(manifesto, opcao_id, jogo, lugares)
 
 

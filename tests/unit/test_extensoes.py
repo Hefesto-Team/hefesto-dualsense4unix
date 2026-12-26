@@ -1350,6 +1350,25 @@ def test_a_extensao_que_alterna_o_valor_sem_parar_nao_grava_sem_parar(lar_e3, tm
     _no_servico(lar_e3, corrida)
 
 
+def test_a_copia_das_opcoes_so_se_escreve_na_vez_delas(lar_e3, tmp_path, monkeypatch):
+    manifesto = _de_novo(lar_e3, tmp_path)
+    copiar, livres = opcoes.deixar_a_copia, []
+
+    def _olha(*args, **mais):
+        try:
+            with instalador.a_vez_da_extensao("exemplo", lar_e3, "opcoes", prazo=0, recusa="x"):
+                livres.append(True)
+        except InstalacaoRecusadaError:
+            livres.append(False)
+        copiar(*args, **mais)
+
+    monkeypatch.setattr(opcoes, "deixar_a_copia", _olha)
+    assert instalador._preparar(lar_e3, manifesto) == ""
+    opcoes.deixar_o_em_cena("exemplo", lar_e3, "steam:1", manifesto)
+    opcoes.guardar(manifesto, "sdl3", True, lar_e3)
+    assert len(livres) >= 3 and not any(livres)
+
+
 def test_o_preparo_parado_no_meio_se_refaz_mesmo_com_a_opcao_de_volta(lar_e3, tmp_path):
     manifesto = _de_novo(lar_e3, tmp_path)
     opcoes.guardar(manifesto, "sdl3", True, lar_e3)
@@ -9021,7 +9040,7 @@ def test_a_escolha_feita_no_meio_segura_o_valor_dito(lar_e1):
 
 def test_quem_grava_a_opcao_espera_a_vez_do_outro_processo(lar_e1):
     manifesto = _manifesto_dos_ditos(lar_e1)
-    with opcoes._a_vez_de_gravar(manifesto, lar_e1):
+    with opcoes.a_vez_de_gravar(manifesto.id, manifesto.nome, lar_e1):
         fio = threading.Thread(target=opcoes.guardar, args=(manifesto, "forca", 30, lar_e1))
         fio.start()
         fio.join(0.2)
@@ -9051,7 +9070,7 @@ def _outro_segura(*lugares):
 
 
 def _a_trava_das_opcoes(manifesto, lugares):
-    with opcoes._a_vez_de_gravar(manifesto, lugares):
+    with opcoes.a_vez_de_gravar(manifesto.id, manifesto.nome, lugares):
         return instalador.lugar_da_vez(manifesto.id, lugares, "opcoes")
 
 

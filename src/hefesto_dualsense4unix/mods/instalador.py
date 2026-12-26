@@ -1212,7 +1212,8 @@ def _preparar(lg: Lugares, manifesto: Manifesto, parar: threading.Event | None =
 
     assert manifesto.preparar
     try:
-        opcoes.deixar_a_copia(manifesto.id, lg, manifesto=manifesto)
+        with opcoes.a_vez_de_gravar(manifesto.id, manifesto.nome, lg):
+            opcoes.deixar_a_copia(manifesto.id, lg, manifesto=manifesto)
     except (OSError, InstalacaoRecusadaError) as exc:
         logger.warning("mods_preparo_sem_opcoes", mod=manifesto.id, err=str(exc))
     return _rodar_fora_da_caixa(
