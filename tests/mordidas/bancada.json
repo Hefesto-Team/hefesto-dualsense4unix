@@ -2062,8 +2062,8 @@
   {
    "o_que": "só a corrida que passou conta no mapa",
    "arquivo": "scripts/bancada/mapa.py",
-   "de": "            if nome in somas and recibo[\"estado\"] == \"passou\"}\n",
-   "para": "            if nome in somas}\n",
+   "de": "            if nome in somas and recibo[\"estado\"] == \"passou\" and diz_a_maquina(recibo)}\n",
+   "para": "            if nome in somas and diz_a_maquina(recibo)}\n",
    "antigos": []
   },
   {
