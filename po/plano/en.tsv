@@ -1,0 +1,19 @@
+Perfis	Profiles
+Ligado	On
+Desligado	Off
+Reconectar controles	Reconnect controllers
+Reiniciar o serviço	Restart the service
+Parar o serviço	Stop the service
+Perfil aplicado ao controle.	Profile applied to the controller.
+Nada foi aplicado ao controle.	Nothing was applied to the controller.
+{primeiras} e mais {resto}	{primeiras} and {resto} more
+Aplicado, menos: {secoes}.	Applied, except: {secoes}.
+O ícone da bandeja não tem onde aparecer: ative a bandeja do painel (área de notificação), ou use a janela principal.	The tray icon has nowhere to show: turn on the panel tray (notification area), or use the main window.
+O ícone da bandeja não tem onde aparecer: ligue o applet «Área de status» em Configurações > Painel, ou use a janela principal.	The tray icon has nowhere to show: turn on the «Status area» applet in Settings > Panel, or use the main window.
+O ícone da bandeja não tem onde aparecer: ative a extensão AppIndicator do GNOME, ou use a janela principal.	The tray icon has nowhere to show: turn on the GNOME AppIndicator extension, or use the main window.
+Abrir programa	Open program
+Sair	Quit
+Não consegui parar o serviço: o ícone fica na bandeja.	Could not stop the service: the icon stays in the tray.
+Não consegui trocar para o perfil «{nome}».	Could not switch to the profile «{nome}».
+Ativar o serviço	Start the service
+(nenhum perfil)	(no profile)

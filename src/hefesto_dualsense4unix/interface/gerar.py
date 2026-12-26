@@ -49,6 +49,7 @@ def vencidas(pasta: pathlib.Path = PASTA) -> bool:
         return True
     fontes = [f for f in AQUI.rglob("*") if f.suffix in DE_ONDE_SAEM and pasta not in f.parents]
     fontes += (AQUI.parents[2] / "docs/data").glob("*.csv")
+    fontes.append(AQUI.parent / "locale/linguas.json")
     mais_nova = max(f.stat().st_mtime for f in fontes)
     return mais_nova > min((pasta / nome).stat().st_mtime for nome in PAGINAS.values())
 

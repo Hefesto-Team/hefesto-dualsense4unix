@@ -1,4 +1,108 @@
 (() => {
+  const LINGUAS = {"linguas-da-pagina": null};
+  const ATRIBUTOS = LINGUAS.atributos || [];
+  const FORA = 'script,style,textarea' + (LINGUAS.intacto ? ',' + LINGUAS.intacto : '');
+  const COM_FRASE = ATRIBUTOS.map(nome => `[${nome}]`).join(',');
+  const FICAM = (LINGUAS.ficam || []).slice().sort((a, b) => b.length - a.length)
+    .map(p => new RegExp('(^|[^\\p{L}\\p{N}])' + p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}])', 'gu'));
+  const pagina = location.pathname.split('/').pop();
+  const textos = new WeakMap(), postos = new WeakMap();
+  let codigo = null, frases = null, tabela = LINGUAS.plural || [], saidas = new Set(), origem = new Map(), vigia = null;
+  const chave = s => s.replace(/[ \t\n\r\f]+/g, ' ').replace(/^ | $/g, '');
+  const achar = k => {
+    if (!frases) return undefined;
+    const daPagina = frases[pagina + '\u0004' + k];
+    return daPagina === undefined ? frases[k] : daPagina;
+  };
+  const eFrase = k => {
+    for (const fica of FICAM) k = k.replace(fica, '$1 ');
+    return (k.match(/\p{L}/gu) || []).length >= 2;
+  };
+  const traduzir = fonte => {
+    const v = achar(chave(fonte));
+    return typeof v === 'string' && v ? /^[ \t\n\r\f]*/.exec(fonte)[0] + v + /[ \t\n\r\f]*$/.exec(fonte)[0] : fonte;
+  };
+  const daOrigem = agora => {
+    const k = chave(agora);
+    return frases && achar(k) === undefined && origem.has(k) ? agora.replace(k, origem.get(k)) : agora;
+  };
+  const posto = (guardado, agora) => {
+    const fonte = guardado && guardado.escrito === agora ? guardado.fonte : daOrigem(agora);
+    return {fonte, escrito: traduzir(fonte)};
+  };
+  const noTexto = no => {
+    if (!no.parentElement || no.parentElement.closest(FORA)) return;
+    const agora = no.nodeValue, g = posto(textos.get(no), agora);
+    textos.set(no, g);
+    if (g.escrito !== agora) no.nodeValue = g.escrito;
+  };
+  const noAtributo = (el, nome) => {
+    if (!el.hasAttribute(nome) || el.closest(FORA)) return;
+    let daqui = postos.get(el);
+    if (!daqui) postos.set(el, daqui = {});
+    const agora = el.getAttribute(nome), g = daqui[nome] = posto(daqui[nome], agora);
+    if (g.escrito !== agora) el.setAttribute(nome, g.escrito);
+  };
+  const varrer = raiz => {
+    if (raiz.nodeType === 3) { noTexto(raiz); return; }
+    if (raiz.nodeType !== 1) return;
+    const anda = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
+    for (let no = anda.nextNode(); no; no = anda.nextNode()) noTexto(no);
+    if (COM_FRASE) for (const el of [raiz, ...raiz.querySelectorAll(COM_FRASE)]) for (const nome of ATRIBUTOS) noAtributo(el, nome);
+  };
+  const vigiar = () => {
+    vigia = new MutationObserver(ms => {
+      for (const m of ms) {
+        if (m.type === 'characterData') noTexto(m.target);
+        else if (m.type === 'attributes') noAtributo(m.target, m.attributeName);
+        else m.addedNodes.forEach(varrer);
+      }
+    });
+    vigia.observe(document.body, Object.assign({subtree: true, childList: true, characterData: true},
+      ATRIBUTOS.length ? {attributes: true, attributeFilter: ATRIBUTOS} : {}));
+  };
+  const lingua = (novo, pacote) => {
+    frases = (pacote && pacote.frases) || null;
+    codigo = frases ? novo : null;
+    tabela = (pacote && pacote.plural) || LINGUAS.plural || [];
+    saidas = new Set();
+    origem = new Map();
+    for (const [k, v] of Object.entries(frases || {})) {
+      for (const forma of [].concat(v)) saidas.add(chave(forma));
+      if (typeof v === 'string') origem.set(chave(v), k.split('\u0004').pop());
+    }
+    if (frases && !vigia) vigiar();
+    varrer(document.body);
+    if (!frases && vigia) { vigia.disconnect(); vigia = null; }
+    document.dispatchEvent(new CustomEvent('hefesto-lingua', {detail: codigo}));
+  };
+  const preencher = (molde, campos) => {
+    const dito = campos ? molde.replace(/\{(\w+)\}/g, (tudo, nome) => nome in campos ? campos[nome] : tudo) : molde;
+    if (frases && saidas.size < 50000) saidas.add(chave(String(dito)));
+    return dito;
+  };
+  const t = (frase, campos) => {
+    const v = achar(frase);
+    return preencher(typeof v === 'string' && v ? v : frase, campos);
+  };
+  const tn = (um, varios, n, campos) => {
+    const i = Math.abs(Math.trunc(n)) || 0, v = achar(um), formas = Array.isArray(v) ? v : [um, varios];
+    return preencher(formas[Math.min(tabela[i < 200 ? i : 100 + i % 100] || 0, formas.length - 1)], Object.assign({n}, campos));
+  };
+  const semTraducao = () => {
+    const faltam = new Set();
+    const ver = g => { const k = g ? chave(g.fonte) : ''; if (k && eFrase(k) && achar(k) === undefined && !saidas.has(k)) faltam.add(k); };
+    const anda = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let no = anda.nextNode(); no; no = anda.nextNode()) ver(textos.get(no));
+    if (COM_FRASE) for (const el of document.body.querySelectorAll(COM_FRASE)) {
+      const daqui = postos.get(el) || {};
+      for (const nome in daqui) if (el.hasAttribute(nome)) ver(daqui[nome]);
+    }
+    return [...faltam];
+  };
+  window.hefesto = {t, tn, lingua, linguaEmUso: () => codigo, semTraducao};
+})();
+(() => {
   let dica = null, alvo = null;
   const descrever = (el, liga) => {
     const lista = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(t => t && t !== 'hef-dica');
@@ -87,7 +191,7 @@
     if (b.disabled) return;
     if (b.dataset.menu === 'copiar') document.execCommand('copy');
     if (b.dataset.menu === 'desligar') {
-      if (b.textContent.trim() !== 'Confirma?') { setTimeout(() => { b.textContent = 'Confirma?'; }, 0); return; }
+      if (!('confirma' in b.dataset)) { setTimeout(() => { b.dataset.confirma = ''; b.textContent = hefesto.t('Confirma?'); }, 0); return; }
     }
     setTimeout(fechar, 0);
   });
@@ -215,7 +319,7 @@
     if (!semNome(el)) return;
     const th = el.closest('th'), dica = el.getAttribute('data-dica');
     const [de, nome] = dica ? ['dica', dica]
-      : th && texto(th) ? ['coluna', 'Ordenar por ' + texto(th)]
+      : th && texto(th) ? ['coluna', hefesto.t('Ordenar por {coluna}', {coluna: texto(th)})]
       : ['lugar', rotuloDoLugar(el)];
     if (!nome) return;
     el.setAttribute('aria-label', nome);
@@ -274,6 +378,7 @@
     if (e.target.matches && e.target.matches('input[type=radio],input[type=checkbox]'))
       document.querySelectorAll('label[role=radio],label[role=checkbox]').forEach(estado);
   });
+  document.addEventListener('hefesto-lingua', () => document.querySelectorAll('[data-hef-nome]').forEach(nomear));
 })();
 (() => {
   const MINIMO = 2.2;

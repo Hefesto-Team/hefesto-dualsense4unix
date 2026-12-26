@@ -12,8 +12,9 @@ if ! command -v msgfmt >/dev/null 2>&1; then
 fi
 
 PKG_LOCALE="src/hefesto_dualsense4unix/locale"
-rm -rf locale "$PKG_LOCALE"
+rm -rf locale
 mkdir -p locale "$PKG_LOCALE"
+find "$PKG_LOCALE" -mindepth 1 -maxdepth 1 -type d -exec rm -rf {} +
 
 count=0
 for po in po/*.po; do
@@ -22,8 +23,9 @@ for po in po/*.po; do
     target_dir="locale/${lang}/LC_MESSAGES"
     mkdir -p "$target_dir"
     target="${target_dir}/${DOMAIN}.mo"
-    msgfmt --check --statistics --output-file="$target" "$po" 2>&1 \
+    msgfmt --check-format --check-domain --statistics --output-file="$target" "$po" 2>&1 \
         | sed "s|^|  [${lang}] |"
+    [[ "${PIPESTATUS[0]}" -eq 0 ]] || { echo "ERRO: po/${lang}.po não compilou. Rode: python3 scripts/linguas.py conferir" >&2; exit 1; }
     pkg_target_dir="${PKG_LOCALE}/${lang}/LC_MESSAGES"
     mkdir -p "$pkg_target_dir"
     cp -f "$target" "${pkg_target_dir}/${DOMAIN}.mo"

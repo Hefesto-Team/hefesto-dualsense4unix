@@ -1,0 +1,74 @@
+{
+ "dominio": "hefesto-dualsense4unix",
+ "partida": "pt_BR",
+ "sem_a_sua": "en",
+ "atributos": [
+  "title",
+  "data-dica",
+  "data-dica-aceso",
+  "data-dica-apagado",
+  "aria-label",
+  "label",
+  "placeholder",
+  "alt",
+  "data-titulo",
+  "data-on",
+  "data-off",
+  "data-sim",
+  "data-outro",
+  "data-sistema",
+  "data-extensao",
+  "data-hef-em-voo"
+ ],
+ "marca_do_intacto": "translate=no",
+ "nao_se_traduz": [
+  "Hefesto",
+  "DualSense4Unix",
+  "DualSense",
+  "DualShock",
+  "Unix",
+  "PlayStation",
+  "Xbox",
+  "Steam",
+  "Proton",
+  "Bluetooth",
+  "USB",
+  "Linux",
+  "GitHub",
+  "Flatpak",
+  "Wi-Fi",
+  "PS",
+  "Hz",
+  "MHz",
+  "GHz",
+  "Gbps",
+  "ms",
+  "mA"
+ ],
+ "linguas": [
+  {
+   "sigla": "pt_BR",
+   "nome": "Português",
+   "plural": "nplurals=2; plural=(n > 1);",
+   "do_sistema": [
+    "pt"
+   ]
+  },
+  {
+   "sigla": "en",
+   "nome": "English",
+   "plural": "nplurals=2; plural=(n != 1);",
+   "do_sistema": [
+    "en"
+   ]
+  },
+  {
+   "sigla": "es",
+   "nome": "Español",
+   "plural": "nplurals=2; plural=(n != 1);",
+   "do_sistema": [
+    "es"
+   ]
+  }
+ ]
+}

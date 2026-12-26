@@ -1,0 +1,96 @@
+{
+ "mordidas": [
+  {
+   "o_que": "o tradutor da página lê os atributos da lista, e as dicas trocam de língua",
+   "arquivo": "src/hefesto_dualsense4unix/interface/base-comum.js",
+   "de": "    if (COM_FRASE) for (const el of [raiz, ...raiz.querySelectorAll(COM_FRASE)]) for (const nome of ATRIBUTOS) noAtributo(el, nome);\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a frase sem tradução na língua escolhida cai no inglês",
+   "arquivo": "src/hefesto_dualsense4unix/utils/i18n.py",
+   "de": "dict.fromkeys([codigo, conf[\"sem_a_sua\"]])",
+   "para": "[codigo]",
+   "antigos": []
+  },
+  {
+   "o_que": "a tradução que perdeu um campo reprova com a linha e o campo",
+   "arquivo": "scripts/linguas.py",
+   "de": "for c in sorted(pedidos - postos)]",
+   "para": "for c in ()]",
+   "antigos": []
+  },
+  {
+   "o_que": "o extrator lê o texto que o script escreve dentro de marcação, e o menu de desligar troca de língua",
+   "arquivo": "scripts/linguas.py",
+   "de": "        elif MARCACAO.search(texto) or PEDACO_DE_ETIQUETA.search(texto):",
+   "para": "        elif MARCACAO is None:",
+   "antigos": []
+  },
+  {
+   "o_que": "a frase de outra língua fora das pastas das línguas reprova no portão",
+   "arquivo": "scripts/validar-acentuacao.py",
+   "de": "    if frases is None or onde_pode is None or onde_pode.match(rel):\n        return []",
+   "para": "    if frases is None or onde_pode is None or rel:\n        return []",
+   "antigos": []
+  },
+  {
+   "o_que": "a frase de outra língua passa na pasta da língua",
+   "arquivo": "scripts/validar-acentuacao.py",
+   "de": "    if frases is None or onde_pode is None or onde_pode.match(rel):",
+   "para": "    if frases is None or onde_pode is None:",
+   "antigos": []
+  },
+  {
+   "o_que": "o português e o espanhol de qualquer país caem na língua do projeto",
+   "arquivo": "src/hefesto_dualsense4unix/utils/i18n.py",
+   "de": "        base = cru.replace(\"-\", \"_\").split(\"_\")[0].lower()",
+   "para": "        base = cru",
+   "antigos": []
+  },
+  {
+   "o_que": "a troca de língua volta ao texto de antes sem recarregar a página",
+   "arquivo": "src/hefesto_dualsense4unix/interface/base-comum.js",
+   "de": "    const fonte = guardado && guardado.escrito === agora ? guardado.fonte : daOrigem(agora);",
+   "para": "    const fonte = daOrigem(agora);",
+   "antigos": []
+  },
+  {
+   "o_que": "o texto que o script escreve depois da troca sai na língua escolhida",
+   "arquivo": "src/hefesto_dualsense4unix/interface/base-comum.js",
+   "de": "    if (frases && !vigia) vigiar();\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a frase cujo português mudou fica marcada a revisar, com o português de antes",
+   "arquivo": "scripts/linguas.py",
+   "de": "                e.msgstr, e.difusa, e.antes = list(velha.msgstr), True, velha.msgid",
+   "para": "                e.msgstr = list(velha.msgstr)",
+   "antigos": []
+  },
+  {
+   "o_que": "o atributo novo com frase fora da lista reprova",
+   "arquivo": "scripts/linguas.py",
+   "de": "                self.c.fora_da_lista.append((self.arquivo, nome, valor))",
+   "para": "                continue",
+   "antigos": []
+  },
+  {
+   "o_que": "a troca de língua avisa quem se inscreveu",
+   "arquivo": "src/hefesto_dualsense4unix/utils/i18n.py",
+   "de": "    if mudou:\n        for funcao in inscritos:",
+   "para": "    if mudou is None:\n        for funcao in inscritos:",
+   "antigos": []
+  },
+  {
+   "o_que": "a tradução com campo errado não derruba a frase: sai o português",
+   "arquivo": "src/hefesto_dualsense4unix/utils/i18n.py",
+   "de": "    except (KeyError, IndexError, ValueError):\n        return frase.format(**campos)",
+   "para": "    except (IndexError, ValueError):\n        return frase.format(**campos)",
+   "antigos": []
+  }
+ ],
+ "nao_mordem": []
+}

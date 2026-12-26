@@ -26,6 +26,7 @@ from hefesto_dualsense4unix.interface.dados_do_mapa import (  # noqa: F401
     SEM_MAPA,
     TIPOS_DO_APARELHO_NA_PAGINA,
 )
+from hefesto_dualsense4unix.utils import i18n
 
 MOLDE = onde.MOLDES / "mapa-das-portas.html"
 
@@ -73,7 +74,7 @@ def _com_os_dados(texto: str) -> str:
         texto = texto.replace(chave, valor)
     base = {
         "__BASE_COMUM_CSS__": _BASE_CSS.read_text(encoding="utf-8"),
-        "__BASE_COMUM_JS__": _BASE_JS.read_text(encoding="utf-8"),
+        "__BASE_COMUM_JS__": i18n.com_as_linguas(_BASE_JS.read_text(encoding="utf-8")),
     }
     for chave, valor in base.items():
         texto = texto.replace(chave, valor)

@@ -4,6 +4,7 @@ from html.parser import HTMLParser
 from typing import Any
 
 import onde
+from hefesto_dualsense4unix.utils import i18n
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.repo_files import encontrar_glifo, ler_arquivo_do_repo
 
@@ -14,7 +15,7 @@ FIM  = (_F / "fim.html").read_text()
 DS   = (_F / "ds_limpo.svg").read_text()
 
 BASE_CSS = (_F / "base-comum.css").read_text(encoding="utf-8")
-BASE_JS = (_F / "base-comum.js").read_text(encoding="utf-8")
+BASE_JS = i18n.com_as_linguas((_F / "base-comum.js").read_text(encoding="utf-8"))
 ESMAECIDO_PELO_JOGO = "{" + BASE_CSS.split(".governado-pelo-jogo{", 1)[1].split("}", 1)[0] + "}"
 
 FIM_DA_ABA = '<script id="base-comum">'

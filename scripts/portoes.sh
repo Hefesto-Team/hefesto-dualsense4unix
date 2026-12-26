@@ -24,6 +24,7 @@ LISTA=(
   "autoria|$PY scripts/check_autoria.py arvore"
   "sem-uso|$PY scripts/enxuto.py sem-uso"
   "mapa-da-bancada|$PY scripts/bancada/mapa.py conferir"
+  "linguas|$PY scripts/linguas.py conferir"
 )
 
 case "${1:-}" in

@@ -15,8 +15,12 @@ import re
 import subprocess
 import sys
 from collections.abc import Iterable
+from functools import cache
 from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import linguas
 
 A = "á"
 E = "é"
@@ -714,8 +718,43 @@ def _apaga_as_aspas_da_string(
 _NOME_INTERNO = re.compile(r"""(["'])[^"'\s]+\1|[\w-]+=\\?["'][^"'\s]*|(?<=")[a-z]+(?=\|)|:[a-z]+\b|`[^`]+`""")
 
 
+LISTA_DAS_LINGUAS = "docs/data/linguas.toml"
+MENOR_FRASE_DE_OUTRA_LINGUA = 12
+
+
+@cache
+def de_outra_lingua(raiz: Path) -> tuple[re.Pattern[str] | None, re.Pattern[str] | None]:
+    arquivo = raiz / LISTA_DAS_LINGUAS
+    if not arquivo.is_file():
+        return None, None
+    conf = linguas.tomllib.loads(arquivo.read_text(encoding="utf-8"))
+    pastas = [re.escape(pasta).replace(re.escape("{lingua}"), "[^/]+") for pasta in conf["pastas"]]
+    onde_pode = re.compile("^(?:" + "|".join([re.escape(LISTA_DAS_LINGUAS), *pastas]) + ")")
+    frases = {lingua["nome"] for lingua in conf["lingua"] if lingua["sigla"] != conf["partida"]}
+    for po in sorted((raiz / "po").glob("*.po")):
+        for entrada in linguas.ler_po(po.read_text(encoding="utf-8"))[1]:
+            frases.update(forma for forma in entrada.msgstr
+                          if forma not in (entrada.msgid, entrada.plural) and " " in forma.strip()
+                          and len(forma) >= MENOR_FRASE_DE_OUTRA_LINGUA)
+    if not frases:
+        return onde_pode, None
+    return onde_pode, re.compile(_como_arvore_de_prefixos(frases).join((r"(?<![^\W_])(?:", r")(?![^\W_])")))
+
+
+def frases_de_outra_lingua(rel: str, linhas: list[str], raiz: Path) -> list[tuple[int, str, str, str]]:
+    onde_pode, frases = de_outra_lingua(raiz)
+    if frases is None or onde_pode is None or onde_pode.match(rel):
+        return []
+    return [(numero, achado.group(), "frase de outra língua: o lugar dela é o arquivo da língua, em po/",
+             linha.strip())
+            for numero, linha in enumerate(linhas, 1) if "noqa-acento" not in linha
+            for achado in frases.finditer(linha)]
+
+
 def checar_arquivo(path: Path, raiz: Path) -> list[tuple[int, str, str, str]]:
-    return [(idx + 1, errada, correta, texto.strip()) for idx, _ini, errada, correta, texto in _achados(path, raiz)]
+    rel, conteudo = _ler(path, raiz)
+    return frases_de_outra_lingua(rel, conteudo.splitlines(), raiz) + [
+        (idx + 1, errada, correta, texto.strip()) for idx, _ini, errada, correta, texto in _achados(path, raiz)]
 
 
 def _na_caixa_de(errada: str, correta: str) -> str:
@@ -744,23 +783,21 @@ def gravar(path: Path, raiz: Path) -> int:
     return len(achados)
 
 
-def _achados(path: Path, raiz: Path) -> list[tuple[int, int, str, str, str]]:
+def _ler(path: Path, raiz: Path) -> tuple[str, str]:
     try:
-        rel = str(path.resolve().relative_to(raiz))
+        rel = path.resolve().relative_to(raiz).as_posix()
     except ValueError:
-        rel = str(path)
-
-    if is_whitelisted(rel):
-        return []
-
-    if path.suffix.lower() not in EXTENSOES_ALVO:
-        return []
-
+        rel = path.as_posix()
+    if is_whitelisted(rel) or path.suffix.lower() not in EXTENSOES_ALVO:
+        return rel, ""
     try:
-        conteudo = path.read_text(encoding="utf-8")
+        return rel, path.read_text(encoding="utf-8")
     except (UnicodeDecodeError, OSError):
-        return []
+        return rel, ""
 
+
+def _achados(path: Path, raiz: Path) -> list[tuple[int, int, str, str, str]]:
+    conteudo = _ler(path, raiz)[1]
     linhas = conteudo.splitlines()
     pular_idx: set[int] = set()
     eh_markdown = path.suffix.lower() == ".md"

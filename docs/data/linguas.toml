@@ -1,0 +1,122 @@
+# A lista única das línguas do Hefesto. A tela, o instalador, o comando `scripts/linguas.py` e os portões leem daqui.
+# Quem muda este arquivo roda `python3 scripts/linguas.py sincronizar`, que refaz os arquivos gerados.
+
+dominio = "hefesto-dualsense4unix"
+
+# A língua em que as frases são escritas no programa: é a chave de toda tradução.
+partida = "pt_BR"
+
+# A língua de quem não tem a sua. Frase sem tradução aparece nela e, sem ela, na língua de partida.
+sem_a_sua = "en"
+
+# As únicas pastas em que outra língua pode existir. `{lingua}` é o código da língua.
+pastas = [
+    "po/{lingua}.po",
+    "po/plano/{lingua}.tsv",
+    "locale/{lingua}/",
+    "src/hefesto_dualsense4unix/locale/{lingua}/",
+]
+
+# Os atributos da página que levam frase que a tela mostra. O extrator e o tradutor da página usam esta lista.
+atributos = [
+    "title",
+    "data-dica",
+    "data-dica-aceso",
+    "data-dica-apagado",
+    "aria-label",
+    "label",
+    "placeholder",
+    "alt",
+    "data-titulo",
+    "data-on",
+    "data-off",
+    "data-sim",
+    "data-outro",
+    "data-sistema",
+    "data-extensao",
+    "data-hef-em-voo",
+]
+
+# O elemento com esta marca, e tudo dentro dele, passa intacto: nome de jogo, de perfil, de controle, texto digitado.
+marca_do_intacto = "translate=no"
+
+# O que nunca se traduz. A tradução de uma frase que traz uma destas palavras traz a mesma palavra, escrita igual.
+nao_se_traduz = [
+    "Hefesto",
+    "DualSense4Unix",
+    "DualSense",
+    "DualShock",
+    "Unix",
+    "PlayStation",
+    "Xbox",
+    "Steam",
+    "Proton",
+    "Bluetooth",
+    "USB",
+    "Linux",
+    "GitHub",
+    "Flatpak",
+    "Wi-Fi",
+    "PS",
+    "Hz",
+    "MHz",
+    "GHz",
+    "Gbps",
+    "ms",
+    "mA",
+]
+
+# Os atributos que levam letra e não são frase da tela: o tradutor da página não toca neles. Atributo novo com frase,
+# fora desta lista e da lista de cima, reprova no portão `linguas`.
+[atributos_que_ficam]
+"value" = "o identificador da opção, que a tela devolve ao serviço"
+"font-family" = "o nome da fonte do desenho"
+"data-modelo" = "o nome do aparelho"
+"data-hef-perfil" = "o nome do perfil, escrito por quem usa"
+"data-hef-rotulo" = "diz ao piloto onde o texto do botão mora"
+"data-v" = "o identificador do gesto"
+"data-troca" = "o identificador do gesto"
+"data-tema" = "o identificador da linha"
+"data-fam" = "a chave da família do efeito, usada pela folha de estilo"
+"data-carga" = "a chave do estado da bateria, usada pela folha de estilo"
+"data-unidade" = "a unidade da medida"
+"data-tira" = "frases dentro de JSON, fora do alcance do tradutor da página: passam pelo molde em quem as monta"
+"srcdoc" = "a página da extensão, que é outro documento e traz as próprias traduções"
+
+# Quantas frases de cada página continuam em português com a língua falsa ligada: o que falta às áreas converterem
+# (frase montada em pedaços, texto que o script escreve). O número só pode descer.
+[teto_fora_do_catalogo]
+"01-jogar.html" = 0
+"03-gatilhos.html" = 3
+"04-iluminacao.html" = 0
+"05-vibracao.html" = 0
+"06-navegacao.html" = 0
+"07-lancadores.html" = 0
+"08-conexoes.html" = 1
+"09-sistema.html" = 0
+"10-perfis.html" = 0
+"calibrar-sensores.html" = 0
+"mapa-das-portas.html" = 52
+"mapa-do-controle.html" = 0
+"primeiros-passos.html" = 0
+
+# A mesma frase que pede traduções diferentes ganha uma entrada por página: a frase e as páginas em que ela é outra.
+[contexto]
+
+[[lingua]]
+sigla = "pt_BR"
+nome = "Português"
+plural = "nplurals=2; plural=(n > 1);"
+do_sistema = ["pt"]
+
+[[lingua]]
+sigla = "en"
+nome = "English"
+plural = "nplurals=2; plural=(n != 1);"
+do_sistema = ["en"]
+
+[[lingua]]
+sigla = "es"
+nome = "Español"
+plural = "nplurals=2; plural=(n != 1);"
+do_sistema = ["es"]
