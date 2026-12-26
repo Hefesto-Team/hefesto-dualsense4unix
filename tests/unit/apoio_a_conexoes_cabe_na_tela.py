@@ -79,7 +79,7 @@ LER_O_VERMELHO = r"""(function(){
     return e !== b && x === 'background-color' && /background:(?!var\(--red)/.test(e.getAttribute('style') || '');
   }
   function doPlastico(el, cor){ return daCor(el, 'var(--plastico, transparent)') === cor; }
-  var ESTADOS = '.nj-tog, .est';
+  var ESTADOS = '.nj-tog, .est, .selo';
   var botoes = Array.from(document.querySelectorAll(BOTOES + ', ' + ESTADOS)).filter(function(b){ return !b.matches('.guia .tom'); }), acesos = [], regras = [];
   botoes.forEach(function(b){
     [b].concat(Array.from(b.querySelectorAll('*'))).forEach(function(e){ [null, '::before', '::after'].forEach(function(p){

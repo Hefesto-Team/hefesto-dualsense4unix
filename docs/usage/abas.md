@@ -204,7 +204,7 @@ Esta aba é do computador, não de um controle, e a fita fica esmaecida.
 
 - **Status**: o serviço, a troca de perfil ao abrir o jogo, o Bluetooth, o Steam
   Input e outros, cada linha com símbolo e cor juntos, para quem não distingue
-  verde de laranja. A linha que falha fica vermelha até se curar. **Ícone na
+  verde de laranja. A linha que falha fica laranja até se curar. **Ícone na
   bandeja** mostra o Hefesto na barra do sistema.
 - **Atualizações**, ao lado de **Atualização automática** e do prazo «A cada N
   dias»: o botão abre o mapa das peças que o Hefesto atualiza, cada uma com a

@@ -7875,7 +7875,7 @@ msgstr ""
 
 #. Aba Sistema: dica
 #: 09-sistema.html
-msgid "Linha que falha fica vermelha até se curar"
+msgid "Linha que falha fica laranja até se curar"
 msgstr ""
 
 #. Aba Sistema: texto

@@ -751,6 +751,26 @@ def test_o_aviso_fica_laranja_no_tema_e_fora_dele():
     assert 'class="selo falha"' not in html_
 
 
+OS_SELOS = r"""(function(html){
+  document.body.insertAdjacentHTML('beforeend', '<div id="selos">' + html + '</div>');
+  return JSON.stringify({selos: Array.from(document.querySelectorAll('#selos .selo')).map(function(e){
+    var s = getComputedStyle(e);
+    return {cara: [s.backgroundColor, s.color, s.boxShadow], sinal: e.querySelector('.sg').textContent,
+            palavra: e.lastChild.textContent, cabe: e.scrollWidth <= e.clientWidth}; })});
+})(%s)"""
+
+
+def test_o_selo_de_falha_tem_a_cor_do_de_aviso_e_diz_outra_coisa():
+    vindas = tela.exame([("[FAIL]", "Caiu"), ("[WARN]", "Mudou")])["linhas"]
+    vindas.append(a09_todo.linha_do_gamepad_por_jogador(_estado(2, 0)))
+    passo = OS_SELOS % json.dumps(a09_todo._html_do_exame({"linhas": vindas}))
+    caiu, mudou, sem_pad = vizinha._no_webkit("09-sistema.html", (1212, 809), [passo])[0]["selos"]
+    assert caiu == sem_pad
+    assert caiu["cara"] == mudou["cara"] and caiu["cabe"]
+    assert (caiu["sinal"], caiu["palavra"]) == ("\N{MULTIPLICATION SIGN}", "FALHA")
+    assert (mudou["sinal"], mudou["palavra"]) == ("!", "AVISO")
+
+
 def test_o_audio_que_nao_esta_bem_diz_a_frase_e_nao_o_rotulo_do_ok():
     estado = _estado()
     exame = _exame_completo(p1=("aviso", "áudio ausente em 1 dos 2 controles no cabo"))

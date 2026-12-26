@@ -73,7 +73,7 @@ SEM_DONO = (
 NAO_DEU = "—"
 
 OK, AVISO, INFO, NEUTRO = "ok", "warn", "info", ""
-GLIFO_OK, GLIFO_AVISO, GLIFO_INFO, GLIFO_NENHUM = "✓", "!", "◆", ""
+GLIFO_OK, GLIFO_AVISO, GLIFO_FALHA, GLIFO_INFO, GLIFO_NENHUM = "✓", "!", "×", "◆", ""
 
 
 class Linha(NamedTuple):
@@ -419,7 +419,7 @@ def linhas_do_status(leitura: Leitura) -> list[dict[str, str]]:
 _SELO_DO_VEREDITO: dict[str, tuple[str, str, str]] = {
     "OK": ("OK", PILULA_OK, GLIFO_OK),
     "WARN": ("AVISO", PILULA_AVISO, GLIFO_AVISO),
-    "FAIL": ("AVISO", "falha", GLIFO_AVISO),
+    "FAIL": ("FALHA", "falha", GLIFO_FALHA),
     "INFO": ("NOTA", PILULA_NOTA, GLIFO_INFO),
     "NOTE": ("NOTA", PILULA_NOTA, GLIFO_INFO),
 }

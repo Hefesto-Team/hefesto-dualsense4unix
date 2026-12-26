@@ -776,7 +776,7 @@ PEDEM_ACAO = ("aviso", "falha")
 def linha_do_gamepad_por_jogador(state: Any) -> dict[str, Any]:
     ok = (_tela.GLIFO_OK, "OK", "ok")
     nota = (_tela.GLIFO_INFO, "NOTA", "nt")
-    falha = (_tela.GLIFO_AVISO, "AVISO", "falha")
+    falha = (_tela.GLIFO_FALHA, "FALHA", "falha")
 
     def linha(sinal: tuple[str, str, str], txt: str, dica: str = "") -> dict[str, Any]:
         g, selo, cls = sinal

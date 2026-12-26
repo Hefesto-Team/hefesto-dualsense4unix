@@ -175,7 +175,7 @@ CSS = """  .status3{display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(
   .selo.ok{background:transparent;color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
   .selo.aviso{background:var(--orange);color:var(--app-bg)}
   .selo.nt{background:var(--comment);color:var(--app-bg)}
-  .selo.falha{background:var(--red);color:var(--app-bg)}
+  .selo.falha{background:var(--orange);color:var(--app-bg)}
   .saude .txt{flex:1;display:flex;align-items:center;gap:7px;min-width:0}
   .saude .txt span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .saude.longa{height:auto;min-height:25.5px}
@@ -346,7 +346,7 @@ for _i in range(3):
 COLUNAS_DAS_NOTAS = [NOTAS[_CORTES[i]:_CORTES[i + 1]] for i in range(3)]
 
 DICA_DO_TITULO = "Esta aba é do computador, não de um controle"
-DICA_DO_STATUS = "Linha que falha fica vermelha até se curar"
+DICA_DO_STATUS = "Linha que falha fica laranja até se curar"
 DICA_DO_FUNCIONAMENTO = "Parar desliga o serviço inteiro, não só o jogo"
 DICA_DA_INTERFACE = "O tamanho das letras e dos botões, em toda aba"
 DICA_DA_BATERIA = "Vale para todos os controles"
