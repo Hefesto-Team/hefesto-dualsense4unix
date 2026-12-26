@@ -584,11 +584,32 @@
    "de": "            if callable(o_nome_espera) and self._e_a_saida_escolhida(u) and o_nome_espera(u) is True\n",
    "para": "            if False\n",
    "antigos": []
+  },
+  {
+   "o_que": "os motores do som do jogo que nascem em zero são reabertos",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
+   "de": "                reabrir_os_motores(fluxo, chamar)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o som do jogo todo em zero não é reaberto",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
+   "de": " or not any(canais[:2])",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "os motores reabertos uma vez não são reabertos de novo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
+   "de": "    _MOTORES_REABERTOS.add(fluxo.indice)\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 315500,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia, a régua da saída escolhida que se lê na hora (315 406 letras)."
+  "valor": 317000,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia, a régua da saída escolhida que se lê na hora (315 406 letras). Em 26/12, a régua dos motores do som do jogo que nascem em zero (316 897 letras)."
  }
 }

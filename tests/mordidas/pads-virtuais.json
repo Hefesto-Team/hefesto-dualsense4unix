@@ -988,6 +988,41 @@
    "de": "    if cortado:\n        del linhas[:1]\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "o comando do jogo no formato do rádio é traduzido antes da conferência do formato",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "        report = rep.do_radio_para_o_cabo(report)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o comando do rádio com a soma errada segue descartado",
+   "arquivo": "src/hefesto_dualsense4unix/core/ds_output_report.py",
+   "de": "    if bt_crc32(report[:fim]) != int.from_bytes(report[fim:], \"little\"):\n        return report\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "com o jogo aberto e o controle mudo, o pad do cabo de mentira repete o último relatório",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "            else:\n                pad._bater()\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "com o jogo aberto e o controle mudo, o pad do uhid repete o último relatório",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "                return\n            self._bater()\n",
+   "para": "                return\n",
+   "antigos": []
+  },
+  {
+   "o_que": "sem jogo aberto, o pad virtual não repete relatório",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "        if (not self._game_open or self._last_body is None",
+   "para": "        if (self._last_body is None",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -1001,7 +1036,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 725000,
-  "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara"
+  "valor": 728000,
+  "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras)."
  }
 }

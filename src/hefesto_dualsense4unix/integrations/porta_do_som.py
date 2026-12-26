@@ -125,6 +125,7 @@ class Fluxo:
     formato: str = ""
     corked: bool | None = None
     mudo: bool | None = None
+    canais: tuple[Canal, ...] = ()
     propriedades: Mapping[str, str] = field(default_factory=dict)
     perdidos: frozenset[str] = frozenset()
 
@@ -457,6 +458,7 @@ def _fluxo_do_json(o: Mapping[str, Any]) -> Fluxo | None:
         formato=_texto(o.get("sample_specification")),
         corked=_sim_ou_nao(o.get("corked")),
         mudo=_sim_ou_nao(o.get("mute")),
+        canais=_canais(o.get("volume")),
         propriedades=_propriedades(o.get("properties")),
         perdidos=_perdidos(o.get("properties")),
     )

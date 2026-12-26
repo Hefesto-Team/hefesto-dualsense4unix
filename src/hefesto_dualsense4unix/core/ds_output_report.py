@@ -111,6 +111,15 @@ def build_bt_report(common: bytes | bytearray, *, seq: int = 0) -> bytearray:
     return buf
 
 
+def do_radio_para_o_cabo(report: bytes) -> bytes:
+    if len(report) != BT_REPORT_LEN or report[0] != BT_REPORT_ID or not report[2] & BT_TAG:
+        return report
+    fim = BT_REPORT_LEN - 4
+    if bt_crc32(report[:fim]) != int.from_bytes(report[fim:], "little"):
+        return report
+    return bytes((USB_REPORT_ID, *report[3 : 3 + COMMON_LEN]))
+
+
 def stamp_bt_seq(report: bytearray | list[int], seq: int) -> None:
     if len(report) != BT_REPORT_LEN or report[0] != BT_REPORT_ID:
         raise ValueError("stamp_bt_seq espera um report 0x31 completo (78 bytes)")

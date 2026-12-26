@@ -714,6 +714,13 @@
    "de": "        if not PROCESSO.pronto():\n            return False\n        try:",
    "para": "        try:",
    "antigos": []
+  },
+  {
+   "o_que": "com o controle mudo, o processo da entrega repete o último relatório ao jogo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrega_a_parte_filho.py",
+   "de": "            lugar.contar(1)\n            self.proximo = time.monotonic() + BATIDA_DO_PAD_S\n",
+   "para": "            lugar.contar(1)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

@@ -83,6 +83,7 @@ CHAVE_DA_VEZ = "api.alsa.card"
 PRIORIDADE_DO_RELOGIO = 3000
 
 MOTORES_CHEIOS = 100
+VOLUME_CHEIO = 65536
 
 VOLUME_DOS_MOTORES = f"{MOTORES_CHEIOS}%"
 
@@ -960,6 +961,22 @@ def canais_do_fluxo(fluxo: Any) -> int | None:
     return int(bruto) if bruto.isdigit() else None
 
 
+_MOTORES_REABERTOS: set[int] = set()
+
+
+def reabrir_os_motores(fluxo: Any, chamar: Callable[[list[str]], str | None]) -> bool:
+    canais = [c.bruto for c in fluxo.canais]
+    if (len(canais) < CANAIS_DA_HAPTICA or any(canais[2:4]) or not any(canais[:2])
+            or fluxo.indice in _MOTORES_REABERTOS):
+        return False
+    canais[2:4] = [VOLUME_CHEIO] * 2
+    if chamar(["pactl", "set-sink-input-volume", str(fluxo.indice), *map(str, canais)]) is None:
+        return False
+    _MOTORES_REABERTOS.add(fluxo.indice)
+    logger.info("haptica_do_jogo_reaberta", fluxo=fluxo.indice)
+    return True
+
+
 def fluxos_nos_endpoints(
     nomes: Iterable[str],
     runner: Callable[[list[str]], str | None] | None = None,
@@ -981,6 +998,7 @@ def fluxos_nos_endpoints(
     fluxos = porta_do_som.ler_fluxos("sink-inputs", chamar)
     if fluxos is None:
         return None
+    _MOTORES_REABERTOS.intersection_update(f.indice for f in fluxos)
     nossos: set[str] = set()
     com_outro: set[str] = set()
     com_haptica: set[str] = set()
@@ -1001,6 +1019,7 @@ def fluxos_nos_endpoints(
             com_outro.add(alvo)
             if (canais_do_fluxo(fluxo) or 0) >= CANAIS_DA_HAPTICA:
                 com_haptica.add(alvo)
+                reabrir_os_motores(fluxo, chamar)
     return frozenset(nossos), frozenset(com_outro), frozenset(com_haptica)
 
 

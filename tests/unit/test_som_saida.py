@@ -3406,6 +3406,39 @@ def test_o_endpoint_ve_o_jogo_de_nome_perdido_como_outro(nome: str) -> None:
     assert resposta == (frozenset({"55"}), frozenset({"hefesto_haptica_x"}), frozenset())
 
 
+@pytest.mark.parametrize(("volumes", "nosso", "pedido"), [
+    ((52000, 52000, 0, 0), False, ["52000", "52000", "65536", "65536"]),
+    ((52000, 52000, 0, 0, 7, 8), False, ["52000", "52000", "65536", "65536", "7", "8"]),
+    ((52000, 52000, 0, 9000), False, None),
+    ((0, 0, 0, 0), False, None),
+    ((52000, 52000), False, None),
+    ((52000, 52000, 0, 0), True, None),
+])
+def test_os_motores_do_jogo_que_nascem_calados_reabrem_uma_vez(
+    volumes: tuple[int, ...], nosso: bool, pedido: list[str] | None, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(eh, "_MOTORES_REABERTOS", set())
+    fluxo = _sink_input(300, 366, 78, nome=eh.MARCA_DO_TOCADOR if nosso else "Celeste", pid=1)
+    fluxo["sample_specification"] = f"float32le {len(volumes)}ch 48000Hz"
+    fluxo["volume"] = {f"aux{i}": {"value": v, "value_percent": f"{v * 100 // 65536}%"}
+                       for i, v in enumerate(volumes)}
+    mandados: list[list[str]] = []
+    recusa = [True]
+
+    def runner(argv: list[str]) -> str | None:
+        if argv[1] == "set-sink-input-volume":
+            mandados.append(argv[2:])
+            return None if recusa.pop() else ""
+        if argv[-1] == "sinks":
+            return "78\thefesto_haptica_x\tPipeWire\ts16le 4ch 48000Hz\tRUNNING\n"
+        return json.dumps([fluxo])
+
+    recusa.insert(0, False)
+    for _ in range(4):
+        eh.fluxos_nos_endpoints(["hefesto_haptica_x"], runner)
+    assert mandados == ([["366", *pedido]] * 2 if pedido else [])
+
+
 @pytest.mark.parametrize("nome", NOMES)
 def test_o_laco_do_cabo_se_acha_entre_fluxos_de_nome_perdido(nome: str) -> None:
     laco = _sink_input(300, 366, 76, nome=f"output.{ks.MARCA_DO_LACO_DO_CABO}x", pid=1)

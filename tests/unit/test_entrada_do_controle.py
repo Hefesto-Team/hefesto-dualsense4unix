@@ -9615,6 +9615,7 @@ class _BancaEp:
         os.set_blocking(self.do_jogo, False)
         self.abertas: list[int] = []
         self.pads: list[Any] = []
+        self.visto = b""
 
     def abrir(self, _caminho: str) -> int:
         self.abertas.append(os.dup(self.fonte))
@@ -9650,7 +9651,15 @@ class _BancaEp:
             with contextlib.suppress(BlockingIOError):
                 cru = os.read(self.do_jogo, 65536)
                 if isinstance(self.pads[-1], uhid_ep.UhidDualSense):
-                    return [cru[i + 7:i + 70] for i in range(0, len(cru), 70)]
+                    novos = []
+                    for i in range(0, len(cru), 70):
+                        corpo = cru[i + 7:i + 70]
+                        if corpo[:6] + corpo[7:] != self.visto:
+                            self.visto = corpo[:6] + corpo[7:]
+                            novos.append(corpo)
+                    if novos:
+                        return novos
+                    continue
                 return [e[2:] for e in struct.iter_unpack("llHHi", cru) if e[2]]
             time.sleep(0.002)
         return []
@@ -9676,6 +9685,21 @@ def banca_ep(monkeypatch):
     yield banca
     banca.fechar()
     ep.PROCESSO.parar()
+
+
+def test_com_o_controle_mudo_o_processo_segue_falando_com_o_jogo(banca_ep):
+    pad = banca_ep.dualsense()
+    _quadro_ep(pad)
+    banca_ep.mandar(lx=200)
+    with pad._lock:
+        time.sleep(0.1)
+        with contextlib.suppress(BlockingIOError):
+            os.read(banca_ep.do_jogo, 65536)
+        time.sleep(0.4)
+        cru = os.read(banca_ep.do_jogo, 65536)
+    corpos = [cru[i + 7:i + 70] for i in range(0, len(cru), 70)]
+    assert len(corpos) >= 25 and {c[0] for c in corpos} == {200}
+    assert all((b[6] - a[6]) % 256 == 1 for a, b in itertools.pairwise(corpos))
 
 
 def test_o_jogo_recebe_o_gesto_com_o_servico_ocupado(banca_ep):

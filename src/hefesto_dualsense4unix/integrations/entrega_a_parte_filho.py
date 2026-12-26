@@ -62,6 +62,7 @@ SEM_BATIDA_S: Final = 0.5
 MUDA_S: Final = 0.4
 FILA_VELHA_S: Final = 0.06
 RELATO_NOVO_S: Final = 0.005
+BATIDA_DO_PAD_S: Final = 0.008
 CENTRO: Final = 128
 SEQUENCIA: Final = 6
 DIGITAL: Final = slice(7, 10)
@@ -168,6 +169,7 @@ class Pad:
         self.curva: tuple[Curva, bool] | None = None
         self.do_ps = 0
         self.ultimo: bytes | None = None
+        self.proximo = math.inf
 
     def seguir(self, regra: bytes) -> None:
         self.servico = int.from_bytes(regra[:CORPO], "little")
@@ -204,6 +206,15 @@ class Pad:
                 corpo[SEQUENCIA + 1:] == self.ultimo[SEQUENCIA + 1:]):
             return
         self.ultimo = corpo
+        self._mandar(corpo)
+
+    def bater(self) -> None:
+        if self.ultimo is None or self.no == NO_UINPUT or self.fila:
+            self.proximo = math.inf
+            return
+        self._mandar(self.ultimo)
+
+    def _mandar(self, corpo: bytes) -> None:
         self.seq = (self.seq + 1) & 0xFF
         sai = corpo[:SEQUENCIA] + bytes((self.seq,)) + corpo[SEQUENCIA + 1:]
         lugar = self.lugar
@@ -215,6 +226,7 @@ class Pad:
         if self.no == NO_UHID:
             os.write(self.fd, _CABECA_DO_UHID + sai)
             lugar.contar(1)
+            self.proximo = time.monotonic() + BATIDA_DO_PAD_S
             return
         fila, agora = self.fila, time.monotonic()
         if fila and so_a_amostra_muda(fila[-1][1], sai):
@@ -244,9 +256,11 @@ class Pad:
             try:
                 os.write(self.fd, b"\x01" + self.fila[0][1])
             except BlockingIOError:
+                self.proximo = math.inf
                 return
             self.fila.popleft()
             self.lugar.contar(1)
+            self.proximo = time.monotonic() + BATIDA_DO_PAD_S
 
 
 def o_valor(corpo: bytes, tipo: int, onde: int, liga: int, desliga: int, antes: bool) -> int:
@@ -382,9 +396,13 @@ class Entrega:
             for indice, cursor in list(self.cursores.items()):
                 if agora >= cursor.proximo:
                     self._cuidar(indice, cursor.passo)
+            for indice, pad in list(self.pads.items()):
+                if agora >= pad.proximo and self._cuidar(indice, pad.bater):
+                    self._vigiar_a_fila(indice, pad)
 
     def _prazo(self) -> int | None:
-        proximo = min((c.proximo for c in self.cursores.values()), default=math.inf)
+        proximo = min(
+            (d.proximo for d in (*self.cursores.values(), *self.pads.values())), default=math.inf)
         if proximo is math.inf:
             return None
         return max(0, math.ceil((proximo - time.monotonic()) * 1000))

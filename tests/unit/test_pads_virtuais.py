@@ -2498,6 +2498,79 @@ class TestOVpadNasceNoGadget:
         finally:
             pad.stop()
 
+    @pytest.mark.parametrize("inteiro", [True, False])
+    def test_o_comando_no_formato_do_radio_chega_ao_controle(self, ensaio, inteiro):
+        from hefesto_dualsense4unix.core import ds_output_report as rep
+
+        luzes: list[tuple[int, int, int]] = []
+        gatilhos: list[tuple[str, bytes]] = []
+        pad = ensaio.pad(lightbar_sink=lambda *cor: luzes.append(cor),
+                         trigger_sink=lambda lado, bloco: gatilhos.append((lado, bytes(bloco))))
+        ensaio.enumerado = ("hidraw9", INTERFACE_DO_GADGET)
+        try:
+            assert pad.start() and ensaio.esperar(lambda: pad.is_bound)
+            comum = bytearray(47)
+            comum[0], comum[1] = 0x04, 0x04
+            comum[10:14] = bytes((0x21, 0xFC, 0x03, 0x11))
+            comum[44:47] = bytes((9, 80, 200))
+            time.sleep(0.6)
+            relato = bytearray(rep.build_bt_report(comum))
+            relato[-1] ^= 0 if inteiro else 0xFF
+            ensaio.jogo.send(bytes(relato))
+            assert ensaio.esperar(lambda: pad.output_count + pad.ff_report_estranho_count == 1)
+            assert pad.output_count == int(inteiro)
+            for _ in range(20):
+                pad.pump_ff()
+                time.sleep(0.01)
+            assert luzes == ([(9, 80, 200)] if inteiro else [])
+            assert [(lado, b[:4]) for lado, b in gatilhos] == (
+                [("right", bytes(comum[10:14]))] if inteiro else [])
+        finally:
+            pad.stop()
+
+    def test_com_o_controle_mudo_o_pad_segue_falando_com_o_jogo(self, ensaio):
+        pad = ensaio.pad()
+        ensaio.enumerado = ("hidraw9", INTERFACE_DO_GADGET)
+        try:
+            assert pad.start() and ensaio.esperar(lambda: pad.is_bound)
+            pad.forward_buttons(frozenset({"cross"}))
+            relatos = [ensaio.jogo.recv(512)]
+            fim = time.monotonic() + 0.5
+            while time.monotonic() < fim:
+                relatos.append(ensaio.jogo.recv(512))
+            assert len(relatos) >= 30 and {(len(r), r[0]) for r in relatos} == {(64, 1)}
+            assert relatos[-1][8] & 0x20
+            assert relatos[-1][7] != relatos[-2][7]
+        finally:
+            pad.stop()
+
+    @pytest.mark.parametrize("aberto", [True, False])
+    def test_o_pad_do_uhid_so_fala_sem_parar_com_o_jogo_aberto(self, aberto):
+        import socket
+
+        from hefesto_dualsense4unix.integrations.uhid_gamepad import UhidDualSense
+
+        nosso, jogo = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        nosso.setblocking(False)
+        jogo.setblocking(False)
+        pad = UhidDualSense(player=1)
+        pad._fd, pad._started, pad._game_open = nosso.fileno(), True, aberto
+        pad.forward_buttons(frozenset({"cross"}))
+        pad._emit_if_changed()
+        pad._iniciar_o_fio_do_uhid(nosso.fileno())
+        try:
+            time.sleep(0.4)
+            relatos = []
+            with contextlib.suppress(BlockingIOError):
+                while True:
+                    relatos.append(jogo.recv(512))
+            assert len(relatos) >= 20 if aberto else len(relatos) <= 2
+        finally:
+            pad._parar_o_fio_do_uhid()
+            pad._fd = None
+            nosso.close()
+            jogo.close()
+
     def test_sem_o_contrato_o_vpad_nasce_uhid_e_nao_pede_ao_broker(self, ensaio):
         ensaio.falta = ["usbip_vudc"]
         pad = ensaio.pad()

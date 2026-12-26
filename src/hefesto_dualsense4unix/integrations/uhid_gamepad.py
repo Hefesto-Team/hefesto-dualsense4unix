@@ -5,6 +5,7 @@ import contextlib
 import errno
 import fcntl
 import glob
+import math
 import os
 import re
 import struct
@@ -107,6 +108,7 @@ _TOQUE_MINIMO_TIQUES = 1
 _MAX_EVENTS_PER_PUMP = 64
 
 _UHID_FIO_ACORDA_S = 1.0
+_BATIDA_DO_PAD_S = filho.BATIDA_DO_PAD_S
 
 _FIO_NO_TIQUE_S = 0.005
 
@@ -1159,6 +1161,25 @@ class UhidDualSense(entrega_a_parte.PadAParte):
             self._abrir_a_janela_do_eco(body)
             return True
 
+    _saiu_em: float = float("-inf")
+
+    def _ate_a_batida(self) -> float:
+        if (not self._game_open or self._last_body is None or self._entrega is not None
+                or (self._gadget is not None and self._gadget.fila)):
+            return _UHID_FIO_ACORDA_S
+        falta = self._saiu_em + _BATIDA_DO_PAD_S - time.monotonic()
+        return min(max(falta, 0.0), _BATIDA_DO_PAD_S)
+
+    def _bater(self) -> None:
+        with self._lock:
+            corpo = self._last_body
+            if corpo is None or self._ate_a_batida() > 0:
+                return
+            self._seq = (self._seq + 1) & 0xFF
+            relato = bytearray((_INPUT_REPORT_USB, *corpo))
+            relato[1 + _SEQ_OFFSET] = self._seq
+            self.send_report(bytes(relato))
+
     _janela_direta: bool = False
 
     def _trava_da_entrega(self) -> threading.RLock:
@@ -1274,6 +1295,7 @@ class UhidDualSense(entrega_a_parte.PadAParte):
         return self._started
 
     def send_report(self, report: bytes) -> bool:
+        self._saiu_em = time.monotonic()
         if self._gadget is not None:
             return _enviar_pelo_gadget(self, report)
         if len(report) > HID_MAX_DESCRIPTOR_SIZE:
@@ -1347,6 +1369,7 @@ class UhidDualSense(entrega_a_parte.PadAParte):
         payload_size = struct.unpack("<H", data[4 + HID_MAX_DESCRIPTOR_SIZE:
                                                 6 + HID_MAX_DESCRIPTOR_SIZE])[0]
         report = data[4:4 + min(payload_size, HID_MAX_DESCRIPTOR_SIZE)]
+        report = rep.do_radio_para_o_cabo(report)
         if len(report) < 2 or report[0] != _OUTPUT_REPORT_USB:
             if len(report) >= 1:
                 self._output_id_estranho_count += 1
@@ -1825,11 +1848,12 @@ class UhidDualSense(entrega_a_parte.PadAParte):
     def _atender_o_uhid(self, fd: int, despertador: int, pare: threading.Event) -> None:
         while not pare.is_set():
             try:
-                prontos = prontos_para_ler([fd, despertador], _UHID_FIO_ACORDA_S)
+                prontos = prontos_para_ler([fd, despertador], self._ate_a_batida())
             except (OSError, ValueError):
                 return
             if pare.is_set():
                 return
+            self._bater()
             if fd not in prontos:
                 continue
             while not pare.is_set():
@@ -2979,7 +3003,7 @@ def _fio_do_gadget(pad: UhidDualSense) -> Callable[[int, int, threading.Event], 
         sondador.register(despertador, select.POLLIN)
         while not pare.is_set():
             espera = _GADGET_VIGIA_S if not pad._started or pad._last_body is None else (
-                _UHID_FIO_ACORDA_S
+                pad._ate_a_batida()
             )
             gadget = pad._gadget
             com_fila = gadget is not None and bool(gadget.fila)
@@ -2987,7 +3011,7 @@ def _fio_do_gadget(pad: UhidDualSense) -> Callable[[int, int, threading.Event], 
                 sondador.modify(
                     fd, select.POLLIN | select.POLLPRI | (select.POLLOUT if com_fila else 0)
                 )
-                prontos = dict(sondador.poll(int(espera * 1000)))
+                prontos = dict(sondador.poll(math.ceil(espera * 1000)))
             except (OSError, ValueError) as exc:
                 logger.warning("pad_usb_fio_saiu", err=str(exc), player=pad.player)
                 return
@@ -3004,6 +3028,8 @@ def _fio_do_gadget(pad: UhidDualSense) -> Callable[[int, int, threading.Event], 
             elif pad._last_body is None:
                 with pad._a_trava_da_saida():
                     pad._emit_if_changed(from_reader=True)
+            else:
+                pad._bater()
             if fd in prontos:
                 try:
                     falhou = _drenar_o_gadget(pad, fd, prontos[fd])
