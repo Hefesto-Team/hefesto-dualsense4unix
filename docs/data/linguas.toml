@@ -10,11 +10,13 @@ partida = "pt_BR"
 sem_a_sua = "en"
 
 # As únicas pastas em que outra língua pode existir. `{lingua}` é o código da língua.
+# `docs/process/` é papel de trabalho, fora do git: lá se cita o nome e a frase de outra língua.
 pastas = [
     "po/{lingua}.po",
     "po/plano/{lingua}.tsv",
     "locale/{lingua}/",
     "src/hefesto_dualsense4unix/locale/{lingua}/",
+    "docs/process/",
 ]
 
 # Os atributos da página que levam frase que a tela mostra. O extrator e o tradutor da página usam esta lista.

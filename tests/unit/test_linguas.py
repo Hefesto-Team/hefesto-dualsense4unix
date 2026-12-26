@@ -200,8 +200,10 @@ def test_outra_lingua_so_mora_nas_pastas_das_linguas(tmp_path: Path) -> None:
     aba.parent.mkdir(parents=True)
     aba.write_text('A = "Fechar"\nB = "Profile applied to the controller."\nC = "English"\n', encoding="utf-8")
     guia, da_lingua = tmp_path / "docs/usage/guia.md", tmp_path / "docs/usage/en/guia.md"
+    papel = tmp_path / "docs/process/sprints/papel.md"
     da_lingua.parent.mkdir(parents=True)
-    for arquivo in (guia, da_lingua):
+    papel.parent.mkdir(parents=True)
+    for arquivo in (guia, da_lingua, papel):
         arquivo.write_text("Profile applied to the controller.\n", encoding="utf-8")
     acentuacao.de_outra_lingua.cache_clear()
     try:
@@ -209,6 +211,7 @@ def test_outra_lingua_so_mora_nas_pastas_das_linguas(tmp_path: Path) -> None:
             (2, "Profile applied to the controller."), (3, "English")]
         assert [linha for linha, *_resto in acentuacao.checar_arquivo(guia, tmp_path)] == [1]
         assert acentuacao.checar_arquivo(da_lingua, tmp_path) == []
+        assert acentuacao.checar_arquivo(papel, tmp_path) == []
         assert acentuacao.checar_arquivo(tmp_path / "docs/data/linguas.toml", tmp_path) == []
         antes = guia.read_bytes()
         assert acentuacao.gravar(guia, tmp_path) == 0 and guia.read_bytes() == antes

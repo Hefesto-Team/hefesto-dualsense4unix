@@ -90,6 +90,13 @@
    "de": "    except (KeyError, IndexError, ValueError):\n        return frase.format(**campos)",
    "para": "    except (IndexError, ValueError):\n        return frase.format(**campos)",
    "antigos": []
+  },
+  {
+   "o_que": "o papel de trabalho cita o nome de outra língua sem reprovar no portão",
+   "arquivo": "docs/data/linguas.toml",
+   "de": "    \"docs/process/\",\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": []
