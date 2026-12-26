@@ -2013,3 +2013,14 @@ def test_o_robo_so_fala_a_lingua_que_tem_coluna_de_mensagem(tmp_path: Path, monk
 def test_a_linha_das_linguas_nao_vira_a_descricao_da_pagina() -> None:
     texto = "[Português](A.md) · [English](A.en.md) · [Español](A.es.md)\n\n# A\n\nO que a página diz.\n"
     assert _gerador_da_wiki().primeira_frase(texto) == "O que a página diz."
+
+
+def test_o_robo_carrega_no_python_que_nao_tem_o_tomllib(monkeypatch: pytest.MonkeyPatch) -> None:
+    de_fora = SimpleNamespace(loads=lambda texto: {})
+    monkeypatch.setitem(sys.modules, "tomllib", None)
+    monkeypatch.setitem(sys.modules, "tomli", de_fora)
+    spec = importlib.util.spec_from_file_location("robo_sem_o_tomllib", RAIZ / "scripts/ci/robo.py")
+    modulo = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, "robo_sem_o_tomllib", modulo)
+    spec.loader.exec_module(modulo)
+    assert modulo.tomllib is de_fora

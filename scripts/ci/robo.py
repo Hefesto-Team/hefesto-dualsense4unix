@@ -10,12 +10,16 @@ import os
 import re
 import subprocess
 import sys
-import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
+
+try:
+    import tomllib
+except ModuleNotFoundError:
+    import tomli as tomllib  # type: ignore[no-redef]
 
 RAIZ = Path(__file__).resolve().parents[2]
 API = "https://api.github.com"
