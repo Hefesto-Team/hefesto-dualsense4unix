@@ -1816,7 +1816,8 @@ def test_toda_acao_de_fora_vem_presa_por_sha_e_o_lado_com_chave_nao_baixa_o_pull
     enxuto = (RAIZ / ".github/workflows/enxuto.yml").read_text(encoding="utf-8")
     assert 'git show "$BASE:scripts/enxuto.py"' in enxuto and "\npermissions:\n  contents: read\n" in enxuto
     assert enxuto.index("sha256sum -c") < enxuto.index('python3 "$RUNNER_TEMP/enxuto.py"')
-    assert '"repos/Hefesto-Team/hefesto-dualsense4unix/git/blobs/$ENXUTO_BLOB" > "$RUNNER_TEMP/enxuto.py"\n' in enxuto
+    assert re.search(r'"repos/Hefesto-Team/hefesto-dualsense4unix/git/blobs/\$ENXUTO_BLOB" > "\$RUNNER_TEMP/enxuto.py"\n +echo '
+                     r'"\$ENXUTO_SOMA  \$RUNNER_TEMP/enxuto.py" \| sha256sum -c - \|\| \{ [^\n]+; exit 1; \}\n', enxuto)
     assert "merge_group:" in pr and "scripts/conferir.py --ci" in pr and "cancel-in-progress: true" in pr
     alvos = [f.name for f in FLUXOS if "pull_request_target" in f.read_text(encoding="utf-8")]
     assert alvos == ["chegada.yml"]

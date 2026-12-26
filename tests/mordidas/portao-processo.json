@@ -710,6 +710,13 @@
       "de": "                r\"\\d+\\.\\s\", limpa) or LINHA_DAS_LINGUAS.match(limpa) or (not paragrafo and linha[:1].isspace()):",
       "para": "                r\"\\d+\\.\\s\", limpa) or (not paragrafo and linha[:1].isspace()):",
       "antigos": []
+    },
+    {
+      "o_que": "a soma que não bate só avisa, e o roteiro baixado roda assim mesmo",
+      "arquivo": ".github/workflows/enxuto.yml",
+      "de": "nada rodou\"; exit 1; }\n",
+      "para": "nada rodou\"; }\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
