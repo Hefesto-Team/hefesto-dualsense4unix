@@ -405,7 +405,7 @@ def test_contrato_o_teto_sozinho_no_canal_que_muda_e_recusado(tmp_path: Path) ->
             {"id": nome, "prova": ["x"], "nivel": "simulado", "mesa": [], "roteiro": [espera]}), encoding="utf-8")
         return contrato.ler_cenario(tmp_path / "c.json").roteiro[0]
 
-    with pytest.raises(ValueError, match="use «ausente» com «minimo» logo acima do teto"):
+    with pytest.raises(ValueError, match="use «ausente» com o piso logo acima do teto"):
         le(canal="unidade.fios", maximo=54)
     assert le(canal="unidade.fios", minimo=55, ausente=True).ausente
     assert le(canal="unidade.fios", maximo=54, ate_s=0).maximo == 54
@@ -1544,20 +1544,36 @@ def _recibo_relato(nome: str, estado: str, **mais: Any) -> dict[str, Any]:
     return {"cenario": nome, "nivel": "kernel", "estado": estado, "esperas": [{"visto": [], "porque": ""}], **mais}
 
 
-def test_mapa_cada_corrida_de_cenario_grava_o_recibo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_mapa_a_volta_comum_guarda_o_recibo_fora_da_arvore(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     cru = {"id": "um", "prova": ["roteiro-1"], "nivel": "simulado", "mesa": [], "roteiro": [{"canal": "x", "igual": 1}]}
-    (tmp_path / "um.json").write_text(json.dumps(cru), encoding="utf-8")
-    monkeypatch.setattr(rodar, "CENARIOS", tmp_path)
-    monkeypatch.setattr(rodar, "RECIBOS", tmp_path / "r.csv")
-    monkeypatch.setattr(rodar, "o_commit", lambda *_: "abc")
+    (arvore := tmp_path / "arvore").mkdir()
+    (arvore / "um.json").write_text(json.dumps(cru), encoding="utf-8")
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "estado"))
+    for onde, nome, vale in ((rodar, "CENARIOS", arvore), (rodar, "RECIBOS", arvore / "r.csv"), (mapa, "fonte", list),
+                             (mapa, "RECIBOS", arvore / "r.csv"), (mapa, "conferir", lambda _: []),
+                             (mapa, "somas_dos_cenarios", lambda: contrato.somas_dos_cenarios(arvore))):
+        monkeypatch.setattr(onde, nome, vale)
+    monkeypatch.setattr(rodar, "_git", lambda *pede: SimpleNamespace(
+        stdout="0b41257745120b4125774512"[:int(pede[1][8:])] if pede[0] == "rev-parse" else "", returncode=0))
     monkeypatch.setattr(rodar, "rodar_aqui", lambda *_: [_recibo_relato("um", PASSOU, nivel="simulado")])
     assert rodar.main(["um"]) == 0
-    hoje = contrato.ler_recibos(tmp_path / "r.csv")["um"]
+    assert [x.name for x in arvore.iterdir()] == ["um.json"]
+    hoje = contrato.ler_recibos(contrato.recibos_das_voltas())["um"]
     assert (hoje["soma"], hoje["commit"], hoje["estado"], hoje["onde"]) == (
-        contrato.soma_do_cenario(json.dumps(cru, indent=2)), "abc", "passou", "simulado")
+        contrato.soma_do_cenario(json.dumps(cru, indent=2)), "0b41257745", "passou", "simulado")
+    assert len(hoje["soma"]) == 10
+    assert mapa.main(["conferir"]) == 0 and "1 recibos" in (dito := capsys.readouterr().out) and "--gravar-recibo" in dito
+    velho = {"dois": {**hoje, "cenario": "dois"}}
+    contrato.gravar_recibos({"um": hoje, **velho}, contrato.recibos_das_voltas())
+    assert rodar.main(["--gravar-recibo"]) == 0
+    assert contrato.ler_recibos(arvore / "r.csv") == {"um": hoje}
+    assert mapa.main(["conferir"]) == 0 and "--gravar-recibo" not in capsys.readouterr().out
+    (arvore / "r.csv").unlink()
+    assert rodar.main(["--gravar-recibo", "um"]) == 0 and contrato.ler_recibos(arvore / "r.csv") == {"um": hoje}
     assert hoje["soma"] != contrato.soma_do_cenario(json.dumps({**cru, "mesa": [{"lugar": 1}]}))
-    rodar.guardar_recibos({"um": {**hoje, "data": "2026-01-01", "estado": "reprovou"}}, tmp_path / "r.csv")
-    assert contrato.ler_recibos(tmp_path / "r.csv")["um"] == hoje
+    rodar.guardar_recibos({"um": {**hoje, "data": "2026-01-01", "estado": "reprovou"}}, arvore / "r.csv")
+    assert contrato.ler_recibos(arvore / "r.csv")["um"] == hoje
 
 
 def test_mapa_o_que_nao_rodou_nao_vira_recibo() -> None:

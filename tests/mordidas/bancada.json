@@ -2097,8 +2097,8 @@
   {
    "o_que": "cada corrida de cenário grava o recibo",
    "arquivo": "scripts/bancada/rodar.py",
-   "de": "    guardar_recibos(recibos_de(relatos, somas, commit, date.today().isoformat()), RECIBOS)\n",
-   "para": "    recibos_de(relatos, somas, commit, date.today().isoformat())\n",
+   "de": "    guardar_recibos(recibos_de(relatos, somas, commit, date.today().isoformat()),\n",
+   "para": "    guardar_recibos({},\n",
    "antigos": []
   },
   {
@@ -2177,10 +2177,52 @@
    "de": "    return (isinstance(item, Espera) and teto_sozinho(item) and item.canal in CANAIS_DE_ESTADO and item.ate_s > 0\n",
    "para": "    return (isinstance(item, Espera) and teto_sozinho(item) and item.canal in () and item.ate_s > 0\n",
    "antigos": []
+  },
+  {
+   "o_que": "a volta comum não escreve o recibo na árvore",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "                    RECIBOS if pedido.gravar_recibo else recibos_das_voltas())\n",
+   "para": "                    RECIBOS)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o recibo pedido vai à árvore",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "                    RECIBOS if pedido.gravar_recibo else recibos_das_voltas())\n",
+   "para": "                    recibos_das_voltas())\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a soma do recibo não tem a forma de um endereço de rádio",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "    return hashlib.sha256(json.dumps(json.loads(texto), sort_keys=True).encode()).hexdigest()[:10]\n",
+   "para": "    return hashlib.sha256(json.dumps(json.loads(texto), sort_keys=True).encode()).hexdigest()[:12]\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o commit do recibo não tem a forma de um endereço de rádio",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "    commit = _git(\"rev-parse\", \"--short=10\", ponto or \"HEAD\").stdout.strip()\n",
+   "para": "    commit = _git(\"rev-parse\", \"--short=12\", ponto or \"HEAD\").stdout.strip()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o recibo de outro conteúdo não se leva à árvore",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "            if volta[\"soma\"] == somas.get(nome) and volta != da_arvore.get(nome)\n",
+   "para": "            if volta != da_arvore.get(nome)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o mapa diz como levar à árvore o recibo que ficou fora",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "            print(f\"{len(novos)} recibos de voltas fora da árvore: python3 scripts/bancada/rodar.py --gravar-recibo\")\n",
+   "para": "            pass\n",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 147814,
-  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras).; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê, e o aperto dado com o controle fora do ar (136 474 letras).; em 25/12/2026, as réguas da ausência no mesmo lugar, do jogador lido no aparelho, da ordem dos nós no jogo de mentira, do recibo de cada corrida, do som curto e do teto que vale para toda leitura pedem os testes que faltavam"
+  "valor": 149064,
+  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras).; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê, e o aperto dado com o controle fora do ar (136 474 letras).; em 25/12/2026, as réguas da ausência no mesmo lugar, do jogador lido no aparelho, da ordem dos nós no jogo de mentira, do recibo de cada corrida, do som curto e do teto que vale para toda leitura pedem os testes que faltavam; em 26/12/2026, a volta comum que não escreve na árvore e a soma sem a forma de endereço (149064 letras)"
  }
 }

@@ -31,10 +31,12 @@ from bancada.contrato import (
     Cenario,
     Espera,
     Passo,
+    a_promover,
     gravar_recibos,
     ler_cenario,
     ler_recibos,
-    soma_do_cenario,
+    recibos_das_voltas,
+    somas_dos_cenarios,
 )
 
 PRODUTO = "src/hefesto_dualsense4unix"
@@ -542,10 +544,6 @@ def corridas_de(recibos: Mapping[str, Mapping[str, str]], somas: Mapping[str, st
             if nome in somas and recibo["estado"] == "passou"}
 
 
-def somas_dos_cenarios(pasta: Path = CENARIOS) -> dict[str, str]:
-    return {a.stem: soma_do_cenario(a.read_text(encoding="utf-8")) for a in pasta.glob("**/*.json")}
-
-
 def montar(coisas: Sequence[Coisa], cenarios: Sequence[Cenario], tem: Pecas,
            corridas: Mapping[str, str] | None = None) -> tuple[list[dict[str, str]], int, int]:
     linhas, descoberto, sem_corrida = [], 0, 0
@@ -646,7 +644,7 @@ def ruins_da_catraca(descoberto: int, teto: int = TETO_DESCOBERTO) -> list[str]:
 def ruins_das_corridas(sem_corrida: int, teto: int = TETO_SEM_CORRIDA) -> list[str]:
     if sem_corrida > teto:
         return [f"{sem_corrida} sem corrida, o teto é {teto}: rode com o rodar.py o cenário novo, o que mudou ou o que "
-                "reprovou, e o recibo dele se grava"]
+                "reprovou, e leve o recibo à árvore com --gravar-recibo"]
     if sem_corrida < teto:
         return [f"{sem_corrida} sem corrida: baixe o TETO_SEM_CORRIDA de {teto} para {sem_corrida}"]
     return []
@@ -775,6 +773,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                                   f"{TETO_SEM_CORRIDA} sem corrida")
         if fora := pecas_de_fora():
             print(f"sem {', '.join(fora)} na árvore, o nome de gesto e de canal dos cenários não se conferiu")
+        if novos := a_promover(ler_recibos(recibos_das_voltas()), ler_recibos(RECIBOS), somas_dos_cenarios()):
+            print(f"{len(novos)} recibos de voltas fora da árvore: python3 scripts/bancada/rodar.py --gravar-recibo")
         return int(bool(ruins))
     cenarios, ruins = ler_cenarios()
     if opcoes.ordem == "proximo":

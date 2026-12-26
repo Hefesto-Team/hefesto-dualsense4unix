@@ -33,11 +33,14 @@ from bancada.contrato import (
     Observador,
     Passo,
     Veredito,
+    a_promover,
     gravar_recibos,
     julgar,
     ler_cenario,
     ler_recibos,
+    recibos_das_voltas,
     soma_do_cenario,
+    somas_dos_cenarios,
 )
 
 PASSOU, REPROVOU, NAO_MEDIDO = ESTADOS
@@ -475,7 +478,7 @@ def _git(*pede: str) -> subprocess.CompletedProcess[str]:
 
 
 def o_commit(ponto: str = "") -> str:
-    commit = _git("rev-parse", "--short=12", ponto or "HEAD").stdout.strip()
+    commit = _git("rev-parse", "--short=10", ponto or "HEAD").stdout.strip()
     mudado = not ponto and _git("diff", "--quiet", "HEAD", "--", "src", "scripts", "assets").returncode != 0
     return f"{commit}-mudado" if mudado else commit
 
@@ -497,6 +500,13 @@ def guardar_recibos(novos: Mapping[str, dict[str, str]], arquivo: Path) -> None:
     recibos |= {nome: novo for nome, novo in novos.items() if novo["data"] >= recibos.get(nome, novo)["data"]}
     if novos:
         gravar_recibos(recibos, arquivo)
+
+
+def promover(arquivo: Path) -> int:
+    novos = a_promover(ler_recibos(recibos_das_voltas()), ler_recibos(arquivo), somas_dos_cenarios(CENARIOS))
+    guardar_recibos(novos, arquivo)
+    print(f"recibos levados à árvore: {', '.join(sorted(novos)) or 'nenhum'}")
+    return 0
 
 
 def converter(saidas: Iterable[Path], ponto: str, arquivo: Path) -> int:
@@ -521,9 +531,13 @@ def main(argumentos: Sequence[str] | None = None) -> int:
     ap.add_argument("--dentro", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--recibos-de", metavar="COMMIT",
                     help="converte em recibos as saídas do --saida, dadas no lugar dos cenários")
+    ap.add_argument("--gravar-recibo", action="store_true",
+                    help="grava na árvore o recibo da volta; sem cenário, leva à árvore os das voltas já feitas")
     pedido = ap.parse_args(argumentos)
     if pedido.recibos_de:
         return converter(map(Path, pedido.cenarios), pedido.recibos_de, RECIBOS)
+    if pedido.gravar_recibo and not (pedido.cenarios or pedido.todos or pedido.nivel):
+        return promover(RECIBOS)
     if pedido.vezes < 1:
         ap.error("--vezes começa em 1")
     caminhos = escolher(pedido.cenarios, pedido.todos, pedido.nivel, CENARIOS)
@@ -542,7 +556,8 @@ def main(argumentos: Sequence[str] | None = None) -> int:
         if do_kernel:
             relatos += rodar_na_vm(do_kernel, pedido.vezes, pasta)
     inteiro = fechar(relatos)
-    guardar_recibos(recibos_de(relatos, somas, commit, date.today().isoformat()), RECIBOS)
+    guardar_recibos(recibos_de(relatos, somas, commit, date.today().isoformat()),
+                    RECIBOS if pedido.gravar_recibo else recibos_das_voltas())
     if pedido.saida:
         pedido.saida.write_text(json.dumps(inteiro, ensure_ascii=False, indent=1) + "\n",
                                 encoding="utf-8")

@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import os
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, fields
 from pathlib import Path
@@ -160,7 +161,7 @@ def ler_cenario(caminho: Path) -> Cenario:
         raise ValueError(f"cenário sem nenhuma espera não prova nada: {onde}")
     if solto := next((i.canal for i in roteiro if isinstance(i, Espera) and _solta_o_teto(cru["id"], i)), ""):
         raise ValueError(f"«{solto}» muda enquanto se lê, e o teto sozinho para na primeira leitura; use «ausente» com "
-                         f"«mínimo» logo acima do teto: {onde}")
+                         f"o piso logo acima do teto: {onde}")
     if not cru.get("reproduz") and any(isinstance(i, Espera) and i.morde for i in roteiro):
         raise ValueError(f"«morde» só vale no cenário que diz o defeito em «reproduz»: {onde}")
     if cru["nivel"] == "humano" and not cru.get("porque"):
@@ -170,7 +171,11 @@ def ler_cenario(caminho: Path) -> Cenario:
 
 
 def soma_do_cenario(texto: str) -> str:
-    return hashlib.sha256(json.dumps(json.loads(texto), sort_keys=True).encode()).hexdigest()[:12]
+    return hashlib.sha256(json.dumps(json.loads(texto), sort_keys=True).encode()).hexdigest()[:10]
+
+
+def somas_dos_cenarios(pasta: Path = CENARIOS) -> dict[str, str]:
+    return {a.stem: soma_do_cenario(a.read_text(encoding="utf-8")) for a in pasta.glob("**/*.json")}
 
 
 def ler_recibos(arquivo: Path) -> dict[str, dict[str, str]]:
@@ -180,7 +185,20 @@ def ler_recibos(arquivo: Path) -> dict[str, dict[str, str]]:
         return {linha["cenario"]: linha for linha in csv.DictReader(aberto)}
 
 
+def recibos_das_voltas() -> Path:
+    estado = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state"
+    return Path(estado) / "hefesto-bancada" / "recibos.csv"
+
+
+def a_promover(das_voltas: Mapping[str, dict[str, str]], da_arvore: Mapping[str, dict[str, str]],
+               somas: Mapping[str, str]) -> dict[str, dict[str, str]]:
+    return {nome: volta for nome, volta in das_voltas.items()
+            if volta["soma"] == somas.get(nome) and volta != da_arvore.get(nome)
+            and volta["data"] >= da_arvore.get(nome, volta)["data"]}
+
+
 def gravar_recibos(recibos: Mapping[str, Mapping[str, str]], arquivo: Path) -> None:
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
     with arquivo.open("w", encoding="utf-8", newline="") as aberto:
         escritor = csv.DictWriter(aberto, COLUNAS_DO_RECIBO, lineterminator="\n")
         escritor.writeheader()
