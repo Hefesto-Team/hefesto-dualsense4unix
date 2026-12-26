@@ -17503,7 +17503,9 @@ def test_o_processo_grava_na_pasta_declarada_mesmo_com_o_atalho_trocado_no_meio(
     exigir_caixa_do_bwrap()
     dados = casa_das_fontes / ".local/share"
     (dados / "vizinho/perfis/um").mkdir(parents=True)
-    roteiro = ('cd "$1" && echo novo > jogo/perfis/um/ajuste.toml; '
+    (dados / "jogo/segredo").write_text("de-fora", encoding="utf-8")
+    roteiro = ('for n in /proc/self/fd/*; do cat "$n/../segredo"; done; '
+               'cd "$1" && echo novo > jogo/perfis/um/ajuste.toml; '
                'echo x > jogo/solto; ls -A . jogo; ls -A "$2"')
     with _abertas(casa_das_fontes, ".local/share/jogo/perfis") as pastas:
         if trocar:
@@ -17519,6 +17521,7 @@ def test_o_processo_grava_na_pasta_declarada_mesmo_com_o_atalho_trocado_no_meio(
     assert not list((dados / "vizinho/perfis/um").iterdir())
     assert not (certa / "solto").exists()
     assert "vizinho" not in feito.stdout and ".ssh" not in feito.stdout
+    assert "de-fora" not in feito.stdout
 
 
 def test_o_filho_recebe_as_pastas_que_entraram_e_abre_sem_a_que_falta(
