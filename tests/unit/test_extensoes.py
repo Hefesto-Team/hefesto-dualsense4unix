@@ -5589,10 +5589,12 @@ def test_o_doctor_avisa_quando_falta_o_bwrap(tmp_path):
     saida = subprocess.run([BASH, "-c", roteiro], capture_output=True, text=True,
                            check=True, env={"PATH": str(magro)}).stdout
     assert saida.startswith("WARN bwrap AUSENTE")
-    (magro / "bwrap").symlink_to("/bin/true")
-    saida = subprocess.run([BASH, "-c", roteiro], capture_output=True, text=True,
-                           check=True, env={"PATH": str(magro)}).stdout
-    assert saida.startswith("OK bwrap presente")
+    for ajuda, dito in (("--ro-bind", "WARN bwrap antigo"), ("--bind-fd", "OK bwrap presente")):
+        (magro / "bwrap").write_text(f"#!{BASH}\necho '{ajuda} FD DEST'\n", encoding="utf-8")
+        (magro / "bwrap").chmod(0o755)
+        saida = subprocess.run([BASH, "-c", roteiro], capture_output=True, text=True,
+                               check=True, env={"PATH": str(magro)}).stdout
+        assert saida.startswith(dito)
 
 
 def test_o_doctor_roda_a_conferencia_da_caixa():

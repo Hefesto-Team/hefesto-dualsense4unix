@@ -115,8 +115,10 @@ gravar a pasta de um programa (os ajustes de um jogo, por exemplo) a declara em 
 - **Na caixa:** cada pasta entra gravável, no mesmo caminho dentro da `HOME`, com tudo o que há debaixo dela. Só pasta:
   o arquivo declarado não entra. A pasta que toca uma biblioteca da Steam, por cima ou por dentro, fica de fora.
 - **O que se confere é o que se monta:** o Hefesto abre a pasta pedaço a pedaço, sem seguir atalho, e a caixa monta o
-  descritor aberto (`bwrap --bind-fd`, do bubblewrap 0.10). Com um bwrap que não o tem, nenhuma pasta entra e o processo
-  abre sem elas (o diário do Hefesto diz `mods_bwrap_sem_o_descritor`).
+  descritor aberto (`bwrap --bind-fd`, do bubblewrap 0.10 e das correções de segurança dos mais antigos). Com um bwrap que
+  não o tem, nenhuma pasta entra e o processo abre sem elas (o diário do Hefesto diz `mods_bwrap_sem_o_descritor`, e o
+  `doctor.sh` avisa). Montar `/proc/self/fd/<n>` no lugar não serve: o descritor fica aberto para o processo, que por ele
+  sai da caixa.
 - **A que não existe** na hora de abrir fica de fora, e o processo abre assim mesmo. Ela só aparece na próxima abertura
   do processo. Para alcançar o que nasce depois (o perfil novo de um jogo), declare a pasta de cima, que já existe.
 - **O atalho (link)** na pasta declarada, ou em qualquer pedaço do caminho até ela, deixa a pasta de fora, mesmo quando

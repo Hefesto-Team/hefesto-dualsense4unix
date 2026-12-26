@@ -6837,7 +6837,11 @@ PY
 
 check_caixa_das_extensoes() {
     if command -v bwrap >/dev/null 2>&1; then
-        pass "bwrap presente (as extensões abrem na caixa)"
+        if [[ "$(bwrap --help 2>&1)" == *--bind-fd* ]]; then
+            pass "bwrap presente (as extensões abrem na caixa)"
+        else
+            warn "bwrap antigo — as extensões abrem sem as pastas que pedem, e a lista de jogos delas fica vazia. Atualize o pacote bubblewrap com as correções de segurança da distribuição"
+        fi
         return
     fi
     local pacote="bubblewrap"
