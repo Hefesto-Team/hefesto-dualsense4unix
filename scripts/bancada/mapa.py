@@ -22,7 +22,20 @@ from typing import Any
 if __package__ in (None, ""):
     sys.path[0] = str(Path(__file__).resolve().parents[1])
 
-from bancada.contrato import CENARIOS, MAPA, NIVEIS, RAIZ, Cenario, Espera, Passo, ler_cenario
+from bancada.contrato import (
+    CENARIOS,
+    MAPA,
+    NIVEIS,
+    RAIZ,
+    RECIBOS,
+    Cenario,
+    Espera,
+    Passo,
+    gravar_recibos,
+    ler_cenario,
+    ler_recibos,
+    soma_do_cenario,
+)
 
 PRODUTO = "src/hefesto_dualsense4unix"
 PASSOS = RAIZ / "docs" / "data" / "passos-da-bancada.csv"
@@ -31,6 +44,8 @@ COLUNAS = ("chave", "classe", "onde", "estimulo", "olho", "nivel", "transportes"
            "origem_da_resposta", "falta")
 COLUNAS_DOS_PASSOS = ("passo", "montagem", "minutos", "hoje", "nivel", "chaves", "medida", "sobra", "porque")
 TETO_DESCOBERTO = 1924
+TETO_SEM_CORRIDA = 2055
+VALE, VELHA = "vale", "a corrida é de outro conteúdo"
 MODO_DE_PARTIDA = "dualsense"
 GESTO_DO_MODO = "servico.modo"
 SUPOSTA = "suposta"
@@ -513,28 +528,47 @@ def _falta(coisa: Coisa, regra: Regra, tem: Pecas, provados: set[tuple[str, str]
         if regra.origem == SUPOSTA:
             diz.append("a resposta do aparelho é suposta")
         faltam = pares_de(coisa) - provados
-        if not provados:
-            diz.append("sem cenário")
-        elif faltam:
-            diz.append("sem cenário em " + " e ".join(" ".join(p).strip() for p in sorted(faltam)))
+        if faltam:
+            diz.append(_nos_pares("sem cenário", faltam, coisa))
     return diz
 
 
-def montar(coisas: Sequence[Coisa], cenarios: Sequence[Cenario], tem: Pecas) -> tuple[list[dict[str, str]], int]:
-    linhas, descoberto = [], 0
+def _nos_pares(diz: str, pares: set[tuple[str, str]], coisa: Coisa) -> str:
+    return diz if pares == pares_de(coisa) else f"{diz} em " + " e ".join(" ".join(p).strip() for p in sorted(pares))
+
+
+def corridas_de(recibos: Mapping[str, Mapping[str, str]], somas: Mapping[str, str]) -> dict[str, str]:
+    return {nome: VALE if recibo["soma"] == somas[nome] else VELHA for nome, recibo in recibos.items()
+            if nome in somas and recibo["estado"] == "passou"}
+
+
+def somas_dos_cenarios(pasta: Path = CENARIOS) -> dict[str, str]:
+    return {a.stem: soma_do_cenario(a.read_text(encoding="utf-8")) for a in pasta.glob("**/*.json")}
+
+
+def montar(coisas: Sequence[Coisa], cenarios: Sequence[Cenario], tem: Pecas,
+           corridas: Mapping[str, str] | None = None) -> tuple[list[dict[str, str]], int, int]:
+    linhas, descoberto, sem_corrida = [], 0, 0
     for coisa in coisas:
         regra = regra_de(coisa) or Regra(coisa.chave, "", "")
         citam = [c for c in cenarios if coisa.chave in c.prova]
-        provados = set().union(*(pares_provados(coisa, regra, c) for c in citam))
+        por_corrida: dict[str, set[tuple[str, str]]] = {VALE: set(), VELHA: set(), "": set()}
+        for cenario in citam:
+            por_corrida[(corridas or {}).get(cenario.id, "")] |= pares_provados(coisa, regra, cenario)
+        correu, velhos = por_corrida[VALE], por_corrida[VELHA] - por_corrida[VALE]
+        provados = set().union(*por_corrida.values())
         falta = _falta(coisa, regra, tem, provados) if regra.estimulo or regra.porque else []
+        falta += [_nos_pares(diz, pares, coisa) for diz, pares in
+                  (("sem corrida", provados - correu - velhos), (VELHA, velhos)) if pares]
         descoberto += len(pares_de(coisa) - (set() if regra.origem == SUPOSTA else provados))
+        sem_corrida += len(pares_de(coisa) - (set() if regra.origem == SUPOSTA else correu))
         linhas.append({
             "chave": coisa.chave, "classe": coisa.classe, "onde": coisa.onde, "estimulo": regra.estimulo,
             "olho": regra.olho, "nivel": regra.nivel, "transportes": " ".join(coisa.transportes),
             "modos": " ".join(coisa.modos), "cenarios": " ".join(sorted(c.id for c in citam)),
             "origem_da_resposta": regra.origem, "falta": "; ".join(falta),
         })
-    return linhas, descoberto
+    return linhas, descoberto, sem_corrida
 
 
 def em_csv(linhas: Iterable[Mapping[str, str]]) -> str:
@@ -609,6 +643,20 @@ def ruins_da_catraca(descoberto: int, teto: int = TETO_DESCOBERTO) -> list[str]:
     return []
 
 
+def ruins_das_corridas(sem_corrida: int, teto: int = TETO_SEM_CORRIDA) -> list[str]:
+    if sem_corrida > teto:
+        return [f"{sem_corrida} sem corrida, o teto é {teto}: rode com o rodar.py o cenário novo, o que mudou ou o que "
+                "reprovou, e o recibo dele se grava"]
+    if sem_corrida < teto:
+        return [f"{sem_corrida} sem corrida: baixe o TETO_SEM_CORRIDA de {teto} para {sem_corrida}"]
+    return []
+
+
+def ruins_dos_recibos(recibos: Iterable[str], cenarios: Iterable[str]) -> list[str]:
+    return [f"{nome}: tem recibo e não é mais cenário; rode python3 scripts/bancada/mapa.py gerar"
+            for nome in sorted(set(recibos) - set(cenarios))]
+
+
 def ruins_do_arquivo(novo: Sequence[Mapping[str, str]], texto: str) -> list[str]:
     if texto == em_csv(novo):
         return []
@@ -641,12 +689,14 @@ def ruins_dos_passos(texto: str, chaves: Iterable[str]) -> list[str]:
 def conferir(coisas: Sequence[Coisa]) -> list[str]:
     cenarios, ruins = ler_cenarios()
     tem = pecas()
-    linhas, descoberto = montar(coisas, cenarios, tem)
+    recibos, somas = ler_recibos(RECIBOS), somas_dos_cenarios()
+    linhas, descoberto, sem_corrida = montar(coisas, cenarios, tem, corridas_de(recibos, somas))
     texto = MAPA.read_text(encoding="utf-8") if MAPA.is_file() else ""
     passos = PASSOS.read_text(encoding="utf-8") if PASSOS.is_file() else ""
     return [*ruins, *ruins_das_linhas(linhas), *ruins_dos_cenarios(coisas, cenarios),
             *(ruins_das_pecas(cenarios, tem) if not pecas_de_fora() else []),
             *ruins_do_arquivo(linhas, texto), *ruins_da_catraca(descoberto),
+            *ruins_das_corridas(sem_corrida), *ruins_dos_recibos(recibos, somas),
             *ruins_dos_passos(passos, (c.chave for c in coisas))]
 
 
@@ -721,7 +771,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     coisas = fonte()
     if opcoes.ordem == "conferir":
         ruins = conferir(coisas)
-        print("\n".join(ruins) or f"mapa: {len(coisas)} chaves, {TETO_DESCOBERTO} descobertos")
+        print("\n".join(ruins) or f"mapa: {len(coisas)} chaves, {TETO_DESCOBERTO} descobertos, "
+                                  f"{TETO_SEM_CORRIDA} sem corrida")
         if fora := pecas_de_fora():
             print(f"sem {', '.join(fora)} na árvore, o nome de gesto e de canal dos cenários não se conferiu")
         return int(bool(ruins))
@@ -735,17 +786,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"{coisa.chave} ({coisa.onde}): {falta}", file=sys.stderr)
         print(json.dumps(esqueleto(coisa, regra, faltam), ensure_ascii=False, indent=2))
         return 0
-    linhas, descoberto = montar(coisas, cenarios, pecas())
+    recibos, somas = ler_recibos(RECIBOS), somas_dos_cenarios()
+    linhas, descoberto, sem_corrida = montar(coisas, cenarios, pecas(), corridas_de(recibos, somas))
     if opcoes.ordem == "gerar":
         MAPA.write_text(em_csv(linhas), encoding="utf-8")
-        print("\n".join([*ruins, *ruins_da_catraca(descoberto)]) or "mapa: gerado")
+        gravar_recibos({nome: recibo for nome, recibo in recibos.items() if nome in somas}, RECIBOS)
+        print("\n".join([*ruins, *ruins_da_catraca(descoberto), *ruins_das_corridas(sem_corrida)]) or "mapa: gerado")
         return 0
     for nome in ("classe", "nivel"):
         for valor, quantos in Counter(x[nome] for x in linhas).most_common():
             print(f"{nome:8} {valor:10} {quantos:5}")
     faltas = Counter(p for x in linhas for p in x["falta"].split("; ") if p.startswith("nenhuma"))
     print("\n".join(f"{n:5} {p}" for p, n in faltas.most_common()))
-    print(f"{len(linhas)} chaves, {descoberto} descobertos")
+    print(f"{len(linhas)} chaves, {descoberto} descobertos, {sem_corrida} sem corrida")
     return 0
 
 

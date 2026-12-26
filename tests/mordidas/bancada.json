@@ -2065,10 +2065,73 @@
    "de": "        return [pad.no_nome for pad in self.pads.values()]\n",
    "para": "        return sorted((pad.no_nome for pad in self.pads.values()), key=lambda n: n or 99)\n",
    "antigos": []
+  },
+  {
+   "o_que": "só a corrida que passou conta no mapa",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "            if nome in somas and recibo[\"estado\"] == \"passou\"}\n",
+   "para": "            if nome in somas}\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a corrida de outro conteúdo não conta no mapa",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "    return {nome: VALE if recibo[\"soma\"] == somas[nome] else VELHA for nome, recibo in recibos.items()\n",
+   "para": "    return {nome: VALE for nome, recibo in recibos.items()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o par com cenário e sem corrida diz «sem corrida»",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "                  ((\"sem corrida\", provados - correu - velhos), (VELHA, velhos)) if pares]\n",
+   "para": "                  ((VELHA, velhos),) if pares]\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a conta dos sem corrida não sobe",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "    if sem_corrida > teto:\n",
+   "para": "    if sem_corrida > teto + 1:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o recibo de cenário que saiu sai no gerar",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "        gravar_recibos({nome: recibo for nome, recibo in recibos.items() if nome in somas}, RECIBOS)\n",
+   "para": "        gravar_recibos(recibos, RECIBOS)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "cada corrida de cenário grava o recibo",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "    guardar_recibos(recibos_de(relatos, somas, commit, date.today().isoformat()), RECIBOS)\n",
+   "para": "    recibos_de(relatos, somas, commit, date.today().isoformat())\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o cenário que não rodou não vira recibo",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "    return not engasgou(relato) and (relato[\"estado\"] != NAO_MEDIDO or any(e[\"visto\"] for e in relato[\"esperas\"]))\n",
+   "para": "    return True\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o recibo mais velho não cobre o mais novo",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "    recibos |= {nome: novo for nome, novo in novos.items() if novo[\"data\"] >= recibos.get(nome, novo)[\"data\"]}\n",
+   "para": "    recibos |= novos\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a corrida guardada leva a soma do conteúdo do commit em que rodou",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "        textos = {n: _git(\"show\", f\"{ponto}:{pasta}/{n}.json\").stdout for n in {r[\"cenario\"] for r in relatos}}\n",
+   "para": "        textos = {n: _git(\"show\", f\"HEAD:{pasta}/{n}.json\").stdout for n in {r[\"cenario\"] for r in relatos}}\n",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 140331,
-  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras).; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê, e o aperto dado com o controle fora do ar (136 474 letras).; em 25/12/2026, as réguas da ausência no mesmo lugar, do jogador lido no aparelho e da ordem dos nós no jogo de mentira pedem os testes que faltavam"
+  "valor": 145071,
+  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras).; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê, e o aperto dado com o controle fora do ar (136 474 letras).; em 25/12/2026, as réguas da ausência no mesmo lugar, do jogador lido no aparelho, da ordem dos nós no jogo de mentira e do recibo de cada corrida pedem os testes que faltavam"
  }
 }

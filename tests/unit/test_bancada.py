@@ -1463,8 +1463,8 @@ def test_mapa_cada_lista_do_produto_chega_ao_mapa(mapa_coisas: list[mapa.Coisa])
 
 def test_mapa_o_que_nasce_sem_regra_ou_some_da_fonte_reprova() -> None:
     nova = mapa.Coisa("coisa.nova", "entrada", "x.py")
-    linhas, descoberto = mapa.montar([MAPA_CRUZ, nova], [], MAPA_TUDO)
-    assert descoberto == 5
+    linhas, descoberto, sem_corrida = mapa.montar([MAPA_CRUZ, nova], [], MAPA_TUDO)
+    assert descoberto == sem_corrida == 5
     assert [r.split(":")[0] for r in mapa.ruins_das_linhas(linhas)] == ["coisa.nova"]
     velho = mapa.em_csv(linhas)
     assert mapa.ruins_do_arquivo(linhas, velho) == []
@@ -1482,6 +1482,80 @@ def test_mapa_a_catraca_so_desce() -> None:
     assert mapa.ruins_da_catraca(10, 10) == []
     assert "o teto é 10" in mapa.ruins_da_catraca(11, 10)[0]
     assert "baixe" in mapa.ruins_da_catraca(9, 10)[0]
+    assert mapa.ruins_das_corridas(10, 10) == []
+    assert "o teto é 10" in mapa.ruins_das_corridas(11, 10)[0]
+    assert "baixe" in mapa.ruins_das_corridas(9, 10)[0]
+
+
+@pytest.mark.parametrize("estado, soma, falta, sem_corrida", [
+    ("", "", "sem corrida em dualsense cabo", 4), ("reprovou", "hoje", "sem corrida em dualsense cabo", 4),
+    ("passou", "ontem", "a corrida é de outro conteúdo em dualsense cabo", 4), ("passou", "hoje", "", 3)])
+def test_mapa_so_a_corrida_que_passou_com_o_conteudo_de_hoje_conta(
+        estado: str, soma: str, falta: str, sem_corrida: int) -> None:
+    um = _mapa_cenario(_mapa_aperta(), Espera("jogo.botao", 1, "cross"))
+    corridas = mapa.corridas_de({"um": {"estado": estado, "soma": soma}} if estado else {}, {"um": "hoje"})
+    linhas, descoberto, sem = mapa.montar([MAPA_CRUZ], [um], MAPA_TUDO, corridas)
+    assert (descoberto, sem) == (3, sem_corrida)
+    assert linhas[0]["falta"].split("; ")[1:] == ([falta] if falta else [])
+
+
+def test_mapa_o_recibo_sem_cenario_reprova_e_sai_no_gerar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    recibo = {**dict.fromkeys(contrato.COLUNAS_DO_RECIBO, "x"), "cenario": "sumido"}
+    assert "gerar" in mapa.ruins_dos_recibos(["sumido", "um"], ["um"])[0]
+    for nome, vale in (("RECIBOS", tmp_path / "r.csv"), ("MAPA", tmp_path / "m.csv")):
+        monkeypatch.setattr(mapa, nome, vale)
+    contrato.gravar_recibos({"sumido": recibo}, tmp_path / "r.csv")
+    assert contrato.ler_recibos(tmp_path / "r.csv") == {"sumido": recibo}
+    monkeypatch.setattr(mapa, "fonte", lambda: [MAPA_CRUZ])
+    assert mapa.main(["gerar"]) == 0 and contrato.ler_recibos(tmp_path / "r.csv") == {}
+
+
+def _recibo_relato(nome: str, estado: str, **mais: Any) -> dict[str, Any]:
+    return {"cenario": nome, "nivel": "kernel", "estado": estado, "esperas": [{"visto": [], "porque": ""}], **mais}
+
+
+def test_mapa_cada_corrida_de_cenario_grava_o_recibo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    cru = {"id": "um", "prova": ["roteiro-1"], "nivel": "simulado", "mesa": [], "roteiro": [{"canal": "x", "igual": 1}]}
+    (tmp_path / "um.json").write_text(json.dumps(cru), encoding="utf-8")
+    monkeypatch.setattr(rodar, "CENARIOS", tmp_path)
+    monkeypatch.setattr(rodar, "RECIBOS", tmp_path / "r.csv")
+    monkeypatch.setattr(rodar, "o_commit", lambda *_: "abc")
+    monkeypatch.setattr(rodar, "rodar_aqui", lambda *_: [_recibo_relato("um", PASSOU, nivel="simulado")])
+    assert rodar.main(["um"]) == 0
+    hoje = contrato.ler_recibos(tmp_path / "r.csv")["um"]
+    assert (hoje["soma"], hoje["commit"], hoje["estado"], hoje["onde"]) == (
+        contrato.soma_do_cenario(json.dumps(cru, indent=2)), "abc", "passou", "simulado")
+    assert hoje["soma"] != contrato.soma_do_cenario(json.dumps({**cru, "mesa": [{"lugar": 1}]}))
+    rodar.guardar_recibos({"um": {**hoje, "data": "2026-01-01", "estado": "reprovou"}}, tmp_path / "r.csv")
+    assert contrato.ler_recibos(tmp_path / "r.csv")["um"] == hoje
+
+
+def test_mapa_o_que_nao_rodou_nao_vira_recibo() -> None:
+    engasgo = [{"visto": [1], "porque": rodar.ENGASGOU}]
+    relatos = [_recibo_relato("a", NAO_MEDIDO), _recibo_relato("b", PASSOU), _recibo_relato("b", NAO_MEDIDO, esperas=engasgo),
+               _recibo_relato("c", PASSOU), _recibo_relato("c", REPROVOU), _recibo_relato("de_fora", PASSOU),
+               _recibo_relato("d", NAO_MEDIDO, esperas=[{"visto": [1], "porque": "não viu"}])]
+    recibos = rodar.recibos_de(relatos, dict.fromkeys("abcd", "s"), "abc", "2026-12-25")
+    assert {n: (r["estado"], r["onde"]) for n, r in recibos.items()} == {
+        "b": ("passou", "máquina virtual"), "c": ("reprovou", "máquina virtual"), "d": ("não medido", "máquina virtual")}
+
+
+def test_mapa_a_corrida_guardada_vira_recibo_do_conteudo_do_commit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    pedidos: list[tuple[str, ...]] = []
+
+    def git(*pede: str) -> SimpleNamespace:
+        pedidos.append(pede)
+        return SimpleNamespace(stdout='{"id": "um"}' if "um.json" in pede[-1] else "", returncode=0)
+
+    monkeypatch.setattr(rodar, "_git", git)
+    monkeypatch.setattr(rodar, "RECIBOS", tmp_path / "r.csv")
+    saida = tmp_path / "s.json"
+    saida.write_text(json.dumps({"relatos": [_recibo_relato("um", PASSOU), _recibo_relato("dois", PASSOU)]}), encoding="utf-8")
+    os.utime(saida, (1766577600, 1766577600))
+    assert rodar.main(["--recibos-de", "abc", str(saida)]) == 0
+    recibos = contrato.ler_recibos(tmp_path / "r.csv")
+    assert [(r["soma"], r["data"]) for r in recibos.values()] == [(contrato.soma_do_cenario('{"id": "um"}'), "2025-12-24")]
+    assert ("show", "abc:scripts/bancada/cenarios/um.json") in pedidos
 
 
 def test_mapa_o_coberto_se_conta_por_modo_transporte_e_lugar() -> None:
@@ -1532,7 +1606,7 @@ def test_mapa_o_defeito_aberto_nao_cobre_e_o_nome_que_ninguem_tem_reprova() -> N
 
 def test_mapa_a_falta_diz_a_peca_a_combinacao_e_o_suposto() -> None:
     um = _mapa_cenario(_mapa_aperta(), Espera("jogo.botao", 1, "cross"))
-    linhas, descoberto = mapa.montar([MAPA_CRUZ], [um], MAPA_TUDO)
+    linhas, descoberto, _ = mapa.montar([MAPA_CRUZ], [um], MAPA_TUDO, {"um": mapa.VALE})
     assert (descoberto, linhas[0]["cenarios"]) == (3, "um")
     assert linhas[0]["falta"] == "sem cenário em dualsense radio e xbox cabo e xbox radio"
     assert "nenhuma peça faz" in mapa.montar([MAPA_CRUZ], [um], mapa.Pecas())[0][0]["falta"]

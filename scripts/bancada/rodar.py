@@ -11,8 +11,9 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +25,7 @@ from bancada.contrato import (
     ESTADOS,
     NIVEIS,
     RAIZ,
+    RECIBOS,
     Cenario,
     Espera,
     Estimulo,
@@ -31,8 +33,11 @@ from bancada.contrato import (
     Observador,
     Passo,
     Veredito,
+    gravar_recibos,
     julgar,
     ler_cenario,
+    ler_recibos,
+    soma_do_cenario,
 )
 
 PASSOU, REPROVOU, NAO_MEDIDO = ESTADOS
@@ -55,6 +60,7 @@ TENTATIVAS_NO_ENGASGO = 3
 ENGASGOU = "a máquina virtual engasgou"
 RELATORIOS = "relatorios.jsonl"
 DA_MAQUINA_NUA = ("maquina.instala", "maquina.desinstala")
+ONDE = {"kernel": "máquina virtual", "pousado": "pousado", "simulado": "simulado"}
 
 
 @dataclass
@@ -464,6 +470,47 @@ def fechar(relatos: Sequence[dict[str, Any]]) -> dict[str, Any]:
             "relatos": list(relatos)}
 
 
+def _git(*pede: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", *pede], cwd=RAIZ, capture_output=True, text=True, check=False)
+
+
+def o_commit(ponto: str = "") -> str:
+    commit = _git("rev-parse", "--short=12", ponto or "HEAD").stdout.strip()
+    mudado = not ponto and _git("diff", "--quiet", "HEAD", "--", "src", "scripts", "assets").returncode != 0
+    return f"{commit}-mudado" if mudado else commit
+
+
+def rodou(relato: dict[str, Any]) -> bool:
+    return not engasgou(relato) and (relato["estado"] != NAO_MEDIDO or any(e["visto"] for e in relato["esperas"]))
+
+
+def recibos_de(relatos: Sequence[dict[str, Any]], somas: Mapping[str, str], commit: str,
+               dia: str) -> dict[str, dict[str, str]]:
+    valem = [r for r in relatos if rodou(r) and r["cenario"] in somas]
+    onde = {r["cenario"]: ONDE[r["nivel"]] for r in valem}
+    return {nome: {"cenario": nome, "soma": somas[nome], "commit": commit, "estado": DITO[estado], "data": dia,
+                   "onde": onde[nome]} for nome, estado in fechar(valem)["cenarios"].items()}
+
+
+def guardar_recibos(novos: Mapping[str, dict[str, str]], arquivo: Path) -> None:
+    recibos = ler_recibos(arquivo)
+    recibos |= {nome: novo for nome, novo in novos.items() if novo["data"] >= recibos.get(nome, novo)["data"]}
+    if novos:
+        gravar_recibos(recibos, arquivo)
+
+
+def converter(saidas: Iterable[Path], ponto: str, arquivo: Path) -> int:
+    for saida in saidas:
+        relatos = json.loads(saida.read_text(encoding="utf-8"))["relatos"]
+        pasta = CENARIOS.relative_to(RAIZ).as_posix()
+        textos = {n: _git("show", f"{ponto}:{pasta}/{n}.json").stdout for n in {r["cenario"] for r in relatos}}
+        somas = {nome: soma_do_cenario(texto) for nome, texto in textos.items() if texto}
+        novos = recibos_de(relatos, somas, o_commit(ponto), date.fromtimestamp(saida.stat().st_mtime).isoformat())
+        guardar_recibos(novos, arquivo)
+        print(f"{saida.name}: {', '.join(r['estado'] for r in novos.values()) or 'sem recibo'}")
+    return 0
+
+
 def main(argumentos: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="roda os cenários da bancada")
     ap.add_argument("cenarios", nargs="*")
@@ -472,7 +519,11 @@ def main(argumentos: Sequence[str] | None = None) -> int:
     ap.add_argument("--vezes", type=int, default=1)
     ap.add_argument("--saida", type=Path)
     ap.add_argument("--dentro", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--recibos-de", metavar="COMMIT",
+                    help="converte em recibos as saídas do --saida, dadas no lugar dos cenários")
     pedido = ap.parse_args(argumentos)
+    if pedido.recibos_de:
+        return converter(map(Path, pedido.cenarios), pedido.recibos_de, RECIBOS)
     if pedido.vezes < 1:
         ap.error("--vezes começa em 1")
     caminhos = escolher(pedido.cenarios, pedido.todos, pedido.nivel, CENARIOS)
@@ -481,6 +532,8 @@ def main(argumentos: Sequence[str] | None = None) -> int:
     if pedido.dentro:
         relatos = rodar_aqui(caminhos, pedido.vezes, Path(os.environ["BANCADA_SAIDA"]) / RELATORIOS)
         return SAIDA[fechar(relatos)["estado"]]
+    commit = o_commit()
+    somas = {c.stem: soma_do_cenario(c.read_text(encoding="utf-8")) for c in caminhos if c.is_relative_to(CENARIOS)}
     with tempfile.TemporaryDirectory(prefix="bancada-") as temporaria:
         pasta = Path(temporaria)
         do_kernel = [c for c in caminhos if ler_cenario(c).nivel == "kernel"]
@@ -489,6 +542,7 @@ def main(argumentos: Sequence[str] | None = None) -> int:
         if do_kernel:
             relatos += rodar_na_vm(do_kernel, pedido.vezes, pasta)
     inteiro = fechar(relatos)
+    guardar_recibos(recibos_de(relatos, somas, commit, date.today().isoformat()), RECIBOS)
     if pedido.saida:
         pedido.saida.write_text(json.dumps(inteiro, ensure_ascii=False, indent=1) + "\n",
                                 encoding="utf-8")

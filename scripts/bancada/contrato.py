@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import csv
+import hashlib
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, fields
@@ -9,6 +11,8 @@ from typing import Any, Literal, Protocol, runtime_checkable
 RAIZ = Path(__file__).resolve().parents[2]
 CENARIOS = RAIZ / "scripts" / "bancada" / "cenarios"
 MAPA = RAIZ / "docs" / "data" / "mapa-da-bancada.csv"
+RECIBOS = RAIZ / "docs" / "data" / "recibos-da-bancada.csv"
+COLUNAS_DO_RECIBO = ("cenario", "soma", "commit", "estado", "data", "onde")
 
 Transporte = Literal["cabo", "radio"]
 Modelo = Literal["dualsense", "edge", "dualshock4", "externo"]
@@ -144,6 +148,24 @@ def ler_cenario(caminho: Path) -> Cenario:
         raise ValueError(f"o cenário que pede uma pessoa diz por quê em «porque»: {onde}")
     mesa = tuple(Aparelho(**_conhecidas(a, Aparelho, f"{onde}, na mesa")) for a in cru["mesa"])
     return Cenario(**{**cru, "prova": tuple(cru["prova"]), "mesa": mesa, "roteiro": roteiro})
+
+
+def soma_do_cenario(texto: str) -> str:
+    return hashlib.sha256(json.dumps(json.loads(texto), sort_keys=True).encode()).hexdigest()[:12]
+
+
+def ler_recibos(arquivo: Path) -> dict[str, dict[str, str]]:
+    if not arquivo.is_file():
+        return {}
+    with arquivo.open(encoding="utf-8", newline="") as aberto:
+        return {linha["cenario"]: linha for linha in csv.DictReader(aberto)}
+
+
+def gravar_recibos(recibos: Mapping[str, Mapping[str, str]], arquivo: Path) -> None:
+    with arquivo.open("w", encoding="utf-8", newline="") as aberto:
+        escritor = csv.DictWriter(aberto, COLUNAS_DO_RECIBO, lineterminator="\n")
+        escritor.writeheader()
+        escritor.writerows(recibos[nome] for nome in sorted(recibos))
 
 
 def julgar(espera: Espera, visto: Sequence[Leitura]) -> Veredito:
