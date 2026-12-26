@@ -2397,6 +2397,12 @@ def _lancador_de_fabrica(mod_id: str, bloco: object, pasta: Path) -> LancadorDeF
                    if "reposicao" in so_de_fabrica else None))
 
 
+def o_lancador_da_pasta(mod_id: str, bloco: object, pasta: Path) -> LancadorDaModificacao:
+    if pasta.resolve().parent == PASTA_DE_FABRICA.resolve():
+        return _lancador_de_fabrica(mod_id, bloco, pasta).bloco
+    return lancador_da_modificacao(mod_id, bloco, pasta)
+
+
 def _ler_de_fabrica(arquivo: Path) -> LancadorDeFabrica:
     try:
         bruto = json.loads(arquivo.read_text(encoding="utf-8"))

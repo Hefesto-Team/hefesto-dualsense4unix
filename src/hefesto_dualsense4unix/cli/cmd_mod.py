@@ -611,7 +611,7 @@ def _dizer_os_jogos_da_casa(manifesto: Any, pasta: Path, casa: Path | None,
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
     from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError, na_casa
 
-    bloco = censo.lancador_da_modificacao(manifesto.id, manifesto.lancador, pasta) \
+    bloco = censo.o_lancador_da_pasta(manifesto.id, manifesto.lancador, pasta) \
         if manifesto.lancador is not None else None
     if bloco is None or bloco.leitor is None:
         raise InstalacaoRecusadaError(f"«{manifesto.nome}» não tem leitor de jogos.")
@@ -634,7 +634,7 @@ def _dizer_os_jogos_da_casa(manifesto: Any, pasta: Path, casa: Path | None,
 def _dizer_os_jogos_sem_atalho(manifesto: Any, pasta: Path, ler: bool) -> None:
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 
-    bloco = censo.lancador_da_modificacao(manifesto.id, manifesto.lancador, pasta) \
+    bloco = censo.o_lancador_da_pasta(manifesto.id, manifesto.lancador, pasta) \
         if manifesto.lancador is not None else None
     if bloco is None or not bloco.atalhos_dos_jogos or bloco.leitor is None:
         return

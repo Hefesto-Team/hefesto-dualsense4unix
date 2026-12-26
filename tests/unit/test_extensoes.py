@@ -23226,3 +23226,14 @@ def test_no_webkit_o_selo_sem_chave_nao_acende_no_clique():
         SELO_SEM_CHAVE_E67, "o selo sem chave acendeu no clique sem gesto nenhum", lido[0])
     assert lido[0]["depois"]["jogo"] == "true", (
         SELO_SEM_CHAVE_E67, "o selo com chave deixou de acender no clique", lido[0])
+
+
+@pytest.mark.parametrize("nome", sorted(
+    p.parent.name for p in censo.PASTA_DE_FABRICA.glob("*/hefesto-mod.json")))
+def test_o_validar_confere_o_lancador_de_fabrica_e_recusa_a_copia_dele(nome, tmp_path):
+    de_fabrica = censo.PASTA_DE_FABRICA / nome
+    resultado = _rodar("validar", str(de_fabrica), "--ler-os-jogos")
+    assert resultado.exit_code == 0, resultado.output
+    copia = shutil.copytree(de_fabrica, tmp_path / nome)
+    resultado = _rodar("validar", str(copia))
+    assert resultado.exit_code == 1 and "que não existe" in resultado.output

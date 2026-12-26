@@ -1008,10 +1008,10 @@ def _conferir_o_lancador(manifesto: Manifesto, pasta: Path) -> None:
     if "lancador" not in manifesto.permissoes:
         raise InstalacaoRecusadaError(
             "O hefesto-mod.json tem o bloco «lancador» sem a permissão «lancador».")
-    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import lancador_da_modificacao
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import o_lancador_da_pasta
 
     try:
-        lancador_da_modificacao(manifesto.id, manifesto.lancador, pasta)
+        o_lancador_da_pasta(manifesto.id, manifesto.lancador, pasta)
     except ValueError as exc:
         raise InstalacaoRecusadaError(f"No hefesto-mod.json, {exc}.") from exc
 
