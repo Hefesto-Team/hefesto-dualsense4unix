@@ -1384,6 +1384,17 @@ def test_o_preparo_parado_no_meio_se_refaz_mesmo_com_a_opcao_de_volta(lar_e3, tm
     assert instalador.pede_o_preparo("exemplo", lar_e3) is None
 
 
+def test_a_versao_que_passa_a_preparar_de_novo_o_diz_antes_do_sim(lar_e3, tmp_path):
+    instalar(str(_fonte_e3(tmp_path, opcoes=_CHAVES_DO_PREPARO)), lugares=lar_e3)
+    _ligar(lar_e3)
+    fonte = _fonte_e3(tmp_path, versao="0.2.0", opcoes=_CHAVES_DO_PREPARO,
+                      preparar_de_novo={"opcoes": ["sdl3"]})
+    motivo = instalador._o_que_segura_a_atualizacao(
+        lar_e3, _entrada(lar_e3), "local", mf.ler_manifesto(fonte))
+    assert motivo == ("A versão 0.2.0 roda o preparo de novo, fora da caixa."
+                      " Roda de novo quando muda: «SDL3».")
+
+
 def test_o_preparo_que_falha_deixa_a_extensao_desligada_com_o_motivo(lar_e3, tmp_path):
     fonte = _fonte_e3(tmp_path)
     instalar(str(fonte), lugares=lar_e3)

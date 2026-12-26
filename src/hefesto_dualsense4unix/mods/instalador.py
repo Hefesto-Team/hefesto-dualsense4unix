@@ -1774,11 +1774,12 @@ def _o_que_segura_a_atualizacao(
     if aviso_por_ver(anterior, manifesto):
         return f"A versão {manifesto.versao} traz outro aviso."
     if _preparo_novo(lg, anterior, manifesto):
-        return f"A versão {manifesto.versao} traz um preparo novo."
+        return f"A versão {manifesto.versao} traz um preparo novo.{_quando_de_novo(manifesto)}"
     if anterior.origem == "oficial" and tipo != "oficial":
         return f"A tag da versão {manifesto.versao} não confere com a chave oficial."
     if manifesto.preparar:
-        return f"A versão {manifesto.versao} roda o preparo de novo, fora da caixa."
+        return (f"A versão {manifesto.versao} roda o preparo de novo, fora da caixa."
+                f"{_quando_de_novo(manifesto)}")
     if a_substituir:
         return _quem_toma_o_lugar(ler_registro(lg.registro), manifesto, a_substituir)
     return ""
