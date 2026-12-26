@@ -6,6 +6,7 @@ acentuacao,"O projeto escreve português com acento. As palavras da lista foram 
 glifos,"O projeto não usa emoji em código nem em texto. Os que vieram saíram sozinhos; se algum for mesmo preciso num teste, escreva `chr(0x...)`."
 mapa-da-suite,"`docs/data/mapa-da-suite.csv` é gerado a partir dos testes e foi refeito. Se sobrou diferença, o gerador não aceitou um arquivo de teste novo: o teste fica onde está, e quem mantém o leva para o arquivo da área."
 mapa-da-bancada,`docs/data/mapa-da-bancada.csv` é gerado e foi refeito com `python3 scripts/bancada/mapa.py gerar`.
+linguas,"O catálogo das línguas (`po/` e os compilados) é gerado a partir da tela e foi refeito com `python3 scripts/linguas.py sincronizar`. Se sobrou algo, a lista abaixo diz a linha do `po/` e o conserto; frase sem tradução não reprova."
 icones,Os ícones são gerados do desenho e foram refeitos com `bash scripts/gerar_icones.sh`.
 anonimato,"Entrou no repositório um nome de pessoa, um caminho da sua máquina ou outro dado pessoal, e ele ficaria público para sempre. Troque pelo que a linha abaixo indica e confira com `bash scripts/check_anonymity.sh`."
 endereco-de-radio,"Entrou o endereço de um controle de verdade. Em teste e em documento use só as faixas de mentira `aa:bb:cc`, `02:fe:` e `e8:47:3a`; confira com `python3 scripts/check_endereco_de_radio.py`."

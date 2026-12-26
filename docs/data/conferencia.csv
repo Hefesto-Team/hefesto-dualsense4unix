@@ -6,6 +6,7 @@ acentuacao,português com acentuação,conserta,,,commit,,,portao:acentuacao,{py
 glifos,nenhum emoji em código nem texto,conserta,,,commit,,,portao:glifos,{py} scripts/validar-glifos.py --gravar {arquivos},,acentuacao-e-glifos
 mapa-da-suite,o mapa dos testes acompanha os arquivos de teste,conserta,,,pr,tests/* scripts/mapa_da_suite.py docs/data/mapa-da-suite*.csv,,{py} scripts/mapa_da_suite.py --conferir,{py} scripts/mapa_da_suite.py,,conferencia-para-quem-chega
 mapa-da-bancada,o mapa da bancada acompanha as ferramentas dela,conserta,,,pr,scripts/bancada/* docs/data/mapa-da-bancada.csv docs/data/passos-da-bancada.csv,,portao:mapa-da-bancada,{py} scripts/bancada/mapa.py gerar,7,conferencia-para-quem-chega
+linguas,o catálogo das línguas acompanha as frases da tela,conserta,,,pr,src/hefesto_dualsense4unix/* po/* docs/data/linguas.toml scripts/linguas.py scripts/i18n_compile.sh,bin:msgfmt,portao:linguas,{py} scripts/linguas.py sincronizar,,conferencia-para-quem-chega
 icones,os ícones gerados acompanham o desenho,conserta,,,pr,assets/* scripts/gerar_icones.sh,bin:rsvg-convert,portao:icones,bash scripts/gerar_icones.sh,7,conferencia-para-quem-chega
 anonimato,"nome de pessoa, caminho de máquina ou rastro pessoal",trava,,dado pessoal,commit,,,portao:anonimato,,,dado-pessoal-fica-fora
 endereco-de-radio,endereço de controle de verdade,trava,,dado pessoal,commit,,,portao:endereco-de-radio,,,dado-pessoal-fica-fora
