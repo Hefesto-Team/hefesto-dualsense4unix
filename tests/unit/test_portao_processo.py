@@ -1680,35 +1680,6 @@ def test_sem_o_aplicativo_o_robo_so_comenta_e_nunca_diz_verde_do_que_nao_fechou(
     assert "if: steps.app.outputs.token != ''\n" in semana and "github.token" not in semana
 
 
-@pytest.mark.parametrize(("titulo", "corpo", "lingua"), [
-    ("fix(som): corrige el volumen", "Este cambio arregla el volumen cuando el mando se conecta por cable. También añade una prueba.", "es"),
-    ("Fix the volume", "The volume was wrong when the controller is on cable.", "en"),
-    ("Corrige le volume", "Cette modification corrige le volume quand la manette est dans le port. Les tests sont verts.", "en"),
-    ("修复音量", "这个更改修复了控制器的音量", "en"),
-    ("Korjaa volyymi", "Tämä muutos korjaa volyymin kun ohjain liitetään kaapelilla. Lisäsin myös testin joka varmistaa sen "
-     "arvo pysyy samana vaikka ohjain irrotetaan ja kytketään uudelleen toiseen porttiin koneen ollessa käynnissä", "en"),
-    ("Conserta o volume", "O volume estava errado quando o controle entra pelo cabo.", "pt"),
-    ("typo", None, "pt"),
-])
-def test_o_robo_fala_primeiro_a_lingua_de_quem_enviou(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, titulo: str, corpo: str | None, lingua: str) -> None:
-    modelo = (RAIZ / ".github/PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8").replace("- [ ]", "- [x]")
-    github = _PullRequestDeMentira(tmp_path, monkeypatch, conclusao="action_required")
-    for escrito in (corpo, f"{modelo}\n{corpo or ''}"):
-        github.pr.update(title=titulo, body=escrito)
-        github.escritas.clear()
-        dito = github.rodar()[0]
-        na_frente, *recolhidas = dito.split("<details>")
-        assert robo.as_falas(lingua)["robo.espera"] in na_frente and dito.count(robo.MARCA) == 1
-        assert len(recolhidas) == 2 and all(
-            robo.as_falas(outra)["robo.espera"] in "".join(recolhidas) for outra in {"pt", "en", "es"} - {lingua})
-    monkeypatch.setattr(robo, "TETO_DO_COMENTARIO", 10)
-    github.escritas.clear()
-    assert github.rodar()[0] == na_frente.strip()
-    for fluxo in ("chegada.yml", "conserto.yml"):
-        assert "\n            .github/PULL_REQUEST_TEMPLATE.md\n" in (RAIZ / ".github/workflows" / fluxo).read_text(encoding="utf-8")
-
-
 def test_o_que_nao_veio_na_resposta_do_github_se_diz_nao_conferido_e_nunca_aprova(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     falas = robo.as_falas()
@@ -2000,3 +1971,46 @@ def test_a_extensao_nasce_com_o_fluxo_do_projeto_e_a_que_ja_existe_o_recebe_por_
     assert do_projeto.count("working-directory: mod\n") == 2 and 'open("mod/hefesto-mod.json"' in do_projeto
     assert "continue-on-error: ${{ !inputs.conferidor-trava }}" in do_projeto
     assert not re.search(r"run:[^\n]*\$\{\{|^\s+(sudo|python3?|git|printf) [^\n]*\$\{\{", do_projeto, re.M)
+
+
+@pytest.mark.parametrize(("titulo", "corpo", "lingua"), [
+    ("fix(som): corrige el volumen", "Este cambio arregla el volumen cuando el mando se conecta por cable. También añade una prueba.", "es"),
+    ("Fix the volume", "The volume was wrong when the controller is on cable.", "en"),
+    ("Corrige le volume", "Cette modification corrige le volume quand la manette est dans le port. Les tests sont verts.", "en"),
+    ("修复音量", "这个更改修复了控制器的音量", "en"),
+    ("Korjaa volyymi", "Tämä muutos korjaa volyymin kun ohjain liitetään kaapelilla. Lisäsin myös testin joka varmistaa sen "
+     "arvo pysyy samana vaikka ohjain irrotetaan ja kytketään uudelleen toiseen porttiin koneen ollessa käynnissä", "en"),
+    ("Conserta o volume", "O volume estava errado quando o controle entra pelo cabo.", "pt"),
+    ("typo", None, "pt"),
+])
+def test_o_robo_fala_primeiro_a_lingua_de_quem_enviou(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, titulo: str, corpo: str | None, lingua: str) -> None:
+    modelo = (RAIZ / ".github/PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8").replace("- [ ]", "- [x]")
+    github = _PullRequestDeMentira(tmp_path, monkeypatch, conclusao="action_required")
+    for escrito in (corpo, f"{modelo}\n{corpo or ''}"):
+        github.pr.update(title=titulo, body=escrito)
+        github.escritas.clear()
+        dito = github.rodar()[0]
+        na_frente, *recolhidas = dito.split("<details>")
+        assert robo.as_falas(lingua)["robo.espera"] in na_frente and dito.count(robo.MARCA) == 1
+        assert len(recolhidas) == 2 and all(
+            robo.as_falas(outra)["robo.espera"] in "".join(recolhidas) for outra in {"pt", "en", "es"} - {lingua})
+    monkeypatch.setattr(robo, "TETO_DO_COMENTARIO", 10)
+    github.escritas.clear()
+    assert github.rodar()[0] == na_frente.strip()
+    for fluxo in ("chegada.yml", "conserto.yml"):
+        assert "\n            .github/PULL_REQUEST_TEMPLATE.md\n" in (RAIZ / ".github/workflows" / fluxo).read_text(encoding="utf-8")
+
+
+def test_o_robo_so_fala_a_lingua_que_tem_coluna_de_mensagem(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    lista = tmp_path / "docs/data/linguas.toml"
+    lista.parent.mkdir(parents=True)
+    lista.write_text((RAIZ / "docs/data/linguas.toml").read_text(encoding="utf-8")
+                     + '\n[[lingua]]\nsigla = "fr"\nnome = "Français"\n', encoding="utf-8")
+    monkeypatch.setattr(robo, "RAIZ", tmp_path)
+    assert list(robo.as_linguas()) == ["pt", "en", "es"]
+
+
+def test_a_linha_das_linguas_nao_vira_a_descricao_da_pagina() -> None:
+    texto = "[Português](A.md) · [English](A.en.md) · [Español](A.es.md)\n\n# A\n\nO que a página diz.\n"
+    assert _gerador_da_wiki().primeira_frase(texto) == "O que a página diz."

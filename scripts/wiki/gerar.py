@@ -126,12 +126,15 @@ def _sem_marcas(texto: str) -> str:
     return re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", texto).strip()
 
 
+LINHA_DAS_LINGUAS = re.compile(r"\[[^\]]+\]\([^)]+\)(?: · \[[^\]]+\]\([^)]+\))+$")
+
+
 def primeira_frase(markdown: str) -> str:
     paragrafo: list[str] = []
     for linha, prosa in _fora_do_codigo(markdown):
         limpa = linha.strip()
         if not prosa or not limpa or limpa.startswith(("#", "|", ">", "<", "!", "- ", "* ", "---", "[![")) or re.match(
-                r"\d+\.\s", limpa) or (not paragrafo and linha[:1].isspace()):
+                r"\d+\.\s", limpa) or LINHA_DAS_LINGUAS.match(limpa) or (not paragrafo and linha[:1].isspace()):
             if paragrafo:
                 break
             continue

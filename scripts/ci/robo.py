@@ -84,7 +84,8 @@ def as_falas(lingua: str = A_CASA_FALA) -> dict[str, str]:
 
 def as_linguas() -> dict[str, str]:
     lista = tomllib.loads((RAIZ / "docs/data/linguas.toml").read_text(encoding="utf-8"))
-    return {lingua["sigla"].partition("_")[0]: lingua["nome"] for lingua in lista["lingua"]}
+    nomes = {lingua["sigla"].partition("_")[0]: lingua["nome"] for lingua in lista["lingua"]}
+    return {sigla: nomes[sigla] for sigla in (A_CASA_FALA, *lista["documentos"]["linguas"])}
 
 
 def escrito_por_quem_enviou(pr: dict) -> str:
