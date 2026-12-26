@@ -197,6 +197,8 @@ def test_casa_os_modulos_saem_da_arvore_e_se_constroem_uma_vez_por_fonte(tmp_pat
         return {x.split("\t")[0]: x.split("\t")[1:] for x in (leva / "lista.txt").read_text().splitlines()}
 
     primeira = lista()
+    so_a_pedido, so_de_aparelho = "uhid", "rtw88_usb"
+    assert {*primeira} == {*rodar.DA_CASA} == {x.name.replace("-", "_") for x in (CASA_RAIZ / "assets/dkms").iterdir()} - {so_a_pedido, so_de_aparelho}
     assert primeira["usb_f_hid"] == ["um", ""] and primeira["hid_playstation"] == ["", "a árvore não traz o módulo"]
     assert primeira["hid_nintendo"][0] == "" and "/nao/existe" in primeira["hid_nintendo"][1]
     (feito,) = guarda.iterdir()
@@ -232,6 +234,7 @@ def test_casa_o_modulo_da_arvore_entra_no_lugar_do_instalado(tmp_path: Path) -> 
     ("usb_f_hid\tAAA\t\nhid_nintendo\tCCC\t\n", "", ""),
     ("usb_f_hid\tBBB\t\n", "", "o usb_f_hid carregado (AAA) não é o da árvore (BBB)"),
     ("usb_f_hid\t\tnão se construiu\n", "", "o usb_f_hid carregado (AAA) não é o da árvore (não se construiu)"),
+    ("hid_nintendo\tCCC\t\nusb_f", "", "o usb_f_hid carregado (AAA) não é o da árvore (a construção não o disse)"),
     (None, "", "a máquina virtual não recebeu os módulos da árvore"),
     ("usb_f_hid\tBBB\t\n", "1", "")])
 def test_casa_o_modulo_carregado_que_nao_e_o_da_arvore_nao_mede(
@@ -252,7 +255,8 @@ def test_casa_o_modulo_carregado_que_nao_e_o_da_arvore_nao_mede(
     onde = rodar.recibos_de([relato], {relato["cenario"]: "s"}, "c", "2026-12-26")[relato["cenario"]]["onde"]
     if lista is not None:
         assert "usb_f_hid AAA" in (dito := capsys.readouterr().out) and "Modelo X 15-52" in dito
-        assert onde == "máquina virtual no Modelo X 15-52 (usb_f_hid AAA)"
+        de_fora = "" if lista.startswith("usb_f_hid\tAAA") else rodar.DE_FORA
+        assert onde == f"máquina virtual no Modelo X 15-52 (usb_f_hid AAA{de_fora})"
 
 
 def test_casa_o_recibo_diz_quando_nenhum_modulo_da_casa_entrou() -> None:

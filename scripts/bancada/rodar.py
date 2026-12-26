@@ -67,6 +67,8 @@ RELATORIOS = "relatorios.jsonl"
 MODULOS_DA_ARVORE = "modulos.txt"
 NOTEBOOK = "notebook.txt"
 MODULOS_DO_KERNEL = Path("/sys/module")
+DA_CASA = ("hid_nintendo", "hid_playstation", "usb_f_hid")
+DE_FORA = " de fora da árvore"
 SEM_MODULO = "nenhum módulo da casa"
 SEM_COMMIT = "há mudança sem commit em src, scripts ou assets, e o recibo só vale para um commit"
 DA_MAQUINA_NUA = ("maquina.instala", "maquina.desinstala")
@@ -131,16 +133,17 @@ def os_modulos_medidos(saida: Path) -> tuple[dict[str, str], str]:
     lista = saida / MODULOS_DA_ARVORE
     if not lista.is_file():
         return {}, "a máquina virtual não recebeu os módulos da árvore"
+    ditos = dict(linha.split("\t", 1) for linha in lista.read_text(encoding="utf-8").splitlines() if "\t" in linha)
     medidos, motivos = {}, []
-    for linha in lista.read_text(encoding="utf-8").splitlines():
-        nome, da_arvore, sem = linha.split("\t")
+    for nome in DA_CASA:
         if not (MODULOS_DO_KERNEL / nome).is_dir():
             continue
+        da_arvore, _, sem = ditos.get(nome, "").partition("\t")
         marca = MODULOS_DO_KERNEL / nome / "srcversion"
-        medidos[nome] = marca.read_text(encoding="ascii").strip() if marca.is_file() else ""
+        medidos[nome] = marca.read_text(encoding="ascii").strip() if marca.is_file() else "sem srcversion"
         if not da_arvore or medidos[nome] != da_arvore:
-            motivos.append(f"o {nome} carregado ({medidos[nome] or 'sem srcversion'}) não é o da árvore "
-                           f"({da_arvore or sem})")
+            motivos.append(f"o {nome} carregado ({medidos[nome]}) não é o da árvore ({da_arvore or sem or 'a construção não o disse'})")
+            medidos[nome] += DE_FORA
     return medidos, "; ".join(motivos)
 
 
@@ -392,7 +395,7 @@ def a_condicao(espera: dict[str, Any]) -> str:
 def os_modulos_ditos(relato: Mapping[str, Any]) -> str:
     if (modulos := relato.get("modulos")) is None:
         return ""
-    return ", ".join(f"{nome} {marca or 'sem srcversion'}" for nome, marca in sorted(modulos.items())) or SEM_MODULO
+    return ", ".join(f"{nome} {marca}" for nome, marca in sorted(modulos.items())) or SEM_MODULO
 
 
 def dizer(relato: dict[str, Any]) -> None:
