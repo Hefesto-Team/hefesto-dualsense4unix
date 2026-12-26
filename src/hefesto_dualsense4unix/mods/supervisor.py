@@ -37,6 +37,7 @@ from hefesto_dualsense4unix.mods.instalador import (
     VersaoRecusadaError,
     aceitos_de,
     acompanha_o_preparo,
+    as_opcoes_esperam_o_preparo,
     atualizar,
     aviso_por_ver,
     commit_novo,
@@ -1671,12 +1672,14 @@ class Supervisor:
                 if em_curso is None:
                     vigiada.valores = {}
                     try:
+                        da_pessoa = await asyncio.to_thread(
+                            as_opcoes_esperam_o_preparo, manifesto, self.lugares)
                         valeu, novos, vigiada.marca_adotada = await asyncio.to_thread(
                             opcoes.adotar, manifesto, valores, self.lugares, marca)
                     except (InstalacaoRecusadaError, OSError) as exc:
                         logger.warning("mods_valores_nao_guardados", mod=manifesto.id, err=str(exc))
                         return
-                    if any(manifesto.prepara_de_novo_com(i) for i in novos):
+                    if not da_pessoa and any(manifesto.prepara_de_novo_com(i) for i in novos):
                         with contextlib.suppress(InstalacaoRecusadaError, OSError):
                             await asyncio.to_thread(
                                 dar_as_opcoes_por_preparadas, manifesto, self.lugares)

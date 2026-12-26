@@ -1314,6 +1314,12 @@ def _refazer_o_preparo(mod_id: str, lugares: Lugares, parar: threading.Event) ->
     return feita.motivo_do_preparo
 
 
+def as_opcoes_esperam_o_preparo(manifesto: Manifesto, lugares: Lugares) -> bool:
+    entrada = ler_registro(lugares.registro).get(manifesto.id)
+    return entrada is not None and entrada.preparo_das_opcoes != _marca_das_opcoes(
+        lugares, manifesto)
+
+
 def dar_as_opcoes_por_preparadas(manifesto: Manifesto, lugares: Lugares) -> None:
     marca = _marca_das_opcoes(lugares, manifesto)
 

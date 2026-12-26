@@ -1287,6 +1287,25 @@ def test_o_valor_dito_durante_o_preparo_espera_o_fim_e_nao_o_faz_rodar_em_laco(l
     _no_servico(lar_e3, corrida)
 
 
+def test_o_valor_dito_nao_engole_a_troca_da_pessoa_que_ainda_espera_o_preparo(lar_e3, tmp_path):
+    duas = [*_CHAVES_DO_PREPARO, {"id": "outra", "rotulo": "Outra", "tipo": "ligado", "padrao": False}]
+    manifesto = _de_novo(lar_e3, tmp_path, opcoes=duas,
+                         preparar_de_novo={"opcoes": ["sdl3", "outra"]})
+
+    async def corrida(servico):
+        servico.vez_da_escolha_s = 0.0
+        servico._preparo_so_depois["exemplo"] = time.monotonic() + 60
+        await asyncio.to_thread(opcoes.guardar, manifesto, "sdl3", True, lar_e3)
+        servico._ouvir_os_valores("exemplo", {"outra": True})
+        await _ate_e1(lambda: opcoes.ler(manifesto, lar_e3)["outra"] is True)
+        await asyncio.wait_for(servico._vigiadas["exemplo"].adotando, 5)
+        servico._preparo_so_depois.clear()
+        await servico.conferir_o_preparo("exemplo")
+        await _ate_e1(lambda: _voltas(lar_e3) == 2)
+
+    _no_servico(lar_e3, corrida)
+
+
 def test_o_preparo_que_falha_deixa_a_extensao_desligada_com_o_motivo(lar_e3, tmp_path):
     fonte = _fonte_e3(tmp_path)
     instalar(str(fonte), lugares=lar_e3)
