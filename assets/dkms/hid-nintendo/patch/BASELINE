@@ -51,9 +51,10 @@
 # volta, para o espaço fixo de 25 ms. O 0001 e o 0004 foram refeitos por cima.
 # O 0001 FICA, decidido pela medida na máquina virtual (controle de mentira por
 # uhid): com a resposta de informação perdida no rádio, o de fábrica e a série
-# sem os parâmetros do 0001 perdem o controle, e com eles ele chega em 20,3 s.
-# No cabo, quem recebe o controle mudo na chegada é o 0003 (4,3 s), e as novas
-# tentativas do 0001 levam essa chegada a 16,6 s. Em 10 minutos com cinco
+# sem os parâmetros do 0001 perdem o controle, e com eles ele chega em 20,3 s
+# (cinco pedidos perdidos, a 4 s de espera cada um).
+# No cabo, quem recebe o controle mudo na chegada é o 0003 (4,3 s), e os quatro
+# envios de 4 s do 0001 levam essa chegada a 16,6 s. Em 10 minutos com cinco
 # controles juntos, nenhum caiu, com o 0001 e sem ele. O 0004 passou a valer
 # também no espaço fixo: sem isso, o controle calado seguia recebendo comando
 # (24 em 12 s; com ele, nenhum).

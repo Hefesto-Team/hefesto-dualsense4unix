@@ -315,14 +315,21 @@ mentira por uhid:
 |---|---|---|---|
 | Rádio, resposta de informação perdida | não chega | não chega | chega em 20,3 s |
 | Cabo, controle mudo na chegada | não chega | chega em 4,3 s | chega em 16,6 s |
-| Rádio, controle que se cala por 12 s | 12 comandos no silêncio | nenhum | nenhum |
+| Rádio, relatório a cada 20 ms, controle que se cala por 12 s | 12 comandos no silêncio | nenhum | nenhum |
 | Cinco controles juntos por 10 minutos | não medido | nenhum cai | nenhum cai |
 
-Quem recebe o controle mudo no cabo é o 0003; as novas tentativas do 0001 só
-atrasam essa chegada, e são elas que salvam a do rádio. No enlace ruim por 10
-minutos, a série inteira mandou 2409 comandos, e sem os parâmetros do 0001 foram
-3004. A máquina virtual não derruba o rádio: se mandar menos segura a ligação no
-7.3, só o aparelho diz, trocando o `skip_tx_on_rate_exceeded` sem recompilar.
+Os 20,3 s são cinco pedidos de informação perdidos, cada um com a espera de 4 s do
+`probe_info_timeout_ms=4000`: quatro na primeira volta e um na segunda. A resposta que
+não se perde chega em milésimos. Com o relatório a cada 11 ms, dois comandos ainda
+saem no começo do silêncio, na série inteira.
+
+Quem recebe o controle mudo no cabo é o 0003; os quatro envios de 4 s do 0001 só
+atrasam essa chegada, e são eles, com a nova volta, que salvam a do rádio. Nos 10
+minutos, o controle com o rádio ruim só nos primeiros 10 s recebeu 2409 envios com a
+série inteira e 3004 sem os parâmetros do 0001: sem eles, a espera curta esgota quatro
+vezes e o driver fica no espaço fixo de 25 ms. A máquina virtual não derruba o rádio:
+se mandar menos segura a ligação no 7.3, só o aparelho diz, trocando o
+`skip_tx_on_rate_exceeded` sem recompilar.
 
 ## Upstream
 
