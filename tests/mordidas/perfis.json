@@ -622,6 +622,34 @@
       "de": "        if _arquivar_versao(alvo.stem, bruto, raiz=alvo.parent) is None:\n            return False\n        classes",
       "para": "        classes",
       "antigos": []
+    },
+    {
+      "o_que": "o perfil que traz a janela do jogo de lançador entre outras é o dono dele, e o jogo não ganha um segundo perfil",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "        elif forma_do_perfil is not None:\n            for da_regra, do_jogo in por_regra.items():\n                if _a_regra_cabe_no_perfil(da_regra, forma_do_perfil):\n                    contidos.setdefault(do_jogo, path.name)\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o jogo do perfil se acha também pela janela que o perfil traz entre outras",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "        if not contido and _a_regra_cabe_no_perfil(do_jogo, alvo):\n            contido = jogo.jogo\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o perfil que casa por um título só é dono do jogo de mesmo título",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "return bool(do_jogo[0]) and do_jogo[1] == do_perfil[1] and do_jogo[0] <= do_perfil[0]",
+      "para": "return bool(do_jogo[0]) and do_jogo[0] <= do_perfil[0]",
+      "antigos": []
+    },
+    {
+      "o_que": "o perfil só da janela do jogo ganha do que a traz entre outras",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/loader.py",
+      "de": "    for do_jogo, arquivo in contidos.items():\n        donos.setdefault(do_jogo, arquivo)\n",
+      "para": "    for do_jogo, arquivo in contidos.items():\n        donos[do_jogo] = arquivo\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [
@@ -639,7 +667,7 @@
     }
   ],
   "teto_de_letras": {
-    "valor": 74909,
-    "porque": "as réguas da NA-LISTA-DE-PERFIS-SO-ENTRA-JOGO-01 (o atalho do lançador não vira perfil nem último jogo; o perfil semeado errado sai com cópia e o editado fica; o jogo conhecido que registra link ganha perfil; da extensão só entram os jogos, pela porta, pelo leitor, no emulador e com o nome do mod) e o caso da O-PERFIL-ATIVO-QUE-SAIU-DA-PASTA-SAI-DE-CENA-01 somam às 57 944 letras que a área tinha; nenhuma outra área do serviço tem folga para elas Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 68271 letras.; e a chave do programa confere a assinatura publicada das receitas, da A-CHAVE-DAS-RECEITAS-NO-PROGRAMA-E-A-DO-REPOSITORIO-01 Em 25/12/2026 a costura do lote soma testes de dois ramos: 72643 letras. Em 25/12/2026 a costura do lote soma testes de dois ramos: 72661 letras. Em 25/12/2026, os casos do jogo que mudou de janela."
+    "valor": 77578,
+    "porque": "as réguas da NA-LISTA-DE-PERFIS-SO-ENTRA-JOGO-01 (o atalho do lançador não vira perfil nem último jogo; o perfil semeado errado sai com cópia e o editado fica; o jogo conhecido que registra link ganha perfil; da extensão só entram os jogos, pela porta, pelo leitor, no emulador e com o nome do mod) e o caso da O-PERFIL-ATIVO-QUE-SAIU-DA-PASTA-SAI-DE-CENA-01 somam às 57 944 letras que a área tinha; nenhuma outra área do serviço tem folga para elas Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 68271 letras.; e a chave do programa confere a assinatura publicada das receitas, da A-CHAVE-DAS-RECEITAS-NO-PROGRAMA-E-A-DO-REPOSITORIO-01 Em 25/12/2026 a costura do lote soma testes de dois ramos: 72643 letras. Em 25/12/2026 a costura do lote soma testes de dois ramos: 72661 letras. Em 25/12/2026, os casos do jogo que mudou de janela. Em 26/12/2026, os três casos do perfil que já casa a janela do jogo de lançador (O-PERFIL-QUE-JA-CASA-A-JANELA-E-O-DONO-DO-JOGO-01): 77578 letras."
   }
 }

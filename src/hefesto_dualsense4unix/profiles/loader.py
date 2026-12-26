@@ -1542,6 +1542,7 @@ def _classes_do_match(dados: dict[str, object]) -> list[str]:
 
 def _donos_dos_jogos(directory: Path, jogos: Sequence[JogoLocal] = ()) -> dict[str, str]:
     donos: dict[str, str] = {}
+    contidos: dict[str, str] = {}
     por_regra: dict[tuple[frozenset[str], str], str] = {}
     for jogo in jogos:
         forma = forma_da_regra(jogo) if not jogo.appid.strip() else None
@@ -1555,12 +1556,18 @@ def _donos_dos_jogos(directory: Path, jogos: Sequence[JogoLocal] = ()) -> dict[s
         forma_do_perfil = _forma_do_match(dados.get("match"))
         if forma_do_perfil is not None and forma_do_perfil in por_regra:
             donos.setdefault(por_regra[forma_do_perfil], path.name)
+        elif forma_do_perfil is not None:
+            for da_regra, do_jogo in por_regra.items():
+                if _a_regra_cabe_no_perfil(da_regra, forma_do_perfil):
+                    contidos.setdefault(do_jogo, path.name)
         if forma_do_perfil is not None and forma_do_perfil[1]:
             continue
         for classe in _classes_do_match(dados):
             identidade = _identidade("", classe)
             if identidade:
                 donos.setdefault(identidade, path.name)
+    for do_jogo, arquivo in contidos.items():
+        donos.setdefault(do_jogo, arquivo)
     return donos
 
 
@@ -1640,15 +1647,27 @@ def _forma_do_match(match: object) -> tuple[frozenset[str], str] | None:
     return forma if forma[0] else None
 
 
+def _a_regra_cabe_no_perfil(
+    do_jogo: tuple[frozenset[str], str], do_perfil: tuple[frozenset[str], str]
+) -> bool:
+    return bool(do_jogo[0]) and do_jogo[1] == do_perfil[1] and do_jogo[0] <= do_perfil[0]
+
+
 def jogo_do_perfil(perfil: object, jogos: Iterable[JogoLocal]) -> str:
     alvo = _forma_do_match(getattr(perfil, "match", None))
     if alvo is None:
         return ""
+    contido = ""
     for jogo in jogos:
         forma = forma_da_regra(jogo) if jogo.jogo else None
-        if forma is not None and _forma_comparavel(*forma) == alvo:
+        if forma is None:
+            continue
+        do_jogo = _forma_comparavel(*forma)
+        if do_jogo == alvo:
             return jogo.jogo
-    return ""
+        if not contido and _a_regra_cabe_no_perfil(do_jogo, alvo):
+            contido = jogo.jogo
+    return contido
 
 
 def _classes_do_perfil(jogo: JogoLocal) -> list[str]:

@@ -17,7 +17,7 @@ sys.path.insert(0, str(RAIZ / "src/hefesto_dualsense4unix/interface"))
 from hefesto_dualsense4unix.core import modos
 from hefesto_dualsense4unix.core.virtual_motion import REGISTRO
 from hefesto_dualsense4unix.profiles import loader
-from hefesto_dualsense4unix.profiles.schema import MatchAny, MatchManual, Profile
+from hefesto_dualsense4unix.profiles.schema import MatchAny, MatchCriteria, MatchManual, Profile
 from hefesto_dualsense4unix.cli.app import app
 from hefesto_dualsense4unix.daemon import launch_env
 from hefesto_dualsense4unix.daemon import lifecycle
@@ -1274,6 +1274,54 @@ def test_o_perfil_semeado_do_lancador_sai_com_copia_e_o_editado_fica(tmp_path: P
     assert (session._ultimo_jogo_cru(), loader.perfis_de_jogo_semeados()) == (None, {})
     sw._tick(sw._ler_fora_do_laco(), 0.0)
     assert store.active_profile is None
+
+
+def _feito_a_mao(nome: str, janelas: list[str], **regra: object) -> None:
+    loader.save_profile(Profile(name=nome, priority=60,
+                                match=MatchCriteria(window_class=janelas, **regra)))
+
+
+def _de_lancador(nome: str, chave: str) -> object:
+    from hefesto_dualsense4unix.integrations.jogos_locais import JogoLocal
+
+    return JogoLocal(appid="", nome=nome, fonte="lancador", lancador="Monta",
+                     chave=f"org.exemplo.{chave}", jogo=f"jogo:monta:{chave.lower()}")
+
+
+def test_o_perfil_que_ja_casa_a_janela_do_jogo_de_lancador_e_o_dono_dele() -> None:
+    pasta, jogo = loader.profiles_dir(ensure=True), _de_lancador("Jogo de Nome Comprido", "Jogo")
+    _feito_a_mao("Meu Jogo", ["janela-antiga", "org.exemplo.Jogo"])
+    antes = (pasta / "meu_jogo.json").read_bytes()
+    for _ in range(2):
+        assert loader.semear_perfis_dos_jogos(jogos=[jogo]).criados == ()
+    assert [(a.name, a.read_bytes()) for a in pasta.glob("*.json")] == [("meu_jogo.json", antes)]
+    assert loader.jogo_do_perfil(loader.load_profile("Meu Jogo"), [jogo]) == "jogo:monta:jogo"
+    sw, store = _troca({})
+    for t in (0.0, 0.6):
+        sw._tick({"wm_class": "org.exemplo.Jogo", "wm_name": "J"}, t)
+    assert store.active_profile == "Meu Jogo"
+
+
+def test_o_perfil_de_outra_janela_de_titulo_ou_de_processo_nao_e_o_dono_do_jogo() -> None:
+    jogo = _de_lancador("Jogo de Nome Comprido", "Jogo")
+    _feito_a_mao("De Outra Janela", ["org.exemplo.Outro"])
+    _feito_a_mao("De Um Titulo", ["org.exemplo.Jogo"], window_title_regex="Fase 2")
+    _feito_a_mao("De Um Processo", ["org.exemplo.Jogo"], process_name=["jogo.exe"])
+    [linha] = loader.semear_perfis_dos_jogos(jogos=[jogo]).linhas
+    assert (linha.desfecho, linha.arquivo) == ("criado", "jogo_de_nome_comprido.json")
+    for nome in ("De Outra Janela", "De Um Titulo", "De Um Processo"):
+        assert loader.jogo_do_perfil(loader.load_profile(nome), [jogo]) == ""
+
+
+def test_o_perfil_so_da_janela_do_jogo_ganha_do_que_a_tem_entre_outras() -> None:
+    um, dois = _de_lancador("Jogo Um", "Um"), _de_lancador("Jogo Dois", "Dois")
+    _feito_a_mao("A Dos Dois", ["org.exemplo.Um", "org.exemplo.Dois"])
+    _feito_a_mao("So Do Dois", ["org.exemplo.Dois"])
+    donos = loader._donos_dos_jogos(loader.profiles_dir(), [um, dois])
+    assert (donos["jogo:monta:um"], donos["jogo:monta:dois"]) == ("a_dos_dois.json",
+                                                                 "so_do_dois.json")
+    assert loader.semear_perfis_dos_jogos(jogos=[um, dois]).criados == ()
+    assert loader.jogo_do_perfil(loader.load_profile("A Dos Dois"), [dois, um]) == "jogo:monta:dois"
 
 
 def test_o_jogo_que_mudou_de_janela_segue_com_o_perfil_dele(tmp_path: Path) -> None:
