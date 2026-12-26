@@ -2362,10 +2362,17 @@
    "de": "        if velhos := sem_modulo_dito(ler_recibos(RECIBOS)):\n",
    "para": "        if velhos := []:\n",
    "antigos": []
+  },
+  {
+   "o_que": "os módulos entram antes de a pasta pessoal da máquina os esconder",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "{\n    DA_CASA=",
+   "para": "mount -t tmpfs -o mode=755 lar /home\n{\n    DA_CASA=",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 156104,
-  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras).; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê, e o aperto dado com o controle fora do ar (136 474 letras).; em 25/12/2026, as réguas da ausência no mesmo lugar, do jogador lido no aparelho, da ordem dos nós no jogo de mentira, do recibo de cada corrida, do som curto e do teto que vale para toda leitura pedem os testes que faltavam; em 26/12/2026, a volta comum que não escreve na árvore e a soma sem a forma de endereço (149064 letras); em 26/12/2026, a volta sem commit que não deixa recibo e a luz solta no rádio (150162 letras); em 26/12/2026, a construção, a entrega e a conferência dos módulos da árvore na máquina virtual (155539 letras)"
+  "valor": 156168,
+  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras).; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê, e o aperto dado com o controle fora do ar (136 474 letras).; em 25/12/2026, as réguas da ausência no mesmo lugar, do jogador lido no aparelho, da ordem dos nós no jogo de mentira, do recibo de cada corrida, do som curto e do teto que vale para toda leitura pedem os testes que faltavam; em 26/12/2026, a volta comum que não escreve na árvore e a soma sem a forma de endereço (149064 letras); em 26/12/2026, a volta sem commit que não deixa recibo e a luz solta no rádio (150162 letras); em 26/12/2026, a construção, a entrega e a conferência dos módulos da árvore na máquina virtual (155603 letras)"
  }
 }

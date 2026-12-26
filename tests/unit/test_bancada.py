@@ -212,7 +212,7 @@ def test_casa_o_modulo_da_arvore_entra_no_lugar_do_instalado(tmp_path: Path) -> 
     assert "a árvore não traz o módulo" in (bloco / "modulos/lista.txt").read_text()
     entrada = (bloco / "entrada.sh").read_text()
     poe, resto = entrada[entrada.index("{\n    DA_CASA"):].split("} >", 1)
-    assert "bash /tmp/comando.sh" in resto
+    assert "bash /tmp/comando.sh" in resto and entrada.count("lar /home") == resto.count("lar /home") == 1
     instalados = tmp_path / "modules" / os.uname().release / "updates/dkms"
     instalados.mkdir(parents=True)
     for nome in ("usb_f_hid.ko.zst", "hid-nintendo.ko.zst"):

@@ -20,11 +20,11 @@ construir() (
     cp "${BUILT_MODULE_NAME[0]}.ko" "$PASTA/leva/"
 )
 
-for modulo in usb-f-hid hid-playstation hid-nintendo; do
-    fonte=$ARVORE/assets/dkms/$modulo
-    nome=${modulo//-/_}
+for qual in usb-f-hid hid-playstation hid-nintendo; do
+    fonte=$ARVORE/assets/dkms/$qual
+    nome=${qual//-/_}
     [ -f "$fonte/dkms.conf" ] || { printf '%s\t\ta árvore não traz o módulo\n' "$nome" >> "$LEVA/lista.txt"; continue; }
-    chave=$modulo-$({ echo "$KVER"; cksum < "$KSRC/Module.symvers"; cd "$fonte" && find . -type f -print0 | sort -z | xargs -0 sha256sum; } 2>/dev/null | sha256sum | cut -c1-16)
+    chave=$qual-$({ echo "$KVER"; cksum < "$KSRC/Module.symvers"; cd "$fonte" && find . -type f -print0 | sort -z | xargs -0 sha256sum; } 2>/dev/null | sha256sum | cut -c1-16)
     if [ ! -d "$GUARDA/$chave" ]; then
         PASTA=$(mktemp -d "$GUARDA/.nova.XXXXXX")
         pacote=$(sed -n 's/^PACKAGE_NAME="\(.*\)"$/\1/p' "$fonte/dkms.conf")/$(sed -n 's/^PACKAGE_VERSION="\(.*\)"$/\1/p' "$fonte/dkms.conf")

@@ -94,8 +94,6 @@ cp -a "$LA/arvore/." /tmp/arvore/
 cp "$MEU" /tmp/comando.sh
 mount --bind "$LA/pacotes" /tmp/pacotes
 mount --bind "$SAI" /tmp/saida
-mount -t tmpfs -o mode=755 lar /home
-export HOME=/root/lar BANCADA_NA_VM=1 LANG=C.UTF-8 PYTHONDONTWRITEBYTECODE=1
 {
     DA_CASA=/lib/modules/\$(uname -r)/updates/dkms
     mkdir -p "\$DA_CASA"
@@ -107,6 +105,8 @@ export HOME=/root/lar BANCADA_NA_VM=1 LANG=C.UTF-8 PYTHONDONTWRITEBYTECODE=1
     depmod
     cp "$LA/modulos/lista.txt" /tmp/saida/modulos.txt
 } > /tmp/saida/modulos-entrada.txt 2>&1
+mount -t tmpfs -o mode=755 lar /home
+export HOME=/root/lar BANCADA_NA_VM=1 LANG=C.UTF-8 PYTHONDONTWRITEBYTECODE=1
 cd /tmp/arvore
 export PYTHONPATH=/tmp/arvore/src:/tmp/arvore/scripts:/tmp/pacotes:/tmp/construidos BANCADA_SAIDA=/tmp/saida
 python3 -I -m pip install -q --disable-pip-version-check --root-user-action ignore --no-index --no-deps --find-links /tmp/pacotes/rodas \
