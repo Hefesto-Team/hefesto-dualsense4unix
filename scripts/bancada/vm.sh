@@ -44,6 +44,7 @@ rsync -a --delete --exclude .git --exclude __pycache__ --exclude .venv --exclude
 rsync -a --delete --exclude __pycache__ "$PACOTES/" "$ONDE:$LA/pacotes/"
 [ -z "$RAIZ" ] || rsync -a --delete "$RAIZ/" "$ONDE:$LA/raiz/"
 ssh "$ONDE" "cat > $LA/comando-$$.sh" <<<"$(printf '%q ' "$@")"
+ssh "$ONDE" "cat > $LA/modulos.sh" < "$(dirname "$(readlink -f "$0")")/modulos.sh"
 RC=0
 PONTA=
 trap '[ -z "$PONTA" ] || kill "$PONTA" 2>/dev/null; exit 143' TERM INT HUP
@@ -74,6 +75,8 @@ until flock -n 8; do
     [ "$SECONDS" -lt "$FILA" ] || { echo "vm.sh: outra máquina deste PC não saiu em $FILA s" >&2; exit 75; }
     sleep 1
 done
+timeout -k 5 300 nice -n 10 bash "$LA/modulos.sh" "$LA/arvore" "$HOME/.cache/hefesto-bancada/modulos" "$LA/modulos" </dev/null >&2 8>&- 9>&- \
+    || echo "vm.sh: os módulos da árvore não saíram" >&2
 rm -rf "$SAI"; mkdir -p "$SAI"
 if [ -n "$DE_FORA" ]; then
     ponto=$LA/raiz
@@ -93,6 +96,17 @@ mount --bind "$LA/pacotes" /tmp/pacotes
 mount --bind "$SAI" /tmp/saida
 mount -t tmpfs -o mode=755 lar /home
 export HOME=/root/lar BANCADA_NA_VM=1 LANG=C.UTF-8 PYTHONDONTWRITEBYTECODE=1
+{
+    DA_CASA=/lib/modules/\$(uname -r)/updates/dkms
+    mkdir -p "\$DA_CASA"
+    for ko in "$LA"/modulos/*.ko; do
+        [ -f "\$ko" ] || continue
+        rm -f "\$DA_CASA/\$(basename "\$ko")"*
+        cp "\$ko" "\$DA_CASA/"
+    done
+    depmod
+    cp "$LA/modulos/lista.txt" /tmp/saida/modulos.txt
+} > /tmp/saida/modulos-entrada.txt 2>&1
 cd /tmp/arvore
 export PYTHONPATH=/tmp/arvore/src:/tmp/arvore/scripts:/tmp/pacotes:/tmp/construidos BANCADA_SAIDA=/tmp/saida
 python3 -I -m pip install -q --disable-pip-version-check --root-user-action ignore --no-index --no-deps --find-links /tmp/pacotes/rodas \

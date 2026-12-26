@@ -2264,10 +2264,108 @@
    "de": "        self._ops._soltar_do_host(self._ops._aparelhos_da_porta(porta) or [])\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "o módulo carregado que não é o da árvore tira a medida",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "        if outro and os.environ.get(\"BANCADA_NUA\") != \"1\":\n",
+   "para": "        if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "sem a lista da árvore o cenário não mede",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "        return {}, \"a máquina virtual não recebeu os módulos da árvore\"\n",
+   "para": "        return {}, \"\"\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a máquina nua não se julga pelo módulo",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "        if outro and os.environ.get(\"BANCADA_NUA\") != \"1\":\n",
+   "para": "        if outro:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o recibo diz o módulo medido",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": " + (f\" ({ditos})\" if (ditos := os_modulos_ditos(r)) else \"\")",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o recibo diz quando nenhum módulo da casa entrou",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "sorted(modulos.items())) or SEM_MODULO\n",
+   "para": "sorted(modulos.items()))\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o módulo do notebook sai antes de o da árvore entrar",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "        rm -f \"\\$DA_CASA/\\$(basename \"\\$ko\")\"*\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a máquina virtual refaz o índice dos módulos",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "    depmod\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a construção dos módulos roda antes da máquina",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "nice -n 10 bash \"$LA/modulos.sh\"",
+   "para": "true \"$LA/modulos.sh\"",
+   "antigos": []
+  },
+  {
+   "o_que": "a fonte mudada constrói outro módulo",
+   "arquivo": "scripts/bancada/modulos.sh",
+   "de": " && find . -type f -print0 | sort -z | xargs -0 sha256sum;",
+   "para": " && true;",
+   "antigos": []
+  },
+  {
+   "o_que": "o módulo já construído se reaproveita",
+   "arquivo": "scripts/bancada/modulos.sh",
+   "de": "    if [ ! -d \"$GUARDA/$chave\" ]; then\n",
+   "para": "    if rm -rf \"$GUARDA/$chave\"; then\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o módulo guardado sem uso sai no prazo",
+   "arquivo": "scripts/bancada/modulos.sh",
+   "de": "find \"$GUARDA\" -mindepth 1 -maxdepth 1 -mtime +14 -exec rm -rf {} +\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o módulo que não se construiu diz por quê",
+   "arquivo": "scripts/bancada/modulos.sh",
+   "de": "\"$(tail -3 \"$PASTA/diario.txt\" | tr '\\t\\n' '  ' | cut -c1-400)\"",
+   "para": "\"\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o recibo de antes conta como sem módulo dito",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "if recibo[\"onde\"] == NA_MAQUINA)",
+   "para": "if not recibo[\"onde\"])",
+   "antigos": []
+  },
+  {
+   "o_que": "o mapa diz quantos recibos não trazem o módulo",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "        if velhos := sem_modulo_dito(ler_recibos(RECIBOS)):\n",
+   "para": "        if velhos := []:\n",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 150727,
-  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras).; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê, e o aperto dado com o controle fora do ar (136 474 letras).; em 25/12/2026, as réguas da ausência no mesmo lugar, do jogador lido no aparelho, da ordem dos nós no jogo de mentira, do recibo de cada corrida, do som curto e do teto que vale para toda leitura pedem os testes que faltavam; em 26/12/2026, a volta comum que não escreve na árvore e a soma sem a forma de endereço (149064 letras); em 26/12/2026, a volta sem commit que não deixa recibo e a luz solta no rádio (150162 letras)"
+  "valor": 156104,
+  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras).; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê, e o aperto dado com o controle fora do ar (136 474 letras).; em 25/12/2026, as réguas da ausência no mesmo lugar, do jogador lido no aparelho, da ordem dos nós no jogo de mentira, do recibo de cada corrida, do som curto e do teto que vale para toda leitura pedem os testes que faltavam; em 26/12/2026, a volta comum que não escreve na árvore e a soma sem a forma de endereço (149064 letras); em 26/12/2026, a volta sem commit que não deixa recibo e a luz solta no rádio (150162 letras); em 26/12/2026, a construção, a entrega e a conferência dos módulos da árvore na máquina virtual (155539 letras)"
  }
 }

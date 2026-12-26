@@ -36,6 +36,7 @@ from bancada.contrato import (
     ler_cenario,
     ler_recibos,
     recibos_das_voltas,
+    sem_modulo_dito,
     somas_dos_cenarios,
 )
 
@@ -773,6 +774,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                                   f"{TETO_SEM_CORRIDA} sem corrida")
         if fora := pecas_de_fora():
             print(f"sem {', '.join(fora)} na árvore, o nome de gesto e de canal dos cenários não se conferiu")
+        if velhos := sem_modulo_dito(ler_recibos(RECIBOS)):
+            print(f"{len(velhos)} recibos sem o módulo dito: a máquina virtual média o do notebook, e não o da árvore")
         if novos := a_promover(ler_recibos(recibos_das_voltas()), ler_recibos(RECIBOS), somas_dos_cenarios()):
             print(f"{len(novos)} recibos de voltas fora da árvore: python3 scripts/bancada/rodar.py --gravar-recibo")
         return int(bool(ruins))

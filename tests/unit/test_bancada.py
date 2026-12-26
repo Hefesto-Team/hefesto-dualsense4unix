@@ -177,6 +177,87 @@ def test_casa_a_maquina_so_escreve_na_saida_e_morre_no_teto(tmp_path: Path, vng:
         assert (f"--root {bloco}/raiz --rodir {bloco}={bloco} " in pedido) is (raiz == "boa")
 
 
+def test_casa_os_modulos_saem_da_arvore_e_se_constroem_uma_vez_por_fonte(tmp_path: Path) -> None:
+    arvore, guarda, leva, bins = (tmp_path / x for x in ("arvore", "guarda", "leva", "bin"))
+    conf = ('PACKAGE_NAME="{0}"\nPACKAGE_VERSION="1"\nBUILT_MODULE_NAME[0]="{0}"\nPRE_BUILD="{1} $kernelver"\n'
+            'MAKE[0]="cp fonte.c ${{dkms_tree}}/${{PACKAGE_NAME}}/${{PACKAGE_VERSION}}/build/{0}.ko"\n')
+    for modulo, antes in (("usb-f-hid", "echo"), ("hid-nintendo", "ls /nao/existe")):
+        (fonte := arvore / "assets/dkms" / modulo).mkdir(parents=True)
+        (fonte / "dkms.conf").write_text(conf.format(modulo, antes))
+        (fonte / "fonte.c").write_text("um")
+    bins.mkdir()
+    (bins / "modinfo").write_text('#!/bin/sh\ncat "$3"\n')
+    (bins / "modinfo").chmod(0o755)
+    (velha := guarda / "usb-f-hid-velha").mkdir(parents=True)
+    os.utime(velha, (1, 1))
+
+    def lista() -> dict[str, list[str]]:
+        subprocess.run(["bash", str(CASA_RAIZ / "scripts/bancada/modulos.sh"), str(arvore), str(guarda), str(leva)],
+                       env={"PATH": f"{bins}:/usr/bin:/bin"}, check=True, timeout=20, stdin=subprocess.DEVNULL)
+        return {x.split("\t")[0]: x.split("\t")[1:] for x in (leva / "lista.txt").read_text().splitlines()}
+
+    primeira = lista()
+    assert primeira["usb_f_hid"] == ["um", ""] and primeira["hid_playstation"] == ["", "a árvore não traz o módulo"]
+    assert primeira["hid_nintendo"][0] == "" and "/nao/existe" in primeira["hid_nintendo"][1]
+    (feito,) = guarda.iterdir()
+    (feito / "usb-f-hid.ko").write_text("guardado")
+    assert lista()["usb_f_hid"] == ["guardado", ""] and [x.name for x in leva.glob("*.ko")] == ["usb-f-hid.ko"]
+    (arvore / "assets/dkms/usb-f-hid/fonte.c").write_text("dois")
+    assert lista()["usb_f_hid"] == ["dois", ""] and len(list(guarda.iterdir())) == 2
+
+
+def test_casa_o_modulo_da_arvore_entra_no_lugar_do_instalado(tmp_path: Path) -> None:
+    lar, bloco, corrida = _casa_a_corrida(tmp_path, CASA_SETE)
+    subprocess.run(**corrida, check=False, timeout=20)
+    assert "a árvore não traz o módulo" in (bloco / "modulos/lista.txt").read_text()
+    entrada = (bloco / "entrada.sh").read_text()
+    poe, resto = entrada[entrada.index("{\n    DA_CASA"):].split("} >", 1)
+    assert "bash /tmp/comando.sh" in resto
+    instalados = tmp_path / "modules" / os.uname().release / "updates/dkms"
+    instalados.mkdir(parents=True)
+    for nome in ("usb_f_hid.ko.zst", "hid-nintendo.ko.zst"):
+        (instalados / nome).write_text("instalado")
+    (bloco / "modulos/usb_f_hid.ko").write_text("da árvore")
+    (lar / "saida").mkdir()
+    poe = poe.replace("/lib/modules", str(tmp_path / "modules")).replace("/tmp/saida", str(lar / "saida"))
+    subprocess.run(["bash", "-c", f"depmod() {{ ls {instalados} > {lar}/depmod; }}\n{poe}}}"], check=True, timeout=10)
+    assert {x.name: x.read_text() for x in instalados.iterdir()} == {
+        "usb_f_hid.ko": "da árvore", "hid-nintendo.ko.zst": "instalado"}
+    assert "usb_f_hid.ko\n" in (lar / "depmod").read_text() and (lar / "saida" / rodar.MODULOS_DA_ARVORE).is_file()
+
+
+@pytest.mark.parametrize(("lista", "nua", "motivo"), [
+    ("usb_f_hid\tAAA\t\nhid_nintendo\tCCC\t\n", "", ""),
+    ("usb_f_hid\tBBB\t\n", "", "o usb_f_hid carregado (AAA) não é o da árvore (BBB)"),
+    ("usb_f_hid\t\tnão se construiu\n", "", "o usb_f_hid carregado (AAA) não é o da árvore (não se construiu)"),
+    (None, "", "a máquina virtual não recebeu os módulos da árvore"),
+    ("usb_f_hid\tBBB\t\n", "1", "")])
+def test_casa_o_modulo_carregado_que_nao_e_o_da_arvore_nao_mede(
+        tmp_path: Path, monkeypatch: Any, capsys: Any, lista: str | None, nua: str, motivo: str) -> None:
+    (tmp_path / "sys/usb_f_hid").mkdir(parents=True)
+    (tmp_path / "sys/usb_f_hid/srcversion").write_text("AAA\n")
+    if lista is not None:
+        (tmp_path / rodar.MODULOS_DA_ARVORE).write_text(lista)
+    for nome, valor in {"BANCADA_NA_VM": "1", "BANCADA_SAIDA": str(tmp_path), "BANCADA_NUA": nua}.items():
+        monkeypatch.setenv(nome, valor)
+    monkeypatch.setattr(rodar, "MODULOS_DO_KERNEL", tmp_path / "sys")
+    olho = _ContratoOlho()
+    olho.ler = lambda *_: [Leitura("jogo.botao", 1, "cross", 0.0)]
+    relato = rodar.relatar(_contrato_cena(Espera("jogo.botao", 1, "cross"), nivel="kernel"), rodar.Pecas([], [olho]))
+    assert (relato["estado"], relato["nota"]) == ((NAO_MEDIDO, motivo) if motivo else (PASSOU, ""))
+    rodar.dizer(relato)
+    onde = rodar.recibos_de([relato], {relato["cenario"]: "s"}, "c", "2026-12-26")[relato["cenario"]]["onde"]
+    if lista is not None:
+        assert "usb_f_hid AAA" in capsys.readouterr().out and onde == "máquina virtual (usb_f_hid AAA)"
+
+
+def test_casa_o_recibo_diz_quando_nenhum_modulo_da_casa_entrou() -> None:
+    relatos = [_recibo_relato("novo", PASSOU, modulos={}), _recibo_relato("velho", PASSOU)]
+    recibos = rodar.recibos_de(relatos, dict.fromkeys(("novo", "velho"), "s"), "c", "2026-12-26")
+    assert recibos["novo"]["onde"] == f"máquina virtual ({rodar.SEM_MODULO})"
+    assert contrato.sem_modulo_dito(recibos) == ["velho"]
+
+
 def test_casa_quem_pede_a_maquina_e_morre_a_leva_junto(tmp_path: Path) -> None:
     lar, _, corrida = _casa_a_corrida(tmp_path, CASA_PRESA, teto="25")
     pedido = subprocess.Popen(**corrida)
@@ -1584,6 +1665,9 @@ def test_mapa_a_volta_comum_guarda_o_recibo_fora_da_arvore(
     assert hoje["soma"] != contrato.soma_do_cenario(json.dumps({**cru, "mesa": [{"lugar": 1}]}))
     rodar.guardar_recibos({"um": {**hoje, "data": "2026-01-01", "estado": "reprovou"}}, arvore / "r.csv")
     assert contrato.ler_recibos(arvore / "r.csv")["um"] == hoje
+    assert mapa.main(["conferir"]) == 0 and "módulo dito" not in capsys.readouterr().out
+    contrato.gravar_recibos({"um": {**hoje, "onde": contrato.NA_MAQUINA}}, arvore / "r.csv")
+    assert mapa.main(["conferir"]) == 0 and "1 recibos sem o módulo dito" in capsys.readouterr().out
 
 
 def test_mapa_o_que_nao_rodou_nao_vira_recibo() -> None:

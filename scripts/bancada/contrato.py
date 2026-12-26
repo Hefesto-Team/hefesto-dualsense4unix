@@ -14,6 +14,7 @@ CENARIOS = RAIZ / "scripts" / "bancada" / "cenarios"
 MAPA = RAIZ / "docs" / "data" / "mapa-da-bancada.csv"
 RECIBOS = RAIZ / "docs" / "data" / "recibos-da-bancada.csv"
 COLUNAS_DO_RECIBO = ("cenario", "soma", "commit", "estado", "data", "onde")
+NA_MAQUINA = "máquina virtual"
 
 Transporte = Literal["cabo", "radio"]
 Modelo = Literal["dualsense", "edge", "dualshock4", "externo"]
@@ -195,6 +196,10 @@ def a_promover(das_voltas: Mapping[str, dict[str, str]], da_arvore: Mapping[str,
     return {nome: volta for nome, volta in das_voltas.items()
             if volta["soma"] == somas.get(nome) and volta != da_arvore.get(nome)
             and volta["data"] >= da_arvore.get(nome, volta)["data"] and not volta["commit"].endswith("-mudado")}
+
+
+def sem_modulo_dito(recibos: Mapping[str, Mapping[str, str]]) -> list[str]:
+    return sorted(nome for nome, recibo in recibos.items() if recibo["onde"] == NA_MAQUINA)
 
 
 def gravar_recibos(recibos: Mapping[str, Mapping[str, str]], arquivo: Path) -> None:

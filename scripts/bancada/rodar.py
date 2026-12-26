@@ -23,6 +23,7 @@ sys.path.insert(1, str(Path(__file__).resolve().parents[2] / "src"))
 from bancada.contrato import (
     CENARIOS,
     ESTADOS,
+    NA_MAQUINA,
     NIVEIS,
     RAIZ,
     RECIBOS,
@@ -62,9 +63,12 @@ FATIA_DO_TRANCO_S = 0.1
 TENTATIVAS_NO_ENGASGO = 3
 ENGASGOU = "a máquina virtual engasgou"
 RELATORIOS = "relatorios.jsonl"
+MODULOS_DA_ARVORE = "modulos.txt"
+MODULOS_DO_KERNEL = Path("/sys/module")
+SEM_MODULO = "nenhum módulo da casa"
 SEM_COMMIT = "há mudança sem commit em src, scripts ou assets, e o recibo só vale para um commit"
 DA_MAQUINA_NUA = ("maquina.instala", "maquina.desinstala")
-ONDE = {"kernel": "máquina virtual", "pousado": "pousado", "simulado": "simulado"}
+ONDE = {"kernel": NA_MAQUINA, "pousado": "pousado", "simulado": "simulado"}
 
 
 @dataclass
@@ -114,6 +118,23 @@ def o_roubo() -> list[tuple[int, int]]:
                for linha in Path("/proc/stat").read_text().splitlines()
                if linha.startswith("cpu") and linha[3].isdigit()]
     return [(contas[7], sum(contas)) for contas in nucleos]
+
+
+def os_modulos_medidos(saida: Path) -> tuple[dict[str, str], str]:
+    lista = saida / MODULOS_DA_ARVORE
+    if not lista.is_file():
+        return {}, "a máquina virtual não recebeu os módulos da árvore"
+    medidos, motivos = {}, []
+    for linha in lista.read_text(encoding="utf-8").splitlines():
+        nome, da_arvore, sem = linha.split("\t")
+        if not (MODULOS_DO_KERNEL / nome).is_dir():
+            continue
+        marca = MODULOS_DO_KERNEL / nome / "srcversion"
+        medidos[nome] = marca.read_text(encoding="ascii").strip() if marca.is_file() else ""
+        if not da_arvore or medidos[nome] != da_arvore:
+            motivos.append(f"o {nome} carregado ({medidos[nome] or 'sem srcversion'}) não é o da árvore "
+                           f"({da_arvore or sem})")
+    return medidos, "; ".join(motivos)
 
 
 def pior(estados: Iterable[str]) -> str:
@@ -326,10 +347,16 @@ def relatar(cenario: Cenario, pecas: Pecas) -> dict[str, Any]:
         for olho in pecas.observadores:
             vars(olho).pop("parar", None)
     estado, nota = o_estado(cenario, juizos)
+    medidos: dict[str, Any] = {}
+    if cenario.nivel == "kernel" and not motivo_do_nivel(cenario):
+        medidos["modulos"], outro = os_modulos_medidos(Path(os.environ["BANCADA_SAIDA"]))
+        if outro and os.environ.get("BANCADA_NUA") != "1":
+            estado, nota = NAO_MEDIDO, outro
     relato = {
         "cenario": cenario.id, "nivel": cenario.nivel, "prova": list(cenario.prova),
         "estado": estado, "nota": nota, "levou_s": round(time.monotonic() - comecou, 2),
         "passos": ensaio.passos, "faltam": pecas.faltam,
+        **medidos,
         "esperas": [{**asdict(j.espera), "estado": j.estado, "porque": j.porque,
                      "levou_s": j.levou_s,
                      "visto": [asdict(x) for x in j.visto[-QUANTAS_LEITURAS:]]} for j in juizos],
@@ -354,11 +381,19 @@ def a_condicao(espera: dict[str, Any]) -> str:
     return f"{'sem ' if espera['ausente'] else ''}{espera['canal']}{lugar} {' '.join(partes)}".strip()
 
 
+def os_modulos_ditos(relato: Mapping[str, Any]) -> str:
+    if (modulos := relato.get("modulos")) is None:
+        return ""
+    return ", ".join(f"{nome} {marca or 'sem srcversion'}" for nome, marca in sorted(modulos.items())) or SEM_MODULO
+
+
 def dizer(relato: dict[str, Any]) -> None:
     for espera in relato["esperas"]:
         ultimo = espera["visto"][-1]["valor"] if espera["visto"] else "nada"
         porque = f": {espera['porque']}; por último, {ultimo!r}" if espera["porque"] else ""
         print(f"  {DITO[espera['estado']]:<10} {a_condicao(espera)} [{espera['levou_s']:g} s]{porque}")
+    if modulos := os_modulos_ditos(relato):
+        print(f"  módulos    {modulos}")
     nota = f" ({relato['nota']})" if relato["nota"] else ""
     if relato.get("tentativas", 1) > 1:
         nota += f" na {relato['tentativas']}ª tentativa"
@@ -491,7 +526,7 @@ def rodou(relato: dict[str, Any]) -> bool:
 def recibos_de(relatos: Sequence[dict[str, Any]], somas: Mapping[str, str], commit: str,
                dia: str) -> dict[str, dict[str, str]]:
     valem = [r for r in relatos if rodou(r) and r["cenario"] in somas]
-    onde = {r["cenario"]: ONDE[r["nivel"]] for r in valem}
+    onde = {r["cenario"]: ONDE[r["nivel"]] + (f" ({ditos})" if (ditos := os_modulos_ditos(r)) else "") for r in valem}
     return {nome: {"cenario": nome, "soma": somas[nome], "commit": commit, "estado": DITO[estado], "data": dia,
                    "onde": onde[nome]} for nome, estado in fechar(valem)["cenarios"].items()}
 
