@@ -422,7 +422,7 @@ msgstr ""
 msgid "Quanto do microfone chega ao PC"
 msgstr ""
 
-#. Aba Jogar: dica
+#. Aba Jogar: dica; Aba Jogar: nome lido pelo leitor de tela
 #: 01-jogar.html
 msgid "Ouvir a própria voz como o jogo ouve"
 msgstr ""
@@ -4100,7 +4100,7 @@ msgstr ""
 
 #. Aba Conexões: dica
 #: 08-conexoes.html
-msgid "Dicas em cima, um cartão por controle embaixo"
+msgid "Dicas ao lado, um cartão por controle embaixo"
 msgstr ""
 
 #. Aba Conexões: rótulo
@@ -4478,9 +4478,19 @@ msgstr ""
 msgid "Mapa das conexões"
 msgstr ""
 
-#. Aba Conexões: rótulo
+#. Aba Conexões: rótulo; Aba Conexões: nome lido pelo leitor de tela
 #: 08-conexoes.html
 msgid "Rádio e adaptadores"
+msgstr ""
+
+#. Aba Conexões: botão; Aba Conexões: nome lido pelo leitor de tela
+#: 08-conexoes.html
+msgid "Mapa do ar"
+msgstr ""
+
+#. Aba Conexões: botão; Aba Conexões: nome lido pelo leitor de tela
+#: 08-conexoes.html
+msgid "Adaptadores"
 msgstr ""
 
 #. Aba Conexões: nome lido pelo leitor de tela
@@ -9816,11 +9826,6 @@ msgstr ""
 #. O mapa do controle: botão
 #: mapa-do-controle.html
 msgid "Sem mudança"
-msgstr ""
-
-#. O mapa do controle: botão
-#: mapa-do-controle.html
-msgid "Fn"
 msgstr ""
 
 #. O mapa do controle: botão

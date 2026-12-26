@@ -104,6 +104,13 @@
    "de": "if (!('confirma' in b.dataset))",
    "para": "if (b.textContent.trim() !== 'Confirma?')",
    "antigos": []
+  },
+  {
+   "o_que": "o conserto automático dos acentos não escreve por cima da frase de outra língua",
+   "arquivo": "scripts/validar-acentuacao.py",
+   "de": "    achados = [a for a in _achados(path, raiz) if _em_prosa(path, a[4], a[1])]",
+   "para": "    achados = [(n - 1, 0, a, c, t) for n, a, c, t in checar_arquivo(path, raiz)]",
+   "antigos": []
   }
  ],
  "nao_mordem": []
