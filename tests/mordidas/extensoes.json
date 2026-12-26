@@ -1095,7 +1095,10 @@
       "arquivo": "src/hefesto_dualsense4unix/integrations/atalhos_dos_lancadores.py",
       "de": "pastas_da_rom(bloco, lar), escritas, censo",
       "para": "pastas_da_rom(bloco, lar), (), censo",
-      "antigos": []
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_extensoes.py::test_a_rom_na_pasta_do_processo_de_uma_extensao_ligada_fica_sem_atalho"
+      ]
     },
     {
       "o_que": "a lista do que as extensões escrevem conta o processo",
