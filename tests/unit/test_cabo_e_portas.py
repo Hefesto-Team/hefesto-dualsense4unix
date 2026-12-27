@@ -2653,7 +2653,6 @@ def _ensaio_do_radio(tmp_path: Path, valor: str | None, *, com_conf: bool) -> di
         "parametro": parametro,
         "conf": conf,
         "bluetooth": tmp_path / "sem-bluetooth",
-        "fontes_de_energia": tmp_path / "sem-fontes",
     }
 
 
@@ -2711,6 +2710,48 @@ def test_energia_das_portas_pede_atencao_com_uma_em_auto(tmp_path):
     assert item.estado == ESTADO_ATENCAO
     assert "054c" not in item.porque
     assert "1-2" not in item.porque
+
+
+def _adaptador_num_notebook(raiz: Path) -> Path:
+    bateria = raiz / "class" / "power_supply" / "BAT1"
+    bateria.mkdir(parents=True)
+    (bateria / "type").write_text("Battery\n", encoding="utf-8")
+    portas = raiz / "bus" / "usb" / "devices"
+    _porta(portas, "1-4", "auto")
+    (portas / "1-4" / "idVendor").write_text("8087\n", encoding="utf-8")
+    (portas / "1-4" / "bDeviceClass").write_text("e0\n", encoding="utf-8")
+    return portas
+
+
+def test_o_exame_cobra_o_adaptador_que_dorme_tambem_no_notebook(tmp_path, monkeypatch):
+    from hefesto_dualsense4unix.integrations import bateria_do_computador
+
+    monkeypatch.setattr(bateria_do_computador, "tem_bateria", lambda *_a: True)
+    assert energia_das_portas(raiz=_adaptador_num_notebook(tmp_path)).estado == ESTADO_ATENCAO
+    radio = energia_do_radio(**_ensaio_do_radio(tmp_path, "Y", com_conf=False))
+    assert radio.estado == ESTADO_ATENCAO
+
+
+def test_o_doctor_cobra_o_adaptador_que_dorme_tambem_no_notebook(tmp_path):
+    _adaptador_num_notebook(tmp_path)
+    parametro = tmp_path / "enable_autosuspend"
+    parametro.write_text("Y\n", encoding="utf-8")
+    texto = DOCTOR.read_text(encoding="utf-8")
+    funcoes = "".join(
+        re.search(rf"^{nome}\(\) \{{\n.*?^\}}\n", texto, re.S | re.M).group(0)
+        for nome in ("_doctor_tem_bateria", "_doctor_a_casa_acorda", "_doctor_no_usb",
+                     "_doctor_radio_fora_do_usb", "check_usb_power_devices", "check_btusb_autosuspend"))
+    roteiro = ("pass() { echo \"ok: $*\"; }; info() { echo \"info: $*\"; }; warn() { echo \"aviso: $*\"; }\n"
+               "conselho_de_instalacao() { :; }; so_no_checkout() { :; }\n"
+               '_USB_VENDORES_DE_CONTROLE=" 054c "\n'
+               f"{funcoes}check_usb_power_devices\ncheck_btusb_autosuspend\n")
+    dito = subprocess.run(
+        ["bash", "-c", roteiro], capture_output=True, text=True, check=True, timeout=30,
+        env={"PATH": os.environ["PATH"], "HEFESTO_DOCTOR_SYS": str(tmp_path),
+             "HEFESTO_DOCTOR_BTUSB_PARAM": str(parametro),
+             "HEFESTO_DOCTOR_BTUSB_CONF": str(tmp_path / "sem-conf")}).stdout.splitlines()
+    assert [linha.split(":")[0] for linha in dito] == ["aviso", "aviso"], dito
+    assert "1-4" in dito[0] and "btusb com autosuspend LIGADO" in dito[1]
 
 
 def test_energia_das_portas_nao_sabe_sem_porta_legivel(tmp_path):
@@ -2974,7 +3015,6 @@ def _radio_e_portas(tmp_path: Path) -> dict:
         "parametro_do_radio": ensaio["parametro"],
         "conf_do_radio": ensaio["conf"],
         "raiz_usb": portas,
-        "fontes_de_energia": tmp_path / "sem-fontes",
         "bluetooth": ensaio["bluetooth"],
         "modulos": tmp_path / "modules-vazio",
         "diretorio_do_modulo": tmp_path / "sem-modulo",
@@ -7289,6 +7329,13 @@ def test_o_cabo_do_pro_e_do_clone_nunca_dorme_pela_regra_do_udev(vendor):
     assert escritas == {
         "ATTR{power/control}": "on", "ATTR{power/autosuspend_delay_ms}": "-1"
     }, f"plataforma.udev_autosuspend: {escritas}"
+
+
+def test_o_adaptador_bluetooth_nunca_dorme_com_ou_sem_bateria_pela_regra_do_udev():
+    regras = (RAIZ / "assets" / "81-hefesto-usb-power.rules").read_text(encoding="utf-8")
+    (linha,) = [r for r in regras.splitlines() if 'ATTR{bDeviceClass}=="e0"' in r]
+    assert "PROGRAM" not in linha and "power_supply" not in linha
+    assert 'ATTR{power/control}="on"' in linha
 
 
 def test_o_controle_orfao_e_religado_no_rádio_e_no_cabo(tmp_path):

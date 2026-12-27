@@ -7424,7 +7424,7 @@ CRIA_FORA_DOS_VERBOS = {
     '"${pasta}" || return 0': "fica no /run e some com a sessão",
     "${arquivo}.$$.tmp": "fica no /run e some com a sessão",
     "${VENV_NOVA%/*}": "a build/ da árvore, fora do lar",
-    "enable_autosuspend": "parâmetro do kernel no sysfs",
+    'sudo tee "$2"': "parâmetro do kernel no sysfs, pelo _no_sysfs",
     '"${novo}': "a obra do repositório do PipeWire, que o anota_efeito anota pronta",
     "${obra}": "temporário da obra do repositório do PipeWire",
     "${gnupg}": "temporário da obra do repositório do PipeWire",
@@ -9170,6 +9170,96 @@ def test_o_ensaio_do_install_no_notebook_diz_que_aplicaria_o_desempenho(tmp_path
                            check=True, timeout=30).stdout
     assert "FARIA (root) gravar /etc/systemd/system/hefesto-desempenho.service" in saida
     assert PERGUNTOU not in saida
+
+
+O_BLUETOOTH_NAO_DORME_EM_NENHUM_PC = "D-2612-O-BLUETOOTH-NAO-DORME-EM-NENHUM-PC"
+CONF_DO_BTUSB = "hefesto-btusb-no-autosuspend.conf"
+
+
+def _sys_com_bluetooth(raiz, bateria, btusb=True):
+    _sys_de_energia(raiz, bateria)
+    aparelho = raiz / "devices" / "1-4"
+    (aparelho / "power").mkdir(parents=True)
+    (aparelho / "power" / "control").write_text("auto\n")
+    if btusb:
+        (aparelho / "1-4:1.0").mkdir()
+        driver = raiz / "bus" / "usb" / "drivers" / "btusb"
+        driver.mkdir(parents=True)
+        (driver / "1-4:1.0").symlink_to(aparelho / "1-4:1.0")
+        (raiz / "module" / "btusb" / "parameters").mkdir(parents=True)
+        (raiz / "module" / "btusb" / "parameters" / "enable_autosuspend").write_text("Y\n")
+    return raiz
+
+
+def _rodar_o_passo_do_bluetooth(raiz, *, ensaio=0, sem_udev=0, sudo=True):
+    fonte = _texto(INSTALL)
+    passo = fonte[fonte.index("\n_BTUSB_A_MAO=") + 1:fonte.index("\n_wifi_ferramenta() {")]
+    dado = 'sudo() { [[ "$1" != -n ]] || shift; "$@"; }\n' if sudo else ""
+    roteiro = (f'ROOT_DIR="{RAIZ}"; DRY_RUN={ensaio}; SKIP_UDEV={sem_udev}\n'
+               f'source "{CAMADA_DE_MAQUINA}"\n'
+               f'cria_arquivo() {{ [[ "${{DRY_RUN}}" -eq 1 ]] || cp "$2" "{raiz}/${{3##*/}}"; }}\n'
+               "bash() { :; }\nstep() { :; }\nwarn() { echo \"aviso: $*\"; }\n"
+               '_faria_root() { echo "FARIA (root) $*"; }\n'
+               f"{dado}{passo}\n")
+    ferramentas = raiz / "ferramentas"
+    ferramentas.mkdir(exist_ok=True)
+    for nome in ("cat", "cp", "tee", "awk", "sed", "grep", "uname", "dirname", "readlink"):
+        if not (ferramentas / nome).exists():
+            (ferramentas / nome).symlink_to(shutil.which(nome))
+    return subprocess.run(
+        [shutil.which("bash"), "-euo", "pipefail", "-c", roteiro], capture_output=True, text=True, check=True, timeout=30,
+        env={"PATH": str(ferramentas), "HOME": str(raiz), "HEFESTO_BTUSB_SYS": str(raiz),
+             "HEFESTO_DESEMPENHO_SYS": str(raiz)}).stdout
+
+
+def _estado_do_bluetooth(raiz):
+    return (_texto(raiz / "module/btusb/parameters/enable_autosuspend").strip(),
+            _texto(raiz / "devices/1-4/power/control").strip(), (raiz / CONF_DO_BTUSB).exists())
+
+
+@pytest.mark.parametrize("bateria", [True, False], ids=["notebook", "desktop"])
+def test_o_install_tira_a_economia_do_bluetooth_em_todo_pc(bateria, tmp_path):
+    raiz = _sys_com_bluetooth(tmp_path, bateria)
+    ensaio = _rodar_o_passo_do_bluetooth(raiz, ensaio=1)
+    assert f"FARIA (root) gravar /etc/modprobe.d/{CONF_DO_BTUSB}" in ensaio and "não gravar" not in ensaio
+    assert _estado_do_bluetooth(raiz) == ("Y", "auto", False)
+    assert "aviso" not in _rodar_o_passo_do_bluetooth(raiz)
+    assert _estado_do_bluetooth(raiz) == ("0", "on", True)
+
+
+def test_o_install_sem_adaptador_usb_grava_a_regra_e_nao_falha(tmp_path):
+    raiz = _sys_com_bluetooth(tmp_path, True, btusb=False)
+    dito = _rodar_o_passo_do_bluetooth(raiz)
+    assert "nenhum adaptador Bluetooth USB em uso agora" in dito and "aviso" not in dito
+    assert (raiz / CONF_DO_BTUSB).exists()
+
+
+@pytest.mark.parametrize("como", [{"sem_udev": 1}, {"sudo": False}], ids=["no-udev", "sem-sudo"])
+def test_o_install_que_pula_o_bluetooth_diz_o_comando_exato(como, tmp_path):
+    raiz = _sys_com_bluetooth(tmp_path, True)
+    dito = _rodar_o_passo_do_bluetooth(raiz, **como)
+    fonte = f"{RAIZ}/assets/modprobe.d/{CONF_DO_BTUSB}"
+    assert f"install -Dm644 {fonte} /etc/modprobe.d/{CONF_DO_BTUSB}\n" in dito
+    assert _estado_do_bluetooth(raiz) == ("Y", "auto", False)
+
+
+@pytest.mark.parametrize(("nosso", "fica"), [(True, "padrão"), (False, "0")], ids=["nosso", "de-outro"])
+def test_o_uninstall_devolve_a_economia_do_bluetooth_ao_kernel(nosso, fica, tmp_path):
+    raiz = _sys_com_bluetooth(tmp_path, True)
+    parametro = raiz / "module/btusb/parameters/enable_autosuspend"
+    parametro.write_text("0")
+    if nosso:
+        (raiz / CONF_DO_BTUSB).write_text("options btusb enable_autosuspend=0\n")
+    fonte = _texto(RAIZ / "uninstall.sh")
+    trecho = fonte[fonte.index("        _btusb_conf="):fonte.index("        if mudou_depois_do_install /etc/udev")]
+    camada = tmp_path / "scripts" / "lib"
+    camada.mkdir(parents=True)
+    (camada / CAMADA_DE_MAQUINA.name).write_text("padrao_do_kernel_btusb_autosuspend() { printf padrão; }\n")
+    roteiro = ('sudo() { "$@"; }; log() { echo "$*"; }; tirar_do_sistema() { :; }\n'
+               "mudou_depois_do_install() { return 1; }\n" + trecho.replace("/etc/modprobe.d", str(raiz)))
+    subprocess.run(["bash", "-euo", "pipefail", "-c", roteiro], check=True, timeout=30,
+                   env={"PATH": os.environ["PATH"], "ROOT_DIR": str(tmp_path), "HEFESTO_BTUSB_SYS": str(raiz)})
+    assert _texto(parametro) == fica
 
 
 OS_FILHOS_PEDEM_PELO_ASKPASS = "D-2112-OS-FILHOS-DO-UNINSTALL-PEDEM-PELO-MESMO-ASKPASS"

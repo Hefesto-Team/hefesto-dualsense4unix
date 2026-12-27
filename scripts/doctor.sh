@@ -2585,18 +2585,16 @@ _doctor_a_casa_acorda() {
     local vid
     vid="$(cat "$1/idVendor" 2>/dev/null)"
     [[ "${_USB_VENDORES_DE_CONTROLE}" == *" ${vid} "* ]] && return 0
-    [[ "$2" -eq 0 && "$(cat "$1/bDeviceClass" 2>/dev/null)" == "e0" ]]
+    [[ "$(cat "$1/bDeviceClass" 2>/dev/null)" == "e0" ]]
 }
 
 check_usb_power_devices() {
-    local dev ctl vid nome bad=0 total=0 lidos=0 exemplos="" bateria=0 poupados=0 quem="o controle"
-    _doctor_tem_bateria && bateria=1
-    [[ "${bateria}" -eq 0 ]] && quem="o controle e o adaptador Bluetooth"
+    local dev ctl vid nome bad=0 total=0 lidos=0 exemplos="" poupados=0
     for dev in "${HEFESTO_DOCTOR_SYS:-/sys}"/bus/usb/devices/*; do
         [[ -r "${dev}/power/control" && -r "${dev}/idVendor" ]] || continue
         lidos=$((lidos + 1))
         ctl="$(cat "${dev}/power/control" 2>/dev/null)"
-        if ! _doctor_a_casa_acorda "${dev}" "${bateria}"; then
+        if ! _doctor_a_casa_acorda "${dev}"; then
             [[ "${ctl}" == "auto" ]] && poupados=$((poupados + 1))
             continue
         fi
@@ -2611,7 +2609,7 @@ check_usb_power_devices() {
     if [[ "${lidos}" -eq 0 ]]; then
         info "sem devices USB legíveis no sysfs — pulo o check de energia dos devices"
     elif [[ "${bad}" -eq 0 && "${poupados}" -gt 0 ]]; then
-        pass "nenhum controle USB em economia de energia; ${poupados} outro(s) device(s) em 'auto', de propósito: o install só mantém acordado ${quem}"
+        pass "nenhum controle USB em economia de energia; ${poupados} outro(s) device(s) em 'auto', de propósito: o install só mantém acordados o controle e o adaptador Bluetooth"
     elif [[ "${bad}" -eq 0 ]]; then
         pass "nenhum device USB em economia de energia (power/control=on em ${lidos}/${lidos})"
     else
@@ -2714,14 +2712,12 @@ check_btusb_autosuspend() {
         pass "btusb sem autosuspend (enable_autosuspend=N) — o rádio dos controles não dorme"
     elif _doctor_radio_fora_do_usb; then
         pass "o adaptador Bluetooth não é USB (UART, SDIO ou PCIe): a economia do btusb não se aplica"
-    elif _doctor_tem_bateria; then
-        info "btusb segue a economia do kernel (enable_autosuspend=${val:-sem o módulo}), de propósito: o computador tem bateria, e o adaptador acordado custaria a carga de quem joga fora da tomada"
     elif [[ -z "${conf}" ]] && ! conf="$(_regra_que_o_kmod_le hefesto-btusb-no-autosuspend.conf)"; then
         info "não consegui perguntar ao Hefesto onde o kmod lê o modprobe.d do btusb (enable_autosuspend=${val:-sem o módulo})"
     elif [[ -f "${conf}" && -z "${val}" ]]; then
         info "modprobe.d do btusb instalado; módulo btusb não carregado agora (sem adaptador BT?)"
     elif [[ -f "${conf}" ]]; then
-        warn "modprobe.d do btusb instalado, mas o módulo ainda está com enable_autosuspend=${val} — vale no próximo probe (replug do adaptador BT ou reboot); até lá a regra 81 só segura o adaptador de classe e0 em máquina sem bateria"
+        warn "modprobe.d do btusb instalado, mas o módulo ainda está com enable_autosuspend=${val} — vale no próximo probe (replug do adaptador BT ou reboot); até lá a regra 81 só segura o adaptador de classe e0"
     elif [[ -z "${val}" ]]; then
         info "módulo btusb não carregado agora (sem adaptador BT?) e sem o conf do hefesto — o adaptador que entrar pode dormir; $(conselho_de_instalacao)$(so_no_checkout "(o conf entra por default)")"
     else

@@ -83,7 +83,6 @@ def energia_do_radio(
     conf: Path | None = None,
     raiz: Path = Path("/"),
     bluetooth: Path = Path("/sys/class/bluetooth"),
-    fontes_de_energia: Path = bateria_do_computador.FONTES,
 ) -> Item:
     valor = _texto_de(parametro)
     if valor in ("N", "0"):
@@ -99,13 +98,6 @@ def energia_do_radio(
             rotulo=ROTULO_ENERGIA_DO_RADIO,
             estado=ESTADO_CERTO,
             porque="O adaptador Bluetooth não é USB: a economia do btusb não se aplica.",
-        )
-    if bateria_do_computador.tem_bateria(fontes_de_energia):
-        return Item(
-            chave="energia_do_radio",
-            rotulo=ROTULO_ENERGIA_DO_RADIO,
-            estado=ESTADO_CERTO,
-            porque="Este computador tem bateria: o adaptador segue a economia do sistema.",
         )
     presente = (
         conf.is_file()
@@ -179,18 +171,16 @@ VENDORES_QUE_A_CASA_ACORDA = frozenset({"054c", "057e", "2dc8", "045e"})
 CLASSE_DO_ADAPTADOR = "e0"
 
 
-def a_casa_mantem_acordado(porta: Path, *, bateria: bool) -> bool:
+def a_casa_mantem_acordado(porta: Path) -> bool:
     if _texto_de(porta / "idVendor") in VENDORES_QUE_A_CASA_ACORDA:
         return True
-    return not bateria and _texto_de(porta / "bDeviceClass") == CLASSE_DO_ADAPTADOR
+    return _texto_de(porta / "bDeviceClass") == CLASSE_DO_ADAPTADOR
 
 
 def energia_das_portas(
     *,
     raiz: Path = Path("/sys/bus/usb/devices"),
-    fontes_de_energia: Path = bateria_do_computador.FONTES,
 ) -> Item:
-    bateria = bateria_do_computador.tem_bateria(fontes_de_energia)
     lidas = 0
     total = 0
     dormindo = 0
@@ -203,7 +193,7 @@ def energia_das_portas(
         if controle is None or not (porta / "idVendor").exists():
             continue
         lidas += 1
-        if not a_casa_mantem_acordado(porta, bateria=bateria):
+        if not a_casa_mantem_acordado(porta):
             continue
         total += 1
         if controle == "auto":
@@ -452,7 +442,6 @@ def exame(
     parametro_do_radio: Path | None = None,
     conf_do_radio: Path | None = None,
     raiz_usb: Path | None = None,
-    fontes_de_energia: Path | None = None,
     bluetooth: Path | None = None,
     modulos: Path | None = None,
     diretorio_do_modulo: Path | None = None,
@@ -469,13 +458,9 @@ def exame(
         argumentos_do_radio["conf"] = conf_do_radio
     if bluetooth is not None:
         argumentos_do_radio["bluetooth"] = bluetooth
-    if fontes_de_energia is not None:
-        argumentos_do_radio["fontes_de_energia"] = fontes_de_energia
     argumentos_das_portas: dict[str, Path] = {}
     if raiz_usb is not None:
         argumentos_das_portas["raiz"] = raiz_usb
-    if fontes_de_energia is not None:
-        argumentos_das_portas["fontes_de_energia"] = fontes_de_energia
     argumentos_do_suporte: dict[str, Path] = {}
     if modulos is not None:
         argumentos_do_suporte["modulos"] = modulos

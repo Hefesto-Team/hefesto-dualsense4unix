@@ -652,6 +652,10 @@ if [[ "${REMOVE_UDEV}" -eq 1 ]]; then
         log "      reexecute ./uninstall.sh ${*:-} nesta sessão, de forma interativa"
         log "      (a senha é pedida uma vez), ou exporte SUDO_ASKPASS antes de rodar."
     else
+        _btusb_conf=/etc/modprobe.d/hefesto-btusb-no-autosuspend.conf
+        _btusb_param="${HEFESTO_BTUSB_SYS:-/sys}/module/btusb/parameters/enable_autosuspend"
+        _btusb_volta=0
+        [[ ! -e "${_btusb_conf}" || ! -e "${_btusb_param}" ]] || mudou_depois_do_install "${_btusb_conf}" || _btusb_volta=1
         tirar_do_sistema /etc/udev/rules.d/73-hefesto-ps5-controller.rules \
                    /etc/udev/rules.d/70-ps5-controller.rules \
                    /etc/udev/rules.d/71-uinput.rules \
@@ -674,6 +678,14 @@ if [[ "${REMOVE_UDEV}" -eq 1 ]]; then
                    /etc/udev/rules.d/85-hefesto-o-cabo-assume.rules \
                    /etc/modules-load.d/hefesto-dualsense4unix.conf \
                    /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf
+        if [[ "${_btusb_volta}" -eq 1 ]]; then
+            if _v="$(source "${ROOT_DIR}/scripts/lib/camada_de_maquina.sh" && padrao_do_kernel_btusb_autosuspend)"; then
+                log "a economia do adaptador Bluetooth volta ao padrão do kernel (${_v}), no próximo encaixe ou boot"
+                printf '%s' "${_v}" | sudo tee "${_btusb_param}" >/dev/null 2>&1 || true
+            else
+                log "não li o padrão do kernel para o btusb: a economia do adaptador Bluetooth volta no próximo boot"
+            fi
+        fi
         if mudou_depois_do_install /etc/udev/rules.d/73-hefesto-ps5-controller.rules; then
             _abrir_a_regra_do_no_que_fica
         fi

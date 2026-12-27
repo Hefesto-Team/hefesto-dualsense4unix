@@ -85,7 +85,8 @@ Flags:
                         controle duplicado (semântica winebus mudou no 10).
   (DEFAULT) plataforma: regras udev 81 (controles/adaptadores BT e hosts USB
                         sem economia de energia), modprobe.d do btusb
-                        (enable_autosuspend=0), FastConnectable do BlueZ
+                        (enable_autosuspend=0, com ou sem bateria),
+                        FastConnectable do BlueZ
                         (SEM restart do bluetoothd) e cmdline gerenciado
                         (usbcore.autosuspend/usbcore.quirks com MERGE e
                         registro de dono). --no-udev pula os que tocam /etc.
@@ -2032,11 +2033,44 @@ fi
 step "3c-bis" "perfil UCM do DualSense (a vibração dos jogos da Sony pelo cabo)"
 install_ucm_dualsense_host
 
+_BTUSB_A_MAO="sudo install -Dm644 ${ROOT_DIR}/assets/modprobe.d/hefesto-btusb-no-autosuspend.conf /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf"
+
+_no_sysfs() { printf '%s' "$1" | sudo tee "$2" >/dev/null 2>&1; }
+
+o_bluetooth_usb_nunca_dorme() {
+    local destino=/etc/modprobe.d/hefesto-btusb-no-autosuspend.conf sys="${HEFESTO_BTUSB_SYS:-/sys}" valor no
+    local fonte="${ROOT_DIR}/assets/modprobe.d/${destino##*/}"
+    local parametro="${sys}/module/btusb/parameters/enable_autosuspend"
+    if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
+        _faria_root "gravar ${destino} (o adaptador Bluetooth nunca dorme, com ou sem bateria)"
+        cria_arquivo sudo "${fonte}" "${destino}" 644
+        _faria_root "zerar /sys/module/btusb/parameters/enable_autosuspend e acordar o adaptador ligado agora (a quente, sem reboot)"
+        return 0
+    fi
+    if cria_arquivo sudo "${fonte}" "${destino}" 644 2>/dev/null; then
+        printf '      modprobe.d do btusb instalado (o adaptador Bluetooth nunca dorme, com ou sem bateria)\n'
+    else
+        warn "não consegui gravar ${destino}"
+    fi
+    if [[ ! -e "${parametro}" ]]; then
+        printf '      nenhum adaptador Bluetooth USB em uso agora: a regra vale quando um entrar\n'
+        return 0
+    fi
+    if ! { valor="$(opcao_do_modprobe "${fonte}" enable_autosuspend)" && _no_sysfs "${valor}" "${parametro}"; }; then
+        warn "não consegui zerar ${parametro} agora: vale no próximo boot"
+    fi
+    for no in "${sys}"/bus/usb/drivers/btusb/*:*; do
+        [[ -e "${no}/../power/control" ]] || continue
+        _no_sysfs on "${no}/../power/control" || warn "não consegui acordar o adaptador ${no##*/} agora: vale no próximo boot"
+    done
+    return 0
+}
+
 if [[ "${SKIP_UDEV}" -eq 1 ]]; then
     step "3d" "Bluetooth no máximo — PULADO (--no-udev)"
     warn "btusb sem autosuspend e config do BlueZ NÃO aplicados (o passo toca /etc)"
     warn "  falta fazer: sudo bash ${ROOT_DIR}/scripts/bluez_config.sh aplicar"
-    warn "  falta fazer: sudo install -Dm644 assets/modprobe.d/hefesto-btusb-no-autosuspend.conf /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf"
+    warn "  falta fazer: ${_BTUSB_A_MAO}"
     _bt_estado="$(HEFESTO_BT_SUDO="" HEFESTO_BT_ASSETS="${ROOT_DIR}/assets/bluetooth" \
         bash "${ROOT_DIR}/scripts/bluez_config.sh" verificar 2>/dev/null \
         | sed -n 's/^JustWorksRepairing: //p' || true)"
@@ -2048,52 +2082,14 @@ if [[ "${SKIP_UDEV}" -eq 1 ]]; then
     unset _bt_estado
 elif command -v sudo >/dev/null 2>&1; then
     step "3d" "Bluetooth no máximo (btusb sem autosuspend + reconexão rápida)"
-    _btusb_pelo_modprobe() {
-        cria_arquivo sudo "${ROOT_DIR}/assets/modprobe.d/hefesto-btusb-no-autosuspend.conf" \
-            /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf 644
-    }
-    _btusb_com_bateria=0
-    if _desempenho_tem_bateria; then _btusb_com_bateria=1; fi
     if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
-        if [[ "${_btusb_com_bateria}" -eq 1 ]]; then
-            _faria_root "não gravar /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf (este computador tem bateria: o adaptador Bluetooth segue o que o kernel decidir) e tirar o que um install antigo pôs"
-        else
-            _faria_root "gravar /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf (o adaptador Bluetooth nunca dorme)"
-            _btusb_pelo_modprobe
-            _faria_root "zerar /sys/module/btusb/parameters/enable_autosuspend agora (a quente, sem reboot)"
-        fi
+        o_bluetooth_usb_nunca_dorme
         _faria_root "normalizar /etc/bluetooth/main.conf: FastConnectable ligado e JustWorksRepairing=confirm (backup ao lado; o bluetoothd NÃO é reiniciado)"
     elif ! sudo -n true 2>/dev/null; then
         warn "sudo recusado — passos de BT no máximo pulados (re-execute ./install.sh)"
+        warn "  falta fazer: ${_BTUSB_A_MAO}"
     else
-        if [[ "${_btusb_com_bateria}" -eq 1 ]]; then
-            printf '      modprobe.d do btusb: pulado — este computador tem bateria; o adaptador Bluetooth segue o que o kernel decidir\n'
-            if [[ -f /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf ]] \
-               && cmp -s "${ROOT_DIR}/assets/modprobe.d/hefesto-btusb-no-autosuspend.conf" \
-                      /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf; then
-                if sudo rm -f /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf; then
-                    printf '      tirei o modprobe.d do btusb que um install antigo pôs (vale no próximo probe do adaptador)\n'
-                    if [[ -e /sys/module/btusb/parameters/enable_autosuspend ]]; then
-                        if _v="$(padrao_do_kernel_btusb_autosuspend)"; then
-                            printf '%s' "${_v}" | sudo tee /sys/module/btusb/parameters/enable_autosuspend >/dev/null 2>&1 || true
-                        else
-                            printf '      btusb: não li a configuração do kernel (/boot/config-*, /lib/modules/*/config ou /proc/config.gz); o parâmetro fica como está até o próximo probe do adaptador\n'
-                        fi
-                    fi
-                else
-                    warn "não consegui tirar /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf"
-                fi
-            fi
-        else
-            if _btusb_pelo_modprobe 2>/dev/null; then
-                printf '      modprobe.d do btusb instalado (adaptador BT nunca dorme; vale no próximo probe)\n'
-            else
-                warn "não consegui gravar /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf"
-            fi
-            if [[ -e /sys/module/btusb/parameters/enable_autosuspend ]]; then
-                _v="$(opcao_do_modprobe "${ROOT_DIR}/assets/modprobe.d/hefesto-btusb-no-autosuspend.conf" enable_autosuspend)" && printf '%s' "${_v}" | sudo tee /sys/module/btusb/parameters/enable_autosuspend >/dev/null 2>&1 || true
-            fi
-        fi
+        o_bluetooth_usb_nunca_dorme
         if ! HEFESTO_BT_ASSETS="${ROOT_DIR}/assets/bluetooth" \
              bash "${ROOT_DIR}/scripts/bluez_config.sh" aplicar; then
             warn "config do BlueZ (FastConnectable + JustWorksRepairing) não ficou garantida"
@@ -2103,6 +2099,7 @@ else
     step "3d" "Bluetooth no máximo — PULADO (sem sudo nesta máquina)"
     warn "sem o comando sudo: config do BlueZ e modprobe.d do btusb NÃO aplicados"
     warn "  falta fazer, como root: bash ${ROOT_DIR}/scripts/bluez_config.sh aplicar"
+    warn "  falta fazer, como root: ${_BTUSB_A_MAO#sudo }"
 fi
 
 _wifi_ferramenta() {
