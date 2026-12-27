@@ -3946,6 +3946,7 @@ class _DaemonDeLaco:
         self.bus = SimpleNamespace(publish=lambda *_a, **_k: None)
         self._stop_event: asyncio.Event | None = None
         self._input_ready_at = 0.0
+        self._coop_adiantado = False
         self._external_tick_task: Any = None
         self._steam_jogo_task: Any = None
         self._game_signal_task: Any = None
@@ -9059,3 +9060,41 @@ async def test_sair_do_nativo_no_meio_da_soltura_nao_deixa_os_gatilhos_soltos_no
     await asyncio.sleep(0.3)
 
     assert ordem == ["gatilhos 0", "mudo False", "perfil de volta"]
+
+
+@pytest.mark.parametrize("transporte", ["usb", "bt"])
+async def test_a_chegada_de_um_controle_pede_a_passada_do_coop(transporte: str) -> None:
+    d = Daemon(controller=FakeController(transport=transporte),
+               config=DaemonConfig(ipc_enabled=False, udp_enabled=False))
+    cn.publicar_a_borda(d, EventTopic.CONTROLLER_DISCONNECTED, {"uniq": "aabbcc000022"})
+    assert d._coop_adiantado is False
+    cn.publicar_a_borda(d, EventTopic.CONTROLLER_CONNECTED, {"uniq": "aabbcc000022"})
+    assert d._coop_adiantado is True
+
+
+@pytest.mark.parametrize("motivo", ["chegada", "no", "nada", "assentando"])
+@pytest.mark.usefixtures("_o_laco_sem_a_maquina")
+def test_a_passada_do_coop_se_adianta_so_para_quem_chega(
+    monkeypatch: pytest.MonkeyPatch, motivo: str,
+) -> None:
+    monkeypatch.setattr(lc, "RELOGIOS_LENTOS", (("coop", 60.0, 60.0),))
+    _com_dono(monkeypatch, _Dono())
+    daemon = _DaemonDeLaco(tiques=20)
+    passadas: list[int] = []
+    monkeypatch.setattr(
+        co.CoopManager, "sync", lambda _self: passadas.append(daemon.numero_do_tique))
+
+    def chegar() -> None:
+        if motivo == "assentando":
+            daemon._input_ready_at = time.monotonic() + 3600.0
+        daemon._coop_adiantado = motivo in ("chegada", "assentando")
+        if motivo == "no":
+            avisos = [True]
+            monkeypatch.setattr(co.CoopManager, "nasceu_um_no_para_quem_espera",
+                                lambda _self: bool(avisos and avisos.pop()))
+
+    daemon.no_tique[8] = chegar
+    asyncio.run(daemon.rodar())
+    assert len(passadas) == (1 if motivo in ("chegada", "no") else 0), passadas
+    assert all(8 <= tique <= 9 for tique in passadas), passadas
+    assert daemon._coop_adiantado is (motivo == "assentando")

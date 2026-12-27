@@ -20453,3 +20453,174 @@ def test_o_freestyle_ligado_no_meio_do_nascimento_fica_no_modo_que_chega(
     _no_laco(mesa, _trocar)
     assert hotkey.mascara_atual(d) == para
     assert mesa.estado.pedidos == ["hefesto-nascimento-do-pad"]
+
+
+class _LeitorDoLugar(_LeitorV7):
+    nascidos: ClassVar[list[Any]] = []
+
+    def __init__(self, device_path=None, target_uniq: str | None = None):
+        super().__init__(device_path, target_uniq)
+        self.no_aberto = True
+        self.parado = False
+        self.pedidos: list[str] = []
+        self.quadro = SimpleNamespace(
+            lx=128, ly=128, rx=128, ry=128, l2_raw=0, r2_raw=0,
+            buttons_pressed=frozenset(), apertos={},
+        )
+        self.nascidos.append(self)
+
+    def is_available(self):
+        return self.no_aberto
+
+    def request_reopen(self, reason: str = ""):
+        self.pedidos.append(reason)
+        self.no_aberto = False
+
+    def o_no_voltou(self, caminho):
+        self.device_path, self.no_aberto = caminho, True
+
+    def stop(self):
+        self.parado = True
+        self.grab_state = "off"
+
+    def snapshot(self):
+        return self.quadro
+
+
+class _PadDoLugar(_PadV7):
+    def __init__(self, nome, abertos, flavor="dualsense"):
+        super().__init__(nome, abertos)
+        self.flavor = flavor
+        self.quadros: list[frozenset[str]] = []
+
+    def forward_buttons(self, apertados):
+        self.quadros.append(frozenset(apertados))
+
+
+class _MesaDoLugar:
+    def __init__(self, monkeypatch, *, mascara="dualsense", sinal="desktop", jogos=()):
+        self.fora: set[str] = set()
+        self.jogos = set(jogos)
+        self.perguntas: list[str] = []
+        self.pads: dict[str, _PadDoLugar] = {}
+        abertos: set[str] = set()
+        _LeitorDoLugar.nascidos = []
+        monkeypatch.setattr(evdev_reader, "EvdevReader", _LeitorDoLugar)
+        monkeypatch.setattr(evdev_reader.InputDirWatch, "poll", lambda _self: True)
+        monkeypatch.setattr("hefesto_dualsense4unix.core.sysfs_leds.discover", dict)
+        self.nos = {MAC_P1: Path("/dev/input/event5"),
+                    **{mac: Path(no) for mac, no in OS_DE_TRAS.items()}}
+        monkeypatch.setattr(coop_mod, "descobrir_os_nos", self._ler)
+
+        def _veste(flavor, *, identity=None, **_kw):
+            pad = _PadDoLugar(f"pad:{identity}", abertos, flavor)
+            self.pads[identity] = pad
+            return pad
+
+        monkeypatch.setattr(virtual_pad, "make_virtual_pad", _veste)
+        self.pad_do_p1 = _PadDoLugar("pad:p1", abertos, mascara)
+        self.daemon = SimpleNamespace(
+            config=SimpleNamespace(coop_enabled=True, gamepad_flavor=mascara),
+            _gamepad_device=self.pad_do_p1,
+            controller=SimpleNamespace(
+                _evdev=SimpleNamespace(_device_path=self.nos[MAC_P1]), primary_uniq=MAC_P1,
+                _desired=SimpleNamespace(player_leds=None), set_player_leds=lambda _b: None,
+                force_rumble_stop=lambda _u: None, em_troca_de_transporte=lambda _u: False,
+            ),
+            identity_registry=SimpleNamespace(
+                slot_for=lambda uniq, assign=True: [MAC_P1, *OS_DE_TRAS].index(uniq) + 1,
+                o_lugar_espera=lambda _uniq: True,
+            ),
+            display_authority=sinal, _coop_adiantado=False,
+            _jogos_nos_pads=self._quem_segura,
+        )
+        self.coop = CoopManager(self.daemon)
+        self.daemon._coop_manager = self.coop
+        self.ate(lambda: len(self.pads) == 3)
+
+    def _ler(self):
+        return coop_mod.NosVistos({m: n for m, n in self.nos.items() if m not in self.fora}, {})
+
+    def _quem_segura(self):
+        self.perguntas.append(coop_mod.threading.current_thread().name)
+        return {mac: (4242, "jogo") for mac in self.jogos}
+
+    def ate(self, condicao):
+        prazo = time.monotonic() + _PRAZO_S
+        while time.monotonic() < prazo:
+            self.coop.sync(force=True)
+            if condicao():
+                return True
+            time.sleep(0.01)
+        return False
+
+    def cai(self, mac):
+        self.fora.add(mac)
+        assert self.ate(lambda: mac not in self.coop._players or self.coop._players[mac].a_espera)
+
+
+@pytest.mark.parametrize("mascara", ["dualsense", "xbox"])
+@pytest.mark.parametrize("quem", list(OS_DE_TRAS))
+def test_o_aperto_de_quem_voltou_chega_ao_pad_antes_da_passada_do_coop(monkeypatch, mascara, quem):
+    mesa = _MesaDoLugar(monkeypatch, mascara=mascara, sinal="game")
+    try:
+        leitor, pad = mesa.coop._players[quem].reader, mesa.pads[quem]
+        mesa.cai(quem)
+        assert not leitor.parado and leitor.pedidos and leitor.grab_state == "held"
+        pad.quadros.clear()
+        leitor.quadro.buttons_pressed = frozenset({"cross"})
+        mesa.coop.forward_all()
+        assert pad.quadros == []
+        leitor.no_aberto = True
+        mesa.coop.forward_all()
+        assert mesa.coop._players[quem].a_espera
+        assert any("cross" in quadro for quadro in pad.quadros)
+        nascidos = len(leitor.nascidos)
+        mesa.fora.clear()
+        leitor.no_aberto = False
+        assert mesa.ate(lambda: not mesa.coop._players[quem].a_espera)
+        assert leitor.no_aberto and leitor.device_path == mesa.nos[quem]
+        assert mesa.coop._players[quem].reader is leitor and len(leitor.nascidos) == nascidos
+    finally:
+        mesa.coop.disable()
+
+
+def test_o_no_que_nasce_so_adianta_a_passada_com_alguem_a_espera(monkeypatch):
+    mesa = _MesaDoLugar(monkeypatch, sinal="game")
+    try:
+        monkeypatch.setattr(coop_mod, "_ha_aviso_de_no", lambda: True)
+        assert mesa.coop.nasceu_um_no_para_quem_espera() is False
+        mesa.cai(MAC_DO_MEIO)
+        assert mesa.coop.nasceu_um_no_para_quem_espera() is True
+        monkeypatch.setattr(coop_mod, "_ha_aviso_de_no", lambda: False)
+        assert mesa.coop.nasceu_um_no_para_quem_espera() is False
+    finally:
+        mesa.coop.disable()
+
+
+MAC_DO_MEIO = "aabbcc000033"
+
+
+def test_quem_so_tem_o_caminho_volta_com_um_leitor_do_no_novo(monkeypatch):
+    mesa = _MesaDoLugar(monkeypatch, sinal="game")
+    try:
+        jogador = mesa.coop._players[MAC_DO_MEIO]
+        jogador.identity, velho = "path:/dev/input/event9", jogador.reader
+        mesa.coop._parar_no_lugar(jogador)
+        assert velho.parado and velho.pedidos == []
+        mesa.coop._reabrir_no_lugar(jogador, "/dev/input/event12")
+        assert jogador.reader is not velho and jogador.reader.grab_state == "held"
+        assert jogador.reader.device_path == Path("/dev/input/event12") and not jogador.a_espera
+    finally:
+        mesa.coop.disable()
+
+
+@pytest.mark.parametrize("aberto", [None, "/dev/input/event7"])
+def test_o_leitor_abre_o_no_que_a_passada_achou_sem_procurar_outra_vez(monkeypatch, aberto):
+    acordou: list[bool] = []
+    leitor = EvdevReader(device_path=Path("/dev/input/event7"), target_uniq=P2)
+    monkeypatch.setattr(leitor, "_wake", lambda: acordou.append(True))
+    leitor._device_path = Path(aberto) if aberto else None
+    leitor.o_no_voltou(Path("/dev/input/event12"))
+    assert leitor._device_path == Path(aberto or "/dev/input/event12")
+    assert acordou == ([] if aberto else [True]) and not leitor._reopen_flag.is_set()

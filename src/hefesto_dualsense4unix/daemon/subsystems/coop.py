@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from hefesto_dualsense4unix.core.led_control import player_led_pattern
+from hefesto_dualsense4unix.core.o_dono_do_evento import armado as _ha_aviso_de_no
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 if TYPE_CHECKING:
@@ -140,6 +141,7 @@ class CoopManager:
         from hefesto_dualsense4unix.core.evdev_reader import InputDirWatch
 
         self._watch = InputDirWatch()
+        self._aviso_da_volta = InputDirWatch()
         self._was_active = False
         self._leds_overridden = False
         self._camada_coop: dict[str, tuple[bool, bool, bool, bool, bool]] = {}
@@ -1864,7 +1866,9 @@ class CoopManager:
             com_curva = alguma_curva(store)
             arranjo_de_movimento = roteador_ativo(store)
             for player in list(self._players.values()):
-                if player.vpad is None or self._espera(player) or player.cedido_ao_primario:
+                if player.vpad is None or player.cedido_ao_primario:
+                    continue
+                if self._espera(player) and not _o_leitor_ja_ouve(player.reader):
                     continue
                 try:
                     leitor_do_mudo = player.motion_reader or _o_relogio_que_ouve(player)
@@ -2240,6 +2244,11 @@ class CoopManager:
     def _espera(player: Any) -> bool:
         return bool(getattr(player, "a_espera", False))
 
+    def nasceu_um_no_para_quem_espera(self) -> bool:
+        if not self.quem_espera_no_lugar() or not _ha_aviso_de_no():
+            return False
+        return self._aviso_da_volta.poll()
+
     def quem_espera_no_lugar(self) -> frozenset[str]:
         return frozenset(m for m, p in self._players.items() if self._espera(p))
 
@@ -2280,7 +2289,10 @@ class CoopManager:
 
     def _parar_no_lugar(self, player: _SecondaryPlayer) -> None:
         player.a_espera = True
-        paradas = [lambda: player.reader.set_grab(False), player.reader.stop]
+        if _so_tem_o_caminho(player):
+            paradas = [lambda: player.reader.set_grab(False), player.reader.stop]
+        else:
+            paradas = [lambda: player.reader.request_reopen("espera_no_lugar")]
         if player.motion_reader is not None:
             paradas.append(player.motion_reader.stop)
         for parar in paradas:
@@ -2307,16 +2319,19 @@ class CoopManager:
         )
 
     def _reabrir_no_lugar(self, player: _SecondaryPlayer, no: str) -> None:
-        from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
+        if _so_tem_o_caminho(player):
+            from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
 
-        target = None if player.identity.startswith("path:") else player.identity
-        reader = EvdevReader(device_path=Path(no), target_uniq=target)
-        if not reader.start():
-            self._tentar_de_novo("coop_player_reader_unavailable", player.identity, no)
-            return
-        if not reader.set_grab(True):
+            player.reader = EvdevReader(device_path=Path(no), target_uniq=None)
+            if not player.reader.start():
+                self._tentar_de_novo("coop_player_reader_unavailable", player.identity, no)
+                return
+        else:
+            player.reader.o_no_voltou(Path(no))
+        if not player.reader.set_grab(True):
             self._tentar_de_novo("coop_player_grab_refused", player.identity, no)
-            reader.stop()
+            if _so_tem_o_caminho(player):
+                player.reader.stop()
             return
         self._recusas_ditas = frozenset(r for r in self._recusas_ditas if r[1] != player.identity)
         logger.info(
@@ -2325,7 +2340,6 @@ class CoopManager:
             old=player.evdev_path,
             new=no,
         )
-        player.reader = reader
         player.evdev_path = no
         player.a_espera = False
         self._start_player_motion_reader(player)
@@ -3012,6 +3026,14 @@ def _esperar_as_descidas() -> None:
     from hefesto_dualsense4unix.integrations.uhid_gamepad import esperar_as_descidas
 
     esperar_as_descidas()
+
+
+def _so_tem_o_caminho(player: _SecondaryPlayer) -> bool:
+    return player.identity.startswith("path:")
+
+
+def _o_leitor_ja_ouve(leitor: Any) -> bool:
+    return bool(leitor.is_available()) and leitor.grab_state == "held"
 
 
 def _o_lugar_1_guardado(daemon: Any) -> bool:

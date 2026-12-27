@@ -152,6 +152,17 @@ class _LeitorDeSecundario:
     def start(self) -> bool:
         return True
 
+    def is_available(self) -> bool:
+        return self.mesa is not None and self.node in self.mesa.nodes.values()
+
+    def request_reopen(self, reason: str = "") -> None:
+        assert self.mesa is not None
+        self.mesa.ungrab(self.node, self._quem)
+        self.node = self.mesa.nodes.get(self.target_uniq or "", "")
+
+    def o_no_voltou(self, caminho: Path) -> None:
+        self.node = str(caminho)
+
     def set_grab(self, grab: bool) -> bool:
         assert type(self).mesa is not None
         mesa = type(self).mesa

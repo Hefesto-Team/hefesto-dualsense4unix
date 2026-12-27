@@ -85,6 +85,7 @@ class _LacoForaDaMesa:
         self.store = StateStore()
         self._stop_event: asyncio.Event | None = None
         self._input_ready_at = 0.0
+        self._coop_adiantado = False
         self._external_tick_task: Any = None
         self._steam_jogo_task: Any = None
         self._game_signal_task: Any = None

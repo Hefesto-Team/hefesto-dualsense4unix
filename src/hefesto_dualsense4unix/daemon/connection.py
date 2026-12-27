@@ -1722,6 +1722,8 @@ def publicar_a_borda(
             )
             return False
         carga = {**carga, "uniq": None, "chave": identidade}
+    if topico == EventTopic.CONTROLLER_CONNECTED:
+        daemon._coop_adiantado = True
     daemon.bus.publish(topico, carga)
     return True
 

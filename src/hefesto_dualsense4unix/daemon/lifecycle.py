@@ -676,6 +676,7 @@ class Daemon:
     _last_auto_change_at: float = field(default=0.0)
     _last_rebackend_ts: float = field(default=float("-inf"))
     _input_ready_at: float = field(default=0.0)
+    _coop_adiantado: bool = field(default=False)
     _last_state: ControllerState | None = None
     _osk_controller: Any = None
     _touchpad_reader: Any = None
@@ -3584,6 +3585,12 @@ class Daemon:
         def terminar_o_tique(tick_started: float) -> None:
             assentado = tick_started >= self._input_ready_at
             retidos = frozenset[str]() if assentado else _RETIDOS_NO_ASSENTAMENTO
+            adianta = assentado and (
+                self._coop_adiantado or get_coop_manager(self).nasceu_um_no_para_quem_espera()
+            )
+            if adianta:
+                self._coop_adiantado = False
+                relogios.adiantar("coop", tick_started)
             vencidos = relogios.vencidos(tick_started, retidos=retidos)
             for nome in vencidos:
                 if nome == "identidade":
@@ -4156,6 +4163,9 @@ class _RelogiosLentos:
     def __init__(self, desde: float) -> None:
         self._periodo = {nome: periodo for nome, periodo, _fase in RELOGIOS_LENTOS}
         self._proximo = {nome: desde + fase for nome, _periodo, fase in RELOGIOS_LENTOS}
+
+    def adiantar(self, nome: str, agora: float) -> None:
+        self._proximo[nome] = min(self._proximo.get(nome, agora), agora)
 
     def vencidos(self, agora: float, *, retidos: frozenset[str] = frozenset()) -> list[str]:
         vencidos: list[str] = []

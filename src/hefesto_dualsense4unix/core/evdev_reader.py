@@ -1052,6 +1052,11 @@ class _EvdevReconnectLoop:
         self._reopen_flag.set()
         self._wake()
 
+    def o_no_voltou(self, caminho: Path) -> None:
+        if self._device_path is None:
+            self._device_path = caminho
+            self._wake()
+
     def start(self) -> bool:
         if not self.is_available():
             prefix = self._log_prefix()

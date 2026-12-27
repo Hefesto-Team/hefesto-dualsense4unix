@@ -50,6 +50,7 @@ class DaemonProtocol(Protocol):
     _last_auto_mult: float
     _last_auto_change_at: float
     _input_ready_at: float
+    _coop_adiantado: bool
     _last_rebackend_ts: float
     _paused: bool
     _emulation_suppressed: bool

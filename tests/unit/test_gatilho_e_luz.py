@@ -6077,6 +6077,9 @@ class _LeitorG19:
     def start(self) -> bool:
         return True
 
+    def is_available(self) -> bool:
+        return True
+
     def set_grab(self, grab: bool) -> bool:
         self.grab_state = "held" if grab else "off"
         return True
@@ -6086,6 +6089,9 @@ class _LeitorG19:
 
     def request_reopen(self, reason: str = "") -> None:
         pass
+
+    def o_no_voltou(self, caminho: Path) -> None:
+        self.device_path = caminho
 
     def snapshot(self) -> Any:
         return self.snap
