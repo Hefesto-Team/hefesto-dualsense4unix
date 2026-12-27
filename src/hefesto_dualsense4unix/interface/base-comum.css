@@ -1,6 +1,7 @@
 :where(button,input,select,textarea){font-family:inherit}
 :where(code,kbd,samp){font-family:'JetBrains Mono',ui-monospace,monospace}
 [data-dica]{cursor:help}
+:where(label[for],a[href],button,[data-gesto],[data-hef-gesto]) [data-dica]{cursor:inherit}
 button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"][data-dica],label[data-gesto][data-dica]{cursor:pointer}
 #hef-dica.da-base{position:fixed;z-index:2147483000;max-width:280px;padding:7px 11px;border-radius:8px;
   background:#1b1c25;border:1px solid var(--border-forte,#44475a);color:#c8ccda;

@@ -40,7 +40,7 @@ from hefesto_dualsense4unix.interface import (
     tokens_do_topo,
     desenho_da_experimental,
 )
-from hefesto_dualsense4unix.interface.pacotes import a08_conexoes
+from hefesto_dualsense4unix.interface.pacotes import a06_navegacao, a08_conexoes
 from hefesto_dualsense4unix.mods import tema as temas
 from hefesto_dualsense4unix.utils.color_contrast import razao_contraste
 
@@ -1594,6 +1594,16 @@ def test_nenhum_gerador_escreve_a_dica_do_sistema():
 def test_toda_dica_sai_na_caixa_da_casa_e_todo_botao_tem_nome(tela):
     lido = _no_webkit(tela, [LER_AS_DICAS])[0]
     assert lido == {"preta": [], "muda": []}, f"{tela} ({AS_DICAS_NA_CAIXA_DA_CASA}): {lido}"
+
+
+def test_a_dica_dentro_do_que_se_clica_segue_o_dono():
+    chips = a06_navegacao.chips_de_quem_navega([{"nome": f"Controle {n}", "pref": f"p{n}"} for n in range(1, 5)])
+    por = f"document.querySelector('.ac-chips').innerHTML = {json.dumps(chips)}; '0'"
+    ler = """(function(){ return JSON.stringify([...document.querySelectorAll('.ac-chips .nm[data-dica], label[for] .carga[data-dica]')].map(function(el){
+      return [getComputedStyle(el).cursor === getComputedStyle(el.parentElement).cursor, el.closest('.chip') ? [el.tabIndex, el.closest('.chip').tabIndex] : null]; })); })()"""
+    assert _no_webkit("06-navegacao.html", [por, ler])[1] == [[True, [-1, 0]]] * 4, AS_DICAS_NA_CAIXA_DA_CASA
+    cargas = _no_webkit("01-jogar.html", [ler])[0]
+    assert cargas and all(segue for segue, _ in cargas), (AS_DICAS_NA_CAIXA_DA_CASA, cargas)
 
 
 O_ESPECTRO_DIZ_O_CANAL = r"""(function(){ %s;

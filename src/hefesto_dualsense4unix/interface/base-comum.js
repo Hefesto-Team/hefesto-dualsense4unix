@@ -241,10 +241,11 @@
   const jaTemParada = el => el.hasAttribute('tabindex') || el.matches(NATIVO)
     || Array.from(el.querySelectorAll(NATIVO)).some(d => !d.disabled && aparece(d));
   const PEDE_PARADA = GESTO + ',[data-dica]';
+  const dentroDoBotao = el => !el.matches(GESTO) && !!el.parentElement && !!el.parentElement.closest('button,a[href],[data-gesto][tabindex],[data-hef-gesto][tabindex]');
   const marcar = raiz => {
     const todos = raiz.matches && raiz.matches(PEDE_PARADA) ? [raiz] : [];
     raiz.querySelectorAll && todos.push(...raiz.querySelectorAll(PEDE_PARADA));
-    for (const el of todos) if (!el.matches(SEM_PARADA) && !jaTemParada(el)) el.setAttribute('tabindex', '0');
+    for (const el of todos) if (!el.matches(SEM_PARADA) && !jaTemParada(el) && !dentroDoBotao(el)) el.setAttribute('tabindex', '0');
   };
   marcar(document.body);
   new MutationObserver(ms => {

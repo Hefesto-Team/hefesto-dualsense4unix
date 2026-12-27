@@ -592,11 +592,25 @@
       "de": "dizerOCanal(faixa, Array.prototype.indexOf.call(faixa.children, canal));",
       "para": "dizerOCanal(faixa, 0);",
       "antigos": []
+    },
+    {
+      "o_que": "a peça com dica dentro do que se clica perde o cursor do dono e é acusada",
+      "arquivo": "src/hefesto_dualsense4unix/interface/base-comum.css",
+      "de": ":where(label[for],a[href],button,[data-gesto],[data-hef-gesto]) [data-dica]{cursor:inherit}\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "a dica dentro do botão que vira parada de Tab a mais é acusada",
+      "arquivo": "src/hefesto_dualsense4unix/interface/base-comum.js",
+      "de": " && !dentroDoBotao(el)",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 83337,
-    "porque": "24/12/2026: as réguas da letra da casa (as faces e as pilhas de toda página, e a letra e o símbolo de todo texto lidos no WebKit contra o charset das fontes embarcadas, com o leitor do cmap da TTF) entraram com oito mordidas e nenhum teste da área prova a mesma coisa; o teto trava no piso medido Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 65147 letras. No mesmo dia entra o navegador do retratista, com uma mordida: 65727 letras. Ainda em 25/12/2026 entram as réguas do pacote de quem desenha (o número de telas num lugar só, uma volta só, e o dono e o papel de cada desenho de controle), com seis mordidas: 68006 letras. No mesmo dia entra a régua da pasta volta, que se lê e nunca se aplica, com duas mordidas: 69080 letras. Ainda em 25/12/2026 entram as réguas da letra em curva (nenhum desenho pede fonte ao sistema, a letra do gatilho sobe no controle ao vivo, a cor segue o modelo e apaga sem engrossar), com seis mordidas: 71762 letras. Em 26/12/2026 entra a régua do menu do Importar, do Exportar e do botão direito, lida nos dois temas, com três mordidas: 74961 letras. No mesmo dia entra a régua do nome do controle na pílula da janela da extensão, lida no WebKit nos dois temas e na janela pequena, com três mordidas: 77288 letras. Ainda em 26/12/2026 entra a régua da escala da letra (os tamanhos saem das variáveis do tema, na origem, nas páginas e no que o WebKit desenha), com quatro mordidas: 80338 letras. No mesmo dia a escala passa a valer também na Experimental, na Conexões, no mapa do rádio e na página da extensão, com três mordidas: 80258 letras. Ainda em 26/12/2026 entra a régua das dicas na caixa da casa (nenhum gerador escreve a dica do sistema, todo botão tem nome, o espectro tem uma dica só), com cinco mordidas: 83337 letras."
+    "valor": 84195,
+    "porque": "24/12/2026: as réguas da letra da casa (as faces e as pilhas de toda página, e a letra e o símbolo de todo texto lidos no WebKit contra o charset das fontes embarcadas, com o leitor do cmap da TTF) entraram com oito mordidas e nenhum teste da área prova a mesma coisa; o teto trava no piso medido Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 65147 letras. No mesmo dia entra o navegador do retratista, com uma mordida: 65727 letras. Ainda em 25/12/2026 entram as réguas do pacote de quem desenha (o número de telas num lugar só, uma volta só, e o dono e o papel de cada desenho de controle), com seis mordidas: 68006 letras. No mesmo dia entra a régua da pasta volta, que se lê e nunca se aplica, com duas mordidas: 69080 letras. Ainda em 25/12/2026 entram as réguas da letra em curva (nenhum desenho pede fonte ao sistema, a letra do gatilho sobe no controle ao vivo, a cor segue o modelo e apaga sem engrossar), com seis mordidas: 71762 letras. Em 26/12/2026 entra a régua do menu do Importar, do Exportar e do botão direito, lida nos dois temas, com três mordidas: 74961 letras. No mesmo dia entra a régua do nome do controle na pílula da janela da extensão, lida no WebKit nos dois temas e na janela pequena, com três mordidas: 77288 letras. Ainda em 26/12/2026 entra a régua da escala da letra (os tamanhos saem das variáveis do tema, na origem, nas páginas e no que o WebKit desenha), com quatro mordidas: 80338 letras. No mesmo dia a escala passa a valer também na Experimental, na Conexões, no mapa do rádio e na página da extensão, com três mordidas: 80258 letras. Ainda em 26/12/2026 entra a régua das dicas na caixa da casa (nenhum gerador escreve a dica do sistema, todo botão tem nome, o espectro tem uma dica só), com cinco mordidas: 83337 letras. Em 27/12/2026 entra a régua da dica dentro do que se clica (o cursor é o do dono e não há parada de Tab a mais), com duas mordidas: 84195 letras."
   }
 }

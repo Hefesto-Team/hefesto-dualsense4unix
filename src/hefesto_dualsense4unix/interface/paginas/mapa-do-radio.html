@@ -560,6 +560,7 @@
 </style>
 <style id="base-comum">
 [data-dica]{cursor:help}
+:where(label[for],a[href],button,[data-gesto],[data-hef-gesto]) [data-dica]{cursor:inherit}
 button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"][data-dica]{cursor:pointer}
 #hef-dica.da-base{position:fixed;z-index:2147483000;max-width:280px;padding:7px 11px;border-radius:8px;
   background:#1b1c25;border:1px solid var(--border-forte,#44475a);color:var(--texto-suave,#c8ccda);
@@ -2159,10 +2160,11 @@ pintar();
   const jaTemParada = el => el.hasAttribute('tabindex') || el.matches(NATIVO)
     || Array.from(el.querySelectorAll(NATIVO)).some(d => !d.disabled && aparece(d));
   const PEDE_PARADA = GESTO + ',[data-dica]';
+  const dentroDoBotao = el => !el.matches(GESTO) && !!el.parentElement && !!el.parentElement.closest('button,a[href],[data-gesto][tabindex],[data-hef-gesto][tabindex]');
   const marcar = raiz => {
     const todos = raiz.matches && raiz.matches(PEDE_PARADA) ? [raiz] : [];
     raiz.querySelectorAll && todos.push(...raiz.querySelectorAll(PEDE_PARADA));
-    for (const el of todos) if (!el.matches(SEM_PARADA) && !jaTemParada(el)) el.setAttribute('tabindex', '0');
+    for (const el of todos) if (!el.matches(SEM_PARADA) && !jaTemParada(el) && !dentroDoBotao(el)) el.setAttribute('tabindex', '0');
   };
   marcar(document.body);
   new MutationObserver(ms => {
