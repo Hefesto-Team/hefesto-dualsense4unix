@@ -455,8 +455,8 @@
   {
    "o_que": "o segurado na volta dispara o atalho da extensão",
    "arquivo": "src/hefesto_dualsense4unix/integrations/hotkey_daemon.py",
-   "de": "        aperto.vistos |= da_abertura\n",
-   "para": "",
+   "de": "            aperto.vistos |= da_abertura\n            return self",
+   "para": "            return self",
    "antigos": []
   },
   {
@@ -539,8 +539,8 @@
   {
    "o_que": "o controle sem lugar no jogo perde a marca de segurado na volta",
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/poll.py",
-   "de": "    return _da_abertura(_leitores_passivos(daemon).get(uniq))\n",
-   "para": "    return frozenset()\n",
+   "de": "    return _leitores_passivos(daemon).get(uniq)\n",
+   "para": "    return None\n",
    "antigos": []
   },
   {
