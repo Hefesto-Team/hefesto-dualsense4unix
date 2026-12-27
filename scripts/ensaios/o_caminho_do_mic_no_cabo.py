@@ -65,7 +65,7 @@ def _rodar(argv: list[str], *, entrada: bytes | None = None) -> str:
             input=entrada,
             capture_output=True,
             timeout=15,
-            env={**os.environ, "LC_ALL": "C"},
+            env={**os.environ, "LC_ALL": "C", "PULSE_PROP": "hefesto.interno=1"},
             check=False,
         )
     except (OSError, subprocess.SubprocessError):
@@ -150,7 +150,7 @@ def _parametros_nativos(indice: str) -> list[str]:
             ["arecord", "-D", f"hw:{indice},0", "--dump-hw-params", "-d", "1"],
             capture_output=True,
             timeout=15,
-            env={**os.environ, "LC_ALL": "C"},
+            env={**os.environ, "LC_ALL": "C", "PULSE_PROP": "hefesto.interno=1"},
             check=False,
         )
     except (OSError, subprocess.SubprocessError):
@@ -510,7 +510,7 @@ def _canais(segundos: int) -> int:
     try:
         proc = subprocess.run(
             argv, capture_output=True, timeout=segundos + 5, check=False,
-            env={**os.environ, "LC_ALL": "C"},
+            env={**os.environ, "LC_ALL": "C", "PULSE_PROP": "hefesto.interno=1"},
         )
         pcm = proc.stdout
     except subprocess.TimeoutExpired as expirou:

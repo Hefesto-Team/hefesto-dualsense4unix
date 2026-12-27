@@ -450,9 +450,11 @@ def basico(ctx: typer.Context) -> None:
 
 
 def main() -> None:
+    from hefesto_dualsense4unix.integrations.ambiente_do_jogo import ver_todo_o_som
     from hefesto_dualsense4unix.utils.i18n import init_locale
 
     init_locale()
+    ver_todo_o_som(os.environ)
     app()
 
 

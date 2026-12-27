@@ -14,7 +14,10 @@ from collections import deque
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, BinaryIO, TextIO
 
-from hefesto_dualsense4unix.integrations.ambiente_do_jogo import pintar_pelo_processador
+from hefesto_dualsense4unix.integrations.ambiente_do_jogo import (
+    pintar_pelo_processador,
+    ver_todo_o_som,
+)
 from hefesto_dualsense4unix.interface.registro_dos_fios import registrar
 from hefesto_dualsense4unix.utils.identidade import Identidade
 from hefesto_dualsense4unix.utils.marca_do_parar import marca_do_parar
@@ -312,6 +315,7 @@ def abrir(argv: list[str] | None = None, *, na_tela_por_padrao: bool = False) ->
     if na_tela_por_padrao:
         os.environ.setdefault("HEFESTO_NA_TELA", "1")
     pintar_pelo_processador(os.environ)
+    ver_todo_o_som(os.environ)
     garantir_tela_de_mentira()
 
     from hefesto_dualsense4unix.app.arranque import sanear_loaders_do_gdk_pixbuf

@@ -662,7 +662,7 @@ class Maquina:
     def rodar(
         self, argv: Sequence[str], teto_s: float, ambiente: Mapping[str, str] | None = None
     ) -> tuple[int, str]:
-        env = {**os.environ, "LC_ALL": "C", **dict(ambiente or {})}
+        env = {**os.environ, "LC_ALL": "C", "PULSE_PROP": "hefesto.interno=1", **dict(ambiente or {})}
         try:
             feito = subprocess.run(
                 list(argv), capture_output=True, text=True, timeout=teto_s, check=False, env=env
@@ -682,7 +682,7 @@ class Maquina:
     def subir(self, argv: Sequence[str]) -> Any:
         return subprocess.Popen(
             list(argv), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-            env={**os.environ, "LC_ALL": "C"},
+            env={**os.environ, "LC_ALL": "C", "PULSE_PROP": "hefesto.interno=1"},
         )
 
     def colher(self, processo: Any, teto_s: float) -> str:

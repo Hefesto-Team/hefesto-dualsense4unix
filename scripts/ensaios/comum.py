@@ -16,6 +16,7 @@ if _SCRIPTS not in sys.path:
     sys.path.insert(0, _SCRIPTS)
 if os.path.isdir(_SRC) and _SRC not in sys.path:
     sys.path.insert(0, _SRC)
+os.environ.setdefault("PULSE_PROP", "hefesto.interno=1")
 
 from identidade_do_vpad import campos_do_uevent, e_vpad_do_hefesto
 

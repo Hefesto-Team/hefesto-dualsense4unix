@@ -26,7 +26,7 @@ import random
 import typer
 from typing import Any, cast
 from hefesto_dualsense4unix.integrations import (alto_falante_bt as af, laco_de_audio,
-    vestido_de_dualsense,
+    ambiente_do_jogo, vestido_de_dualsense,
     audio_control as ac, filho_de_som, endpoint_de_haptica as eh, audio_ks_dualsense as ks,
     haptica_do_cabo as hc, porta_do_som as ps, quem_ouve_o_microfone as qom,
     transiente_do_jogo as tj, canal_do_microfone as canal, retrato_do_som as rs,
@@ -7983,6 +7983,10 @@ def test_o_uniq_da_fixture_nao_vem_de_endereco_real() -> None:
     assert _P1_S27.startswith("aabbcc")
 
 
+RAIZ_DOS_NOMES = Path(__file__).resolve().parents[2]
+REGRAS = RAIZ_DOS_NOMES / "assets" / "wireplumber"
+ROTEIRO = REGRAS / "hefesto-quem-ve-o-que.lua"
+REGRA_55 = REGRAS / "55-hefesto-quem-ve-o-que.conf"
 MESA_DOS_NOMES = ("aabbcc000001", "aabbcc000002", "aabbcc000003", "aabbcc000004")
 SONY = "(DualSense Wireless Controller)"
 PECAS = {
@@ -8050,3 +8054,162 @@ def test_quem_roda_avulso_leva_a_marca_do_som(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(ks, "sys", types.SimpleNamespace(modules={}))
     assert ks._pactl(["pactl", "list", "sinks"]) == ""
     assert ["hefesto.interno=1" in dito.split() for dito in visto] == [True]
+
+
+def test_a_marca_da_casa_entra_uma_vez_e_nao_chega_ao_jogo() -> None:
+    for antes in ({}, {"PULSE_PROP": "media.role=game"}):
+        env = dict(antes)
+        ambiente_do_jogo.ver_todo_o_som(env)
+        ambiente_do_jogo.ver_todo_o_som(env)
+        assert env["PULSE_PROP"].split().count("hefesto.interno=1") == 1
+        assert ambiente_do_jogo.ambiente_limpo(env) == antes
+
+
+@pytest.mark.parametrize("entrada", [
+    "src/hefesto_dualsense4unix/cli/app.py", "src/hefesto_dualsense4unix/interface/abrir.py",
+])
+def test_quem_e_da_casa_se_marca_antes_de_falar_com_o_som(entrada: str) -> None:
+    assert "    ver_todo_o_som(os.environ)\n" in (RAIZ_DOS_NOMES / entrada).read_text(encoding="utf-8")
+
+
+def test_o_basico_pergunta_ao_som_com_a_marca() -> None:
+    basico = (RAIZ_DOS_NOMES / "scripts" / "o_basico.py").read_text(encoding="utf-8")
+    assert basico.count('"LC_ALL": "C"') == basico.count('"PULSE_PROP": "hefesto.interno=1"') == 2
+
+
+BANCADA_DO_LUA = r"""
+local function objeto (id, props)
+  return { ["bound-id"] = id, properties = props, ditos = {},
+           update_permissions = function (self, p)
+             for k, v in pairs (p) do self.ditos[k] = v end
+           end }
+end
+local gerentes = {}
+function Constraint (t) return t end
+function Interest (t) return t end
+function ObjectManager (t)
+  local om = { tipo = t[1].type, objetos = {}, ouvintes = {} }
+  function om:connect (sinal, f) self.ouvintes[sinal] = f end
+  function om:activate () end
+  function om:iterate ()
+    local i = 0
+    return function () i = i + 1; return self.objetos[i] end
+  end
+  function om:por (o) table.insert (self.objetos, o); self.ouvintes["object-added"] (self, o) end
+  function om:tirar (id)
+    for i, o in ipairs (self.objetos) do
+      if o["bound-id"] == id then
+        table.remove (self.objetos, i); self.ouvintes["object-removed"] (self, o); return
+      end
+    end
+  end
+  gerentes[om.tipo] = om
+  return om
+end
+dofile (os.getenv ("ROTEIRO"))
+local clientes = {}
+for linha in io.lines () do
+  local p = {}
+  for campo in (linha .. "\t"):gmatch ("(.-)\t") do table.insert (p, campo) end
+  if p[1] == "cliente" then
+    clientes[p[2]] = objeto (tonumber (p[2]), { ["application.name"] = p[3],
+      ["client.api"] = p[4] ~= "" and p[4] or nil, ["hefesto.interno"] = p[5] ~= "" and p[5] or nil })
+    gerentes.client:por (clientes[p[2]])
+  elseif p[1] == "no" then
+    gerentes.node:por (objeto (tonumber (p[2]), { ["node.name"] = p[3], ["media.class"] = p[4] }))
+  elseif p[1] == "sai" then
+    gerentes.node:tirar (tonumber (p[2]))
+  end
+end
+for id, c in pairs (clientes) do
+  local fora = {}
+  for no, dito in pairs (c.ditos) do if dito == "-" then table.insert (fora, no) end end
+  print (id .. "\t" .. table.concat (fora, ","))
+end
+"""
+
+RODA_O_LUA = """
+import ctypes, sys
+for nome in ("liblua5.4.so.0", "liblua.so.5.4", "liblua-5.4.so", "liblua5.4.so"):
+    try:
+        lua = ctypes.CDLL(nome)
+        break
+    except OSError:
+        continue
+else:
+    raise SystemExit(3)
+lua.luaL_newstate.restype = ctypes.c_void_p
+lua.lua_tolstring.restype = ctypes.c_char_p
+L = ctypes.c_void_p(lua.luaL_newstate())
+lua.luaL_openlibs(L)
+rc = lua.luaL_loadfilex(L, sys.argv[1].encode(), None) or lua.lua_pcallk(L, 0, 0, 0, ctypes.c_ssize_t(0), None)
+if rc:
+    raise SystemExit(lua.lua_tolstring(L, -1, None).decode())
+lua.lua_close(L)
+"""
+
+PULSE = "pipewire-pulse"
+MENU, JOGO_DOS_NOMES, CASA, NATIVO = 1, 2, 3, 4
+CLIENTES = [("cliente", MENU, "pactl", PULSE, ""), ("cliente", JOGO_DOS_NOMES, "jogo.exe", PULSE, ""),
+            ("cliente", CASA, "pactl", PULSE, "1"), ("cliente", NATIVO, "pipewire", "", "")]
+PLACA_DOS_NOMES = "usb-Sony_Interactive_Entertainment_DualSense_Wireless_Controller-00"
+
+
+def _nos(lugar: int, no_cabo: bool) -> dict[str, tuple[Any, ...]]:
+    b = 100 * lugar
+    pecas: dict[str, tuple[Any, ...]] = {
+        "som": ("no", b + 1, f"hefesto_som_p{lugar}", "Audio/Sink"),
+        "cru": ("no", b + 2, f"hefesto_mic_p{lugar}", "Audio/Source"),
+        "voz": ("no", b + 3, f"hefesto_mic_voz_p{lugar}", "Audio/Source"),
+        "motores": ("no", b + 4, f"hefesto_haptica_HEFESTOp{lugar}", "Audio/Sink"),
+    }
+    if no_cabo:
+        pecas["placa"] = ("no", b + 5, f"alsa_output.{PLACA_DOS_NOMES}.{lugar}.HiFi__Speaker__sink", "Audio/Sink")
+        pecas["entrada"] = ("no", b + 6, f"alsa_input.{PLACA_DOS_NOMES}.{lugar}.HiFi__Mic__source", "Audio/Source")
+    return pecas
+
+
+def _o_que_some(tmp_path: Path, *linhas: tuple[Any, ...]) -> dict[int, set[int]]:
+    bancada = tmp_path / "bancada.lua"
+    bancada.write_text(BANCADA_DO_LUA, encoding="utf-8")
+    feito = subprocess.run(
+        [sys.executable, "-c", RODA_O_LUA, str(bancada)], text=True, capture_output=True, timeout=20, check=False,
+        input="".join("\t".join(map(str, li)) + "\n" for li in linhas), env={**os.environ, "ROTEIRO": str(ROTEIRO)})
+    if feito.returncode == 3:
+        pytest.skip("não se aplica: este sistema não tem a liblua5.4, que vem com o WirePlumber")
+    assert feito.returncode == 0, feito.stderr
+    pares = (li.split("\t") for li in feito.stdout.splitlines())
+    return {int(c): {int(n) for n in nos.split(",") if n} for c, nos in pares}
+
+
+@pytest.mark.parametrize("mesa", [(True,), (False,), (True, False), (True, True, False, False)])
+@pytest.mark.parametrize("clientes_antes", [True, False])
+def test_cada_um_ve_so_o_que_e_dele(mesa: tuple[bool, ...], clientes_antes: bool, tmp_path: Path) -> None:
+    postos = [_nos(n, cabo) for n, cabo in enumerate(mesa, 1)]
+    nos = [no for posto in postos for no in posto.values()]
+    fora = _o_que_some(tmp_path, *(CLIENTES + nos if clientes_antes else nos + CLIENTES))
+    dos = {peca: {p[peca][1] for p in postos if peca in p} for peca in ("cru", "motores", "placa", "entrada")}
+    assert fora[JOGO_DOS_NOMES] == dos["cru"] | dos["entrada"]
+    assert fora[MENU] == dos["cru"] | dos["entrada"] | dos["motores"] | dos["placa"]
+    assert fora[CASA] == fora[NATIVO] == set()
+
+
+@pytest.mark.parametrize(("sai", "volta"), [("voz", {"cru", "entrada"}), ("som", {"placa"})])
+def test_sem_o_no_que_substitui_o_escondido_volta(sai: str, volta: set[str], tmp_path: Path) -> None:
+    nos = _nos(1, True)
+    fora = _o_que_some(tmp_path, *CLIENTES, *nos.values(), ("sai", nos[sai][1]))
+    assert fora[MENU] == {nos[p][1] for p in {"cru", "entrada", "placa", "motores"} - volta}
+
+
+def test_a_saida_do_computador_e_outro_controle_ninguem_esconde(tmp_path: Path) -> None:
+    de_fora = [("no", 901, "alsa_output.pci-0000_01_00.1.hdmi-stereo", "Audio/Sink"),
+               ("no", 902, "alsa_input.usb-Fone_Qualquer-00.mono", "Audio/Source")]
+    fora = _o_que_some(tmp_path, *CLIENTES, *_nos(1, True).values(), *de_fora)
+    assert not any({901, 902} & nos for nos in fora.values())
+
+
+def test_a_regra_nunca_derruba_o_som() -> None:
+    conf = REGRA_55.read_text(encoding="utf-8")
+    assert ROTEIRO.name in conf and "requires" not in conf
+    assert "type = virtual, provides = hefesto.som\n    wants = [ hefesto.quem-ve-o-que ]" in conf
+    assert re.findall(r"^    (\S+) = (\S+)$", conf, re.MULTILINE)[-1] == ("hefesto.som", "required")

@@ -633,11 +633,53 @@
    "de": ", \"PULSE_PROP\": \"hefesto.interno=1\"}",
    "para": "}",
    "antigos": []
+  },
+  {
+   "o_que": "a marca da casa não chega ao jogo que o Hefesto abre",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/ambiente_do_jogo.py",
+   "de": "    _sem_a_marca_do_som(env)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o painel e o serviço se marcam para ver todo o som",
+   "arquivo": "src/hefesto_dualsense4unix/cli/app.py",
+   "de": "    ver_todo_o_som(os.environ)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "os motores e a placa somem só do menu, nunca do jogo",
+   "arquivo": "assets/wireplumber/hefesto-quem-ve-o-que.lua",
+   "de": "  if e_menu (props) then\n",
+   "para": "  if true then\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o microfone sem filtro só some quando o filtrado existe",
+   "arquivo": "assets/wireplumber/hefesto-quem-ve-o-que.lua",
+   "de": "    if r.vozes[marca] then\n",
+   "para": "    if true then\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o Hefesto e o cliente nativo veem todos os nós",
+   "arquivo": "assets/wireplumber/hefesto-quem-ve-o-que.lua",
+   "de": "  if e_da_casa (props) then\n",
+   "para": "  if false then\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o WirePlumber carrega o roteiro, que sozinho é só opcional",
+   "arquivo": "assets/wireplumber/55-hefesto-quem-ve-o-que.conf",
+   "de": "    hefesto.som = required\n",
+   "para": "    hefesto.quem-ve-o-que = optional\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 320019,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia, a régua da saída escolhida que se lê na hora (315 406 letras). Em 26/12, a régua dos motores do som do jogo que nascem em zero (316 897 letras). Ainda em 26/12, a régua dos nomes do som, do rótulo sem acento e do nome dado ao controle (2 200 letras). No mesmo dia, a régua do curador da háptica que vê as placas (596 letras)."
+  "valor": 327347,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia, a régua da saída escolhida que se lê na hora (315 406 letras). Em 26/12, a régua dos motores do som do jogo que nascem em zero (316 897 letras). Ainda em 26/12, a régua dos nomes do som, do rótulo sem acento e do nome dado ao controle (2 200 letras). No mesmo dia, a régua do curador da háptica que vê as placas (596 letras). No mesmo dia, a régua de quem vê cada nó de som (7328 letras)."
  }
 }

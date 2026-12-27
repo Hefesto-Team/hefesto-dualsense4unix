@@ -734,7 +734,7 @@ def ambiente() -> dict[str, str]:
     da_sessao = {} if not na_vm() else {
         "XDG_RUNTIME_DIR": "/run/user/1500", "PULSE_SERVER": "unix:/run/user/1500/pulse/native",
         "PULSE_RUNTIME_PATH": "/tmp/pulse-da-bancada"}
-    return {**os.environ, "LC_ALL": "C", **da_sessao}
+    return {**os.environ, "LC_ALL": "C", "PULSE_PROP": "hefesto.interno=1", **da_sessao}
 
 
 class Toque:

@@ -1,0 +1,125 @@
+local MENUS = {
+  "^pactl$", "^PulseAudio Volume Control$", "Volume Control", "^GNOME Settings$",
+  "^GNOME Shell", "^Cinnamon", "^MATE", "^Plasma PA$", "^plasmashell$", "^COSMIC", "^cosmic%-",
+}
+
+local clientes = ObjectManager { Interest { type = "client" } }
+local nos = ObjectManager {
+  Interest { type = "node", Constraint { "media.class", "matches", "Audio/*", type = "pw" } },
+}
+local escondidos = {}
+
+local function e_menu (props)
+  local nome = tostring (props["application.name"] or "")
+  for _, molde in ipairs (MENUS) do
+    if nome:find (molde) then
+      return true
+    end
+  end
+  return false
+end
+
+local function e_da_casa (props)
+  return props["client.api"] ~= "pipewire-pulse" or props["hefesto.interno"] ~= nil
+end
+
+local function da_placa (props, classe)
+  local nome = tostring (props["node.name"] or "")
+  return props["media.class"] == classe and nome:find ("^alsa_") ~= nil
+      and nome:lower ():find ("dualsense") ~= nil and nome:find ("HEFESTO") == nil
+end
+
+local function retrato ()
+  local r = { crus = {}, vozes = {}, vozes_ao_todo = 0, caixas = 0,
+              hapticas = {}, placas = {}, microfones = {} }
+  for no in nos:iterate () do
+    local props = no.properties
+    local nome = tostring (props["node.name"] or "")
+    local id = no["bound-id"]
+    local voz = nome:match ("^hefesto_mic_voz_(.+)$")
+    local cru = nome:match ("^hefesto_mic_(.+)$")
+    if voz then
+      r.vozes[voz] = true
+      r.vozes_ao_todo = r.vozes_ao_todo + 1
+    elseif cru then
+      r.crus[id] = cru
+    elseif nome:find ("^hefesto_som_") then
+      r.caixas = r.caixas + 1
+    elseif nome:find ("^hefesto_haptica_") or nome:find ("^alsa_output%..*HEFESTO") then
+      table.insert (r.hapticas, id)
+    elseif da_placa (props, "Audio/Sink") then
+      table.insert (r.placas, id)
+    elseif da_placa (props, "Audio/Source") then
+      table.insert (r.microfones, id)
+    end
+  end
+  return r
+end
+
+local function o_que_some (r, props)
+  local some = {}
+  if e_da_casa (props) then
+    return some
+  end
+  for id, marca in pairs (r.crus) do
+    if r.vozes[marca] then
+      some[id] = true
+    end
+  end
+  if r.vozes_ao_todo >= #r.microfones then
+    for _, id in ipairs (r.microfones) do
+      some[id] = true
+    end
+  end
+  if e_menu (props) then
+    for _, id in ipairs (r.hapticas) do
+      some[id] = true
+    end
+    if r.caixas >= #r.placas then
+      for _, id in ipairs (r.placas) do
+        some[id] = true
+      end
+    end
+  end
+  return some
+end
+
+local function acertar (cliente, r)
+  local dono = cliente["bound-id"]
+  local antes = escondidos[dono] or {}
+  local agora = o_que_some (r, cliente.properties)
+  local mudou = {}
+  for id in pairs (agora) do
+    if not antes[id] then
+      mudou[id] = "-"
+    end
+  end
+  for id in pairs (antes) do
+    if not agora[id] then
+      mudou[id] = "all"
+    end
+  end
+  escondidos[dono] = agora
+  if next (mudou) ~= nil then
+    cliente:update_permissions (mudou)
+  end
+end
+
+local function acertar_todos ()
+  local r = retrato ()
+  for cliente in clientes:iterate () do
+    acertar (cliente, r)
+  end
+end
+
+clientes:connect ("object-added", function (_, cliente)
+  acertar (cliente, retrato ())
+end)
+clientes:connect ("object-removed", function (_, cliente)
+  escondidos[cliente["bound-id"]] = nil
+end)
+nos:connect ("object-added", acertar_todos)
+nos:connect ("object-removed", acertar_todos)
+
+nos:activate ()
+clientes:activate ()
