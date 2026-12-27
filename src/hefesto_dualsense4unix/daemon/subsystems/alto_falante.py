@@ -1612,7 +1612,10 @@ class AltoFalanteSubsystem:
         return None if GANHO.pct(chave) > 0 else RECUSA_FORCA_ZERO
 
     def _o_que_falta_a_fina(self, chave: str) -> str | None:
-        if self._aparelho_de.get(chave) in self._aparelhos_com_jogo:
+        marca = self._aparelho_de.get(chave)
+        if marca in self._aparelhos_com_jogo and (
+                marca not in self._aparelhos_com_haptica_do_jogo
+                or self.o_jogo_manda_a_haptica(chave)):
             return RECUSA_JOGO_NO_ENDPOINT
         return self._o_que_falta_ao_audio(chave)
 
@@ -2916,6 +2919,7 @@ class AltoFalanteSubsystem:
                 return False
             if self._a_mesa_do_som_mudou() or self._as_placas_mudaram():
                 return False
+            self._ver_quem_toca_nos_endpoints()
 
     def _o_que_a_mesa_do_som_diz(self) -> frozenset[str] | None:
         from hefesto_dualsense4unix.integrations.alto_falante_bt import (

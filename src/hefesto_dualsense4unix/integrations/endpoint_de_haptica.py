@@ -31,7 +31,6 @@ from hefesto_dualsense4unix.integrations.alto_falante_bt import (
     rodar_pactl,
     serial_do_no,
     subir_sem_salto,
-    tem_sinal_no_pcm,
     volumes_do_sink,
 )
 from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
@@ -985,6 +984,7 @@ def reabrir_os_motores(fluxo: Any, chamar: Callable[[list[str]], str | None]) ->
 ROTULO_DA_ESCUTA = "hefesto-ouvido-dos-motores"
 TAXA_DA_ESCUTA = 8_000
 LATENCIA_DA_ESCUTA_MS = 50
+PISO_DOS_MOTORES_NO_PCM = 128
 
 
 def argv_da_escuta(indice: int, achar: Callable[[str], str | None] = shutil.which) -> list[str]:
@@ -997,6 +997,16 @@ def argv_da_escuta(indice: int, achar: Callable[[str], str | None] = shutil.whic
         f"--latency-msec={LATENCIA_DA_ESCUTA_MS}", f"--client-name={ROTULO_DA_ESCUTA}",
         f"--property=node.name={ROTULO_DA_ESCUTA}",
     ]
+
+
+def toca_os_motores(pcm: bytes) -> bool:
+    quadro = 2 * CANAIS_DA_HAPTICA
+    amostras = memoryview(pcm)[:len(pcm) - len(pcm) % quadro].cast("h")
+    return any(
+        max(canal, default=0) >= PISO_DOS_MOTORES_NO_PCM
+        or min(canal, default=0) <= -PISO_DOS_MOTORES_NO_PCM
+        for canal in (amostras[2::4].tolist(), amostras[3::4].tolist())
+    )
 
 
 class EscutaDosMotores:
@@ -1023,10 +1033,7 @@ class EscutaDosMotores:
         with self._trava:
             self._fluxos = dict(fluxos)
             self._tocaram &= vivos
-            sobram = [
-                self._abertos.pop(i) for i in list(self._abertos)
-                if i not in vivos or i in self._tocaram or not self._abertos[i][1].is_alive()
-            ]
+            sobram = [self._abertos.pop(i) for i in list(self._abertos) if i not in vivos]
             faltam = vivos - self._tocaram - set(self._abertos)
         for proc, fio in sobram:
             self._derrubar(proc, leitor=fio)
@@ -1043,36 +1050,42 @@ class EscutaDosMotores:
         except OSError:
             proc = None
         if proc is None:
-            self._marcar(indice, "sem_escuta")
+            with self._trava:
+                self._tocaram |= {indice}
+            logger.info("haptica_do_jogo_tocou", fluxo=indice, porque="sem_escuta")
             return
         fio = threading.Thread(
-            target=self._ler, args=(indice, proc.stdout),
+            target=self._ler, args=(indice, proc),
             name="hefesto-ouvido-dos-motores", daemon=True,
         )
         with self._trava:
             self._abertos[indice] = (proc, fio)
         fio.start()
 
-    def _ler(self, indice: int, saida: Any) -> None:
+    def _ler(self, indice: int, proc: Any) -> None:
+        porque = self._ouvir_ate_tocar(proc.stdout)
+        with self._trava:
+            if self._abertos.pop(indice, None) is None:
+                return
+            if porque:
+                self._tocaram |= {indice}
+        if porque:
+            logger.info("haptica_do_jogo_tocou", fluxo=indice, porque=porque)
+        self._derrubar(proc)
+
+    @staticmethod
+    def _ouvir_ate_tocar(saida: Any) -> str:
         leu = False
         while True:
             try:
                 pcm = saida.read(TAXA_DA_ESCUTA // 50 * 2 * CANAIS_DA_HAPTICA)
             except (OSError, ValueError):
-                return
+                pcm = b""
             if not pcm:
-                if not leu:
-                    self._marcar(indice, "sem_escuta")
-                return
+                return "" if leu else "sem_escuta"
             leu = True
-            if tem_sinal_no_pcm(pcm, canais=CANAIS_DA_HAPTICA):
-                self._marcar(indice, "sinal")
-                return
-
-    def _marcar(self, indice: int, porque: str) -> None:
-        with self._trava:
-            self._tocaram |= {indice}
-        logger.info("haptica_do_jogo_tocou", fluxo=indice, porque=porque)
+            if toca_os_motores(pcm):
+                return "sinal"
 
 
 def fluxos_nos_endpoints(

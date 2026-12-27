@@ -5597,17 +5597,23 @@ def test_o_jogo_so_manda_a_haptica_depois_de_tocar_nos_motores_e_segura_ate_fech
     sub, gravadores, abertos = _mesa_com_o_jogo_aberto(monkeypatch)
     for gravador in gravadores.values():
         gravador.blocos.put(_bloco())
-        gravador.blocos.put(_bloco(frente=9000))
+        gravador.blocos.put(_bloco(frente=9000, motores=127))
     assert _esperar_que(lambda: all(g.blocos.empty() for g in gravadores.values()))
     time.sleep(0.05)
     assert not any(sub.o_jogo_manda_a_haptica(u) for u in P_H14)
-    gravadores[100 + assento].blocos.put(_bloco(motores=9000))
+    assert all(sub._quer_a_haptica_fina(u) for u in P_H14)
+    gravadores[100 + assento].blocos.put(_bloco(motores=-9000))
     assert _esperar_que(lambda: sub.o_jogo_manda_a_haptica(P_H14[assento]))
     sub._ver_quem_toca_nos_endpoints()
     assert [sub.o_jogo_manda_a_haptica(u) for u in P_H14] == [i == assento for i in range(4)]
+    assert [sub._quer_a_haptica_fina(u) for u in P_H14] == [i != assento for i in range(4)]
     alvo = f"hefesto_haptica_{assento}"
     abertos[alvo] = 200
-    sub._ver_quem_toca_nos_endpoints()
+    monkeypatch.setattr(sub, "_a_mesa_do_som_mudou", lambda: False)
+    monkeypatch.setattr(sub, "_as_placas_mudaram", lambda: False)
+    sub._acordar = SimpleNamespace(wait=lambda _s: True, clear=lambda: None, set=lambda: None)
+    voltas = iter([False, True])
+    assert sub._esperar_a_mesa_do_som(SimpleNamespace(dormir=lambda _s: next(voltas)))
     assert not any(sub.o_jogo_manda_a_haptica(u) for u in P_H14)
     for gravador in gravadores.values():
         gravador.blocos.put(b"")

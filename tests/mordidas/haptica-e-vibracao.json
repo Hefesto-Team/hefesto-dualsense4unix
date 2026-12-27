@@ -473,7 +473,7 @@
   {
    "o_que": "sem gravador o fluxo aberto do jogo manda",
    "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
-   "de": "        if proc is None:\n            self._marcar(indice, \"sem_escuta\")\n",
+   "de": "        if proc is None:\n            with self._trava:\n                self._tocaram |= {indice}\n",
    "para": "        if proc is None:\n",
    "antigos": []
   },
@@ -482,6 +482,27 @@
    "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
    "de": "--channel-map=aux0,aux1,aux2,aux3",
    "para": "--channel-map=front-left,front-right,rear-left,rear-right",
+   "antigos": []
+  },
+  {
+   "o_que": "o fluxo aberto e mudo não recusa a vibração tirada do som",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "                or self.o_jogo_manda_a_haptica(chave)):",
+   "para": "                or True):",
+   "antigos": []
+  },
+  {
+   "o_que": "o fluxo do jogo que abre ou fecha se relê sem esperar a rede",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "                return False\n            self._ver_quem_toca_nos_endpoints()\n",
+   "para": "                return False\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o ruído abaixo do piso não é o jogo tocando nos motores",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
+   "de": "PISO_DOS_MOTORES_NO_PCM = 128",
+   "para": "PISO_DOS_MOTORES_NO_PCM = 127",
    "antigos": []
   }
  ],
@@ -492,7 +513,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 360500,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. Em 26/12 entraram os três testes da escuta dos motores, que dizem quando o jogo manda a háptica."
+  "valor": 361200,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. Em 26/12 entraram os três testes da escuta dos motores, que dizem quando o jogo manda a háptica, e as conferências do piso, da vibração tirada do som e da releitura."
  }
 }
