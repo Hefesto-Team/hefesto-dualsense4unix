@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import pytest
 import asyncio
+import errno
 import fcntl
 import math
 import time
@@ -2744,26 +2745,40 @@ def test_parar_no_meio_da_escrita_sai_parado_sem_recusa(relogio: _Relogio) -> No
     assert not tocador.recusado
 
 
-@pytest.mark.parametrize(("ciclo", "cabe"), [(256, 4096), (1024, 16384), (2048, 32768)])
+class _KernelDosCanos:
+    F_GETPIPE_SZ, F_SETPIPE_SZ = fcntl.F_GETPIPE_SZ, fcntl.F_SETPIPE_SZ
+
+    def __init__(self, teto: int) -> None:
+        self.teto, self.tamanho, self.recusas = teto, eh.CANO_DO_TOCADOR, 0
+
+    def fcntl(self, _fd: int, pedido: int, tamanho: int = 0) -> int:
+        if pedido == self.F_SETPIPE_SZ:
+            if tamanho > max(self.teto, self.tamanho):
+                self.recusas += 1
+                raise PermissionError(errno.EPERM, "a cota de canos do usuário acabou")
+            self.tamanho = tamanho
+        return self.tamanho
+
+
+@pytest.mark.parametrize(("ciclo", "teto", "cabe"), [
+    (256, 1 << 20, 4096), (1024, 1 << 20, 16384), (2048, 1 << 20, 32768),
+    (2048, 0, 4096), (2048, 8192, 8192)])
 def test_o_cano_so_cresce_com_ciclo_perdido_e_ate_caber_o_ciclo(
-    ciclo: int, cabe: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    ciclo: int, teto: int, cabe: int, monkeypatch: pytest.MonkeyPatch) -> None:
     agora, dura = [10.0], ciclo / eh.TAXA_DO_ENDPOINT
+    kernel = _KernelDosCanos(teto)
+    monkeypatch.setattr(eh, "fcntl", kernel)
     monkeypatch.setattr(
         eh, "escrever_o_bloco", lambda *_a, **_k: agora.__setitem__(0, agora[0] + dura) or "")
     tocador = eh.TocadorDoRumble("a", argv_de=lambda *_a: [], relogio=lambda: agora[0])
-    canos = os.pipe()
-    try:
-        fcntl.fcntl(canos[1], fcntl.F_SETPIPE_SZ, eh.CANO_DO_TOCADOR)
-        tocador._caminho.abrir(canos[1])
-        for perdido, tamanho in ((0.0, 4096), *[(dura, cabe)] * 2):
-            for _ in range(4):
-                agora[0] += perdido
-                for _ in range(8):
-                    assert tocador._escrever(canos[1], bytes(7680)) == ""
-            assert fcntl.fcntl(canos[1], fcntl.F_GETPIPE_SZ) == tocador._caminho.cano == tamanho
-    finally:
-        os.close(canos[0])
-        os.close(canos[1])
+    tocador._caminho.abrir(9)
+    for perdido, tamanho in ((0.0, 4096), *[(dura, cabe)] * 2):
+        for _ in range(4):
+            agora[0] += perdido
+            for _ in range(8):
+                assert tocador._escrever(9, bytes(7680)) == ""
+        assert kernel.tamanho == tocador._caminho.cano == tamanho
+    assert bool(kernel.recusas) is (teto < 32768)
 
 
 def test_o_cano_parado_com_o_fim_armado_diz_parado_e_sem_ele_parou_de_ler() -> None:
