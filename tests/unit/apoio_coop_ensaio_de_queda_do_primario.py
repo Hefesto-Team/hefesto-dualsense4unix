@@ -160,6 +160,9 @@ class _LeitorDeSecundario:
         self.mesa.ungrab(self.node, self._quem)
         self.node = self.mesa.nodes.get(self.target_uniq or "", "")
 
+    def ouve_o_no(self, caminho: Path) -> bool:
+        return self.is_available() and self.node == str(caminho)
+
     def o_no_voltou(self, caminho: Path) -> None:
         self.node = str(caminho)
 

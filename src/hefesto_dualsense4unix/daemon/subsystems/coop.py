@@ -2293,17 +2293,20 @@ class CoopManager:
         if not self.o_lugar_do_jogador_espera(player.identity):
             return False
         if not player.a_espera:
-            self._parar_no_lugar(player)
+            self._parar_no_lugar(player, no_de_agora)
         if no_de_agora is None:
             self._retry_spawn = True
             return True
         self._reabrir_no_lugar(player, no_de_agora)
         return True
 
-    def _parar_no_lugar(self, player: _SecondaryPlayer) -> None:
+    def _parar_no_lugar(self, player: _SecondaryPlayer, no: str | None = None) -> None:
         player.a_espera = True
+        ja_ouve = no is not None and player.reader.ouve_o_no(Path(no))
         if _so_tem_o_caminho(player):
             paradas = [lambda: player.reader.set_grab(False), player.reader.stop]
+        elif ja_ouve:
+            paradas = []
         else:
             paradas = [lambda: player.reader.request_reopen("espera_no_lugar")]
         if player.motion_reader is not None:
@@ -2317,7 +2320,7 @@ class CoopManager:
         self._parar_o_relogio_do_de_fora(player)
         self._zerar_rumble_do_jogador(player.identity)
         vpad = player.vpad
-        if vpad is not None:
+        if vpad is not None and not ja_ouve:
             try:
                 vpad.forward_analog(lx=128, ly=128, rx=128, ry=128, l2=0, r2=0)
                 vpad.forward_buttons(frozenset())

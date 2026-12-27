@@ -20476,6 +20476,9 @@ class _LeitorDoLugar(_LeitorV7):
         self.pedidos.append(reason)
         self.no_aberto = False
 
+    def ouve_o_no(self, caminho):
+        return self.no_aberto and self.device_path == caminho
+
     def o_no_voltou(self, caminho):
         self.device_path, self.no_aberto = caminho, True
 
@@ -20636,6 +20639,36 @@ def test_o_aperto_de_quem_voltou_chega_ao_pad_antes_da_passada_do_coop(monkeypat
         assert mesa.coop._players[quem].reader is leitor and len(leitor.nascidos) == nascidos
     finally:
         mesa.coop.disable()
+
+
+@pytest.mark.parametrize("mascara", ["dualsense", "xbox"])
+@pytest.mark.parametrize("ouve", [True, False])
+def test_a_passada_atrasada_nao_cala_o_leitor_que_ja_ouve_o_no_novo(monkeypatch, mascara, ouve):
+    mesa = _MesaDoLugar(monkeypatch, mascara=mascara, sinal="game")
+    try:
+        jogador, pad = mesa.coop._players[MAC_DO_MEIO], mesa.pads[MAC_DO_MEIO]
+        novo = mesa.nos[MAC_DO_MEIO] = Path("/dev/input/event29")
+        if ouve:
+            jogador.reader.device_path = novo
+        pad.quadros.clear()
+        mesa.coop.sync(force=True)
+        assert (jogador.reader.pedidos == []) is ouve
+        assert (pad.quadros == []) is ouve
+        assert jogador.evdev_path == str(novo) and not jogador.a_espera
+        assert jogador.reader.device_path == novo and jogador.reader.grab_state == "held"
+    finally:
+        mesa.coop.disable()
+
+
+@pytest.mark.parametrize("estado", ["aberto", "outro_no", "reabrindo", "fechado"])
+def test_o_leitor_diz_o_no_que_ja_ouve(estado):
+    no = Path("/dev/input/event29")
+    leitor = EvdevReader(device_path=no, target_uniq=P2)
+    leitor._active_dev = None if estado == "fechado" else SimpleNamespace(path=str(no))
+    if estado == "reabrindo":
+        leitor._reopen_flag.set()
+    pedido = Path("/dev/input/event7") if estado == "outro_no" else no
+    assert leitor.ouve_o_no(pedido) is (estado == "aberto")
 
 
 def test_o_no_que_nasce_so_adianta_a_passada_com_alguem_a_espera(monkeypatch):

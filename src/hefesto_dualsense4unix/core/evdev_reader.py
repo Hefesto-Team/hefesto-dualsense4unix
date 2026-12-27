@@ -1083,6 +1083,10 @@ class _EvdevReconnectLoop:
     def _o_mesmo_no_voltou(self, caminho: Path) -> bool:
         return False
 
+    def ouve_o_no(self, caminho: Path) -> bool:
+        aberto = self._active_dev is not None and not self._reopen_flag.is_set()
+        return aberto and self._device_path == caminho
+
     def o_no_voltou(self, caminho: Path) -> None:
         if self._device_path is None:
             self._device_path = caminho
