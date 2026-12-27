@@ -105,6 +105,7 @@ o_lar_do_install() {
         .local/share/pixmaps/hefesto-dualsense4unix.png \
         '.local/share/locale/*/LC_MESSAGES/hefesto-dualsense4unix.mo' \
         .local/share/fonts/hefesto-dualsense4unix/ \
+        .local/share/wireplumber/scripts/hefesto-quem-ve-o-que.lua \
         .local/share/hefesto-dualsense4unix/bin/ \
         .local/share/hefesto-dualsense4unix/scripts/ \
         .local/share/hefesto-dualsense4unix/glyphs/ \
