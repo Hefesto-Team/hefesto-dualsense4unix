@@ -6067,7 +6067,6 @@ AVISO = "coop_player_led_indisponivel"
 
 class _LeitorG19:
     def __init__(self, device_path: Any = None, target_uniq: str | None = None) -> None:
-        self.device_path = device_path
         self.grab_state = "off"
         self.snap = SimpleNamespace(
             lx=128, ly=128, rx=128, ry=128, l2_raw=0, r2_raw=0,
@@ -6077,21 +6076,16 @@ class _LeitorG19:
     def start(self) -> bool:
         return True
 
-    def is_available(self) -> bool:
-        return True
+    is_available = start
 
     def set_grab(self, grab: bool) -> bool:
         self.grab_state = "held" if grab else "off"
         return True
 
-    def stop(self) -> None:
+    def stop(self, *_a: Any) -> None:
         pass
 
-    def request_reopen(self, reason: str = "") -> None:
-        pass
-
-    def o_no_voltou(self, caminho: Path) -> None:
-        self.device_path = caminho
+    request_reopen = o_no_voltou = stop
 
     def snapshot(self) -> Any:
         return self.snap
