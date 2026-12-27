@@ -8109,6 +8109,15 @@ function ObjectManager (t)
   gerentes[t[1][1] and t[1][1][3]:find ("^Stream") and "fluxo" or om.tipo] = om
   return om
 end
+local regra = {}
+for chave, valor in (os.getenv ("REGRA") or ""):gmatch ("([^=;]+)=([^;]+)") do regra[chave] = valor end
+Conf = { get_section_as_json = function (qual) return qual == "access.rules" and next (regra) and regra or nil end }
+JsonUtils = { match_rules_update_properties = function (regras, props)
+  local r = {}
+  for k, v in pairs (props) do r[k] = v end
+  for k, v in pairs (regras) do r[k] = v end
+  return r, 1
+end }
 local gancho
 function EventInterest (t) return t end
 function SimpleEventHook (t) gancho = t; function t:register () self.posto = true end; return t end
@@ -8124,8 +8133,10 @@ for linha in io.lines () do
   local p = {}
   for campo in (linha .. "\t"):gmatch ("(.-)\t") do table.insert (p, campo) end
   if p[1] == "cliente" then
-    clientes[p[2]] = objeto (tonumber (p[2]), { ["application.name"] = p[3],
-      ["client.api"] = p[4] ~= "" and p[4] or nil, ["hefesto.interno"] = p[5] ~= "" and p[5] or nil })
+    local props = { ["application.name"] = p[3], ["pipewire.access"] = "unrestricted",
+      ["client.api"] = p[4] ~= "" and p[4] or nil, ["hefesto.interno"] = p[5] ~= "" and p[5] or nil }
+    for chave, valor in (p[6] or ""):gmatch ("([^=;]+)=([^;]*)") do props[chave] = valor ~= "" and valor or nil end
+    clientes[p[2]] = objeto (tonumber (p[2]), props)
     gerentes.client:por (clientes[p[2]])
   elseif p[1] == "no" then
     gerentes.node:por (objeto (tonumber (p[2]), { ["node.name"] = p[3], ["media.class"] = p[4] }))
@@ -8142,9 +8153,9 @@ for linha in io.lines () do
   end
 end
 for id, c in pairs (clientes) do
-  local fora = {}
-  for no, dito in pairs (c.ditos) do if dito == "-" then table.insert (fora, no) end end
-  print (id .. "\t" .. table.concat (fora, ","))
+  local todos = {}
+  for no, dito in pairs (c.ditos) do table.insert (todos, no .. "=" .. dito) end
+  print (id .. "\t" .. table.concat (todos, ","))
 end
 """
 
@@ -8190,16 +8201,20 @@ def _nos(lugar: int, no_cabo: bool) -> dict[str, tuple[Any, ...]]:
 
 
 def _o_que_some(tmp_path: Path, *linhas: tuple[Any, ...]) -> dict[int, set[int]]:
+    return {c: {no for no, dito in ditos.items() if dito == "-"} for c, ditos in _permissoes(tmp_path, *linhas).items()}
+
+
+def _permissoes(tmp_path: Path, *linhas: tuple[Any, ...], regra: str = "") -> dict[int, dict[int, str]]:
     bancada = tmp_path / "bancada.lua"
     bancada.write_text(BANCADA_DO_LUA, encoding="utf-8")
     feito = subprocess.run(
         [sys.executable, "-c", RODA_O_LUA, str(bancada)], text=True, capture_output=True, timeout=20, check=False,
-        input="".join("\t".join(map(str, li)) + "\n" for li in linhas), env={**os.environ, "ROTEIRO": str(ROTEIRO)})
+        input="".join("\t".join(map(str, li)) + "\n" for li in linhas), env={**os.environ, "ROTEIRO": str(ROTEIRO), "REGRA": regra})
     if feito.returncode == 3:
         pytest.skip("não se aplica: este sistema não tem a liblua5.4, que vem com o WirePlumber")
     assert feito.returncode == 0, feito.stderr
     pares = (li.split("\t") for li in feito.stdout.splitlines())
-    return {int(c): {int(n) for n in nos.split(",") if n} for c, nos in pares}
+    return {int(c): {int(n.split("=")[0]): n.split("=")[1] for n in nos.split(",") if n} for c, nos in pares}
 
 
 @pytest.mark.parametrize("mesa", [(True,), (False,), (True, False), (True, True, False, False)])
@@ -8219,6 +8234,33 @@ def test_sem_o_no_que_substitui_o_escondido_volta(sai: str, volta: set[str], tmp
     nos = _nos(1, True)
     fora = _o_que_some(tmp_path, *CLIENTES, *nos.values(), ("sai", nos[sai][1]))
     assert fora[MENU] == {nos[p][1] for p in {"cru", "entrada", "placa", "motores"} - volta}
+
+
+@pytest.mark.parametrize(("dele", "regra"), [
+    ("pipewire.access=flatpak", ""), ("pipewire.access=restricted", ""), ("pipewire.access=portal", ""),
+    ("pipewire.access=", ""), ("pipewire.client.access=flatpak", ""), ("pipewire.access.effective=flatpak", ""),
+    ("pipewire.sec.flatpak=true", ""), ("pipewire.snap.id=jogo", ""), ("pipewire.access.portal.app_id=org.jogo", ""),
+    ("", "access=restricted"), ("", "permission_manager_name=da-casa"),
+])
+def test_o_cliente_restrito_fica_com_a_permissao_que_tinha(dele: str, regra: str, tmp_path: Path) -> None:
+    nos = _nos(1, True)
+    restrito = 6
+    vida = [("cliente", restrito, "pactl", PULSE, "", dele), *nos.values(), ("fluxo", 801, restrito),
+            ("escolhe", 801, nos["cru"][1]), ("acaba", 801), ("sai", nos["voz"][1]), ("sai", nos["som"][1])]
+    assert _permissoes(tmp_path, *vida, regra=regra)[restrito] == {}
+
+
+def test_o_no_que_volta_volta_com_a_base_do_cliente(tmp_path: Path) -> None:
+    nos = _nos(1, True)
+    vida = [*CLIENTES, *nos.values(), ("sai", nos["voz"][1])]
+    for regra, base in (("", "all"), ("default_permissions=rx", "rx")):
+        assert _permissoes(tmp_path, *vida, regra=regra)[JOGO_DOS_NOMES][nos["cru"][1]] == base
+
+
+def test_o_roteiro_que_volta_desfaz_o_que_o_morto_deixou_escondido(tmp_path: Path) -> None:
+    nos = _nos(1, True)
+    ditos = _permissoes(tmp_path, *CLIENTES, *nos.values())[JOGO_DOS_NOMES]
+    assert ditos[nos["motores"][1]] == ditos[nos["placa"][1]] == "all"
 
 
 @pytest.mark.parametrize("peca", ["cru", "entrada"])

@@ -10,8 +10,9 @@ local nos = ObjectManager {
 local fluxos = ObjectManager {
   Interest { type = "node", Constraint { "media.class", "matches", "Stream/*/Audio", type = "pw" } },
 }
-local escondidos = {}
+local ditos = {}
 local usados = {}
+local regras_de_acesso = Conf.get_section_as_json ("access.rules")
 
 local function e_menu (props)
   local nome = tostring (props["application.name"] or "")
@@ -27,6 +28,36 @@ local function e_da_casa (props)
   return props["client.api"] ~= "pipewire-pulse" or props["hefesto.interno"] ~= nil
 end
 
+local function sem_restricao (acesso)
+  return acesso == "unrestricted" or acesso == "default"
+end
+
+local function base_do_cliente (cliente)
+  local props = cliente.properties
+  if e_da_casa (props) or not sem_restricao (props["pipewire.access"]) then
+    return nil
+  end
+  for _, chave in ipairs { "pipewire.client.access", "pipewire.access.effective" } do
+    if props[chave] ~= nil and not sem_restricao (props[chave]) then
+      return nil
+    end
+  end
+  for _, chave in ipairs { "pipewire.sec.flatpak", "pipewire.snap.id", "pipewire.access.portal.app_id" } do
+    if props[chave] ~= nil then
+      return nil
+    end
+  end
+  if regras_de_acesso == nil then
+    return "all"
+  end
+  props["access"] = props["pipewire.access"]
+  local com_regra = JsonUtils.match_rules_update_properties (regras_de_acesso, props)
+  if com_regra["permission_manager_name"] ~= nil or not sem_restricao (com_regra["access"]) then
+    return nil
+  end
+  return com_regra["default_permissions"] or "all"
+end
+
 local function da_placa (props, classe)
   local nome = tostring (props["node.name"] or "")
   return props["media.class"] == classe and nome:find ("^alsa_") ~= nil
@@ -35,7 +66,7 @@ end
 
 local function retrato ()
   local r = { crus = {}, vozes = {}, vozes_ao_todo = 0, caixas = 0,
-              hapticas = {}, placas = {}, microfones = {} }
+              hapticas = {}, placas = {}, microfones = {}, pecas = {} }
   for no in nos:iterate () do
     local props = no.properties
     local nome = tostring (props["node.name"] or "")
@@ -47,14 +78,18 @@ local function retrato ()
       r.vozes_ao_todo = r.vozes_ao_todo + 1
     elseif cru then
       r.crus[id] = cru
+      table.insert (r.pecas, id)
     elseif nome:find ("^hefesto_som_") then
       r.caixas = r.caixas + 1
     elseif nome:find ("^hefesto_haptica_") or nome:find ("^alsa_output%..*HEFESTO") then
       table.insert (r.hapticas, id)
+      table.insert (r.pecas, id)
     elseif da_placa (props, "Audio/Sink") then
       table.insert (r.placas, id)
+      table.insert (r.pecas, id)
     elseif da_placa (props, "Audio/Source") then
       table.insert (r.microfones, id)
+      table.insert (r.pecas, id)
     end
   end
   return r
@@ -62,9 +97,6 @@ end
 
 local function o_que_some (r, props)
   local some = {}
-  if e_da_casa (props) then
-    return some
-  end
   for id, marca in pairs (r.crus) do
     if r.vozes[marca] then
       some[id] = true
@@ -90,25 +122,26 @@ end
 
 local function acertar (cliente, r)
   local dono = cliente["bound-id"]
-  local antes = escondidos[dono] or {}
-  local agora = o_que_some (r, cliente.properties)
+  local base = base_do_cliente (cliente)
+  if base == nil then
+    return
+  end
+  local some = o_que_some (r, cliente.properties)
   for _, uso in pairs (usados) do
     if uso.cliente == dono then
-      agora[uso.no] = nil
+      some[uso.no] = nil
     end
   end
+  local antes = ditos[dono] or {}
+  local agora = {}
   local mudou = {}
-  for id in pairs (agora) do
-    if not antes[id] then
-      mudou[id] = "-"
+  for _, id in ipairs (r.pecas) do
+    agora[id] = some[id] and "-" or base
+    if antes[id] ~= agora[id] then
+      mudou[id] = agora[id]
     end
   end
-  for id in pairs (antes) do
-    if not agora[id] then
-      mudou[id] = "all"
-    end
-  end
-  escondidos[dono] = agora
+  ditos[dono] = agora
   if next (mudou) ~= nil then
     cliente:update_permissions (mudou)
   end
@@ -125,7 +158,7 @@ clientes:connect ("object-added", function (_, cliente)
   acertar (cliente, retrato ())
 end)
 clientes:connect ("object-removed", function (_, cliente)
-  escondidos[cliente["bound-id"]] = nil
+  ditos[cliente["bound-id"]] = nil
 end)
 nos:connect ("object-added", acertar_todos)
 nos:connect ("object-removed", acertar_todos)
