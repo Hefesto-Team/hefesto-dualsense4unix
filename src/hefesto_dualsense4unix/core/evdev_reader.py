@@ -2381,15 +2381,22 @@ def _novo_aviso_de_entrada() -> InputDirWatch:
 class _EsperaSemNo:
     aviso: Any
     backoff: float
+    logo: float
     acomodacao: int = 0
 
 
 def _a_espera_de(leitor: _EvdevReconnectLoop) -> _EsperaSemNo:
     espera = getattr(leitor, "_espera_sem_no", None)
     if espera is None:
-        espera = _EsperaSemNo(aviso=_novo_aviso_de_entrada(), backoff=leitor._PASSO_LOGO_S)
+        espera = _EsperaSemNo(_novo_aviso_de_entrada(), leitor._PASSO_LOGO_S, leitor._LOGO_POR_S)
         leitor._espera_sem_no = espera
     return espera
+
+
+def _olhar_de_perto(leitor: _EvdevReconnectLoop, espera: _EsperaSemNo, buscas: int) -> None:
+    espera.acomodacao = buscas
+    espera.backoff = leitor._PASSO_LOGO_S
+    espera.logo = leitor._LOGO_POR_S
 
 
 def _procurar_o_no(leitor: _EvdevReconnectLoop) -> Path | None:
@@ -2397,8 +2404,7 @@ def _procurar_o_no(leitor: _EvdevReconnectLoop) -> Path | None:
     espera.aviso.poll()
     caminho = leitor._find_device()
     if caminho is not None:
-        espera.acomodacao = 0
-        espera.backoff = leitor._PASSO_LOGO_S
+        _olhar_de_perto(leitor, espera, 0)
     return caminho
 
 
@@ -2408,18 +2414,15 @@ def _esperar_o_no(leitor: _EvdevReconnectLoop) -> bool:
         espera.acomodacao -= 1
         segundos = espera.backoff
         espera.backoff = min(espera.backoff * 3, 5.0)
-        return _esperar_o_aviso(leitor, espera.aviso, segundos)
-    parar = _esperar_o_aviso(leitor, espera.aviso, leitor._TETO_SEM_AVISO_S)
-    espera.acomodacao = leitor._BUSCAS_DEPOIS_DO_AVISO
-    espera.backoff = leitor._PASSO_LOGO_S
-    return parar
+        return _esperar_o_aviso(leitor, espera, segundos)
+    return _esperar_o_aviso(leitor, espera, leitor._TETO_SEM_AVISO_S)
 
 
-def _esperar_o_aviso(leitor: _EvdevReconnectLoop, aviso: Any, teto: float) -> bool:
+def _esperar_o_aviso(leitor: _EvdevReconnectLoop, espera: _EsperaSemNo, teto: float) -> bool:
     inteiro = leitor._SELECT_TIMEOUT_S
     esperado = 0.0
     while esperado < teto:
-        passo = min(inteiro, leitor._PASSO_LOGO_S) if esperado < leitor._LOGO_POR_S else inteiro
+        passo = min(inteiro, leitor._PASSO_LOGO_S) if espera.logo > 0 else inteiro
         try:
             pronto = prontos_para_ler([getattr(leitor, "_wake_r", -1)], passo)
         except (OSError, ValueError):
@@ -2428,12 +2431,15 @@ def _esperar_o_aviso(leitor: _EvdevReconnectLoop, aviso: Any, teto: float) -> bo
             pronto = []
         if pronto:
             leitor._drain_wake()
+            _olhar_de_perto(leitor, espera, leitor._BUSCAS_DEPOIS_DO_AVISO)
             return leitor._stop_flag.is_set()
         if leitor._stop_flag.is_set():
             return True
-        if aviso.poll() and getattr(aviso, "nasceu", True):
+        if espera.aviso.poll() and getattr(espera.aviso, "nasceu", True):
+            _olhar_de_perto(leitor, espera, leitor._BUSCAS_DEPOIS_DO_AVISO)
             return False
         esperado += passo
+        espera.logo -= passo
     return leitor._stop_flag.is_set()
 
 
