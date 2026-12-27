@@ -1592,8 +1592,12 @@ def test_nenhum_gerador_escreve_a_dica_do_sistema():
 
 @pytest.mark.parametrize("tela", sorted({*gerar.PAGINAS.values(), "mapa-do-radio.html"}))
 def test_toda_dica_sai_na_caixa_da_casa_e_todo_botao_tem_nome(tela):
-    lido = _no_webkit(tela, [LER_AS_DICAS])[0]
+    from hefesto_dualsense4unix.interface import hefesto_vivo
+
+    caixa = "(function(){ %s; return JSON.stringify(getComputedStyle(document.getElementById('hef-dica')).fontFamily); })()"
+    lido, letra = _no_webkit(tela, [LER_AS_DICAS, caixa.replace("%s", hefesto_vivo.DICA_DA_CASA)], letra_da_gtk="Noto Serif 14")
     assert lido == {"preta": [], "muda": []}, f"{tela} ({AS_DICAS_NA_CAIXA_DA_CASA}): {lido}"
+    assert "Space Grotesk" in letra, f"{tela} ({AS_DICAS_NA_CAIXA_DA_CASA}): a caixa da dica sai em {letra}"
 
 
 def test_a_dica_dentro_do_que_se_clica_segue_o_dono():

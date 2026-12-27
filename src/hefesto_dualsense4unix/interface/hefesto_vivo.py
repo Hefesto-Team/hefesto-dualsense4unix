@@ -815,6 +815,7 @@ DICA_DA_CASA = r"""
     + 'max-width:340px;pointer-events:none;white-space:pre-line;'
     + 'background:var(--elevated,#2b2d3a);border:1px solid var(--linha,#44475a);'
     + 'border-radius:7px;padding:9px 11px;font-size:var(--letra-1);line-height:1.5;'
+    + "font-family:'Space Grotesk',system-ui,sans-serif;"
     + 'color:var(--texto-suave,#d8dae6);text-align:left;font-weight:400;'
     + 'box-shadow:0 8px 24px rgba(0,0,0,.5);';
   document.body.appendChild(caixa);
