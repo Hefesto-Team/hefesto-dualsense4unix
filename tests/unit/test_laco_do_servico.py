@@ -9098,3 +9098,29 @@ def test_a_passada_do_coop_se_adianta_so_para_quem_chega(
     assert len(passadas) == (1 if motivo in ("chegada", "no") else 0), passadas
     assert all(8 <= tique <= 9 for tique in passadas), passadas
     assert daemon._coop_adiantado is (motivo == "assentando")
+
+
+@pytest.mark.parametrize("quem", ["cabo", "radio", "de_fora"])
+def test_o_leitor_de_quem_volta_acha_o_no_sem_varrer_as_entradas(
+    mesa_de_entrada: _MesaDeEntrada, monkeypatch: pytest.MonkeyPatch, quem: str,
+) -> None:
+    mesa = mesa_de_entrada
+    mesa.externo("event9405", "aa:bb:cc:00:00:05")
+    uniq, no = {"cabo": ("aabbcc000002", "event9302"), "radio": ("aabbcc000003", "event9303"),
+                "de_fora": ("aabbcc000005", "event9405")}[quem]
+    assert er.localizar_node_por_identidade(uniq) == mesa.dev / no
+    assert mesa.listagens == 0 and mesa.aberturas == []
+    monkeypatch.setattr(er, "_is_virtual_evdev", lambda caminho: caminho.endswith(no))
+    assert er.localizar_node_por_identidade(uniq) is None
+
+
+def test_o_no_que_ainda_nao_se_abre_nao_se_entrega_ao_leitor(
+    mesa_de_entrada: _MesaDeEntrada, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fechado = mesa_de_entrada.externo("event9406", "aa:bb:cc:00:00:06", modo=0o000)
+    assert er.localizar_node_por_identidade("aabbcc000006") is None
+    os.chmod(fechado, 0o644)
+    assert er.localizar_node_por_identidade("aabbcc000006") == Path(fechado)
+    assert er.localizar_node_por_identidade("aabbcc000001") is not None
+    monkeypatch.setenv("HEFESTO_BROKER_SOCKET", str(mesa_de_entrada.dev / "sem-broker"))
+    assert er.localizar_node_por_identidade("aabbcc000001") is None

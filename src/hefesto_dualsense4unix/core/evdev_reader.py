@@ -729,7 +729,31 @@ def discover_gamepads(
     return list(encontrados.values())
 
 
+def _no_que_abre(caminho: str) -> bool:
+    if os.access(caminho, os.R_OK | os.W_OK):
+        return True
+    return _no_de_dualsense_no_sysfs(caminho) and _ha_broker_para_pedir()
+
+
+def _no_pelo_uniq(identidade: str) -> Path | None:
+    import glob
+
+    from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
+
+    for no in sorted(map(Path, glob.glob(f"{DEV_INPUT_DIR}/event*")), key=_event_num):
+        caminho = str(no)
+        uniq = _read_input_attr(f"{SYS_CLASS_INPUT}/{no.name}/device", "uniq")
+        if norm_mac(uniq) != identidade or not _tecla_no_sysfs(caminho, _BTN_GAMEPAD):
+            continue
+        if not _is_virtual_evdev(caminho) and _no_que_abre(caminho):
+            return no
+    return None
+
+
 def localizar_node_por_identidade(identidade: str) -> Path | None:
+    achado = _no_pelo_uniq(identidade)
+    if achado is not None:
+        return achado
     for gp in discover_gamepads(com_sysfs=False):
         if gp.identidade == identidade:
             return Path(gp.evdev_path)
