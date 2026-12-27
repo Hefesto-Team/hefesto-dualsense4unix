@@ -67,9 +67,12 @@ MAOS = r"""
     return e.opacity === '0' || r.width < 4 || r.height < 4 || e.appearance === 'none' && r.width < 4;
   };
   const alvo_do_rotulo = function(l){ return l.control || null; };
+  const dica_de = function(el){
+    return el.getAttribute('data-hef-dica') || el.getAttribute('data-dica') || el.getAttribute('title') || '';
+  };
   const texto = function(el){
-    return (el.getAttribute('aria-label') || el.innerText || el.textContent || el.getAttribute('data-hef-dica') ||
-            el.getAttribute('title') || el.getAttribute('placeholder') || '').replace(/\s+/g, ' ').trim().slice(0, 48);
+    return (el.getAttribute('aria-label') || (el.innerText || el.textContent || '').trim() || dica_de(el) || el.getAttribute('placeholder') || '')
+      .replace(/\s+/g, ' ').trim().slice(0, 48);
   };
   const dono = function(el){
     let b = el.closest('[data-controle]');
@@ -200,7 +203,7 @@ MAOS = r"""
     let c = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     while(c && !/^(fixed|absolute)$/.test(getComputedStyle(c).position)) c = c.parentElement;
     if(!c || c.contains(el)) return false;
-    const x = c.querySelector('.tn-x,[aria-label="Fechar"],[title="Fechar"],[data-gesto$="-fechar"]');
+    const x = c.querySelector('.tn-x,[aria-label="Fechar"],[data-dica="Fechar"],[title="Fechar"],[data-gesto$="-fechar"]');
     if(x){ x.click(); return true; }
     document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
     ['pointerdown', 'mousedown', 'click'].forEach(function(q){ rato(document.body, q, {x: 1, y: 1}); });

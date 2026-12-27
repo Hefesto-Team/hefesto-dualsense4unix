@@ -2779,6 +2779,18 @@ def test_tela_o_robo_acusa_a_peca_muda(tmp_path):
     assert [por.split("|")[-1].split("#")[0] for _, por in casa.conferidas] == ["", "abre"]
 
 
+def test_tela_a_dica_da_casa_da_nome_a_peca_e_fecha_a_camada(tmp_path):
+    def volta(casa):
+        mao = tela.Explorador(casa, dizer=len)
+        lidas = yield from mao._abrir("x", ())
+        yield "js", tela.chamar("descobrir", lidas[0]["id"])
+        return [p["texto"] for p in lidas], (yield "js", "document.querySelectorAll('div').length")
+
+    assert _tela_pagina(tmp_path, """<button data-dica=Casa> </button><button data-dica=x data-hef-dica=Movida></button><button title=Nativa></button>
+<div style=position:fixed;inset:0><i data-dica=Fechar onclick=this.parentNode.remove()>x</i></div>""", volta)[0] == (
+        ["Casa", "Movida", "Nativa", "x"], 0)
+
+
 def test_tela_o_perigoso_fica_para_a_virtual(tmp_path):
     pecas, _ = _tela_ir(tmp_path, TELA_QUE_MUDA)
     assert pecas["vivo"].porque == tela.SO_NA_VIRTUAL
