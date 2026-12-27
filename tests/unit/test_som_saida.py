@@ -8249,3 +8249,23 @@ def test_o_instalador_poe_a_regra_inteira(tmp_path: Path) -> None:
         achados = {p.name for p in lar.rglob("*quem-ve-o-que*")}
         assert achados == postos, json.dumps([forma, feito.stdout, feito.stderr])
         assert feito.stdout.split()[-1] == "3"
+
+
+def test_o_uninstall_tira_as_pecas_do_som_que_o_servico_deixou(tmp_path: Path) -> None:
+    texto = (RAIZ_DOS_NOMES / "uninstall.sh").read_text(encoding="utf-8")
+    funcao = re.search(r"^tirar_as_pecas_do_som\(\) \{\n.*?^\}\n(?=tirar_as_pecas_do_som$)", texto, re.MULTILINE | re.DOTALL)
+    assert funcao
+    motores = eh.MOLDE_DO_NOME.format(marca="aabbcc000001")
+    modulos = tmp_path / "modulos"
+    modulos.write_text(
+        f"7\tmodule-null-sink\tsink_name={motores} channels=4\t\n"
+        "8\tmodule-loopback\tsource=hefesto_som_aabbcc000001.monitor sink=alsa_output.pci\t\n"
+        "9\tmodule-null-sink\tsink_name=meu_som sink_properties=device.description=hefesto_\t\n"
+        "10\tmodule-loopback\tsource=microfone sink=alsa_output.usb-Sony_DualSense-00\t\n", encoding="utf-8")
+    for ensaio, dito in (("0", "tirou 7\ntirou 8\n"), ("1", "faria 7\nfaria 8\n")):
+        feito = subprocess.run(
+            ["bash", "-c", 'log() { :; }; _faria() { echo "faria ${1##* }"; }; timeout() { shift; "$@"; }\n'
+             'pactl() { if [[ "$1" == list ]]; then cat "$MODULOS"; else echo "tirou $2" >&3; fi; }\n'
+             + funcao[0] + "tirar_as_pecas_do_som 3>&1"], capture_output=True, text=True, timeout=20, check=False,
+            env={"PATH": os.environ["PATH"], "MODULOS": str(modulos), "DRY_RUN": ensaio})
+        assert feito.stdout == dito, feito.stderr

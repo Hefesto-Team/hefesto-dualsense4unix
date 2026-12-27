@@ -482,6 +482,21 @@ parar_as_modificacoes() {
 }
 parar_as_modificacoes
 
+tirar_as_pecas_do_som() {
+    local id
+    command -v pactl >/dev/null 2>&1 || return 0
+    while read -r id; do
+        if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
+            _faria "pactl unload-module ${id}"
+            continue
+        fi
+        log "tirando do som a peça do Hefesto que ficou (módulo ${id})"
+        timeout 5 pactl unload-module "${id}" >/dev/null 2>&1 || true
+    done < <(timeout 5 pactl list short modules 2>/dev/null \
+        | awk -F'\t' '$2 ~ /^module-/ && $3 ~ /(sink|source)(_name)?=[^ ]*(hefesto_|_HEFESTO)/ { print $1 }')
+}
+tirar_as_pecas_do_som
+
 if [[ -f "${HOTPLUG_UNIT_TARGET}" ]]; then
     log "desabilitando hefesto-dualsense4unix-gui-hotplug.service"
     systemctl --user disable hefesto-dualsense4unix-gui-hotplug.service >/dev/null 2>&1 || true
