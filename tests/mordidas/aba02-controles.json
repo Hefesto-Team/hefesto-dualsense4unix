@@ -256,15 +256,15 @@
     {
       "o_que": "o Volume padrão deixa o perfil mudo",
       "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a02_controles.py",
-      "de": "speaker={**lembrar, \"muted\": False}",
-      "para": "speaker=lembrar",
+      "de": "    _lembrar_do_som(ctx, uniq, speaker={**lembrar, \"muted\": False})\n",
+      "para": "    _lembrar_do_som(ctx, uniq, speaker=lembrar)\n",
       "antigos": []
     },
     {
       "o_que": "o Volume padrão não tira o mudo do controle",
       "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a02_controles.py",
-      "de": "p.speaker_set(volume=alvo, muted=False, uniq=uniq)",
-      "para": "p.speaker_set(volume=alvo, uniq=uniq)",
+      "de": "    if not p.speaker_set(volume=alvo, muted=False, uniq=uniq):\n",
+      "para": "    if not p.speaker_set(volume=alvo, uniq=uniq):\n",
       "antigos": []
     }
   ],
