@@ -850,6 +850,20 @@
    "de": "            if arquivo not in lidos:\n",
    "para": "            if arquivo:\n",
    "antigos": []
+  },
+  {
+   "o_que": "os fios do serviço dividem as mesmas arenas",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/main.py",
+   "de": "mallopt(M_ARENA_MAX, ARENAS_DO_SERVICO)",
+   "para": "mallopt(M_ARENA_MAX, 0)",
+   "antigos": []
+  },
+  {
+   "o_que": "o serviço junta a memória dos fios ao subir",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/main.py",
+   "de": "    ajustar_a_vez_do_gil()\n    juntar_a_memoria_dos_fios()\n",
+   "para": "    ajustar_a_vez_do_gil()\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [

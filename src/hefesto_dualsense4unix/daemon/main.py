@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import contextlib
+import ctypes
 import os
 import sys
 
@@ -53,12 +55,23 @@ def ajustar_a_vez_do_gil() -> None:
     sys.setswitchinterval(VEZ_DO_GIL_S)
 
 
+M_ARENA_MAX = -8
+ARENAS_DO_SERVICO = 2
+
+
+def juntar_a_memoria_dos_fios() -> bool:
+    with contextlib.suppress(AttributeError, OSError):
+        return bool(ctypes.CDLL(None).mallopt(M_ARENA_MAX, ARENAS_DO_SERVICO))
+    return False
+
+
 def run_daemon(poll_hz: int | None = None) -> int:
     from hefesto_dualsense4unix.utils import nome_do_fio
 
     nome_do_fio.instalar()
     ligar_a_pilha_da_queda_nativa()
     ajustar_a_vez_do_gil()
+    juntar_a_memoria_dos_fios()
     from hefesto_dualsense4unix.utils import sd_notify
 
     sd_notify.guardar_o_soquete()
@@ -133,6 +146,7 @@ def montar_a_configuracao(poll_hz: int | None = None) -> DaemonConfig:
 __all__ = [
     "ajustar_a_vez_do_gil",
     "build_controller",
+    "juntar_a_memoria_dos_fios",
     "montar_a_configuracao",
     "run_daemon",
     "single_instance_name",

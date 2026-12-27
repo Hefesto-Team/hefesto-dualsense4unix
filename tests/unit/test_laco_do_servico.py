@@ -4664,6 +4664,46 @@ def test_o_fio_do_watchdog_dorme_ate_a_hora_de_avisar(monkeypatch: pytest.Monkey
     assert enviados[-1] - parado <= 0.1, "o laço voltou e o aviso esperou"
 
 
+def test_a_memoria_que_os_fios_soltam_nao_abre_uma_arena_por_fio() -> None:
+    prova = """
+import ctypes, re, threading
+from hefesto_dualsense4unix.daemon import main
+assert main.juntar_a_memoria_dos_fios()
+libc = ctypes.CDLL(None)
+libc.malloc.restype, libc.free.argtypes = ctypes.c_void_p, [ctypes.c_void_p]
+juntos = threading.Barrier(25)
+def fio():
+    bloco = libc.malloc(4096)
+    juntos.wait(); juntos.wait()
+    libc.free(bloco)
+fios = [threading.Thread(target=fio) for _ in range(24)]
+for f in fios: f.start()
+juntos.wait()
+arenas = 0
+for linha in open("/proc/self/maps"):
+    m = re.match(r"([0-9a-f]+)-[0-9a-f]+ rw-p 00000000 00:00 0\\s*$", linha)
+    arenas += bool(m) and int(m[1], 16) % (64 << 20) == 0
+juntos.wait()
+print(arenas)
+"""
+    saida = subprocess.run([sys.executable, "-c", prova], capture_output=True, text=True, timeout=60)
+    assert saida.returncode == 0, saida.stderr
+    assert int(saida.stdout) <= daemon_main.ARENAS_DO_SERVICO, saida.stdout
+
+
+def test_o_servico_junta_a_memoria_antes_de_abrir_fio(monkeypatch: pytest.MonkeyPatch) -> None:
+    def _parar() -> bool:
+        raise _InstalouError
+
+    monkeypatch.setattr(nome_do_fio, "instalar", lambda: None)
+    monkeypatch.setattr(daemon_main, "ligar_a_pilha_da_queda_nativa", lambda: None)
+    monkeypatch.setattr(daemon_main, "ajustar_a_vez_do_gil", lambda: None)
+    monkeypatch.setattr(daemon_main, "configure_logging", lambda: pytest.fail("o registro veio antes"))
+    monkeypatch.setattr(daemon_main, "juntar_a_memoria_dos_fios", _parar)
+    with pytest.raises(_InstalouError):
+        daemon_main.run_daemon()
+
+
 def test_a_volta_que_muda_de_cadeia_a_cada_olhada_guarda_um_teto_de_cadeias(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
