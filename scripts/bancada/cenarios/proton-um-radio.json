@@ -1,0 +1,45 @@
+{
+ "id": "proton-um-radio",
+ "prova": [
+  "roteiro-12"
+ ],
+ "nivel": "kernel",
+ "mesa": [
+  {
+   "lugar": 1,
+   "transporte": "radio"
+  }
+ ],
+ "roteiro": [
+  {
+   "faz": "servico.sobe"
+  },
+  {
+   "canal": "ipc.controles",
+   "igual": 1,
+   "ate_s": 90
+  },
+  {
+   "faz": "servico.modo",
+   "valores": {
+    "modo": "dualsense"
+   }
+  },
+  {
+   "canal": "ipc.modo",
+   "igual": "dualsense",
+   "ate_s": 30
+  },
+  {
+   "faz": "proton.toca",
+   "valores": {
+    "qual": "ge"
+   }
+  },
+  {
+   "canal": "proton.haptica",
+   "em": 1,
+   "minimo": -30
+  }
+ ]
+}

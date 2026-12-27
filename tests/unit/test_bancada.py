@@ -28,7 +28,7 @@ from tests.conftest import exigir_gi_real
 CASA_RAIZ = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(CASA_RAIZ / "scripts"))
 
-from bancada import ar, casa, comparar, contrato, controle as ct, extra_ar, extra_m0m6 as extra, extra_m1, extra_m2, extra_m3 as m3, extra_m4m5 as m4m5, gravador as gr, jogo, mapa, olhos, operar, pacotes, pedidos, pousado, rodar, som, tela
+from bancada import ar, casa, comparar, contrato, controle as ct, extra_ar, extra_m0m6 as extra, extra_m1, extra_m2, extra_m3 as m3, extra_m4m5 as m4m5, extra_proton as proton, gravador as gr, jogo, mapa, olhos, operar, pacotes, pedidos, pousado, rodar, som, tela
 from bancada.contrato import Aparelho, CENARIOS, Cenario, Espera, Estimulo, Leitura, MAPA, Observador, Passo, Veredito, julgar, ler_cenario
 from bancada.dentro_da_vm import retrato
 from bancada.rodar import ABERTO, NAO_MEDIDO, PASSOU, REPROVOU
@@ -971,6 +971,28 @@ def test_bancada_extra_m0m6_os_gestos_dos_cenarios_tem_dono() -> None:
     pedidos = {passo.faz for arquivo in (CASA_RAIZ / "scripts/bancada/cenarios").glob("passo-*.json")
                for passo in ler_cenario(arquivo).roteiro if isinstance(passo, Passo)}
     assert {"janela.mede", "pacote.instala", "boot.prepara", "programa.abre"} <= meus & pedidos
+
+
+def test_bancada_proton_a_saida_tirada_e_a_do_lugar_e_o_caderno_pela_metade_se_le(
+        tmp_path: Path, monkeypatch: Any) -> None:
+    mesa = {n: SimpleNamespace(endereco=f"02:fe:00:00:00:0{n}") for n in (1, 2)}
+    monkeypatch.setattr(proton, "MESA", SimpleNamespace(controles=lambda: mesa))
+    from hefesto_dualsense4unix.integrations.dualsense_bt_audio import marca_do_aparelho
+
+    nomes = {n: f"{proton.DO_PAD}_X_{proton.NOTA}{marca_do_aparelho(c.endereco)}-00" for n, c in mesa.items()}
+    feitos: list = []
+
+    def pactl(*pedido: str) -> str:
+        feitos.append(pedido)
+        return "\n".join(f"5{n}\tmodule-null-sink\tsink_name={x} rate=48000\t" for n, x in nomes.items())
+
+    monkeypatch.setattr(proton, "pactl", pactl)
+    proton.tirar_a_saida(2)
+    assert feitos[1:] == [("unload-module", "52")]
+    with pytest.raises(RuntimeError, match="a saída do controle 3 não está"):
+        proton.tirar_a_saida(3)
+    (tmp_path / "toque.txt").write_bytes(b'{"prova":"no"}\r\n{"prova":"toc')
+    assert proton.lidas(tmp_path / "toque.txt") == [{"prova": "no"}]
 
 
 M1_CENA = Cenario("x", (), "simulado", (), ())

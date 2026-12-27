@@ -51,6 +51,10 @@ rsync -a --delete --exclude __pycache__ "$PACOTES/" "$ONDE:$LA/pacotes/"
 ssh "$ONDE" "cat > $LA/fila.py" < "$FILA_PY"
 ssh "$ONDE" "cat > $LA/comando-$$.sh" <<<"$(printf '%q ' "$@")"
 ssh "$ONDE" "cat > $LA/modulos.sh" < "$(dirname "$(readlink -f "$0")")/modulos.sh"
+for emprestado in ${BANCADA_LER:-}; do
+    [[ $emprestado =~ ^[a-z0-9-]+=[A-Za-z0-9._%/-]+$ ]] || { echo "vm.sh: BANCADA_LER é nome=caminho no notebook (espaço vira %20)" >&2; exit 2; }
+done
+ssh "$ONDE" "cat > $LA/emprestados.txt" < <(tr ' ' '\n' <<<"${BANCADA_LER:-}")
 RC=0
 PONTA=
 trap '[ -z "$PONTA" ] || kill "$PONTA" 2>/dev/null; exit 143' TERM INT HUP
@@ -117,6 +121,13 @@ mount --bind "$SAI" /tmp/saida
     depmod
     cp "$LA/modulos/lista.txt" /tmp/saida/modulos.txt
 } > /tmp/saida/modulos-entrada.txt 2>&1
+while IFS='=' read -r nome caminho; do
+    [ -n "\$caminho" ] || continue
+    caminho=\${caminho//%20/ }
+    case \$caminho in /*) ;; *) caminho=$HOME/\$caminho ;; esac
+    mkdir -p "/tmp/emprestado/\$nome"
+    mount --bind "\$caminho" "/tmp/emprestado/\$nome" && mount -o remount,bind,ro "/tmp/emprestado/\$nome"
+done < "$LA/emprestados.txt"
 mount -t tmpfs -o mode=755 lar /home
 export HOME=/root/lar BANCADA_NA_VM=1 LANG=C.UTF-8 PYTHONDONTWRITEBYTECODE=1
 cd /tmp/arvore

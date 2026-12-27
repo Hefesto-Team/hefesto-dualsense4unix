@@ -1,0 +1,84 @@
+{
+ "id": "proton-placa-solta",
+ "prova": [
+  "roteiro-12"
+ ],
+ "nivel": "kernel",
+ "mesa": [
+  {
+   "lugar": 1,
+   "transporte": "cabo"
+  }
+ ],
+ "roteiro": [
+  {
+   "faz": "servico.sobe"
+  },
+  {
+   "canal": "ipc.controles",
+   "igual": 1,
+   "ate_s": 90
+  },
+  {
+   "faz": "servico.modo",
+   "valores": {
+    "modo": "dualsense"
+   }
+  },
+  {
+   "canal": "ipc.modo",
+   "igual": "dualsense",
+   "ate_s": 30
+  },
+  {
+   "faz": "proton.livra"
+  },
+  {
+   "faz": "proton.abre",
+   "valores": {
+    "qual": "ge",
+    "s": 45
+   }
+  },
+  {
+   "faz": "tempo.passa",
+   "por_s": 2
+  },
+  {
+   "faz": "proton.mede"
+  },
+  {
+   "faz": "controle.sai",
+   "em": 1
+  },
+  {
+   "faz": "tempo.passa",
+   "por_s": 4
+  },
+  {
+   "faz": "proton.mede"
+  },
+  {
+   "faz": "controle.volta",
+   "em": 1,
+   "valores": {
+    "transporte": "radio"
+   }
+  },
+  {
+   "faz": "tempo.passa",
+   "por_s": 12
+  },
+  {
+   "faz": "proton.mede"
+  },
+  {
+   "canal": "proton.motores",
+   "em": 1,
+   "minimo": -30
+  },
+  {
+   "faz": "proton.fecha"
+  }
+ ]
+}
