@@ -9143,3 +9143,42 @@ def test_o_no_do_controle_sem_os_botoes_nao_vai_ao_leitor(mesa_de_entrada: _Mesa
                    uniq="aa:bb:cc:00:00:02", teclas="0")
     (mesa.dev / "event9201").write_text("")
     assert er.localizar_node_por_identidade("aabbcc000002") == mesa.dev / "event9302"
+
+
+@pytest.mark.parametrize(("volta", "lido_por", "espera"), [
+    ("o_mesmo_no", 5.0, "olhada"), ("o_mesmo_no", 0.5, "olhada"), ("o_no_de_outro", 5.0, "pausa"),
+    ("ainda_fora", 5.0, "pausa"), ("o_mesmo_no", 0.0, "pausa"),
+])
+def test_o_leitor_reabre_o_no_que_renasce_sem_pausa_nem_varredura(
+    mesa_de_entrada: _MesaDeEntrada, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+    volta: str, lido_por: float, espera: str,
+) -> None:
+    mesa = mesa_de_entrada
+    broker = tmp_path / "broker.sock"
+    broker.touch()
+    monkeypatch.setenv("HEFESTO_BROKER_SOCKET", str(broker))
+    meu = Path(mesa.dualsense("event9409", "aa:bb:cc:00:00:09", 0x05))
+    mesa.externos[str(meu)] = "aa:bb:cc:00:00:09"
+    leitor = er.EvdevReader(device_path=meu, target_uniq="aabbcc000009")
+    monkeypatch.setattr(leitor, "_OLHADAS_NO_MESMO_NO_S", (0.0, 0.0))
+    relogio, passos = [100.0], []
+    monkeypatch.setattr(er, "time", SimpleNamespace(
+        monotonic=lambda: relogio[0], time=time.time, sleep=lambda _s: passos.append("pausa")))
+    monkeypatch.setattr(er, "_procurar_o_no", lambda _l: passos.append("varredura") or meu)
+
+    def ler(_dev: Any, _ecodes: Any) -> str:
+        if len(mesa.aberturas) == 2:
+            return "stop"
+        relogio[0] += lido_por
+        if volta == "ainda_fora":
+            meu.unlink()
+        if volta == "o_no_de_outro":
+            mesa.dualsense("event9409", "aa:bb:cc:00:00:08", 0x05)
+        raise OSError(19, "No such device")
+
+    monkeypatch.setattr(leitor, "_read_until_signaled", ler)
+    monkeypatch.setattr(leitor, "_largar_o_no", lambda _dev: (
+        leitor._stop_flag.set() if len(mesa.aberturas) == 2 else None))
+    leitor._run()
+    assert mesa.aberturas == [str(meu)] * 2
+    assert passos == ([] if espera == "olhada" else ["pausa", "varredura"])

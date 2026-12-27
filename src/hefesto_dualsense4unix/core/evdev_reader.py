@@ -735,19 +735,21 @@ def _no_que_abre(caminho: str) -> bool:
     return _no_de_dualsense_no_sysfs(caminho) and _ha_broker_para_pedir()
 
 
+def _e_o_no_de(no: Path, identidade: str) -> bool:
+    from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
+
+    caminho = str(no)
+    uniq = _read_input_attr(f"{SYS_CLASS_INPUT}/{no.name}/device", "uniq")
+    if norm_mac(uniq) != identidade or not _tecla_no_sysfs(caminho, _BTN_GAMEPAD):
+        return False
+    return not _is_virtual_evdev(caminho) and no.exists() and _no_que_abre(caminho)
+
+
 def _no_pelo_uniq(identidade: str) -> Path | None:
     import glob
 
-    from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
-
-    for no in sorted(map(Path, glob.glob(f"{DEV_INPUT_DIR}/event*")), key=_event_num):
-        caminho = str(no)
-        uniq = _read_input_attr(f"{SYS_CLASS_INPUT}/{no.name}/device", "uniq")
-        if norm_mac(uniq) != identidade or not _tecla_no_sysfs(caminho, _BTN_GAMEPAD):
-            continue
-        if not _is_virtual_evdev(caminho) and _no_que_abre(caminho):
-            return no
-    return None
+    nos = sorted(map(Path, glob.glob(f"{DEV_INPUT_DIR}/event*")), key=_event_num)
+    return next((no for no in nos if _e_o_no_de(no, identidade)), None)
 
 
 def localizar_node_por_identidade(identidade: str) -> Path | None:
@@ -849,6 +851,8 @@ class _EvdevReconnectLoop:
     _TETO_SEM_AVISO_S: ClassVar[float] = 60.0
 
     _BUSCAS_DEPOIS_DO_AVISO: ClassVar[int] = 3
+
+    _LEITURA_FIRME_S: ClassVar[float] = 0.1
 
     _RELE_O_KERNEL_NO_BURACO: ClassVar[bool] = False
     _no_buraco: bool = False
@@ -1076,6 +1080,9 @@ class _EvdevReconnectLoop:
         self._reopen_flag.set()
         self._wake()
 
+    def _o_mesmo_no_voltou(self, caminho: Path) -> bool:
+        return False
+
     def o_no_voltou(self, caminho: Path) -> None:
         if self._device_path is None:
             self._device_path = caminho
@@ -1219,6 +1226,7 @@ class _EvdevReconnectLoop:
 
             logger.info(f"{prefix}_started", path=str(path), name=dev.name)
             backoff = 0.5
+            aberto_em, perdido = time.monotonic(), False
             self._device_path = path
             if self._grab and (outro := self._outro_que_solta(dev)) is not None:
                 outro._soltar_se_pediram()
@@ -1232,6 +1240,7 @@ class _EvdevReconnectLoop:
                 logger.warning(f"{prefix}_read_lost", err=str(exc), path=str(path))
                 self._reset_on_disconnect()
                 self._device_path = None
+                perdido = time.monotonic() - aberto_em >= self._LEITURA_FIRME_S
             except Exception as exc:
                 logger.warning(f"{prefix}_loop_error", err=str(exc))
                 self._reset_on_disconnect()
@@ -1244,7 +1253,7 @@ class _EvdevReconnectLoop:
                     self._device_path = None
             finally:
                 self._largar_o_no(dev)
-            if not self._stop_flag.is_set():
+            if not self._stop_flag.is_set() and not (perdido and self._o_mesmo_no_voltou(path)):
                 time.sleep(0.1)
 
 
@@ -1288,6 +1297,7 @@ class EvdevReader(_EvdevReconnectLoop):
 
     _THREAD_NAME: ClassVar[str] = "hefesto-evdev"
     _RELE_O_KERNEL_NO_BURACO: ClassVar[bool] = True
+    _OLHADAS_NO_MESMO_NO_S: ClassVar[tuple[float, ...]] = (0.02, 0.03, 0.05)
 
     def __init__(self, device_path: Path | None = None, target_uniq: str | None = None) -> None:
         super().__init__()
@@ -1348,6 +1358,15 @@ class EvdevReader(_EvdevReconnectLoop):
     def da_abertura(self) -> frozenset[str]:
         with self._lock:
             return frozenset(self._da_abertura)
+
+    def _o_mesmo_no_voltou(self, caminho: Path) -> bool:
+        for pausa in self._OLHADAS_NO_MESMO_NO_S if self._target_uniq else ():
+            if self._stop_flag.wait(pausa) or self._device_path is not None:
+                return True
+            if self._target_uniq and _e_o_no_de(Path(caminho), self._target_uniq):
+                self._device_path = Path(caminho)
+                return True
+        return False
 
     def _locate(self) -> Path | None:
         if self._target_uniq is not None:
