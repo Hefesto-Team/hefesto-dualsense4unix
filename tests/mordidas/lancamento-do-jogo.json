@@ -258,6 +258,13 @@
    "de": ".items() if k not in SO_COM_O_SERVICO_DE_PE}",
    "para": ".items()}",
    "antigos": []
+  },
+  {
+   "o_que": "o serviço que caiu e deixou o soquete ainda muda o ambiente do jogo",
+   "arquivo": "assets/hefesto-launch.sh",
+   "de": "        3)\n            envfile=\"$receita\"\n",
+   "para": "        1|3)\n            envfile=\"$receita\"\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -267,7 +274,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 283715,
+  "valor": 283910,
   "porque": "os 21 antigos somam 267 805 letras; a junção só tirou o que se repetia e trocou as fixtures automáticas por usefixtures nos testes que as pediam, o que soma uma linha de marca por teste. Em 25/12 os dois testes do ambiente do que a janela abre somaram 2 300 letras. Em 25/12/2026 a costura do lote soma testes de dois ramos: 282260 letras. Em 27/12/2026, os testes da saída que o Proton cria para o físico."
  }
 }

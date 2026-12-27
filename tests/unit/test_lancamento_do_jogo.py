@@ -4829,13 +4829,16 @@ def test_o_jogo_excluido_abre_sem_nada_do_hefesto(tmp_path, _runtime_com_daemon)
     assert marca_dentro.exists()
 
 
-@pytest.mark.parametrize("de_pe", [True, False])
-def test_a_saida_do_proton_para_o_fisico_so_sai_com_o_servico_de_pe(tmp_path, de_pe):
+@pytest.mark.parametrize("servico", ["de pé", "parado", "caiu"])
+def test_a_saida_do_proton_para_o_fisico_so_sai_com_o_servico_de_pe(tmp_path, servico):
     base = tmp_path / "rt"
     (base / "hefesto-dualsense4unix").mkdir(parents=True)
     estado = tmp_path / "estado"
     _write_env_file(estado, "default.env", ["PROTON_DUALSENSE_BT_HAPTICS=0"])
-    daemon = _FakeDaemon(_socket_path(base)) if de_pe else None
+    daemon = _FakeDaemon(_socket_path(base)) if servico == "de pé" else None
+    if servico == "caiu":
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as largado:
+            largado.bind(str(_socket_path(base)))
     try:
         r = subprocess.run(
             ["sh", str(_O_WRAPPER), "sh", "-c", 'echo "BT=$PROTON_DUALSENSE_BT_HAPTICS|"'],
@@ -4846,7 +4849,7 @@ def test_a_saida_do_proton_para_o_fisico_so_sai_com_o_servico_de_pe(tmp_path, de
     finally:
         if daemon is not None:
             daemon.stop()
-    assert ("BT=0|" if de_pe else "BT=|") in r.stdout
+    assert ("BT=0|" if servico == "de pé" else "BT=|") in r.stdout
 
 
 @pytest.mark.usefixtures("_config_de_mentira")

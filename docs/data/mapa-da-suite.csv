@@ -21,7 +21,7 @@
 "tests/unit/test_janela_e_bandeja.py","janela-e-bandeja",1555,81,"janela-e-bandeja",29,"extensoes",17,"area"
 "tests/unit/test_jogo_em_cena.py","jogo-em-cena",3280,183,"jogo-em-cena",12,"perfis",4,"area"
 "tests/unit/test_laco_do_servico.py","laco-do-servico",9061,322,"memoria-e-utilitarios",14,"laco-do-servico",10,"area"
-"tests/unit/test_lancamento_do_jogo.py","lancamento-do-jogo",6796,327,"extensoes",17,"lancamento-do-jogo",16,"area"
+"tests/unit/test_lancamento_do_jogo.py","lancamento-do-jogo",6799,327,"extensoes",17,"lancamento-do-jogo",16,"area"
 "tests/unit/test_linguas.py","linguas",496,18,"portao-processo",7,"janela-e-bandeja",3,"area"
 "tests/unit/test_memoria_e_utilitarios.py","memoria-e-utilitarios",1360,55,"memoria-e-utilitarios",5,"ipc-e-linha-de-comando",3,"area"
 "tests/unit/test_mouse_e_teclado.py","mouse-e-teclado",7614,334,"mouse-e-teclado",16,"entrada-do-controle",8,"area"

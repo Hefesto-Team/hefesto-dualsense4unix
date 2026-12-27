@@ -1443,6 +1443,20 @@
    "de": "            default_env.pop(SAIDA_DO_GE_PARA_O_FISICO, None)\n",
    "para": "            pass\n",
    "antigos": []
+  },
+  {
+   "o_que": "no Modo Nativo o jogo perde a saída do Proton para o controle",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/launch_env.py",
+   "de": "    if not native_mode and emulation_enabled and backends:\n",
+   "para": "    if emulation_enabled and backends:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "com um físico sem pad virtual a saída do Proton para ele some",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/launch_env.py",
+   "de": "    return fisicos <= 0 or len(backends) >= fisicos\n",
+   "para": "    return True\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
