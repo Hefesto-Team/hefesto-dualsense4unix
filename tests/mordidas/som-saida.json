@@ -693,8 +693,8 @@
   {
    "o_que": "o uninstall tira os motores que o serviço deixou no som",
    "arquivo": "uninstall.sh",
-   "de": "(hefesto_|_HEFESTO)/ { print $1 }",
-   "para": "(hefesto_)/ { print $1 }",
+   "de": "        | awk -F'\\t' '$2 ~ /^module-/ && $3 ~ /(sink|source)(_name)?=[^ ]*(hefesto_|_HEFESTO)/ { print $1 }')\n",
+   "para": "        | awk -F'\\t' '$2 ~ /^module-/ && $3 ~ /(sink|source)(_name)?=[^ ]*(hefesto_)/ { print $1 }')\n",
    "antigos": []
   },
   {
