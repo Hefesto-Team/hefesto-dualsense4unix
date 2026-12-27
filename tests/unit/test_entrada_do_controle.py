@@ -820,7 +820,7 @@ def _esperas_do_leitor(monkeypatch, nasce_na_volta: int) -> tuple[Any, list[floa
     voltas = iter(range(1, 10_000))
     monkeypatch.setattr(er, "prontos_para_ler", lambda _fds, s: pausas.append(s) or [])
     leitor = er.EvdevReader(device_path=Path("/dev/input/event29"), target_uniq="aabbcc000004")
-    aviso = SimpleNamespace(poll=lambda: next(voltas) >= nasce_na_volta)
+    aviso = SimpleNamespace(poll=lambda: next(voltas) == nasce_na_volta)
     leitor._espera_sem_no = er._EsperaSemNo(aviso=aviso, backoff=leitor._PASSO_LOGO_S)
     return leitor, pausas
 
@@ -843,7 +843,23 @@ def test_a_busca_que_chega_antes_da_permissao_tenta_de_novo_logo(monkeypatch):
     pausas.clear()
     for _ in range(leitor._BUSCAS_DEPOIS_DO_AVISO):
         er._esperar_o_no(leitor)
-    assert pausas[0] <= 0.05 and pausas[1] <= 0.2 and sum(pausas) >= 3.5
+    assert len(pausas) <= 140 and sum(pausas) >= 5.0
+
+
+def test_o_no_que_nasce_na_espera_da_permissao_acorda_a_busca(monkeypatch):
+    leitor, pausas = _esperas_do_leitor(monkeypatch, nasce_na_volta=4)
+    leitor._espera_sem_no.acomodacao, leitor._espera_sem_no.backoff = 1, 4.0
+    assert er._esperar_o_no(leitor) is False
+    assert sum(pausas) <= 0.21
+
+
+def test_quem_tem_endereco_nao_varre_todos_os_nos(mesa, monkeypatch):
+    voltas: list[str] = []
+    monkeypatch.setattr(er, "discover_gamepads", lambda **_k: voltas.append("volta") or [])
+    assert er.localizar_node_por_identidade("aabbcc000099") is None
+    assert voltas == []
+    assert er.localizar_node_por_identidade("dev:/sys/devices/usb1") is None
+    assert voltas == ["volta"]
 
 
 class _AvisoDoHub:

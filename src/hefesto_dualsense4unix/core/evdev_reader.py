@@ -752,9 +752,13 @@ def _no_pelo_uniq(identidade: str) -> Path | None:
     return next((no for no in nos if _e_o_no_de(no, identidade)), None)
 
 
+def _e_endereco(identidade: str) -> bool:
+    return len(identidade) == 12 and set(identidade) <= set("0123456789abcdef")
+
+
 def localizar_node_por_identidade(identidade: str) -> Path | None:
     achado = _no_pelo_uniq(identidade)
-    if achado is not None:
+    if achado is not None or (_e_endereco(identidade) and os.path.isdir(SYS_CLASS_INPUT)):
         return achado
     for gp in discover_gamepads(com_sysfs=False):
         if gp.identidade == identidade:
@@ -2362,16 +2366,6 @@ class MotionSensorReader(_EvdevReconnectLoop):
             self._tempo_do_angulo += dt
 
 
-def _esperar_o_backoff(leitor: _EvdevReconnectLoop, segundos: float) -> bool:
-    try:
-        pronto = prontos_para_ler([getattr(leitor, "_wake_r", -1)], segundos)
-    except (OSError, ValueError):
-        return leitor._stop_flag.wait(segundos)
-    if pronto:
-        leitor._drain_wake()
-    return leitor._stop_flag.is_set()
-
-
 def _o_no_que_voltou(leitor: _EvdevReconnectLoop, caminho: Path | None) -> Path | None:
     if caminho is not None:
         with contextlib.suppress(AttributeError):
@@ -2414,17 +2408,17 @@ def _esperar_o_no(leitor: _EvdevReconnectLoop) -> bool:
         espera.acomodacao -= 1
         segundos = espera.backoff
         espera.backoff = min(espera.backoff * 3, 5.0)
-        return _esperar_o_backoff(leitor, segundos)
-    parar = _esperar_o_aviso(leitor, espera.aviso)
+        return _esperar_o_aviso(leitor, espera.aviso, segundos)
+    parar = _esperar_o_aviso(leitor, espera.aviso, leitor._TETO_SEM_AVISO_S)
     espera.acomodacao = leitor._BUSCAS_DEPOIS_DO_AVISO
     espera.backoff = leitor._PASSO_LOGO_S
     return parar
 
 
-def _esperar_o_aviso(leitor: _EvdevReconnectLoop, aviso: Any) -> bool:
+def _esperar_o_aviso(leitor: _EvdevReconnectLoop, aviso: Any, teto: float) -> bool:
     inteiro = leitor._SELECT_TIMEOUT_S
     esperado = 0.0
-    while esperado < leitor._TETO_SEM_AVISO_S:
+    while esperado < teto:
         passo = min(inteiro, leitor._PASSO_LOGO_S) if esperado < leitor._LOGO_POR_S else inteiro
         try:
             pronto = prontos_para_ler([getattr(leitor, "_wake_r", -1)], passo)
