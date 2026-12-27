@@ -9124,3 +9124,22 @@ def test_o_no_que_ainda_nao_se_abre_nao_se_entrega_ao_leitor(
     assert er.localizar_node_por_identidade("aabbcc000001") is not None
     monkeypatch.setenv("HEFESTO_BROKER_SOCKET", str(mesa_de_entrada.dev / "sem-broker"))
     assert er.localizar_node_por_identidade("aabbcc000001") is None
+
+
+def test_o_controle_sem_endereco_volta_pela_varredura(mesa_de_entrada: _MesaDeEntrada) -> None:
+    mesa = mesa_de_entrada
+    mesa.externo("event9407", "")
+    segundo = mesa.externo("event9408", "")
+    (identidade,) = [gp.identidade for gp in er.discover_gamepads() if gp.evdev_path == segundo]
+    er._esquecer_o_inventario()
+    mesa.listagens = 0
+    assert er.localizar_node_por_identidade(identidade) == Path(segundo)
+    assert mesa.listagens == 1
+
+
+def test_o_no_do_controle_sem_os_botoes_nao_vai_ao_leitor(mesa_de_entrada: _MesaDeEntrada) -> None:
+    mesa = mesa_de_entrada
+    mesa._publicar(mesa.sys, str(mesa.dev / "event9201"), nome="DualSense Touchpad",
+                   uniq="aa:bb:cc:00:00:02", teclas="0")
+    (mesa.dev / "event9201").write_text("")
+    assert er.localizar_node_por_identidade("aabbcc000002") == mesa.dev / "event9302"
