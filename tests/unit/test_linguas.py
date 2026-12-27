@@ -53,7 +53,7 @@ def test_o_locale_que_o_gtk_deixa_sem_lang_nao_passa_ao_teste_seguinte(tmp_path:
     dois.write_text(
         "import locale\n\nfrom tests.unit.test_linguas import _a_lingua_volta\n\n\n"
         "def test_a_troca(_a_lingua_volta):\n    locale.setlocale(locale.LC_ALL, 'C')\n\n\n"
-        "def test_b_seguinte():\n    assert locale.getencoding() == 'UTF-8'\n", encoding="utf-8")
+        "def test_b_seguinte():\n    assert locale.nl_langinfo(locale.CODESET) == 'UTF-8'\n", encoding="utf-8")
     feito = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--rootdir", str(tmp_path),
                             "-c", "/dev/null", str(dois)], cwd=RAIZ, capture_output=True, text=True, timeout=120,
                            encoding="utf-8", env={**os.environ, "LC_ALL": "C.UTF-8", "PYTHONPATH": f"{RAIZ}/src:{RAIZ}"})

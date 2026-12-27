@@ -363,8 +363,8 @@
   {
    "o_que": "a marca do lote volta a gravar o nome do teste na codificação do locale",
    "arquivo": "scripts/rodar-a-suite.sh",
-   "de": "open(MARCA, \"w\", encoding=\"utf-8\")",
-   "para": "open(MARCA, \"w\")",
+   "de": "        with open(MARCA, \"w\", encoding=\"utf-8\") as f:\n",
+   "para": "        with open(MARCA, \"w\") as f:\n",
    "antigos": []
   }
  ],
