@@ -45,6 +45,7 @@ from hefesto_dualsense4unix.core.ritmo_do_fio import PISO_DA_VOLTA_S
 from hefesto_dualsense4unix.core.rumble import pedido_mais_forte
 from hefesto_dualsense4unix.integrations import entrega_a_parte, o_cabo_em_espera, pad_usb, usb_pai
 from hefesto_dualsense4unix.integrations import entrega_a_parte_filho as filho
+from hefesto_dualsense4unix.integrations.hidraw_broker_client import RECUSAS_DA_SESSAO
 from hefesto_dualsense4unix.utils import sd_notify
 from hefesto_dualsense4unix.utils.espera import prontos_para_ler
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -2301,8 +2302,7 @@ def _sair_da_fila(serial: str) -> None:
         _FILA_DA_ENUMERACAO.discard(serial)
 
 
-_RECUSA_DA_SESSAO = frozenset({"broker_fora_do_ar", "sem_sessao_ativa",
-                               "nao_e_quem_esta_na_frente"})
+_RECUSA_DA_SESSAO = RECUSAS_DA_SESSAO | {"broker_fora_do_ar"}
 _RECUSA_QUE_NAO_PASSA = frozenset({"reject_bad_serial", "reject_bad_descriptor",
                                    "reject_bad_product", "reject_unknown_cmd",
                                    "reject_malformed", "reject_oversize",

@@ -22,9 +22,10 @@ DEFAULT_SOCKET_PATH = "/run/hefesto-hidraw-broker/broker.sock"
 SOCKET_PATH_ENV = "HEFESTO_BROKER_SOCKET"
 _TIMEOUT_S = 2.0
 RECUO_DA_RECUSA_S = 5.0
-_RECUSAS_DO_BROKER = frozenset({
-    "reject_sem_sessao_ativa", "reject_nao_e_quem_esta_na_frente", "reject_conexoes_demais",
-})
+_MOTIVOS_DA_SESSAO = ("sem_sessao_ativa", "nao_e_quem_esta_na_frente")
+_NA_PORTA = frozenset(f"reject_{motivo}" for motivo in _MOTIVOS_DA_SESSAO)
+RECUSAS_DA_SESSAO = _NA_PORTA.union(_MOTIVOS_DA_SESSAO)
+_RECUSAS_DO_BROKER = _NA_PORTA | {"reject_conexoes_demais"}
 _MAX_RESPONSE_BYTES = 65536
 
 _FD_INT_SIZE = struct.calcsize("i")

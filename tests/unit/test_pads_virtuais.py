@@ -20749,3 +20749,62 @@ def test_o_fio_de_quem_joga_acaba_com_quem_sai(monkeypatch, saida):
     finally:
         solta.set()
         mesa.coop.disable()
+
+
+@pytest.mark.parametrize("jogador", [1, 4])
+@pytest.mark.parametrize("erro", [
+    "sem_sessao_ativa", "reject_sem_sessao_ativa", "reject_nao_e_quem_esta_na_frente"])
+def test_a_recusa_da_sessao_nao_alonga_a_espera_do_pad(
+    ensaio, monkeypatch, tmp_path, erro, jogador
+):
+    import socket
+    import threading
+
+    from hefesto_dualsense4unix.integrations import hidraw_broker_client as hbc
+
+    caminho = str(tmp_path / "s")
+    escuta = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    escuta.bind(caminho)
+    escuta.listen(8)
+    escuta.settimeout(5.0)
+
+    def recusar():
+        for _ in range(3):
+            conexao, _ = escuta.accept()
+            with conexao:
+                conexao.recv(65536)
+                conexao.sendall(f'{{"ok": false, "error": "{erro}"}}\n'.encode())
+
+    fio = threading.Thread(target=recusar, daemon=True)
+    fio.start()
+    relogio = [100.0]
+    do_ensaio, do_broker = ensaio.ug.PEDIR_O_PAD_USB, ensaio.ug._pedir_ao_broker
+    tentativas: list[float] = []
+
+    def pedir(*pedido):
+        tentativas.append(relogio[0])
+        return (do_broker if len(tentativas) <= 3 else do_ensaio)(*pedido)
+
+    cliente = hbc.HidrawBrokerClient
+    monkeypatch.setattr(
+        hbc, "HidrawBrokerClient", lambda: cliente(caminho, relogio=lambda: relogio[0]))
+    monkeypatch.setattr(ensaio.ug, "_RECUSAS_DO_BROKER", {})
+    monkeypatch.setattr(ensaio.ug, "_CLIENTES_RECUSADOS", {})
+    monkeypatch.setattr(ensaio.ug, "PEDIR_O_PAD_USB", pedir)
+    pad, _herdado, kernel = _o_pad_herdado(ensaio, monkeypatch, jogador, relogio)
+    try:
+        assert pad.start()
+        for _ in range(60):
+            relogio[0] += 1.0
+            pad.pump_ff()
+            assert ensaio.esperar(
+                lambda: pad._pedido_ao_broker is None or pad._pedido_ao_broker.pronto
+            )
+            pad.pump_ff()
+        assert [b - a for a, b in itertools.pairwise(tentativas)] == [ensaio.ug._GADGET_VARRE_S] * 3
+        assert pad._gadget is not None
+    finally:
+        pad.stop()
+        kernel.close()
+        escuta.close()
+        fio.join(timeout=6)

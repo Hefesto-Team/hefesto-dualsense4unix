@@ -3123,6 +3123,8 @@ def test_a_recusa_diz_o_motivo_antes_de_fechar(logind: LogindFalso) -> None:
     ponta = banca.cliente(O_USUARIO)
     ponta.settimeout(2.0)
     assert json.loads(ponta.recv(256).split(b"\n")[0])["error"] == "reject_sem_sessao_ativa"
+    ditos = {f"reject_{campos['motivo']}" for campos in _linhas_de(eventos, "peer_rejected")}
+    assert len(ditos) == 2 and ditos <= cliente_mod.RECUSAS_DA_SESSAO
 
 
 def test_o_cliente_recua_cinco_segundos_depois_da_recusa(pasta_curta: Path) -> None:
