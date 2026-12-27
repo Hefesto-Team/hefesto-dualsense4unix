@@ -257,7 +257,10 @@
    "arquivo": "src/hefesto_dualsense4unix/integrations/cura_por_estrada.py",
    "de": "(\"PROTON_USE_XALIA\", \"0\"), (SAIDA_DO_GE_PARA_O_FISICO, \"0\"))",
    "para": "(\"PROTON_USE_XALIA\", \"0\"),)",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_lancamento_do_jogo.py::test_a_carona_nao_grava_o_que_so_vale_com_o_servico_de_pe"
+   ]
   },
   {
    "o_que": "o serviço que caiu e deixou o soquete ainda muda o ambiente do jogo",
