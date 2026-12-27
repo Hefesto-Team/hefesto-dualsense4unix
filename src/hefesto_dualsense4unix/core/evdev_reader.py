@@ -858,6 +858,8 @@ class _EvdevReconnectLoop:
 
     _PASSO_LOGO_S: ClassVar[float] = 0.05
 
+    _FOLGA_DO_AUSENTE: ClassVar[float] = 1.05
+
     _LOGO_POR_S: ClassVar[float] = 3.0
 
     _LEITURA_FIRME_S: ClassVar[float] = 0.1
@@ -2424,7 +2426,7 @@ def _esperar_o_no(leitor: _EvdevReconnectLoop) -> bool:
 
 
 def _esperar_o_aviso(leitor: _EvdevReconnectLoop, espera: _EsperaSemNo, teto: float) -> bool:
-    inteiro = leitor._SELECT_TIMEOUT_S
+    inteiro = leitor._SELECT_TIMEOUT_S * leitor._FOLGA_DO_AUSENTE
     esperado = 0.0
     while esperado < teto:
         passo = min(inteiro, leitor._PASSO_LOGO_S) if espera.logo > 0 else inteiro

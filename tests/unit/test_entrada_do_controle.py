@@ -834,7 +834,7 @@ def test_o_no_que_renasce_logo_e_visto_sem_a_espera_inteira(monkeypatch):
 def test_o_controle_que_nao_volta_cai_no_passo_inteiro(monkeypatch):
     leitor, pausas = _esperas_do_leitor(monkeypatch, nasce_na_volta=100_000)
     assert er._esperar_o_no(leitor) is False
-    assert pausas[-1] == leitor._SELECT_TIMEOUT_S and len(pausas) <= 180
+    assert leitor._SELECT_TIMEOUT_S < pausas[-1] <= 0.53 and len(pausas) <= 180
 
 
 def test_o_controle_ausente_por_uma_hora_nao_acorda_mais_o_leitor(monkeypatch):
@@ -844,7 +844,7 @@ def test_o_controle_ausente_por_uma_hora_nao_acorda_mais_o_leitor(monkeypatch):
     while sum(pausas) < 3600.0:
         er._procurar_o_no(leitor)
         er._esperar_o_no(leitor)
-    assert len(pausas) <= 7300 and len(buscas) <= 61
+    assert len(pausas) <= 7008 and len(buscas) <= 61
 
 
 def test_a_busca_que_chega_antes_da_permissao_tenta_de_novo_logo(monkeypatch):
