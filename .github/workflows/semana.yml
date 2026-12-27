@@ -22,6 +22,20 @@ jobs:
       AUTORIA_VEDADOS: ${{ secrets.AUTORIA_VEDADOS }}
       HEFESTO_BIBLIOTECA_VEDADA: ${{ secrets.HEFESTO_BIBLIOTECA_VEDADA }}
 
+  fonte-publicada:
+    name: A versão publicada sai da fonte
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: bash scripts/ci/preparar_ubuntu.sh
+      - run: python3 scripts/check_a_fonte_gera_a_tela.py --publicada HEAD
+
   creditos:
     name: A lista de quem contribuiu
     runs-on: ubuntu-24.04

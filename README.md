@@ -40,7 +40,7 @@ Você precisa de Linux com systemd, Python 3.10 ou mais novo e um DualSense ou D
 ```bash
 git clone https://github.com/Hefesto-Team/hefesto-dualsense4unix.git
 cd hefesto-dualsense4unix
-git checkout -B dev "$(git for-each-ref --sort=-v:refname \
+git checkout -B dev "$(git for-each-ref --sort=-creatordate \
   --format='%(if)%(contents:signature)%(then)%(refname:strip=2)%(end)' \
   'refs/tags/v[0-9]*' | grep -m 1 .)"
 ./install.sh

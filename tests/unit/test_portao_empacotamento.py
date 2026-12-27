@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shlex
 import shutil
@@ -17,6 +18,7 @@ tomllib = pytest.importorskip("tomllib")
 
 RAIZ = Path(__file__).resolve().parents[2]
 SCRIPT = RAIZ / "scripts" / "lista_do_que_o_produto_usa.py"
+FONTE = RAIZ / "scripts" / "check_a_fonte_gera_a_tela.py"
 
 
 def test_o_pacote_fonte_leva_tudo_o_que_a_roda_instala() -> None:
@@ -476,3 +478,71 @@ def test_o_fluxo_do_enxuto_baixa_o_roteiro_desta_arvore():
     fluxo = (RAIZ / ".github/workflows/enxuto.yml").read_text(encoding="utf-8")
     fixados = dict(re.findall(r"^ +(ENXUTO_\w+): (\S+)$", fluxo, re.M))
     assert fixados == certo, f"scripts/enxuto.py mudou: no enxuto.yml, no mesmo commit, escreva {certo}"
+
+
+def _repo_com_tela(pasta: Path) -> Path:
+    gerar = pasta / "src/hefesto_dualsense4unix/interface/gerar.py"
+    gerar.parent.mkdir(parents=True)
+    gerar.write_text("from pathlib import Path\nPath('assets/peca.svg').read_text()\n", encoding="utf-8")
+    (pasta / "assets").mkdir()
+    (pasta / "assets/peca.svg").write_text("<svg/>", encoding="utf-8")
+    _git_da_fonte(pasta, "init", "-q")
+    return pasta
+
+
+def _git_da_fonte(pasta: Path, *args: str, quando: str = "2026-12-01T12:00:00Z") -> None:
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false",
+                    "-c", "core.hooksPath=/dev/null", *args], cwd=pasta, check=True, capture_output=True,
+                   env={**os.environ, "GIT_AUTHOR_DATE": quando, "GIT_COMMITTER_DATE": quando})
+
+
+def _tag(pasta: Path, nome: str, quando: str, assinada: bool = True) -> None:
+    selo = "\n-----BEGIN SSH SIGNATURE-----\nAAAA\n-----END SSH SIGNATURE-----\n" if assinada else ""
+    _git_da_fonte(pasta, "tag", "-a", "--cleanup=verbatim", nome, "-m", f"{nome}{selo}", quando=quando)
+
+
+def _conferir_a_fonte(pasta: Path, *args: str) -> tuple[int, str]:
+    feito = subprocess.run([sys.executable, str(FONTE), "--raiz", str(pasta), *args], capture_output=True, text=True,
+                           check=False, timeout=120)
+    return feito.returncode, feito.stdout + feito.stderr
+
+
+def test_a_tela_sai_so_do_que_o_git_guarda() -> None:
+    indice = subprocess.run(["git", "write-tree"], cwd=RAIZ, capture_output=True, text=True, check=True).stdout.strip()
+    rc, dito = _conferir_a_fonte(RAIZ, indice)
+    assert rc == 0, dito
+
+
+def test_o_desenho_fora_do_git_reprova_mesmo_estando_no_disco(tmp_path: Path) -> None:
+    repo = _repo_com_tela(tmp_path)
+    _git_da_fonte(repo, "add", "src")
+    _git_da_fonte(repo, "commit", "-q", "-m", "sem o desenho")
+    rc, dito = _conferir_a_fonte(repo)
+    assert rc == 1 and "peca.svg" in dito, dito
+    _git_da_fonte(repo, "add", "assets")
+    _git_da_fonte(repo, "commit", "-q", "-m", "com o desenho")
+    assert _conferir_a_fonte(repo)[0] == 0
+
+
+def test_a_receita_da_fonte_e_a_regua_escolhem_a_ultima_publicada(tmp_path: Path) -> None:
+    repo = _repo_com_tela(tmp_path)
+    _git_da_fonte(repo, "add", "src")
+    _git_da_fonte(repo, "commit", "-q", "-m", "publicada sem o desenho")
+    assert _conferir_a_fonte(repo, "--publicada")[0] == 75
+    _tag(repo, "v0.9.5.9", "2026-12-21T12:00:00Z")
+    _git_da_fonte(repo, "add", "assets")
+    _git_da_fonte(repo, "commit", "-q", "-m", "com o desenho")
+    _tag(repo, "v4.0.0", "2026-07-24T12:00:00Z")
+    _tag(repo, "v0.9.6.0", "2026-12-26T12:00:00Z", assinada=False)
+    rc, dito = _conferir_a_fonte(repo, "--publicada")
+    assert rc == 1 and dito.startswith("v0.9.5.9: "), dito
+    for pagina in ("README.md", "docs/usage/instalacao.md"):
+        receita = re.search(r'git checkout -B dev "\$\((.*?)\)"\n', (RAIZ / pagina).read_text(encoding="utf-8"), re.S)
+        assert receita, pagina
+        escolhida = subprocess.run(["bash", "-c", receita[1]], cwd=repo, capture_output=True, text=True, check=True).stdout
+        assert escolhida.strip() == "v0.9.5.9", pagina
+
+
+def test_a_semana_confere_a_fonte_da_versao_publicada() -> None:
+    semana = (RAIZ / ".github/workflows/semana.yml").read_text(encoding="utf-8")
+    assert "scripts/check_a_fonte_gera_a_tela.py --publicada HEAD" in semana and "fetch-depth: 0" in semana

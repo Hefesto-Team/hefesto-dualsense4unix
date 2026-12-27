@@ -179,6 +179,34 @@
       "de": "          ENXUTO_BLOB: ",
       "para": "          ENXUTO_COMMIT: ",
       "antigos": []
+    },
+    {
+      "o_que": "a régua da fonte gera a tela da árvore do disco, e não do que o git guarda na ref",
+      "arquivo": "scripts/check_a_fonte_gera_a_tela.py",
+      "de": "[sys.executable, str(Path(pasta, GERAR))], cwd=pasta,",
+      "para": "[sys.executable, str(Path(raiz, GERAR))], cwd=raiz,",
+      "antigos": []
+    },
+    {
+      "o_que": "a versão publicada volta a sair pelo número maior, e não pela data",
+      "arquivo": "scripts/check_a_fonte_gera_a_tela.py",
+      "de": "--sort=-creatordate",
+      "para": "--sort=-v:refname",
+      "antigos": []
+    },
+    {
+      "o_que": "a receita do README volta a escolher a tag de número maior",
+      "arquivo": "README.md",
+      "de": "--sort=-creatordate",
+      "para": "--sort=-v:refname",
+      "antigos": []
+    },
+    {
+      "o_que": "a semana deixa de conferir a fonte da versão publicada",
+      "arquivo": ".github/workflows/semana.yml",
+      "de": "check_a_fonte_gera_a_tela.py --publicada HEAD",
+      "para": "check_a_fonte_gera_a_tela.py HEAD",
+      "antigos": []
     }
   ],
   "nao_mordem": []
