@@ -273,8 +273,8 @@
   {
    "o_que": "o leitor que perdeu o nó esquece o velho e reabre no novo quando o controle volta",
    "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
-   "de": "                self._reset_on_disconnect()\n                self._device_path = None\n            except Exception as exc:",
-   "para": "                self._reset_on_disconnect()\n            except Exception as exc:",
+   "de": "                self._reset_on_disconnect()\n                self._device_path = None\n                perdido = time.monotonic() - aberto_em >= self._LEITURA_FIRME_S\n            except Exception as exc:",
+   "para": "                self._reset_on_disconnect()\n                perdido = time.monotonic() - aberto_em >= self._LEITURA_FIRME_S\n            except Exception as exc:",
    "antigos": [
     "tests/unit/test_reconexao_bt_01_o_leitor_tem_de_voltar_sozinho.py"
    ]
