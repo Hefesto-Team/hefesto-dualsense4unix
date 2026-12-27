@@ -851,7 +851,9 @@ def test_a_busca_que_chega_antes_da_permissao_tenta_de_novo_logo(monkeypatch):
     leitor, pausas = _esperas_do_leitor(monkeypatch, nasce_na_volta=1)
     er._esperar_o_no(leitor)
     pausas.clear()
-    for _ in range(leitor._BUSCAS_DEPOIS_DO_AVISO):
+    er._esperar_o_no(leitor)
+    assert sum(pausas) <= 0.06
+    for _ in range(1, leitor._BUSCAS_DEPOIS_DO_AVISO):
         er._esperar_o_no(leitor)
     assert len(pausas) <= 140 and sum(pausas) >= 5.0
 
