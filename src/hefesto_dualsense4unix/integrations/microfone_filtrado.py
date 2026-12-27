@@ -74,6 +74,8 @@ FORMATO_DA_REFERENCIA = "stream.dont-remix = true audio.position = [ FL FR ]"
 
 SUFIXO_DA_DESCRICAO = " (voz limpa)"
 
+SEM_NOME_DADO = "Microfone do Controle"
+
 PREFIXO_DO_CRU = "Sem filtro: "
 
 _ESPERA_PELO_FIM_S = 2.0
@@ -105,8 +107,9 @@ def escoadouro_da_voz(canal: str) -> str:
 
 
 def descricao_da_voz(descricao: str) -> str:
-    base = descricao.strip() or "Microfone do Controle"
-    return f"{base}{SUFIXO_DA_DESCRICAO}"
+    base = descricao.strip() or SEM_NOME_DADO
+    limpa = sem_o_nome_da_sony(base)
+    return f"{base}{SUFIXO_DA_DESCRICAO}" if limpa.startswith(SEM_NOME_DADO) else limpa
 
 
 def descricao_do_canal(canal: str, descricao: str) -> str:

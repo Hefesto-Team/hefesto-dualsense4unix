@@ -148,12 +148,12 @@ local function o_que_some (r, props)
       some[id] = true
     end
   end
-  if e_menu (props) then
-    for id, marca in pairs (r.crus) do
-      if r.vozes[marca] then
-        some[id] = true
-      end
+  for id, marca in pairs (r.crus) do
+    if r.vozes[marca] then
+      some[id] = true
     end
+  end
+  if e_menu (props) then
     for _, id in ipairs (r.hapticas) do
       some[id] = true
     end
