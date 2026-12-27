@@ -12,7 +12,7 @@ from monta import (monta, glifo, rotulo, CSS_GLIFO, CSS_LUZINHAS, PONTOS_DO_TOUC
 from hefesto_dualsense4unix.app.actions.home_actions import palavra_do_transporte
 from hefesto_dualsense4unix.interface.folha_da_casa import com_o_piso
 from pacotes import SEM_NINGUEM_AQUI
-from pacotes.a02_controles import CLICADO, ROTULO_DO_CLIQUE, carga_na_tela
+from pacotes.a02_controles import ABRE_O_CARD, CLICADO, LUGAR_VAZIO_AQUI, ROTULO_DO_CLIQUE, carga_na_tela
 from pacotes.a02_controles import campo_da_onda_calada
 from pacotes.a02_controles import meias_da_barra as _meias_da_barra
 from pacotes.a02_controles import texto_do_xy as _texto_do_xy
@@ -425,11 +425,6 @@ DICA_LED_JOGADOR = ("As cinco lâmpadas do controle, no padrão do jogador: 1 no
                     "meio para o P1, as das pontas para o P2, e assim por diante.")
 
 
-ABRE_O_CARD = "Clique para abrir este controle — os outros fecham."
-
-LUGAR_VAZIO_AQUI = "Lugar vazio: nenhum controle conectado aqui."
-
-
 ROTULO_DA_MIRA_VIRTUAL = "Analógico virtual"
 
 
@@ -658,7 +653,7 @@ def bloco(c, *, bat, carga=None, glifos_on, l2, r2, touch, sticks,
                 class="v pos" data-campo="{chave}-pos" data-hef-alvo="largura" style="width:{meias[1]}%"></span></span></div>''')
     giro_html = chr(10).join(gx("giro", e, v, cor) for e, v, cor in giro)
     accel_html = chr(10).join(gx("accel", e, v, cor) for e, v, cor in (accel or []))
-    fx = f'''      <label class="faixa" for="{rid}" data-dica="{ABRE_O_CARD if conectado else LUGAR_VAZIO_AQUI}">
+    fx = f'''      <label class="faixa" for="{rid}" {DICA_DO_LUGAR} data-dica="{ABRE_O_CARD}">
 {identidade(c, bat=bat, carga=carga, meio=resumo_fechado(mic_mudo), com_mascara=com_mascara)}
       </label>'''
     corpo_do_card = f'''    <div class="{classe}"{casca} data-controle="{c.get("uniq") or c["pref"]}"{marca}>
@@ -778,8 +773,12 @@ def bloco(c, *, bat, carga=None, glifos_on, l2, r2, touch, sticks,
       </div>
       </div>
     </div>'''
-    return corpo_do_card if conectado else _so_o_travessao(corpo_do_card)
+    if conectado:
+        return corpo_do_card
+    return _so_o_travessao(corpo_do_card).replace(DICA_DO_LUGAR, f'{DICA_DO_LUGAR} data-dica="{LUGAR_VAZIO_AQUI}"', 1)
 
+
+DICA_DO_LUGAR = 'data-campo="card-abre" data-hef-alvo="atributo" data-hef-atributo="data-dica"'
 
 _CAMPO_DE_TEXTO = re.compile(
     r"<(?P<tag>[a-z]+)(?P<atributos>[^>]*\sdata-campo=\"[^\"]*\"[^>]*)>"

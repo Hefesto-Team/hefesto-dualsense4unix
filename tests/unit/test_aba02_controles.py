@@ -336,6 +336,19 @@ def test_o_lugar_vazio_nao_mostra_onda_do_desenho() -> None:
     ), "o lugar vazio continua com a onda do desenho"
 
 
+def test_a_dica_do_cartao_segue_quem_esta_no_lugar(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(a02, "_ENDERECOS", None)
+    ctl = [{"uniq": _uniq(n), "transport": via} for n, via in enumerate(("usb", "bt", "usb", "bt"), 1)]
+    ctx = pacotes.Contexto(state={}, estados={}, externos=[], conectados=ctl,
+                           mesa=[{"uniq": c["uniq"], "jogador": n, "pref": f"p{n}"} for n, c in enumerate(ctl, 1)])
+    lido = a02.pacote(ctx)
+    assert [c["card-abre"] for c in lido["cards"].values()] == [a02.ABRE_O_CARD] * 4
+    assert lido[pacotes.LUGAR_VAZIO]["card-abre"] == a02.LUGAR_VAZIO_AQUI
+    rotulos = re.findall(r'<label class="faixa" for="c-p\d" ([^>]*)>', _publicado())
+    assert len(rotulos) == 4
+    assert all('data-campo="card-abre" data-hef-alvo="atributo" data-hef-atributo="data-dica"' in r for r in rotulos)
+
+
 def test_altura_esta_entre_os_alvos_que_o_travessao_nao_atende() -> None:
     assert "altura" in ALVOS_QUE_O_TRAVESSAO_NAO_ATENDE
 

@@ -1604,6 +1604,8 @@ def test_a_dica_dentro_do_que_se_clica_segue_o_dono():
     assert _no_webkit("06-navegacao.html", [por, ler])[1] == [[True, [-1, 0]]] * 4, AS_DICAS_NA_CAIXA_DA_CASA
     cargas = _no_webkit("01-jogar.html", [ler])[0]
     assert cargas and all(segue for segue, _ in cargas), (AS_DICAS_NA_CAIXA_DA_CASA, cargas)
+    sem = "(function(){ var e = document.querySelector('label[for] .carga[data-dica]'); window.carga = e; var antes = e.tabIndex; e.removeAttribute('data-dica'); return String(antes); })()"
+    assert _no_webkit("01-jogar.html", [sem, "String(window.carga.tabIndex)"]) == [0, -1], AS_DICAS_NA_CAIXA_DA_CASA
 
 
 O_ESPECTRO_DIZ_O_CANAL = r"""(function(){ %s;

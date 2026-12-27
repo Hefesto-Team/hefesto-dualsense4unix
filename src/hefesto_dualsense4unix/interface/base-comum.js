@@ -242,10 +242,12 @@
     || Array.from(el.querySelectorAll(NATIVO)).some(d => !d.disabled && aparece(d));
   const PEDE_PARADA = GESTO + ',[data-dica]';
   const dentroDoBotao = el => !el.matches(GESTO) && !!el.parentElement && !!el.parentElement.closest('button,a[href],[data-gesto][tabindex],[data-hef-gesto][tabindex]');
+  const nossas = new WeakSet();
   const marcar = raiz => {
+    if (nossas.has(raiz) && !raiz.matches(PEDE_PARADA)) { nossas.delete(raiz); raiz.removeAttribute('tabindex'); }
     const todos = raiz.matches && raiz.matches(PEDE_PARADA) ? [raiz] : [];
     raiz.querySelectorAll && todos.push(...raiz.querySelectorAll(PEDE_PARADA));
-    for (const el of todos) if (!el.matches(SEM_PARADA) && !jaTemParada(el) && !dentroDoBotao(el)) el.setAttribute('tabindex', '0');
+    for (const el of todos) if (!el.matches(SEM_PARADA) && !jaTemParada(el) && !dentroDoBotao(el)) { el.setAttribute('tabindex', '0'); nossas.add(el); }
   };
   marcar(document.body);
   new MutationObserver(ms => {

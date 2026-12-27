@@ -266,6 +266,20 @@
       "de": "    if not p.speaker_set(volume=alvo, muted=False, uniq=uniq):\n",
       "para": "    if not p.speaker_set(volume=alvo, uniq=uniq):\n",
       "antigos": []
+    },
+    {
+      "o_que": "o cartão do controle conectado que diz lugar vazio é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a02_controles.py",
+      "de": "        \"card-abre\": ABRE_O_CARD,\n",
+      "para": "        \"card-abre\": LUGAR_VAZIO_AQUI,\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o rótulo do cartão com a dica fixa do desenho é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba02.py",
+      "de": "for=\"{rid}\" {DICA_DO_LUGAR} data-dica=\"",
+      "para": "for=\"{rid}\" data-dica=\"",
+      "antigos": []
     }
   ],
   "nao_mordem": []

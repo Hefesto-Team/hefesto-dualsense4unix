@@ -795,7 +795,9 @@ def _quem_joga(nomes: dict[str, str], uniq: str, jogador: Any) -> dict[str, Any]
 
 VIAS_DA_ABA = {"USB": "usb", "BT": "bt"}
 
-ABA_DO_LUGAR_VAZIO: dict[str, str] = {"aba-nome": "", "aba-via": "", "aba-dica": ""}
+ABRE_O_CARD = "Clique para abrir este controle — os outros fecham."
+LUGAR_VAZIO_AQUI = "Lugar vazio: nenhum controle conectado aqui."
+ABA_DO_LUGAR_VAZIO: dict[str, str] = {"aba-nome": "", "aba-via": "", "aba-dica": "", "card-abre": LUGAR_VAZIO_AQUI}
 
 
 def campos_da_aba(
@@ -807,6 +809,7 @@ def campos_da_aba(
         "aba-nome": dono_na_linha(nomes, uniq, casa.get("jogador"), plastico, em_html=True),
         "aba-via": VIAS_DA_ABA.get(via_na_tela, ""),
         "aba-dica": f"{nome} · {via_na_tela}" if nome else via_na_tela,
+        "card-abre": ABRE_O_CARD,
     }
 
 
