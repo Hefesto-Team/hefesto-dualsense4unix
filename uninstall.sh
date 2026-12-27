@@ -548,6 +548,17 @@ if [[ -f "${WIREPLUMBER_DROPIN_ACORDADO}" ]]; then
     systemctl --user restart wireplumber >/dev/null 2>&1 || true
 fi
 
+_wp_quem_ve_tirou=0
+for _wp in "${HOME}/.config/wireplumber/wireplumber.conf.d/55-hefesto-quem-ve-o-que.conf" \
+           "${XDG_CONFIG_HOME:-${HOME}/.config}/wireplumber/wireplumber.conf.d/55-hefesto-quem-ve-o-que.conf" \
+           "${XDG_DATA_HOME:-${HOME}/.local/share}/wireplumber/scripts/hefesto-quem-ve-o-que.lua"; do
+    [[ -f "${_wp}" ]] || continue
+    log "removendo regra do WirePlumber (quem vê o quê): ${_wp}"
+    rm -f "${_wp}"
+    _wp_quem_ve_tirou=1
+done
+[[ "${_wp_quem_ve_tirou}" -eq 0 ]] || systemctl --user restart wireplumber >/dev/null 2>&1 || true
+
 _wp_do_xdg="${XDG_CONFIG_HOME:-${HOME}/.config}/wireplumber/wireplumber.conf.d"
 if [[ "${_wp_do_xdg}" != "${HOME}/.config/wireplumber/wireplumber.conf.d" ]]; then
     for _wp in 51-hefesto-dualsense-no-default-source.conf \

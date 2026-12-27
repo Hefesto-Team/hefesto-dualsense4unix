@@ -675,11 +675,25 @@
    "de": "    hefesto.som = required\n",
    "para": "    hefesto.quem-ve-o-que = optional\n",
    "antigos": []
+  },
+  {
+   "o_que": "o instalador põe o roteiro junto com a regra",
+   "arquivo": "scripts/fix_wireplumber_default_source.sh",
+   "de": "    _poe_o_dropin \"${origem}/${ROTEIRO_QUEM_VE_NAME}\" \"${ROTEIRO_QUEM_VE_DST}\" && mudou=0\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o install lê a lista inteira ao procurar a placa do controle",
+   "arquivo": "install.sh",
+   "de": "_fonte_agora=\"$(PULSE_PROP=\"hefesto.interno=1\" pactl",
+   "para": "_fonte_agora=\"$(pactl",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 327347,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia, a régua da saída escolhida que se lê na hora (315 406 letras). Em 26/12, a régua dos motores do som do jogo que nascem em zero (316 897 letras). Ainda em 26/12, a régua dos nomes do som, do rótulo sem acento e do nome dado ao controle (2 200 letras). No mesmo dia, a régua do curador da háptica que vê as placas (596 letras). No mesmo dia, a régua de quem vê cada nó de som (7328 letras)."
+  "valor": 329414,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia, a régua da saída escolhida que se lê na hora (315 406 letras). Em 26/12, a régua dos motores do som do jogo que nascem em zero (316 897 letras). Ainda em 26/12, a régua dos nomes do som, do rótulo sem acento e do nome dado ao controle (2 200 letras). No mesmo dia, a régua do curador da háptica que vê as placas (596 letras). No mesmo dia, a régua de quem vê cada nó de som (7328 letras). No mesmo dia, a régua do instalador que põe e tira a regra (2067 letras)."
  }
 }

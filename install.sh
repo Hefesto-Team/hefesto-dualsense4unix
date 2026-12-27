@@ -1487,6 +1487,7 @@ _ensaio_wireplumber() {
     case "$1" in
         nunca-dorme)
             _faria "instalar o drop-in 54-hefesto-dualsense-alto-falante-nunca-dorme em ${HOME}/.config/wireplumber/ (wireplumber.conf.d/ no WirePlumber 0.5, main.lua.d/ no 0.4; o alto-falante do controle não dorme nem vira a saída padrão sozinho)"
+            _faria "instalar a regra 55-hefesto-quem-ve-o-que em ${HOME}/.config/wireplumber/wireplumber.conf.d/ e o roteiro dela em ${HOME}/.local/share/wireplumber/scripts/ (só no WirePlumber 0.5; o menu de som mostra um nome por controle)"
             ;;
         install)
             _faria "instalar o drop-in 51-hefesto-dualsense-no-default-source em ${HOME}/.config/wireplumber/ (wireplumber.conf.d/ no WirePlumber 0.5, main.lua.d/ no 0.4; rebaixa o microfone do controle)"
@@ -4210,7 +4211,7 @@ if [[ "${WITH_WIREPLUMBER_DISABLE_MIC}" -ne 1 ]]; then
 fi
 
 if command -v pactl >/dev/null 2>&1; then
-    _fonte_agora="$(pactl get-default-source 2>/dev/null || true)"
+    _fonte_agora="$(PULSE_PROP="hefesto.interno=1" pactl get-default-source 2>/dev/null || true)"
     case "${_fonte_agora}" in
         *.monitor|*.Monitor)
             warn "o microfone padrão do sistema é um MONITOR (${_fonte_agora})"
@@ -4218,7 +4219,7 @@ if command -v pactl >/dev/null 2>&1; then
             printf '      captarem é o áudio que SAI do PC, não a voz de quem fala — e o\n'
             printf '      medidor de nível mostra sinal, então parece estar funcionando.\n'
             _no_ar="$(bash "${ROOT_DIR}/scripts/fix_wireplumber_default_source.sh" --melhor-fonte-elegivel 2>/dev/null || true)"
-            [[ -n "${_no_ar}" ]] || _no_ar="$(bash "${ROOT_DIR}/scripts/fix_wireplumber_default_source.sh" --fonte-se-sustenta "$(pactl list sources short 2>/dev/null | awk 'tolower($2) ~ /^alsa_input\..*dualsense/ { print $2; exit }')" 2>/dev/null || true)"
+            [[ -n "${_no_ar}" ]] || _no_ar="$(bash "${ROOT_DIR}/scripts/fix_wireplumber_default_source.sh" --fonte-se-sustenta "$(PULSE_PROP="hefesto.interno=1" pactl list sources short 2>/dev/null | awk 'tolower($2) ~ /^alsa_input\..*dualsense/ { print $2; exit }')" 2>/dev/null || true)"
             if [[ -n "${_no_ar}" ]]; then
                 printf '      Há uma entrada com porta usável no ar (%s), e o WirePlumber\n' "${_no_ar}"
                 printf '      ainda não a elegeu. A janela do Hefesto avisa enquanto durar.\n'

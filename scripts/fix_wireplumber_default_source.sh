@@ -31,6 +31,9 @@ else
     readonly DROPIN_ACORDADO_NAME="54-hefesto-dualsense-alto-falante-nunca-dorme.conf"
 fi
 readonly WP_RAIZ_DE_USUARIO="${HOME}/.config/wireplumber"
+readonly DROPIN_QUEM_VE_NAME="55-hefesto-quem-ve-o-que.conf"
+readonly ROTEIRO_QUEM_VE_NAME="hefesto-quem-ve-o-que.lua"
+export PULSE_PROP="${PULSE_PROP:+${PULSE_PROP} }hefesto.interno=1"
 WP_ALTEROU=0
 readonly DROPIN_SRC="${ROOT_DIR}/assets/wireplumber/${DROPIN_NAME}"
 readonly DROPIN_DIR="${WP_RAIZ_DE_USUARIO}/${WP_SUBPASTA}"
@@ -41,6 +44,8 @@ readonly DROPIN_OUTPUT_SRC="${ROOT_DIR}/assets/wireplumber/${DROPIN_OUTPUT_NAME}
 readonly DROPIN_OUTPUT_DST="${DROPIN_DIR}/${DROPIN_OUTPUT_NAME}"
 readonly DROPIN_ACORDADO_SRC="${ROOT_DIR}/assets/wireplumber/${DROPIN_ACORDADO_NAME}"
 readonly DROPIN_ACORDADO_DST="${DROPIN_DIR}/${DROPIN_ACORDADO_NAME}"
+readonly DROPIN_QUEM_VE_DST="${WP_RAIZ_DE_USUARIO}/wireplumber.conf.d/${DROPIN_QUEM_VE_NAME}"
+readonly ROTEIRO_QUEM_VE_DST="${XDG_DATA_HOME:-${HOME}/.local/share}/wireplumber/scripts/${ROTEIRO_QUEM_VE_NAME}"
 readonly STATE_FILE="${HOME}/.local/state/wireplumber/default-nodes"
 readonly MARCA_MIC_DIR="${XDG_STATE_HOME:-${HOME}/.local/state}/hefesto-dualsense4unix"
 readonly MARCA_MIC_DST="${MARCA_MIC_DIR}/mic-do-dualsense-pedido.conf"
@@ -139,7 +144,7 @@ _wp_nao_leu_o_disco() {
     subiu="$(_wp_subiu_em)"
     [[ -n "${subiu}" ]] || return 1
     for f in "${DROPIN_DST}" "${DROPIN_DISABLE_DST}" "${DROPIN_OUTPUT_DST}" \
-             "${DROPIN_ACORDADO_DST}" "${raiz}/USB-Audio/Hefesto/DualSense-HiFi.conf" \
+             "${DROPIN_ACORDADO_DST}" "${DROPIN_QUEM_VE_DST}" "${ROTEIRO_QUEM_VE_DST}" "${raiz}/USB-Audio/Hefesto/DualSense-HiFi.conf" \
              "${raiz}"/conf.d/USB-Audio/*DualSense*.conf; do
         [[ -f "${f}" ]] || continue
         quando="$(stat -c %Y "${f}" 2>/dev/null)" || continue
@@ -290,6 +295,19 @@ install_dropin_acordado() {
     log "  silêncio sai inteiro (SOM-QUE-NAO-DORME-01), e o controle só vira a"
     log "  saída padrão por escolha"
     return 0
+}
+
+install_quem_ve_o_que() {
+    local origem="${ROOT_DIR}/assets/wireplumber" mudou=3
+    [[ "${WP_FORMA}" == "conf" ]] || return 3
+    if [[ ! -f "${origem}/${DROPIN_QUEM_VE_NAME}" || ! -f "${origem}/${ROTEIRO_QUEM_VE_NAME}" ]]; then
+        log "ERRO: asset não encontrado: ${origem}/${DROPIN_QUEM_VE_NAME}"
+        return 1
+    fi
+    _poe_o_dropin "${origem}/${ROTEIRO_QUEM_VE_NAME}" "${ROTEIRO_QUEM_VE_DST}" && mudou=0
+    _poe_o_dropin "${origem}/${DROPIN_QUEM_VE_NAME}" "${DROPIN_QUEM_VE_DST}" && mudou=0
+    [[ "${mudou}" -ne 0 ]] || log "o menu de som mostra um nome por controle: ${DROPIN_QUEM_VE_DST}"
+    return "${mudou}"
 }
 
 install_disable_dropin() {
@@ -632,6 +650,9 @@ if [[ "${MODE}" != "status" && "${MODE}" != "marcar-gesto" \
         *) log "AVISO: não consegui instalar o ${DROPIN_ACORDADO_NAME} — o sink do"
            log "       controle vai continuar suspendendo, e o começo do som se perde" ;;
     esac
+    rc_quem_ve=0
+    install_quem_ve_o_que || rc_quem_ve=$?
+    [[ "${rc_quem_ve}" -ne 0 ]] || ACORDADO_MUDOU=0
 fi
 
 if [[ "${DRY_RUN:-0}" -eq 1 && "${MODE}" =~ ^(install|disable|nunca-dorme|marcar-gesto)$ ]]; then
@@ -639,7 +660,7 @@ if [[ "${DRY_RUN:-0}" -eq 1 && "${MODE}" =~ ^(install|disable|nunca-dorme|marcar
         marcar-gesto) cria_pasta "${MARCA_MIC_DIR}"; anota_efeito arquivo "${MARCA_MIC_DST}"; exit 0 ;;
         install) _os_dropins=("${DROPIN_DST}") ;;
         disable) _os_dropins=("${DROPIN_DISABLE_DST}" "${DROPIN_OUTPUT_DST}") ;;
-        nunca-dorme) _os_dropins=("${DROPIN_ACORDADO_DST}") ;;
+        nunca-dorme) _os_dropins=("${DROPIN_ACORDADO_DST}" "${DROPIN_QUEM_VE_DST}" "${ROTEIRO_QUEM_VE_DST}") ;;
     esac
     cria_pasta "${DROPIN_DIR}"
     for _dropin in "${_os_dropins[@]}"; do anota_efeito arquivo "${_dropin}"; done

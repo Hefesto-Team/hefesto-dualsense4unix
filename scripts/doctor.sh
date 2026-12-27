@@ -6893,6 +6893,8 @@ check_correcoes_de_video() {
     return 0
 }
 
+export PULSE_PROP="${PULSE_PROP:+${PULSE_PROP} }hefesto.interno=1"
+
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
     main
 fi

@@ -8213,3 +8213,39 @@ def test_a_regra_nunca_derruba_o_som() -> None:
     assert ROTEIRO.name in conf and "requires" not in conf
     assert "type = virtual, provides = hefesto.som\n    wants = [ hefesto.quem-ve-o-que ]" in conf
     assert re.findall(r"^    (\S+) = (\S+)$", conf, re.MULTILINE)[-1] == ("hefesto.som", "required")
+
+
+def test_a_regra_de_quem_ve_o_que_entra_no_install_e_sai_no_uninstall() -> None:
+    poe = (RAIZ_DOS_NOMES / "scripts" / "fix_wireplumber_default_source.sh").read_text(encoding="utf-8")
+    assert "    install_quem_ve_o_que || rc_quem_ve=$?\n" in poe
+    tira = (RAIZ_DOS_NOMES / "uninstall.sh").read_text(encoding="utf-8")
+    for posto in (f"/wireplumber.conf.d/{REGRA_55.name}", f"/wireplumber/scripts/{ROTEIRO.name}"):
+        assert posto in tira
+
+
+@pytest.mark.parametrize("roteiro", ["doctor.sh", "fix_wireplumber_default_source.sh"])
+def test_o_roteiro_que_pergunta_ao_som_se_marca(roteiro: str) -> None:
+    texto = (RAIZ_DOS_NOMES / "scripts" / roteiro).read_text(encoding="utf-8")
+    assert re.search(r"^export PULSE_PROP=.*hefesto\.interno=1", texto, re.MULTILINE)
+
+
+def test_o_install_enxerga_a_placa_que_o_menu_nao_mostra() -> None:
+    texto = (RAIZ_DOS_NOMES / "install.sh").read_text(encoding="utf-8")
+    chamadas = re.findall(r"\$\((.*?)pactl (?:list|get)", texto)
+    assert len(chamadas) == 2
+    assert all(antes.endswith('PULSE_PROP="hefesto.interno=1" ') for antes in chamadas)
+
+
+def test_o_instalador_poe_a_regra_inteira(tmp_path: Path) -> None:
+    for forma, postos in (("conf", {ROTEIRO.name, REGRA_55.name}), ("lua", set())):
+        sistema, lar = tmp_path / forma / "sistema", tmp_path / forma / "lar"
+        (sistema / ("wireplumber.conf.d" if forma == "conf" else "main.lua.d")).mkdir(parents=True)
+        lar.mkdir()
+        roteiro = RAIZ_DOS_NOMES / "scripts" / "fix_wireplumber_default_source.sh"
+        feito = subprocess.run(
+            ["bash", "-c", f'source "{roteiro}"; for v in 1 2; do rc=0; install_quem_ve_o_que || rc=$?; echo "$rc"; done'],
+            capture_output=True, text=True, timeout=30, check=False,
+            env={"HOME": str(lar), "PATH": os.environ["PATH"], "HEFESTO_WIREPLUMBER_SISTEMA": str(sistema)})
+        achados = {p.name for p in lar.rglob("*quem-ve-o-que*")}
+        assert achados == postos, json.dumps([forma, feito.stdout, feito.stderr])
+        assert feito.stdout.split()[-1] == "3"
