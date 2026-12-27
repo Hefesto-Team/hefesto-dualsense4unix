@@ -939,6 +939,11 @@ def na_mesa() -> ControlesVirtuais | None:
     return _VIVOS[-1] if _VIVOS else None
 
 
+def endereco_na_mesa(lugar: int) -> str:
+    controle = mesa.controles.get(lugar) if (mesa := na_mesa()) else None
+    return controle.endereco if controle else endereco_do_lugar(lugar)
+
+
 def escritos(desde: float = 0.0) -> Sequence[Escrito]:
     mesa = na_mesa()
     return mesa.escritos(desde) if mesa else ()

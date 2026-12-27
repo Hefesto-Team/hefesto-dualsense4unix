@@ -1071,7 +1071,7 @@ def test_extra_m1_o_lancamento_so_nasce_na_maquina_virtual(monkeypatch):
     assert extra_m1.argv_do_lancamento()[-3:] == ["SteamLaunch", f"AppId={extra_m1.APPID}", "--"]
 
 
-LUGAR_2 = extra_m2.endereco_do_lugar(2)
+LUGAR_2 = ct.endereco_do_lugar(2)
 SAIU = f"som_radio_ponte_saiu por_que=desceu quadros_de_som=6001 repostos=3 uniq={LUGAR_2}"
 
 
@@ -1087,7 +1087,7 @@ def na_vm(tmp_path: Path, monkeypatch: Any) -> list[Any]:
 def test_m2_a_ponte_de_um_controle_nao_responde_pela_do_outro() -> None:
     assert extra_m2.da_ponte(SAIU, "repostos", LUGAR_2) == 3
     assert extra_m2.da_ponte(SAIU, "quadros_de_som", None) == 6001
-    assert extra_m2.da_ponte(SAIU, "repostos", extra_m2.endereco_do_lugar(1)) is None
+    assert extra_m2.da_ponte(SAIU, "repostos", ct.endereco_do_lugar(1)) is None
     assert extra_m2.da_ponte("outra_linha repostos=3", "repostos", None) is None
 
 
@@ -2162,7 +2162,7 @@ def test_pedidos_o_modo_segue_o_plano_da_tela_e_para_na_recusa(monkeypatch: pyte
 
 def test_pedidos_a_resposta_e_do_controle_pedido_e_so_vale_depois_do_passo(
         monkeypatch: pytest.MonkeyPatch, pedidos_respostas: Any) -> None:
-    lugares = SimpleNamespace(endereco_do_lugar=lambda n: f"aa:bb:cc:00:00:0{n}")
+    lugares = SimpleNamespace(endereco_na_mesa=lambda n: f"aa:bb:cc:00:00:0{n}")
     monkeypatch.setitem(sys.modules, "bancada.controle", lugares)
     monkeypatch.setattr(pedidos, "pedir_ao_servico", lambda m, p: {"result": p})
     pedidos.Pedidos().fazer(Passo("ipc.pede", 2, {"metodo": "led.set", "params": {"rgb": [1, 2, 3]}, "le": "uniq"}))
@@ -2978,6 +2978,8 @@ def test_ar_o_controle_no_seu_lugar(monkeypatch):
         assert mesa.controles[2].endereco == AR_MAC and nos[2].adaptador == "hci1"
         nos[2].ouvir("saida", b"1")
         assert [(e.em, e.dados) for e in mesa.escritos()] == [(2, b"1")]
+        assert pedidos.com_o_lugar({}, 2) == {"uniq": AR_MAC}
+        assert ct.endereco_na_mesa(3) == ct.endereco_do_lugar(3)
         gestos.fazer(Passo("ar.troca_de_adaptador", 2))
         assert nos[2].adaptador == "hci0" and mesa.controles[2].presente
     finally:

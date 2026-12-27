@@ -193,9 +193,9 @@ class Rele:
 def com_o_lugar(params: Mapping[str, Any], em: int | None) -> dict[str, Any]:
     if em is None:
         return dict(params)
-    from bancada.controle import endereco_do_lugar
+    from bancada.controle import endereco_na_mesa
 
-    return {"uniq": endereco_do_lugar(em), **params}
+    return {"uniq": endereco_na_mesa(em), **params}
 
 
 def linha_de_comando(valores: Mapping[str, Any]) -> list[str]:

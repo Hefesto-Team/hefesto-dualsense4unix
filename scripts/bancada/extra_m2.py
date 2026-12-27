@@ -10,7 +10,7 @@ from typing import Any
 
 from bancada import casa, som
 from bancada.contrato import Cenario, Leitura, Passo
-from bancada.controle import endereco_do_lugar
+from bancada.controle import endereco_na_mesa
 
 PONTE_SAIU = "som_radio_ponte_saiu"
 PAUSA_REPOSTA = "som_radio_pausa_reposta"
@@ -87,7 +87,7 @@ class DoServico:
             self._ditos += [d for d in (*ditos, f"{len(fios)} fios: {contados(fios)}") if d not in self._ditos]
             return [Leitura(canal, em, len(ditos), time.monotonic())]
         self._casa._andar()
-        endereco = None if em is None else endereco_do_lugar(em)
+        endereco = None if em is None else endereco_na_mesa(em)
         return [Leitura(canal, em, valor, quando) for quando, texto in self._casa._linhas
                 if quando >= desde and (valor := da_ponte(texto, DA_PONTE[canal], endereco)) is not None]
 
@@ -126,7 +126,7 @@ class DoPar:
     def _gravar(self, perfil: dict[str, Any]) -> None:
         por_lugar = perfil.pop("por_lugar", {})
         perfil.setdefault("match", {"type": "any"})
-        perfil["controllers"] = {endereco_do_lugar(int(n)).replace(":", ""): v for n, v in por_lugar.items()}
+        perfil["controllers"] = {endereco_na_mesa(int(n)).replace(":", ""): v for n, v in por_lugar.items()}
         alvo = casa.LAR / PERFIS / f"{perfil['name'].lower()}.json"
         alvo.write_text(json.dumps(perfil, ensure_ascii=False), encoding="utf-8")
         casa.rodar("chown", f"{casa.QUEM}:", str(alvo))

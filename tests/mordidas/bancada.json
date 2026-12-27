@@ -1445,7 +1445,7 @@
   {
    "o_que": "a escolha por lugar vai ao endereço do controle",
    "arquivo": "scripts/bancada/extra_m2.py",
-   "de": "endereco_do_lugar(int(n)).replace(\":\", \"\"): v",
+   "de": "endereco_na_mesa(int(n)).replace(\":\", \"\"): v",
    "para": "n: v",
    "antigos": []
   },
@@ -2418,10 +2418,17 @@
    "de": "for qual in usb-f-hid hid-playstation hid-nintendo; do\n",
    "para": "for qual in usb-f-hid hid-playstation; do\n",
    "antigos": []
+  },
+  {
+   "o_que": "o pedido e o perfil por lugar chegam ao endereço que o controle tem no ar",
+   "arquivo": "scripts/bancada/controle.py",
+   "de": "    return controle.endereco if controle else endereco_do_lugar(lugar)\n",
+   "para": "    return endereco_do_lugar(lugar)\n",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 157310,
-  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras).; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê, e o aperto dado com o controle fora do ar (136 474 letras).; em 25/12/2026, as réguas da ausência no mesmo lugar, do jogador lido no aparelho, da ordem dos nós no jogo de mentira, do recibo de cada corrida, do som curto e do teto que vale para toda leitura pedem os testes que faltavam; em 26/12/2026, a volta comum que não escreve na árvore e a soma sem a forma de endereço (149064 letras); em 26/12/2026, a volta sem commit que não deixa recibo e a luz solta no rádio (150162 letras); em 26/12/2026, a construção, a entrega e a conferência dos módulos da árvore na máquina virtual (155603 letras); em 26/12/2026, o notebook e o módulo ditos no recibo (156335 letras); em 26/12/2026, o módulo que a construção não disse e a marca do que veio de fora da árvore (156745 letras)"
+  "valor": 157424,
+  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras).; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê, e o aperto dado com o controle fora do ar (136 474 letras).; em 25/12/2026, as réguas da ausência no mesmo lugar, do jogador lido no aparelho, da ordem dos nós no jogo de mentira, do recibo de cada corrida, do som curto e do teto que vale para toda leitura pedem os testes que faltavam; em 26/12/2026, a volta comum que não escreve na árvore e a soma sem a forma de endereço (149064 letras); em 26/12/2026, a volta sem commit que não deixa recibo e a luz solta no rádio (150162 letras); em 26/12/2026, a construção, a entrega e a conferência dos módulos da árvore na máquina virtual (155603 letras); em 26/12/2026, o notebook e o módulo ditos no recibo (156335 letras); em 26/12/2026, o módulo que a construção não disse e a marca do que veio de fora da árvore (156745 letras); em 26/12, o endereço que o controle tem no ar (157424 letras)."
  }
 }
