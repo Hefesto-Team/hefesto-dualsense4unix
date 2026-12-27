@@ -4470,6 +4470,7 @@ FIOS_DE_PASSAGEM: tuple[FiosDeUmDono, ...] = (
     FiosDeUmDono(("aviso-da-infra",), "o aviso da infraestrutura", 0),
     FiosDeUmDono(("hefesto-mudo-do",), "o mudo dos canais do microfone pelo rádio", 0),
     FiosDeUmDono(("hefesto-nos-do-",), "a descoberta dos nós do coop", 0),
+    FiosDeUmDono(("hefesto-quem-jo",), "a pergunta de quem joga no pad que espera", 0),
     FiosDeUmDono(("hefesto-acionad",), "os acionadores do pad", 0),
     FiosDeUmDono(("hefesto-governa", "radio-sinal"),
                  "o governador e o sinal do rádio", 0),

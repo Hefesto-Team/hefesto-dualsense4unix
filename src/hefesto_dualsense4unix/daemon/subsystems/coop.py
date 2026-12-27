@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 from hefesto_dualsense4unix.core.led_control import player_led_pattern
 from hefesto_dualsense4unix.core.o_dono_do_evento import armado as _ha_aviso_de_no
+from hefesto_dualsense4unix.daemon.subsystems.quem_joga_no_pad import QuemJogaNoPad
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 if TYPE_CHECKING:
@@ -142,6 +143,7 @@ class CoopManager:
 
         self._watch = InputDirWatch()
         self._aviso_da_volta = InputDirWatch()
+        self._quem_joga = QuemJogaNoPad(daemon, self._adiantar_a_passada)
         self._was_active = False
         self._leds_overridden = False
         self._camada_coop: dict[str, tuple[bool, bool, bool, bool, bool]] = {}
@@ -2222,13 +2224,18 @@ class CoopManager:
         logger.debug("coop_aviso_de_primario_ligado")
 
     def o_posto_do_p1_espera(self, uniq: str) -> bool:
-        return self.o_lugar_do_jogador_espera(uniq)
+        return self._o_lugar_espera(uniq, getattr(self._daemon, "_gamepad_device", None))
 
     def o_posto_fica_no_jogo(self) -> bool:
         return self._o_co_op_de_pe() and self._jogo_com_a_autoridade()
 
     def o_lugar_do_jogador_espera(self, uniq: str) -> bool:
-        if not self._o_co_op_de_pe() or not self._jogo_com_a_autoridade():
+        return self._o_lugar_espera(uniq, getattr(self._players.get(uniq), "vpad", None))
+
+    def _o_lugar_espera(self, uniq: str, pad: Any) -> bool:
+        if not self._o_co_op_de_pe():
+            return False
+        if not self._jogo_com_a_autoridade() and not self._quem_joga.segura_ou_nao_se_sabe(pad):
             return False
         registry = getattr(self._daemon, "identity_registry", None)
         pergunta = getattr(registry, "o_lugar_espera", None)
@@ -2243,6 +2250,9 @@ class CoopManager:
     @staticmethod
     def _espera(player: Any) -> bool:
         return bool(getattr(player, "a_espera", False))
+
+    def _adiantar_a_passada(self) -> None:
+        self._daemon._coop_adiantado = True
 
     def nasceu_um_no_para_quem_espera(self) -> bool:
         if not self.quem_espera_no_lugar() or not _ha_aviso_de_no():

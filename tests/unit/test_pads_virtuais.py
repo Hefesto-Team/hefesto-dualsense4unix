@@ -20561,6 +20561,59 @@ class _MesaDoLugar:
 
 @pytest.mark.parametrize("mascara", ["dualsense", "xbox"])
 @pytest.mark.parametrize("quem", list(OS_DE_TRAS))
+def test_o_pad_que_um_processo_segura_guarda_o_lugar_antes_do_sinal_de_jogo(
+    monkeypatch, mascara, quem,
+):
+    mesa = _MesaDoLugar(monkeypatch, mascara=mascara, jogos=[quem])
+    try:
+        pad = mesa.pads[quem]
+        mesa.cai(quem)
+        assert _ate_ja(lambda: mesa.daemon._coop_adiantado)
+        for _ in range(5):
+            mesa.coop.sync(force=True)
+        assert mesa.coop._players[quem].vpad is pad and mesa.coop._players[quem].a_espera
+        assert f"pad:{quem}" in pad._abertos
+    finally:
+        mesa.coop.disable()
+
+
+@pytest.mark.parametrize("quem", list(OS_DE_TRAS))
+def test_o_pad_que_ninguem_segura_solta_o_lugar_logo_que_a_resposta_chega(monkeypatch, quem):
+    outro = next(mac for mac in OS_DE_TRAS if mac != quem)
+    mesa = _MesaDoLugar(monkeypatch, jogos=[outro])
+    try:
+        mesa.cai(quem)
+        assert _ate_ja(lambda: mesa.daemon._coop_adiantado)
+        assert mesa.ate(lambda: quem not in mesa.coop._players)
+        assert mesa.coop._players[outro].vpad is mesa.pads[outro]
+    finally:
+        mesa.coop.disable()
+
+
+@pytest.mark.parametrize("segura", [True, False])
+def test_o_posto_do_p1_pergunta_pelo_pad_do_p1_e_nunca_no_fio_de_quem_chama(monkeypatch, segura):
+    mesa = _MesaDoLugar(monkeypatch, jogos=[MAC_P1] if segura else list(OS_DE_TRAS))
+    try:
+        assert mesa.coop.o_posto_do_p1_espera(MAC_P1) is True
+        assert _ate_ja(lambda: mesa.daemon._coop_adiantado)
+        assert mesa.coop.o_posto_do_p1_espera(MAC_P1) is segura
+        assert mesa.perguntas and set(mesa.perguntas) == {"hefesto-quem-joga"}
+    finally:
+        mesa.coop.disable()
+
+
+def test_com_o_sinal_de_jogo_o_lugar_nao_pergunta_nada(monkeypatch):
+    mesa = _MesaDoLugar(monkeypatch, sinal="game")
+    try:
+        mesa.cai(MAC_DO_MEIO)
+        assert mesa.coop._players[MAC_DO_MEIO].a_espera
+        assert mesa.perguntas == []
+    finally:
+        mesa.coop.disable()
+
+
+@pytest.mark.parametrize("mascara", ["dualsense", "xbox"])
+@pytest.mark.parametrize("quem", list(OS_DE_TRAS))
 def test_o_aperto_de_quem_voltou_chega_ao_pad_antes_da_passada_do_coop(monkeypatch, mascara, quem):
     mesa = _MesaDoLugar(monkeypatch, mascara=mascara, sinal="game")
     try:
@@ -20599,6 +20652,13 @@ def test_o_no_que_nasce_so_adianta_a_passada_com_alguem_a_espera(monkeypatch):
 
 
 MAC_DO_MEIO = "aabbcc000033"
+
+
+def _ate_ja(condicao):
+    prazo = time.monotonic() + _PRAZO_S
+    while not condicao() and time.monotonic() < prazo:
+        time.sleep(0.005)
+    return condicao()
 
 
 def test_quem_so_tem_o_caminho_volta_com_um_leitor_do_no_novo(monkeypatch):
