@@ -172,6 +172,13 @@ def e_stream_do_hefesto(stream: StreamDeCaptura, raiz_proc: Path | str = "/proc"
     return descende_do_hefesto(stream.pid, raiz_proc)
 
 
+def _fonte_do_fluxo(stream: StreamDeCaptura, nomes: dict[int, str]) -> str:
+    from hefesto_dualsense4unix.integrations import microfone_filtrado
+
+    return nomes.get(stream.fonte, "") or microfone_filtrado.conversa_do_fluxo(
+        stream.props.get("object.id", ""))
+
+
 def ouvintes_por_fonte(
     saida_source_outputs: str,
     saida_sources_short: str,
@@ -181,7 +188,7 @@ def ouvintes_por_fonte(
     ouvindo: dict[str, list[str]] = {}
     pausados: dict[str, list[str]] = {}
     for stream in streams_de_captura(saida_source_outputs):
-        nome_da_fonte = nomes.get(stream.fonte)
+        nome_da_fonte = _fonte_do_fluxo(stream, nomes)
         if not nome_da_fonte:
             continue
         if e_stream_do_hefesto(stream, raiz_proc):
@@ -237,7 +244,7 @@ def conversas_por_fonte(raiz_proc: Path | str = "/proc") -> dict[str, list[str]]
         vistos[chave] = _JA_VISTOS[chave]
         fluxo = stream.props.get("object.id", "")
         if vistos[chave] and fluxo and not stream.corked:
-            conversas.setdefault(nomes.get(stream.fonte, ""), []).append(fluxo)
+            conversas.setdefault(_fonte_do_fluxo(stream, nomes), []).append(fluxo)
     _JA_VISTOS.clear()
     _JA_VISTOS.update(vistos)
     return conversas

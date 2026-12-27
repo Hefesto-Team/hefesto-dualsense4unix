@@ -8322,7 +8322,7 @@ def _permissoes(tmp_path: Path, *linhas: tuple[Any, ...], regra: str = "") -> di
 
 
 def _filtro_da_conversa(lugar: int) -> tuple[Any, ...]:
-    return ("no", 100 * lugar + 20, f"hefesto_mic_conversa_{_marca(lugar)}", "Audio/Source")
+    return ("no", 100 * lugar + 20, f"hefesto_mic_conversa_{_marca(lugar)}", "Audio/Source/Internal")
 
 
 @pytest.mark.parametrize("lugar", [1, 2, 3, 4])
@@ -8337,15 +8337,6 @@ def test_so_o_fluxo_marcado_vai_ao_filtro_da_conversa_do_mesmo_controle(lugar: i
     assert ditos == [
         ["regra", "1"], ["alvo", voz], ["alvo", voz], ["refaz", "schedule-rescan linking"],
         ["alvo", conversa[2]], ["alvo", voz], ["alvo", f"hefesto_mic_{_marca(lugar)}"], ["alvo", voz]]
-
-
-def test_o_filtro_da_conversa_so_aparece_para_quem_grava_dele(tmp_path: Path) -> None:
-    nos, conversa = _nos(1, False), _filtro_da_conversa(1)
-    antes = [*CLIENTES, *nos.values(), conversa]
-    fora = _o_que_some(tmp_path, *antes)
-    assert all(conversa[1] in fora[c] for c in (MENU, JOGO_DOS_NOMES)) and not fora[CASA] | fora[NATIVO]
-    fora = _o_que_some(tmp_path, *antes, ("fluxo", 801, JOGO_DOS_NOMES), ("escolhe", 801, conversa[1]))
-    assert conversa[1] not in fora[JOGO_DOS_NOMES] and conversa[1] in fora[MENU]
 
 
 def test_o_desvio_vem_depois_da_escolha_e_antes_da_ligacao() -> None:

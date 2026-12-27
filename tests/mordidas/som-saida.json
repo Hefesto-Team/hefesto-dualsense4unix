@@ -844,13 +844,6 @@
    ]
   },
   {
-   "o_que": "o nó da conversa não aparece na lista de quem escolhe microfone",
-   "arquivo": "assets/wireplumber/hefesto-quem-ve-o-que.lua",
-   "de": "      table.insert (r.conversas, id)\n",
-   "para": "",
-   "antigos": []
-  },
-  {
    "o_que": "só o fluxo marcado vai ao filtro da conversa",
    "arquivo": "assets/wireplumber/hefesto-quem-ve-o-que.lua",
    "de": "not fluxo or not e_conversa (fluxo) then",

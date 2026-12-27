@@ -6379,6 +6379,7 @@ class TestOEscoadouroSaiComOFiltro:
         assert filho.returncode == 0
 
 
+_ABRIR_O_NO = microfone_filtrado._abrir_o_no
 _METADADO = microfone_filtrado._metadado
 
 
@@ -6399,19 +6400,29 @@ def test_a_regra_do_som_diz_que_esta_no_ar(
 class _SomDaConversa:
     def __init__(self) -> None:
         self.gravam: dict[str, list[str]] | None = {}
-        self.fontes: dict[str, tuple[int, bool]] = {}
+        self.fontes: dict[str, tuple[int, bool | None]] | None = {}
         self.passos: list[tuple[str, ...]] = []
         self.regra = True
+        self.abre = True
+        self.ao_abrir: Any = lambda: None
+        self.ao_desmarcar: Any = lambda: None
+
+    def abrir_o_no(self, nome: str, porcentos: list[int]) -> bool:
+        self.passos.append(("abre", nome, *map(str, porcentos)))
+        self.ao_abrir()
+        return self.abre
 
     def metadado(self, *argv: str) -> str:
         if argv == ("0", "hefesto.conversa"):
             return "update: id:0 key:'hefesto.conversa' value:'1' type:'Spa:String'" if self.regra else ""
         self.passos.append(argv)
+        if argv[0] == "-d":
+            self.ao_desmarcar()
         return ""
 
     def ler(self, argv: list[str]) -> str | None:
         if "list" in argv:
-            return json.dumps([
+            return None if self.fontes is None else json.dumps([
                 {"index": i, "name": nome, "mute": mudo, "properties": {},
                  "volume": {"mono": {"value": 655 * pct, "value_percent": f"{pct}%", "db": "0 dB"}}}
                 for i, (nome, (pct, mudo)) in enumerate(self.fontes.items(), 1)])
@@ -6426,7 +6437,18 @@ class _SomDaConversa:
 def conversa(filtros, monkeypatch: pytest.MonkeyPatch) -> _SomDaConversa:  # type: ignore[no-untyped-def]
     som = _SomDaConversa()
     monkeypatch.setattr(microfone_filtrado, "_metadado", som.metadado)
+    monkeypatch.setattr(microfone_filtrado, "_abrir_o_no", som.abrir_o_no)
+    monkeypatch.setattr(microfone_filtrado, "_ENTRE_TENTATIVAS_S", 0.0)
     return som
+
+
+def _em_conversa(uniq: str, som: _SomDaConversa) -> None:
+    _abrir(uniq)
+    som.gravam = {_voz(uniq): ["70"]}
+    som.fontes = {_voz(uniq): (54, False)}
+    som.volta()
+    som.gravam = {_da_conversa(uniq): ["70"]}
+    som.passos.clear()
 
 
 def _da_conversa(uniq: str) -> str:
@@ -6444,43 +6466,141 @@ class TestOFiltroDaConversa:
         assert len(filtros) == 4 and conversa.passos == []
         uniq = MESA[quem]
         conversa.gravam = {_voz(uniq): ["70"]}
-        conversa.fontes = {_voz(uniq): (54, True)}
+        conversa.fontes = {_voz(uniq): (54, False)}
         conversa.volta()
-        assert len(filtros) == 5 and conversa.passos == []
         dela, conf = filtros[4], Path(filtros[4].argv[-1])
         assert f'node.name = "{_da_conversa(uniq)}"' in _conf(dela)
         assert {u for u in MESA if microfone_filtrado.conversa_de(u)} == {uniq}
-        conversa.fontes[_da_conversa(uniq)] = (100, False)
-        conversa.volta()
         assert conversa.passos == [
-            ("set-source-mute", _da_conversa(uniq), "1"),
-            ("set-source-volume", _da_conversa(uniq), "54%"),
-            ("70", "hefesto.conversa", "1"),
-        ]
+            ("abre", _da_conversa(uniq), "54"), ("70", "hefesto.conversa", "1")]
+        assert microfone_filtrado.conversa_do_fluxo("70") == _da_conversa(uniq)
         conversa.passos.clear()
         conversa.gravam = {_da_conversa(uniq): ["70"]}
         conversa.volta()
         assert len(filtros) == 5 and conversa.passos == []
-        conversa.fontes[_voz(uniq)] = (54, False)
+        conversa.fontes = {_voz(uniq): (30, False)}
         conversa.volta()
-        assert ("set-source-mute", _da_conversa(uniq), "0") in conversa.passos
-        conversa.gravam = {"": ["70"]}
-        conversa.volta()
-        assert dela.codigo is None
+        assert conversa.passos == [("abre", _da_conversa(uniq), "30")]
         conversa.passos.clear()
         conversa.gravam = {}
         conversa.volta()
         assert dela.codigo is not None and not conf.exists()
         assert conversa.passos == [("-d", "70", "hefesto.conversa")]
-        assert microfone_filtrado.conversa_de(uniq) == ""
+        assert microfone_filtrado.conversa_de(uniq) == microfone_filtrado.conversa_do_fluxo("70") == ""
         assert [f.codigo for f in filtros[:4]] == [None] * 4
 
-    def test_o_canal_que_fecha_leva_o_filtro_da_conversa(
+    def test_a_voz_da_conversa_nasce_muda_sem_memoria_e_fora_das_listas(self) -> None:
+        dela = microfone_filtrado.conf_do_filtro(_cru(MESA[0]), "x", da_conversa=True)
+        saida = dela.split("source.props")[1]
+        for trecho in ("node.param.Props = { mute = true }", "state.restore-props=false",
+                       "media.class = Audio/Source/Internal"):
+            assert trecho in saida
+        jogo = microfone_filtrado.conf_do_filtro(_cru(MESA[0]), "x")
+        assert "mute = true" not in jogo and "/Internal" not in jogo
+
+    @pytest.mark.parametrize("mudo", [True, None])
+    def test_a_voz_muda_ou_sem_estado_nao_abre_a_conversa(
+        self, mudo: bool | None, filtros: list[_ProcessoM16], conversa: _SomDaConversa
+    ) -> None:
+        _abrir(MESA[0])
+        conversa.gravam = {_voz(MESA[0]): ["70"]}
+        conversa.fontes = {_voz(MESA[0]): (54, mudo)}
+        conversa.volta()
+        assert len(filtros) == 1 and conversa.passos == []
+
+    @pytest.mark.parametrize("quem", range(4))
+    @pytest.mark.parametrize("fontes", ["muda", "desconhecida", "sem leitura"])
+    @pytest.mark.parametrize("fluxos_lidos", [True, False])
+    def test_o_mudo_com_a_conversa_aberta_mata_o_filtro_antes_de_devolver_o_fluxo(
+        self, quem: int, fontes: str, fluxos_lidos: bool,
+        filtros: list[_ProcessoM16], conversa: _SomDaConversa,
+    ) -> None:
+        uniq = MESA[quem]
+        _em_conversa(uniq, conversa)
+        mortos: list[bool] = []
+        conversa.ao_desmarcar = lambda: mortos.append(filtros[1].codigo is not None)
+        conversa.fontes = {"muda": {_voz(uniq): (54, True)}, "desconhecida": {_voz(uniq): (54, None)},
+                           "sem leitura": None}[fontes]
+        if not fluxos_lidos:
+            conversa.gravam = None
+        conversa.volta()
+        assert mortos == [True] and conversa.passos == [("-d", "70", "hefesto.conversa")]
+        assert len(filtros) == 2 and filtros[0].codigo is None
+
+    def test_a_marca_que_sobrou_do_servico_que_caiu_sai_com_o_filtro(
+        self, filtros: list[_ProcessoM16], conversa: _SomDaConversa
+    ) -> None:
+        _abrir(MESA[0])
+        conversa.gravam = {_da_conversa(MESA[0]): ["70"]}
+        conversa.fontes = {_voz(MESA[0]): (54, False)}
+        conversa.volta()
+        conversa.fontes = {_voz(MESA[0]): (54, True)}
+        conversa.volta()
+        assert conversa.passos == [
+            ("abre", _da_conversa(MESA[0]), "54"), ("-d", "70", "hefesto.conversa")]
+
+    def test_a_conversa_que_nao_confirma_que_abriu_nao_recebe_o_fluxo(
         self, filtros: list[_ProcessoM16], conversa: _SomDaConversa
     ) -> None:
         _abrir(MESA[0])
         conversa.gravam = {_voz(MESA[0]): ["70"]}
+        conversa.fontes = {_voz(MESA[0]): (54, False)}
+        conversa.abre = False
         conversa.volta()
+        assert filtros[1].codigo is not None
+        assert ("70", "hefesto.conversa", "1") not in conversa.passos
+
+    def test_o_mudo_que_chega_enquanto_a_conversa_abre_vence(
+        self, filtros: list[_ProcessoM16], conversa: _SomDaConversa
+    ) -> None:
+        _abrir(MESA[0])
+        conversa.gravam = {_voz(MESA[0]): ["70"]}
+        conversa.fontes = {_voz(MESA[0]): (54, False)}
+        conversa.ao_abrir = lambda: conversa.fontes.update({_voz(MESA[0]): (54, True)})
+        conversa.volta()
+        assert filtros[1].codigo is not None
+        assert ("70", "hefesto.conversa", "1") not in conversa.passos
+
+    @pytest.mark.parametrize(("respostas", "abriu"), [
+        ([(0, ""), (0, "false")], True), ([(0, ""), (0, "true")], False),
+        ([(1, ""), (0, "false")], False), ([(0, ""), (1, "")], False), ([(0, ""), (0, "")], False),
+    ])
+    def test_abrir_a_conversa_so_vale_com_o_mudo_lido_de_volta(
+        self, respostas: list[tuple[int, str]], abriu: bool, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        fila, vistos = list(respostas), []
+
+        def rodar(argv: list[str]) -> tuple[int, str]:
+            vistos.append(argv)
+            rc, dito = fila.pop(0)
+            return rc, dito and (
+                "    Prop: key Spa:Pod:Object:Param:Props:mute (65540), flags 00000000\n"
+                f"      Bool {dito}\n")
+
+        monkeypatch.setattr(microfone_filtrado, "_abrir_o_no", _ABRIR_O_NO)
+        monkeypatch.setattr(eleicao_de_microfone, "_rodar", rodar)
+        assert microfone_filtrado._abrir_o_no("no", [50, 150]) is abriu
+        assert vistos[0] == ["pw-cli", "set-param", "no", "Props",
+                             "{ mute = false channelVolumes = [ 0.125000 1.000000 ] }"]
+
+    @pytest.mark.parametrize("quem", range(4))
+    @pytest.mark.parametrize("fonte", [None, CABO_M14])
+    def test_o_botao_e_a_tela_calam_o_canal_que_alimenta_as_duas_vozes(
+        self, quem: int, fonte: str | None, mundo_m14: _Mundo
+    ) -> None:
+        uniq = P_M14[quem]
+        mundo_m14.palavras[uniq] = True
+        canal = mundo_m14.abrir(uniq, fonte)
+        for da_conversa in (False, True):
+            conf = microfone_filtrado.conf_do_filtro(canal.nome, "x", da_conversa=da_conversa)
+            assert f'target.object = "{canal.nome}"' in conf and "node.dont-fallback = true" in conf
+        canal_do_microfone.escrever_o_mudo(uniq, True, rodar=mundo_m14.rodar, lancar=mundo_m14.lancar)
+        assert mundo_m14.mudos[-1][-2:] == [canal.nome, "1"] and mundo_m14.vivos(uniq) == []
+
+    def test_o_canal_que_fecha_leva_o_filtro_da_conversa(
+        self, filtros: list[_ProcessoM16], conversa: _SomDaConversa
+    ) -> None:
+        _em_conversa(MESA[0], conversa)
         canal_do_microfone.fechar(MESA[0])
         assert [f.codigo is None for f in filtros] == [False, False]
 
@@ -6489,20 +6609,19 @@ class TestOFiltroDaConversa:
     ) -> None:
         _abrir(MESA[0])
         conversa.gravam = {_voz(MESA[0]): ["70"]}
+        conversa.fontes = {_voz(MESA[0]): (54, False)}
         for _ in range(5):
             conversa.volta()
             filtros[-1].codigo = 1 if len(filtros) > 1 else None
         assert len(filtros) == 2
 
-    def test_sem_a_leitura_do_som_nada_muda(
+    def test_sem_a_leitura_dos_fluxos_a_conversa_aberta_segue(
         self, filtros: list[_ProcessoM16], conversa: _SomDaConversa
     ) -> None:
-        _abrir(MESA[0])
-        conversa.gravam = {_voz(MESA[0]): ["70"]}
-        conversa.volta()
+        _em_conversa(MESA[0], conversa)
         conversa.gravam = None
         conversa.volta()
-        assert filtros[1].codigo is None
+        assert filtros[1].codigo is None and conversa.passos == []
 
     @pytest.mark.parametrize("livre", [True, False])
     def test_sem_a_regra_a_voz_fica_com_os_dois_filtros_ate_ela_chegar(
@@ -6514,6 +6633,7 @@ class TestOFiltroDaConversa:
         conversa.regra = False
         _abrir(MESA[0])
         conversa.gravam = {_voz(MESA[0]): ["70"]}
+        conversa.fontes = {_voz(MESA[0]): (54, False)}
         conversa.volta()
         assert len(filtros) == 1 and "node.autoconnect" not in _conf(filtros[0])
         conversa.regra = True
@@ -6548,14 +6668,18 @@ def test_quem_grava_se_parte_em_jogo_e_conversa(
         _gravador(6, 7, application_name="pavucontrol", resample_peaks="true"),
         _gravador(7, 8, application_name="Zoom"),
         _gravador(8, 99, application_name="Meet"),
+        _gravador(9, 4294967295, application_name="Meet"),
     ]
     respostas = {"source-outputs": json.dumps(fluxos),
                  "sources": f"7\t{voz}\tx\n8\t{dela}\tx\n"}
     monkeypatch.setattr(qom, "_ler_se_respondeu",
                         lambda argv: next((v for k, v in respostas.items() if k in argv), None))
+    monkeypatch.setattr(microfone_filtrado, "conversa_do_fluxo", lambda f: dela if f == "109" else "")
     assert qom.conversas_por_fonte(tmp_path) == {
-        voz: ["101"], dela: ["107"], "": ["108"]}
+        voz: ["101"], dela: ["107", "109"], "": ["108"]}
     assert not qom.ninguem_ouve(voz)
+    so_na_conversa = json.dumps([_gravador(9, 4294967295, application_name="Meet")])
+    assert list(qom.ouvintes_por_fonte(so_na_conversa, respostas["sources"], tmp_path)[0]) == [dela]
     del respostas["source-outputs"]
     assert qom.conversas_por_fonte(tmp_path) is None
     assert not qom.ninguem_ouve("outra")

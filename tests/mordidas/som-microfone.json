@@ -492,10 +492,10 @@
    "antigos": []
   },
   {
-   "o_que": "o fluxo só vai ao filtro da conversa depois do mudo copiado",
+   "o_que": "a conversa que não abriu devolve o fluxo à voz do jogo",
    "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
-   "de": "                if _copiar_a_voz(filtro, ler or _rodar_pactl):\n                    _marcar(filtro, na_voz)\n",
-   "para": "                _marcar(filtro, na_voz)\n                _copiar_a_voz(filtro, ler or _rodar_pactl)\n",
+   "de": "        _fechar_a_conversa(filtro)\n        return\n    with _TRANCA:\n",
+   "para": "        pass\n    with _TRANCA:\n",
    "antigos": []
   },
   {
@@ -539,6 +539,76 @@
    "de": "        todos = (*tipos, \"source-outputs\")\n",
    "para": "        todos = tipos\n",
    "antigos": []
+  },
+  {
+   "o_que": "a voz da conversa nasce muda",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "saida, _NASCE_MUDO, *SEM",
+   "para": "saida, *SEM",
+   "antigos": []
+  },
+  {
+   "o_que": "a voz da conversa não aparece em lista nenhuma",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "{CLASSE_SEM_LISTA if da_conversa else 'Audio/Source'}",
+   "para": "Audio/Source",
+   "antigos": []
+  },
+  {
+   "o_que": "mudo desconhecido conta como mudo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": " and no.mudo is not None:",
+   "para": ":",
+   "antigos": []
+  },
+  {
+   "o_que": "a conversa só conta como aberta lida de volta",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "    return rc == 0 and _MUDO_LIDO.findall(lido)[:1] == [\"false\"]\n",
+   "para": "    return rc == 0\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o mudo que chega enquanto a conversa abre vence",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "_abrir_o_som(filtro, conversa, voz) and _voz_aberta(filtro, ler)",
+   "para": "_abrir_o_som(filtro, conversa, voz)",
+   "antigos": []
+  },
+  {
+   "o_que": "o mudo fecha a conversa aberta",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "    if voz is None:\n        _fechar_a_conversa(filtro)\n",
+   "para": "    if voz is None:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "sem a leitura dos fluxos o mudo ainda fecha a conversa",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "_voz_aberta(filtro, leitor) is None:\n                    _fechar_a_conversa(filtro)\n",
+   "para": "_voz_aberta(filtro, leitor) is None:\n                    pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o filtro da conversa morre antes de a marca sair",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "    _encerrar(conversa.proc)\n    for fluxo in marcados:\n        _metadado(\"-d\", fluxo, CHAVE_DA_CONVERSA)\n",
+   "para": "    for fluxo in marcados:\n        _metadado(\"-d\", fluxo, CHAVE_DA_CONVERSA)\n    _encerrar(conversa.proc)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a marca de antes do serviço sai com o filtro",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "        filtro.marcados = dict.fromkeys(fluxos, float(\"-inf\"))\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a conversa sem fonte na lista acende a luz do microfone",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/quem_ouve_o_microfone.py",
+   "de": "nomes.get(stream.fonte, \"\") or microfone_filtrado.conversa_do_fluxo(\n        stream.props.get(\"object.id\", \"\"))",
+   "para": "nomes.get(stream.fonte, \"\")",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -548,7 +618,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 369889,
-  "porque": "os 22 antigos somam 340 775 letras e a junção 346 914: os nomes trocados nas colisões custam o resto. Em 24/12 os oito testes da consulta do som ocupado levaram a área a 356 680 letras. Em 25/12 os testes do escoadouro da voz somaram 3 100 letras. Em 27/12, a régua dos dois filtros da voz, o do jogo e o da conversa (369 889 letras)."
+  "valor": 376244,
+  "porque": "os 22 antigos somam 340 775 letras e a junção 346 914: os nomes trocados nas colisões custam o resto. Em 24/12 os oito testes da consulta do som ocupado levaram a área a 356 680 letras. Em 25/12 os testes do escoadouro da voz somaram 3 100 letras. Em 27/12, a régua dos dois filtros da voz, o do jogo e o da conversa (369 889 letras). No mesmo dia, a régua do mudo que cala as duas vozes e falha fechado (376 244 letras)."
  }
 }

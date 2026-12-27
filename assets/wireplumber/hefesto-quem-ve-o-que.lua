@@ -108,7 +108,7 @@ local function casar_as_placas (placas, sons)
 end
 
 local function retrato ()
-  local r = { crus = {}, vozes = {}, conversas = {}, caixas = {}, canais = {},
+  local r = { crus = {}, vozes = {}, caixas = {}, canais = {},
               hapticas = {}, placas = {}, microfones = {}, pecas = {} }
   local placas, sons = {}, {}
   for no in nos:iterate () do
@@ -117,15 +117,11 @@ local function retrato ()
     local serial = tostring (props["object.serial"])
     local id = no["bound-id"]
     local voz = nome:match ("^hefesto_mic_voz_(.+)$")
-    local conversa = nome:match ("^hefesto_mic_conversa_(.+)$")
     local cru = nome:match ("^hefesto_mic_(.+)$")
     local som = nome:match ("^hefesto_som_(.+)$")
     local saida = da_placa (props, "Audio/Sink")
     if voz then
       r.vozes[voz] = true
-    elseif conversa then
-      table.insert (r.conversas, id)
-      table.insert (r.pecas, id)
     elseif cru then
       r.crus[id] = cru
       r.canais[cru] = true
@@ -151,9 +147,6 @@ end
 
 local function o_que_some (r, props)
   local some = {}
-  for _, id in ipairs (r.conversas) do
-    some[id] = true
-  end
   for id, aparelho in pairs (r.microfones) do
     if r.canais[dono_da_placa[aparelho]] then
       some[id] = true

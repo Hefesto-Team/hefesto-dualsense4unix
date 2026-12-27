@@ -2007,6 +2007,7 @@ def _o_metadado_do_som_e_de_mentira(monkeypatch: pytest.MonkeyPatch) -> None:
     from hefesto_dualsense4unix.integrations import microfone_filtrado
 
     monkeypatch.setattr(microfone_filtrado, "_metadado", lambda *_argv: "")
+    monkeypatch.setattr(microfone_filtrado, "_abrir_o_no", lambda *_argv: False)
 
 
 _O_CAMINHO_DO_MICROFONE = frozenset({
