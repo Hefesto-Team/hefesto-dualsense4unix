@@ -138,6 +138,20 @@
       "de": "        from hefesto_dualsense4unix.profiles.steam_app import janelas_de_lancador\n\n        return janelas_de_lancador()\n",
       "para": "        from hefesto_dualsense4unix.integrations.censo_dos_lancadores import o_que_se_declarou\n\n        return o_que_se_declarou().janelas_do_programa\n",
       "antigos": []
+    },
+    {
+      "o_que": "quem só guarda o caminho do controle virtual, sem ler nem escrever, não conta como jogo",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py",
+      "de": "            if no is None or no in vistos or _so_o_caminho(raiz_proc, entrada, descritor):\n                continue\n",
+      "para": "            if no is None or no in vistos:\n                continue\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o caminho guardado não esconde o descritor de verdade do mesmo processo",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py",
+      "de": "            if no is None or no in vistos or _so_o_caminho(raiz_proc, entrada, descritor):\n                continue\n",
+      "para": "            if _so_o_caminho(raiz_proc, entrada, descritor):\n                break\n            if no is None or no in vistos:\n                continue\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

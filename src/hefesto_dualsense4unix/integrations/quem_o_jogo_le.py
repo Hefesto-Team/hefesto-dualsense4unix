@@ -481,6 +481,12 @@ def conta_como_jogo(
     return por_que_conta(nome, cmdline, pid=pid, meu_pid=meu_pid, raiz_proc=raiz_proc)[0]
 
 
+def _so_o_caminho(raiz_proc: str, pid: str, descritor: str) -> bool:
+    ficha = _texto(os.path.join(raiz_proc, pid, "fdinfo", descritor))
+    flags = re.search(r"^flags:\s*([0-7]+)", ficha, re.MULTILINE)
+    return flags is not None and bool(int(flags[1], 8) & os.O_PATH)
+
+
 def _varrer(
     alvos: dict[int, str],
     raiz_proc: str,
@@ -507,7 +513,7 @@ def _varrer(
                 continue
             ino = _inode(link)
             no = alvos.get(ino)
-            if no is None or no in vistos:
+            if no is None or no in vistos or _so_o_caminho(raiz_proc, entrada, descritor):
                 continue
             vistos.add(no)
             nome = _texto(os.path.join(raiz_proc, entrada, "comm"))

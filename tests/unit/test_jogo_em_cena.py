@@ -1234,20 +1234,17 @@ def _estado_com_a_largada(tmp_path: Path, largada: bool) -> Path:
 def _install_broker_host(
     tmp_path: Path, *, jogo: bool, ja_pendente: str = "", largada: bool = False
 ) -> tuple[list[str], Path]:
-    texto = CAMADA.read_text(encoding="utf-8")
+    texto = CAMADA.read_text()
     diario = tmp_path / "sudo.txt"
     pendencia = tmp_path / "runtime" / "troca-no-fim-do-jogo"
     if ja_pendente:
         pendencia.parent.mkdir(parents=True, exist_ok=True)
         pendencia.write_text(ja_pendente, encoding="utf-8")
     roteiro = "\n".join([
-        _funcao(texto, "largada_no_disco"),
-        _funcao(texto, "jogo_em_cena"),
-        _funcao(texto, "arquivo_da_troca_adiada"),
-        _funcao(texto, "adiar_para_o_fim_do_jogo"),
-        _funcao(texto, "cumprir_a_troca"),
         f'source "{RAIZ / "scripts/lib/recibo_do_install.sh"}"',
-        *(_funcao(texto, f) for f in ("_criar_o_broker", "_ligar_o_broker", "install_broker_host")),
+        *(_funcao(texto, f) for f in (
+            "largada_no_disco", "jogo_em_cena", "arquivo_da_troca_adiada", "adiar_para_o_fim_do_jogo",
+            "cumprir_a_troca", "_criar_o_broker", "_ligar_o_broker", "install_broker_host")),
         f'sudo() {{ printf "%s\\n" "$*" >> "{diario}"; return 0; }}',
         "warn() { :; }",
         '_render_broker_units() { cp "$1" "$2" "$3/"; }',
@@ -1261,7 +1258,7 @@ def _install_broker_host(
     feito = subprocess.run(["bash", "-c", roteiro], env=ambiente, capture_output=True,
                            text=True, check=False, timeout=60)
     assert feito.returncode == 0
-    linhas = diario.read_text(encoding="utf-8").splitlines() if diario.exists() else []
+    linhas = diario.read_text().splitlines() if diario.exists() else []
     return linhas, pendencia
 
 
@@ -1316,17 +1313,19 @@ def test_a_pendencia_nao_repete_o_item(tmp_path: Path) -> None:
     assert pendencia.read_text(encoding="utf-8").split() == ["broker", "daemon"]
 
 
-@pytest.mark.parametrize("jogo", [True, False])
-def test_a_pergunta_do_install_e_a_do_produto(tmp_path: Path, jogo: bool) -> None:
-    raiz = _proc(tmp_path, jogo=jogo)
-    esperado = 0 if jogo else quem_o_jogo_le.SEM_JOGO
-    assert quem_o_jogo_le.main(["--ha-jogo", "--proc", str(raiz)]) == esperado
+def _o_install_ve_jogo(*raizes: str) -> bool:
     feito = subprocess.run(
-        ["python3", "-I", str(RAIZ / "src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py"),
-         "--ha-jogo", "--proc", str(raiz)],
+        ["env", "-u", "XDG_RUNTIME_DIR", "-u", "WAYLAND_DISPLAY",
+         "python3", "-I", quem_o_jogo_le.__file__, "--ha-jogo", *raizes],
         capture_output=True, check=False, timeout=30,
     )
-    assert feito.returncode == esperado
+    assert quem_o_jogo_le.main(["--ha-jogo", *raizes]) == feito.returncode
+    return {0: True, quem_o_jogo_le.SEM_JOGO: False}[feito.returncode]
+
+
+@pytest.mark.parametrize("jogo", [True, False])
+def test_a_pergunta_do_install_e_a_do_produto(tmp_path: Path, jogo: bool) -> None:
+    assert _o_install_ve_jogo("--proc", str(_proc(tmp_path, jogo=jogo))) is jogo
 
 
 def _processo_do_proton(
@@ -1461,17 +1460,17 @@ _DE_FUNDO = ("sunshine", "/usr/bin/sunshine",
              "0::/user.slice/user-1000.slice/user@1000.service/app.slice/sunshine.service\n")
 
 
-def test_o_install_ve_o_emulador_que_segura_o_pad(tmp_path: Path) -> None:
+@pytest.mark.parametrize("abertos", ["", "p", "r", "pr", "rp"])
+def test_o_install_ve_o_emulador_que_segura_o_pad(tmp_path: Path, abertos: str) -> None:
     proc, sys_, dev = _maquina_com_o_pad(tmp_path, *_EMULADOR)
-    argv = ["--ha-jogo", "--proc", proc, "--sys", sys_, "--dev", dev]
-    assert quem_o_jogo_le.main(argv) == 0
-    feito = subprocess.run(
-        ["env", "-u", "XDG_RUNTIME_DIR", "-u", "WAYLAND_DISPLAY",
-         "python3", "-I", str(RAIZ / "src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py"),
-         *argv],
-        capture_output=True, check=False, timeout=30,
-    )
-    assert feito.returncode == 0
+    pasta = tmp_path / "proc/700"
+    (pasta / "fdinfo").mkdir()
+    for n, modo in enumerate(abertos, 3):
+        if n > 3:
+            (pasta / "fd/4").symlink_to(f"{dev}/hidraw7")
+        flags = "012400000" if modo == "p" else "0100002"
+        (pasta / f"fdinfo/{n}").write_text(f"flags:\t{flags}\n")
+    assert _o_install_ve_jogo("--proc", proc, "--sys", sys_, "--dev", dev) is (abertos != "p")
 
 
 _DA_SESSAO = "0::/user.slice/user-1000.slice/session-c2.scope\n"
