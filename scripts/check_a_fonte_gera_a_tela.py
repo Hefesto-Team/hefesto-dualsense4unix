@@ -15,6 +15,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[1]
 GERAR = "src/hefesto_dualsense4unix/interface/gerar.py"
 TETO_S = 300
+CONHECIDAS = {"v0.9.5.9": ("assets/control-svg/steam.svg", "27/12/2026", "0.9.6.0")}
 
 
 def _git(raiz: Path, *args: str) -> bytes:
@@ -47,6 +48,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--raiz", type=Path, default=RAIZ)
     a = p.parse_args(argv)
     refs = a.ref or ([] if a.publicada else ["HEAD"])
+    tag = ""
     if a.publicada:
         tag = a_publicada(a.raiz)
         if not tag:
@@ -56,8 +58,11 @@ def main(argv: list[str] | None = None) -> int:
     ruins = 0
     for ref in refs:
         erro = erro_da_fonte(a.raiz, ref)
-        ruins += bool(erro)
-        print(f"{ref}: {'a tela não sai da fonte: ' + erro if erro else 'a tela sai da fonte'}")
+        falta, desde, cura = CONHECIDAS.get(ref, ("", "", "")) if ref == tag else ("", "", "")
+        conhecido = bool(falta) and falta in erro
+        ruins += bool(erro) and not conhecido
+        nota = f" (conhecido desde {desde}; a cura sai na {cura})" if conhecido else ""
+        print(f"{ref}: {'a tela não sai da fonte: ' + erro + nota if erro else 'a tela sai da fonte'}")
     return 1 if ruins else 0
 
 

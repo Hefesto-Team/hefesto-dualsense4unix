@@ -487,12 +487,12 @@ def test_o_fluxo_do_enxuto_baixa_o_roteiro_desta_arvore():
     assert fixados == certo, f"scripts/enxuto.py mudou: no enxuto.yml, no mesmo commit, escreva {certo}"
 
 
-def _repo_com_tela(pasta: Path) -> Path:
+def _repo_com_tela(pasta: Path, desenho: str = "assets/peca.svg") -> Path:
     gerar = pasta / "src/hefesto_dualsense4unix/interface/gerar.py"
     gerar.parent.mkdir(parents=True)
-    gerar.write_text("from pathlib import Path\nPath('assets/peca.svg').read_text()\n", encoding="utf-8")
-    (pasta / "assets").mkdir()
-    (pasta / "assets/peca.svg").write_text("<svg/>", encoding="utf-8")
+    gerar.write_text(f"from pathlib import Path\nPath('{desenho}').read_text()\n", encoding="utf-8")
+    (pasta / desenho).parent.mkdir(parents=True)
+    (pasta / desenho).write_text("<svg/>", encoding="utf-8")
     _git_da_fonte(pasta, "init", "-q")
     return pasta
 
@@ -548,6 +548,20 @@ def test_a_receita_da_fonte_e_a_regua_escolhem_a_ultima_publicada(tmp_path: Path
         assert receita, pagina
         escolhida = subprocess.run(["bash", "-c", receita[1]], cwd=repo, capture_output=True, text=True, check=True).stdout
         assert escolhida.strip() == "v0.9.5.9", pagina
+
+
+def test_a_falta_conhecida_da_publicada_e_dita_com_a_cura_e_so_ela_passa(tmp_path: Path) -> None:
+    repo = _repo_com_tela(tmp_path, "assets/control-svg/steam.svg")
+    _git_da_fonte(repo, "add", "src")
+    _git_da_fonte(repo, "commit", "-q", "-m", "publicada sem o desenho")
+    _tag(repo, "v0.9.5.9", "2026-12-21T12:00:00Z")
+    rc, dito = _conferir_a_fonte(repo, "--publicada")
+    assert rc == 0 and "a tela não sai da fonte" in dito and "27/12/2026" in dito and "0.9.6.0" in dito, dito
+    assert _conferir_a_fonte(repo, "v0.9.5.9")[0] == 1
+    assert _conferir_a_fonte(repo, "--publicada", "HEAD")[0] == 1
+    _tag(repo, "v0.9.6.0", "2026-12-28T12:00:00Z")
+    rc, dito = _conferir_a_fonte(repo, "--publicada")
+    assert rc == 1 and dito.startswith("v0.9.6.0: "), dito
 
 
 def test_a_semana_confere_a_fonte_da_versao_publicada() -> None:

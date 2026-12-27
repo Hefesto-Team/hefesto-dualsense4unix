@@ -214,6 +214,27 @@
       "de": "- `.AppImage`: só a linha de comando, sem a janela; baixe, dê permissão de execução e rode no terminal.\n",
       "para": "- `.AppImage`: roda sem instalar; baixe, dê permissão de execução e abra.\n",
       "antigos": []
+    },
+    {
+      "o_que": "qualquer falta da publicada passa como conhecida, e não só o desenho anotado",
+      "arquivo": "scripts/check_a_fonte_gera_a_tela.py",
+      "de": "bool(falta) and falta in erro",
+      "para": "bool(falta) and bool(erro)",
+      "antigos": []
+    },
+    {
+      "o_que": "a falta conhecida da publicada volta a reprovar toda semana",
+      "arquivo": "scripts/check_a_fonte_gera_a_tela.py",
+      "de": "ruins += bool(erro) and not conhecido",
+      "para": "ruins += bool(erro)",
+      "antigos": []
+    },
+    {
+      "o_que": "a falta conhecida passa também na ref pedida pelo nome",
+      "arquivo": "scripts/check_a_fonte_gera_a_tela.py",
+      "de": "if ref == tag else",
+      "para": "if ref else",
+      "antigos": []
     }
   ],
   "nao_mordem": []
