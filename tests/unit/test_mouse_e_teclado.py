@@ -26,9 +26,8 @@ from hefesto_dualsense4unix.core.evdev_reader import PontoDeToque
 from hefesto_dualsense4unix.core.evdev_reader import TouchState
 from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
 from hefesto_dualsense4unix.integrations import entrega_a_parte as ep, entrega_a_parte_filho as epf, uinput_mouse
-from hefesto_dualsense4unix.profiles.schema import ProfileCursorConfig
-from hefesto_dualsense4unix.profiles.schema import ProfileMovimentoConfig
-from collections.abc import Callable
+from hefesto_dualsense4unix.profiles.schema import ProfileCursorConfig, ProfileMovimentoConfig
+from collections.abc import Callable, Iterator, Awaitable
 from hefesto_dualsense4unix.core.virtual_motion import REGISTRO
 from hefesto_dualsense4unix.daemon import sensor_hub as sensor_hub_mod
 from hefesto_dualsense4unix.daemon import lifecycle as lifecycle_mod
@@ -41,13 +40,9 @@ from hefesto_dualsense4unix.integrations.uinput_mouse import CursorDoToque
 from hefesto_dualsense4unix.utils import session
 from hefesto_dualsense4unix.core.ativacao_de_botao import FAIXA_DO_LONGO_MS
 from hefesto_dualsense4unix.daemon.subsystems.gamepad import sem_o_gesto_do_ps
-from hefesto_dualsense4unix.integrations.hotkey_daemon import DEFAULT_BUFFER_MS
-from hefesto_dualsense4unix.integrations.hotkey_daemon import HotkeyConfig
-from hefesto_dualsense4unix.integrations.hotkey_daemon import HotkeyManager
-from hefesto_dualsense4unix.integrations.hotkey_daemon import quem_faz_o_gesto
+from hefesto_dualsense4unix.integrations.hotkey_daemon import DEFAULT_BUFFER_MS, HotkeyConfig, HotkeyManager, quem_faz_o_gesto
 import gc
 import inspect
-from collections.abc import Iterator
 from typing import Literal
 from hefesto_dualsense4unix.daemon.subsystems import big_picture as dono
 from hefesto_dualsense4unix.integrations.uinput_keyboard import UinputKeyboardDevice
@@ -79,7 +74,6 @@ from hefesto_dualsense4unix.daemon.subsystems import keyboard as subsistema
 from hefesto_dualsense4unix.daemon.subsystems.keyboard import _OSKController
 import math
 import random
-from collections.abc import Awaitable
 from hefesto_dualsense4unix.core import acoes_de_botao as acoes
 from hefesto_dualsense4unix.core import acessivel
 from hefesto_dualsense4unix.core.events import EventBus
@@ -91,9 +85,7 @@ from hefesto_dualsense4unix.daemon.subsystems import mouse as sub
 from hefesto_dualsense4unix.integrations import uhid_gamepad as uhid
 from hefesto_dualsense4unix.integrations.uinput_keyboard import DEVICE_NAME as TECLADO
 from hefesto_dualsense4unix.integrations.uinput_mouse import DEVICE_NAME as MOUSE
-from hefesto_dualsense4unix.mods.porta import CODE_NAO_ESCREVEU
-from hefesto_dualsense4unix.mods.porta import CODE_O_JOGO_ESCREVE
-from hefesto_dualsense4unix.mods.porta import CODE_SEM_PERMISSAO
+from hefesto_dualsense4unix.mods.porta import CODE_NAO_ESCREVEU, CODE_O_JOGO_ESCREVE, CODE_SEM_PERMISSAO
 from hefesto_dualsense4unix.mods.porta import Apelidos
 from hefesto_dualsense4unix.mods.porta import Porta
 from tests.unit import apoio_as_modificacoes_rodam_fora_do_daemon as _base
@@ -7108,15 +7100,18 @@ def test_a_maquina_so_aceita_a_forma_certa() -> None:
 
 
 def _no_disco(perfis: dict[str, str | None], *, faz: str | None = "nada",
-              computador: str | None = None, ativo: str | None = None) -> dict[str, bytes]:
+              computador: str | None = None, ativo: str | None = None,
+              marcado: str | None = None) -> dict[str, bytes]:
     from hefesto_dualsense4unix.profiles import loader
-    from hefesto_dualsense4unix.utils import session
 
-    for nome, tecla in perfis.items():
+    for quando, (nome, tecla) in enumerate(perfis.items(), 1):
         loader.save_profile(Profile(name=nome, match={"type": "manual"},
                                     button_actions={"ps": tecla} if tecla else None))
+        os.utime(loader.arquivo_do_perfil(nome), (quando, quando))
     if ativo:
         session.save_last_profile(ativo)
+    if marcado:
+        session.save_active_marker(marcado)
     do_global = {"global": {"button_actions": {"ps": computador}}} if computador else {}
     assert mq.gravar_maquina({"computador": {"migrado": True, **do_global},
                               **({"gestos": {"ps": {"faz": faz}}} if faz else {})})
@@ -7134,13 +7129,19 @@ A_MIGRACAO: dict[str, tuple[dict[str, Any], tuple[str, Any]]] = {
         {"perfis": {"Um": "KEY_F1", "Dois": None}, "ativo": "Dois"}, ("nada", None)),
     "a unica dos perfis": (
         {"perfis": {"Um": "KEY_F1", "Dois": "KEY_F1", "Tres": None}}, ("nada", "KEY_F1")),
-    "duas teclas e nenhum ativo": (
-        {"perfis": {"Um": "KEY_F1", "Dois": "KEY_F2"}}, (ag.ABRIR_O_HEFESTO, None)),
+    "sem ativo a do gravado por ultimo": (
+        {"perfis": {"Um": "KEY_F1", "Dois": "KEY_F2"}}, ("nada", "KEY_F2")),
     "o ato escolhido vence a tecla": (
         {"perfis": {"Um": "KEY_F1"}, "ativo": "Um", "computador": "KEY_F9",
          "faz": ag.MODO_SEGUINTE}, (ag.MODO_SEGUINTE, None)),
-    "o de fabrica nao sobe a do perfil": (
-        {"perfis": {"Um": "KEY_F1"}, "ativo": "Um", "faz": None}, (ag.ABRIR_O_HEFESTO, None)),
+    "sem ato a do ativo": (
+        {"perfis": {"Um": "KEY_F1", "Dois": "KEY_F2"}, "ativo": "Um", "faz": None},
+        ("nada", "KEY_F1")),
+    "sem ato a do ultimo em vigor": (
+        {"perfis": {"Um": "KEY_F1", "Dois": "KEY_F2", "Tres": None}, "ativo": "Tres",
+         "marcado": "Um", "faz": None}, ("nada", "KEY_F1")),
+    "quem nunca escolheu": ({"perfis": {"Um": None}, "ativo": "Um", "faz": None},
+                            (ag.ABRIR_O_HEFESTO, None)),
 }
 
 

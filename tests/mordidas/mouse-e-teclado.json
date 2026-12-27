@@ -430,17 +430,17 @@
    "antigos": []
   },
   {
-   "o_que": "com duas teclas e nenhum perfil ativo, o PS fica no de fábrica",
+   "o_que": "sem perfil ativo, sobe a tecla do perfil gravado por último",
    "arquivo": "src/hefesto_dualsense4unix/profiles/o_padrao_do_computador.py",
-   "de": "if len(achadas) == 1 else None",
-   "para": "if achadas else None",
+   "de": "return max(nomes, key=_gravado_em, default=None)",
+   "para": "return min(nomes, key=_gravado_em, default=None)",
    "antigos": []
   },
   {
-   "o_que": "a tecla do perfil ativo vence a dos outros",
+   "o_que": "a tecla do perfil em uso vence a dos outros",
    "arquivo": "src/hefesto_dualsense4unix/profiles/o_padrao_do_computador.py",
-   "de": "    if ativo is not None:\n        try:\n            tecla = _a_tecla_do_ps",
-   "para": "    if False:\n        try:\n            tecla = _a_tecla_do_ps",
+   "de": "        if nome in nomes:\n            return nome\n    return max(",
+   "para": "        if False:\n            return nome\n    return max(",
    "antigos": []
   },
   {
@@ -462,6 +462,13 @@
    "arquivo": "src/hefesto_dualsense4unix/profiles/o_padrao_do_computador.py",
    "de": "    if ficaram:\n",
    "para": "    if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a tecla do perfil sem ato declarado também sobe ao computador",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/o_padrao_do_computador.py",
+   "de": "            de = None if calado else",
+   "para": "            de = None if calado or not ps.declarada else",
    "antigos": []
   }
  ],

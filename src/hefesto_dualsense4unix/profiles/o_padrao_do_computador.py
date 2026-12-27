@@ -1210,55 +1210,56 @@ def _a_tecla_do_ps(escolhas: Mapping[str, str] | None) -> str | None:
     return token if o_ps_digita(token) else None
 
 
-def _as_teclas_do_ps_nos_perfis() -> dict[str, str]:
+def _o_ultimo_usado(perfis: Iterable[str]) -> str | None:
     from hefesto_dualsense4unix.profiles import loader
-    from hefesto_dualsense4unix.utils.session import resolve_boot_profile
+    from hefesto_dualsense4unix.utils import session
 
-    ativo = resolve_boot_profile()
-    if ativo is not None:
+    def _gravado_em(nome: str) -> int:
         try:
-            tecla = _a_tecla_do_ps(loader.load_profile(ativo).button_actions)
-            return {tecla: ativo} if tecla else {}
-        except Exception as exc:
-            logger.warning("ps_perfil_ativo_ilegivel", perfil=ativo, err=str(exc)[:200])
-    achadas: dict[str, str] = {}
-    for perfil in loader.load_all_profiles():
-        tecla = _a_tecla_do_ps(perfil.button_actions)
-        if tecla:
-            achadas.setdefault(tecla, perfil.name)
-    return achadas
+            arquivo = loader.arquivo_do_perfil(nome)
+            return arquivo.stat().st_mtime_ns if arquivo else 0
+        except OSError:
+            return 0
+
+    nomes = sorted(perfis)
+    for nome in (session.resolve_boot_profile(), session.read_active_marker(),
+                 session.o_ultimo_jogo()):
+        if nome in nomes:
+            return nome
+    return max(nomes, key=_gravado_em, default=None)
 
 
 def a_tecla_do_ps_sobe_ao_computador() -> str | None:
     from hefesto_dualsense4unix.core import acoes_do_gesto as ag
     from hefesto_dualsense4unix.profiles import loader
     from hefesto_dualsense4unix.utils.maquina import carregar_maquina, gravar_maquina
+    from hefesto_dualsense4unix.utils.session import resolve_boot_profile
 
     maquina = carregar_maquina()
     if not maquina.computador.migrado or maquina.computador.ps_global:
         return None
     ps = ag.tabela(maquina)[ag.GESTO_DO_PS]
-    achadas: dict[str, str] = {}
+    perfis = {perfil.name: perfil.button_actions for perfil in loader.load_all_profiles()}
+    dos_perfis = {nome: da_vez for nome, acoes in perfis.items()
+                  if (da_vez := _a_tecla_do_ps(acoes))}
+    tecla: str | None = None
+    de: str | None = None
     if ps.tecla is None and (ps.faz == ag.NADA or not ps.declarada):
-        do_computador = _a_tecla_do_ps(maquina.computador.global_.button_actions)
-        if do_computador:
-            achadas = {do_computador: COMPUTADOR}
-        elif ps.declarada:
-            achadas = _as_teclas_do_ps_nos_perfis()
+        tecla, de = _a_tecla_do_ps(maquina.computador.global_.button_actions), COMPUTADOR
+        if tecla is None:
+            ativo = resolve_boot_profile()
+            calado = ps.declarada and ativo in perfis and ativo not in dos_perfis
+            de = None if calado else _o_ultimo_usado(dos_perfis)
+            tecla = dos_perfis[de] if de else None
     mudanca: dict[str, Any] = {COMPUTADOR: {"ps_global": True}}
-    tecla = next(iter(achadas)) if len(achadas) == 1 else None
-    if achadas:
-        mudanca["gestos"] = {
-            ag.GESTO_DO_PS: {"faz": ag.NADA, "tecla": tecla} if tecla else None}
+    if tecla:
+        mudanca["gestos"] = {ag.GESTO_DO_PS: {"faz": ag.NADA, "tecla": tecla}}
     if not gravar_maquina(mudanca):
         logger.warning("ps_do_computador_nao_gravado")
         return None
     if tecla:
-        logger.info("ps_subiu_ao_computador", tecla=tecla, de=achadas[tecla])
-    elif achadas:
-        logger.info("ps_com_mais_de_uma_tecla_ficou_no_de_fabrica", teclas=sorted(achadas))
-    ficaram = {perfil.name: da_vez for perfil in loader.load_all_profiles()
-               if (da_vez := _a_tecla_do_ps(perfil.button_actions)) and da_vez != tecla}
+        logger.info("ps_subiu_ao_computador", tecla=tecla, de=de)
+    ficaram = {nome: da_vez for nome, da_vez in dos_perfis.items() if da_vez != tecla}
     if ficaram:
         logger.info("ps_tecla_do_perfil_nao_vale_mais", perfis=ficaram)
     return tecla
