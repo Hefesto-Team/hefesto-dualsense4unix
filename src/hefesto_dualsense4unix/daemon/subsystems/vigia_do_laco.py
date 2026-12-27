@@ -152,10 +152,13 @@ def conta_do_grupo(pasta: Path | None) -> dict[str, int]:
     conta: dict[str, int] = {}
     if pasta is None:
         return conta
+    lidos: dict[str, str] = {}
     for campo, arquivo, padrao, divisor in CONTAS_DO_GRUPO:
         with contextlib.suppress(OSError, ValueError):
-            origem = Path(DISCO_DA_MAQUINA) if arquivo == DA_MAQUINA else pasta / arquivo
-            achado = re.search(padrao, origem.read_text(encoding="ascii"), re.MULTILINE)
+            if arquivo not in lidos:
+                origem = Path(DISCO_DA_MAQUINA) if arquivo == DA_MAQUINA else pasta / arquivo
+                lidos[arquivo] = origem.read_text(encoding="ascii")
+            achado = re.search(padrao, lidos[arquivo], re.MULTILINE)
             if achado is not None:
                 conta[campo] = int(achado[1]) // divisor
     return conta
@@ -483,8 +486,13 @@ class VigiaDoLaco:
     def olhar_tambem(self, nome: str, olho: Callable[[], None]) -> None:
         self._olhos[nome] = olho
 
+    def _ate_o_watchdog(self, agora: float) -> float:
+        prazo = sd_notify.prazo_do_watchdog()
+        falta = RETRATO_S if prazo is None else self._watchdog_em + prazo / 2 - agora
+        return max(falta, self.passo_s / 2)
+
     def _bater_o_watchdog(self) -> None:
-        while not self._parar.wait(self.passo_s / 2):
+        while not self._parar.wait(self._ate_o_watchdog(self._relogio())):
             self.alimentar_o_watchdog(self._relogio())
 
 

@@ -4632,6 +4632,38 @@ def test_o_watchdog_so_bate_com_o_laco_e_o_tique_andando(
     assert (enviados == ["WATCHDOG=1"]) is bate, enviados
 
 
+def test_o_fio_do_watchdog_dorme_ate_a_hora_de_avisar(monkeypatch: pytest.MonkeyPatch) -> None:
+    enviados: list[float] = []
+    relogio = _Relogio()
+    monkeypatch.setattr(sd_notify, "notificar", lambda _msg: enviados.append(relogio.agora) or True)
+    monkeypatch.setattr(sd_notify, "prazo_do_watchdog", lambda: 30.0)
+    vigia = vl.VigiaDoLaco(relogio=relogio, avisar=lambda *_a, **_k: None)
+    acordadas: list[float] = []
+    vivo = True
+
+    class _Espera:
+        def wait(self, quanto: float) -> bool:
+            relogio.agora += quanto
+            acordadas.append(relogio.agora)
+            if vivo:
+                vigia._batida = vigia._ultimo_tique = relogio.agora
+            return relogio.agora >= fim
+
+    monkeypatch.setattr(vigia, "_parar", _Espera())
+    fim = relogio.agora + 300.0
+    vigia._bater_o_watchdog()
+    assert len(acordadas) <= 22, f"{len(acordadas)} acordadas em 300 s"
+    assert max(b - a for a, b in itertools.pairwise(enviados)) <= 15.1
+    vivo, antes = False, len(enviados)
+    fim = relogio.agora + 40.0
+    vigia._bater_o_watchdog()
+    assert len(enviados) - antes <= 1
+    vivo, parado = True, relogio.agora
+    fim = relogio.agora + 1.0
+    vigia._bater_o_watchdog()
+    assert enviados[-1] - parado <= 0.1, "o laço voltou e o aviso esperou"
+
+
 def test_a_volta_que_muda_de_cadeia_a_cada_olhada_guarda_um_teto_de_cadeias(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -4688,6 +4720,12 @@ def test_a_volta_do_laco_diz_se_o_servico_esperou_memoria_disco_ou_processador(
     assert pasta == tmp_path / "grupos" / "user.slice" / "servico.service"
     _grupo_de_mentira(pasta, memoria=1_000_000, disco=5_000_000, processador=9_000_000,
                       nucleo=2_000_000, codigo=8_000_000, paginas=100, lidas=10, maquina=4_000_000)
+    lidos: list[str] = []
+    ler = Path.read_text
+    with monkeypatch.context() as olho:
+        olho.setattr(Path, "read_text", lambda c, *a, **k: lidos.append(c.name) or ler(c, *a, **k))
+        vl.conta_do_grupo(pasta)
+    assert len(lidos) == len(set(lidos)) == 6, lidos
     assert vl.conta_do_grupo(pasta) == {
         "espera_de_memoria_ms": 1000, "espera_de_disco_ms": 5000, "espera_de_processador_ms": 9000,
         "processador_no_nucleo_ms": 2000, "processador_no_codigo_ms": 8000,
