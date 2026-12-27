@@ -73,6 +73,8 @@ DO_JOGO: dict[str, str] = {
     "mode": "o modo é de cada jogo; sem modo salvo, vale a ponte confirmada, e depois o computador",
     "movimento": "a Mira é do jogo que mira",
     "triggers": "o efeito do gatilho e o modo valem no computador; o jogo que escolhe os sobrepõe",
+    "rumble.efeito_haptico": "o efeito háptico toca só no jogo em que foi escolhido",
+    "rumble.efeito_imersao": "o padrão dos motores toca só no jogo em que foi escolhido",
     "remapeamento": "a troca de botões é do jogo",
     "mouse.enabled": "o Point-and-click liga com o jogo de mouse",
     "suppress_desktop_emulation": "o modo-jogo é de cada jogo",
@@ -257,7 +259,11 @@ def _o_jogo_escolheu_a_cor(perfil: Profile) -> bool:
         for campo in _CAMPOS_DA_COR if campo in c.leds.model_fields_set)
 
 
-def perfil_que_vale(perfil: Profile, computador: Any) -> Profile:
+def _so_do_jogo(secao: str) -> set[str]:
+    return {campo.partition(".")[2] for campo in DO_JOGO if campo.startswith(f"{secao}.")}
+
+
+def perfil_que_vale(perfil: Profile, computador: Any, *, sem_perfil: bool = False) -> Profile:
     if computador_vazio(computador):
         return perfil
     cru: dict[str, Any] = perfil.model_dump(mode="json", exclude_unset=True)
@@ -305,7 +311,9 @@ def perfil_que_vale(perfil: Profile, computador: Any) -> Profile:
     if modo is not perfil.mode:
         cru["mode"] = modo.model_dump(mode="json")
     if computador.controles:
-        cru["controllers"] = _controles_que_valem(perfil, cru.get("controllers"), computador)
+        cru["controllers"] = _controles_que_valem(
+            perfil, cru.get("controllers"), computador,
+            de_jogo=not sem_perfil and not e_o_freestyle(perfil.name))
     return Profile.model_validate(cru)
 
 
@@ -437,7 +445,7 @@ def _secao_que_vale(
 
 
 def _controles_que_valem(
-    perfil: Profile, do_jogo: Mapping[str, Any] | None, computador: Any
+    perfil: Profile, do_jogo: Mapping[str, Any] | None, computador: Any, *, de_jogo: bool
 ) -> dict[str, Any]:
     entradas: dict[str, Any] = {k: dict(v) for k, v in (do_jogo or {}).items()}
     originais = _entradas_por_chave(entradas)
@@ -457,6 +465,8 @@ def _controles_que_valem(
             if secao not in _CAMPOS_DO_CONTROLE or not isinstance(campos, Mapping):
                 continue
             campos = _o_que_o_computador_guarda(secao, campos)
+            if de_jogo:
+                campos = {c: v for c, v in campos.items() if c not in _so_do_jogo(secao)}
             do_controle = dict(entrada.get(secao) or {})
             do_jogo_na_peca = dict(do_controle)
             escritos = {c for c, v in do_controle.items() if v is not None}
@@ -818,7 +828,7 @@ def perfil_vazio() -> Profile:
 def o_perfil_sem_perfil_ativo(computador: Any = None) -> Profile:
     if computador is None:
         computador = o_computador()
-    return perfil_que_vale(perfil_vazio(), computador)
+    return perfil_que_vale(perfil_vazio(), computador, sem_perfil=True)
 
 
 def o_computador_guarda(uniq: object, secao: str, campo: str) -> bool:

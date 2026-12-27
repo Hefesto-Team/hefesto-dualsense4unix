@@ -1097,6 +1097,21 @@ def test_o_que_vale_junta_campo_a_campo_o_jogo_por_cima_do_computador() -> None:
     assert vista.button_actions == {"cross": "KEY_ENTER", "circle": "KEY_ESC"}
 
 
+def test_o_efeito_do_computador_vale_sem_perfil_e_no_freestyle_e_a_forca_em_todos() -> None:
+    dele = "aabbcc000002"
+    assert maquina.gravar_o_computador({"controles": {dele: {"rumble": {
+        "efeito_haptico": "motor_de_epoca", "efeito_imersao": "batida", "haptica": 40,
+        "motor_forte_pct": 50}}}})
+    jogo, freestyle = (Profile.model_validate({"name": n, "match": {"type": "manual"}})
+                       for n in ("X", loader.NOME_DO_PADRAO))
+    for vista, vale in ((opc.o_que_vale(jogo), False), (opc.o_que_vale(freestyle), True),
+                        (opc.o_perfil_sem_perfil_ativo(), True)):
+        rumble = vista.controllers[dele].rumble
+        assert (rumble.haptica, rumble.motor_forte_pct) == (40, 50)
+        assert (rumble.efeito_haptico, rumble.efeito_imersao) == (
+            ("motor_de_epoca", "batida") if vale else (None, None))
+
+
 def test_com_o_freestyle_ligado_a_janela_do_jogo_nao_troca_e_apagado_troca() -> None:
 
     loader.save_profile(Profile(name=loader.NOME_DO_PADRAO, match=MatchAny()))

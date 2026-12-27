@@ -32,6 +32,7 @@ from hefesto_dualsense4unix.profiles.schema import (
     RumbleConfig,
 )
 from hefesto_dualsense4unix.utils import xdg_paths
+from hefesto_dualsense4unix.utils.maquina import gravar_o_computador
 from tests.unit import apoio_o_mapa_das_conexoes_cabe_na_aba as vizinha
 from tests.unit.apoio_cada_motor_tem_o_seu_multiplicador import _Handlers
 from tests.unit.test_aba01_jogar import CLARO
@@ -202,6 +203,23 @@ class TestAPintura:
         assert (coluna["haptico-escolha"], coluna["imersao-escolha"]) == (mostra, mostra)
         rumble = _rumble_do_disco(jogador)
         assert rumble is not None and rumble.efeito_imersao == "coice"
+
+    @em_todo_controle
+    @pytest.mark.parametrize(("estilo", "mostra"), [(None, "sem_efeito"), ("souls", "do_estilo")])
+    def test_a_lista_nao_mostra_no_jogo_o_efeito_guardado_no_computador(
+            self, perfis: Path, estilo: str | None, mostra: str, transporte: str, jogador: int,
+    ) -> None:
+        assert gravar_o_computador({"controles": {_uniq(jogador): {"rumble": {
+            "efeito_haptico": "guarda", "efeito_imersao": "coice", "motor_forte_pct": 50}}}})
+        _guardar(estilo=estilo)
+        ctx = _ctx("Ensaio", transporte, jogador)
+        coluna = _coluna(ctx, jogador)
+        assert (coluna["haptico-escolha"], coluna["imersao-escolha"]) == (mostra, mostra)
+        rumble = _rumble_do_disco(jogador)
+        assert rumble is not None and rumble.motor_forte_pct == 50
+        _gesto("efeito-imersao")(ctx, {"uniq": _uniq(jogador), "valor": "onda"}, _ponte(jogador))
+        coluna = _coluna(ctx, jogador)
+        assert (coluna["haptico-escolha"], coluna["imersao-escolha"]) == (mostra, "onda")
 
     @pytest.mark.parametrize("jogador", JOGADORES)
     def test_valor_que_a_lista_nao_conhece_volta_ao_traco_e_o_do_estilo_fica(

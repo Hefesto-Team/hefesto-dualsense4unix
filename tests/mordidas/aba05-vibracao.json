@@ -180,6 +180,13 @@
       "de": "#mod-janela .mj-vc-grupo { font-size:11px;color:var(--rot-campo);margin:0 2px 0 4px }\n",
       "para": "#mod-janela .mj-vc-grupo { font-size:11px;color:var(--green);margin:0 2px 0 4px }\n",
       "antigos": []
+    },
+    {
+      "o_que": "a lista do jogo que mostra o efeito guardado no computador é acusada",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/o_padrao_do_computador.py",
+      "de": "            if de_jogo:\n                campos = {c: v for c, v in campos.items() if c not in _so_do_jogo(secao)}\n",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": []

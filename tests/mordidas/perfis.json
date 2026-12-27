@@ -664,6 +664,20 @@
       "de": "carregado, profile, gravar=not apagando_o_freestyle)",
       "para": "carregado, profile, gravar=True)",
       "antigos": []
+    },
+    {
+      "o_que": "o Freestyle que perde o efeito guardado no computador é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/o_padrao_do_computador.py",
+      "de": "de_jogo=not sem_perfil and not e_o_freestyle(perfil.name))",
+      "para": "de_jogo=not sem_perfil)",
+      "antigos": []
+    },
+    {
+      "o_que": "sem perfil ativo, o efeito guardado no computador que se cala é acusado",
+      "arquivo": "src/hefesto_dualsense4unix/profiles/o_padrao_do_computador.py",
+      "de": "perfil_que_vale(perfil_vazio(), computador, sem_perfil=True)",
+      "para": "perfil_que_vale(perfil_vazio(), computador)",
+      "antigos": []
     }
   ],
   "nao_mordem": [
@@ -681,7 +695,7 @@
     }
   ],
   "teto_de_letras": {
-    "valor": 77578,
-    "porque": "as réguas da NA-LISTA-DE-PERFIS-SO-ENTRA-JOGO-01 (o atalho do lançador não vira perfil nem último jogo; o perfil semeado errado sai com cópia e o editado fica; o jogo conhecido que registra link ganha perfil; da extensão só entram os jogos, pela porta, pelo leitor, no emulador e com o nome do mod) e o caso da O-PERFIL-ATIVO-QUE-SAIU-DA-PASTA-SAI-DE-CENA-01 somam às 57 944 letras que a área tinha; nenhuma outra área do serviço tem folga para elas Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 68271 letras.; e a chave do programa confere a assinatura publicada das receitas, da A-CHAVE-DAS-RECEITAS-NO-PROGRAMA-E-A-DO-REPOSITORIO-01 Em 25/12/2026 a costura do lote soma testes de dois ramos: 72643 letras. Em 25/12/2026 a costura do lote soma testes de dois ramos: 72661 letras. Em 25/12/2026, os casos do jogo que mudou de janela. Em 26/12/2026, os três casos do perfil que já casa a janela do jogo de lançador (O-PERFIL-QUE-JA-CASA-A-JANELA-E-O-DONO-DO-JOGO-01): 77578 letras."
+    "valor": 78451,
+    "porque": "as réguas da NA-LISTA-DE-PERFIS-SO-ENTRA-JOGO-01 (o atalho do lançador não vira perfil nem último jogo; o perfil semeado errado sai com cópia e o editado fica; o jogo conhecido que registra link ganha perfil; da extensão só entram os jogos, pela porta, pelo leitor, no emulador e com o nome do mod) e o caso da O-PERFIL-ATIVO-QUE-SAIU-DA-PASTA-SAI-DE-CENA-01 somam às 57 944 letras que a área tinha; nenhuma outra área do serviço tem folga para elas Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 68271 letras.; e a chave do programa confere a assinatura publicada das receitas, da A-CHAVE-DAS-RECEITAS-NO-PROGRAMA-E-A-DO-REPOSITORIO-01 Em 25/12/2026 a costura do lote soma testes de dois ramos: 72643 letras. Em 25/12/2026 a costura do lote soma testes de dois ramos: 72661 letras. Em 25/12/2026, os casos do jogo que mudou de janela. Em 26/12/2026, os três casos do perfil que já casa a janela do jogo de lançador (O-PERFIL-QUE-JA-CASA-A-JANELA-E-O-DONO-DO-JOGO-01): 77578 letras. Em 26/12/2026, o caso do efeito do computador que vale no Freestyle e sem perfil: 78451 letras."
   }
 }

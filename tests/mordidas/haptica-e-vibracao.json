@@ -504,6 +504,13 @@
    "de": "PISO_DOS_MOTORES_NO_PCM = 128",
    "para": "PISO_DOS_MOTORES_NO_PCM = 127",
    "antigos": []
+  },
+  {
+   "o_que": "o efeito guardado no computador que toca num jogo em que ninguém o escolheu é acusado",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/o_padrao_do_computador.py",
+   "de": "            if de_jogo:\n                campos = {c: v for c, v in campos.items() if c not in _so_do_jogo(secao)}\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -513,7 +520,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 361200,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. Em 26/12 entraram os três testes da escuta dos motores, que dizem quando o jogo manda a háptica, e as conferências do piso, da vibração tirada do som e da releitura."
+  "valor": 362409,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. Em 26/12 entraram os três testes da escuta dos motores, que dizem quando o jogo manda a háptica, e as conferências do piso, da vibração tirada do som e da releitura.; Em 26/12/2026, o caso do efeito guardado no computador que só toca no jogo em que foi escolhido: 358590 letras."
  }
 }

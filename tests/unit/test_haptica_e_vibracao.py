@@ -6595,6 +6595,33 @@ def test_o_motor_de_epoca_so_inventa_vibracao_fora_do_automatico() -> None:
     assert tv.escolhas_do_perfil(vista, frozenset({"x"})) == {}
 
 
+@_MODOS
+@pytest.mark.parametrize("rota", ["motor", "audio"])
+@pytest.mark.parametrize("quantos", [1, 4])
+@pytest.mark.parametrize("efeito", [{"efeito_imersao": "tranco"}, {"efeito_haptico": "grao"}])
+def test_o_efeito_guardado_no_computador_so_toca_no_jogo_em_que_foi_escolhido(
+    monkeypatch: pytest.MonkeyPatch, backend: str, rota: str, quantos: int, efeito: dict[str, str],
+) -> None:
+    from hefesto_dualsense4unix.profiles.o_padrao_do_computador import perfil_que_vale
+    from hefesto_dualsense4unix.utils.maquina import ComputadorDeclarado
+
+    mesa = _MesaDoModo(monkeypatch, backend, rota, quantos)
+    guardado = {u.replace(":", ""): {"rumble": efeito} for u in mesa.quem}
+    computador = ComputadorDeclarado.model_validate({"controles": guardado})
+    for modo in (None, "personalizado"):
+        for no_jogo in (False, True):
+            jogo = Profile.model_validate({
+                "name": "Souls", "match": {"type": "manual"},
+                "rumble": {"modo": modo} if modo else {},
+                "controllers": guardado if no_jogo else None})
+            monkeypatch.setattr(tv, "_VISTA_LIDA", ("Souls", perfil_que_vale(jogo, computador)))
+            mesa.passo.reler_no_proximo_tique()
+            mesa.controller.escritas.clear()
+            mesa.alto_falante.escritas.clear()
+            tocou = mesa.apertar_o_r2(*mesa.quem)
+            assert tocou == (set(mesa.quem) if no_jogo else set()), (modo, no_jogo)
+
+
 def test_o_diario_diz_uma_vez_por_mudanca_o_que_toca_sozinho_e_por_que(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
