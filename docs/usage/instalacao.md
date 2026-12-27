@@ -200,7 +200,7 @@ controles segue sendo o `./install.sh`; o pacote é o atalho de quem não quer c
 |---|---|---|
 | `*.deb` | Ubuntu 22.04, 24.04 e 26.04, Debian 12 e 13 e as derivadas: há um por distribuição, construído e instalado na imagem limpa da própria distribuição, e o nome do arquivo diz qual (`hefesto-dualsense4unix_<versão>_amd64_py313_debian13.deb`); baixe o da sua, porque o `apt` recusa o de outro Python | baixe o novo e abra no instalador do sistema (`sudo apt install ./arquivo.deb`) |
 | `*.flatpak` | quem usa Flatpak; o bundle traz o que o Hefesto precisa dentro | baixe o novo e rode o mesmo `flatpak install --user arquivo.flatpak`; o `flatpak update` não busca o Hefesto, que não está no Flathub |
-| `*.AppImage` | qualquer distribuição x86\_64; só a linha de comando, sem a janela | baixe o novo, dê permissão de execução e abra |
+| `*.AppImage` | qualquer distribuição x86\_64; só a linha de comando, sem a janela | baixe o novo, dê permissão de execução e rode no terminal |
 | `*.whl` | quem quer o pacote Python num ambiente próprio | `pip install -U ./arquivo.whl` |
 | `*.tar.gz` | o código-fonte da versão, para quem empacota | baixe o novo |
 | `xgameruntime.dll` e `gameinput.dll` | ninguém: são as peças dos jogos do Xbox para PC (GDK) no Wine e no Proton, que o instalador e o atualizador buscam sozinhos | nada a fazer |

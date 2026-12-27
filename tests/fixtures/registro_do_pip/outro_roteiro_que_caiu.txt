@@ -1,0 +1,14 @@
+          subprocess.run([sys.executable, str(raiz / INTERFACE / "gerar.py"), *do_clone], check=True)
+        File "/usr/lib/python3.12/subprocess.py", line 571, in run
+          raise CalledProcessError(retcode, process.args,
+      subprocess.CalledProcessError: Command '['/home/quem-usa/hefesto-dualsense4unix/.venv/bin/python', '/home/quem-usa/hefesto-dualsense4unix/scripts/outro_passo.py']' returned non-zero exit status 1.
+      [end of output]
+
+  note: This error originates from a subprocess, and is likely not a problem with pip.
+error: metadata-generation-failed
+
+× Encountered error while generating package metadata.
+╰─> from file:///home/quem-usa/hefesto-dualsense4unix
+
+note: This is an issue with the package mentioned above, not pip.
+hint: See above for details.

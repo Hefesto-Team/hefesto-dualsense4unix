@@ -1,0 +1,81 @@
+  Preparing editable metadata (pyproject.toml): finished with status 'error'
+  error: subprocess-exited-with-error
+
+  × Preparing editable metadata (pyproject.toml) did not run successfully.
+  │ exit code: 1
+  ╰─> [65 lines of output]
+      Traceback (most recent call last):
+        File "/home/quem-usa/hefesto-dualsense4unix/src/hefesto_dualsense4unix/interface/gerar.py", line 125, in <module>
+          sys.exit(main(sys.argv[1:]))
+                   ^^^^^^^^^^^^^^^^^^
+        File "/home/quem-usa/hefesto-dualsense4unix/src/hefesto_dualsense4unix/interface/gerar.py", line 120, in main
+          print(f"{len(gerar())} páginas geradas em {PASTA}")
+                       ^^^^^^^
+        File "/home/quem-usa/hefesto-dualsense4unix/src/hefesto_dualsense4unix/interface/gerar.py", line 86, in gerar
+          prontas = list(fila.map(lambda m: _rodar(m, tmp / m),
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        File "/usr/lib/python3.12/concurrent/futures/_base.py", line 619, in result_iterator
+          yield _result_or_cancel(fs.pop())
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        File "/usr/lib/python3.12/concurrent/futures/_base.py", line 317, in _result_or_cancel
+          return fut.result(timeout)
+                 ^^^^^^^^^^^^^^^^^^^
+        File "/usr/lib/python3.12/concurrent/futures/_base.py", line 456, in result
+          return self.__get_result()
+                 ^^^^^^^^^^^^^^^^^^^
+        File "/usr/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+          raise self._exception
+        File "/usr/lib/python3.12/concurrent/futures/thread.py", line 58, in run
+          result = self.fn(*self.args, **self.kwargs)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        File "/home/quem-usa/hefesto-dualsense4unix/src/hefesto_dualsense4unix/interface/gerar.py", line 86, in <lambda>
+          prontas = list(fila.map(lambda m: _rodar(m, tmp / m),
+                                            ^^^^^^^^^^^^^^^^^^
+        File "/home/quem-usa/hefesto-dualsense4unix/src/hefesto_dualsense4unix/interface/gerar.py", line 69, in _rodar
+          raise PaginaQueNaoSaiuError(
+      PaginaQueNaoSaiuError: 01-jogar.html: ding="utf-8")
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        File "/usr/lib/python3.12/pathlib.py", line 1029, in read_text
+          with self.open(mode='r', encoding=encoding, errors=errors) as f:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        File "/usr/lib/python3.12/pathlib.py", line 1015, in open
+          return io.open(self, mode, buffering, encoding, errors, newline)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      FileNotFoundError: [Errno 2] No such file or directory: '/home/quem-usa/hefesto-dualsense4unix/assets/control-svg/steam.svg'
+      Traceback (most recent call last):
+        File "/home/quem-usa/hefesto-dualsense4unix/.venv/lib/python3.12/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 201, in prepare_metadata_for_build_editable
+          hook = backend.prepare_metadata_for_build_editable
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      AttributeError: module 'hatchling.build' has no attribute 'prepare_metadata_for_build_editable'
+
+      During handling of the above exception, another exception occurred:
+
+      Traceback (most recent call last):
+        File "/home/quem-usa/hefesto-dualsense4unix/.venv/lib/python3.12/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 406, in <module>
+          main()
+        File "/home/quem-usa/hefesto-dualsense4unix/.venv/lib/python3.12/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 381, in main
+          json_out["return_val"] = hook(**hook_input["kwargs"])
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        File "/home/quem-usa/hefesto-dualsense4unix/.venv/lib/python3.12/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 210, in prepare_metadata_for_build_editable
+          whl_basename = build_hook(metadata_directory, config_settings)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        File "/tmp/pip-build-env-1sp2z_j4/overlay/lib/python3.12/site-packages/hatchling/build.py", line 83, in build_editable
+          return os.path.basename(next(builder.build(directory=wheel_directory, versions=["editable"])))
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        File "/tmp/pip-build-env-1sp2z_j4/overlay/lib/python3.12/site-packages/hatchling/builders/plugin/interface.py", line 158, in build
+          build_hook.initialize(version, build_data)
+        File "/home/quem-usa/hefesto-dualsense4unix/scripts/gerar_as_paginas.py", line 17, in initialize
+          subprocess.run([sys.executable, str(raiz / INTERFACE / "gerar.py"), *do_clone], check=True)
+        File "/usr/lib/python3.12/subprocess.py", line 571, in run
+          raise CalledProcessError(retcode, process.args,
+      subprocess.CalledProcessError: Command '['/home/quem-usa/hefesto-dualsense4unix/.venv/bin/python', '/home/quem-usa/hefesto-dualsense4unix/src/hefesto_dualsense4unix/interface/gerar.py']' returned non-zero exit status 1.
+      [end of output]
+
+  note: This error originates from a subprocess, and is likely not a problem with pip.
+error: metadata-generation-failed
+
+× Encountered error while generating package metadata.
+╰─> from file:///home/quem-usa/hefesto-dualsense4unix
+
+note: This is an issue with the package mentioned above, not pip.
+hint: See above for details.

@@ -20,7 +20,7 @@ TITULO_DA_AREA = re.compile(r'title:\s*"([^"]+)"\s*\n\s*labels:\s*\["área: ([^"
 OS_ARQUIVOS = """### Os arquivos desta versão
 
 - `.whl` e `.tar.gz`: o pacote Python (para o `pip`) e o código-fonte.
-- `.AppImage`: roda sem instalar; baixe, dê permissão de execução e abra.
+- `.AppImage`: só a linha de comando, sem a janela; baixe, dê permissão de execução e rode no terminal.
 - `.deb`: um para cada distribuição em suporte (Ubuntu 22.04, 24.04 e 26.04, Debian 12 e 13); o nome do arquivo diz a distribuição, e o `apt` instala o da sua.
 - `.flatpak`: o pacote Flatpak, com tudo o que o Hefesto precisa dentro.
 - `xgameruntime.dll` e `gameinput.dll`: as duas peças que fazem os jogos do Xbox para PC (GDK) falarem com o

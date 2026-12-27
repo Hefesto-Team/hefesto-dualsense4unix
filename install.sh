@@ -1879,9 +1879,11 @@ _pip_do_install() {
 
 _pip_a_causa() {
     local registro="$1"
-    if grep -qiE 'ResolutionImpossible|conflicting dependencies|incompatible with' "${registro}" 2>/dev/null; then
+    if grep -qE 'CalledProcessError: .*interface/gerar\.py' "${registro}" 2>/dev/null; then
+        printf 'tela\n'
+    elif grep -qiE 'ResolutionImpossible|conflicting dependencies|incompatible with' "${registro}" 2>/dev/null; then
         printf 'conflito\n'
-    elif grep -qiE 'fatal error:|\bgcc\b|g\+\+|\bcc1(plus)?\b|Python\.h|cannot find -l|error: command' "${registro}" 2>/dev/null; then
+    elif grep -qiE 'fatal error:|\bgcc\b|g\+\+|\bcc1(plus)?\b|Python\.h|cannot find -l|\berror: command' "${registro}" 2>/dev/null; then
         printf 'compilacao\n'
     elif grep -qiE 'NameResolutionError|Failed to resolve .[^ ]+. \(|Temporary failure in name resolution|Falha temporári[ao] na resolução de nome|Name or service not known|Nome ou serviço desconhecido|Network is unreachable|A rede está fora de alcance|Failed to establish a new connection|Connection (refused|reset|timed out|aborted)|ConnectTimeout|ReadTimeout|Max retries exceeded' "${registro}" 2>/dev/null; then
         printf 'rede\n'
@@ -1900,6 +1902,7 @@ _pip_a_frase() {
     case "$(_pip_a_causa "$1")" in
         rede)       printf 'pip install do pacote falhou por falta de rede ou do índice de pacotes do Python — verifique a conexão e reexecute' ;;
         compilacao) printf 'pip install do pacote falhou ao compilar uma biblioteca — faltam o compilador ou os cabeçalhos do Python (build-essential e python3-dev, ou o equivalente da distribuição)' ;;
+        tela)       printf 'a pasta do Hefesto não traz tudo de que a janela é feita — baixe de novo a versão publicada mais recente e reexecute' ;;
         conflito)   printf 'pip install do pacote falhou por versões em conflito entre as dependências' ;;
         python)     printf 'pip install do pacote falhou: o Hefesto ou uma dependência dele pede um Python mais novo que o desta .venv (o Hefesto pede o %s ou mais novo)' "${PYTHON_MINIMO:-3.10}" ;;
         *)          printf 'pip install do pacote falhou' ;;

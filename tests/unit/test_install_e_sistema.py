@@ -1333,6 +1333,8 @@ REGISTROS = RAIZ / "tests" / "fixtures" / "registro_do_pip"
     ("falta_o_compilador.txt", "compilacao"),
     ("rede_que_volta_e_falta_o_compilador.txt", "compilacao"),
     ("conflito.txt", "conflito"),
+    ("falta_um_desenho_da_tela.txt", "tela"),
+    ("outro_roteiro_que_caiu.txt", "outra"),
 ])
 def test_a_causa_do_pip_e_a_do_registro(registro, causa):
     roteiro = f'{_trecho("_pip_a_causa() {", "}", True)}\n_pip_a_causa "{REGISTROS / registro}"'

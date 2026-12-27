@@ -207,6 +207,13 @@
       "de": "check_a_fonte_gera_a_tela.py --publicada HEAD",
       "para": "check_a_fonte_gera_a_tela.py HEAD",
       "antigos": []
+    },
+    {
+      "o_que": "as notas da versão voltam a mandar abrir o AppImage, que não tem janela",
+      "arquivo": "scripts/release/changelog.py",
+      "de": "- `.AppImage`: só a linha de comando, sem a janela; baixe, dê permissão de execução e rode no terminal.\n",
+      "para": "- `.AppImage`: roda sem instalar; baixe, dê permissão de execução e abra.\n",
+      "antigos": []
     }
   ],
   "nao_mordem": []

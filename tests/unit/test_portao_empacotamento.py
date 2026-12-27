@@ -469,6 +469,13 @@ def test_a_release_publica_onde_esta_o_fonte_de_terceiros(tmp_path: Path) -> Non
     assert f"`{FONTES}`" in (RELEASE / "changelog.py").read_text(encoding="utf-8")
 
 
+def test_as_notas_da_versao_dizem_que_o_appimage_nao_abre_janela() -> None:
+    notas = (RELEASE / "changelog.py").read_text(encoding="utf-8")
+    pagina = (RAIZ / "docs/usage/instalacao.md").read_text(encoding="utf-8")
+    for linha in (re.search(r"^- `\.AppImage`:.*$", notas, re.M), re.search(r"^\| `\*\.AppImage` \|.*$", pagina, re.M)):
+        assert linha and "sem a janela" in linha[0] and "rode no terminal" in linha[0], linha
+
+
 def test_o_fluxo_do_enxuto_baixa_o_roteiro_desta_arvore():
     roteiro = (RAIZ / "scripts/enxuto.py").read_bytes()
     certo = {
