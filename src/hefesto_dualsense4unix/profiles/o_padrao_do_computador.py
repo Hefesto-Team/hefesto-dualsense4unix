@@ -24,6 +24,7 @@ from hefesto_dualsense4unix.utils.maquina import (
     CAMPOS_DO_CONTROLE_NO_COMPUTADOR,
     CAMPOS_GLOBAIS_DO_GATILHO_NO_COMPUTADOR,
     CAMPOS_GUARDADOS_POR_CONTROLE_NO_COMPUTADOR,
+    MARCAS_DO_COMPUTADOR,
 )
 
 logger = get_logger(__name__)
@@ -1202,6 +1203,62 @@ def migrar_uma_vez() -> dict[str, int] | None:
     return saidas
 
 
+def _a_tecla_do_ps(escolhas: Mapping[str, str] | None) -> str | None:
+    from hefesto_dualsense4unix.core.acoes_de_botao import BOTAO_PS, o_ps_digita
+
+    token = (escolhas or {}).get(BOTAO_PS)
+    return token if o_ps_digita(token) else None
+
+
+def _as_teclas_do_ps_nos_perfis() -> dict[str, str]:
+    from hefesto_dualsense4unix.profiles import loader
+    from hefesto_dualsense4unix.utils.session import resolve_boot_profile
+
+    ativo = resolve_boot_profile()
+    if ativo is not None:
+        try:
+            tecla = _a_tecla_do_ps(loader.load_profile(ativo).button_actions)
+            return {tecla: ativo} if tecla else {}
+        except Exception as exc:
+            logger.warning("ps_perfil_ativo_ilegivel", perfil=ativo, err=str(exc)[:200])
+    achadas: dict[str, str] = {}
+    for perfil in loader.load_all_profiles():
+        tecla = _a_tecla_do_ps(perfil.button_actions)
+        if tecla:
+            achadas.setdefault(tecla, perfil.name)
+    return achadas
+
+
+def a_tecla_do_ps_sobe_ao_computador() -> str | None:
+    from hefesto_dualsense4unix.core import acoes_do_gesto as ag
+    from hefesto_dualsense4unix.utils.maquina import carregar_maquina, gravar_maquina
+
+    maquina = carregar_maquina()
+    if not maquina.computador.migrado or maquina.computador.ps_global:
+        return None
+    ps = ag.tabela(maquina)[ag.GESTO_DO_PS]
+    achadas: dict[str, str] = {}
+    if ps.tecla is None and (ps.faz == ag.NADA or not ps.declarada):
+        do_computador = _a_tecla_do_ps(maquina.computador.global_.button_actions)
+        if do_computador:
+            achadas = {do_computador: COMPUTADOR}
+        elif ps.declarada:
+            achadas = _as_teclas_do_ps_nos_perfis()
+    mudanca: dict[str, Any] = {COMPUTADOR: {"ps_global": True}}
+    tecla = next(iter(achadas)) if len(achadas) == 1 else None
+    if achadas:
+        mudanca["gestos"] = {
+            ag.GESTO_DO_PS: {"faz": ag.NADA, "tecla": tecla} if tecla else None}
+    if not gravar_maquina(mudanca):
+        logger.warning("ps_do_computador_nao_gravado")
+        return None
+    if tecla:
+        logger.info("ps_subiu_ao_computador", tecla=tecla, de=achadas[tecla])
+    elif achadas:
+        logger.info("ps_com_mais_de_uma_tecla_ficou_no_de_fabrica", teclas=sorted(achadas))
+    return tecla
+
+
 def _identidades(perfil: Profile, uniq: object) -> list[str]:
     if uniq is not None:
         identidade = chave(uniq)
@@ -1267,8 +1324,9 @@ def voltar_o_computador_ao_de_fabrica(cartao: str, uniq: object = None) -> None:
 def restaurar_o_computador() -> bool:
     from hefesto_dualsense4unix.utils.maquina import gravar_o_computador
 
-    migrado = o_computador().migrado
-    feito = gravar_o_computador({"migrado": True} if migrado else {})
+    computador = o_computador()
+    feito = gravar_o_computador(
+        {marca: True for marca in MARCAS_DO_COMPUTADOR if getattr(computador, marca)})
     if feito:
         logger.info("computador_de_fabrica")
     else:
@@ -1284,6 +1342,7 @@ __all__ = [
     "SECOES",
     "SUFIXO_DA_COPIA",
     "Secao",
+    "a_tecla_do_ps_sobe_ao_computador",
     "carregar_o_que_vale",
     "ceder_ao_computador",
     "chave",

@@ -2404,7 +2404,7 @@ NASCIMENTO_DOS_CAMPOS: dict[str, Nascimento] = {
     "ProfileAtivacaoConfig.ps_travado_ms": Nascimento(
         E_CONTRATO,
         "Zero = o gesto do PS pede os dois botões juntos, como sempre. 600 ms é a proposta de "
-        "fábrica ao ligar, e o PS sozinho passa a esperar esse tempo para abrir a Steam.",
+        "fábrica ao ligar, e o PS sozinho passa a esperar esse tempo para agir.",
     ),
     "ProfileAtivacaoConfig.sequencia": Nascimento(
         E_CONTRATO, "Mapa vazio = nenhum botão toca sequência; só existe por gesto de quem joga."

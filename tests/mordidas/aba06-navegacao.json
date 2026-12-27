@@ -211,6 +211,34 @@
       "de": "    return juntos + [(g, ops) for g, ops in ACOES_GESTO if not g]",
       "para": "    return juntos + [(g, ops) for g, ops in ACOES_GESTO]",
       "antigos": []
+    },
+    {
+      "o_que": "a linha do PS mostra a tecla do computador",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a06_navegacao.py",
+      "de": "    return str(escolha.tecla or escolha.faz)",
+      "para": "    return str(escolha.faz)",
+      "antigos": []
+    },
+    {
+      "o_que": "a tecla do PS se grava no computador",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a06_navegacao.py",
+      "de": "{\"faz\": ag.NADA, \"tecla\": token}",
+      "para": "{\"faz\": ag.NADA}",
+      "antigos": []
+    },
+    {
+      "o_que": "escolher «Nada» no PS tira a tecla",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a06_navegacao.py",
+      "de": "        declarado[\"tecla\"] = None\n",
+      "para": "        pass\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o ato do PS não vira opção de atalho",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a06_navegacao.py",
+      "de": "token not in acoes.ACOES and token not in ag.ACOES",
+      "para": "token not in acoes.ACOES",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

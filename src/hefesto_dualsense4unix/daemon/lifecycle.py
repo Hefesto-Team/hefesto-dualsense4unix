@@ -406,7 +406,7 @@ class DaemonConfig:
     gamepad_caminho_global: str | None = None
     coop_enabled: bool = True
     keyboard_emulation_enabled: bool = True
-    ps_button_action: Literal["steam", "none", "custom"] = "steam"
+    ps_button_action: Literal["fabrica", "steam", "none", "custom"] = "fabrica"
     ps_button_command: list[str] = field(default_factory=list)
     rumble_active: tuple[int, int] | None = None
     rumble_active_uniq: str | None = None
@@ -741,10 +741,15 @@ class Daemon:
             uniqs_declarados,
             uniqs_recusados,
         )
-        from hefesto_dualsense4unix.profiles.o_padrao_do_computador import migrar_uma_vez
+        from hefesto_dualsense4unix.profiles.o_padrao_do_computador import (
+            a_tecla_do_ps_sobe_ao_computador,
+            migrar_uma_vez,
+        )
         from hefesto_dualsense4unix.utils.maquina import carregar_maquina
         with contextlib.suppress(Exception):
             await asyncio.to_thread(migrar_uma_vez)
+        with contextlib.suppress(Exception):
+            await asyncio.to_thread(a_tecla_do_ps_sobe_ao_computador)
         self._maquina = carregar_maquina()
         self.config.orcamento_da_mesa = lambda: self._maquina.orcamento.teto
         from hefesto_dualsense4unix.profiles.schema import (

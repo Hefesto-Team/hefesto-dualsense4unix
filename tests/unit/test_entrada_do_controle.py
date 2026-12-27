@@ -6876,9 +6876,9 @@ A_REGRA_DO_PS = "D-2412-O-PS-DA-CHEGADA-ESPERA-SOLTAR"
 
 O_QUE_O_PS_FAZ: tuple[tuple[str, dict[str, str], list[str]], ...] = (
     ("none", {"faz": "abrir_a_steam"}, ["steam", "extensao"]),
-    ("steam", {"faz": "nada"}, ["extensao"]),
+    ("steam", {"faz": "nada", "tecla": "KEY_E"}, ["extensao"]),
     ("steam", {"faz": "script", "script": "/nao/existe/ps"}, ["/nao/existe/ps", "extensao"]),
-    ("steam", {"faz": "nada"}, ["/nao/existe/combinacao", "extensao"]),
+    ("steam", {"faz": "nada", "tecla": "KEY_E"}, ["/nao/existe/combinacao", "extensao"]),
 )
 
 
@@ -6996,7 +6996,6 @@ class _MesaDaChegada:
             emit=lambda ev, valor, syn=True: self.gravador.write(*ev, valor), syn=lambda: None)
         if modo == "mouse_e_teclado":
             self.daemon._keyboard_device = self.teclado
-            hotkey.definir_acao_do_ps(self.daemon, "KEY_E")
 
     def tique(self, quantos: int) -> None:
         for _ in range(quantos):
@@ -7111,8 +7110,9 @@ def test_o_ps_da_chegada_espera_soltar_e_o_aperto_seguinte_faz_o_da_navegacao(
     if modo != "mouse_e_teclado" and lugar != "passivo":
         onde |= {"controle", "entrega à parte"}
     esperado: list[Any] = []
-    for _, _, feitos in O_QUE_O_PS_FAZ:
-        digita = modo == "mouse_e_teclado" and "/nao/existe/combinacao" not in feitos
+    for _, escolha, feitos in O_QUE_O_PS_FAZ:
+        digita = (modo == "mouse_e_teclado" and "tecla" in escolha
+                  and "/nao/existe/combinacao" not in feitos)
         esperado += [([], set(), []), (feitos, onde | ({"tecla"} if digita else set()),
                                        [True, False] * 2)]
     assert visto == esperado, A_REGRA_DO_PS

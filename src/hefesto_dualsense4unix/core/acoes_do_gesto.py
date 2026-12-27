@@ -93,7 +93,7 @@ PADRAO: dict[str, str] = {
     "ps_baixo": PERFIL_ANTERIOR,
     "ps_r3": MODO_SEGUINTE,
     "ps_l3": NADA,
-    GESTO_DO_PS: ABRIR_A_STEAM,
+    GESTO_DO_PS: ABRIR_O_HEFESTO,
     "ps_triangle": TRAVAR_A_NAVEGACAO,
 }
 
@@ -131,6 +131,7 @@ class EscolhaDoGesto:
     faz: str
     script: str | None = None
     declarada: bool = False
+    tecla: str | None = None
 
 
 def _declarados(maquina: Any) -> Mapping[str, Any]:
@@ -185,7 +186,10 @@ def tabela(maquina: Any, extensoes: Collection[str] | None = None) -> dict[str, 
             fora[chave] = EscolhaDoGesto(NADA, None, True)
         elif ato_conhecido(faz):
             script = _campo(declarado, "script") if faz == SCRIPT else None
-            fora[chave] = EscolhaDoGesto(faz, script if isinstance(script, str) else None, True)
+            tecla = _campo(declarado, "tecla") if chave == GESTO_DO_PS and faz == NADA else None
+            fora[chave] = EscolhaDoGesto(
+                faz, script if isinstance(script, str) else None, True,
+                tecla if isinstance(tecla, str) else None)
         else:
             fora[chave] = EscolhaDoGesto(padrao_)
     return fora

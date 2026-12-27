@@ -951,14 +951,28 @@ class GestoDeclarado(BaseModel):
     faz: str
     script: str | None = None
     removido: bool | None = None
+    tecla: str | None = None
 
     @model_validator(mode="before")
     @classmethod
-    def _so_o_script_guarda_caminho(cls, valor: Any) -> Any:
-        from hefesto_dualsense4unix.core.acoes_do_gesto import SCRIPT
+    def _so_o_script_guarda_caminho_e_so_o_nada_guarda_tecla(cls, valor: Any) -> Any:
+        from hefesto_dualsense4unix.core.acoes_do_gesto import NADA, SCRIPT
 
-        if isinstance(valor, Mapping) and valor.get("faz") != SCRIPT and "script" in valor:
-            return {k: v for k, v in valor.items() if k != "script"}
+        if not isinstance(valor, Mapping):
+            return valor
+        sobra = {c for c, do_ato in (("script", SCRIPT), ("tecla", NADA))
+                 if valor.get("faz") != do_ato}
+        return {k: v for k, v in valor.items() if k not in sobra}
+
+    @field_validator("tecla")
+    @classmethod
+    def _a_tecla_e_das_que_o_ps_digita(cls, valor: str | None) -> str | None:
+        from hefesto_dualsense4unix.core.acoes_de_botao import ACOES, o_ps_digita
+        from hefesto_dualsense4unix.profiles.schema import _e_combinacao_de_teclas
+
+        if valor is not None and not (
+                o_ps_digita(valor) and (valor in ACOES or _e_combinacao_de_teclas(valor))):
+            raise ValueError(f"o PS não digita {valor!r}")
         return valor
 
     @model_validator(mode="after")
@@ -1069,12 +1083,16 @@ class ComputadorGlobal(BaseModel):
         return self
 
 
+MARCAS_DO_COMPUTADOR: tuple[str, ...] = ("migrado", "ps_global")
+
+
 class ComputadorDeclarado(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
     global_: ComputadorGlobal = Field(default_factory=ComputadorGlobal, alias="global")
     controles: dict[str, ControllerOverrides] = Field(default_factory=dict)
     migrado: bool | None = None
+    ps_global: bool | None = None
 
     @field_validator("controles", mode="before")
     @classmethod
@@ -1129,8 +1147,9 @@ class ComputadorDeclarado(BaseModel):
         }
         if controles:
             saida["controles"] = controles
-        if self.migrado is not None:
-            saida["migrado"] = self.migrado
+        for marca in MARCAS_DO_COMPUTADOR:
+            if getattr(self, marca) is not None:
+                saida[marca] = getattr(self, marca)
         return saida
 
 
@@ -1286,6 +1305,10 @@ class MaquinaConfig(BaseModel):
                    else getattr(declarado, "faz", None))
             if chave == GESTO_DO_PS and extensao_do_ato(faz) is not None:
                 raise ValueError("o PS sozinho não faz o ato de uma extensão")
+            tecla = (declarado.get("tecla") if isinstance(declarado, Mapping)
+                     else getattr(declarado, "tecla", None))
+            if chave != GESTO_DO_PS and tecla is not None:
+                raise ValueError(f"{chave!r} não digita tecla: só o PS sozinho")
         return vivos
 
 
@@ -2063,8 +2086,8 @@ def _o_computador_que_ainda_vale(computador: Any) -> dict[str, Any] | None:
             for chave, entrada in controles.items()
             if _campo_isolado_passa("computador", {"controles": {chave: entrada}})
         }
-    if isinstance(computador.get("migrado"), bool):
-        saida["migrado"] = computador["migrado"]
+    saida.update({m: computador[m] for m in MARCAS_DO_COMPUTADOR
+                  if isinstance(computador.get(m), bool)})
     return saida
 
 

@@ -266,7 +266,6 @@ class ProfileManager:
     keyboard_device: object | None = None
     keyboard_device_provider: Callable[[], object | None] | None = None
     mouse_device_provider: Callable[[], object | None] | None = None
-    ps_action_sink: Callable[[str | None], object] | None = None
     mouse_applier: Callable[..., object] | None = None
     suppression_applier: Callable[..., object] | None = None
     mode_applier: Callable[..., object] | None = None
@@ -630,22 +629,9 @@ class ProfileManager:
         except Exception as exc:
             logger.debug("auto_player_colors_configure_falhou", err=str(exc))
 
-    def _empurrar_o_ps(self, profile: Profile) -> None:
-        empurrar = self.ps_action_sink
-        if empurrar is None:
-            return
-        from hefesto_dualsense4unix.core.acoes_de_botao import acao_do_ps
-
-        try:
-            empurrar(acao_do_ps(profile.button_actions))
-        except Exception as exc:
-            logger.warning(
-                "ps_action_push_failed", profile=profile.name, err=str(exc))
-
     def apply_button_actions(
         self, profile: Profile, *, relatorio: dict[str, str] | None = None
     ) -> None:
-        self._empurrar_o_ps(profile)
         if profile.button_actions is None:
             self._mouse_ao_de_fabrica(profile)
             if relatorio is not None:
@@ -2595,17 +2581,6 @@ def _o_modo_em_vigor_do_daemon(daemon: Any) -> dict[str, Any]:
     return secao_do_modo_vigente(daemon)
 
 
-def _canal_do_ps(daemon: Any) -> Callable[[str | None], None]:
-    def _empurra(token: str | None) -> None:
-        if daemon is None:
-            return
-        from hefesto_dualsense4unix.daemon.subsystems.hotkey import definir_acao_do_ps
-
-        definir_acao_do_ps(daemon, token)
-
-    return _empurra
-
-
 def gerente_do_daemon(
     daemon: Any,
     *,
@@ -2617,7 +2592,6 @@ def gerente_do_daemon(
         "controller": controller if controller is not None else daemon.controller,
         "keyboard_device_provider": lambda: getattr(daemon, "_keyboard_device", None),
         "mouse_device_provider": lambda: getattr(daemon, "_mouse_device", None),
-        "ps_action_sink": _canal_do_ps(daemon),
     }
     if store is not None:
         argumentos["store"] = store

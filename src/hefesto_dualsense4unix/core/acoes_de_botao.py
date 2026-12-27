@@ -101,11 +101,14 @@ ACOES: dict[str, tuple[str, str]] = {
 }
 
 
-def o_ps_aceita(token: str) -> bool:
-    if token == TOKEN_SEM_TECLA:
-        return True
+def o_ps_digita(token: str | None) -> bool:
     teclado_na_tela = {TOKEN_TOGGLE_OSK, TOKEN_OPEN_OSK, TOKEN_CLOSE_OSK}
-    return all(p.startswith("KEY_") or p in teclado_na_tela for p in token.split("+"))
+    return bool(token) and all(
+        p.startswith("KEY_") or p in teclado_na_tela for p in str(token).split("+"))
+
+
+def o_ps_aceita(token: str) -> bool:
+    return token == TOKEN_SEM_TECLA or o_ps_digita(token)
 
 SEM_ATENDENTE: frozenset[str] = frozenset({TOKEN_PROGRAMA})
 
@@ -142,13 +145,6 @@ def _do_teclado(botao: str) -> str | None:
     if not ligacao:
         return None
     return "+".join(ligacao)
-
-
-def acao_do_ps(escolhas: dict[str, str] | None) -> str | None:
-    if not escolhas:
-        return None
-    token = escolhas.get(BOTAO_PS)
-    return str(token) if token else None
 
 
 def padrao() -> dict[str, str]:
@@ -192,7 +188,7 @@ def tabela_efetiva(
     if escolhas:
         tabela.update(
             {b: a for b, a in sem_o_que_ninguem_faz(escolhas).items()
-             if b in tabela or b in DO_EDGE})
+             if b != BOTAO_PS and (b in tabela or b in DO_EDGE)})
     return tabela
 
 
@@ -375,11 +371,11 @@ __all__ = [
     "TOKEN_SETAS",
     "TOKEN_STEAM",
     "TOKEN_WASD",
-    "acao_do_ps",
     "botoes_calados",
     "direcoes_apertadas",
     "nome_da_direcao",
     "o_ps_aceita",
+    "o_ps_digita",
     "padrao",
     "por_grupo",
     "resolver",

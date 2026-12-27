@@ -5612,18 +5612,18 @@ def _daemon_k14(
     suprimido: bool = False,
     nativo: bool = False,
     teclado: Any = None,
-    escolha_do_perfil: str | None = None,
+    tecla: str | None = None,
 ) -> Any:
-    d = SimpleNamespace(
+    gestos = {"ps": {"faz": "nada", "tecla": tecla}} if tecla else {}
+    return SimpleNamespace(
         config=SimpleNamespace(
             ps_button_action=acao_da_maquina, ps_button_command=comando or []
         ),
         _emulation_suppressed=suprimido,
         store=SimpleNamespace(native_mode_active=nativo),
         _keyboard_device=teclado,
+        _maquina=mq.MaquinaConfig.model_validate({"gestos": gestos}),
     )
-    hotkey.definir_acao_do_ps(d, escolha_do_perfil)
-    return d
 
 
 @pytest.fixture
@@ -5673,6 +5673,12 @@ def test_o_de_fabrica_da_linha_do_ps_e_nenhuma_tecla():
     assert acoes.rotulo(acoes.padrao()["ps"]) == "— Sem tecla —"
 
 
+def test_a_tecla_do_perfil_no_ps_nao_vale_e_o_arquivo_a_guarda():
+    escolhas = {"ps": "KEY_F11", "cross": "KEY_E"}
+    assert acoes.tabela_efetiva(escolhas) == {**acoes.padrao(), "cross": "KEY_E"}
+    assert acoes.sem_o_que_ninguem_faz(escolhas) == escolhas
+
+
 def test_o_ps_nao_cai_na_terceira_sacola():
     for escolhas in (None, {"ps": acoes.TOKEN_STEAM}, {"ps": "KEY_F11"}):
         do_mouse, do_teclado, sem_dono = acoes.resolver(escolhas)
@@ -5694,94 +5700,27 @@ def test_as_outras_vinte_e_uma_linhas_continuam_como_eram():
     assert teclado.get("l2") == ("KEY_ESC",)
 
 
-def test_a_porta_do_ps_distingue_o_calado_do_nada():
-    assert acoes.acao_do_ps(None) is None
-    assert acoes.acao_do_ps({}) is None
-    assert acoes.acao_do_ps({"cross": "KEY_ESC"}) is None
-    assert acoes.acao_do_ps({"ps": acoes.TOKEN_NADA}) == acoes.TOKEN_NADA
-    assert acoes.acao_do_ps({"ps": "KEY_F11"}) == "KEY_F11"
-
-
-def test_o_perfil_empurra_a_escolha_do_ps():
-    recebidos: list[str | None] = []
-    gerente = _gerente_k14(ps_action_sink=recebidos.append)
-    gerente.apply_button_actions(_perfil(button_actions={"ps": "KEY_F11"}))
-    assert recebidos == ["KEY_F11"], (
-        f"o perfil guardava `KEY_F11` no PS e o canal recebeu {recebidos!r} — "
-        f"a escolha ficou no disco e não chegou a quem a atende.")
-
-
-def test_o_perfil_sem_opiniao_apaga_a_escolha_de_ontem():
-    recebidos: list[str | None] = []
-    gerente = _gerente_k14(ps_action_sink=recebidos.append)
-    gerente.apply_button_actions(_perfil(button_actions={"ps": "KEY_F11"}))
-    gerente.apply_button_actions(_perfil())
-    assert recebidos == ["KEY_F11", None], (
-        f"o canal recebeu {recebidos!r}: o perfil sem opinião não devolveu o "
-        f"PS ao degrau da máquina.")
-
-
-def test_o_empurrao_do_ps_nao_espera_device_de_mouse():
-    recebidos: list[str | None] = []
-    relatorio: dict[str, str] = {}
-    gerente = _gerente_k14(ps_action_sink=recebidos.append, mouse_device_provider=lambda: None)
-    gerente.apply_button_actions(
-        _perfil(button_actions={"ps": "KEY_F11"}), relatorio=relatorio)
-    assert relatorio["button_actions"] == "ignorado_sem_device"
-    assert recebidos == ["KEY_F11"]
-
-
-def test_o_canal_quebrado_nao_derruba_a_ativacao():
-    def _explode(_token: str | None) -> None:
-        raise RuntimeError("o canal caiu")
-
-    gerente = _gerente_k14(ps_action_sink=_explode)
-    gerente.apply_button_actions(_perfil(button_actions={"ps": "KEY_F11"}))
-
-
-def test_o_canal_do_ps_chega_pela_fabrica_do_gerente():
-    from hefesto_dualsense4unix.profiles.manager import gerente_do_daemon
-
-    daemon = _daemon_k14()
-    gerente = gerente_do_daemon(
-        daemon, controller=SimpleNamespace(), store=SimpleNamespace())
-    assert gerente.ps_action_sink is not None
-    gerente.ps_action_sink("KEY_F11")
-    assert hotkey.acao_do_ps_do_perfil(daemon) == "KEY_F11"
-
-
 def test_o_ps_digita_de_verdade_pelo_teclado_virtual(steam):
     teclado, dev = _teclado()
-    daemon = _daemon_k14(teclado=teclado, escolha_do_perfil="KEY_F11")
+    daemon = _daemon_k14(teclado=teclado, tecla="KEY_F11")
     gesto = hotkey.build_ps_solo_callback(daemon)
     gesto()
     assert gesto.esperar(5.0)
     assert dev.emitidos == [("KEY_F11", 1), ("KEY_F11", 0)], (
         f"o device recebeu {dev.emitidos!r} — o toque no PS tinha de emitir "
         f"F11 e soltá-lo.")
-    assert steam == ["steam"], "e sem parar de abrir a Steam, como o produto decide."
+    assert steam == []
 
 
 def test_o_ps_digita_combo(steam):
     teclado, dev = _teclado()
-    daemon = _daemon_k14(teclado=teclado, escolha_do_perfil="KEY_LEFTALT+KEY_TAB")
+    daemon = _daemon_k14(teclado=teclado, tecla="KEY_LEFTALT+KEY_TAB")
     gesto = hotkey.build_ps_solo_callback(daemon)
     gesto()
     assert gesto.esperar(5.0)
     assert dev.emitidos == [
         ("KEY_LEFTALT", 1), ("KEY_TAB", 1), ("KEY_TAB", 0), ("KEY_LEFTALT", 0)], (
         "entrada.acao_de_tecla: a combinação")
-
-
-def test_o_perfil_vence_a_maquina_calada(steam):
-    teclado, dev = _teclado()
-    daemon = _daemon_k14(
-        acao_da_maquina="none", teclado=teclado, escolha_do_perfil="KEY_F11")
-    gesto = hotkey.build_ps_solo_callback(daemon)
-    gesto()
-    assert gesto.esperar(5.0)
-    assert dev.emitidos == [("KEY_F11", 1), ("KEY_F11", 0)]
-    assert steam == [], "e a máquina em `none` continua sem abrir a Steam."
 
 
 def test_a_maquina_calada_continua_calando_o_ps_sem_perfil(steam):
@@ -5794,37 +5733,9 @@ def test_a_maquina_calada_continua_calando_o_ps_sem_perfil(steam):
     assert steam == []
 
 
-def test_o_nada_antigo_do_perfil_nao_cala_o_sexto(steam):
-    teclado, dev = _teclado()
-    daemon = _daemon_k14(teclado=teclado, escolha_do_perfil=acoes.TOKEN_NADA)
-    gesto = hotkey.build_ps_solo_callback(daemon)
-    gesto()
-    assert gesto.esperar(5.0)
-    assert dev.emitidos == []
-    assert steam == ["steam"]
-
-
-def test_o_steam_antigo_do_perfil_nao_vence_o_sexto(steam):
-    daemon = _daemon_k14(acao_da_maquina="none", escolha_do_perfil=acoes.TOKEN_STEAM)
-    gesto = hotkey.build_ps_solo_callback(daemon)
-    gesto()
-    assert gesto.esperar(5.0)
-    assert steam == []
-
-
-def test_a_escolha_sem_atendente_nao_digita_e_nao_cala_a_maquina(steam):
-    teclado, dev = _teclado()
-    daemon = _daemon_k14(teclado=teclado, escolha_do_perfil=acoes.TOKEN_PROGRAMA)
-    gesto = hotkey.build_ps_solo_callback(daemon)
-    gesto()
-    assert gesto.esperar(5.0)
-    assert dev.emitidos == []
-    assert steam == ["steam"], "e o degrau da máquina continua de pé."
-
-
 def test_o_modo_jogo_pula_as_duas_metades(steam):
     teclado, dev = _teclado()
-    daemon = _daemon_k14(teclado=teclado, escolha_do_perfil="KEY_F11", suprimido=True)
+    daemon = _daemon_k14(teclado=teclado, tecla="KEY_F11", suprimido=True)
     gesto = hotkey.build_ps_solo_callback(daemon)
     gesto()
     assert gesto.esperar(5.0)
@@ -5834,7 +5745,7 @@ def test_o_modo_jogo_pula_as_duas_metades(steam):
 
 def test_o_modo_nativo_pula_as_duas_metades(steam):
     teclado, dev = _teclado()
-    daemon = _daemon_k14(teclado=teclado, escolha_do_perfil="KEY_F11", nativo=True)
+    daemon = _daemon_k14(teclado=teclado, tecla="KEY_F11", nativo=True)
     gesto = hotkey.build_ps_solo_callback(daemon)
     gesto()
     assert gesto.esperar(5.0)
@@ -5844,7 +5755,7 @@ def test_o_modo_nativo_pula_as_duas_metades(steam):
 
 def test_o_combo_continua_ganhando_do_solo(steam):
     teclado, dev = _teclado()
-    daemon = _daemon_k14(teclado=teclado, escolha_do_perfil="KEY_F11")
+    daemon = _daemon_k14(teclado=teclado, tecla="KEY_F11")
     trocou: list[str] = []
     gesto = hotkey.build_ps_solo_callback(daemon)
     mgr = HotkeyManager(
@@ -5862,7 +5773,7 @@ def test_o_combo_continua_ganhando_do_solo(steam):
 
 def test_segurar_para_religar_continua_nao_digitando(steam):
     teclado, dev = _teclado()
-    daemon = _daemon_k14(teclado=teclado, escolha_do_perfil="KEY_F11")
+    daemon = _daemon_k14(teclado=teclado, tecla="KEY_F11")
     gesto = hotkey.build_ps_solo_callback(daemon)
     mgr = HotkeyManager(
         on_ps_solo=gesto,
@@ -5875,43 +5786,21 @@ def test_segurar_para_religar_continua_nao_digitando(steam):
     assert steam == []
 
 
-def test_sem_teclado_virtual_o_ps_nao_digita_e_a_steam_continua(steam):
-    daemon = _daemon_k14(teclado=None, escolha_do_perfil="KEY_F11")
+def test_sem_teclado_virtual_o_ps_nao_digita(steam):
+    daemon = _daemon_k14(teclado=None, tecla="KEY_F11")
     gesto = hotkey.build_ps_solo_callback(daemon)
     gesto()
     assert gesto.esperar(5.0)
-    assert steam == ["steam"]
+    assert steam == []
 
 
 def test_o_teclado_parado_nao_conta_como_digitado(steam):
     teclado, dev = _teclado()
     teclado._device = None
     teclado._uinput_mod = None
-    daemon = _daemon_k14(teclado=teclado, escolha_do_perfil="KEY_F11")
+    daemon = _daemon_k14(teclado=teclado, tecla="KEY_F11")
     assert hotkey._digitar_o_ps(daemon, "KEY_F11") is False
     assert dev.emitidos == []
-
-
-def test_a_tecla_sai_antes_da_steam(steam, monkeypatch):
-    teclado, _dev = _teclado()
-    ordem = steam
-
-    def _anota_press(botao: str) -> None:
-        ordem.append("tecla")
-
-    monkeypatch.setattr(
-        UinputKeyboardDevice, "_emit_sequence_press", lambda _self, b: _anota_press(b))
-    monkeypatch.setattr(
-        UinputKeyboardDevice, "_emit_sequence_release", lambda _self, b: None)
-
-    daemon = _daemon_k14(teclado=teclado, escolha_do_perfil="KEY_F11")
-    gesto = hotkey.build_ps_solo_callback(daemon)
-    gesto()
-    assert gesto.esperar(5.0)
-    assert ordem == ["tecla", "steam"], (
-        f"a ordem medida foi {ordem!r}: a Steam roubou o foco antes de a tecla "
-        f"sair, e a tecla chegou à Steam em vez de chegar ao que estava na "
-        f"frente de quem joga.")
 
 
 def test_o_toque_nao_solta_o_que_estava_segurado(steam):
@@ -5920,7 +5809,7 @@ def test_o_toque_nao_solta_o_que_estava_segurado(steam):
     teclado.dispatch(frozenset({"circle"}))
     assert dev.emitidos == [("KEY_ENTER", 1)]
 
-    daemon = _daemon_k14(teclado=teclado, escolha_do_perfil="KEY_F11")
+    daemon = _daemon_k14(teclado=teclado, tecla="KEY_F11")
     gesto = hotkey.build_ps_solo_callback(daemon)
     gesto()
     assert gesto.esperar(5.0)
@@ -5935,7 +5824,7 @@ def test_o_toque_nao_solta_o_que_estava_segurado(steam):
 def test_o_binding_do_ps_nao_fica_no_device(steam):
     teclado, _dev = _teclado()
     antes = dict(teclado.bindings)
-    daemon = _daemon_k14(teclado=teclado, escolha_do_perfil="KEY_F11")
+    daemon = _daemon_k14(teclado=teclado, tecla="KEY_F11")
     gesto = hotkey.build_ps_solo_callback(daemon)
     gesto()
     assert gesto.esperar(5.0)
@@ -6859,7 +6748,7 @@ class _Controle:
 
 
 def _daemon_k18(gestos: dict[str, Any] | None = None, *, autoridade: str = "daemon",
-            acao_do_ps: str = "steam") -> Any:
+            acao_do_ps: str = "fabrica") -> Any:
     chamados: list[tuple[str, tuple[Any, ...]]] = []
     d = SimpleNamespace(
         config=SimpleNamespace(ps_button_action=acao_do_ps, ps_button_command=""),
@@ -7216,14 +7105,80 @@ def test_a_maquina_so_aceita_a_forma_certa() -> None:
     for ruim in ({"gestos": {"ps_x": {"faz": "nada"}}},
                  {"gestos": {"ps": {"faz": "voar"}}},
                  {"gestos": {"ps": {"faz": "script", "script": "relativo.sh"}}},
-                 {"gestos": {"ps": {"faz": "script"}}}):
+                 {"gestos": {"ps": {"faz": "script"}}},
+                 {"gestos": {"ps_l3": {"faz": "nada", "tecla": "KEY_F11"}}},
+                 {"gestos": {"ps": {"faz": "nada", "tecla": "BTN_LEFT"}}},
+                 {"gestos": {"ps": {"faz": "nada", "tecla": "KEY_NAO_EXISTE"}}}):
         with pytest.raises(ValueError):
             mq.MaquinaConfig.model_validate(ruim)
     assert mq.gravar_maquina({"gestos": {"ps": {"faz": "script", "script": "/a/b.sh"}}})
     assert mq.gravar_maquina({"gestos": {"ps": {"faz": "nada"}}})
     assert mq.carregar_maquina().gestos["ps"].script is None
+    assert mq.gravar_maquina({"gestos": {"ps": {"faz": "nada", "tecla": "KEY_F11"}}})
+    assert mq.carregar_maquina().gestos["ps"].tecla == "KEY_F11"
+    assert mq.gravar_maquina({"gestos": {"ps": {"faz": "abrir_a_steam"}}})
+    assert mq.carregar_maquina().gestos["ps"].tecla is None
     assert mq.gravar_maquina({"gestos": {"ps": None}})
     assert "ps" not in mq.carregar_maquina().gestos
+
+
+def _no_disco(perfis: dict[str, str | None], *, faz: str | None = "nada",
+              computador: str | None = None, ativo: str | None = None) -> dict[str, bytes]:
+    from hefesto_dualsense4unix.profiles import loader
+    from hefesto_dualsense4unix.utils import session
+
+    for nome, tecla in perfis.items():
+        loader.save_profile(Profile(name=nome, match={"type": "manual"},
+                                    button_actions={"ps": tecla} if tecla else None))
+    if ativo:
+        session.save_last_profile(ativo)
+    do_global = {"global": {"button_actions": {"ps": computador}}} if computador else {}
+    assert mq.gravar_maquina({"computador": {"migrado": True, **do_global},
+                              **({"gestos": {"ps": {"faz": faz}}} if faz else {})})
+    return {n: loader.arquivo_do_perfil(n).read_bytes() for n in perfis}
+
+
+A_MIGRACAO: dict[str, tuple[dict[str, Any], tuple[str, Any]]] = {
+    "a do computador vence": (
+        {"perfis": {"Um": "KEY_F1"}, "computador": "KEY_F9", "ativo": "Um"}, ("nada", "KEY_F9")),
+    "sem ato a do computador": (
+        {"perfis": {}, "computador": "KEY_F9", "faz": None}, ("nada", "KEY_F9")),
+    "a do ativo": (
+        {"perfis": {"Um": "KEY_F1", "Dois": "KEY_F2"}, "ativo": "Dois"}, ("nada", "KEY_F2")),
+    "o ativo sem tecla segue calado": (
+        {"perfis": {"Um": "KEY_F1", "Dois": None}, "ativo": "Dois"}, ("nada", None)),
+    "a unica dos perfis": (
+        {"perfis": {"Um": "KEY_F1", "Dois": "KEY_F1", "Tres": None}}, ("nada", "KEY_F1")),
+    "duas teclas e nenhum ativo": (
+        {"perfis": {"Um": "KEY_F1", "Dois": "KEY_F2"}}, (ag.ABRIR_O_HEFESTO, None)),
+    "o ato escolhido vence a tecla": (
+        {"perfis": {"Um": "KEY_F1"}, "ativo": "Um", "computador": "KEY_F9",
+         "faz": ag.MODO_SEGUINTE}, (ag.MODO_SEGUINTE, None)),
+    "o de fabrica nao sobe a do perfil": (
+        {"perfis": {"Um": "KEY_F1"}, "ativo": "Um", "faz": None}, (ag.ABRIR_O_HEFESTO, None)),
+}
+
+
+@pytest.mark.parametrize("caso", list(A_MIGRACAO))
+def test_a_tecla_do_ps_sobe_uma_vez_e_o_perfil_fica_como_esta(caso: str) -> None:
+    from hefesto_dualsense4unix.profiles import loader
+    from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
+
+    campos, quer = A_MIGRACAO[caso]
+    antes = _no_disco(**campos)
+
+    def _ps() -> tuple[str, str | None]:
+        e = ag.tabela(mq.carregar_maquina())["ps"]
+        return e.faz, e.tecla
+
+    for _ in range(2):
+        opc.a_tecla_do_ps_sobe_ao_computador()
+        assert _ps() == quer
+    assert {n: loader.arquivo_do_perfil(n).read_bytes() for n in antes} == antes
+    assert mq.gravar_maquina({"gestos": {"ps": {"faz": "nada", "tecla": None}}})
+    assert opc.restaurar_o_computador()
+    opc.a_tecla_do_ps_sobe_ao_computador()
+    assert _ps() == ("nada", None), "a tecla de ontem voltou depois de «Nada»"
 
 
 def test_a_bandeja_e_o_controle_chamam_o_mesmo_ato(atendentes: dict[str, list[Any]]) -> None:
@@ -7262,7 +7217,7 @@ def _pintar() -> dict[str, Any]:
 def _o_ps_pintado() -> str:
 
     a06_navegacao._A_MAQUINA = None
-    return a06_navegacao._o_que_o_ps_faz({}, acoes.TOKEN_SEM_TECLA)
+    return a06_navegacao._o_que_o_ps_faz()
 
 
 def test_a_tela_pinta_o_que_a_maquina_diz(tmp_path: pathlib.Path) -> None:
@@ -7316,14 +7271,15 @@ SEXTOS = {"nada": {"ps": {"faz": "nada"}}, "steam": {"ps": {"faz": "abrir_a_stea
 @pytest.mark.parametrize("sexto", list(SEXTOS))
 @pytest.mark.parametrize("jogo", list(JOGOS))
 @pytest.mark.parametrize("modo", list(MODOS))
-def test_o_ps_sozinho_so_abre_a_steam_sem_jogo_e_com_o_sexto_na_steam(
+def test_o_ps_sozinho_so_age_sem_jogo_e_de_fabrica_abre_o_hefesto(
         monkeypatch: pytest.MonkeyPatch, modo: str, jogo: str, sexto: str) -> None:
     abertas: list[str | None] = []
     autoridade, appid = JOGOS[jogo]
+    monkeypatch.setattr(hotkey, "_abrir_o_ato_da_bandeja", lambda ato, _g: abertas.append(ato))
     monkeypatch.setattr(steam_launcher, "open_or_focus_steam",
                         lambda *a, **k: abertas.append("steam") or True)
     monkeypatch.setattr(autoswitch, "jogo_do_wrapper_vivo", lambda **_k: appid)
-    deve_abrir = jogo == "fechado" and sexto in ("steam", "nao_declarado")
+    faz = {"steam": ["steam"], "nao_declarado": ["abrir"]}.get(sexto, [])
     for mac, _via, _n in CONTROLES:
         abertas.clear()
         d = _daemon_k18(SEXTOS[sexto], autoridade=autoridade)
@@ -7333,7 +7289,30 @@ def test_o_ps_sozinho_so_abre_a_steam_sem_jogo_e_com_o_sexto_na_steam(
         mgr.observe(["ps"], now=0.0, de=mac)
         mgr.observe([], now=0.1, de=mac)
         assert gesto.esperar(5.0)
-        assert abertas == (["steam"] if deve_abrir else []), (modo, jogo, sexto, mac)
+        assert abertas == (faz if jogo == "fechado" else []), (modo, jogo, sexto, mac)
+
+
+@pytest.mark.parametrize("legado, declarado, faz", [
+    ("fabrica", None, ag.ABRIR_O_HEFESTO), ("steam", None, ag.ABRIR_A_STEAM),
+    ("none", None, ag.NADA), ("custom", None, "custom"),
+    *((legado, ag.PARAR_O_SERVICO, ag.PARAR_O_SERVICO)
+      for legado in ("fabrica", "steam", "none", "custom")),
+])
+def test_o_padrao_do_ps_mora_so_na_tabela_e_o_pedido_do_reload_segue_atendido(
+        legado: str, declarado: str | None, faz: str) -> None:
+    d = _daemon_k18({"ps": {"faz": declarado}} if declarado else None, acao_do_ps=legado)
+    assert hotkey._a_metade_da_maquina(d.config, hotkey._o_ps_do_computador(d)) == faz
+
+
+def test_quem_nunca_escolheu_segue_a_tabela_e_nao_um_padrao_do_servico(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    from hefesto_dualsense4unix.daemon.main import montar_a_configuracao
+
+    config = montar_a_configuracao()
+    assert config.ps_button_action == "fabrica"
+    for faz in (ag.ABRIR_O_HEFESTO, ag.MODO_SEGUINTE):
+        monkeypatch.setitem(ag.PADRAO, ag.GESTO_DO_PS, faz)
+        assert hotkey._a_metade_da_maquina(config, ag.tabela(None)[ag.GESTO_DO_PS]) == faz
 
 
 @pytest.mark.parametrize("gesto", list(ag.GESTOS))

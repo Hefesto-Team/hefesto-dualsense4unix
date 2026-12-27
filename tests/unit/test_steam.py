@@ -2500,7 +2500,6 @@ class TestADoDaemonNasceFora:
             store=SimpleNamespace(native_mode_active=False),
             _keyboard_device=None,
         )
-        hotkey.definir_acao_do_ps(daemon, None)
         gesto = hotkey.build_ps_solo_callback(daemon)
         gesto()
         assert gesto.esperar(5.0)

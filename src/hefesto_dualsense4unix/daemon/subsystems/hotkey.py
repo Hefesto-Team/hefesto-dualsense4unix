@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
 
 from hefesto_dualsense4unix.core import modos
+from hefesto_dualsense4unix.core.acoes_de_botao import o_ps_digita
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 from hefesto_dualsense4unix.daemon.subsystems import navegacao_interna, recado_do_microfone
 from hefesto_dualsense4unix.integrations import fora_do_servico, ponte_tentativa
@@ -32,31 +33,6 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 MIC_SOSSEGO_S = 1.0
-
-
-_ATRIBUTO_DA_ACAO_DO_PS = "_acao_do_ps_do_perfil"
-
-_TOKENS_QUE_O_TECLADO_ENTREGA: Final[frozenset[str]] = frozenset({
-    "__OPEN_OSK__", "__CLOSE_OSK__", "__TOGGLE_OSK__",
-})
-
-
-def definir_acao_do_ps(daemon: Any, token: str | None) -> None:
-    setattr(daemon, _ATRIBUTO_DA_ACAO_DO_PS, token)
-
-
-def acao_do_ps_do_perfil(daemon: Any) -> str | None:
-    token = getattr(daemon, _ATRIBUTO_DA_ACAO_DO_PS, None)
-    return str(token) if token else None
-
-
-def _o_ps_digita(token: str | None) -> bool:
-    if not token:
-        return False
-    partes = token.split("+")
-    return all(
-        p.startswith("KEY_") or p in _TOKENS_QUE_O_TECLADO_ENTREGA for p in partes
-    )
 
 
 def _digitar_o_ps(daemon: Any, token: str) -> bool:
@@ -83,18 +59,15 @@ def _digitar_o_ps(daemon: Any, token: str) -> bool:
     return True
 
 
-def _a_metade_da_maquina(cfg: Any, escolha: str | None, do_computador: Any = None) -> str:
+def _a_metade_da_maquina(cfg: Any, do_computador: Any = None) -> str:
     from hefesto_dualsense4unix.core import acoes_do_gesto as ag
 
     if do_computador is not None and getattr(do_computador, "declarada", False):
         da_maquina = str(do_computador.faz)
     else:
-        degrau = str(getattr(cfg, "ps_button_action", "steam"))
-        da_maquina = {"steam": ag.ABRIR_A_STEAM, "none": ag.NADA}.get(degrau, degrau)
-    if escolha is None:
-        return da_maquina
-    if not _o_ps_digita(escolha):
-        logger.info("ps_solo_escolha_sem_atendente", token=escolha)
+        degrau = str(getattr(cfg, "ps_button_action", "fabrica"))
+        da_maquina = {"fabrica": ag.PADRAO[ag.GESTO_DO_PS], "steam": ag.ABRIR_A_STEAM,
+                      "none": ag.NADA}.get(degrau, degrau)
     return da_maquina
 
 
@@ -155,10 +128,10 @@ def build_ps_solo_callback(daemon: DaemonProtocol, atos: Any = None) -> Any:
 
     def _on_ps_solo() -> None:
         cfg = daemon.config
-        escolha = acao_do_ps_do_perfil(daemon)
-        digita = _o_ps_digita(escolha) and navegacao_interna.uso_geral_vale(daemon)
         do_computador = _o_ps_do_computador(daemon)
-        da_maquina = _a_metade_da_maquina(cfg, escolha, do_computador)
+        tecla = do_computador.tecla
+        digita = o_ps_digita(tecla) and navegacao_interna.uso_geral_vale(daemon)
+        da_maquina = _a_metade_da_maquina(cfg, do_computador)
         if da_maquina == _NADA_DO_GESTO and not digita:
             return
         store = getattr(daemon, "store", None)
@@ -168,8 +141,8 @@ def build_ps_solo_callback(daemon: DaemonProtocol, atos: Any = None) -> Any:
         if getattr(daemon, "_emulation_suppressed", False):
             logger.info("hotkey_ps_solo_skip_modo_jogo")
             return
-        if digita and escolha is not None:
-            _digitar_o_ps(daemon, escolha)
+        if digita:
+            _digitar_o_ps(daemon, tecla)
         if da_maquina == _NADA_DO_GESTO:
             return
         if getattr(daemon, "display_authority", None) == "game":
@@ -2227,14 +2200,12 @@ __all__ = [
     "AtoDoMicrofone",
     "MetadeDoAto",
     "MicrofonesNoAr",
-    "acao_do_ps_do_perfil",
     "avisar_troca_de_modo",
     "build_next_bridge_callback",
     "build_profile_cycle_callback",
     "build_ps_solo_callback",
     "canal_do_microfone",
     "canal_do_microfone_loop",
-    "definir_acao_do_ps",
     "fazer_o_atalho_da_extensao",
     "ligar_o_microfone",
     "mic_button_loop",

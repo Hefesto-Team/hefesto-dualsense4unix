@@ -195,8 +195,8 @@
   {
    "o_que": "a escolha da peça do Edge entra na tabela do computador",
    "arquivo": "src/hefesto_dualsense4unix/core/acoes_de_botao.py",
-   "de": "if b in tabela or b in DO_EDGE})",
-   "para": "if b in tabela})",
+   "de": "if b != BOTAO_PS and (b in tabela or b in DO_EDGE)})",
+   "para": "if b != BOTAO_PS and b in tabela})",
    "antigos": []
   },
   {
@@ -392,6 +392,55 @@
    "arquivo": "src/hefesto_dualsense4unix/integrations/entrega_a_parte_filho.py",
    "de": "        if self.fontes and agora - antes > FILA_VELHA_S:\n",
    "para": "        if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "de fábrica, o PS sozinho abre o Hefesto",
+   "arquivo": "src/hefesto_dualsense4unix/core/acoes_do_gesto.py",
+   "de": "    GESTO_DO_PS: ABRIR_O_HEFESTO,",
+   "para": "    GESTO_DO_PS: ABRIR_A_STEAM,",
+   "antigos": []
+  },
+  {
+   "o_que": "o padrão do PS sai só da tabela dos gestos",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py",
+   "de": "{\"fabrica\": ag.PADRAO[ag.GESTO_DO_PS],",
+   "para": "{\"fabrica\": ag.ABRIR_O_HEFESTO,",
+   "antigos": []
+  },
+  {
+   "o_que": "a tecla do PS escrita no perfil não vale",
+   "arquivo": "src/hefesto_dualsense4unix/core/acoes_de_botao.py",
+   "de": "if b != BOTAO_PS and (b in tabela or b in DO_EDGE)})",
+   "para": "if b in tabela or b in DO_EDGE})",
+   "antigos": []
+  },
+  {
+   "o_que": "a tecla do PS sobe ao computador uma vez só",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/o_padrao_do_computador.py",
+   "de": "if not maquina.computador.migrado or maquina.computador.ps_global:",
+   "para": "if not maquina.computador.migrado:",
+   "antigos": []
+  },
+  {
+   "o_que": "com duas teclas e nenhum perfil ativo, o PS fica no de fábrica",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/o_padrao_do_computador.py",
+   "de": "if len(achadas) == 1 else None",
+   "para": "if achadas else None",
+   "antigos": []
+  },
+  {
+   "o_que": "a tecla do perfil ativo vence a dos outros",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/o_padrao_do_computador.py",
+   "de": "    if ativo is not None:\n        try:\n            tecla = _a_tecla_do_ps",
+   "para": "    if False:\n        try:\n            tecla = _a_tecla_do_ps",
+   "antigos": []
+  },
+  {
+   "o_que": "o de fábrica do computador não ressuscita a tecla antiga do PS",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/o_padrao_do_computador.py",
+   "de": "        {marca: True for marca in MARCAS_DO_COMPUTADOR if getattr(computador, marca)})",
+   "para": "        {\"migrado\": True} if computador.migrado else {})",
    "antigos": []
   }
  ],

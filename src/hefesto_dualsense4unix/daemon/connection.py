@@ -730,7 +730,6 @@ async def restore_last_profile(daemon: DaemonProtocol) -> None:
         from hefesto_dualsense4unix.profiles.manager import (
             OutraAtivacaoEntrouError,
             ProfileManager,
-            _canal_do_ps,
             ligar_o_freestyle,
             o_freestyle_manda,
             pontes_do_som_do_daemon,
@@ -779,7 +778,7 @@ async def restore_last_profile(daemon: DaemonProtocol) -> None:
             ),
             speaker_applier=getattr(daemon, "apply_profile_speaker", None),
             mic_applier=getattr(daemon, "apply_profile_mic", None),
-            ps_action_sink=_canal_do_ps(daemon), som_do_estilo=pontes_do_som_do_daemon(daemon),
+            som_do_estilo=pontes_do_som_do_daemon(daemon),
         )
 
         try:

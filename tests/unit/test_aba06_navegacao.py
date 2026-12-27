@@ -417,7 +417,7 @@ def test_a_escolha_grava_a_mesma_acao_com_a_tela_em_outra_lingua(mod, monkeypatc
             return {"status": "ok"}
 
         def machine_declare(self, dados: dict) -> bool:
-            gravados.extend(d["faz"] for d in dados["gestos"].values())
+            gravados.extend(d.get("tecla") or d["faz"] for d in dados["gestos"].values())
             return True
 
         def escolher_arquivo(self, *_a: object, **_k: object) -> None:
@@ -464,8 +464,8 @@ def test_o_perfil_gravado_antes_abre_nas_mesmas_acoes(mod) -> None:
     (profiles_dir() / "antigo.json").write_text(json.dumps({
         "name": "antigo", "match": {"type": "any"}, "teclado_emulado": True, "teclado_sempre": True,
         "button_actions": {"cross": "KEY_E", "circle": "__STEAM__", "l1": "KEY_LEFTALT+KEY_TAB",
-                           "ps": "KEY_F11"}}), encoding="utf-8")
-    assert mq.gravar_maquina({"gestos": {"ps_l3": {"faz": "abrir_o_hefesto"},
+                           "ps": "KEY_ESC"}}), encoding="utf-8")
+    assert mq.gravar_maquina({"gestos": {"ps": {"faz": "nada", "tecla": "KEY_F11"}, "ps_l3": {"faz": "abrir_o_hefesto"},
                                          "ps_cima": {"faz": "perfil_anterior"}}})
     mod._A_MAQUINA = None
     pintado = mod.pacote(Contexto(state={"active_profile": "antigo", "keyboard_emulation":
@@ -478,3 +478,46 @@ def test_o_perfil_gravado_antes_abre_nas_mesmas_acoes(mod) -> None:
     listas = {d.get("data-campo"): dict(ops) for d, ops in _listas_da_navegacao()}
     visto = {campo: listas[campo].get(pintado[campo]) for campo in esperado}
     assert visto == esperado
+
+
+def test_a_linha_do_ps_mostra_e_grava_o_mesmo_em_todo_perfil(mod) -> None:
+    from hefesto_dualsense4unix.core import acoes_do_gesto as ag
+    from hefesto_dualsense4unix.profiles import loader
+    from hefesto_dualsense4unix.profiles.schema import Profile
+    from hefesto_dualsense4unix.utils import maquina as mq
+    from pacotes import Contexto
+    from pacotes import a13_mapa_do_controle as mapa
+
+    class _Ponte:
+        machine_declare = staticmethod(lambda dados: mq.gravar_maquina(dados))
+
+    for nome, tecla in (("um", "KEY_F1"), ("dois", "KEY_F2"), ("tres", None)):
+        loader.save_profile(Profile(name=nome, match={"type": "manual"}, button_actions={
+            "cross": "KEY_E", **({"ps": tecla} if tecla else {})}))
+    antes = {n: loader.arquivo_do_perfil(n).read_bytes() for n in ("um", "dois", "tres")}
+
+    def pintado() -> set[str]:
+        mod._A_MAQUINA = None
+        return {mod.pacote(Contexto(state={"active_profile": n} if n else {}))["mesa"]["acao-ps"]
+                for n in (*antes, "")}
+
+    assert pintado() == {ag.ABRIR_O_HEFESTO}
+    for onde, valor in (("um", "KEY_F11"), ("dois", ag.MODO_SEGUINTE), ("tres", "KEY_ESC"),
+                        ("", ag.NADA)):
+        mod._a_linha_do_ps(Contexto(state={"active_profile": onde}), _Ponte(), valor)
+        assert pintado() == {valor}, onde
+        assert mapa._o_ps() == ((mapa.ACAO, valor) if valor.startswith("KEY_") else None)
+    assert {n: loader.arquivo_do_perfil(n).read_bytes() for n in antes} == antes
+
+
+def test_a_tecla_do_ps_fora_da_lista_ganha_a_propria_opcao(mod) -> None:
+    from hefesto_dualsense4unix.utils import maquina as mq
+    from pacotes import Contexto
+
+    def bloco() -> str | None:
+        mod._A_MAQUINA = None
+        return mod.pacote(Contexto(state={}))["blocos"].get('[data-bloco="atalho-ps"]')
+
+    assert bloco() is None
+    assert mq.gravar_maquina({"gestos": {"ps": {"faz": "nada", "tecla": "KEY_LEFTALT+KEY_F4"}}})
+    assert 'value="KEY_LEFTALT+KEY_F4"' in str(bloco())

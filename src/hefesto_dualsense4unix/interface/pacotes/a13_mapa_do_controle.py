@@ -591,7 +591,7 @@ def _linhas(ctx: Contexto, acesas: set[str]) -> dict[str, Any]:
     for x in BOTOES_DA_PAGINA:
         par = valores.get(x.b)
         if x.b == "ps":
-            par = _o_ps(ctx, estado, par)
+            par = _o_ps()
         mesa[f"val-{x.b}"] = _texto_do_valor(par, x.b)
         mesa[f"estado-{x.b}"] = _estado_da_linha(
             x, valores, estado["botao"], acesas, do_jogo=do_jogo)
@@ -599,11 +599,9 @@ def _linhas(ctx: Contexto, acesas: set[str]) -> dict[str, Any]:
     return mesa
 
 
-def _o_ps(ctx: Contexto, estado: dict[str, Any],
-          par: tuple[str, str] | None) -> tuple[str, str] | None:
-    if par is None or par[1] == acoes.TOKEN_SEM_TECLA:
-        return None
-    return par
+def _o_ps() -> tuple[str, str] | None:
+    tecla = a06._o_ps_da_maquina().tecla
+    return (ACAO, tecla) if tecla else None
 
 
 def _luz(ctx: Contexto, ativo: str, itens: list[dict[str, Any]]) -> str:

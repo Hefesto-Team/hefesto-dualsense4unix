@@ -350,16 +350,6 @@ def _atalho_em_palavras(colado: str) -> str:
     return str(humanize_binding(colado))
 
 
-def _o_ps_digita(token: str | None) -> bool | None:
-    try:
-        from hefesto_dualsense4unix.daemon.subsystems.hotkey import (
-            _o_ps_digita as do_dono,
-        )
-    except Exception:
-        return None
-    return bool(do_dono(token))
-
-
 def _rotulo_do_destino(botao: str) -> str:
     for rotulo, alvo in ROTULOS_DA_TROCA.items():
         if alvo == botao:
@@ -368,8 +358,11 @@ def _rotulo_do_destino(botao: str) -> str:
 
 
 def _os_atalhos_fora_da_lista(linhas: dict[str, str]) -> dict[str, str]:
+    from hefesto_dualsense4unix.core import acoes_do_gesto as ag
+
     return {campo.removeprefix(PREFIXO_DA_ACAO): token
-            for campo, token in linhas.items() if token not in acoes.ACOES}
+            for campo, token in linhas.items()
+            if token not in acoes.ACOES and token not in ag.ACOES}
 
 
 def _quem_navega(ctx: Contexto) -> list[dict[str, Any]]:
@@ -439,12 +432,11 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
         mesa["teclado-estado"] = _o_teclado_em_palavras(
             bool(tecla.get("enabled")), so_dentro=bool((p or {}).get("teclado_so_no_jogo")),
             sempre=bool((p or {}).get("teclado_sempre")))
-    linhas = _linhas_dos_botoes(p)
+    linhas = {**_linhas_dos_botoes(p), f"{PREFIXO_DA_ACAO}ps": _o_que_o_ps_faz()}
     atalhos = _os_atalhos_fora_da_lista(linhas)
     mesa.update(linhas)
     mesa.update(_o_que_os_gestos_fazem())
     mesa.update(_pinta_acessibilidade(ctx))
-    mesa[f"{PREFIXO_DA_ACAO}ps"] = _o_que_o_ps_faz(p, linhas[f"{PREFIXO_DA_ACAO}ps"])
     blocos = {
         f'[data-bloco="{BLOCO_PARA_QUEM}"]': chips_de_quem_navega(
             mesa_com_o_nome(_quem_navega(ctx)), _controle_da_janela(ctx)),
@@ -865,20 +857,17 @@ def _a_linha_do_ps(ctx: Contexto, p: Any, token: str) -> dict[str, Any] | None:
     from hefesto_dualsense4unix.core import acoes_do_gesto as ag
 
     if token in ag.ACOES:
-        if not _declarar_o_gesto(ag.GESTO_DO_PS, token, p):
-            return None
-        _gravar_a_linha(ctx, p, "ps", acoes.padrao()["ps"])
-        _avisar_se_sem_saida_de_emergencia()
+        if _declarar_o_gesto(ag.GESTO_DO_PS, token, p):
+            _avisar_se_sem_saida_de_emergencia()
         return None
-    if token not in acoes.ACOES or not _o_ps_digita(token):
+    if token not in acoes.ACOES or not acoes.o_ps_digita(token):
         raise ValueError(
             f"PS: a opção {token!r} não é do produto. A lista junta `core/acoes_do_gesto` e "
             "as teclas que o PS sabe digitar.")
-    _gravar_a_linha(ctx, p, "ps", token)
-    ok, motivo = _ok_e_motivo(p.machine_declare({"gestos": {ag.GESTO_DO_PS: {"faz": ag.NADA}}}))
+    ok, motivo = _ok_e_motivo(p.machine_declare(
+        {"gestos": {ag.GESTO_DO_PS: {"faz": ag.NADA, "tecla": token}}}))
     if not ok:
-        raise RuntimeError(
-            "guardei a tecla, e o ato do PS continua: " + (motivo or "o Hefesto não respondeu"))
+        raise RuntimeError(motivo or "Não consegui guardar o que o PS faz.")
     _esquecer_a_maquina()
     _avisar_se_sem_saida_de_emergencia()
     _avisar_se_sem_teclado_na_tela(ctx, token)
@@ -1112,17 +1101,16 @@ def _o_que_os_gestos_fazem() -> dict[str, str]:
     return fora
 
 
-def _o_que_o_ps_faz(p: dict[str, Any] | None, da_linha: str) -> str:
+def _o_ps_da_maquina() -> Any:
     perfil._com_o_src()
     from hefesto_dualsense4unix.core import acoes_do_gesto as ag
 
-    perfil_ = p or {}
-    token = acoes.tabela_efetiva(
-        perfil_.get("button_actions") or None, perfil_.get("key_bindings") or None).get("ps")
-    if token and token != acoes.padrao()["ps"] and _o_ps_digita(str(token)):
-        return da_linha
-    escolha = ag.tabela(_a_maquina()).get(ag.GESTO_DO_PS) or ag.EscolhaDoGesto(ag.NADA)
-    return escolha.faz
+    return ag.tabela(_a_maquina())[ag.GESTO_DO_PS]
+
+
+def _o_que_o_ps_faz() -> str:
+    escolha = _o_ps_da_maquina()
+    return str(escolha.tecla or escolha.faz)
 
 
 def _ok_e_motivo(resposta: Any) -> tuple[bool, str | None]:
@@ -1199,6 +1187,8 @@ def _declarar_o_gesto(qual: str, faz: str, p: Any) -> bool:
         declarado = {"faz": ag.SCRIPT, "script": real}
     else:
         declarado = {"faz": faz}
+    if qual == ag.GESTO_DO_PS and faz == ag.NADA and _o_ps_da_maquina().tecla:
+        declarado["tecla"] = None
     if qual != ag.GESTO_DO_PS and ag.removido(_a_maquina(), qual):
         declarado["removido"] = True
     ok, motivo_da_recusa = _ok_e_motivo(p.machine_declare({"gestos": {qual: declarado}}))
