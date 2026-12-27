@@ -3828,6 +3828,7 @@ class _Servidor:
         self.jogo_em: set[str] = set()
         self.som_de: set[str] = set()
         self.som_toca = True
+        self.de_antes: set[str] = set()
         self._proximo = 500
 
     def por(self, uniq: str, ancora: eh.Ancora) -> str:
@@ -3844,7 +3845,8 @@ class _Servidor:
             return "\n".join(
                 f"{mid}\tmodule-null-sink\tsink_name={nome} format=float32le "
                 f'sink_properties="device.bus=usb sysfs.path={caminho} '
-                f'priority.session=0 priority.driver={eh.PRIORIDADE_DO_RELOGIO}"\t'
+                f'priority.session=0 priority.driver={eh.PRIORIDADE_DO_RELOGIO}'
+                f'{"" if nome in self.de_antes else " " + " ".join(eh.campos_do_destino(nome))}"\t'
                 for mid, (nome, caminho) in self.modulos.items()
             )
         if argv[:2] == ["pactl", "load-module"]:
@@ -3997,6 +3999,57 @@ def test_o_restart_com_os_nos_de_pe_nao_recarrega_nada(mesa_h8: _MesaH8) -> None
     assert mesa_h8.servidor.quedas == []
     assert mesa_h8.servidor.caminho_de(_A) == [_QUATRO_H8[0].declarado]
     assert mesa_h8.servidor.caminho_de(_B) == [_QUATRO_H8[1].declarado]
+
+
+def test_a_saida_diz_ao_proton_que_o_destino_da_haptica_e_ela_mesma() -> None:
+    nome = eh.nome_do_endpoint(_A)
+    campos = eh.propriedades_do_endpoint(_A, _QUATRO_H8[0]).split('"')[1].split()
+    assert f"api.alsa.split.name={nome}" in campos
+    assert f"api.alsa.path=pipewire:NODE={nome}" in campos
+    sem_porta = eh.propriedades_do_endpoint(_A, eh.Ancora(syspath="", declarado=""))
+    assert "api.alsa." not in sem_porta
+
+
+@pytest.mark.parametrize("fluxos", ["nenhum", "do jogo", "o servidor não disse"])
+def test_a_saida_sem_o_destino_renasce_so_sem_fluxo_de_jogo(
+    mesa_h8: _MesaH8, monkeypatch: pytest.MonkeyPatch, fluxos: str
+) -> None:
+    servidor, nome = mesa_h8.servidor, eh.nome_do_endpoint(_A)
+    modulo = servidor.por(_A, _QUATRO_H8[0])
+    servidor.de_antes.add(nome)
+    do_jogo = [{"index": 91, "sink": int(modulo), "mute": False, "properties": {}}]
+    lista = {"nenhum": "[]", "do jogo": json.dumps(do_jogo)}.get(fluxos)
+    monkeypatch.setattr(
+        eh, "rodar_pactl",
+        lambda argv: lista if "sink-inputs" in argv and "short" not in argv else servidor(argv))
+    mesa_h8.casar(_A)
+    assert servidor.cargas == ([nome] if fluxos == "nenhum" else [])
+    assert len(servidor.caminho_de(_A)) == 1
+
+
+def test_o_fluxo_do_proton_volta_com_a_saida_e_se_encerra_com_ela(mesa_h8: _MesaH8) -> None:
+    servidor, nome = mesa_h8.servidor, eh.nome_do_endpoint(_A)
+    feitos: list[list[str]] = []
+    do_jogo = {"target.object": nome}
+    lista = json.dumps([
+        {"index": 91, "sink": 7, "mute": False, "properties": do_jogo},
+        {"index": 92, "sink": 7, "mute": False, "properties": {**do_jogo, "node.dont-reconnect": "true"}},
+        {"index": 93, "sink": 7, "mute": False, "properties": {"target.object": "caixa"}}])
+
+    def rodar(argv: list[str]) -> str | None:
+        if "sink-inputs" in argv and "short" not in argv:
+            return lista
+        if argv[1] in ("move-sink-input", "kill-sink-input", "unload-module"):
+            feitos.append(argv[1:])
+        return servidor(argv)
+
+    saida = eh.EndpointDeHaptica(uniq=_A, ancora=_QUATRO_H8[0], runner=rodar)
+    assert saida.iniciar()
+    assert feitos == [["move-sink-input", "91", nome]]
+    feitos.clear()
+    modulo = str(saida.module_id)
+    saida.parar()
+    assert feitos == [["kill-sink-input", "91"], ["unload-module", modulo]]
 
 
 def test_os_nos_que_o_defeito_deixou_repetidos_se_separam(mesa_h8: _MesaH8) -> None:

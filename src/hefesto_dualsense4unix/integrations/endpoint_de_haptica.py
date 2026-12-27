@@ -249,11 +249,16 @@ def descricao_da_haptica(uniq: str) -> str:
     return rotulo_da_haptica(numero_do_assento(str(uniq or "")))
 
 
+def campos_do_destino(nome: str) -> tuple[str, ...]:
+    return (f"api.alsa.split.name={nome}", f"api.alsa.path=pipewire:NODE={nome}") if nome else ()
+
+
 def propriedades_do_endpoint(uniq: str, ancora: Ancora, rotulo: str | None = None) -> str:
     rotulo = descricao_da_haptica(uniq) if rotulo is None else rotulo
     campos = (
         *campos_da_identidade(ancora.declarado, ancora.produto),
-        *(() if e_sem_porta(ancora) else (*campos_do_nome(), *campo_da_vez(rotulo))),
+        *(() if e_sem_porta(ancora) else (
+            *campos_do_nome(), *campo_da_vez(rotulo), *campos_do_destino(nome_do_endpoint(uniq)))),
         f"device.description='{rotulo}'",
         f"priority.session={PRIORIDADE_DA_SESSAO}",
         f"priority.driver={PRIORIDADE_DO_RELOGIO}",
@@ -321,14 +326,16 @@ def rotulo_no_ar(
     return ""
 
 
-def nasceu_com_o_relogio(
-    module_id: str, runner: Callable[[list[str]], str | None] | None = None
+def nasceu_como_hoje(
+    module_id: str, nome: str, runner: Callable[[list[str]], str | None] | None = None
 ) -> bool:
     chamar = runner or rodar_pactl
+    de_hoje = (f"priority.driver={PRIORIDADE_DO_RELOGIO}", *(
+        campos_do_destino(nome) if nome.startswith(AGULHAS[0]) else ()))
     for linha in (chamar(["pactl", "list", "short", "modules"]) or "").splitlines():
         partes = linha.split("\t")
         if len(partes) >= 3 and partes[0].strip() == str(module_id):
-            return f"priority.driver={PRIORIDADE_DO_RELOGIO}" in partes[2]
+            return all(campo in partes[2] for campo in de_hoje)
     return True
 
 
@@ -439,7 +446,8 @@ class EndpointDeHaptica:
         iguais = [
             m
             for m, caminho in instancias
-            if caminho == self.ancora.declarado and nasceu_com_o_relogio(m, self.runner)
+            if caminho == self.ancora.declarado and (
+                nasceu_como_hoje(m, self.nome, self.runner) or self._fluxos_do_no() != {})
         ]
         if iguais:
             self._module_id = iguais[0]
@@ -470,6 +478,8 @@ class EndpointDeHaptica:
             sink=self.nome,
             ancora=self.ancora.syspath,
         )
+        for indice in self._fluxos_que_so_querem_este_no():
+            self.runner(["pactl", "move-sink-input", str(indice), self.nome])
         return True
 
     def _carregar(self, rotulo: str) -> bool:
@@ -557,6 +567,14 @@ class EndpointDeHaptica:
             return None
         return {f.indice: bool(f.mudo) for f in fluxos if f.alvo == indice}
 
+    def _fluxos_que_so_querem_este_no(self) -> list[int]:
+        return [
+            f.indice
+            for f in porta_do_som.ler_fluxos("sink-inputs", self.runner) or ()
+            if f.propriedades.get("target.object") == self.nome
+            and f.propriedades.get("node.dont-reconnect") != "true"
+        ]
+
     def _calar(self) -> dict[int, bool]:
         for degrau in DEGRAUS_DO_SILENCIO:
             self.runner(["pactl", "set-sink-volume", self.nome, degrau])
@@ -604,6 +622,8 @@ class EndpointDeHaptica:
     def parar(self) -> None:
         if self._module_id is None:
             return
+        for indice in self._fluxos_que_so_querem_este_no():
+            self.runner(["pactl", "kill-sink-input", str(indice)])
         self.runner(["pactl", "unload-module", self._module_id])
         logger.info("haptica_endpoint_derrubado", controle=self.marca, sink=self.nome)
         self._module_id = None
@@ -1943,7 +1963,7 @@ __all__ = [
     "misturar_o_toque",
     "motivo_da_saida",
     "na_ordem_dos_assentos",
-    "nasceu_com_o_relogio",
+    "nasceu_como_hoje",
     "nome_da_marca",
     "nome_do_endpoint",
     "nome_sem_porta",

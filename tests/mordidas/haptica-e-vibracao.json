@@ -511,6 +511,34 @@
    "de": "            if de_jogo:\n                campos = {c: v for c, v in campos.items() if c not in _so_do_jogo(secao)}\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "a saída do controle diz ao Proton que o destino da háptica é ela mesma",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
+   "de": "*campo_da_vez(rotulo), *campos_do_destino(nome_do_endpoint(uniq)))),\n",
+   "para": "*campo_da_vez(rotulo))),\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a saída sem o destino da háptica não derruba o fluxo do jogo que já toca nela",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
+   "de": "nasceu_como_hoje(m, self.nome, self.runner) or self._fluxos_do_no() != {})\n",
+   "para": "nasceu_como_hoje(m, self.nome, self.runner))\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a saída que renasce busca de volta o fluxo do Proton que caiu na saída padrão",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
+   "de": "self.runner([\"pactl\", \"move-sink-input\", str(indice), self.nome])\n        return True\n",
+   "para": "str(indice)\n        return True\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a saída que desce encerra o fluxo do Proton em vez de soltá-lo na saída padrão",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
+   "de": "self.runner([\"pactl\", \"kill-sink-input\", str(indice)])\n",
+   "para": "str(indice)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -520,7 +548,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 362409,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. Em 26/12 entraram os três testes da escuta dos motores, que dizem quando o jogo manda a háptica, e as conferências do piso, da vibração tirada do som e da releitura.; Em 26/12/2026, o caso do efeito guardado no computador que só toca no jogo em que foi escolhido: 358590 letras."
+  "valor": 364892,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. Em 26/12 entraram os três testes da escuta dos motores, que dizem quando o jogo manda a háptica, e as conferências do piso, da vibração tirada do som e da releitura. Em 27/12, os três testes do destino que a saída diz ao Proton e do fluxo que volta ou se encerra com ela.; Em 26/12/2026, o caso do efeito guardado no computador que só toca no jogo em que foi escolhido: 358590 letras."
  }
 }
