@@ -8072,6 +8072,7 @@ def test_o_microfone_leva_o_nome_dado_e_sem_nome_segue_como_o_jogo_guardou(
     dito = bt.descricao_do_microfone(MESA_DOS_NOMES[0])
     voz = microfone_filtrado.nome_da_voz(cru)
     assert voz.startswith("hefesto_mic_voz_")
+    assert microfone_filtrado.nome_da_conversa(cru).startswith("hefesto_mic_conversa_")
     assert f'node.name = "{voz}" node.description = "{na_voz}"' in microfone_filtrado.conf_do_filtro(cru, dito)
     assert microfone_filtrado.descricao_do_canal(cru, dito) == no_cru
     assert len(no_cru) <= LETRAS_NO_MENU_DO_JOGO
@@ -8142,7 +8143,7 @@ function ObjectManager (t)
       end
     end
   end
-  gerentes[t[1][1] and t[1][1][3]:find ("^Stream") and "fluxo" or om.tipo] = om
+  gerentes[om.tipo == "node" and t[1][1][3]:find ("^Stream") and "fluxo" or om.tipo] = om
   return om
 end
 local regra = {}
@@ -8154,9 +8155,9 @@ JsonUtils = { match_rules_update_properties = function (regras, props)
   for k, v in pairs (regras) do r[k] = v end
   return r, 1
 end }
-local gancho
+local ganchos = {}
 function EventInterest (t) return t end
-function SimpleEventHook (t) gancho = t; function t:register () self.posto = true end; return t end
+function SimpleEventHook (t) function t:register () ganchos[self.name] = self end; return t end
 local function item (no)
   return no and { get_associated_proxy = function (_, qual) return qual == "node" and no or nil end }
 end
@@ -8164,6 +8165,15 @@ local function achar (om, id)
   for _, o in ipairs (om.objetos) do if o["bound-id"] == id then return o end end
 end
 dofile (os.getenv ("ROTEIRO"))
+local gancho = ganchos["hefesto/mostrar-o-no-que-o-fluxo-usa"]
+local ditos_do_metadado = {}
+gerentes.metadata:por ({
+  set = function (_, id, chave, _, valor) ditos_do_metadado[id .. chave] = valor end,
+  find = function (_, id, chave) return ditos_do_metadado[id .. chave] end,
+})
+local function ligavel (no)
+  return no and { properties = no.properties }
+end
 local clientes = {}
 local function com (props, campo)
   for chave, valor in (campo or ""):gmatch ("([^=;]+)=([^;]*)") do props[chave] = valor ~= "" and valor or nil end
@@ -8184,7 +8194,28 @@ for linha in io.lines () do
   elseif p[1] == "regra" then
     for chave in pairs (regra) do regra[chave] = nil end
     com (regra, p[2])
-  elseif p[1] == "escolhe" and gancho.posto then
+  elseif p[1] == "marca" then
+    ditos_do_metadado[p[2] .. "hefesto.conversa"] = p[3]
+    ganchos["hefesto/a-conversa-marcada-muda-de-filtro"].execute ({ get_source = function ()
+      return { call = function (_, ...) print ("refaz\t" .. table.concat ({ ... }, " ")) end } end })
+  elseif p[1] == "regra-no-ar" then
+    print ("regra\t" .. tostring (ditos_do_metadado["0hefesto.conversa"]))
+  elseif p[1] == "desvia" then
+    local alvo = ligavel (achar (gerentes.node, tonumber (p[3])))
+    ganchos["hefesto/a-conversa-no-filtro-dela"].execute ({
+      get_data = function () return alvo end,
+      set_data = function (_, _, novo) alvo = novo end,
+      get_subject = function () return { properties = { ["node.id"] = p[2] } } end,
+      get_source = function () return { call = function ()
+        return { lookup = function (_, quer)
+          for _, o in ipairs (gerentes.node.objetos) do
+            if o.properties[quer[1][1]] == quer[1][3] then return ligavel (o) end
+          end
+        end }
+      end } end,
+    })
+    print ("alvo\t" .. tostring (alvo and alvo.properties["node.name"]))
+  elseif p[1] == "escolhe" then
     local alvo = item (achar (gerentes.node, tonumber (p[3])))
     gancho.execute ({ get_data = function (_, qual) return qual == "target" and alvo or nil end,
       get_subject = function () return item (achar (gerentes.fluxo, tonumber (p[2]))) end })
@@ -8273,7 +8304,7 @@ def _o_que_some(tmp_path: Path, *linhas: tuple[Any, ...]) -> dict[int, set[int]]
     return {c: {no for no, dito in ditos.items() if dito == "-"} for c, ditos in _permissoes(tmp_path, *linhas).items()}
 
 
-def _permissoes(tmp_path: Path, *linhas: tuple[Any, ...], regra: str = "") -> dict[int, dict[int, str]]:
+def _rodar_o_roteiro(tmp_path: Path, *linhas: tuple[Any, ...], regra: str = "") -> list[list[str]]:
     bancada = tmp_path / "bancada.lua"
     bancada.write_text(BANCADA_DO_LUA, encoding="utf-8")
     feito = subprocess.run(
@@ -8282,8 +8313,46 @@ def _permissoes(tmp_path: Path, *linhas: tuple[Any, ...], regra: str = "") -> di
     if feito.returncode == 3:
         pytest.skip("não se aplica: este sistema não tem a liblua5.4, que vem com o WirePlumber")
     assert feito.returncode == 0, feito.stderr
-    pares = (li.split("\t") for li in feito.stdout.splitlines())
+    return [li.split("\t") for li in feito.stdout.splitlines()]
+
+
+def _permissoes(tmp_path: Path, *linhas: tuple[Any, ...], regra: str = "") -> dict[int, dict[int, str]]:
+    pares = _rodar_o_roteiro(tmp_path, *linhas, regra=regra)
     return {int(c): {int(n.split("=")[0]): n.split("=")[1] for n in nos.split(",") if n} for c, nos in pares}
+
+
+def _filtro_da_conversa(lugar: int) -> tuple[Any, ...]:
+    return ("no", 100 * lugar + 20, f"hefesto_mic_conversa_{_marca(lugar)}", "Audio/Source")
+
+
+@pytest.mark.parametrize("lugar", [1, 2, 3, 4])
+def test_so_o_fluxo_marcado_vai_ao_filtro_da_conversa_do_mesmo_controle(lugar: int, tmp_path: Path) -> None:
+    nos = [no for n in (1, 2, 3, 4) for no in _nos(n, n < 3).values()]
+    voz, conversa = f"hefesto_mic_voz_{_marca(lugar)}", _filtro_da_conversa(lugar)
+    vai = ("desvia", 801, 100 * lugar + 3)
+    ditos = _rodar_o_roteiro(
+        tmp_path, *nos, ("regra-no-ar",), vai, *(_filtro_da_conversa(n) for n in (4, 3, 2, 1)), vai,
+        ("marca", 801, "1"), vai, ("desvia", 802, 100 * lugar + 3), ("desvia", 801, 100 * lugar + 2),
+        ("sai", conversa[1]), vai)
+    assert ditos == [
+        ["regra", "1"], ["alvo", voz], ["alvo", voz], ["refaz", "schedule-rescan linking"],
+        ["alvo", conversa[2]], ["alvo", voz], ["alvo", f"hefesto_mic_{_marca(lugar)}"], ["alvo", voz]]
+
+
+def test_o_filtro_da_conversa_so_aparece_para_quem_grava_dele(tmp_path: Path) -> None:
+    nos, conversa = _nos(1, False), _filtro_da_conversa(1)
+    antes = [*CLIENTES, *nos.values(), conversa]
+    fora = _o_que_some(tmp_path, *antes)
+    assert all(conversa[1] in fora[c] for c in (MENU, JOGO_DOS_NOMES)) and not fora[CASA] | fora[NATIVO]
+    fora = _o_que_some(tmp_path, *antes, ("fluxo", 801, JOGO_DOS_NOMES), ("escolhe", 801, conversa[1]))
+    assert conversa[1] not in fora[JOGO_DOS_NOMES] and conversa[1] in fora[MENU]
+
+
+def test_o_desvio_vem_depois_da_escolha_e_antes_da_ligacao() -> None:
+    gancho = ROTEIRO.read_text(encoding="utf-8").split('"hefesto/a-conversa-no-filtro-dela"')[1].split("execute")[0]
+    depois, antes = gancho.split("before")
+    assert {"linking/find-default-target", "linking/find-best-target"} <= set(re.findall(r'"(linking/[^"]+)"', depois))
+    assert '"linking/prepare-link"' in antes
 
 
 @pytest.mark.parametrize("mesa", [(True,), (False,), (True, False), (True, True, False, False)])

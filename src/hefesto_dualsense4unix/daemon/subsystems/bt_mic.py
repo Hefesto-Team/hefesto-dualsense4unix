@@ -726,6 +726,7 @@ class BtMicSubsystem:
             RELOGIO.marcar(uniq, MICROFONE)
 
     def _volta(self, gerenciador: Any) -> None:
+        from hefesto_dualsense4unix.integrations import microfone_filtrado
         from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
             nos_dualsense_bluetooth,
         )
@@ -741,6 +742,7 @@ class BtMicSubsystem:
             ("cabo", self._reconciliar_o_cabo, True),
             ("pontes", partial(self._reconciliar_as_pontes, gerenciador), True),
             ("espera", self._refazer_quem_esperava_o_canal, False),
+            ("conversas", microfone_filtrado.cuidar_das_conversas, False),
             ("palavra", self._aplicar_a_palavra_do_usuario, False),
             ("orfaos", self._varrer_os_orfaos, True),
             ("canais_velhos", self._renomear_os_canais_velhos, False),
@@ -767,13 +769,21 @@ class BtMicSubsystem:
             ha_quem_espere_o_canal,
         )
         from hefesto_dualsense4unix.integrations.fontes_de_captura import sem_os_nos_nossos
+        from hefesto_dualsense4unix.integrations.microfone_filtrado import cuidar_das_conversas
         from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
 
         tipos = ("sources",)
-        marca = RETRATO.marca(tipos)
+        todos = (*tipos, "source-outputs")
+        marca, marca_de_todos = RETRATO.marca(tipos), RETRATO.marca(todos)
         vistas: frozenset[str] | None = None
         while not self._parar.is_set():
-            nova = RETRATO.esperar(marca, RECONCILIA_S, tipos)
+            nova_de_todos = RETRATO.esperar(marca_de_todos, RECONCILIA_S, todos)
+            if nova_de_todos == marca_de_todos:
+                continue
+            marca_de_todos = nova_de_todos
+            with self._passos_da_volta().isolado("bt_mic.conversas"):
+                cuidar_das_conversas()
+            nova = RETRATO.marca(tipos)
             if nova == marca:
                 continue
             marca = nova

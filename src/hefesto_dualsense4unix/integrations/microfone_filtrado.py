@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -20,6 +20,7 @@ from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
 )
 from hefesto_dualsense4unix.integrations.filho_de_som import lancar_filho
 from hefesto_dualsense4unix.integrations.fontes_de_captura import (
+    PREFIXO_SOURCE_DA_CONVERSA,
     PREFIXO_SOURCE_VOZ_FILTRADA,
     sufixo_do_canal_do_mic,
 )
@@ -37,20 +38,25 @@ logger = get_logger(__name__)
 __all__ = [
     "AJUSTES_DO_FILTRO",
     "BIBLIOTECA_DO_FILTRO",
+    "CHAVE_DA_CONVERSA",
     "FORMATO_DA_REFERENCIA",
     "PAPEL_DO_FILTRO",
     "PRIORIDADE_DA_VOZ",
     "abrir",
     "conf_do_filtro",
+    "conversa_de",
+    "cuidar_das_conversas",
     "de_pe",
     "descricao_da_voz",
     "descricao_do_canal",
+    "entrada_da_conversa",
     "entrada_do_filtro",
     "entrada_ligada",
     "escoadouro_da_voz",
     "escoar",
     "fechar",
     "fechar_todos",
+    "nome_da_conversa",
     "nome_da_voz",
     "voz_de",
     "voz_no_ar",
@@ -68,6 +74,10 @@ AJUSTES_DO_FILTRO: tuple[tuple[str, str], ...] = (
 
 PRIORIDADE_DA_VOZ = PRIORIDADE_SESSAO_DA_PONTE + 1
 
+PRIORIDADE_DA_CONVERSA = 1
+
+CHAVE_DA_CONVERSA = "hefesto.conversa"
+
 PAPEL_DO_FILTRO = "voz-filtrada"
 
 FORMATO_DA_REFERENCIA = "stream.dont-remix = true audio.position = [ FL FR ]"
@@ -84,6 +94,8 @@ _CARENCIA_DO_LINK_S = 3.0
 
 _TETO_DA_ESPERA_S = 300.0
 
+_REMARCA_EM_S = 30.0
+
 _NASCE_EM_S = 1.0
 
 _ESCOA_EM_S = 3.0
@@ -99,6 +111,16 @@ def nome_da_voz(canal: str) -> str:
 def entrada_do_filtro(canal: str) -> str:
     marca = sufixo_do_canal_do_mic(canal)
     return f"hefesto-voz-entrada-{marca}" if marca else ""
+
+
+def nome_da_conversa(canal: str) -> str:
+    marca = sufixo_do_canal_do_mic(canal)
+    return f"{PREFIXO_SOURCE_DA_CONVERSA}{marca}" if marca else ""
+
+
+def entrada_da_conversa(canal: str) -> str:
+    marca = sufixo_do_canal_do_mic(canal)
+    return f"hefesto-conversa-entrada-{marca}" if marca else ""
 
 
 def escoadouro_da_voz(canal: str) -> str:
@@ -120,17 +142,25 @@ def descricao_do_canal(canal: str, descricao: str) -> str:
 
 
 def conf_do_filtro(
-    canal: str, descricao: str, *, prioridade: int = PRIORIDADE_DA_VOZ
+    canal: str,
+    descricao: str,
+    *,
+    prioridade: int = PRIORIDADE_DA_VOZ,
+    da_conversa: bool = False,
+    com_cancelador: bool = False,
 ) -> str:
-    voz = nome_da_voz(canal)
+    voz = nome_da_conversa(canal) if da_conversa else nome_da_voz(canal)
     if not voz:
         return ""
     marca = sufixo_do_canal_do_mic(canal)
+    nome_da_entrada = entrada_da_conversa(canal) if da_conversa else entrada_do_filtro(canal)
+    referencia_de = "conversa" if da_conversa else "voz"
+    solta = "" if da_conversa or com_cancelador else "node.autoconnect = false "
     q = json.dumps
     ajustes = " ".join(f"{chave} = {valor}" for chave, valor in AJUSTES_DO_FILTRO)
     papel = " ".join((f"hefesto.papel = {q(PAPEL_DO_FILTRO)}", *SEM_MEMORIA))
     entrada = (
-        f"node.name = {q(entrada_do_filtro(canal))} target.object = {q(canal)} "
+        f"node.name = {q(nome_da_entrada)} target.object = {q(canal)} "
         f"node.passive = true node.dont-fallback = true {papel}"
     )
     saida = (
@@ -138,8 +168,8 @@ def conf_do_filtro(
         f"media.class = Audio/Source priority.session = {int(prioridade)}"
     )
     referencia = (
-        f"node.name = {q('hefesto-voz-referencia-' + marca)} node.passive = true "
-        f"{FORMATO_DA_REFERENCIA} {papel}"
+        f"node.name = {q(f'hefesto-{referencia_de}-referencia-{marca}')} node.passive = true "
+        f"{solta}{FORMATO_DA_REFERENCIA} {papel}"
     )
     return "\n".join([
         "context.properties = { log.level = 0 }",
@@ -170,6 +200,13 @@ def conf_do_filtro(
 
 
 @dataclass
+class _Conversa:
+    conf: str
+    proc: Any
+    copiou: tuple[list[int], bool | None] | None = None
+
+
+@dataclass
 class _Filtro:
     canal: str
     voz: str
@@ -180,6 +217,13 @@ class _Filtro:
     quedas: int = 0
     nasceu: float = field(default_factory=time.monotonic)
     escoa: Any = None
+    com_cancelador: bool = False
+    perguntas: int = 0
+    perguntou: float = field(default_factory=time.monotonic)
+    conversa: _Conversa | None = None
+    lancou: float = float("-inf")
+    lancamentos: int = 0
+    marcados: dict[str, float] = field(default_factory=dict)
 
     def vivo(self) -> bool:
         try:
@@ -194,6 +238,7 @@ class _Filtro:
 _DE_PE: dict[str, _Filtro] = {}
 _QUEDAS_SEGUIDAS: dict[str, int] = {}
 _TRANCA = threading.Lock()
+_VEZ_DAS_CONVERSAS = threading.Lock()
 
 
 def _lancar_processo(argv: list[str]) -> Any:
@@ -229,9 +274,36 @@ def _encerrar(*procs: Any) -> None:
 
 
 def _derrubar(filtro: _Filtro) -> None:
+    _fechar_a_conversa(filtro)
     _encerrar(filtro.escoa, filtro.proc)
     with contextlib.suppress(OSError):
         os.unlink(filtro.conf)
+
+
+def _erguer(conf: str, lancar: Callable[[list[str]], Any] | None) -> tuple[str, Any] | None:
+    try:
+        caminho = _escrever_o_conf(conf)
+    except OSError:
+        logger.warning("microfone_filtrado_sem_conf", exc_info=True)
+        return None
+    try:
+        return caminho, (lancar or _lancar_processo)(["pipewire", "-c", caminho])
+    except (OSError, ValueError, subprocess.SubprocessError):
+        logger.warning("microfone_filtrado_nao_lancou", exc_info=True)
+        with contextlib.suppress(OSError):
+            os.unlink(caminho)
+        return None
+
+
+def _metadado(*argv: str) -> str:
+    from hefesto_dualsense4unix.integrations import eleicao_de_microfone
+
+    rc, saida = eleicao_de_microfone._rodar(["pw-metadata", "-n", "default", *argv])
+    return saida if rc == 0 else ""
+
+
+def _a_regra_desvia() -> bool:
+    return f"key:'{CHAVE_DA_CONVERSA}' value:'1'" in _metadado("0", CHAVE_DA_CONVERSA)
 
 
 def abrir(
@@ -252,23 +324,16 @@ def abrir(
     if lancar is None and shutil.which("pipewire") is None:
         logger.info("microfone_filtrado_sem_pipewire", voz=voz)
         return ""
-    try:
-        caminho = _escrever_o_conf(conf_do_filtro(canal, descricao))
-    except OSError:
-        logger.warning("microfone_filtrado_sem_conf", exc_info=True)
-        return ""
-    try:
-        proc = (lancar or _lancar_processo)(["pipewire", "-c", caminho])
-    except (OSError, ValueError, subprocess.SubprocessError):
-        logger.warning("microfone_filtrado_nao_lancou", exc_info=True)
-        with contextlib.suppress(OSError):
-            os.unlink(caminho)
+    com_cancelador = not _a_regra_desvia()
+    erguido = _erguer(conf_do_filtro(canal, descricao, com_cancelador=com_cancelador), lancar)
+    if erguido is None:
         return ""
     with _TRANCA:
         _DE_PE[uniq] = _Filtro(
-            canal, voz, descricao, caminho, proc, quedas=_QUEDAS_SEGUIDAS.get(uniq, 0)
+            canal, voz, descricao, *erguido, quedas=_QUEDAS_SEGUIDAS.get(uniq, 0),
+            com_cancelador=com_cancelador,
         )
-    logger.info("microfone_filtrado_de_pe", voz=voz)
+    logger.info("microfone_filtrado_de_pe", voz=voz, com_cancelador=com_cancelador)
     audio_control.avisar_no_de_pe(uniq, voz)
     return voz
 
@@ -283,6 +348,108 @@ def fechar(uniq: str, *, de_vez: bool = False) -> bool:
     _derrubar(filtro)
     logger.info("microfone_filtrado_fechado", voz=filtro.voz)
     return True
+
+
+def _fechar_a_conversa(filtro: _Filtro) -> bool:
+    with _TRANCA:
+        conversa, filtro.conversa = filtro.conversa, None
+        marcados, filtro.marcados = filtro.marcados, {}
+    if conversa is None:
+        return False
+    for fluxo in marcados:
+        _metadado("-d", fluxo, CHAVE_DA_CONVERSA)
+    _encerrar(conversa.proc)
+    with contextlib.suppress(OSError):
+        os.unlink(conversa.conf)
+    logger.info("microfone_da_conversa_fechado", voz=filtro.voz)
+    return True
+
+
+def _abrir_a_conversa(filtro: _Filtro, lancar: Callable[[list[str]], Any] | None) -> None:
+    if filtro.conversa is not None and filtro.conversa.proc.poll() is None:
+        return
+    _fechar_a_conversa(filtro)
+    if time.monotonic() - filtro.lancou < _carencia(filtro.lancamentos - 1):
+        return
+    filtro.lancou = time.monotonic()
+    filtro.lancamentos += 1
+    conf = conf_do_filtro(
+        filtro.canal, filtro.descricao, prioridade=PRIORIDADE_DA_CONVERSA, da_conversa=True)
+    erguido = _erguer(conf, lancar)
+    if erguido is None:
+        return
+    with _TRANCA:
+        filtro.conversa = _Conversa(*erguido)
+        de_pe_ainda = any(f is filtro for f in _DE_PE.values())
+    if not de_pe_ainda:
+        _fechar_a_conversa(filtro)
+        return
+    logger.info("microfone_da_conversa_de_pe", voz=filtro.voz)
+
+
+def _copiar_a_voz(filtro: _Filtro, ler: Leitor) -> bool:
+    from hefesto_dualsense4unix.integrations.porta_do_som import ler_nos
+
+    conversa, dela = filtro.conversa, nome_da_conversa(filtro.canal)
+    nos = {no.nome: no for no in ler_nos("sources", ler) or ()}
+    if conversa is None or dela not in nos or filtro.voz not in nos:
+        return False
+    voz = nos[filtro.voz]
+    agora = (voz.porcentos, voz.mudo)
+    if conversa.copiou != agora:
+        ler(["pactl", "set-source-mute", dela, "1" if voz.mudo else "0"])
+        ler(["pactl", "set-source-volume", dela, *(f"{min(v, 100)}%" for v in voz.porcentos)])
+        conversa.copiou = agora
+    return True
+
+
+def _marcar(filtro: _Filtro, fluxos: Sequence[str]) -> None:
+    agora = time.monotonic()
+    for fluxo in fluxos:
+        if agora - filtro.marcados.get(fluxo, float("-inf")) >= _REMARCA_EM_S:
+            filtro.marcados[fluxo] = agora
+            _metadado(fluxo, CHAVE_DA_CONVERSA, "1")
+
+
+def _a_regra_chegou(uniq: str, filtro: _Filtro) -> None:
+    from hefesto_dualsense4unix.integrations import quem_ouve_o_microfone
+
+    if time.monotonic() - filtro.perguntou < _carencia(filtro.perguntas):
+        return
+    filtro.perguntou = time.monotonic()
+    filtro.perguntas += 1
+    if _a_regra_desvia() and quem_ouve_o_microfone.ninguem_ouve(filtro.voz):
+        fechar(uniq)
+        abrir(uniq, filtro.canal, filtro.descricao)
+
+
+def cuidar_das_conversas(
+    *,
+    gravando: Callable[[], Mapping[str, Sequence[str]] | None] | None = None,
+    ler: Leitor | None = None,
+    lancar: Callable[[list[str]], Any] | None = None,
+) -> None:
+    from hefesto_dualsense4unix.integrations import quem_ouve_o_microfone
+
+    with _VEZ_DAS_CONVERSAS:
+        with _TRANCA:
+            filtros = {uniq: f for uniq, f in _DE_PE.items() if f.vivo()}
+        for uniq, filtro in filtros.items():
+            if filtro.com_cancelador:
+                _a_regra_chegou(uniq, filtro)
+        soltos = [f for f in filtros.values() if not f.com_cancelador]
+        gravam = (gravando or quem_ouve_o_microfone.conversas_por_fonte)() if soltos else None
+        if gravam is None:
+            return
+        for filtro in soltos:
+            na_voz = gravam.get(filtro.voz, ())
+            if na_voz or gravam.get(nome_da_conversa(filtro.canal)):
+                _abrir_a_conversa(filtro, lancar)
+                if _copiar_a_voz(filtro, ler or _rodar_pactl):
+                    _marcar(filtro, na_voz)
+            elif not gravam.get(""):
+                _fechar_a_conversa(filtro)
+                filtro.lancamentos = 0
 
 
 def argv_do_escoadouro(canal: str) -> list[str]:
@@ -320,6 +487,15 @@ def voz_de(uniq: str) -> str:
     with _TRANCA:
         filtro = _DE_PE.get(uniq)
     return filtro.voz if filtro is not None and filtro.vivo() else ""
+
+
+def conversa_de(uniq: str) -> str:
+    with _TRANCA:
+        filtro = _DE_PE.get(uniq)
+        conversa = filtro.conversa if filtro is not None else None
+    if filtro is None or conversa is None or conversa.proc.poll() is not None:
+        return ""
+    return nome_da_conversa(filtro.canal)
 
 
 def entrada_ligada(canal: str, fluxos: Sequence[Fluxo], nos: Sequence[NoDeSom]) -> bool | None:
@@ -382,6 +558,8 @@ def voz_no_ar(
 
 
 def _carencia(quedas: int) -> float:
+    if quedas < 0:
+        return 0.0
     return min(_CARENCIA_DO_LINK_S * (1 << min(quedas, 16)), _TETO_DA_ESPERA_S)
 
 

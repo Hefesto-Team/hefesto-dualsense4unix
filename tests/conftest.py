@@ -2002,6 +2002,13 @@ def _o_laco_do_servico_nao_grava_no_disco(monkeypatch: pytest.MonkeyPatch) -> It
         pytest.fail(f"escrita no disco no fio do laço do serviço: {achadas}", pytrace=False)
 
 
+@pytest.fixture(autouse=True)
+def _o_metadado_do_som_e_de_mentira(monkeypatch: pytest.MonkeyPatch) -> None:
+    from hefesto_dualsense4unix.integrations import microfone_filtrado
+
+    monkeypatch.setattr(microfone_filtrado, "_metadado", lambda *_argv: "")
+
+
 _O_CAMINHO_DO_MICROFONE = frozenset({
     "nivel_do_microfone.py", "luz_do_mic.py", "som_do_sistema.py", "bt_mic.py", "mic_da_mesa.py",
     "eleicao_de_microfone.py", "microfone_filtrado.py", "ouvinte_do_som.py"})

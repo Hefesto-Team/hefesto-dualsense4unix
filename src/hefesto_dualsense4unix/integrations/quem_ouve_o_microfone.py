@@ -1,17 +1,24 @@
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from hefesto_dualsense4unix.integrations import eleicao_de_microfone, porta_do_som
+from hefesto_dualsense4unix.integrations import (
+    eleicao_de_microfone,
+    porta_do_som,
+    quem_o_jogo_le,
+)
 from hefesto_dualsense4unix.integrations.fontes_de_captura import (
     PREFIXO_SOURCE_CANAL_DO_MIC,
+    PREFIXO_SOURCE_DA_CONVERSA,
     PREFIXO_SOURCE_PONTE_BT,
     CasamentoUSB,
     escolher_fonte,
     fonte_crua_da_voz,
     fontes_dualsense,
     sem_os_nos_nossos,
+    sufixo_do_canal_do_mic,
 )
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -184,6 +191,58 @@ def ouvintes_por_fonte(
     return ouvindo, pausados
 
 
+_JA_VISTOS: dict[tuple[int, int | None], bool] = {}
+
+
+def e_do_jogo(stream: StreamDeCaptura, raiz_proc: Path | str = "/proc") -> bool:
+    if quem_o_jogo_le._e_do_wine(stream.props.get("application.process.binary", "")):
+        return True
+    if stream.pid is None:
+        return False
+    raiz = Path(raiz_proc)
+    try:
+        nome = (raiz / str(stream.pid) / "comm").read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        return False
+    return quem_o_jogo_le.conta_como_jogo(
+        nome, _cmdline(stream.pid, raiz), pid=stream.pid, meu_pid=os.getpid(), raiz_proc=str(raiz))
+
+
+def _fluxos_e_fontes() -> tuple[str, str] | None:
+    saida = porta_do_som.ler_a_lista("source-outputs", _ler_se_respondeu)
+    curta = _ler_se_respondeu(["pactl", "list", "sources", "short"])
+    if saida is None or curta is None or porta_do_som.lista_do_json(saida) is None:
+        return None
+    return saida, curta
+
+
+def ninguem_ouve(fonte: str) -> bool:
+    lido = _fluxos_e_fontes()
+    return lido is not None and not any(fonte in quem for quem in ouvintes_por_fonte(*lido))
+
+
+def conversas_por_fonte(raiz_proc: Path | str = "/proc") -> dict[str, list[str]] | None:
+    lido = _fluxos_e_fontes()
+    if lido is None:
+        return None
+    saida, curta = lido
+    nomes = nomes_de_fonte_por_indice(curta)
+    vistos: dict[tuple[int, int | None], bool] = {}
+    conversas: dict[str, list[str]] = {}
+    for stream in streams_de_captura(saida):
+        chave = (stream.indice, stream.pid)
+        if chave not in _JA_VISTOS:
+            _JA_VISTOS[chave] = not (
+                e_stream_do_hefesto(stream, raiz_proc) or e_do_jogo(stream, raiz_proc))
+        vistos[chave] = _JA_VISTOS[chave]
+        fluxo = stream.props.get("object.id", "")
+        if vistos[chave] and fluxo and not stream.corked:
+            conversas.setdefault(nomes.get(stream.fonte, ""), []).append(fluxo)
+    _JA_VISTOS.clear()
+    _JA_VISTOS.update(vistos)
+    return conversas
+
+
 def _os_nos_que_carregam_a_voz(
     no_do_controle: str,
     fontes: list[str],
@@ -195,6 +254,9 @@ def _os_nos_que_carregam_a_voz(
     cru = fonte_crua_da_voz(no_do_controle)
     if cru not in nos:
         nos.append(cru)
+    marca = sufixo_do_canal_do_mic(cru)
+    if marca:
+        nos.append(f"{PREFIXO_SOURCE_DA_CONVERSA}{marca}")
     do_kernel = escolher_fonte(sem_os_nos_nossos(fontes), uniq, uniqs, usb)
     if do_kernel is not None and do_kernel not in nos:
         nos.append(do_kernel)
@@ -261,9 +323,12 @@ __all__ = [
     "PREFIXO_PROPRIEDADE_HEFESTO",
     "LeituraDeOuvintes",
     "StreamDeCaptura",
+    "conversas_por_fonte",
     "descende_do_hefesto",
+    "e_do_jogo",
     "e_stream_do_hefesto",
     "ler_quem_ouve",
+    "ninguem_ouve",
     "nomes_de_fonte_por_indice",
     "ouvintes_por_fonte",
     "quem_ouve_agora",

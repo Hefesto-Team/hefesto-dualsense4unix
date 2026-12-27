@@ -43,14 +43,14 @@ PAUSA_S = 0.2
 
 SOLTA = "solta"
 VARIANTES: dict[str, tuple[dict[str, str], str]] = {
-    "produto": ({}, ""),
+    "jogo": ({}, SOLTA),
+    "conversa": ({}, ""),
     "sem_supressor": ({"webrtc.noise_suppression": "false"}, ""),
     "sem_referencia": ({}, "mudo"),
     "sem_os_dois": ({"webrtc.noise_suppression": "false"}, "mudo"),
     "sem_os_extras": ({"webrtc.extended_filter": "false", "webrtc.delay_agnostic": "false"}, ""),
     "referencia_fraca": ({}, "fraca"),
     "so_a_chamada": ({}, "chamada"),
-    "referencia_solta": ({}, SOLTA),
 }
 REFERENCIA_FRACA_DB = -20.0
 GANHO_DO_JOGO = 4.0
@@ -270,18 +270,17 @@ def conf_da_variante(nome: str) -> str:
     assert set(ajustes) <= {c for c, _ in guardados}
     filtro.AJUSTES_DO_FILTRO = tuple((c, ajustes.get(c, v)) for c, v in guardados)
     try:
-        texto = filtro.conf_do_filtro(CANAL, nome)
+        texto = filtro.conf_do_filtro(CANAL, nome, com_cancelador=referencia != SOLTA)
     finally:
         filtro.AJUSTES_DO_FILTRO = guardados
     marca = CANAL.removeprefix("hefesto_mic_")
     for velho in (filtro.nome_da_voz(CANAL), filtro.entrada_do_filtro(CANAL),
                   f"hefesto-voz-referencia-{marca}"):
         texto = texto.replace(f'"{velho}"', f'"{velho}-{nome}"')
-    if referencia:
+    if referencia not in ("", SOLTA):
         alvo = f'node.name = "hefesto-voz-referencia-{marca}-{nome}"'
         assert alvo in texto
-        texto = texto.replace(alvo, alvo + (
-            " node.autoconnect = false" if referencia == SOLTA else f" target.object = {referencia}"))
+        texto = texto.replace(alvo, f"{alvo} target.object = {referencia}")
     return texto
 
 

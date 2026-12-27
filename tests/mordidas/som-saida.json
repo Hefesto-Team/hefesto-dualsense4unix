@@ -842,11 +842,46 @@
    "sairam": [
     "tests/unit/test_som_saida.py::test_o_jogo_distingue_o_cru_e_o_microfone_que_ele_guardou_segue_valendo"
    ]
+  },
+  {
+   "o_que": "o nó da conversa não aparece na lista de quem escolhe microfone",
+   "arquivo": "assets/wireplumber/hefesto-quem-ve-o-que.lua",
+   "de": "      table.insert (r.conversas, id)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "só o fluxo marcado vai ao filtro da conversa",
+   "arquivo": "assets/wireplumber/hefesto-quem-ve-o-que.lua",
+   "de": "not fluxo or not e_conversa (fluxo) then",
+   "para": "not fluxo then",
+   "antigos": []
+  },
+  {
+   "o_que": "a conversa marcada vai ao filtro dela",
+   "arquivo": "assets/wireplumber/hefesto-quem-ve-o-que.lua",
+   "de": "      event:set_data (\"target\", dela)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a marca da conversa refaz a ligação na hora",
+   "arquivo": "assets/wireplumber/hefesto-quem-ve-o-que.lua",
+   "de": "    event:get_source ():call (\"schedule-rescan\", \"linking\")\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a regra diz ao serviço que está no ar",
+   "arquivo": "assets/wireplumber/hefesto-quem-ve-o-que.lua",
+   "de": "  metadado:set (0, CONVERSA, \"Spa:String\", \"1\")\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 340136,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia, a régua da saída escolhida que se lê na hora (315 406 letras). Em 26/12, a régua dos motores do som do jogo que nascem em zero (316 897 letras). Ainda em 26/12, a régua dos nomes do som, do rótulo sem acento e do nome dado ao controle (2 200 letras). No mesmo dia, a régua do curador da háptica que vê as placas (596 letras). No mesmo dia, a régua de quem vê cada nó de som (7328 letras). No mesmo dia, a régua do instalador que põe e tira a regra (2067 letras). No mesmo dia, a régua do uninstall que tira as peças do som (1379 letras). No mesmo dia, a régua do nó escondido que o fluxo do jogo usa (2177 letras). Em 27/12, a régua da permissão de base de cada cliente do som (2365 letras). No mesmo dia, a régua do microfone sem filtro à vista do jogo (375 letras). No mesmo dia, a régua da placa casada com o controle dela e da permissão que não sobe (3180 letras). No mesmo dia, a régua do nome dado com o som parado (1133 letras). No mesmo dia, a régua do microfone com o nome dado (113 letras)."
+  "valor": 343762,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia, a régua da saída escolhida que se lê na hora (315 406 letras). Em 26/12, a régua dos motores do som do jogo que nascem em zero (316 897 letras). Ainda em 26/12, a régua dos nomes do som, do rótulo sem acento e do nome dado ao controle (2 200 letras). No mesmo dia, a régua do curador da háptica que vê as placas (596 letras). No mesmo dia, a régua de quem vê cada nó de som (7328 letras). No mesmo dia, a régua do instalador que põe e tira a regra (2067 letras). No mesmo dia, a régua do uninstall que tira as peças do som (1379 letras). No mesmo dia, a régua do nó escondido que o fluxo do jogo usa (2177 letras). Em 27/12, a régua da permissão de base de cada cliente do som (2365 letras). No mesmo dia, a régua do microfone sem filtro à vista do jogo (375 letras). No mesmo dia, a régua da placa casada com o controle dela e da permissão que não sobe (3180 letras). No mesmo dia, a régua do nome dado com o som parado (1133 letras). No mesmo dia, a régua do microfone com o nome dado (113 letras).; Em 27/12, a régua dos dois filtros da voz, o do jogo e o da conversa (343 649 letras)."
  }
 }

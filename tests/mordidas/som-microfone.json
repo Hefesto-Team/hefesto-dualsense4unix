@@ -438,8 +438,8 @@
   {
    "o_que": "a referência do filtro de voz guarda o formato dela quando a saída padrão muda",
    "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
-   "de": "        f\"{FORMATO_DA_REFERENCIA} {papel}\"\n",
-   "para": "        f\"{papel}\"\n",
+   "de": "        f\"{solta}{FORMATO_DA_REFERENCIA} {papel}\"\n",
+   "para": "        f\"{solta}{papel}\"\n",
    "antigos": []
   },
   {
@@ -469,6 +469,76 @@
    "de": "    return [\"timeout\", f\"{_ESCOA_EM_S:g}\", \"sh\", \"-c\", _ESCOA, nome,\n",
    "para": "    return [\"sh\", \"-c\", _ESCOA, nome,\n",
    "antigos": []
+  },
+  {
+   "o_que": "o jogo recebe a voz sem o cancelador de eco",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "else \"node.autoconnect = false \"",
+   "para": "else \"\"",
+   "antigos": []
+  },
+  {
+   "o_que": "a conversa segue com a saída do computador no cancelador",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "\"\" if da_conversa or com_cancelador else",
+   "para": "\"\" if com_cancelador else",
+   "antigos": []
+  },
+  {
+   "o_que": "sem a regra do som a voz fica com os dois filtros",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "    com_cancelador = not _a_regra_desvia()\n",
+   "para": "    com_cancelador = False\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o fluxo só vai ao filtro da conversa depois do mudo copiado",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "                if _copiar_a_voz(filtro, ler or _rodar_pactl):\n                    _marcar(filtro, na_voz)\n",
+   "para": "                _marcar(filtro, na_voz)\n                _copiar_a_voz(filtro, ler or _rodar_pactl)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o filtro da conversa some quando ela fecha",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "                _fechar_a_conversa(filtro)\n                filtro.lancamentos = 0\n",
+   "para": "                filtro.lancamentos = 0\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o filtro da conversa fecha com o canal",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "    _fechar_a_conversa(filtro)\n    _encerrar(filtro.escoa, filtro.proc)\n",
+   "para": "    _encerrar(filtro.escoa, filtro.proc)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o filtro da conversa que cai não renasce a cada evento",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "    if time.monotonic() - filtro.lancou < _carencia(filtro.lancamentos - 1):\n        return\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "quem joga não ganha o filtro da conversa",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/quem_ouve_o_microfone.py",
+   "de": "e_stream_do_hefesto(stream, raiz_proc) or e_do_jogo(stream, raiz_proc))",
+   "para": "e_stream_do_hefesto(stream, raiz_proc))",
+   "antigos": []
+  },
+  {
+   "o_que": "a luz do microfone vê quem ouve pelo filtro da conversa",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/quem_ouve_o_microfone.py",
+   "de": "        nos.append(f\"{PREFIXO_SOURCE_DA_CONVERSA}{marca}\")\n",
+   "para": "        pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a conversa que abre acorda o microfone sem pesquisa",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/bt_mic.py",
+   "de": "        todos = (*tipos, \"source-outputs\")\n",
+   "para": "        todos = tipos\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -478,7 +548,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 360000,
-  "porque": "os 22 antigos somam 340 775 letras e a junção 346 914: os nomes trocados nas colisões custam o resto. Em 24/12 os oito testes da consulta do som ocupado levaram a área a 356 680 letras. Em 25/12 os testes do escoadouro da voz somaram 3 100 letras."
+  "valor": 369889,
+  "porque": "os 22 antigos somam 340 775 letras e a junção 346 914: os nomes trocados nas colisões custam o resto. Em 24/12 os oito testes da consulta do som ocupado levaram a área a 356 680 letras. Em 25/12 os testes do escoadouro da voz somaram 3 100 letras. Em 27/12, a régua dos dois filtros da voz, o do jogo e o da conversa (369 889 letras)."
  }
 }

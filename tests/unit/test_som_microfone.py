@@ -6249,6 +6249,18 @@ class TestOFiltroDoPipeWire:
         assert conf.count('hefesto.papel = "voz-filtrada"') == 2
         assert "stream.dont-remix = true audio.position = [ FL FR ]" in conf.split("sink.props")[1]
 
+    def test_so_a_conversa_ouve_a_saida_do_computador(self) -> None:
+        cru = _cru(MESA[0])
+        jogo = microfone_filtrado.conf_do_filtro(cru, "x")
+        conversa = microfone_filtrado.conf_do_filtro(cru, "x", da_conversa=True)
+        sem_a_regra = microfone_filtrado.conf_do_filtro(cru, "x", com_cancelador=True)
+        solta = "node.autoconnect = false"
+        assert solta in jogo.split("sink.props")[1] and jogo.count(solta) == 1
+        assert solta not in conversa + sem_a_regra
+        assert f'node.name = "{microfone_filtrado.nome_da_conversa(cru)}"' in conversa
+        nomes = [{p.split('"')[1] for p in conf.split("node.name = ")[1:]} for conf in (jogo, conversa)]
+        assert len(nomes[0]) == len(nomes[1]) == 3 and not nomes[0] & nomes[1]
+
     def test_sem_marca_nao_ha_filtro(self) -> None:
         assert microfone_filtrado.conf_do_filtro("alsa_input.x", "x") == ""
         assert microfone_filtrado.abrir(MESA[0], "alsa_input.x", "x") == ""
@@ -6365,6 +6377,223 @@ class TestOEscoadouroSaiComOFiltro:
         assert filho.returncode is None
         assert microfone_filtrado.voz_no_ar(MESA[0], lambda _n: True, lambda _c: True)
         assert filho.returncode == 0
+
+
+_METADADO = microfone_filtrado._metadado
+
+
+@pytest.mark.parametrize(("rc", "dito", "desvia"), [
+    (0, "update: id:0 key:'hefesto.conversa' value:'1' type:'Spa:String'", True),
+    (0, "Found \"default\" metadata 38", False), (127, "", False),
+])
+def test_a_regra_do_som_diz_que_esta_no_ar(
+    rc: int, dito: str, desvia: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    vistos: list[list[str]] = []
+    monkeypatch.setattr(microfone_filtrado, "_metadado", _METADADO)
+    monkeypatch.setattr(eleicao_de_microfone, "_rodar", lambda argv: vistos.append(argv) or (rc, dito))
+    assert microfone_filtrado._a_regra_desvia() is desvia
+    assert vistos == [["pw-metadata", "-n", "default", "0", "hefesto.conversa"]]
+
+
+class _SomDaConversa:
+    def __init__(self) -> None:
+        self.gravam: dict[str, list[str]] | None = {}
+        self.fontes: dict[str, tuple[int, bool]] = {}
+        self.passos: list[tuple[str, ...]] = []
+        self.regra = True
+
+    def metadado(self, *argv: str) -> str:
+        if argv == ("0", "hefesto.conversa"):
+            return "update: id:0 key:'hefesto.conversa' value:'1' type:'Spa:String'" if self.regra else ""
+        self.passos.append(argv)
+        return ""
+
+    def ler(self, argv: list[str]) -> str | None:
+        if "list" in argv:
+            return json.dumps([
+                {"index": i, "name": nome, "mute": mudo, "properties": {},
+                 "volume": {"mono": {"value": 655 * pct, "value_percent": f"{pct}%", "db": "0 dB"}}}
+                for i, (nome, (pct, mudo)) in enumerate(self.fontes.items(), 1)])
+        self.passos.append(tuple(argv[1:]))
+        return ""
+
+    def volta(self) -> None:
+        microfone_filtrado.cuidar_das_conversas(gravando=lambda: self.gravam, ler=self.ler)
+
+
+@pytest.fixture
+def conversa(filtros, monkeypatch: pytest.MonkeyPatch) -> _SomDaConversa:  # type: ignore[no-untyped-def]
+    som = _SomDaConversa()
+    monkeypatch.setattr(microfone_filtrado, "_metadado", som.metadado)
+    return som
+
+
+def _da_conversa(uniq: str) -> str:
+    return microfone_filtrado.nome_da_conversa(_cru(uniq))
+
+
+class TestOFiltroDaConversa:
+    @pytest.mark.parametrize("quem", range(4))
+    def test_nasce_com_a_conversa_e_some_com_ela(
+        self, quem: int, filtros: list[_ProcessoM16], conversa: _SomDaConversa
+    ) -> None:
+        for uniq in MESA:
+            _abrir(uniq)
+        conversa.volta()
+        assert len(filtros) == 4 and conversa.passos == []
+        uniq = MESA[quem]
+        conversa.gravam = {_voz(uniq): ["70"]}
+        conversa.fontes = {_voz(uniq): (54, True)}
+        conversa.volta()
+        assert len(filtros) == 5 and conversa.passos == []
+        dela, conf = filtros[4], Path(filtros[4].argv[-1])
+        assert f'node.name = "{_da_conversa(uniq)}"' in _conf(dela)
+        assert {u for u in MESA if microfone_filtrado.conversa_de(u)} == {uniq}
+        conversa.fontes[_da_conversa(uniq)] = (100, False)
+        conversa.volta()
+        assert conversa.passos == [
+            ("set-source-mute", _da_conversa(uniq), "1"),
+            ("set-source-volume", _da_conversa(uniq), "54%"),
+            ("70", "hefesto.conversa", "1"),
+        ]
+        conversa.passos.clear()
+        conversa.gravam = {_da_conversa(uniq): ["70"]}
+        conversa.volta()
+        assert len(filtros) == 5 and conversa.passos == []
+        conversa.fontes[_voz(uniq)] = (54, False)
+        conversa.volta()
+        assert ("set-source-mute", _da_conversa(uniq), "0") in conversa.passos
+        conversa.gravam = {"": ["70"]}
+        conversa.volta()
+        assert dela.codigo is None
+        conversa.passos.clear()
+        conversa.gravam = {}
+        conversa.volta()
+        assert dela.codigo is not None and not conf.exists()
+        assert conversa.passos == [("-d", "70", "hefesto.conversa")]
+        assert microfone_filtrado.conversa_de(uniq) == ""
+        assert [f.codigo for f in filtros[:4]] == [None] * 4
+
+    def test_o_canal_que_fecha_leva_o_filtro_da_conversa(
+        self, filtros: list[_ProcessoM16], conversa: _SomDaConversa
+    ) -> None:
+        _abrir(MESA[0])
+        conversa.gravam = {_voz(MESA[0]): ["70"]}
+        conversa.volta()
+        canal_do_microfone.fechar(MESA[0])
+        assert [f.codigo is None for f in filtros] == [False, False]
+
+    def test_o_filtro_da_conversa_que_cai_nao_renasce_a_cada_evento(
+        self, filtros: list[_ProcessoM16], conversa: _SomDaConversa
+    ) -> None:
+        _abrir(MESA[0])
+        conversa.gravam = {_voz(MESA[0]): ["70"]}
+        for _ in range(5):
+            conversa.volta()
+            filtros[-1].codigo = 1 if len(filtros) > 1 else None
+        assert len(filtros) == 2
+
+    def test_sem_a_leitura_do_som_nada_muda(
+        self, filtros: list[_ProcessoM16], conversa: _SomDaConversa
+    ) -> None:
+        _abrir(MESA[0])
+        conversa.gravam = {_voz(MESA[0]): ["70"]}
+        conversa.volta()
+        conversa.gravam = None
+        conversa.volta()
+        assert filtros[1].codigo is None
+
+    @pytest.mark.parametrize("livre", [True, False])
+    def test_sem_a_regra_a_voz_fica_com_os_dois_filtros_ate_ela_chegar(
+        self, livre: bool, filtros: list[_ProcessoM16], conversa: _SomDaConversa,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(qom, "ninguem_ouve", lambda _f: livre)
+        monkeypatch.setattr(microfone_filtrado, "_CARENCIA_DO_LINK_S", 0.0)
+        conversa.regra = False
+        _abrir(MESA[0])
+        conversa.gravam = {_voz(MESA[0]): ["70"]}
+        conversa.volta()
+        assert len(filtros) == 1 and "node.autoconnect" not in _conf(filtros[0])
+        conversa.regra = True
+        conversa.volta()
+        assert len(filtros) == (2 if livre else 1)
+        assert ("node.autoconnect = false" in _conf(filtros[-1])) is livre
+
+
+def _gravador(indice: int, fonte: int, corked: bool = False, **props: str) -> dict[str, Any]:
+    return {"index": indice, "source": fonte, "corked": corked, "properties": {
+        "object.id": str(indice + 100), **{k.replace("_", "."): v for k, v in props.items()}}}
+
+
+def test_quem_grava_se_parte_em_jogo_e_conversa(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for pid, nome in ((50, "Discord"), (51, "jogo-nativo")):
+        (tmp_path / str(pid)).mkdir()
+        (tmp_path / str(pid) / "comm").write_text(f"{nome}\n")
+        (tmp_path / str(pid) / "cmdline").write_bytes(nome.encode() + b"\0")
+        (tmp_path / str(pid) / "stat").write_text(f"{pid} ({nome}) S 1 0 0")
+    monkeypatch.setattr(qom.quem_o_jogo_le, "conta_como_jogo",
+                        lambda nome, *_a, **_k: nome == "jogo-nativo")
+    qom._JA_VISTOS.clear()
+    voz, dela = _voz(MESA[0]), _da_conversa(MESA[0])
+    fluxos = [
+        _gravador(1, 7, application_process_id="50", application_name="Discord"),
+        _gravador(2, 7, application_process_id="51", application_name="jogo"),
+        _gravador(3, 7, application_process_binary="wine64-preloader", application_name="jogo.exe"),
+        _gravador(4, 7, corked=True, application_name="Zoom"),
+        _gravador(5, 7, hefesto_papel="voz-filtrada"),
+        _gravador(6, 7, application_name="pavucontrol", resample_peaks="true"),
+        _gravador(7, 8, application_name="Zoom"),
+        _gravador(8, 99, application_name="Meet"),
+    ]
+    respostas = {"source-outputs": json.dumps(fluxos),
+                 "sources": f"7\t{voz}\tx\n8\t{dela}\tx\n"}
+    monkeypatch.setattr(qom, "_ler_se_respondeu",
+                        lambda argv: next((v for k, v in respostas.items() if k in argv), None))
+    assert qom.conversas_por_fonte(tmp_path) == {
+        voz: ["101"], dela: ["107"], "": ["108"]}
+    assert not qom.ninguem_ouve(voz)
+    del respostas["source-outputs"]
+    assert qom.conversas_por_fonte(tmp_path) is None
+    assert not qom.ninguem_ouve("outra")
+
+
+def test_a_luz_do_mic_segue_acesa_com_a_voz_no_filtro_da_conversa() -> None:
+    nos = qom._os_nos_que_carregam_a_voz(
+        _voz(MESA[2]), [], MESA[2], list(MESA), None)
+    assert {_voz(MESA[2]), _cru(MESA[2]), _da_conversa(MESA[2])} <= set(nos)
+
+
+def test_a_conversa_e_vista_pelo_evento_do_som_e_nao_por_pesquisa(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.integrations import fontes_de_captura as fontes_mod
+    from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
+
+    sub = bt_mic.BtMicSubsystem()
+    marcas = {("sources",): 0, ("sources", "source-outputs"): 0}
+    esperas: list[tuple[str, ...]] = []
+    cuidadas: list[int] = []
+    lidas: list[int] = []
+
+    def esperar(marca: int, _prazo: float, tipos: tuple[str, ...]) -> int:
+        esperas.append(tipos)
+        if len(esperas) == 2:
+            marcas[tipos] += 1
+        if len(esperas) == 3:
+            sub._parar.set()
+        return marcas[tipos]
+
+    monkeypatch.setattr(RETRATO, "marca", lambda tipos: marcas[tuple(tipos)])
+    monkeypatch.setattr(RETRATO, "esperar", esperar)
+    monkeypatch.setattr(microfone_filtrado, "cuidar_das_conversas", lambda: cuidadas.append(len(esperas)))
+    monkeypatch.setattr(fontes_mod, "sem_os_nos_nossos", lambda f: lidas.append(1) or f)
+    sub._ouvir_as_fontes()
+    assert cuidadas == [2] and lidas == []
+    assert set(esperas) == {("sources", "source-outputs")}
 
 
 class TestAEleicaoEsperaAVoz:
@@ -6648,7 +6877,7 @@ class TestQuemGravaOCruAcendeALuz:
 
         uniq = MESA[0]
         nos = qo._os_nos_que_carregam_a_voz(_cru(uniq), [_cru(uniq)], uniq, [uniq], None)
-        assert nos == [_cru(uniq)]
+        assert nos == [_cru(uniq), _da_conversa(uniq)]
 
 
 WEBCAM = "alsa_input.usb-Logitech_Webcam-02.analog-stereo"

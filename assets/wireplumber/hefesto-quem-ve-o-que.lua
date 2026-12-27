@@ -10,6 +10,10 @@ local nos = ObjectManager {
 local fluxos = ObjectManager {
   Interest { type = "node", Constraint { "media.class", "matches", "Stream/*/Audio", type = "pw" } },
 }
+local metadados = ObjectManager {
+  Interest { type = "metadata", Constraint { "metadata.name", "=", "default" } },
+}
+local CONVERSA = "hefesto.conversa"
 local ditos = {}
 local usados = {}
 local bases = {}
@@ -104,7 +108,7 @@ local function casar_as_placas (placas, sons)
 end
 
 local function retrato ()
-  local r = { crus = {}, vozes = {}, caixas = {}, canais = {},
+  local r = { crus = {}, vozes = {}, conversas = {}, caixas = {}, canais = {},
               hapticas = {}, placas = {}, microfones = {}, pecas = {} }
   local placas, sons = {}, {}
   for no in nos:iterate () do
@@ -113,11 +117,15 @@ local function retrato ()
     local serial = tostring (props["object.serial"])
     local id = no["bound-id"]
     local voz = nome:match ("^hefesto_mic_voz_(.+)$")
+    local conversa = nome:match ("^hefesto_mic_conversa_(.+)$")
     local cru = nome:match ("^hefesto_mic_(.+)$")
     local som = nome:match ("^hefesto_som_(.+)$")
     local saida = da_placa (props, "Audio/Sink")
     if voz then
       r.vozes[voz] = true
+    elseif conversa then
+      table.insert (r.conversas, id)
+      table.insert (r.pecas, id)
     elseif cru then
       r.crus[id] = cru
       r.canais[cru] = true
@@ -143,6 +151,9 @@ end
 
 local function o_que_some (r, props)
   local some = {}
+  for _, id in ipairs (r.conversas) do
+    some[id] = true
+  end
   for id, aparelho in pairs (r.microfones) do
     if r.canais[dono_da_placa[aparelho]] then
       some[id] = true
@@ -223,6 +234,54 @@ fluxos:connect ("object-removed", function (_, fluxo)
   end
 end)
 
+local function e_conversa (fluxo)
+  for metadado in metadados:iterate () do
+    if metadado:find (fluxo, CONVERSA) == "1" then
+      return true
+    end
+  end
+  return false
+end
+
+metadados:connect ("object-added", function (_, metadado)
+  metadado:set (0, CONVERSA, "Spa:String", "1")
+end)
+
+SimpleEventHook {
+  name = "hefesto/a-conversa-no-filtro-dela",
+  after = { "linking/find-defined-target", "linking/find-filter-target", "linking/find-media-role-target",
+            "linking/find-default-target", "linking/find-best-target" },
+  before = "linking/prepare-link",
+  interests = { EventInterest { Constraint { "event.type", "=", "select-target" } } },
+  execute = function (event)
+    local alvo = event:get_data ("target")
+    local marca = alvo and tostring (alvo.properties["node.name"]):match ("^hefesto_mic_voz_(.+)$")
+    local fluxo = tonumber (event:get_subject ().properties["node.id"])
+    if not marca or not fluxo or not e_conversa (fluxo) then
+      return
+    end
+    local itens = event:get_source ():call ("get-object-manager", "session-item")
+    local dela = itens:lookup {
+      type = "SiLinkable", Constraint { "node.name", "=", "hefesto_mic_conversa_" .. marca },
+    }
+    if dela then
+      event:set_data ("target", dela)
+    end
+  end
+}:register ()
+
+SimpleEventHook {
+  name = "hefesto/a-conversa-marcada-muda-de-filtro",
+  interests = { EventInterest {
+    Constraint { "event.type", "=", "metadata-changed" },
+    Constraint { "metadata.name", "=", "default" },
+    Constraint { "event.subject.key", "=", CONVERSA },
+  } },
+  execute = function (event)
+    event:get_source ():call ("schedule-rescan", "linking")
+  end
+}:register ()
+
 SimpleEventHook {
   name = "hefesto/mostrar-o-no-que-o-fluxo-usa",
   after = "linking/prepare-link",
@@ -247,4 +306,5 @@ SimpleEventHook {
 
 nos:activate ()
 clientes:activate ()
+metadados:activate ()
 fluxos:activate ()
