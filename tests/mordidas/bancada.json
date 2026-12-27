@@ -2485,22 +2485,22 @@
   {
    "o_que": "a dica da casa dá nome à peça que só tem a dica",
    "arquivo": "scripts/bancada/tela.py",
-   "de": " || el.getAttribute('data-dica') || el.getAttribute('title')",
-   "para": " || el.getAttribute('title')",
+   "de": "    return el.getAttribute('data-hef-dica') || el.getAttribute('data-dica') || el.getAttribute('title') || '';\n",
+   "para": "    return el.getAttribute('data-hef-dica') || el.getAttribute('title') || '';\n",
    "antigos": []
   },
   {
    "o_que": "o fechar que só tem a dica da casa destapa a peça",
    "arquivo": "scripts/bancada/tela.py",
-   "de": "[data-dica=\"Fechar\"],",
-   "para": "",
+   "de": "    const x = c.querySelector('.tn-x,[aria-label=\"Fechar\"],[data-dica=\"Fechar\"],[title=\"Fechar\"],[data-gesto$=\"-fechar\"]');\n",
+   "para": "    const x = c.querySelector('.tn-x,[aria-label=\"Fechar\"],[title=\"Fechar\"],[data-gesto$=\"-fechar\"]');\n",
    "antigos": []
   },
   {
    "o_que": "a peça com um espaço dentro ainda leva o nome da dica",
    "arquivo": "scripts/bancada/tela.py",
-   "de": "(el.innerText || el.textContent || '').trim() || dica_de",
-   "para": "(el.innerText || el.textContent || '') || dica_de",
+   "de": "    return (el.getAttribute('aria-label') || (el.innerText || el.textContent || '').trim() || dica_de(el) || el.getAttribute('placeholder') || '')\n",
+   "para": "    return (el.getAttribute('aria-label') || (el.innerText || el.textContent || '') || dica_de(el) || el.getAttribute('placeholder') || '')\n",
    "antigos": []
   }
  ],
