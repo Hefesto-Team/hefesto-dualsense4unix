@@ -2292,6 +2292,9 @@ class CoopManager:
             return False
         if not self.o_lugar_do_jogador_espera(player.identity):
             return False
+        if no_de_agora is None and not player.a_espera and player.reader.ouve_o_no(None):
+            self._retry_spawn = True
+            return True
         if not player.a_espera:
             self._parar_no_lugar(player, no_de_agora)
         if no_de_agora is None:

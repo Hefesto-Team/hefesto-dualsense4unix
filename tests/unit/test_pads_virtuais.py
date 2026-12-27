@@ -20461,6 +20461,7 @@ class _LeitorDoLugar(_LeitorV7):
     def __init__(self, device_path=None, target_uniq: str | None = None):
         super().__init__(device_path, target_uniq)
         self.no_aberto = True
+        self.no_existe = False
         self.parado = False
         self.pedidos: list[str] = []
         self.quadro = SimpleNamespace(
@@ -20477,7 +20478,8 @@ class _LeitorDoLugar(_LeitorV7):
         self.no_aberto = False
 
     def ouve_o_no(self, caminho):
-        return self.no_aberto and self.device_path == caminho
+        achado = self.no_existe if caminho is None else self.device_path == caminho
+        return self.no_aberto and achado
 
     def largou_o_no(self):
         return not self.no_aberto
@@ -20659,6 +20661,28 @@ def test_a_passada_atrasada_nao_cala_o_leitor_que_ja_ouve_o_no_novo(monkeypatch,
         assert (pad.quadros == []) is ouve
         assert jogador.evdev_path == str(novo) and not jogador.a_espera
         assert jogador.reader.device_path == novo and jogador.reader.grab_state == "held"
+    finally:
+        mesa.coop.disable()
+
+
+@pytest.mark.parametrize("mascara", ["dualsense", "xbox"])
+@pytest.mark.parametrize("quem", list(OS_DE_TRAS))
+def test_a_passada_que_nao_viu_o_no_nao_estaciona_quem_ja_voltou(monkeypatch, mascara, quem):
+    mesa = _MesaDoLugar(monkeypatch, mascara=mascara, sinal="game")
+    try:
+        jogador, pad = mesa.coop._players[quem], mesa.pads[quem]
+        paradas: list[str] = []
+        jogador.motion_reader = SimpleNamespace(stop=lambda: paradas.append("movimento"))
+        mesa.daemon.controller.force_rumble_stop = paradas.append
+        jogador.reader.no_existe = True
+        pad.quadros.clear()
+        mesa.fora.add(quem)
+        mesa.coop.sync(force=True)
+        assert (jogador.reader.pedidos, pad.quadros, paradas) == ([], [], [])
+        assert not jogador.a_espera and mesa.coop._retry_spawn
+        jogador.reader.no_existe = False
+        mesa.coop.sync(force=True)
+        assert jogador.a_espera and "movimento" in paradas and pad.quadros[-1] == frozenset()
     finally:
         mesa.coop.disable()
 
