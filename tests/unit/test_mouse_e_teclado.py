@@ -5700,24 +5700,24 @@ def test_as_outras_vinte_e_uma_linhas_continuam_como_eram():
     assert teclado.get("l2") == ("KEY_ESC",)
 
 
-def test_o_ps_digita_de_verdade_pelo_teclado_virtual(steam):
-    teclado, dev = _teclado()
-    daemon = _daemon_k14(teclado=teclado, tecla="KEY_F11")
+def _tocar_o_ps(daemon: Any) -> None:
     gesto = hotkey.build_ps_solo_callback(daemon)
     gesto()
     assert gesto.esperar(5.0)
-    assert dev.emitidos == [("KEY_F11", 1), ("KEY_F11", 0)], (
-        f"o device recebeu {dev.emitidos!r} — o toque no PS tinha de emitir "
-        f"F11 e soltá-lo.")
+
+
+def test_o_ps_digita_de_verdade_pelo_teclado_virtual(steam):
+    teclado, dev = _teclado()
+    daemon = _daemon_k14(teclado=teclado, tecla="KEY_F11")
+    _tocar_o_ps(daemon)
+    assert dev.emitidos == [("KEY_F11", 1), ("KEY_F11", 0)]
     assert steam == []
 
 
 def test_o_ps_digita_combo(steam):
     teclado, dev = _teclado()
     daemon = _daemon_k14(teclado=teclado, tecla="KEY_LEFTALT+KEY_TAB")
-    gesto = hotkey.build_ps_solo_callback(daemon)
-    gesto()
-    assert gesto.esperar(5.0)
+    _tocar_o_ps(daemon)
     assert dev.emitidos == [
         ("KEY_LEFTALT", 1), ("KEY_TAB", 1), ("KEY_TAB", 0), ("KEY_LEFTALT", 0)], (
         "entrada.acao_de_tecla: a combinação")
@@ -5726,9 +5726,7 @@ def test_o_ps_digita_combo(steam):
 def test_a_maquina_calada_continua_calando_o_ps_sem_perfil(steam):
     teclado, dev = _teclado()
     daemon = _daemon_k14(acao_da_maquina="none", teclado=teclado)
-    gesto = hotkey.build_ps_solo_callback(daemon)
-    gesto()
-    assert gesto.esperar(5.0)
+    _tocar_o_ps(daemon)
     assert dev.emitidos == []
     assert steam == []
 
@@ -5736,9 +5734,7 @@ def test_a_maquina_calada_continua_calando_o_ps_sem_perfil(steam):
 def test_o_modo_jogo_pula_as_duas_metades(steam):
     teclado, dev = _teclado()
     daemon = _daemon_k14(teclado=teclado, tecla="KEY_F11", suprimido=True)
-    gesto = hotkey.build_ps_solo_callback(daemon)
-    gesto()
-    assert gesto.esperar(5.0)
+    _tocar_o_ps(daemon)
     assert dev.emitidos == []
     assert steam == []
 
@@ -5746,9 +5742,7 @@ def test_o_modo_jogo_pula_as_duas_metades(steam):
 def test_o_modo_nativo_pula_as_duas_metades(steam):
     teclado, dev = _teclado()
     daemon = _daemon_k14(teclado=teclado, tecla="KEY_F11", nativo=True)
-    gesto = hotkey.build_ps_solo_callback(daemon)
-    gesto()
-    assert gesto.esperar(5.0)
+    _tocar_o_ps(daemon)
     assert dev.emitidos == []
     assert steam == []
 
@@ -5788,9 +5782,7 @@ def test_segurar_para_religar_continua_nao_digitando(steam):
 
 def test_sem_teclado_virtual_o_ps_nao_digita(steam):
     daemon = _daemon_k14(teclado=None, tecla="KEY_F11")
-    gesto = hotkey.build_ps_solo_callback(daemon)
-    gesto()
-    assert gesto.esperar(5.0)
+    _tocar_o_ps(daemon)
     assert steam == []
 
 
@@ -5810,14 +5802,9 @@ def test_o_toque_nao_solta_o_que_estava_segurado(steam):
     assert dev.emitidos == [("KEY_ENTER", 1)]
 
     daemon = _daemon_k14(teclado=teclado, tecla="KEY_F11")
-    gesto = hotkey.build_ps_solo_callback(daemon)
-    gesto()
-    assert gesto.esperar(5.0)
+    _tocar_o_ps(daemon)
 
-    assert dev.emitidos == [
-        ("KEY_ENTER", 1), ("KEY_F11", 1), ("KEY_F11", 0)], (
-        f"o device recebeu {dev.emitidos!r}: o toque no PS mexeu no que estava "
-        f"segurado.")
+    assert dev.emitidos == [("KEY_ENTER", 1), ("KEY_F11", 1), ("KEY_F11", 0)]
     assert teclado._pressed_buttons == frozenset({"circle"})
 
 
@@ -5825,9 +5812,7 @@ def test_o_binding_do_ps_nao_fica_no_device(steam):
     teclado, _dev = _teclado()
     antes = dict(teclado.bindings)
     daemon = _daemon_k14(teclado=teclado, tecla="KEY_F11")
-    gesto = hotkey.build_ps_solo_callback(daemon)
-    gesto()
-    assert gesto.esperar(5.0)
+    _tocar_o_ps(daemon)
     assert "ps" not in teclado.bindings
     assert teclado.bindings == antes
 
