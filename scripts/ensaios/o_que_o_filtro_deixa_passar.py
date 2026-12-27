@@ -41,12 +41,22 @@ OUTRAS_NOTAS: tuple[tuple[float, float], ...] = (
 )
 PAUSA_S = 0.2
 
-VARIANTES: dict[str, tuple[dict[str, str], bool]] = {
-    "produto": ({}, True),
-    "sem_supressor": ({"webrtc.noise_suppression": "false"}, True),
-    "sem_referencia": ({}, False),
-    "sem_os_dois": ({"webrtc.noise_suppression": "false"}, False),
+SOLTA = "solta"
+VARIANTES: dict[str, tuple[dict[str, str], str]] = {
+    "produto": ({}, ""),
+    "sem_supressor": ({"webrtc.noise_suppression": "false"}, ""),
+    "sem_referencia": ({}, "mudo"),
+    "sem_os_dois": ({"webrtc.noise_suppression": "false"}, "mudo"),
+    "sem_os_extras": ({"webrtc.extended_filter": "false", "webrtc.delay_agnostic": "false"}, ""),
+    "referencia_fraca": ({}, "fraca"),
+    "so_a_chamada": ({}, "chamada"),
+    "referencia_solta": ({}, SOLTA),
 }
+REFERENCIA_FRACA_DB = -20.0
+GANHO_DO_JOGO = 4.0
+CICLO = 480
+TENTATIVAS = 8
+FOLGA_DO_ALINHAMENTO = 48
 
 
 def em_db(x: np.ndarray) -> float:
@@ -172,9 +182,20 @@ def atraso_de(cru: np.ndarray, x: np.ndarray) -> int:
     return int(np.argmax(np.abs(cruz[:TAXA // 5])))
 
 
+def onde_comeca(entrada: np.ndarray, gravado: np.ndarray) -> int | None:
+    n = 1 << (len(entrada) + len(gravado)).bit_length()
+    espectro = np.fft.rfft(gravado, n)
+    lugares = []
+    for i in range(0, len(entrada) - TAXA, TAXA):
+        junto = espectro * np.conj(np.fft.rfft(entrada[i:i + TAXA], n))
+        cruz = np.fft.irfft(junto / (np.abs(junto) + 1e-12), n)
+        lugares.append(int(np.argmax(cruz[:len(gravado)])) - i)
+    return lugares[0] if max(lugares) - min(lugares) <= FOLGA_DO_ALINHAMENTO else None
+
+
 def medir(cru: np.ndarray, x: np.ndarray, comeco: int,
           partes: list[tuple[float, float, float]], escala: float) -> dict[str, Any]:
-    quedas, finais, ouvidas = [], [], []
+    quedas, finais, ouvidas, com_ganho = [], [], [], []
     for hz, de, ate in partes:
         a, b = (comeco + int(s * TAXA) for s in (de, ate))
         fim = b - int(0.1 * TAXA)
@@ -183,6 +204,7 @@ def medir(cru: np.ndarray, x: np.ndarray, comeco: int,
         finais.append(em_db(x[quarto:fim]) - em_db(cru[quarto:fim]))
         if escala:
             ouvidas.append(nota_ouvida(x[a:b], hz * escala))
+            com_ganho.append(nota_ouvida(np.clip(x[a:b] * GANHO_DO_JOGO, -1, 1), hz * escala))
     a, b = comeco + int(partes[0][1] * TAXA), comeco + int(partes[-1][2] * TAXA)
     lido: dict[str, Any] = {
         "sobra_db": round(em_db(x[a:b]) - em_db(cru[a:b]), 1),
@@ -193,7 +215,19 @@ def medir(cru: np.ndarray, x: np.ndarray, comeco: int,
     if escala:
         lido["tempo_com_a_nota_certa"] = round(float(np.mean(ouvidas)), 2)
         lido["notas_reconhecidas"] = f"{sum(o >= 0.5 for o in ouvidas)}/{len(ouvidas)}"
+        lido["notas_com_o_ganho_do_jogo"] = f"{sum(o >= 0.5 for o in com_ganho)}/{len(com_ganho)}"
     return lido
+
+
+def parte_que_vem_de(origem: np.ndarray, x: np.ndarray) -> float:
+    janela = np.hanning(4096)
+    n = min(len(origem), len(x))
+    pares = [(np.fft.rfft(origem[i:i + 4096] * janela), np.fft.rfft(x[i:i + 4096] * janela))
+             for i in range(0, n - 4096, 2048)]
+    o, s = (np.array(lado) for lado in zip(*pares, strict=True))
+    proprio = np.sum(np.abs(o) ** 2, 0) + 1e-12
+    comum = np.abs(np.sum(s * np.conj(o), 0)) ** 2 / proprio
+    return float(10 * np.log10(np.sum(comum) / np.sum(proprio) + 1e-12))
 
 
 def conf_do_servidor(gravadores: int) -> str:
@@ -205,11 +239,11 @@ def conf_do_servidor(gravadores: int) -> str:
             f"priority.session = {prioridade} monitor.channel-volumes = false "
             "object.linger = true } }")
 
-    aux = [f"AUX{i}" for i in range(8)]
+    aux = [f"AUX{i}" for i in range(16)]
     return "\n".join([
         f"context.properties = {{ core.daemon = true core.name = pipewire-0 "
-        f"default.clock.rate = {TAXA} default.clock.quantum = 480 default.clock.min-quantum = 480 "
-        "default.clock.max-quantum = 480 }",
+        f"default.clock.rate = {TAXA} default.clock.quantum = {CICLO} "
+        f"default.clock.min-quantum = {CICLO} default.clock.max-quantum = {CICLO} }}",
         "context.spa-libs = { audio.convert.* = audioconvert/libspa-audioconvert "
         "support.* = support/libspa-support }",
         "context.modules = [",
@@ -220,7 +254,9 @@ def conf_do_servidor(gravadores: int) -> str:
         "context.objects = [",
         no("tv", "Audio/Sink", ["FL", "FR"], 3000),
         no("mudo", "Audio/Sink", ["FL", "FR"], 10),
-        no("mesa", "Audio/Sink", aux[:3], 5),
+        no("chamada", "Audio/Sink", ["FL", "FR"], 9),
+        no("fraca", "Audio/Sink", ["FL", "FR"], 8),
+        no("mesa", "Audio/Sink", aux[:4], 5),
         no("fita", "Audio/Sink", aux[:gravadores], 4),
         no(CANAL, "Audio/Source/Virtual", ["MONO"], 100),
         "]",
@@ -229,8 +265,9 @@ def conf_do_servidor(gravadores: int) -> str:
 
 
 def conf_da_variante(nome: str) -> str:
-    ajustes, com_referencia = VARIANTES[nome]
+    ajustes, referencia = VARIANTES[nome]
     guardados = filtro.AJUSTES_DO_FILTRO
+    assert set(ajustes) <= {c for c, _ in guardados}
     filtro.AJUSTES_DO_FILTRO = tuple((c, ajustes.get(c, v)) for c, v in guardados)
     try:
         texto = filtro.conf_do_filtro(CANAL, nome)
@@ -240,10 +277,11 @@ def conf_da_variante(nome: str) -> str:
     for velho in (filtro.nome_da_voz(CANAL), filtro.entrada_do_filtro(CANAL),
                   f"hefesto-voz-referencia-{marca}"):
         texto = texto.replace(f'"{velho}"', f'"{velho}-{nome}"')
-    if not com_referencia:
+    if referencia:
         alvo = f'node.name = "hefesto-voz-referencia-{marca}-{nome}"'
         assert alvo in texto
-        texto = texto.replace(alvo, f"{alvo} target.object = mudo")
+        texto = texto.replace(alvo, alvo + (
+            " node.autoconnect = false" if referencia == SOLTA else f" target.object = {referencia}"))
     return texto
 
 
@@ -283,7 +321,7 @@ class Servidor:
         self._lancar("pipewire", "pipewire", "-c", str(conf))
         esperar(lambda: "fita" in sair("pw-cli", "ls", "Node"), "o servidor não subiu")
         self._lancar("wireplumber", "wireplumber", "-p", "policy")
-        esperar(lambda: "mesa:monitor_AUX2" in sair("pw-link", "-o"), "as portas não nasceram")
+        esperar(lambda: "mesa:monitor_AUX3" in sair("pw-link", "-o"), "as portas não nasceram")
         for nome in VARIANTES:
             texto = self.pasta / f"{nome}.conf"
             texto.write_text(conf_da_variante(nome))
@@ -292,8 +330,11 @@ class Servidor:
             esperar(lambda n=nome: self.saida_de(n) in sair("pw-link", "-o"),
                     f"a voz {nome} não nasceu")
         self._ligar("mesa:monitor_AUX0", f"{CANAL}:input_MONO")
-        self._ligar("mesa:monitor_AUX1", "tv:playback_FL")
-        self._ligar("mesa:monitor_AUX2", "tv:playback_FR")
+        for lado in ("FL", "FR"):
+            self._ligar("mesa:monitor_AUX1", f"tv:playback_{lado}")
+            self._ligar("mesa:monitor_AUX2", f"tv:playback_{lado}")
+            self._ligar("mesa:monitor_AUX2", f"chamada:playback_{lado}")
+            self._ligar("mesa:monitor_AUX3", f"fraca:playback_{lado}")
         for i, nome in enumerate(self.canais):
             self._ligar(self.saida_de(nome), f"fita:playback_AUX{i}")
         time.sleep(3)
@@ -313,7 +354,7 @@ class Servidor:
             "{ stream.capture.sink = true }", "--rate", str(TAXA), "--channels", str(n),
             "--channel-map", ",".join(f"AUX{i}" for i in range(n)), "--format", "s16", str(grava))
         time.sleep(1)
-        subprocess.run(["pw-cat", "-p", "--target", "mesa", "--channel-map", "AUX0,AUX1,AUX2",
+        subprocess.run(["pw-cat", "-p", "--target", "mesa", "--channel-map", "AUX0,AUX1,AUX2,AUX3",
                         str(toca)], timeout=len(x) / TAXA + 30, check=True, capture_output=True)
         time.sleep(0.5)
         gravador.send_signal(2)
@@ -330,83 +371,123 @@ class Servidor:
             filho.wait(timeout=10)
 
 
-def montar(sinal: np.ndarray, musica: np.ndarray | None, eco_db: float | None,
-           ruido_db: float) -> np.ndarray:
+def na_sala(tocado: np.ndarray, eco_db: float | None) -> np.ndarray:
+    n = len(tocado)
+    if eco_db is None:
+        return np.zeros(n)
+    atraso = int(ATRASO_DO_ECO_S * TAXA)
+    sala = np.zeros(atraso + 4800)
+    sala[atraso] = 1.0
+    sorte = np.random.default_rng(3)
+    sala[atraso + 1:] = 0.02 * sorte.standard_normal(4799) * np.exp(-np.arange(4799) / 900)
+    volta = np.fft.irfft(np.fft.rfft(tocado, 2 * n) * np.fft.rfft(sala, 2 * n))[:n]
+    return volta * 10 ** (eco_db / 20)
+
+
+def montar(sinal: np.ndarray, musica: np.ndarray | None, chamada: np.ndarray | None,
+           eco_db: float | None, ruido_db: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     antes = int(ANTES_S * TAXA)
     n = antes + len(sinal) + int(DEPOIS_S * TAXA)
     mic = np.random.default_rng(11).standard_normal(n) * 10 ** (ruido_db / 20)
     mic[antes:antes + len(sinal)] += sinal
-    tv = np.zeros(n)
-    if musica is not None:
-        tv[:] = np.resize(np.r_[musica[-antes:], musica, musica], n)
-        if eco_db is not None:
-            atraso = int(ATRASO_DO_ECO_S * TAXA)
-            sala = np.zeros(atraso + 4800)
-            sala[atraso] = 1.0
-            sorte = np.random.default_rng(3)
-            sala[atraso + 1:] = 0.02 * sorte.standard_normal(4799) * np.exp(-np.arange(4799) / 900)
-            volta = np.fft.irfft(np.fft.rfft(tv, 2 * n) * np.fft.rfft(sala, 2 * n))[:n]
-            mic += volta * 10 ** (eco_db / 20)
-    return np.stack([mic, tv, tv], 1)
+    jogo, voz = (np.zeros(n) if x is None else np.resize(np.r_[x[-antes:], x, x], n)
+                 for x in (musica, chamada))
+    do_jogo, da_voz = na_sala(jogo, eco_db), na_sala(voz, eco_db)
+    fraca = (jogo + voz) * 10 ** (REFERENCIA_FRACA_DB / 20)
+    return np.stack([mic + do_jogo + da_voz, jogo, voz, fraca], 1), do_jogo, da_voz
 
 
-def casos(fala: np.ndarray) -> list[tuple[str, np.ndarray, str, float | None, float, float]]:
+Caso = tuple[str, np.ndarray, str, float | None, float, float, bool]
+
+
+def casos_das_curas(fala: np.ndarray) -> list[Caso]:
+    mudo = np.zeros(len(murmurio()))
+    lista: list[Caso] = []
+    for nivel in (-46, -34, -22):
+        x = no_nivel(murmurio(), nivel)
+        for eco in (None, -40.0, -30.0, -20.0):
+            lista.append((f"murmurio a {nivel}", x, "a mesma", eco, RUIDO_DB, 1.0, False))
+    x = no_nivel(murmurio(), -34)
+    for eco in (-30.0, -20.0):
+        lista.append(("murmurio na chamada", x, "a mesma", eco, RUIDO_DB, 1.0, True))
+        lista.append(("fala na chamada", no_nivel(fala, -30), "orquestra", eco, RUIDO_DB, 0.0, True))
+        for qual in ("sem música", "orquestra"):
+            lista.append(("so o eco da chamada", mudo, qual, eco, RUIDO_DB, 0.0, True))
+        lista.append(("so o eco do jogo", mudo, "orquestra", eco, RUIDO_DB, 0.0, False))
+    lista.append(("so o ventilador", mudo, "sem música", None, -45.0, 0.0, False))
+    return lista
+
+
+def casos(fala: np.ndarray) -> list[Caso]:
     mudo = np.zeros(len(murmurio()))
     sinais = {"fala": (no_nivel(fala, -30), 0.0), "murmurio": (no_nivel(murmurio(), -34), 1.0),
               "assobio": (no_nivel(assobio(), -30), 3.0)}
-    lista = []
+    lista: list[Caso] = []
     for nome, (x, escala) in sinais.items():
-        lista.append((nome, x, "sem música", None, RUIDO_DB, escala))
+        lista.append((nome, x, "sem música", None, RUIDO_DB, escala, False))
         for qual in musicas():
-            lista.append((nome, x, qual, None, RUIDO_DB, escala))
-            lista.append((nome, x, qual, -20.0, RUIDO_DB, escala))
+            lista.append((nome, x, qual, None, RUIDO_DB, escala, False))
+            lista.append((nome, x, qual, -20.0, RUIDO_DB, escala, False))
     lista += [
-        ("murmurio baixo", no_nivel(murmurio(), -46), "sem música", None, RUIDO_DB, 1.0),
-        ("murmurio alto", no_nivel(murmurio(), -22), "sem música", None, RUIDO_DB, 1.0),
-        ("murmurio grave", no_nivel(murmurio(0.5), -34), "sem música", None, RUIDO_DB, 0.5),
-        ("murmurio com ventilador", no_nivel(murmurio(), -34), "sem música", None, -45.0, 1.0),
-        ("so o eco", mudo, "outra", -20.0, RUIDO_DB, 0.0),
-        ("so o eco", mudo, "orquestra", -20.0, RUIDO_DB, 0.0),
-        ("so o ventilador", mudo, "sem música", None, -45.0, 0.0),
+        ("murmurio baixo", no_nivel(murmurio(), -46), "sem música", None, RUIDO_DB, 1.0, False),
+        ("murmurio alto", no_nivel(murmurio(), -22), "sem música", None, RUIDO_DB, 1.0, False),
+        ("murmurio grave", no_nivel(murmurio(0.5), -34), "sem música", None, RUIDO_DB, 0.5, False),
+        ("murmurio com ventilador", no_nivel(murmurio(), -34), "sem música", None, -45.0, 1.0, False),
+        ("so o eco", mudo, "outra", -20.0, RUIDO_DB, 0.0, False),
+        ("so o eco", mudo, "orquestra", -20.0, RUIDO_DB, 0.0, False),
+        ("so o ventilador", mudo, "sem música", None, -45.0, 0.0, False),
     ]
     return lista
 
 
-def ensaiar(saida: Path, fala: np.ndarray, so: str, guardar: bool) -> int:
+def ensaiar(saida: Path, fala: np.ndarray, so: str, guardar: bool, curas: bool) -> int:
     pasta = Path(mkdtemp(prefix="filtro-"))
     servidor = Servidor(pasta)
     linhas: list[dict[str, Any]] = []
     try:
         servidor.subir()
         shutil.copy(pasta / "ligacoes.txt", saida / "ligacoes.txt")
-        for i, (nome, x, qual, eco, ruido, escala) in enumerate(casos(fala)):
+        for i, (nome, x, qual, eco, ruido, escala, em_chamada) in enumerate(
+                (casos_das_curas if curas else casos)(fala)):
             if so and so != nome:
                 continue
             musica = musicas().get(qual)
             tocada = None if musica is None else no_nivel(musica, -20)
-            montado = montar(x, tocada, eco, ruido)
-            gravado = servidor.passar(montado, f"caso{i}")
+            voz = no_nivel(np.roll(fala, len(fala) // 2), -20) if em_chamada else None
+            montado, do_jogo, da_voz = montar(x, tocada, voz, eco, ruido)
             entrada = montado[:, 0]
             comeco = int(ANTES_S * TAXA)
-            if np.abs(gravado[:, 0]).max() == 0:
-                raise SystemExit(f"não medido: o cru não chegou em {nome}")
-            n = 1 << (len(entrada) + len(gravado)).bit_length()
-            cruz = np.fft.irfft(np.fft.rfft(gravado[:, 0], n) * np.conj(np.fft.rfft(entrada, n)), n)
-            onde = int(np.argmax(cruz[:len(gravado)]))
+            onde = None
+            for vez in range(TENTATIVAS):
+                gravado = servidor.passar(montado, f"caso{i}-{vez}")
+                if np.abs(gravado[:, 0]).max() == 0:
+                    raise SystemExit(f"não medido: o cru não chegou em {nome}")
+                passou = onde_comeca(entrada, gravado[:, servidor.canais.index("sem_os_dois")])
+                onde = None if passou is None else onde_comeca(entrada, gravado[:, 0])
+                if onde is not None:
+                    break
+                print(f"repetido: a gravação perdeu amostras em {nome}, {qual}", flush=True)
+            if onde is None:
+                raise SystemExit(f"não medido: a gravação perde amostras em {nome}, {qual}")
+            if guardar:
+                np.save(saida / f"caso{i}.npy", gravado.astype(np.float32))
             partes = trechos(NOTAS) if escala or not np.any(x) else [
                 (0.0, s, s + 1.0) for s in range(int(len(x) / TAXA))]
             cru = gravado[:, 0]
             for c, canal in enumerate(servidor.canais):
                 atraso = atraso_de(cru, gravado[:, c])
-                lido = medir(cru, np.r_[gravado[atraso:, c], np.zeros(atraso)], onde + comeco,
-                             partes, escala)
-                linhas.append({"sinal": nome, "musica": qual, "eco_db": eco, "canal": canal,
+                alinhado = np.r_[gravado[atraso:, c], np.zeros(atraso)]
+                lido = medir(cru, alinhado, onde + comeco, partes, escala)
+                for chave, origem in (("volta_do_jogo_db", do_jogo), ("volta_da_chamada_db", da_voz)):
+                    if np.any(origem):
+                        lido[chave] = round(parte_que_vem_de(
+                            origem[comeco:], alinhado[onde + comeco:]), 1)
+                linhas.append({"sinal": nome, "musica": qual, "eco_db": eco, "chamada": em_chamada,
+                               "canal": canal,
                                "atraso_ms": round(atraso / 48, 1), **lido})
                 print(json.dumps(linhas[-1], ensure_ascii=False), flush=True)
                 if canal == "cru" and eco is None and lido.get("tempo_com_a_nota_certa", 1) < 0.9:
                     raise SystemExit(f"não medido: a régua não lê a nota nem no cru, em {nome}")
-            if guardar:
-                np.save(saida / f"caso{i}.npy", gravado.astype(np.float32))
     finally:
         servidor.descer()
         for registro in pasta.glob("*.log"):
@@ -445,6 +526,8 @@ def main() -> int:
     parser.add_argument("--saida", type=Path, required=True)
     parser.add_argument("--fala", type=Path, required=True, help="um WAV de alguém falando")
     parser.add_argument("--so", default="", help="só este sinal")
+    parser.add_argument("--curas", action="store_true",
+                        help="os casos que separam as curas: a chamada e o jogo na mesma TV")
     parser.add_argument("--guardar", action="store_true", help="guarda o que cada canal gravou")
     args = parser.parse_args()
     saida = args.saida.resolve()
@@ -454,7 +537,7 @@ def main() -> int:
     if Path("/dev/snd").exists():
         print("não medido: há placa de som à vista", file=sys.stderr)
         return 75
-    return ensaiar(saida, ler_wav(args.fala), args.so, args.guardar)
+    return ensaiar(saida, ler_wav(args.fala), args.so, args.guardar, args.curas)
 
 
 if __name__ == "__main__":
