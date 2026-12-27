@@ -1155,6 +1155,22 @@ def test_m2_o_fio_sem_dono_aparece_e_o_do_servico_nao(tmp_path: Path) -> None:
     assert extra_m2.contados({1: "hefesto-laco_0", 2: "hefesto-laco_1", 3: "gmain"}) == "hefesto-laco_ 2, gmain 1"
 
 
+def test_m2_a_escolha_do_computador_vai_ao_endereco_do_controle_na_mesa(na_vm: list[Any], tmp_path: Path,
+                                                                           monkeypatch: Any) -> None:
+    alvo = tmp_path / extra_m2.MAQUINA
+    alvo.parent.mkdir(parents=True)
+    alvo.write_text('{"outra": 1, "computador": {"migrado": true}}')
+    passo = Passo("computador.grava", valores={"por_lugar": {"2": {"rumble": {"efeito_imersao": "batida"}}}})
+    monkeypatch.setattr(ct, "na_mesa", lambda: SimpleNamespace(
+        controles={2: SimpleNamespace(endereco="aa:bb:cc:00:00:22")}))
+    extra_m2.DoPar().fazer(passo)
+    assert json.loads(alvo.read_text()) == {"outra": 1, "computador": {
+        "migrado": True, "controles": {"aabbcc000022": {"rumble": {"efeito_imersao": "batida"}}}}}
+    monkeypatch.setattr(ct, "na_mesa", lambda: None)
+    with pytest.raises(RuntimeError, match="nenhum controle na mesa"):
+        extra_m2.DoPar().fazer(passo)
+
+
 def test_m2_o_perfil_leva_a_escolha_ao_endereco_do_lugar(na_vm: list[Any], tmp_path: Path) -> None:
     (tmp_path / extra_m2.PERFIS).mkdir(parents=True)
     extra_m2.DoPar().fazer(Passo("perfil.grava", valores={"name": "Bancada", "por_lugar": {"2": {"leds": {}}}}))

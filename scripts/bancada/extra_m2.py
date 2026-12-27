@@ -17,6 +17,7 @@ PAUSA_REPOSTA = "som_radio_pausa_reposta"
 DA_PONTE = {"ponte.repostos": "repostos", "ponte.quadros": "quadros_de_som"}
 NO_DA_HAPTICA = "hefesto_haptica_"
 PERFIS = Path(".config/hefesto-dualsense4unix/profiles")
+MAQUINA = PERFIS.parent / "maquina.json"
 
 
 def da_ponte(texto: str, campo: str, endereco: str | None) -> int | None:
@@ -99,7 +100,7 @@ class DoServico:
 
 
 class DoPar:
-    gestos = frozenset({"voz.sai_do_radio", "perfil.grava", "haptica.do_jogo", "tempo.passa"})
+    gestos = frozenset({"voz.sai_do_radio", "perfil.grava", "computador.grava", "haptica.do_jogo", "tempo.passa"})
 
     def montar(self, cenario: Cenario) -> None:
         return
@@ -108,6 +109,8 @@ class DoPar:
         casa.exigir_a_vm()
         if passo.faz == "perfil.grava":
             self._gravar(dict(passo.valores))
+        elif passo.faz == "computador.grava":
+            self._gravar_no_computador(passo.valores["por_lugar"])
         elif passo.faz == "tempo.passa":
             time.sleep(passo.por_s)
         elif passo.em is None:
@@ -130,6 +133,19 @@ class DoPar:
         alvo = casa.LAR / PERFIS / f"{perfil['name'].lower()}.json"
         alvo.write_text(json.dumps(perfil, ensure_ascii=False), encoding="utf-8")
         casa.rodar("chown", f"{casa.QUEM}:", str(alvo))
+
+    def _gravar_no_computador(self, por_lugar: dict[str, Any]) -> None:
+        from bancada.controle import na_mesa
+
+        mesa = na_mesa()
+        if mesa is None:
+            raise RuntimeError("computador.grava: nenhum controle na mesa")
+        alvo = casa.LAR / MAQUINA
+        cru = json.loads(alvo.read_text(encoding="utf-8"))
+        controles = cru.setdefault("computador", {}).setdefault("controles", {})
+        for lugar, secoes in por_lugar.items():
+            controles.setdefault(mesa.controles[int(lugar)].endereco.replace(":", ""), {}).update(secoes)
+        alvo.write_text(json.dumps(cru, ensure_ascii=False), encoding="utf-8")
 
 
 ESTIMULOS = (DoPar,)
