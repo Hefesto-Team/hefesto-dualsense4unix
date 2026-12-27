@@ -8142,19 +8142,25 @@ local function achar (om, id)
 end
 dofile (os.getenv ("ROTEIRO"))
 local clientes = {}
+local function com (props, campo)
+  for chave, valor in (campo or ""):gmatch ("([^=;]+)=([^;]*)") do props[chave] = valor ~= "" and valor or nil end
+  return props
+end
 for linha in io.lines () do
   local p = {}
   for campo in (linha .. "\t"):gmatch ("(.-)\t") do table.insert (p, campo) end
   if p[1] == "cliente" then
     local props = { ["application.name"] = p[3], ["pipewire.access"] = "unrestricted",
       ["client.api"] = p[4] ~= "" and p[4] or nil, ["hefesto.interno"] = p[5] ~= "" and p[5] or nil }
-    for chave, valor in (p[6] or ""):gmatch ("([^=;]+)=([^;]*)") do props[chave] = valor ~= "" and valor or nil end
-    clientes[p[2]] = objeto (tonumber (p[2]), props)
+    clientes[p[2]] = objeto (tonumber (p[2]), com (props, p[6]))
     gerentes.client:por (clientes[p[2]])
   elseif p[1] == "no" then
-    gerentes.node:por (objeto (tonumber (p[2]), { ["node.name"] = p[3], ["media.class"] = p[4] }))
+    gerentes.node:por (objeto (tonumber (p[2]), com ({ ["node.name"] = p[3], ["media.class"] = p[4], ["object.serial"] = 1000 + p[2] }, p[5])))
   elseif p[1] == "fluxo" then
-    gerentes.fluxo:por (objeto (tonumber (p[2]), { ["client.id"] = p[3] }))
+    gerentes.fluxo:por (objeto (tonumber (p[2]), com ({ ["client.id"] = p[3] }, p[4])))
+  elseif p[1] == "regra" then
+    for chave in pairs (regra) do regra[chave] = nil end
+    com (regra, p[2])
   elseif p[1] == "escolhe" and gancho.posto then
     local alvo = item (achar (gerentes.node, tonumber (p[3])))
     gancho.execute ({ get_data = function (_, qual) return qual == "target" and alvo or nil end,
@@ -8163,6 +8169,7 @@ for linha in io.lines () do
     gerentes.fluxo:tirar (tonumber (p[2]))
   elseif p[1] == "sai" then
     gerentes.node:tirar (tonumber (p[2]))
+    for _, c in pairs (clientes) do c.ditos[tonumber (p[2])] = nil end
   end
 end
 for id, c in pairs (clientes) do
@@ -8199,17 +8206,43 @@ CLIENTES = [("cliente", MENU, "pactl", PULSE, ""), ("cliente", JOGO_DOS_NOMES, "
 PLACA_DOS_NOMES = "usb-Sony_Interactive_Entertainment_DualSense_Wireless_Controller-00"
 
 
-def _nos(lugar: int, no_cabo: bool) -> dict[str, tuple[Any, ...]]:
-    b = 100 * lugar
+CABO = 60
+
+
+def _marca(lugar: int) -> str:
+    return "APARELHO" + "ABCD"[lugar - 1] * 6
+
+
+def _lacos(lugar: int, rota: str, porta: int = 0) -> list[tuple[Any, ...]]:
+    b, dele = 100 * lugar, _marca(lugar)
+    porta = porta or b
+    entra, sai = "media.class=Stream/Input/Audio", "media.class=Stream/Output/Audio"
+    placa = f"target.object={1000 + porta + 5}"
+    return {
+        "som": [("fluxo", b + 11, CABO, f"{entra};node.link-group=l{b};target.object=hefesto_som_{dele}"),
+                ("fluxo", b + 12, CABO, f"{sai};node.link-group=l{b};{placa}")],
+        "motores": [("fluxo", b + 13, CABO, f"{sai};node.name=output.hefesto-haptica-do-cabo-{dele.lower()};{placa}")],
+        "caixa": [("fluxo", b + 14, CABO, f"{sai};node.name=hefesto-ponte-{dele}-caixa-saida;{placa}")],
+        "canal": [("fluxo", b + 15, CABO, f"{entra};hefesto.controle={dele};target.object={1000 + porta + 6}")],
+    }[rota]
+
+
+def _placa(porta: int) -> dict[str, tuple[Any, ...]]:
+    nome = f"{PLACA_DOS_NOMES}.{porta}.HiFi_"
+    return {"placa": ("no", porta + 5, f"alsa_output.{nome}_Speaker__sink", "Audio/Sink", f"device.id={porta + 7}"),
+            "entrada": ("no", porta + 6, f"alsa_input.{nome}_Mic__source", "Audio/Source", f"device.id={porta + 7}")}
+
+
+def _nos(lugar: int, no_cabo: bool, rota: str = "som") -> dict[str, tuple[Any, ...]]:
+    b, dele = 100 * lugar, _marca(lugar)
     pecas: dict[str, tuple[Any, ...]] = {
-        "som": ("no", b + 1, f"hefesto_som_p{lugar}", "Audio/Sink"),
-        "cru": ("no", b + 2, f"hefesto_mic_p{lugar}", "Audio/Source"),
-        "voz": ("no", b + 3, f"hefesto_mic_voz_p{lugar}", "Audio/Source"),
-        "motores": ("no", b + 4, f"hefesto_haptica_HEFESTOp{lugar}", "Audio/Sink"),
+        "som": ("no", b + 1, f"hefesto_som_{dele}", "Audio/Sink"),
+        "cru": ("no", b + 2, f"hefesto_mic_{dele}", "Audio/Source"),
+        "voz": ("no", b + 3, f"hefesto_mic_voz_{dele}", "Audio/Source"),
+        "motores": ("no", b + 4, f"hefesto_haptica_HEFESTO{dele}", "Audio/Sink"),
     }
     if no_cabo:
-        pecas["placa"] = ("no", b + 5, f"alsa_output.{PLACA_DOS_NOMES}.{lugar}.HiFi__Speaker__sink", "Audio/Sink")
-        pecas["entrada"] = ("no", b + 6, f"alsa_input.{PLACA_DOS_NOMES}.{lugar}.HiFi__Mic__source", "Audio/Source")
+        pecas |= _placa(b) | {f"laco{n}": laco for n, laco in enumerate(_lacos(lugar, rota))}
     return pecas
 
 
@@ -8242,11 +8275,42 @@ def test_cada_um_ve_so_o_que_e_dele(mesa: tuple[bool, ...], clientes_antes: bool
     assert fora[CASA] == fora[NATIVO] == set()
 
 
-@pytest.mark.parametrize(("sai", "volta"), [("voz", {"cru"}), ("cru", {"cru", "entrada"}), ("som", {"placa"})])
+@pytest.mark.parametrize(("sai", "volta"), [("voz", {"cru"}), ("cru", {"entrada"}), ("som", {"placa"})])
 def test_sem_o_no_que_substitui_o_escondido_volta(sai: str, volta: set[str], tmp_path: Path) -> None:
     nos = _nos(1, True)
     fora = _o_que_some(tmp_path, *CLIENTES, *nos.values(), ("sai", nos[sai][1]))
-    assert fora[MENU] == {nos[p][1] for p in {"cru", "entrada", "placa", "motores"} - volta}
+    assert fora[MENU] - {nos[sai][1]} == {nos[p][1] for p in {"cru", "entrada", "placa", "motores"} - volta - {sai}}
+
+
+@pytest.mark.parametrize("rota", ["som", "motores", "caixa", "canal"])
+@pytest.mark.parametrize("cabo_primeiro", [True, False])
+@pytest.mark.parametrize(("falta", "fica"), [("som", "placa"), ("cru", "entrada"), ("", "")])
+def test_a_placa_so_some_pela_peca_do_controle_dela(
+    falta: str, fica: str, cabo_primeiro: bool, rota: str, tmp_path: Path
+) -> None:
+    cabo, radio = _nos(1, True, rota), _nos(2, False)
+    chegam = [*(no for peca, no in cabo.items() if peca != falta), *(_lacos(1, "canal") if falta == "som" else [])]
+    mesa = [*chegam, *radio.values()] if cabo_primeiro else [*radio.values(), *chegam]
+    fora = _o_que_some(tmp_path, *CLIENTES, *mesa)
+    assert {cabo[p][1] for p in ("placa", "entrada")} - fora[MENU] == ({cabo[fica][1]} if fica else set())
+    assert (cabo["entrada"][1] in fora[JOGO_DOS_NOMES]) is (fica != "entrada")
+
+
+def test_o_controle_que_volta_noutra_porta_esconde_a_placa_nova(tmp_path: Path) -> None:
+    nos = _nos(1, True)
+    nova = _placa(700)
+    volta = [*CLIENTES, *nos.values(), *(("sai", nos[p][1]) for p in ("placa", "entrada")),
+             *(("acaba", nos[p][1]) for p in ("laco0", "laco1")), *nova.values()]
+    dela = {no[1] for no in nova.values()}
+    assert not dela & _o_que_some(tmp_path, *volta)[MENU]
+    assert dela <= _o_que_some(tmp_path, *volta, *_lacos(1, "som", 700))[MENU]
+
+
+def test_a_permissao_do_cliente_nunca_sobe_depois_que_ele_chega(tmp_path: Path) -> None:
+    nos = _nos(1, True)
+    for antes, teto in (("default_permissions=rx", {"rx"}), ("access=restricted", set())):
+        vida = [*CLIENTES, ("regra", ""), *nos.values(), ("sai", nos["cru"][1])]
+        assert set(_permissoes(tmp_path, *vida, regra=antes)[JOGO_DOS_NOMES].values()) == teto
 
 
 @pytest.mark.parametrize(("dele", "regra"), [

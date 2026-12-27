@@ -12,6 +12,8 @@ local fluxos = ObjectManager {
 }
 local ditos = {}
 local usados = {}
+local bases = {}
+local dono_da_placa = {}
 local regras_de_acesso = Conf.get_section_as_json ("access.rules")
 
 local function e_menu (props)
@@ -32,7 +34,7 @@ local function sem_restricao (acesso)
   return acesso == "unrestricted" or acesso == "default"
 end
 
-local function base_do_cliente (cliente)
+local function base_de_agora (cliente)
   local props = cliente.properties
   if e_da_casa (props) or not sem_restricao (props["pipewire.access"]) then
     return nil
@@ -58,47 +60,91 @@ local function base_do_cliente (cliente)
   return com_regra["default_permissions"] or "all"
 end
 
+local function base_do_cliente (cliente)
+  local dono = cliente["bound-id"]
+  local base = base_de_agora (cliente)
+  if bases[dono] == nil then
+    bases[dono] = base or false
+  end
+  return base and bases[dono] or nil
+end
+
+local function marca_no_nome (props)
+  return tostring (props["node.name"] or ""):upper ():match ("APARELHO%u+")
+end
+
 local function da_placa (props, classe)
   local nome = tostring (props["node.name"] or "")
   return props["media.class"] == classe and nome:find ("^alsa_") ~= nil
       and nome:lower ():find ("dualsense") ~= nil and nome:find ("HEFESTO") == nil
 end
 
+local function casar_as_placas (placas, sons)
+  local origem = {}
+  for fluxo in fluxos:iterate () do
+    local props = fluxo.properties
+    local som = sons[tostring (props["target.object"])]
+    if som and props["node.link-group"] and props["media.class"] == "Stream/Input/Audio" then
+      origem[props["node.link-group"]] = som
+    end
+  end
+  local vivas = {}
+  for _, placa in pairs (placas) do
+    vivas[placa.aparelho] = dono_da_placa[placa.aparelho]
+  end
+  for fluxo in fluxos:iterate () do
+    local props = fluxo.properties
+    local placa = placas[tostring (props["target.object"])]
+    if placa and props["media.class"] == placa.fluxo then
+      vivas[placa.aparelho] = props["hefesto.controle"] or marca_no_nome (props)
+          or origem[props["node.link-group"]] or vivas[placa.aparelho]
+    end
+  end
+  dono_da_placa = vivas
+end
+
 local function retrato ()
-  local r = { crus = {}, vozes = {}, crus_ao_todo = 0, caixas = 0,
+  local r = { crus = {}, vozes = {}, caixas = {}, canais = {},
               hapticas = {}, placas = {}, microfones = {}, pecas = {} }
+  local placas, sons = {}, {}
   for no in nos:iterate () do
     local props = no.properties
     local nome = tostring (props["node.name"] or "")
+    local serial = tostring (props["object.serial"])
     local id = no["bound-id"]
     local voz = nome:match ("^hefesto_mic_voz_(.+)$")
     local cru = nome:match ("^hefesto_mic_(.+)$")
+    local som = nome:match ("^hefesto_som_(.+)$")
+    local saida = da_placa (props, "Audio/Sink")
     if voz then
       r.vozes[voz] = true
     elseif cru then
       r.crus[id] = cru
-      r.crus_ao_todo = r.crus_ao_todo + 1
+      r.canais[cru] = true
       table.insert (r.pecas, id)
-    elseif nome:find ("^hefesto_som_") then
-      r.caixas = r.caixas + 1
+    elseif som then
+      r.caixas[som] = true
+      sons[nome], sons[serial] = som, som
     elseif nome:find ("^hefesto_haptica_") or nome:find ("^alsa_output%..*HEFESTO") then
       table.insert (r.hapticas, id)
       table.insert (r.pecas, id)
-    elseif da_placa (props, "Audio/Sink") then
-      table.insert (r.placas, id)
-      table.insert (r.pecas, id)
-    elseif da_placa (props, "Audio/Source") then
-      table.insert (r.microfones, id)
+    elseif saida or da_placa (props, "Audio/Source") then
+      local aparelho = tostring (props["device.id"] or nome)
+      local placa = { aparelho = aparelho, fluxo = saida and "Stream/Output/Audio" or "Stream/Input/Audio" }
+      placas[nome], placas[serial] = placa, placa
+      local lista = saida and r.placas or r.microfones
+      lista[id] = aparelho
       table.insert (r.pecas, id)
     end
   end
+  casar_as_placas (placas, sons)
   return r
 end
 
 local function o_que_some (r, props)
   local some = {}
-  if r.crus_ao_todo >= #r.microfones then
-    for _, id in ipairs (r.microfones) do
+  for id, aparelho in pairs (r.microfones) do
+    if r.canais[dono_da_placa[aparelho]] then
       some[id] = true
     end
   end
@@ -111,8 +157,8 @@ local function o_que_some (r, props)
     for _, id in ipairs (r.hapticas) do
       some[id] = true
     end
-    if r.caixas >= #r.placas then
-      for _, id in ipairs (r.placas) do
+    for id, aparelho in pairs (r.placas) do
+      if r.caixas[dono_da_placa[aparelho]] then
         some[id] = true
       end
     end
@@ -159,10 +205,17 @@ clientes:connect ("object-added", function (_, cliente)
 end)
 clientes:connect ("object-removed", function (_, cliente)
   ditos[cliente["bound-id"]] = nil
+  bases[cliente["bound-id"]] = nil
 end)
 nos:connect ("object-added", acertar_todos)
 nos:connect ("object-removed", acertar_todos)
 
+fluxos:connect ("object-added", function (_, fluxo)
+  local props = fluxo.properties
+  if props["hefesto.controle"] or marca_no_nome (props) or props["node.link-group"] then
+    acertar_todos ()
+  end
+end)
 fluxos:connect ("object-removed", function (_, fluxo)
   if usados[fluxo["bound-id"]] then
     usados[fluxo["bound-id"]] = nil
