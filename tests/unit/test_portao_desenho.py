@@ -28,7 +28,17 @@ from tests.unit.apoio_a_conexoes_cabe_na_tela import LER_O_VERMELHO
 from hefesto_dualsense4unix.core import modos
 from hefesto_dualsense4unix.core.nomes_dos_botoes import PECA_DO_BOTAO
 from hefesto_dualsense4unix.integrations import cor_do_plastico
-from hefesto_dualsense4unix.interface import aba01, aba08, caixa_da_janela, controle_vivo, gerar, onde, pagina_do_mapa
+from hefesto_dualsense4unix.interface import (
+    aba01,
+    aba08,
+    caixa_da_janela,
+    controle_vivo,
+    folha_da_casa,
+    gerar,
+    onde,
+    pagina_do_mapa,
+    tokens_do_topo,
+)
 from hefesto_dualsense4unix.interface.pacotes import a08_conexoes
 from hefesto_dualsense4unix.mods import tema as temas
 from hefesto_dualsense4unix.utils.color_contrast import razao_contraste
@@ -1498,10 +1508,55 @@ def _o_que_cada_letra_da_casa_desenha():
     return desenha
 
 
+A_LETRA_SEGUE_A_ESCALA = "A-LETRA-DA-TELA-SEGUE-UMA-ESCALA-01"
+INTERFACE = RAIZ / "src/hefesto_dualsense4unix/interface"
+DEGRAUS = {nome: tokens_do_topo.token_do_topo(nome) for nome in folha_da_casa.ESCALA_DA_LETRA}
+COM_O_CANTO = A_SEGUNDA_METADE = {
+    "experimental/experimental.css", "desenho_da_experimental.py", "aba08.py", "pacotes/a08_conexoes.py",
+    "paginas/mapa-do-radio.html", "07-lancadores.html", "08-conexoes.html", "mapa-do-radio.html",
+}
+TAMANHO_DE_LETRA = re.compile(r"""font-size\s*:\s*([^;}"'\n]+)|(?<![\w-])font\s*:\s*(?:(?:normal|bold|italic|\d00)\s+)*([^\s;}"'/]+)""")
+SEM_NUMERO = re.compile(r"0|inherit")
+LER_OS_TAMANHOS = r"""(function(){ var lidos = {};
+  document.querySelectorAll('body *:not(script,style,template,option,svg,svg *)').forEach(function(el){
+    if (el.matches('input,select,textarea') || [...el.childNodes].some(function(n){ return n.nodeType === 3 && n.nodeValue.trim(); }))
+      lidos[getComputedStyle(el).fontSize] = el.tagName + '.' + el.className; });
+  return JSON.stringify(lidos); })()"""
+
+
+def _letras_fora_da_escala(nome, texto):
+    fora = []
+    for achado in TAMANHO_DE_LETRA.finditer(texto):
+        valor = (achado.group(1) or achado.group(2)).removesuffix("!important").strip()
+        degrau = re.fullmatch(r"var\(--([\w-]+)\)", valor)
+        if degrau and degrau.group(1) in DEGRAUS and (degrau.group(1) != "letra-canto" or nome in COM_O_CANTO):
+            continue
+        if not SEM_NUMERO.fullmatch(valor):
+            fora.append(f"{nome}:{texto.count(chr(10), 0, achado.start()) + 1} {valor}")
+    return fora
+
+
+def test_toda_letra_da_tela_sai_da_escala_do_tema():
+    assert [float(v.removesuffix("px")) for v in DEGRAUS.values()] == [11, 12, 13, 15, 18, 24, 28]
+    assert float(DEGRAUS["letra-1"].removesuffix("px")) == folha_da_casa.LETRA_MINIMA_PX
+    avulsas = [onde.PUBLICADO / tela for tela in gerar.PAGINAS.values()]
+    fontes = [f for f in sorted(INTERFACE.rglob("*")) if f.suffix in {".py", ".css", ".js", ".html"} and f not in avulsas]
+    fora = [letra for f in fontes if (nome := f.relative_to(INTERFACE).as_posix()) not in A_SEGUNDA_METADE
+            for letra in _letras_fora_da_escala(nome, f.read_text(encoding="utf-8"))]
+    for tela in {*gerar.PAGINAS.values(), "mapa-do-radio.html"} - A_SEGUNDA_METADE:
+        doc = (onde.PUBLICADO / tela).read_text(encoding="utf-8")
+        fora += _letras_fora_da_escala(tela, doc)
+        fora += [f"{tela} sem o --{nome}" for nome, valor in DEGRAUS.items() if f"--{nome}:{valor};" not in doc]
+    assert fora == [], f"letra fora da escala do tema ({A_LETRA_SEGUE_A_ESCALA}): {fora}"
+
+
 @pytest.mark.parametrize("tela", sorted(gerar.PAGINAS.values()))
 def test_todo_texto_de_toda_pagina_se_desenha_com_as_fontes_da_casa(tela):
     desenha = _o_que_cada_letra_da_casa_desenha()
-    lido = _no_webkit(tela, [LER_AS_PILHAS], letra_da_gtk="Noto Serif 14")[0]
+    lido, tamanhos = _no_webkit(tela, [LER_AS_PILHAS, LER_OS_TAMANHOS], letra_da_gtk="Noto Serif 14")
+    escala = {valor for nome, valor in DEGRAUS.items() if nome != "letra-canto" or tela in COM_O_CANTO}
+    soltos = {px: quem for px, quem in tamanhos.items() if px not in {*escala, "0px"}}
+    assert tela in A_SEGUNDA_METADE or (tamanhos and soltos == {}), f"{tela} desenha letra fora da escala ({A_LETRA_SEGUE_A_ESCALA}): {soltos}"
     fora, sem_desenho = [], []
     for pilha, letras, quem in lido:
         nomes = [nome.strip(" '\"") for nome in pilha.split(",")]

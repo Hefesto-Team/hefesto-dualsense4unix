@@ -151,10 +151,10 @@ def impoe(perfil):
 CSS = """  .status3{display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(0,1fr) 1px minmax(0,1fr);
            gap:0 20px;align-items:start}
   .avancadas{display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(0,1fr) 1px
-             minmax(0,1fr) 1px minmax(17em,1fr);gap:0 22px;align-items:start;font-size:12px}
+             minmax(0,1fr) 1px minmax(17em,1fr);gap:0 22px;align-items:start;font-size:var(--letra-1)}
   .risco{background:var(--border-sutil);align-self:stretch}
 
-  .sec-rot{font-size:12px;font-weight:600;color:var(--rot-campo);
+  .sec-rot{font-size:var(--letra-1);font-weight:600;color:var(--rot-campo);
            margin-bottom:8px;height:17px;display:grid;gap:0 22px;align-items:center}
   .sec-rot > span{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
   .sr-status3{grid-template-columns:minmax(0,1fr)}
@@ -167,7 +167,7 @@ CSS = """  .status3{display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(
   .sec-grupo{margin:14px 0 4px;padding-top:10px;border-top:1px solid var(--border-sutil)}
   .sec-alta{margin-top:14px;padding-top:10px;border-top:1px solid var(--border-sutil)}
 
-  .saude{display:flex;align-items:center;gap:9px;height:25.5px;font-size:12px;
+  .saude{display:flex;align-items:center;gap:9px;height:25.5px;font-size:var(--letra-1);
          color:var(--texto-suave);border-bottom:1px solid var(--border-sutil);
          text-decoration:none}
   .saude:last-child{border-bottom:none}
@@ -209,7 +209,7 @@ CSS = """  .status3{display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(
 
   .cadeado{display:inline-flex;align-items:center;justify-content:center;gap:7px;
            height:var(--h-acao);width:100%;white-space:nowrap;
-           border-radius:7px;padding:0 12px;font-size:12.5px;font-family:inherit;
+           border-radius:7px;padding:0 12px;font-size:var(--letra-2);font-family:inherit;
            cursor:pointer;
            border:1px solid var(--border-forte);background:var(--app-bg);
            color:var(--fg)}
@@ -220,16 +220,16 @@ CSS = """  .status3{display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(
   .cadeado.ligada .p{background:var(--green);box-shadow:0 0 6px var(--green)}
   .quadro-topo > .cadeado{flex:0 0 auto;margin-left:auto;width:auto;min-width:166px;
     height:34px;gap:9px;padding:0 calc(43px - 2em) 0 calc(25.5px - 1em);border-radius:999px;
-    font:600 13.5px/1 'Space Grotesk',system-ui,sans-serif}
+    font:600 var(--letra-2)/1 'Space Grotesk',system-ui,sans-serif}
   .quadro-topo > .cadeado .p{width:11px;height:11px}
 
   .registro{flex:1 1 0;min-height:0;position:relative}
   .registro > .log{position:absolute;top:0;right:0;bottom:0;left:0}
   .log{padding:5px 12px;border:1px solid var(--border-sutil);border-radius:7px;
-       background:var(--app-bg);font-family:'JetBrains Mono',monospace;font-size:11px;
+       background:var(--app-bg);font-family:'JetBrains Mono',monospace;font-size:var(--letra-1);
        line-height:1.4;color:var(--texto-suave);overflow:auto;white-space:pre-wrap;
        overflow-wrap:anywhere}
-  .sec-rot .btn.copiar{height:22px;padding:0 12px;font-size:11.5px}
+  .sec-rot .btn.copiar{height:22px;padding:0 12px;font-size:var(--letra-1)}
 """ + CSS_GLIFO
 
 
@@ -363,21 +363,21 @@ DICA_ATUALIZAR = "Os atalhos e os arquivos da Steam"
 CSS_DAS_ATUALIZACOES = """  .quadro-topo > .at-cab{display:flex;align-items:center;gap:calc(60px - 3em);margin-left:auto;flex:0 0 auto}
   .quadro-topo > .at-cab ~ .cadeado{margin-left:calc(58.5px - 3em)}\
  .quadro-topo > .at-cab ~ .cadeado + .cadeado{margin-left:calc(21.5px - 1em)}
-  .at-cab .btn.at-mapa{height:32px;padding:0 calc(23px - 1em) 0 calc(25px - 1em);gap:8px;font-size:13px;font-weight:600;
+  .at-cab .btn.at-mapa{height:32px;padding:0 calc(23px - 1em) 0 calc(25px - 1em);gap:8px;font-size:var(--letra-2);font-weight:600;
     color:var(--fg);border-color:var(--border-forte);width:auto}
   .at-cab .btn.at-mapa:hover{border-color:var(--purple)}
   .at-cab .btn.at-mapa svg{width:18px;height:18px;color:var(--purple);flex:none}
-  .at-cab .btn.at-mapa .n{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;
+  .at-cab .btn.at-mapa .n{font-family:'JetBrains Mono',monospace;font-size:var(--letra-1);font-weight:600;
     min-width:22px;height:22px;padding:0 6px;border-radius:999px;display:inline-flex;
     align-items:center;justify-content:center;background:var(--purple);color:var(--app-bg)}
   .at-cab .btn.at-mapa .n:empty{display:none}
   .at-cab .btn.at-mapa:has(.n:empty) svg{color:var(--texto-suave)}
-  .at-cab .cadeado{width:auto;height:30px;border-radius:999px;padding:0 calc(26.5px - 1em) 0 calc(15px - .32em);font-weight:600;font-size:12.5px}
-  .prazo{display:inline-block;font-size:12px;font-weight:400;color:var(--fg);white-space:nowrap}
+  .at-cab .cadeado{width:auto;height:30px;border-radius:999px;padding:0 calc(26.5px - 1em) 0 calc(15px - .32em);font-weight:600;font-size:var(--letra-2)}
+  .prazo{display:inline-block;font-size:var(--letra-1);font-weight:400;color:var(--fg);white-space:nowrap}
   .prazo > *{vertical-align:middle;margin-left:6px}
   .prazo > :first-child{margin-left:0}
   .prazo .pm{width:24px;height:24px;border-radius:6px;border:1px solid var(--linha);background:var(--app-bg);
-             color:var(--fg);font:600 13px/1 'JetBrains Mono',monospace;cursor:pointer}
+             color:var(--fg);font:600 var(--letra-2)/1 'JetBrains Mono',monospace;cursor:pointer}
   .prazo .pm:hover{border-color:var(--comment)}
   .prazo .dias{display:inline-block;min-width:22px;text-align:center;font-family:'JetBrains Mono',monospace;font-weight:500;color:var(--cyan)}
 """

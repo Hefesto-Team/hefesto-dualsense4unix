@@ -118,15 +118,15 @@
     {
       "o_que": "o quadro da força do aperto cresce com o L2 e o R2",
       "arquivo": "src/hefesto_dualsense4unix/interface/aba03.py",
-      "de": "  .g2-forca{display:flex;justify-content:center;align-items:flex-end;gap:22px;height:max(58px,calc(2em + 33px));\n    font-size:11px;box-sizing:border-box;padding:4px 0 2px;border-radius:7px;border:1px solid var(--border-forte)}",
+      "de": "  .g2-forca{display:flex;justify-content:center;align-items:flex-end;gap:22px;height:max(58px,calc(2em + 33px));\n    font-size:var(--letra-1);box-sizing:border-box;padding:4px 0 2px;border-radius:7px;border:1px solid var(--border-forte)}",
       "para": "  .g2-forca{display:flex;justify-content:center;align-items:flex-end;gap:22px;height:58px;\n    box-sizing:border-box;padding:4px 0 2px;border-radius:7px;border:1px solid var(--border-forte)}",
       "antigos": []
     },
     {
       "o_que": "a linha do L2 e do R2 tem a altura da letra do piso",
       "arquivo": "src/hefesto_dualsense4unix/interface/aba03.py",
-      "de": "  .g2-forca .escada b{font:600 11px/13px 'Space Grotesk',system-ui,sans-serif;color:var(--fg);\n    line-height:max(13px,calc(2em - 12px))}",
-      "para": "  .g2-forca .escada b{font:600 11px/13px 'Space Grotesk',system-ui,sans-serif;color:var(--fg)}",
+      "de": "  .g2-forca .escada b{font:600 var(--letra-1)/13px 'Space Grotesk',system-ui,sans-serif;color:var(--fg);\n    line-height:max(13px,calc(2em - 12px))}",
+      "para": "  .g2-forca .escada b{font:600 var(--letra-1)/13px 'Space Grotesk',system-ui,sans-serif;color:var(--fg)}",
       "antigos": []
     },
     {
@@ -146,8 +146,8 @@
     {
       "o_que": "a linha do Estilo de jogo tem a altura da letra do piso",
       "arquivo": "src/hefesto_dualsense4unix/interface/aba03.py",
-      "de": "    width:100%;font:500 12px/16px 'Space Grotesk',system-ui,sans-serif;color:var(--fg);cursor:help;\n    line-height:max(16px,calc(2em - 12px))}",
-      "para": "    width:100%;font:500 12px/16px 'Space Grotesk',system-ui,sans-serif;color:var(--fg);cursor:help}",
+      "de": "    width:100%;font:500 var(--letra-1)/16px 'Space Grotesk',system-ui,sans-serif;color:var(--fg);cursor:help;\n    line-height:max(16px,calc(2em - 12px))}",
+      "para": "    width:100%;font:500 var(--letra-1)/16px 'Space Grotesk',system-ui,sans-serif;color:var(--fg);cursor:help}",
       "antigos": []
     },
     {
@@ -167,15 +167,15 @@
     {
       "o_que": "os botões de força dos LEDs centram a letra do piso",
       "arquivo": "src/hefesto_dualsense4unix/interface/aba04.py",
-      "de": "  .brilhos button{height:24px;font-size:12px;line-height:1}",
-      "para": "  .brilhos button{height:24px;font-size:12px}",
+      "de": "  .brilhos button{height:24px;font-size:var(--letra-1);line-height:1}",
+      "para": "  .brilhos button{height:24px;font-size:var(--letra-1)}",
       "antigos": []
     },
     {
       "o_que": "a linha do nome do controle da Calibrar tem a altura da letra do piso",
       "arquivo": "src/hefesto_dualsense4unix/interface/calibrar.py",
-      "de": "  .ctr .nome{font-size:12.5px;color:var(--fg);line-height:max(15px,calc(2em - 12px));white-space:nowrap;",
-      "para": "  .ctr .nome{font-size:12.5px;color:var(--fg);line-height:15px;white-space:nowrap;",
+      "de": "  .ctr .nome{font-size:var(--letra-2);color:var(--fg);line-height:max(15px,calc(2em - 12px));white-space:nowrap;",
+      "para": "  .ctr .nome{font-size:var(--letra-2);color:var(--fg);line-height:15px;white-space:nowrap;",
       "antigos": []
     },
     {
@@ -195,8 +195,8 @@
     {
       "o_que": "a lista da Calibrar centra a letra do piso",
       "arquivo": "src/hefesto_dualsense4unix/interface/calibrar.py",
-      "de": "               color:var(--fg);font-family:inherit;font-size:12px;line-height:calc(2em / 3 + 8px);cursor:pointer}",
-      "para": "               color:var(--fg);font-family:inherit;font-size:12px;cursor:pointer}",
+      "de": "               color:var(--fg);font-family:inherit;font-size:var(--letra-1);line-height:calc(2em / 3 + 8px);cursor:pointer}",
+      "para": "               color:var(--fg);font-family:inherit;font-size:var(--letra-1);cursor:pointer}",
       "antigos": []
     },
     {

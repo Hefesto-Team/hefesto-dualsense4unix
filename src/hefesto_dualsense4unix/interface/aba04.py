@@ -80,6 +80,7 @@ CSS = """  .luz-grade{
   .luz-grade .ctrl[data-conectado="nao"] .moldura{display:block;color:var(--linha) !important;
                                                   border-color:var(--border-forte) !important}
   .luz-grade .ctrl[data-conectado="nao"] .ctrl-rot{color:var(--fg)}
+  .luz-grade .nada{font-size:var(--letra-3)}
   .luz-grade .ctrl[data-conectado="nao"] .nada{display:flex;align-items:center;justify-content:center;
                                                height:100%;width:100%;color:var(--linha)}
   .luz-grade .ctrl[data-conectado="nao"] .ds-svg .peca,
@@ -104,7 +105,7 @@ CSS = """  .luz-grade{
   .luz-grade .ctrl[data-conectado="sim"] .cel-cor .nada,
   .luz-grade .ctrl[data-conectado="sim"] .cel-acoes .nada{display:none}
   .luz-grade .ctrl[data-conectado="nao"] .cel-brilho .num{font-family:inherit;color:var(--linha);
-                                                          font-size:inherit;flex:1;text-align:center;
+                                                          font-size:var(--letra-3);flex:1;text-align:center;
                                                           display:flex;align-items:center;
                                                           justify-content:center}
 
@@ -125,9 +126,9 @@ CSS = """  .luz-grade{
   .luz-grade .rotulos .sec-rot{justify-content:flex-start}
   .luz-grade .rotulos > :not(.cel-des) > .sec-rot{flex:1}
   .luz-grade .rotulos .cel-des{gap:8px}
-  .sec-rot{font-size:12px;font-weight:600;color:var(--rot-campo);
+  .sec-rot{font-size:var(--letra-1);font-weight:600;color:var(--rot-campo);
            display:flex;align-items:center;gap:6px}
-  .luz-grade .rotulos .legenda{font-size:10.5px;line-height:1.45;color:var(--fg);
+  .luz-grade .rotulos .legenda{font-size:var(--letra-1);line-height:1.45;color:var(--fg);
                                text-transform:none;letter-spacing:0}
   .luz-grade .rotulos .dica{text-transform:none;letter-spacing:0;top:auto;bottom:-4px}
 
@@ -138,7 +139,7 @@ CSS = """  .luz-grade{
                       justify-content:center}
   .luz-grade .moldura .ds-svg{height:100%;width:auto;max-width:100%}
   .ctrl-rot{height:30px;box-sizing:border-box;display:block;text-align:center;
-            font:600 12.5px 'Space Grotesk',system-ui,sans-serif;
+            font:600 var(--letra-2) 'Space Grotesk',system-ui,sans-serif;
             color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;align-self:center;
             width:100%;min-width:0}
   .ctrl-rot .pt{margin:0 6px}
@@ -179,7 +180,7 @@ CSS = """  .luz-grade{
   .trilho{flex:1;height:5px;border-radius:3px;background:var(--border-forte);position:relative}
   .cheio{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--purple)}
   .num{flex:0 0 38px;text-align:right;font-family:'JetBrains Mono',monospace;
-       font-size:12px;color:var(--fg)}
+       font-size:var(--letra-1);color:var(--fg)}
   .puxador{position:absolute;left:-7px;top:50%;transform:translateY(-50%);
     width:calc(100% + 12px);height:12px;margin:0;padding:0;
     -webkit-appearance:none;appearance:none;background:transparent;cursor:pointer}
@@ -193,7 +194,7 @@ CSS = """  .luz-grade{
   .players button,.brilhos button{
     flex:1;border-radius:7px;gap:6px;min-width:0;
     border:1px solid var(--linha);background:var(--app-bg);color:var(--fg);
-    cursor:pointer;font-size:13px;font-weight:600;font-family:'JetBrains Mono',monospace;
+    cursor:pointer;font-size:var(--letra-2);font-weight:600;font-family:'JetBrains Mono',monospace;
   }
   .players button.on,.brilhos button.on{border-color:var(--purple);background:var(--sel-bg);color:var(--fg)}
   .players button:hover:not(.on):not(.fora),
@@ -207,7 +208,7 @@ CSS = """  .luz-grade{
   .cel-leds{display:flex;flex-direction:column;align-items:stretch;
             justify-content:center;min-width:0;gap:6px}
   .brilhos{display:flex;gap:5px;align-items:stretch;flex:0 0 24px;min-width:0}
-  .brilhos button{height:24px;font-size:12px;line-height:1}
+  .brilhos button{height:24px;font-size:var(--letra-1);line-height:1}
   .luz-grade .ctrl[data-conectado="nao"] .brilhos button{display:none}
   .luz-grade .ctrl[data-conectado="nao"] .cel-leds{align-items:stretch}
 """ + CSS_DAS_TIRAS_DE_LUZ + """
@@ -215,7 +216,7 @@ CSS = """  .luz-grade{
              margin-top:0;min-width:0}
   .g4-efeito{flex:0 0 32px;width:100%;min-width:0;height:32px;padding:0 9px;border-radius:7px;
     border:1px solid var(--linha);background:var(--app-bg);color:var(--fg);
-    font:500 12.5px 'Space Grotesk',system-ui,sans-serif;cursor:pointer}
+    font:500 var(--letra-2) 'Space Grotesk',system-ui,sans-serif;cursor:pointer}
   .g4-efeito:hover{border-color:var(--comment)}
   .g4-efeito-dica{display:contents}
   .quadro-topo .modo-auto{margin-left:auto}

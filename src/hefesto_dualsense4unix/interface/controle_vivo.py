@@ -308,7 +308,7 @@ CSS = """#mod-janela .cv-defs { position:absolute;width:0;height:0;overflow:hidd
 @keyframes cv-pulsa { 50% { opacity:.5 } }
 @media (prefers-reduced-motion:reduce) { #mod-janela svg.cv-ds .cv-aceso { animation:none } }
 #mod-janela .cv-pls { display:grid;grid-template-columns:1fr 1fr;gap:5px }
-#mod-janela .cv-pl { display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid var(--border-forte);border-radius:999px;font-size:11.5px;color:var(--texto-suave);cursor:pointer;white-space:nowrap;min-width:0 }
+#mod-janela .cv-pl { display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid var(--border-forte);border-radius:999px;font-size:var(--letra-1);color:var(--texto-suave);cursor:pointer;white-space:nowrap;min-width:0 }
 #mod-janela .cv-pl-nome { min-width:0;overflow:hidden;text-overflow:ellipsis }
 #mod-janela .cv-pl::before { content:"";width:8px;height:8px;border-radius:50%;background:var(--plastico);flex:none }
 #mod-janela .cv-pl.on { color:var(--fg);border-color:var(--plastico);background:var(--sel-bg, rgba(189,147,249,.16)) }
@@ -320,7 +320,7 @@ CSS = """#mod-janela .cv-defs { position:absolute;width:0;height:0;overflow:hidd
 #mod-janela .cv-curva { fill:none;stroke:var(--orange);stroke-width:1.4;vector-effect:non-scaling-stroke }
 #mod-janela .cv-limiar { stroke:var(--texto-mudo);stroke-dasharray:3 3;stroke-width:1;vector-effect:non-scaling-stroke }
 #mod-janela .cv-agora { fill:var(--orange) }
-#mod-janela .cv-tenso { font-size:11.5px;color:var(--orange) }
+#mod-janela .cv-tenso { font-size:var(--letra-1);color:var(--orange) }
 """
 
 JS = r"""(function(){

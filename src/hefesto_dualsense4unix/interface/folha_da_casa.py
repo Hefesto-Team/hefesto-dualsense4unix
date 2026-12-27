@@ -151,23 +151,23 @@ def seletores_escondidos(folha: str | None = None) -> tuple[str, ...]:
 
 ALVO_MINIMO_PX = 24
 LETRA_MINIMA_PX = 12
+ESCALA_DA_LETRA = ("letra-canto", "letra-1", "letra-2", "letra-3", "letra-4", "letra-5", "letra-6")
 
 _A = ALVO_MINIMO_PX
-_L = LETRA_MINIMA_PX
 
 PISO_POR_PAGINA: dict[str, str] = {
-    "02-controles": f"""body.por-controle .pt{{font-size:{_L}px !important}}
+    "02-controles": f"""body.por-controle .pt{{font-size:var(--letra-1) !important}}
 body.por-controle .fita .pt{{line-height:1 !important}}
-body.por-controle .faixa,body.por-controle .faixa .div,body.por-controle .faixa .leia,body.por-controle .bat,body.por-controle .bat .n{{font-size:{_L}px !important}}
+body.por-controle .faixa,body.por-controle .faixa .div,body.por-controle .faixa .leia,body.por-controle .bat,body.por-controle .bat .n{{font-size:var(--letra-1) !important}}
 body.por-controle .faixa>span{{line-height:16px !important}}
-body.por-controle .sensores-peca .sw,body.por-controle .moldura.touchp .todo-sw-toque{{height:{_A}px !important;font-size:{_L}px !important}}
-body.por-controle .moldura.touchp .todo-sw-toque .t-lig,body.por-controle .moldura.touchp .todo-sw-toque .t-des{{font-size:{_L}px !important}}
-body.por-controle .rot,body.por-controle .rot-vol,body.por-controle .vol .n,body.por-controle .xy,body.por-controle .stick-rot,body.por-controle .gat-linha,body.por-controle .gat-linha .n,body.por-controle .eixo{{font-size:{_L}px !important}}
-body.por-controle .selo-ativo,body.por-controle .rot .selo-som,body.por-controle .selo-palavra{{font-size:{_L}px !important}}
+body.por-controle .sensores-peca .sw,body.por-controle .moldura.touchp .todo-sw-toque{{height:{_A}px !important;font-size:var(--letra-1) !important}}
+body.por-controle .moldura.touchp .todo-sw-toque .t-lig,body.por-controle .moldura.touchp .todo-sw-toque .t-des{{font-size:var(--letra-1) !important}}
+body.por-controle .rot,body.por-controle .rot-vol,body.por-controle .vol .n,body.por-controle .xy,body.por-controle .stick-rot,body.por-controle .gat-linha,body.por-controle .gat-linha .n,body.por-controle .eixo{{font-size:var(--letra-1) !important}}
+body.por-controle .selo-ativo,body.por-controle .rot .selo-som,body.por-controle .selo-palavra{{font-size:var(--letra-1) !important}}
 body.por-controle .vol,body.por-controle .puxa-vol,body.por-controle .puxa-vol::-webkit-slider-runnable-track,body.por-controle .puxa-vol::-webkit-slider-thumb{{height:{_A}px !important}}
-body.por-controle .mudo-i{{width:{_A}px !important;height:{_A}px !important;flex:0 0 {_A}px !important;font-size:14px !important;line-height:22px !important}}
-body.por-controle .padrao-i{{height:{_A}px !important;font-size:{_L}px !important;line-height:22px !important}}
-body.por-controle .rota button,body.por-controle .rota.trio button{{height:{_A}px !important;min-height:{_A}px !important;font-size:{_L}px !important}}
+body.por-controle .mudo-i{{width:{_A}px !important;height:{_A}px !important;flex:0 0 {_A}px !important;font-size:var(--letra-3) !important;line-height:22px !important}}
+body.por-controle .padrao-i{{height:{_A}px !important;font-size:var(--letra-1) !important;line-height:22px !important}}
+body.por-controle .rota button,body.por-controle .rota.trio button{{height:{_A}px !important;min-height:{_A}px !important;font-size:var(--letra-1) !important}}
 body.por-controle .quadro-titulo{{min-height:{_A}px !important;display:inline-flex !important;align-items:center !important}}
 body.por-controle .moldura,body.por-controle .card-corpo>div:last-child>.moldura.leituras{{padding:4px 10px 5px !important}}
 body.por-controle .rot{{margin-bottom:3px !important}}
@@ -176,17 +176,17 @@ body.por-controle .card-corpo{{padding-top:8px !important}}
 body.por-controle .ctl:has(> input:checked),body.por-controle:has(#c-todos:checked) .ctl{{padding-bottom:8px !important}}
 body.por-controle .gat-linha .n{{top:-15px !important;line-height:14px !important}}
 body.por-controle .ctl.off,body.por-controle .ctl.off:has(> input:checked),body.por-controle:has(#c-todos:checked) .ctl.off{{height:26px !important;padding-bottom:0 !important}}
-body.por-controle .ctl.off > .faixa{{height:{_A}px !important;display:flex !important;align-items:center !important;font-size:{_L}px !important}}
+body.por-controle .ctl.off > .faixa{{height:{_A}px !important;display:flex !important;align-items:center !important;font-size:var(--letra-1) !important}}
 body.por-controle .rot[data-dica]{{min-height:{_A}px !important;display:flex !important;align-items:center !important;margin-bottom:0 !important}}
 body.por-controle .rot-linha{{height:{_A}px !important;min-height:{_A}px !important;margin-bottom:0 !important}}
 """,
-    "09-sistema": f"""body .selo,body .selo .sg{{font-size:{_L}px !important}}
+    "09-sistema": f"""body .selo,body .selo .sg{{font-size:var(--letra-1) !important}}
 body .saude .selo{{flex:0 0 84px !important}}
-body .pt{{font-size:{_L}px !important}}
+body .pt{{font-size:var(--letra-1) !important}}
 body .fita .pt{{line-height:1 !important}}
-body .sec-rot .btn.copiar{{height:{_A}px !important;font-size:{_L}px !important}}
+body .sec-rot .btn.copiar{{height:{_A}px !important;font-size:var(--letra-1) !important}}
 body .sec-rot.sr-log{{height:30px !important}}
-body .log{{font-size:{_L}px !important}}
+body .log{{font-size:var(--letra-1) !important}}
 body .saude .txt{{min-height:{_A}px !important}}
 body .sec-rot{{height:{_A}px !important;margin-bottom:0 !important}}
 body .sec-rot>span{{min-height:{_A}px !important}}

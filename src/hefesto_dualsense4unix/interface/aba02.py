@@ -91,16 +91,16 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
     background:var(--border-forte);box-shadow:none}
 
   .sensores .btn{display:inline-flex;align-items:center;text-decoration:none;
-                 height:var(--h-acao);padding:0 13px;font-size:12.5px}
+                 height:var(--h-acao);padding:0 13px;font-size:var(--letra-2)}
   .corpo-cx{flex:0 0 0;height:0;overflow:hidden;visibility:hidden}
   .quadro-corpo::-webkit-scrollbar{width:10px}
   .quadro-corpo::-webkit-scrollbar-track{background:transparent}
   .quadro-corpo::-webkit-scrollbar-thumb{background:var(--border-forte);border-radius:5px}
   .quadro-corpo::-webkit-scrollbar-thumb:hover{background:var(--comment)}
 
-  .card-nome{font-size:12.5px;font-weight:600;color:var(--fg)}
+  .card-nome{font-size:var(--letra-2);font-weight:600;color:var(--fg)}
   .bat{flex:0 0 var(--larg-bateria);display:flex;align-items:center;gap:9px;
-       font-size:11.5px;color:var(--fg)}
+       font-size:var(--letra-1);color:var(--fg)}
   .bat .trilho{flex:1;height:6px;border-radius:3px;background:var(--border-forte);position:relative}
   .bat .cheio{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--purple)}
   .bat .n{font-family:'JetBrains Mono',monospace;color:var(--fg);flex:0 0 42px;text-align:right}
@@ -111,7 +111,7 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .bat .carga-i svg{display:none}
   .ctl[data-conectado="nao"] .bat .carga-i svg{display:none !important}
   .faixa{display:flex;align-items:center;gap:9px;
-         font-size:11.5px;color:var(--fg);
+         font-size:var(--letra-1);color:var(--fg);
          }
   .faixa b{color:var(--texto-suave)}
   .faixa > span{line-height:14px}
@@ -119,14 +119,14 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .faixa .div{color:var(--fg)}
   .gat{display:flex;flex-direction:column;justify-content:space-around;flex:1}
   .gat-linha{display:grid;grid-template-columns:20px 1fr;align-items:center;gap:8px;
-             font-size:11px;color:var(--fg);margin-bottom:9px}
+             font-size:var(--letra-1);color:var(--fg);margin-bottom:9px}
   .gat-linha:last-child{margin-bottom:0}
   .gat-linha .trilho{position:relative;height:8px;border-radius:4px;background:var(--panel);
                      border:1px solid var(--border-forte)}
   .gat-linha .cheio{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--pink)}
   .gat-linha .n{position:absolute;top:-14px;left:50%;transform:translateX(-50%);
                 white-space:nowrap;
-                font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--texto-suave)}
+                font-family:'JetBrains Mono',monospace;font-size:var(--letra-1);color:var(--texto-suave)}
   .card-corpo{display:grid;gap:11px;
               grid-template-columns:minmax(0,168fr) minmax(0,226fr) minmax(0,212fr)
                                     minmax(0,290fr) minmax(0,140fr);
@@ -140,7 +140,7 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
                                                            grid-template-columns:11px 46px 1fr;gap:6px}
   .card-corpo > div:last-child > .moldura.leituras{gap:0;padding:5px 9px}
   .card-corpo > div:last-child > .moldura.gatilhos{flex:1 1 auto;min-height:72px}
-  .sub-sensor{font-size:10px;color:var(--rot-campo);font-weight:600;margin-top:3px;line-height:12px}
+  .sub-sensor{font-size:var(--letra-1);color:var(--rot-campo);font-weight:600;margin-top:3px;line-height:12px}
   .sub-sensor:first-of-type{margin-top:2px}
   .sub-sensor .mudo{font-weight:400}
   .moldura.touchp{container-type:inline-size}
@@ -156,10 +156,10 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .moldura > .sticks .xy{margin-top:0}
   .moldura > .glifos{height:100%;align-content:space-between}
   .moldura{border:1px solid var(--border-forte);border-radius:6px;background:var(--app-bg);padding:3px 9px}
-  .rot{font-size:11.5px;font-weight:600;color:var(--rot-campo);margin-bottom:5px}
+  .rot{font-size:var(--letra-1);font-weight:600;color:var(--rot-campo);margin-bottom:5px}
   .rot-linha{display:flex;align-items:center}
   .rot .mudo{color:var(--fg);font-weight:400}
-  .sob{font-size:10.5px;color:var(--fg);margin-top:4px}
+  .sob{font-size:var(--letra-1);color:var(--fg);margin-top:4px}
   .touch{border-radius:4px}
   .unico .contorno{fill:var(--plastico)}
   .unico .barra-luz{color:var(--panel)}
@@ -171,7 +171,7 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
                 box-shadow:0 0 8px var(--cyan);transform:translate(-50%,-50%);opacity:0}
   .touch .ponto.on{opacity:1}
   .sticks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .stick-rot{font-size:10.5px;font-weight:600;color:var(--rot-campo);text-align:center;line-height:1.3;
+  .stick-rot{font-size:var(--letra-1);font-weight:600;color:var(--rot-campo);text-align:center;line-height:1.3;
              padding-top:8px;margin-bottom:5px}
   .stick{width:100px;height:100px;border-radius:50%;border:2px solid var(--plastico);
          position:relative;margin:0 auto;display:flex;align-items:center;justify-content:center}
@@ -192,10 +192,10 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
              border:2px solid var(--green);background:transparent;box-shadow:0 0 6px var(--green);
              z-index:1;transform:translate(-50%,-50%);opacity:0}
   .stick .pj.on{opacity:1}
-  .xy{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--texto-suave);
+  .xy{font-family:'JetBrains Mono',monospace;font-size:var(--letra-1);color:var(--texto-suave);
       text-align:center;margin-top:6px;line-height:1.5}
   .eixo{display:grid;grid-template-columns:11px 52px 1fr;align-items:center;gap:8px;
-        font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--texto-suave);height:18px}
+        font-family:'JetBrains Mono',monospace;font-size:var(--letra-1);color:var(--texto-suave);height:18px}
   .eixo .g{height:6px;border-radius:3px;background:var(--panel);position:relative}
   .eixo .v{position:absolute;top:0;bottom:0;border-radius:3px;background:currentColor}
   .eixo .v.neg{right:50%}
@@ -207,7 +207,7 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .onda-do-mudo{display:contents}
   .onda-do-mudo.calada>.onda:not(.sem-leitura) i{background:var(--border-forte);opacity:.5}
   .onda.sem-leitura i{height:16% !important;background:var(--border-forte);opacity:.35}
-  .selo-ativo,.rot .selo-som{font-size:9.5px;
+  .selo-ativo,.rot .selo-som{font-size:var(--letra-1);
               font-family:'JetBrains Mono',monospace;padding:1px 6px;
               border-radius:3px;font-weight:600;line-height:1.5}
   .selo-ativo{background:var(--border-forte);color:var(--texto-suave);
@@ -229,11 +229,11 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .vol .cheio::after{content:'';position:absolute;right:-5px;top:-4px;width:12px;height:12px;
     border-radius:50%;background:var(--purple);border:2px solid var(--app-bg)}
   .vol .n{flex:0 0 30px;text-align:right;font-family:'JetBrains Mono',monospace;
-          font-size:10.5px;color:var(--fg)}
-  .rot-vol{flex:0 0 46px;font-size:11px;color:var(--muted);white-space:nowrap}
+          font-size:var(--letra-1);color:var(--fg)}
+  .rot-vol{flex:0 0 46px;font-size:var(--letra-1);color:var(--muted);white-space:nowrap}
   .padrao-i{height:16px;flex:0 0 auto;border-radius:5px;cursor:pointer;padding:0 6px;
             border:1px solid var(--border-forte);background:var(--panel);color:var(--fg);
-            font-size:10px;line-height:14px;font-family:inherit}
+            font-size:var(--letra-1);line-height:14px;font-family:inherit}
   .padrao-i.on{border-color:var(--green);color:var(--green)}
   .moldura:has(.padrao-i.on) .puxa-vol{display:none}
   .moldura:has(.padrao-i.on) .vol .cheio{background:var(--green);
@@ -242,7 +242,7 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .moldura:has(.padrao-i.on) .vol .n{flex:0 0 auto;color:var(--green)}
   .mudo-i{width:16px;height:16px;flex:0 0 16px;border-radius:5px;cursor:pointer;
           border:1px solid var(--border-forte);background:var(--panel);color:var(--fg);
-          font-size:10px;line-height:14px;text-align:center;padding:0;font-family:inherit;
+          font-size:var(--letra-1);line-height:14px;text-align:center;padding:0;font-family:inherit;
           display:inline-flex;align-items:center;justify-content:center}
   .mudo-i[disabled]{opacity:.4;cursor:not-allowed}
   .vol[data-porque] .mudo-i{border-color:var(--border-sutil);
@@ -277,14 +277,14 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
     cursor:pointer}
   .puxa-vol:focus-visible{outline:2px solid var(--purple);outline-offset:4px}
   .rota{display:flex;flex-direction:column;gap:2px;margin-top:5px}
-  .rota button{flex:0 0 auto;height:17px;border-radius:5px;font-size:10.5px;white-space:nowrap;font-family:inherit;
+  .rota button{flex:0 0 auto;height:17px;border-radius:5px;font-size:var(--letra-1);white-space:nowrap;font-family:inherit;
     border:1px solid var(--border-forte);background:var(--panel);color:var(--fg);cursor:pointer}
   .rota button.on,.rota .aceso-do-mic.on>button{border-color:var(--purple);background:var(--sel-bg);color:var(--fg);font-weight:600}
   .rota.trio{gap:3px}
   .rota.trio button{height:22px;min-height:22px;white-space:nowrap;text-align:center;padding:0 9px}
   .rota .fonte-mix{display:contents}
   .rota .fonte-mix.junto button.on::after{content:"+ PC";margin-left:6px;padding:0 4px;
-    border:1px solid var(--purple);border-radius:4px;font-size:9px;line-height:12px;font-weight:600;
+    border:1px solid var(--purple);border-radius:4px;font-size:var(--letra-1);line-height:12px;font-weight:600;
     display:inline-block;vertical-align:1px}
   .rota.mic-modo{flex-direction:row;flex-wrap:wrap;gap:5px}
   .rota.mic-modo button{flex:1;height:19px}
@@ -303,7 +303,7 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .sensores-peca{display:grid;grid-auto-flow:column;grid-auto-columns:auto;
                  gap:6px;margin-left:auto}
   .sensores-peca .sw{
-    height:17px;border-radius:6px;font-size:10.5px;font-family:inherit;cursor:pointer;
+    height:17px;border-radius:6px;font-size:var(--letra-1);font-family:inherit;cursor:pointer;
 
     border:1px solid var(--green);background:rgba(80,250,123,.09);color:var(--green);
     display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0 7px;
@@ -321,7 +321,7 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
     background:var(--border-sutil);box-shadow:none}
   .stick-topo{display:flex;flex-direction:column}
   .chip-virtual{display:flex;justify-content:center;margin-top:4px}
-  .chip-virtual>.sw{height:17px;border-radius:6px;font-size:10.5px;font-family:inherit;
+  .chip-virtual>.sw{height:17px;border-radius:6px;font-size:var(--letra-1);font-family:inherit;
     cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;
     justify-content:center;gap:6px;padding:0 10px;
     border:1px solid var(--border-forte);background:var(--app-bg);color:var(--fg)}
@@ -335,9 +335,9 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .pausa-da-inclinacao{display:contents}
   .pausa-da-inclinacao.parada .chip-virtual.on>.sw{opacity:.5}
   .pausa-da-inclinacao.parada .chip-virtual.on>.sw .p{box-shadow:none}
-  .chip-virtual>.sw{white-space:nowrap;height:26px;min-height:26px;line-height:1;font-size:12px;
+  .chip-virtual>.sw{white-space:nowrap;height:26px;min-height:26px;line-height:1;font-size:var(--letra-1);
     padding:0 8px;gap:6px;width:100%;max-width:none;box-sizing:border-box}
-  .moldura.touchp .todo-sw-toque{margin-left:auto;height:17px;border-radius:6px;font-size:10.5px;
+  .moldura.touchp .todo-sw-toque{margin-left:auto;height:17px;border-radius:6px;font-size:var(--letra-1);
     font-family:inherit;cursor:pointer;border:1px solid var(--green);background:rgba(80,250,123,.09);
     color:var(--green);display:inline-flex;align-items:center;justify-content:center;gap:5px;
     padding:0 7px;font-weight:400}
@@ -365,7 +365,7 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .moldura > .sticks{column-gap:4px}
   .sensores{align-items:center;gap:10px}
   .sensores .btn{height:34px;border-radius:999px;padding:0 16px;box-sizing:border-box;
-                 font:600 13.5px/1 'Space Grotesk',system-ui,sans-serif;gap:9px}
+                 font:600 var(--letra-2)/1 'Space Grotesk',system-ui,sans-serif;gap:9px}
 """
 
 GL16 = [("cross","✕"),("circle","○"),("square","□"),("triangle","△"),
@@ -977,7 +977,7 @@ def _css_da_familia_dos_botoes() -> str:
             regras.append(f'  {alvo} svg{{display:none}}\n'
                           f'  {alvo}::before{{content:"{letra}"}}\n')
     return (
-        '  .glifos[data-botoes] .gb[data-glifo]::before{font-weight:700;font-size:22px;\n'
+        '  .glifos[data-botoes] .gb[data-glifo]::before{font-weight:700;font-size:var(--letra-5);\n'
         "    line-height:1}\n" + "".join(regras)
     )
 

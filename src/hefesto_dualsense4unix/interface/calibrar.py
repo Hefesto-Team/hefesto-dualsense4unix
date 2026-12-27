@@ -123,18 +123,18 @@ CSS = """
       display:flex;flex-direction:column}
   .topo{padding:15px 20px;border-bottom:1px solid var(--border-sutil);
         position:relative;padding-left:132px;flex:0 0 auto}
-  h1{font-size:18px;font-weight:700;display:flex;align-items:center;gap:9px}
+  h1{font-size:var(--letra-4);font-weight:700;display:flex;align-items:center;gap:9px}
   h1 .p{color:var(--pink)}
   .perfil-ativo{position:absolute;right:20px;top:17px;display:flex;align-items:center;gap:7px;
                 padding:5px 11px;border-radius:7px;border:1px solid var(--linha);
                 background:var(--panel)}
-  .pa-rot{font-size:12.5px;color:var(--fg);white-space:nowrap}
-  .pa-nome{font-size:12.5px;color:var(--pink);font-weight:600;white-space:nowrap;max-width:360px;
+  .pa-rot{font-size:var(--letra-2);color:var(--fg);white-space:nowrap}
+  .pa-nome{font-size:var(--letra-2);color:var(--pink);font-weight:600;white-space:nowrap;max-width:360px;
            overflow:hidden;text-overflow:ellipsis}
   .voltar{position:absolute;left:20px;top:17px;display:inline-flex;align-items:center;
           gap:6px;padding:5px 11px;border-radius:7px;text-decoration:none;
           border:1px solid var(--border-forte);background:var(--panel);
-          color:var(--texto-suave);font-size:12px}
+          color:var(--texto-suave);font-size:var(--letra-1)}
   .voltar:hover{border-color:var(--comment);color:var(--fg)}
 
   .corpo{padding:18px 20px 20px;display:flex;flex-direction:column;gap:14px;
@@ -148,8 +148,8 @@ CSS = """
          background:var(--panel);cursor:pointer}
   .passo .n{flex:0 0 20px;height:20px;border-radius:50%;display:flex;
             align-items:center;justify-content:center;font-family:var(--m);
-            font-size:11px;border:1px solid var(--border-forte);color:var(--fg)}
-  .passo b{font-size:12.5px;font-weight:600}
+            font-size:var(--letra-1);border:1px solid var(--border-forte);color:var(--fg)}
+  .passo b{font-size:var(--letra-2);font-weight:600}
   #e-parado:checked  ~ .passos .passo:nth-child(1),
   #e-medindo:checked ~ .passos .passo:nth-child(2),
   #e-pronto:checked  ~ .passos .passo:nth-child(3){
@@ -164,16 +164,16 @@ CSS = """
   .controles,.mira-cx{display:contents}
   .lugar{grid-row:span 2;border:1px dashed var(--border-forte);border-radius:9px;
          display:flex;align-items:center;justify-content:center;
-         font-family:var(--m);font-size:22px;color:var(--border-forte)}
+         font-family:var(--m);font-size:var(--letra-5);color:var(--border-forte)}
   .vazio{grid-column:1 / -1;padding:22px 14px;text-align:center;border-radius:9px;
          border:1px dashed var(--border-forte);background:var(--panel);
-         color:var(--fg);font-size:13px;line-height:19px}
+         color:var(--fg);font-size:var(--letra-2);line-height:19px}
   .ctr{border:2px solid var(--plastico,var(--border-forte));border-bottom:0;
        border-radius:9px 9px 0 0;
        background:var(--panel);padding:11px 12px 10px;display:flex;
        flex-direction:column;gap:8px;min-width:0}
   .ctr-topo{display:flex;align-items:center;gap:9px;min-width:0}
-  .ctr .nome{font-size:12.5px;color:var(--fg);line-height:max(15px,calc(2em - 12px));white-space:nowrap;
+  .ctr .nome{font-size:var(--letra-2);color:var(--fg);line-height:max(15px,calc(2em - 12px));white-space:nowrap;
              overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;min-width:0}
   .ctr .nome .l1{display:flex;align-items:center;gap:6px;min-width:0;margin-bottom:2px}
   .ctr .nome .l1 b{flex:0 1 auto;min-width:0}
@@ -182,7 +182,7 @@ CSS = """
   .ctr .nome .quem-nome{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .ctr .nome .quem-num{white-space:pre}
   .ds-svg{width:60px;height:auto;flex:0 0 60px}
-  .selo{margin-left:auto;flex:0 0 auto;font-size:11px;line-height:13px;padding:2px 8px;border-radius:6px;
+  .selo{margin-left:auto;flex:0 0 auto;font-size:var(--letra-1);line-height:13px;padding:2px 8px;border-radius:6px;
         border:1px solid var(--border-forte);color:var(--fg);white-space:nowrap}
   #e-medindo:checked ~ .grade .selo:not([data-zero]),
   .selo[data-zero="medindo"]{border-color:var(--orange);color:var(--orange)}
@@ -203,7 +203,7 @@ CSS = """
 
   .leitura{border-top:1px solid var(--border-sutil);padding-top:9px;
            display:flex;flex-direction:column;gap:8px}
-  .lin{display:flex;align-items:center;gap:7px;font-family:var(--m);font-size:11px}
+  .lin{display:flex;align-items:center;gap:7px;font-family:var(--m);font-size:var(--letra-1)}
   .lin + .lin{margin-top:calc(11px - 1em)}
   .lin > .r{flex:0 0 82px;color:var(--fg)}
   .lin > .v{flex:0 0 52px;text-align:right;color:var(--texto-suave)}
@@ -225,8 +225,8 @@ CSS = """
   .rodape{display:flex;align-items:center;gap:13px;margin-top:auto}
   .rodape .acoes{display:flex;gap:9px}
   .rodape .barra{flex:1}
-  .quantos{font-size:12px;color:var(--fg);white-space:nowrap}
-  .btn{height:34px;width:150px;padding:0 15px;border-radius:8px;font-size:13px;cursor:pointer;
+  .quantos{font-size:var(--letra-1);color:var(--fg);white-space:nowrap}
+  .btn{height:34px;width:150px;padding:0 15px;border-radius:8px;font-size:var(--letra-2);cursor:pointer;
        border:1px solid var(--border-forte);background:var(--panel);color:var(--texto-suave);
        display:inline-flex;align-items:center;justify-content:center;text-decoration:none;
        white-space:nowrap;font-family:inherit}
@@ -247,14 +247,15 @@ CSS = """
         padding:9px 12px 12px;border-radius:0 0 9px 9px;
         border:2px solid var(--plastico,var(--border-forte));border-top:0;
         background:var(--panel);position:relative}
+  .mira .quem{font-size:var(--letra-3)}
   .mira > .desl{margin-top:calc(18px - 1.5em)}
   .mira::before{content:"";position:absolute;left:12px;right:12px;top:0;
                 border-top:1px solid var(--border-sutil)}
   .desl{display:grid;grid-template-columns:1fr auto;align-items:center;
-        column-gap:8px;row-gap:3px;font-size:12px}
+        column-gap:8px;row-gap:3px;font-size:var(--letra-1)}
   .desl .r{color:var(--texto-suave);white-space:nowrap;overflow:hidden;
            text-overflow:ellipsis;min-width:0}
-  .desl .n{grid-row:1;grid-column:2;font-family:var(--m);font-size:11px;
+  .desl .n{grid-row:1;grid-column:2;font-family:var(--m);font-size:var(--letra-1);
            color:var(--fg);white-space:nowrap}
   .desl .un{color:var(--fg)}
   .desl .trilho{grid-row:2;grid-column:1 / -1;width:100%;margin:0;
@@ -262,12 +263,12 @@ CSS = """
   .desl .lista,.desl .inverter{grid-row:2;grid-column:1 / -1}
   .desl .lista{width:100%;height:24px;padding:0 8px;border-radius:6px;
                border:1px solid var(--border-forte);background:var(--app-bg);
-               color:var(--fg);font-family:inherit;font-size:12px;line-height:calc(2em / 3 + 8px);cursor:pointer}
+               color:var(--fg);font-family:inherit;font-size:var(--letra-1);line-height:calc(2em / 3 + 8px);cursor:pointer}
   .desl .lista:hover{border-color:var(--comment)}
   .desl .lista option{background:var(--panel);color:var(--fg)}
   .inverter{display:grid;grid-template-columns:1fr;gap:6px}
   .inverter .sw{justify-content:center}
-  .inverter .sw{height:24px;border-radius:6px;font-size:10.5px;font-family:inherit;
+  .inverter .sw{height:24px;border-radius:6px;font-size:var(--letra-1);font-family:inherit;
     cursor:pointer;border:1px solid var(--green);background:rgba(80,250,123,.09);
     color:var(--green);display:inline-flex;align-items:center;gap:6px;padding:0 10px;
     white-space:nowrap}

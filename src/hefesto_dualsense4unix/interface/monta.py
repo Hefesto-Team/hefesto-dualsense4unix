@@ -372,7 +372,7 @@ CSS_DO_MODO_DA_EXTENSAO = (
     ".modo-ext{display:inline-flex;align-items:center;gap:9px;height:34px;padding:0 16px 0 12px;"
     "border-radius:999px;border:1px solid var(--border-forte,#44475a);"
     "background:transparent;color:var(--texto-suave,#c8ccda);"
-    "font:600 13.5px/1 'Space Grotesk',system-ui,sans-serif;cursor:pointer;white-space:nowrap;"
+    "font:600 var(--letra-2)/1 'Space Grotesk',system-ui,sans-serif;cursor:pointer;white-space:nowrap;"
     "transition:background .15s,border-color .15s,color .15s,box-shadow .15s}"
     ".modo-ext .p{width:11px;height:11px;border-radius:50%;"
     "border:2px solid var(--texto-mudo,#9a9eb8);background:transparent;transition:all .15s}"
@@ -466,7 +466,7 @@ def glifo(nome: str, tam: int = 24) -> str:
 
 CSS_GLIFO = """  .gl{display:inline-block;vertical-align:-6px;flex:0 0 auto}
   .gls{display:inline-flex;align-items:center;gap:5px}
-  .gls .mais{color:var(--fg);font-size:11px;margin:0 1px}
+  .gls .mais{color:var(--fg);font-size:var(--letra-1);margin:0 1px}
 """
 
 CSS_LUZINHAS = """  .luzinhas{display:flex;align-items:center}
@@ -576,9 +576,9 @@ CSS_POPUP = """  .tela-nova{display:none;position:fixed;inset:0;z-index:60;
          border:1px solid var(--border-forte);box-shadow:0 26px 70px rgba(0,0,0,.62);
          display:flex;flex-direction:column;max-height:min(717px,calc(100vh - 40px))}
   .tn-topo{display:flex;align-items:center;gap:9px;padding:14px 18px 0;flex:none}
-  .tn-tit{font-size:14.5px;font-weight:600;color:var(--purple)}
+  .tn-tit{font-size:var(--letra-3);font-weight:600;color:var(--purple)}
   .tn-x{margin-left:auto;width:26px;height:26px;border-radius:6px;text-decoration:none;
-        border:1px solid var(--border-forte);color:var(--fg);font-size:14px;
+        border:1px solid var(--border-forte);color:var(--fg);font-size:var(--letra-3);
         display:flex;align-items:center;justify-content:center}
   .tn-x:hover{border-color:var(--texto-suave)}
   .tn-corpo{padding:11px 18px 16px;display:flex;flex-direction:column;min-height:0}
@@ -588,7 +588,7 @@ CSS_POPUP = """  .tela-nova{display:none;position:fixed;inset:0;z-index:60;
   .moldura::-webkit-scrollbar{width:9px}
   .moldura::-webkit-scrollbar-track{background:var(--panel-2, #21222c);border-radius:5px}
   .moldura::-webkit-scrollbar-thumb{background:var(--border-forte);border-radius:5px}
-  .tn-frase{font-size:11.5px;color:var(--fg);line-height:1.55;margin-bottom:11px}
+  .tn-frase{font-size:var(--letra-1);color:var(--fg);line-height:1.55;margin-bottom:11px}
   .tn-rod{display:flex;gap:var(--gap);padding:0 18px 16px;flex:none}
   .tn-rod .btn{flex:1;text-decoration:none}
   .tn-rod .confirma{left:18px;right:18px}
@@ -614,7 +614,7 @@ CSS_FOLHA = """  [data-controle][data-conectado="nao"]:not(.vazia) button,
     border-color:var(--border-sutil);color:var(--fg)}
   .lampada.apagado,.soltar.apagado{opacity:.45}
 
-  .ressalva{font-size:11.5px;line-height:1.5;color:var(--fg);margin-top:5px}
+  .ressalva{font-size:var(--letra-1);line-height:1.5;color:var(--fg);margin-top:5px}
   .ressalva:empty{display:none}
   .ressalva:has(.nada){display:none}
 

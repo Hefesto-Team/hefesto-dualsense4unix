@@ -147,7 +147,7 @@ CSS = """  .vib{
   .efeito-lista{position:relative;display:flex;flex-direction:column;justify-content:center;gap:0;min-width:0}
   .vib-efeito{flex:0 0 26px;width:100%;min-width:0;height:26px;padding:0 9px;border-radius:7px;
     border:1px solid var(--border-forte);background:var(--app-bg,var(--panel));color:var(--fg);
-    font:500 12.5px 'Space Grotesk',system-ui,sans-serif;cursor:pointer}
+    font:500 var(--letra-2) 'Space Grotesk',system-ui,sans-serif;cursor:pointer}
   .vib-efeito:hover{border-color:var(--comment)}
   .vib-efeito-dica{display:contents}
   .vib .acoes-col{align-content:center}
@@ -172,10 +172,10 @@ CSS = """  .vib{
   .vib .forca ~ .motor .num{grid-row:1;grid-column:3;display:flex;
     justify-content:flex-end;white-space:nowrap}
   .vib .forca ~ .motor .lado:not(.on) ~ .num{grid-column:3 / span 2;
-    font-size:10.5px;font-weight:600;font-family:inherit;color:var(--fg)}
+    font-size:var(--letra-1);font-weight:600;font-family:inherit;color:var(--fg)}
   .vib .forca ~ .motor .lado:not(.on) ~ .teto{font-size:0}
   .vib .forca.padrao ~ .motor .lado ~ .num{grid-column:3 / span 2;
-    font-size:10.5px;font-weight:600;font-family:inherit;color:var(--green)}
+    font-size:var(--letra-1);font-weight:600;font-family:inherit;color:var(--green)}
   .vib .forca.padrao ~ .motor .lado ~ .teto{font-size:0}
   .vib .ctrl[data-conectado="nao"] .forca.padrao ~ .motor .trilho.travada{display:none}
   .motor.haptica.fora{opacity:.45}
@@ -210,7 +210,7 @@ CSS = """  .vib{
   .vib .rotulos > *{align-items:flex-start;text-align:left}
   .vib .rotulos .sec-rot{justify-content:flex-start}
   .vib .rotulos > :not(.cel-des) > .sec-rot{flex:1}
-  .sec-rot{font-size:12px;font-weight:600;color:var(--rot-campo);
+  .sec-rot{font-size:var(--letra-1);font-weight:600;color:var(--rot-campo);
            display:flex;align-items:center;gap:6px}
   .vib .rotulos .dica{text-transform:none;letter-spacing:0;top:auto;bottom:-4px}
   .vib .rotulos .cel-des{gap:8px}
@@ -221,10 +221,10 @@ CSS = """  .vib{
     display:flex;align-items:center;justify-content:center;padding:0;
   }
   .vib .moldura .ds-svg{height:100%;width:auto;max-width:100%}
-  .rot-ctrl{font-size:11px;color:var(--fg);text-align:center;
+  .rot-ctrl{font-size:var(--letra-1);color:var(--fg);text-align:center;
             display:flex;align-items:center;justify-content:center}
   .vib .rot-ctrl{height:30px;box-sizing:border-box;
-    font:600 12px 'Space Grotesk',system-ui,sans-serif;color:var(--fg);white-space:nowrap;
+    font:600 var(--letra-1) 'Space Grotesk',system-ui,sans-serif;color:var(--fg);white-space:nowrap;
     overflow:hidden;align-self:center;width:100%;display:block}
   .vib .rot-ctrl .pt{margin:0 6px}
   .vib .ctrl[data-conectado="nao"] .rot-ctrl{color:var(--fg);background:transparent}
@@ -235,8 +235,8 @@ CSS = """  .vib{
   .motor .cheio{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--purple)}
   .motor .cheio::after{content:'';position:absolute;right:-5px;top:-4px;width:12px;height:12px;
     border-radius:50%;background:var(--purple);border:2px solid var(--panel)}
-  .motor .num{text-align:right;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--fg)}
-  .motor .teto{font-size:10.5px;color:var(--fg);font-family:'JetBrains Mono',monospace;
+  .motor .num{text-align:right;font-family:'JetBrains Mono',monospace;font-size:var(--letra-1);color:var(--fg)}
+  .motor .teto{font-size:var(--letra-1);color:var(--fg);font-family:'JetBrains Mono',monospace;
     text-align:right;justify-self:end;white-space:nowrap}
   .glifo-forca{cursor:default;display:inline-flex;align-items:center;justify-content:center}
   .motor.off .cheio{background:var(--border-forte)}
@@ -262,7 +262,7 @@ CSS = """  .vib{
   .lado:hover:not(.on){border-color:var(--comment);color:var(--texto-suave)}
 
   .acoes-col{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(22px - 1em)}
-  .acoes-col .btn{width:100%;min-width:max-content;justify-content:center;padding:0 1px;font-size:11.5px}
+  .acoes-col .btn{width:100%;min-width:max-content;justify-content:center;padding:0 1px;font-size:var(--letra-1)}
   .acoes-col .btn.on{border-color:var(--orange);background:rgba(255,184,108,.1);color:var(--orange)}
 
   .vib .ds-svg [id$="-feat-rumble-esquerdo"] .peca,
@@ -274,8 +274,8 @@ CSS = """  .vib{
   .vib-estado{margin:0 4px 0;display:flex;flex-direction:column;gap:2px}
   .vib-estado:empty{display:none}
   .vib-estado .est{display:flex;gap:8px;align-items:flex-start;
-                   font-size:12px;line-height:1.4}
-  .vib-estado .est .sinal{flex:0 0 auto;font-size:9px;line-height:1.9}
+                   font-size:var(--letra-1);line-height:1.4}
+  .vib-estado .est .sinal{flex:0 0 auto;font-size:var(--letra-1);line-height:1.9}
   .vib-estado .est.alerta{color:var(--orange)}
   .vib-estado .est.alerta .sinal{color:var(--orange)}
   .vib-estado .est.info{color:var(--cyan)}

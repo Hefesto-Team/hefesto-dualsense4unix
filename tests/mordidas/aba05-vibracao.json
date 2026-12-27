@@ -170,8 +170,8 @@
     {
       "o_que": "o cabeçalho das colunas da janela Atualizações que volta ao verde do Aplicar é acusado",
       "arquivo": "src/hefesto_dualsense4unix/interface/atualizacoes.py",
-      "de": ".hef-atualiza .vt-cab{font-size:12px;font-weight:600;color:var(--rot-campo);padding-bottom:4px;\n",
-      "para": ".hef-atualiza .vt-cab{font-size:12px;font-weight:600;color:var(--green);padding-bottom:4px;\n",
+      "de": ".hef-atualiza .vt-cab{font-size:var(--letra-1);font-weight:600;color:var(--rot-campo);padding-bottom:4px;\n",
+      "para": ".hef-atualiza .vt-cab{font-size:var(--letra-1);font-weight:600;color:var(--green);padding-bottom:4px;\n",
       "antigos": []
     },
     {

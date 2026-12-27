@@ -4,7 +4,7 @@ import csv, math, pathlib, re, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import onde  # noqa: E402
-import caixa_da_janela, tokens_do_topo  # noqa: E402
+import caixa_da_janela, folha_da_casa, tokens_do_topo  # noqa: E402
 from hefesto_dualsense4unix.utils.repo_files import (  # noqa: E402
     encontrar_glifo,
     ler_arquivo_do_repo,
@@ -532,7 +532,8 @@ CSS_DA_PINTURA_CHEIA = """
 
 CSS_BASE = CSS_BASE.replace("@RAIZ_DA_CASA@", tokens_do_topo.raiz_do_topo((
     "app-bg", "panel", "elevated", "fundo-da-pagina", "border-sutil", "border-forte", "fg", "texto-suave",
-    "texto-mudo", "comment", "cyan", "green", "orange", "pink", "purple", "red", "yellow", "sel-bg"))).replace(
+    "texto-mudo", "comment", "cyan", "green", "orange", "pink", "purple", "red", "yellow", "sel-bg",
+    *folha_da_casa.ESCALA_DA_LETRA))).replace(
     "@LEDS_DA_CASA@", tokens_do_topo.raiz_do_topo(("led-apagado", "led-aceso")))
 
 CSS_TELA = """
@@ -542,14 +543,14 @@ CSS_TELA = """
   .mc[data-tipo="pac"]{--tipo:var(--cyan)}
   .mc[data-tipo="troca"]{--tipo:var(--orange)}
   .mc-topo{display:flex;align-items:center;gap:16px;padding:12px 20px;border-bottom:1px solid var(--border-sutil);flex:none}
-  .mc-topo h1{font-size:17px;font-weight:700;color:var(--pink)}
+  .mc-topo h1{font-size:var(--letra-4);font-weight:700;color:var(--pink)}
   .voltar2{display:inline-flex;align-items:center;height:30px;padding:0 12px;border-radius:7px;text-decoration:none;
-    border:1px solid var(--border-forte);background:var(--panel);color:var(--texto-suave);font-size:12px}
+    border:1px solid var(--border-forte);background:var(--panel);color:var(--texto-suave);font-size:var(--letra-1)}
   .voltar2:hover{border-color:var(--purple);color:var(--fg)}
   .mc-vale{display:flex;align-items:center;gap:16px;margin-left:auto;min-width:0}
   .mc-chips{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
   .chip{height:30px;padding:0 12px;border-radius:7px;border:2px solid var(--plastico,var(--border-forte));
-    background:var(--app-bg);color:var(--texto-suave);font:12px var(--f);cursor:pointer;white-space:nowrap;text-align:center;
+    background:var(--app-bg);color:var(--texto-suave);font:var(--letra-1) var(--f);cursor:pointer;white-space:nowrap;text-align:center;
     overflow:hidden;text-overflow:ellipsis}
   .chip.on{background:var(--sel-bg);color:var(--fg);font-weight:600}
   .chip .pt{color:var(--fg);margin:0 2px}
@@ -558,20 +559,20 @@ CSS_TELA = """
   .mc-perfil{display:flex;gap:20px;align-items:center;justify-content:space-between;
     padding:12px 20px;border-bottom:1px solid var(--border-sutil);flex:none}
   .mc-destino{height:26px;display:inline-flex;align-items:center;padding:0 12px;border-radius:13px;
-    font-size:12.5px;font-weight:600;color:var(--fg);border:1px solid var(--tipo);min-width:0;
+    font-size:var(--letra-2);font-weight:600;color:var(--fg);border:1px solid var(--tipo);min-width:0;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mc-modelo select{width:230px}
   .mc-perfil .cel{display:flex;align-items:center;gap:12px;min-width:0}
-  .mc-rot{font-size:12px;color:var(--texto-suave);white-space:nowrap}
+  .mc-rot{font-size:var(--letra-1);color:var(--texto-suave);white-space:nowrap}
   .mc-rot[data-dica]{cursor:help}
   .campo2{height:32px;border-radius:7px;border:1px solid var(--border-forte);background:var(--app-bg);color:var(--fg);
-    font:12.5px var(--f);padding:0 10px}
+    font:var(--letra-2) var(--f);padding:0 10px}
   #perfil,.nome2{width:auto;flex:1 1 0;min-width:0}
   .mc-perfil[data-fixo="sim"] .nome2{color:var(--fg)}
-  .etiqueta{height:24px;display:inline-flex;align-items:center;padding:0 10px;border-radius:12px;font-size:11.5px;
+  .etiqueta{height:24px;display:inline-flex;align-items:center;padding:0 10px;border-radius:12px;font-size:var(--letra-1);
     font-weight:600;color:var(--app-bg);background:var(--tipo)}
   .usar-em{display:flex;gap:6px;align-items:center;margin-left:auto;min-width:0}
-  .usar-em .jogo{height:26px;display:block;line-height:24px;padding:0 10px;border-radius:13px;font-size:11.5px;
+  .usar-em .jogo{height:26px;display:block;line-height:24px;padding:0 10px;border-radius:13px;font-size:var(--letra-1);
     border:1px solid var(--tipo);color:var(--fg);background:transparent;font-family:var(--f);
     min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .usar-em .mais{flex:none;border-style:dashed;color:var(--fg);border-color:var(--border-forte);cursor:pointer}
@@ -582,15 +583,15 @@ CSS_TELA = """
     .mc-perfil{grid-template-columns:284px minmax(0,1fr) fit-content(284px)}}
   .mc-lado{display:flex;flex-direction:column;gap:7px;justify-content:space-between}
   .b2{display:grid;grid-template-columns:24px 74px minmax(0,1fr);align-items:center;gap:8px;height:37px;padding:0 10px;
-    border-radius:8px;border:1px solid var(--border-sutil);background:var(--panel);color:var(--fg);font:12px var(--f);
+    border-radius:8px;border:1px solid var(--border-sutil);background:var(--panel);color:var(--fg);font:var(--letra-1) var(--f);
     cursor:pointer;text-align:left}
   .mc-mapa:not([data-edge="sim"]) .do-edge{display:none}
   .b2:hover{border-color:var(--comment)}
   .b2-gl{display:flex;align-items:center;justify-content:center;color:var(--texto-suave)}
   .b2-gl svg{width:18px;height:18px}
-  .b2-nm{font-size:11.5px;color:var(--texto-suave);white-space:nowrap}
+  .b2-nm{font-size:var(--letra-1);color:var(--texto-suave);white-space:nowrap}
   .b2-val{height:25px;line-height:25px;padding:0 9px;border-radius:6px;background:var(--app-bg);
-    color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px}
+    color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--letra-1)}
   .b2[data-estado~="muda"]{border-left:1px solid var(--tipo);box-shadow:inset 2px 0 0 var(--tipo)}
   .b2[data-estado~="muda"] .b2-val{color:var(--fg);box-shadow:inset 0 0 0 1px var(--tipo)}
   .b2[data-estado~="pisca"]{border-color:var(--pink)}
@@ -614,19 +615,19 @@ CSS_TELA = """
     display:flex;flex-direction:column;padding:14px 16px;gap:12px}
   .sel2[hidden]{display:none}
   .sel2-topo{display:flex;align-items:center;gap:14px}
-  .sel2-tit{font-size:13.5px;font-weight:600;color:var(--fg)}
+  .sel2-tit{font-size:var(--letra-2);font-weight:600;color:var(--fg)}
   .sel2-b{color:var(--pink)}
   .seg2{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin-left:auto}
   .seg2 button{height:30px;padding:0 14px;border-radius:7px;border:1px solid var(--border-forte);background:var(--app-bg);
-    color:var(--texto-suave);font:12px var(--f);cursor:pointer}
+    color:var(--texto-suave);font:var(--letra-1) var(--f);cursor:pointer}
   .seg2 button[hidden]{display:none}
   .seg2 button.on{border-color:var(--purple);background:var(--sel-bg);color:var(--fg);font-weight:600}
   .sel2-x{width:30px;height:30px;border-radius:7px;border:1px solid var(--border-forte);background:transparent;
-    color:var(--fg);font-size:15px;cursor:pointer}
+    color:var(--fg);font-size:var(--letra-3);cursor:pointer}
   .sel2-grade{flex:none;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:42px;gap:9px;align-content:start}
   .sel2-grade[hidden]{display:none}
   .op3{display:flex;align-items:center;gap:9px;padding:0 12px;border-radius:8px;border:1px solid var(--border-sutil);
-    background:var(--app-bg);color:var(--fg);font:12px var(--f);cursor:pointer;text-align:left;min-width:0}
+    background:var(--app-bg);color:var(--fg);font:var(--letra-1) var(--f);cursor:pointer;text-align:left;min-width:0}
   .op3:hover{border-color:var(--purple)}
   .op3 svg{width:18px;height:18px;flex:none;color:var(--texto-suave)}
   .op3.on{border-color:var(--tipo);box-shadow:inset 0 0 0 1px var(--tipo);background:rgba(255,184,108,.08)}
@@ -639,10 +640,10 @@ CSS_TELA = """
   .seq-grade{grid-template-columns:repeat(2,1fr)}
   .seq-passos{grid-column:1 / -1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:42px;padding:6px 10px;border-radius:8px;
     border:1px dashed var(--border-forte);background:var(--app-bg)}
-  .seq-p{padding:4px 10px;border-radius:6px;border:1px solid var(--purple);color:var(--fg);font-size:12px}
-  .seq-t{font-size:11px;color:var(--texto-mudo);font-family:'JetBrains Mono',monospace}
-  .seq-campo{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--texto-suave)}
-  .seq-campo select{flex:1;min-width:0;height:34px;border-radius:7px;border:1px solid var(--border-forte);background:var(--app-bg);color:var(--fg);font:12px var(--f)}
+  .seq-p{padding:4px 10px;border-radius:6px;border:1px solid var(--purple);color:var(--fg);font-size:var(--letra-1)}
+  .seq-t{font-size:var(--letra-1);color:var(--texto-mudo);font-family:'JetBrains Mono',monospace}
+  .seq-campo{display:flex;align-items:center;gap:10px;font-size:var(--letra-1);color:var(--texto-suave)}
+  .seq-campo select{flex:1;min-width:0;height:34px;border-radius:7px;border:1px solid var(--border-forte);background:var(--app-bg);color:var(--fg);font:var(--letra-1) var(--f)}
   .seq-tocar{grid-column:1 / -1;justify-content:center}
   .sel2-rod{display:flex;justify-content:flex-end}
   .sel2-rod .op3{height:32px}
@@ -652,7 +653,7 @@ CSS_TELA = """
   .mc:not([data-tipo="pac"]) .mc-cursor{display:none}
   .mc-rod{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:12px 20px;border-top:1px solid var(--border-sutil);flex:none}
   .btn2{height:36px;display:flex;align-items:center;justify-content:center;border-radius:7px;border:1px solid var(--border-forte);
-    background:transparent;color:var(--texto-suave);font:12.5px var(--f);cursor:pointer;text-decoration:none}
+    background:transparent;color:var(--texto-suave);font:var(--letra-2) var(--f);cursor:pointer;text-decoration:none}
   .btn2.amarelo{border-color:var(--yellow);color:var(--yellow)}
   .btn2.roxo{border-color:var(--purple);color:var(--purple)}
 """

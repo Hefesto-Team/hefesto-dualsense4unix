@@ -86,7 +86,7 @@ CSS = """  .hef-rd{position:absolute;width:0;height:0;opacity:0;pointer-events:n
   .hef-q > .quadro-topo > .quadro-titulo{margin-right:6px}
   .hef-pos{
     height:var(--h-acao);box-sizing:border-box;display:inline-flex;align-items:center;gap:9px;
-    padding:0 18px;border-radius:7px;font-size:12.5px;
+    padding:0 18px;border-radius:7px;font-size:var(--letra-2);
     border:1px solid var(--linha);background:var(--app-bg);color:var(--fg);
     cursor:pointer;user-select:none;
   }
@@ -116,7 +116,7 @@ CSS = """  .hef-rd{position:absolute;width:0;height:0;opacity:0;pointer-events:n
   .quadro.estica .ext-vaga > .nada{display:none}
   .quadro.estica .ext-cartao{display:flex;align-items:center;gap:9px;flex:0 0 auto;height:26px;
     padding:0 26px;border:1px dashed var(--border-forte);border-radius:9px;
-    background:transparent;font-size:12.5px;line-height:14px;color:var(--fg);
+    background:transparent;font-size:var(--letra-2);line-height:14px;color:var(--fg);
     white-space:nowrap;overflow:hidden}
   .quadro.estica .ext-nome{font-weight:600}
   .quadro.estica .ext-mira{display:flex;gap:8px;justify-content:center}
@@ -135,13 +135,13 @@ CSS = """  .hef-rd{position:absolute;width:0;height:0;opacity:0;pointer-events:n
     (".hef-modo", "navegacao", 13, 49))) + """  .hef [data-gesto]{min-height:24px}
   .miolo > .pp-intro{display:flex;align-items:center;gap:12px;flex:0 0 auto;min-height:46px;
     box-sizing:border-box;padding:0 10px 0 16px;border:1px solid var(--cyan);border-radius:9px;
-    background:rgba(139,233,253,.10);color:var(--fg);font-size:13px;text-decoration:none;cursor:pointer}
+    background:rgba(139,233,253,.10);color:var(--fg);font-size:var(--letra-2);text-decoration:none;cursor:pointer}
   .miolo > .pp-intro:hover{background:rgba(139,233,253,.16)}
   .pp-intro .pp-g{color:var(--cyan);font-weight:700}
-  .pp-intro .pp-tit{color:var(--cyan);font-weight:600;font-size:13.5px;white-space:nowrap}
+  .pp-intro .pp-tit{color:var(--cyan);font-weight:600;font-size:var(--letra-2);white-space:nowrap}
   .pp-intro .pp-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pp-intro .pp-seguir{margin-left:auto;flex:none;display:inline-flex;align-items:center;height:28px;
-    padding:0 14px;border-radius:7px;border:1px solid var(--cyan);color:var(--cyan);font-size:12.5px;
+    padding:0 14px;border-radius:7px;border:1px solid var(--cyan);color:var(--cyan);font-size:var(--letra-2);
     font-weight:600}
   .miolo > .pp-intro.pronto{display:none}
   .miolo:has(> .pp-intro:not(.pronto)){cursor:not-allowed}
@@ -159,7 +159,7 @@ CSS = """  .hef-rd{position:absolute;width:0;height:0;opacity:0;pointer-events:n
     display:inline-flex;align-items:center;justify-content:center;gap:9px;flex:0 0 auto;
     width:var(--w-canto);height:var(--h-acao);padding:0 16px 0 12px;
     box-sizing:border-box;border-radius:999px;
-    font:600 13.5px/1 'Space Grotesk',system-ui,sans-serif;white-space:nowrap;cursor:pointer}
+    font:600 var(--letra-2)/1 'Space Grotesk',system-ui,sans-serif;white-space:nowrap;cursor:pointer}
   .quadro-topo > .canto{margin-left:auto;border:1px solid var(--border-forte);background:transparent;
                         color:var(--texto-suave)}
   .quadro-topo > .canto:hover{border-color:var(--texto-suave);color:var(--fg)}
@@ -187,13 +187,13 @@ CSS_DAS_ABAS = """  .quadro-corpo{--alt-aba:30px}
   .aba-ctl{display:inline-flex;align-items:center;gap:6px;height:calc(var(--alt-aba) - 4px);min-width:0;
     max-width:250px;padding:0 12px 0 9px;border:2px solid var(--plastico);border-bottom:0;
     border-radius:9px 9px 0 0;background:color-mix(in srgb,var(--plastico) 16%,var(--app-bg));
-    color:var(--texto-suave);font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;
+    color:var(--texto-suave);font-size:var(--letra-2);font-weight:500;cursor:pointer;white-space:nowrap;
     -webkit-user-select:none;user-select:none;transition:background .12s}
   .aba-ctl:not(.off):hover{background:color-mix(in srgb,var(--plastico) 30%,var(--app-bg));color:var(--fg)}
   .aba-ctl[hidden]{display:none}
   .aba-ctl .aba-nome{min-width:0;overflow:hidden;text-overflow:ellipsis}
   .aba-ctl .n-jog{flex:0 0 18px;width:18px;height:18px;border-radius:50%;background:var(--plastico);
-    color:var(--tinta);font:700 12px/18px 'JetBrains Mono',ui-monospace,monospace;text-align:center}
+    color:var(--tinta);font:700 var(--letra-1)/18px 'JetBrains Mono',ui-monospace,monospace;text-align:center}
   .aba-ctl .via-g{flex:0 0 14px;width:14px;height:14px;background:currentColor;opacity:.8;
     -webkit-mask:var(--glifo) center/contain no-repeat;mask:var(--glifo) center/contain no-repeat}
   .via-g[data-via="usb"]{--glifo:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2v15M9 5l3-3 3 3M12 14l5-3V8M12 12 7 9V7'/%3E%3Crect x='15.5' y='5.5' width='3' height='3' fill='%23000'/%3E%3Ccircle cx='7' cy='6' r='1.6' fill='%23000'/%3E%3Ccircle cx='12' cy='19.5' r='2.3' fill='%23000'/%3E%3C/svg%3E")}
@@ -236,8 +236,8 @@ CSS_DAS_ABAS = """  .quadro-corpo{--alt-aba:30px}
   .quadro.estica .ext-cartao:not(:has(> input:checked)){display:none}
   .quadro.estica .ext-cartao:has(> input:checked){flex:1 1 auto;height:auto;min-height:0;flex-direction:column;
     justify-content:center;gap:8px;border-width:2px;border-radius:9px;background:var(--panel);
-    font-size:14px;line-height:18px}
-  .quadro.estica .ext-cartao:has(> input:checked) .ext-nome{font-size:16px}
+    font-size:var(--letra-3);line-height:18px}
+  .quadro.estica .ext-cartao:has(> input:checked) .ext-nome{font-size:var(--letra-3)}
   body.nativo.por-controle .abas-ctl .aba-ext{pointer-events:auto;cursor:pointer}
   body.nativo.por-controle .abas-ctl .aba-ctl[data-controle]:not(.off){pointer-events:auto;cursor:pointer;
     border-color:var(--plastico)!important;color:var(--texto-suave)!important;font-weight:500!important;
@@ -258,7 +258,7 @@ CSS_DAS_ABAS += f"""  {LUGAR_VAZIO_ABERTO}{{height:auto !important;padding:0 0 8
   {LUGAR_VAZIO_ABERTO} > .corpo-cx{{flex:0 0 auto;height:auto;overflow:hidden;visibility:hidden;display:flex;flex-direction:column}}
   {LUGAR_VAZIO_ABERTO} > .corpo-cx :is(button,input,select,textarea,[contenteditable]){{display:revert !important}}
   {LUGAR_VAZIO_ABERTO}::after{{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:72px;height:72px;
-    border-radius:50%;background:var(--border-forte);color:var(--fg);opacity:.6;font:700 36px/72px 'JetBrains Mono',ui-monospace,monospace;text-align:center}}
+    border-radius:50%;background:var(--border-forte);color:var(--fg);opacity:.6;font:700 var(--letra-6)/72px 'JetBrains Mono',ui-monospace,monospace;text-align:center}}
 """ + "".join(
     f'  {LUGAR_VAZIO}[data-controle="{c["pref"]}"]:has(> input:checked)::after'
     f'{{content:"{c["pref"][1:]}"}}\n'

@@ -26,6 +26,8 @@ from hefesto_dualsense4unix.interface.dados_do_mapa import (  # noqa: F401
     SEM_MAPA,
     TIPOS_DO_APARELHO_NA_PAGINA,
 )
+from hefesto_dualsense4unix.interface.folha_da_casa import ESCALA_DA_LETRA
+from hefesto_dualsense4unix.interface.tokens_do_topo import raiz_do_topo
 from hefesto_dualsense4unix.utils import i18n
 
 MOLDE = onde.MOLDES / "mapa-das-portas.html"
@@ -65,6 +67,7 @@ def _com_os_dados(texto: str) -> str:
         "__COR_DO_TIPO__": json.dumps(
             {t: cores.get(t, COR_SEM_CLASSE) for t, _ in TIPOS_DO_APARELHO_NA_PAGINA}),
         "__LUGARES_DA_ENTRADA__": json.dumps(list(LUGARES_DA_PORTA), ensure_ascii=False),
+        "__ESCALA_DA_LETRA__": raiz_do_topo(ESCALA_DA_LETRA),
         "__LETRA_DA_CASA__": caixa_da_janela.letra_da_casa().replace("\n  ", ""),
         "__FRASES_SEM_LEITURA__": json.dumps(FRASES_SEM_LEITURA, ensure_ascii=False),
         "__NADA_A_SUGERIR__": json.dumps(NADA_A_SUGERIR, ensure_ascii=False),
@@ -84,7 +87,7 @@ def _com_os_dados(texto: str) -> str:
 def pagina() -> str:
     texto = _com_os_dados(MOLDE.read_text(encoding="utf-8"))
     sobrou = sorted({m for m in ("__EXEMPLO__", "__TIPOS_DO_APARELHO__", "__COR_DO_TIPO__",
-                                 "__LUGARES_DA_ENTRADA__", "__LETRA_DA_CASA__",
+                                 "__LUGARES_DA_ENTRADA__", "__LETRA_DA_CASA__", "__ESCALA_DA_LETRA__",
                                  "__FRASES_SEM_LEITURA__", "__NADA_A_SUGERIR__",
                                  "__MAPEAR_ENTRADAS__",
                                  "__BASE_COMUM_CSS__", "__BASE_COMUM_JS__") if m in texto})

@@ -70,7 +70,7 @@ CSS = CSS_GLIFO + """  .perfis{flex:1;min-height:0;display:grid;grid-template-co
 
   .perfis > div > .moldura{flex:1;min-height:0;display:flex;flex-direction:column}
   .moldura{border:none;background:none;padding:0}
-  .sec-rot{font-size:12px;font-weight:700;color:var(--rot-campo);
+  .sec-rot{font-size:var(--letra-1);font-weight:700;color:var(--rot-campo);
            margin-bottom:10px;display:flex;align-items:center;gap:6px;height:15px}
   .lista{position:relative;flex:1;display:flex;min-height:0}
   .rolo{scroll-snap-type:y proximity}
@@ -81,8 +81,8 @@ CSS = CSS_GLIFO + """  .perfis{flex:1;min-height:0;display:grid;grid-template-co
   .rolo::-webkit-scrollbar-track{background:transparent}
   .rolo::-webkit-scrollbar-thumb{background:var(--border-forte);border-radius:5px}
   .rolo::-webkit-scrollbar-thumb:hover{background:var(--comment)}
-  .tab{width:100%;border-collapse:collapse;font-size:11.5px}
-  .tab thead th{position:sticky;top:0;z-index:2;text-align:left;font-weight:700;font-size:10px;
+  .tab{width:100%;border-collapse:collapse;font-size:var(--letra-1)}
+  .tab thead th{position:sticky;top:0;z-index:2;text-align:left;font-weight:700;font-size:var(--letra-1);
           color:var(--fg);
           padding:7px 10px;background:var(--elevated);
           background-image:linear-gradient(color-mix(in srgb, var(--purple) 16%, transparent),color-mix(in srgb, var(--purple) 16%, transparent));
@@ -112,14 +112,14 @@ CSS = CSS_GLIFO + """  .perfis{flex:1;min-height:0;display:grid;grid-template-co
   .icone-rot.on{background:var(--sel-bg,rgba(189,147,249,0.16))}
   .procura{-webkit-appearance:none;appearance:none;width:0;padding:0;border:none;
            background:var(--panel);color:var(--fg);font:inherit;font-weight:400;
-           font-size:11px;border-radius:5px;min-width:0;
+           font-size:var(--letra-1);border-radius:5px;min-width:0;
            transition:width .12s ease,padding .12s ease}
   .procura.on{width:150px;padding:3px 7px;border:1px solid var(--border-forte)}
   .procura::placeholder{color:var(--fg)}
-  .fora-da-busca{font-size:10.5px;color:var(--fg);font-weight:400;
+  .fora-da-busca{font-size:var(--letra-1);color:var(--fg);font-weight:400;
                  letter-spacing:0;text-transform:none;display:none}
   .fora-da-busca.on{display:inline}
-  .ordena{pointer-events:none;font-size:10px;line-height:1;color:var(--purple)}
+  .ordena{pointer-events:none;font-size:var(--letra-1);line-height:1;color:var(--purple)}
   .ordena[data-ordem]{margin-left:4px}
   .ordena[data-ordem="↑"]::after{content:"↑"}
   .ordena[data-ordem="↓"]::after{content:"↓"}
@@ -131,7 +131,7 @@ CSS = CSS_GLIFO + """  .perfis{flex:1;min-height:0;display:grid;grid-template-co
   .tab{table-layout:fixed}
   .tab td,.tab th{overflow:hidden;text-overflow:ellipsis}
   .tab tbody td{white-space:nowrap}
-  .conta-perfis{font-size:10.5px;color:var(--fg);margin-left:auto;text-transform:none;
+  .conta-perfis{font-size:var(--letra-1);color:var(--fg);margin-left:auto;text-transform:none;
                 letter-spacing:0}
   .campos{flex:1;min-height:0;border-radius:6px;
           background:var(--panel);
@@ -139,11 +139,11 @@ CSS = CSS_GLIFO + """  .perfis{flex:1;min-height:0;display:grid;grid-template-co
   .campo > span:first-child{color:var(--fg);font-weight:700;text-align:left;
                             white-space:nowrap}
   .campo{display:grid;grid-template-columns:max(var(--rot-p),7.1em) minmax(0,1fr);align-items:center;gap:12px;
-         height:var(--h-escolha);font-size:12px;color:var(--fg);margin-bottom:4px}
+         height:var(--h-escolha);font-size:var(--letra-1);color:var(--fg);margin-bottom:4px}
 
   .campo .val{display:flex;align-items:center;gap:10px}
   .campo input[type=text],.campo select{
-    flex:1;min-width:0;height:var(--h-escolha);border-radius:7px;font-size:12.5px;font-family:inherit;
+    flex:1;min-width:0;height:var(--h-escolha);border-radius:7px;font-size:var(--letra-2);font-family:inherit;
     padding:0 11px;border:1px solid var(--linha);background:var(--app-bg);color:var(--fg);
   }
   .campo select{cursor:pointer}
@@ -152,7 +152,7 @@ CSS = CSS_GLIFO + """  .perfis{flex:1;min-height:0;display:grid;grid-template-co
   :root{--rot-p:86px}
 
   .desfecho{padding:0 14px;margin-top:0;height:0;line-height:15px;
-            font-size:11px;color:var(--orange);
+            font-size:var(--letra-1);color:var(--orange);
             display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
             overflow:hidden;
             visibility:hidden}
@@ -178,7 +178,7 @@ CSS = CSS_GLIFO + """  .perfis{flex:1;min-height:0;display:grid;grid-template-co
   .tab.miuda thead th{padding:5px 8px;background-color:var(--panel);border-bottom:1px solid var(--linha)}
 
   .tab.miuda td{padding:1px 8px;cursor:default}
-  .gd-nome{vertical-align:middle;white-space:nowrap;font-size:11px}
+  .gd-nome{vertical-align:middle;white-space:nowrap;font-size:var(--letra-1)}
   .tab.miuda{min-width:524px}
   .gd-pecas{width:271px}
   .gd-pecas .gls{display:flex;width:100%;gap:clamp(5px,calc((100% - 203px) / 8),14px)}
@@ -198,7 +198,7 @@ CSS = CSS_GLIFO + """  .perfis{flex:1;min-height:0;display:grid;grid-template-co
   .tab.miuda tr.fora td{background:none}
 
   .barra-quatro{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:14px 0 2px}
-  .barra-quatro .btn{width:100%;height:36px;justify-content:center;font-size:12.5px}
+  .barra-quatro .btn{width:100%;height:36px;justify-content:center;font-size:var(--letra-2)}
   .barra-quatro .btn.do-gesto.pergunta{border-color:var(--orange)}
   .barra-quatro .btn.verde,.barra-quatro .btn.verde:hover{background:var(--green);
       color:var(--app-bg);border-color:var(--green);font-weight:700}
@@ -228,9 +228,9 @@ CSS = CSS_GLIFO + """  .perfis{flex:1;min-height:0;display:grid;grid-template-co
   .campo select.estreito{flex:1 1 auto;width:100%}
   .ordem-vale{margin:4px 0 8px;display:none}
   .ordem-vale.on{display:block}
-  .ordem-vale .cab{font-size:11.5px;font-weight:700;color:var(--fg);margin:0 0 4px}
+  .ordem-vale .cab{font-size:var(--letra-1);font-weight:700;color:var(--fg);margin:0 0 4px}
   .ordem-vale ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
-  .ordem-vale li{display:flex;align-items:center;gap:8px;height:28px;padding:0 10px;font-size:12px;
+  .ordem-vale li{display:flex;align-items:center;gap:8px;height:28px;padding:0 10px;font-size:var(--letra-1);
                  border:1px solid var(--linha);border-radius:7px;background:var(--app-bg);
                  color:var(--fg);cursor:grab}
   .ordem-vale li.ativo{border-color:var(--purple)}
@@ -254,6 +254,8 @@ CSS = CSS_GLIFO + """  .perfis{flex:1;min-height:0;display:grid;grid-template-co
     .ordem-vale ol{gap:3px}
     .ordem-vale .cab{margin-bottom:3px}
     .tab.miuda thead th{padding:3px 8px}
+    .tab.miuda td{padding:0 8px}
+    .guarda{margin-top:5px;padding-top:5px}
   }
 """
 

@@ -118,17 +118,17 @@ CSS = CSS_GLIFO + """  .g2-grade{display:grid;grid-template-columns:44px minmax(
     column-gap:14px;row-gap:16px;align-items:center;padding:8px 4px 6px}
   .g2-cab{display:flex;justify-content:center;min-height:36px}
   .g2-forca{display:flex;justify-content:center;align-items:flex-end;gap:22px;height:max(58px,calc(2em + 33px));
-    font-size:11px;box-sizing:border-box;padding:4px 0 2px;border-radius:7px;border:1px solid var(--border-forte)}
+    font-size:var(--letra-1);box-sizing:border-box;padding:4px 0 2px;border-radius:7px;border:1px solid var(--border-forte)}
   .g2-forca .escada{display:flex;flex-direction:column;align-items:center;gap:3px}
   .g2-forca .degraus{display:flex;align-items:flex-end;gap:3px;height:36px}
   .g2-forca .degraus i{display:block;width:6px;border-radius:2px;background:var(--border-forte)}
-  .g2-forca .escada b{font:600 11px/13px 'Space Grotesk',system-ui,sans-serif;color:var(--fg);
+  .g2-forca .escada b{font:600 var(--letra-1)/13px 'Space Grotesk',system-ui,sans-serif;color:var(--fg);
     line-height:max(13px,calc(2em - 12px))}
   .g2-forca[data-conectado="nao"]{border:1px dashed var(--border-sutil)}
   .g2-forca[data-conectado="nao"] .degraus i{background:var(--border-sutil)}
   .g2-cab > .cabeca,.g2-cab > .cabeca > span{display:flex;width:100%}
   .g2-cab .chip{width:100%;height:36px;box-sizing:border-box;display:flex;align-items:center;
-    justify-content:center;border-radius:7px;font:600 12.5px 'Space Grotesk',system-ui,sans-serif;
+    justify-content:center;border-radius:7px;font:600 var(--letra-2) 'Space Grotesk',system-ui,sans-serif;
     padding:0 11px;white-space:nowrap}
   .g2-cab .chip .pt{margin:0 calc(11px - .5em)}
   .g2-cab[data-conectado="nao"] .chip{color:var(--fg);border:1px solid var(--border-sutil)}
@@ -137,7 +137,7 @@ CSS = CSS_GLIFO + """  .g2-grade{display:grid;grid-template-columns:44px minmax(
   .g2-grade > .g2-gl.g2-ds{grid-column:1;grid-row:span 1;border-right:0}
   .g2-grade > .g2-rot-forca{grid-column:2}
   .g2-grade .g2-gl.g2-r2{margin-top:6px}
-  .sec-rot{font-size:12px;font-weight:600;color:var(--rot-campo);gap:7px}
+  .sec-rot{font-size:var(--letra-1);font-weight:600;color:var(--rot-campo);gap:7px}
   .g2-rot{display:flex;align-items:center;min-height:36px}
   .g2-rot .sec-rot{white-space:nowrap}
   .g2-cel{position:relative;min-height:36px;display:flex;align-items:center;min-width:0}
@@ -147,7 +147,7 @@ CSS = CSS_GLIFO + """  .g2-grade{display:grid;grid-template-columns:44px minmax(
   .g2-cel[data-conectado="nao"] select{visibility:hidden;pointer-events:none}
   .g2-env{display:block;width:100%;min-width:0}
   .g2-imersao,.g2-partir{width:100%;height:36px;padding:0 11px;border-radius:7px;
-    font:500 12.5px 'Space Grotesk',system-ui,sans-serif;border:1px solid var(--linha);
+    font:500 var(--letra-2) 'Space Grotesk',system-ui,sans-serif;border:1px solid var(--linha);
     background:var(--app-bg);color:var(--texto-suave);cursor:pointer}
   .g2-imersao{border-color:rgba(255,121,198,.55);color:var(--fg)}
   .g2-imersao:hover,.g2-partir:hover{border-color:var(--comment)}
@@ -155,7 +155,7 @@ CSS = CSS_GLIFO + """  .g2-grade{display:grid;grid-template-columns:44px minmax(
   .g2-grade > .g2-canto{grid-column:2;display:flex;flex-direction:column;align-items:flex-start;
     justify-content:center;gap:3px;height:auto;width:0;min-width:100%;align-self:stretch}
   .g2-canto .g2-estilo{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;column-gap:8px;
-    width:100%;font:500 12px/16px 'Space Grotesk',system-ui,sans-serif;color:var(--fg);cursor:help;
+    width:100%;font:500 var(--letra-1)/16px 'Space Grotesk',system-ui,sans-serif;color:var(--fg);cursor:help;
     line-height:max(16px,calc(2em - 12px))}
   .g2-canto .g2-estilo > span{white-space:nowrap}
   .g2-canto .g2-estilo-nome{color:var(--purple);font-weight:600;margin-left:auto}
@@ -166,8 +166,8 @@ CSS = CSS_GLIFO + """  .g2-grade{display:grid;grid-template-columns:44px minmax(
   .g2-int .lado{height:36px;width:36px;box-sizing:border-box;border-radius:7px;display:flex;
     align-items:center;justify-content:center;padding:0;border:1px solid var(--orange);
     background:rgba(255,184,108,.1);color:var(--orange);cursor:default}
-  .g2-int .num{text-align:right;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--fg)}
-  .g2-int .teto{font-size:10.5px;color:var(--fg);font-family:'JetBrains Mono',monospace;
+  .g2-int .num{text-align:right;font-family:'JetBrains Mono',monospace;font-size:var(--letra-1);color:var(--fg)}
+  .g2-int .teto{font-size:var(--letra-1);color:var(--fg);font-family:'JetBrains Mono',monospace;
     text-align:right;justify-self:end;white-space:nowrap}
   .g2-int .trilho.arrasta{appearance:none;-webkit-appearance:none;width:100%;height:5px;padding:0;
     margin:0;border:0;border-radius:3px;background:var(--border-forte);cursor:grab}
@@ -190,7 +190,7 @@ CSS = CSS_GLIFO + """  .g2-grade{display:grid;grid-template-columns:44px minmax(
   .criar .quadro-titulo{flex:0 0 auto;margin-right:4px}
   .criar .seg-criar{display:inline-flex;gap:4px;flex:0 0 auto}
   .criar .seg-criar label,.criar .meu{height:30px;padding:0 12px;border-radius:999px;
-    font:500 12.5px/1 'Space Grotesk',system-ui,sans-serif;border:1px solid var(--linha);
+    font:500 var(--letra-2)/1 'Space Grotesk',system-ui,sans-serif;border:1px solid var(--linha);
     background:var(--app-bg);color:var(--fg);cursor:pointer;white-space:nowrap;
     display:inline-flex;align-items:center;gap:7px;box-sizing:border-box}
   .criar .seg-criar input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
@@ -202,10 +202,10 @@ CSS = CSS_GLIFO + """  .g2-grade{display:grid;grid-template-columns:44px minmax(
   .g2-criar .g2-partir{width:auto;min-width:190px;flex:0 0 auto;height:30px}
   .criar .nome-criar{height:30px;width:max(150px,9em);flex:0 0 auto;padding:0 11px;border-radius:7px;
     border:1px solid var(--linha);background:var(--app-bg);color:var(--fg);
-    font:500 12.5px 'Space Grotesk',system-ui,sans-serif}
+    font:500 var(--letra-2) 'Space Grotesk',system-ui,sans-serif}
   .criar .nome-criar::placeholder{color:var(--fg)}
   .criar .btn-criar{height:30px;padding:0 14px;border-radius:7px;border:1px solid var(--purple);
-    background:rgba(189,147,249,.12);color:var(--purple);font:600 12.5px/1 'Space Grotesk',system-ui,sans-serif;
+    background:rgba(189,147,249,.12);color:var(--purple);font:600 var(--letra-2)/1 'Space Grotesk',system-ui,sans-serif;
     cursor:pointer;flex:0 0 auto}
   .criar .btn-criar:hover{background:rgba(189,147,249,.22)}
   .criar .meus{display:flex;gap:6px;margin-left:auto;align-items:center;min-width:0;flex-wrap:wrap}
@@ -213,17 +213,17 @@ CSS = CSS_GLIFO + """  .g2-grade{display:grid;grid-template-columns:44px minmax(
   .criar .meu i{width:7px;height:7px;border-radius:50%;background:var(--cor,var(--purple));flex:0 0 auto}
   .g2-barras{display:flex;align-items:center;gap:26px;padding:4px 16px 14px}
   .g2-barra{display:flex;align-items:center;gap:10px;flex:1 1 0;min-width:0}
-  .g2-barra .g2-bn{font-size:12px;font-weight:600;color:var(--rot-campo);white-space:nowrap}
+  .g2-barra .g2-bn{font-size:var(--letra-1);font-weight:600;color:var(--rot-campo);white-space:nowrap}
   .g2-barra input{flex:1;min-width:60px;accent-color:var(--purple);height:24px}
-  .g2-barra b{font:700 12px 'JetBrains Mono',monospace;color:var(--fg);min-width:40px;text-align:left}
+  .g2-barra b{font:700 var(--letra-1) 'JetBrains Mono',monospace;color:var(--fg);min-width:40px;text-align:left}
   .g2-sentir{height:30px;padding:0 14px;border-radius:7px;border:1px solid var(--pink);
-    background:rgba(255,121,198,.1);color:var(--pink);font:600 12.5px/1 'Space Grotesk',system-ui,sans-serif;
+    background:rgba(255,121,198,.1);color:var(--pink);font:600 var(--letra-2)/1 'Space Grotesk',system-ui,sans-serif;
     cursor:pointer;flex:0 0 auto}
   .g2-sentir:hover{background:rgba(255,121,198,.2)}
   .quadro-topo .modo-auto{margin-left:auto}
   .g2-env{position:relative}
   .g2-fam{position:absolute;left:11px;top:0;height:36px;display:flex;align-items:center;
-    font:600 11px/1 'Space Grotesk',system-ui,sans-serif;color:var(--purple);pointer-events:none}
+    font:600 var(--letra-1)/1 'Space Grotesk',system-ui,sans-serif;color:var(--purple);pointer-events:none}
   .g2-fam:not([data-fam]){display:none}
   .g2-fam::before{content:attr(data-fam)}
   .g2-fam::after{content:"";width:1px;height:14px;background:var(--border-sutil);margin-left:7px}
