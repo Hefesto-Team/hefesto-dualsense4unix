@@ -1613,12 +1613,12 @@ def volume_padrao(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
         alvo, lembrar = guardado, {"volume_padrao": False, "volume": guardado}
     else:
         alvo, lembrar = padrao, {"volume_padrao": True, "volume": guardado}
-    if not p.speaker_set(volume=alvo, uniq=uniq):
+    if not p.speaker_set(volume=alvo, muted=False, uniq=uniq):
         raise RuntimeError(
             "o Hefesto não confirmou o volume do alto-falante: ou ele parou, ou este controle "
             "se desligou")
     _confirmar_com_som(ctx, uniq)
-    _lembrar_do_som(ctx, uniq, speaker=lembrar)
+    _lembrar_do_som(ctx, uniq, speaker={**lembrar, "muted": False})
 
 
 GESTO_DO_MODO = "modo-dos-controles"

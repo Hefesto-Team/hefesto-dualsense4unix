@@ -252,6 +252,20 @@
       "de": "LARGURAS = ((1212, 809),",
       "para": "NAVEGADOR = \"/usr/bin/google-chrome\"\nLARGURAS = ((1212, 809),",
       "antigos": []
+    },
+    {
+      "o_que": "o Volume padrão deixa o perfil mudo",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a02_controles.py",
+      "de": "speaker={**lembrar, \"muted\": False}",
+      "para": "speaker=lembrar",
+      "antigos": []
+    },
+    {
+      "o_que": "o Volume padrão não tira o mudo do controle",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a02_controles.py",
+      "de": "p.speaker_set(volume=alvo, muted=False, uniq=uniq)",
+      "para": "p.speaker_set(volume=alvo, uniq=uniq)",
+      "antigos": []
     }
   ],
   "nao_mordem": []

@@ -616,6 +616,21 @@ def test_os_tres_gestos_do_alto_falante_confirmam_com_som(
     )
 
 
+@em_todo_controle
+def test_o_volume_padrao_tira_o_mudo_do_controle_e_do_perfil(
+    casa: Any, som: list[tuple[str, Any]], transporte: str, jogador: int,
+) -> None:
+    uniq = _uniq(jogador)
+    ctx = _ctx(_dele(uniq, transporte))
+    a02._lembrar_do_som(ctx, uniq, speaker={"volume": 102, "muted": True})
+    ponte = PonteQueDizDeQuem()
+    _gesto("volume-padrao")(ctx, {"uniq": uniq}, ponte)
+
+    assert [k.get("muted") for n, k in ponte.chamadas if n == "speaker_set"] == [False]
+    assert _do_controle(a02.norm_mac(uniq))["speaker"]["muted"] is False, (
+        "o som voltou no controle e o perfil seguiu mudo: a próxima aplicação cala de novo")
+
+
 def test_o_som_nao_segura_o_botao_em_voo(casa: Any,
                                          monkeypatch: pytest.MonkeyPatch) -> None:
     tocados: list[str] = []
