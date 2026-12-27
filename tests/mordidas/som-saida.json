@@ -840,7 +840,8 @@
    "para": "    return descricao\n",
    "antigos": [],
    "sairam": [
-    "tests/unit/test_som_saida.py::test_o_jogo_distingue_o_cru_e_o_microfone_que_ele_guardou_segue_valendo"
+    "tests/unit/test_som_saida.py::test_o_jogo_distingue_o_cru_e_o_microfone_que_ele_guardou_segue_valendo",
+    "tests/unit/test_som_saida.py::test_o_microfone_leva_o_nome_dado_e_sem_nome_segue_como_o_jogo_guardou"
    ]
   },
   {
