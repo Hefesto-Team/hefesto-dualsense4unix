@@ -68,6 +68,7 @@ from hefesto_dualsense4unix.daemon.subsystems.poll import (
     BATTERY_DELTA_THRESHOLD_PCT,
     BATTERY_MIN_INTERVAL_SEC,
     BatteryDebouncer,
+    abrir_a_volta_dos_gestos,
 )
 from hefesto_dualsense4unix.daemon.subsystems.rumble import (
     AUTO_DEBOUNCE_SEC,
@@ -3627,6 +3628,7 @@ class Daemon:
         while not self._is_stopping():
             tick_started = loop.time()
             medidor.abrir(tick_started, aperto.levar_o_previsto())
+            abrir_a_volta_dos_gestos(self)
             andar_os_acionadores(self)
             grace_passed = tick_started >= self._input_ready_at
             if grace_passed:

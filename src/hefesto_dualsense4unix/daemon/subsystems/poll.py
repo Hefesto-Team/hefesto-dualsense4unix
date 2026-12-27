@@ -42,6 +42,13 @@ def evdev_buttons_once(daemon: object) -> frozenset[str]:
         return frozenset()
 
 
+def abrir_a_volta_dos_gestos(daemon: object) -> None:
+    gerente = getattr(daemon, "_hotkey_manager", None)
+    volta = getattr(gerente, "volta", None)
+    if gerente is not None and isinstance(volta, int):
+        gerente.volta = volta + 1
+
+
 def observar_os_atalhos(
     daemon: object,
     buttons_pressed: frozenset[str],
@@ -64,6 +71,8 @@ def observar_os_atalhos(
             extras["gatilhos"] = pressao
         if segurados := da_abertura_de(daemon, quem):
             extras["da_abertura"] = segurados
+        if (leitor := leitor_de(daemon, quem)) is not None:
+            extras["leitor"] = leitor
         disparou: str | None = gerente.observe(botoes, now=now, de=quem, lido=lido, **extras)
         if resultado is None:
             resultado = disparou
@@ -295,14 +304,18 @@ def botoes_da_abertura(daemon: object) -> frozenset[str]:
     )
 
 
-def da_abertura_de(daemon: object, uniq: str | None) -> frozenset[str]:
+def leitor_de(daemon: object, uniq: str | None) -> object | None:
     controller = getattr(daemon, "controller", None)
     if uniq == _mac_ou_none(getattr(controller, "primary_uniq", None)):
-        return _da_abertura(getattr(controller, "_evdev", None))
+        return getattr(controller, "_evdev", None)
     jogador = _jogadores_do_coop(daemon).get(uniq)
     if jogador is not None:
-        return _da_abertura(getattr(jogador, "reader", None))
-    return _da_abertura(_leitores_passivos(daemon).get(uniq))
+        return getattr(jogador, "reader", None)
+    return _leitores_passivos(daemon).get(uniq)
+
+
+def da_abertura_de(daemon: object, uniq: str | None) -> frozenset[str]:
+    return _da_abertura(leitor_de(daemon, uniq))
 
 
 def _jogadores_do_coop(daemon: object) -> dict[object, object]:
@@ -458,6 +471,7 @@ __all__ = [
     "PARADO",
     "BatteryDebouncer",
     "EntradasDoControle",
+    "abrir_a_volta_dos_gestos",
     "botoes_da_abertura",
     "botoes_de_cada_controle",
     "com_os_acionadores_nas_maos",
@@ -465,6 +479,7 @@ __all__ = [
     "entradas_de_cada_controle",
     "evdev_buttons_once",
     "gatilhos_de_cada_controle",
+    "leitor_de",
     "observar_os_atalhos",
     "quem_segura_os_atalhos",
 ]

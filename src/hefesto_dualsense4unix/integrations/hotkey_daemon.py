@@ -25,6 +25,7 @@ PS_BUTTON = "ps"
 DEFAULT_PS_TOQUE_CURTO_TETO_MS = 700
 DEFAULT_PS_SAIDA_MS = 2000
 PS_DESLIGA_PELO_RADIO_MS = 5000
+PARADA_DO_LACO_S = 0.05
 ENV_PS_TOQUE_CURTO_TETO_MS = "HEFESTO_DUALSENSE4UNIX_PS_TOQUE_CURTO_TETO_MS"
 
 
@@ -92,6 +93,10 @@ class _Aperto:
     ps_solo_ate: float | None = None
     ps_solto_visto: bool = False
     ps_saida_armada: bool = False
+    leitor: object = None
+    borda: int = 0
+    volta: int = -1
+    visto_em: float = 0.0
 
 
 @dataclass
@@ -125,7 +130,9 @@ class HotkeyManager:
     combos_da_maquina: Callable[[], Mapping[str, tuple[str, ...]]] | None = None
     on_gesto_da_maquina: Callable[[str], Any] | None = None
     relogio: Callable[[], float] = time.monotonic
+    relogio_da_borda: Callable[[], float] = time.time
 
+    volta: int = 0
     _apertos: dict[str | None, _Aperto] = field(default_factory=dict)
     _trava_dos_apertos: threading.Lock = field(
         default_factory=threading.Lock, init=False, repr=False, compare=False)
@@ -198,16 +205,56 @@ class HotkeyManager:
         gatilhos: tuple[int, int] | None = None,
         lido: bool = True,
         da_abertura: frozenset[str] = frozenset(),
+        leitor: object = None,
     ) -> str | None:
         t = now if now is not None else self.relogio()
         aperto = self._aperto_de(de)
-        aperto.vistos |= da_abertura
+        agora = frozenset(str(b).lower() for b in pressed)
+        da_parada: str | None = None
         marca = _QUEM_FAZ_O_GESTO.set(de)
         try:
+            for botoes, quando in self._o_que_a_volta_nao_viu(aperto, leitor, agora, lido):
+                aperto.vistos |= da_abertura
+                da_parada = self._observe_o_aperto(aperto, botoes, t=quando, de=de) or da_parada
+                t = max(t, quando)
+            aperto.vistos |= da_abertura
             return self._observe_o_aperto(
-                aperto, pressed, t=t, de=de, gatilhos=gatilhos, lido=lido)
+                aperto, agora, t=t, de=de, gatilhos=gatilhos, lido=lido) or da_parada
         finally:
             _QUEM_FAZ_O_GESTO.reset(marca)
+
+    def _o_que_a_volta_nao_viu(
+        self, aperto: _Aperto, leitor: object, agora: frozenset[str], lido: bool
+    ) -> list[tuple[frozenset[str], float]]:
+        foto = getattr(leitor, "snapshot", None)
+        bordas = getattr(foto(), "bordas", None) if callable(foto) else None
+        if not isinstance(bordas, tuple):
+            return []
+        t = self.relogio()
+        seguida = lido and aperto.leitor is leitor and aperto.volta == self.volta - 1
+        antes, aperto.visto_em = aperto.visto_em, t
+        aperto.leitor, aperto.volta = leitor, self.volta
+        novas = [b for b in bordas if b[0] > aperto.borda]
+        if not seguida or not novas:
+            aperto.borda = bordas[-1][0] if bordas else 0
+            return []
+        mexidos = {nome for _numero, nome, _apertou, _quando in novas}
+        da_parede = t - self.relogio_da_borda()
+        botoes = aperto.vistos
+        passos: list[tuple[frozenset[str], float]] = []
+        ate = 0
+        for i, (_numero, nome, apertou, quando) in enumerate(novas, 1):
+            instante = min(t, max(antes, quando + da_parede))
+            passos.append((botoes, instante))
+            botoes = botoes | {nome} if apertou else botoes - {nome}
+            passos.append((botoes, instante))
+            if botoes & mexidos == agora & mexidos:
+                ate = i
+        if not ate and agora & mexidos == aperto.vistos & mexidos:
+            return []
+        ate = ate or len(novas)
+        aperto.borda = novas[ate - 1][0]
+        return passos[:2 * ate] if t - antes > PARADA_DO_LACO_S else []
 
     def _aperto_de(self, de: str | None) -> _Aperto:
         with self._trava_dos_apertos:

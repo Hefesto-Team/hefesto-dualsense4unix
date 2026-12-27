@@ -3215,6 +3215,7 @@ async def _o_que_o_laco_entrega(
                         lambda: _declaracao(UNIQS_E10[0]))
     monkeypatch.setattr(Daemon, "_garantir_sensor_hub", lambda self: None)
     visto: dict[str, Any] = {}
+    voltas: list[int] = []
 
     def guardar(nome: str, valor: Any) -> None:
         visto[nome] = valor
@@ -3240,6 +3241,7 @@ async def _o_que_o_laco_entrega(
 
     def atalhos_(daemon: Any, botoes: frozenset[str], **kw: Any) -> Any:
         guardar("atalhos", botoes)
+        voltas.append(daemon._hotkey_manager.volta)
         return atalhos_original(daemon, botoes, **kw)
 
     monkeypatch.setattr(Daemon, "_dispatch_mouse_emulation", mouse_)
@@ -3293,6 +3295,7 @@ async def _o_que_o_laco_entrega(
         await rodando
         ponte.parar()
     assert time.monotonic() < limite
+    assert {b - a for a, b in itertools.pairwise(voltas[-TIQUES:])} == {1}, O_APERTO_NA_PARADA
     return visto
 
 
@@ -10230,3 +10233,111 @@ def test_enquanto_o_processo_nasce_o_servico_segue_entregando(banca_ep):
     _quadro_ep(pad, lx=77)
     pad.forward_motion(bytes(range(25)))
     assert banca_ep.saiu()[-1][0] == 77
+
+
+O_APERTO_NA_PARADA = "O-GESTO-NAO-PERDE-O-APERTO-CURTO-NA-PARADA-DO-LACO-01"
+
+
+class _LacoDosGestos:
+    def __init__(self, monkeypatch: Any, lugar: str, *teclas: int) -> None:
+        from hefesto_dualsense4unix.integrations.hotkey_daemon import HotkeyManager
+
+        self.mesa = _na_mesa_da_volta(monkeypatch, lugar, *teclas)
+        self.feitos: list[str] = []
+        self.agora = 10.0
+        self.mesa.daemon._hotkey_manager = HotkeyManager(
+            on_ps_solo=lambda: self.feitos.append("ps"),
+            on_next=lambda: self.feitos.append("perfil"),
+            on_saida=lambda: self.feitos.append("saida"),
+            atalhos_das_extensoes=lambda: {("triangle", ab.APERTO_LONGO): "extensao"},
+            on_atalho_da_extensao=lambda _de, mod, **_k: self.feitos.append(mod),
+            relogio=lambda: self.agora, relogio_da_borda=lambda: self.agora + ABERTO_EM)
+        monkeypatch.setattr(poll, "botoes_de_cada_controle", self._maos)
+        self.volta(10.0)
+
+    def _maos(self, _daemon: Any, _botoes: Any) -> Any:
+        maos = poll.MaosDosControles({self.mesa.uniq: self.mesa.leitor.snapshot().buttons_pressed})
+        maos.lidos = frozenset(maos)
+        return maos
+
+    def chega(self, *quadros: tuple[float, Any]) -> None:
+        self.mesa.no.lotes = [
+            [*_depois_de_abrir(quando, evento), FIM_DO_QUADRO] for quando, evento in quadros]
+        _conduzir(self.mesa.leitor, self.mesa.no)
+
+    def volta(self, agora: float, *, comecou: float | None = None, le: bool = True) -> list[str]:
+        self.agora = agora
+        poll.abrir_a_volta_dos_gestos(self.mesa.daemon)
+        if le:
+            poll.observar_os_atalhos(
+                self.mesa.daemon, frozenset(), now=agora if comecou is None else comecou)
+        return self.feitos
+
+
+def _toque(codigo: int, de: float, ate: float) -> list[tuple[float, Any]]:
+    return [(de, _tecla(codigo, 1)), (ate, _tecla(codigo, 0))]
+
+
+NA_PARADA = {
+    "curto": (_toque(ecodes.BTN_MODE, 10.1, 10.3), ["ps"]),
+    "dois": ([*_toque(ecodes.BTN_MODE, 10.1, 10.2), *_toque(ecodes.BTN_MODE, 10.5, 10.6)],
+             ["ps", "ps"]),
+    "com_outro_botao": ([(10.1, _tecla(ecodes.BTN_MODE, 1)), (10.2, _eixo(ecodes.ABS_HAT0Y, -1)),
+                         (10.4, _eixo(ecodes.ABS_HAT0Y, 0)), (10.5, _tecla(ecodes.BTN_MODE, 0))],
+                        ["perfil"]),
+    "longo_demais": (_toque(ecodes.BTN_MODE, 10.1, 11.2), []),
+    "saida": (_toque(ecodes.BTN_MODE, 10.1, 12.4), ["saida"]),
+    "atalho_longo": (_toque(ecodes.BTN_NORTH, 10.1, 12.4), ["extensao"]),
+}
+
+
+@LUGARES
+@pytest.mark.parametrize("comecou", [None, 10.016])
+@pytest.mark.parametrize("caso", sorted(NA_PARADA))
+def test_o_gesto_feito_inteiro_na_parada_do_laco_vale(monkeypatch, lugar, comecou, caso):
+    quadros, esperado = NA_PARADA[caso]
+    laco = _LacoDosGestos(monkeypatch, lugar)
+    laco.chega(*quadros)
+    assert laco.volta(12.5, comecou=comecou) == esperado, O_APERTO_NA_PARADA
+    assert laco.volta(12.516) == esperado
+
+
+@LUGARES
+def test_o_aperto_solto_na_parada_dura_o_que_durou_na_mao(monkeypatch, lugar):
+    laco = _LacoDosGestos(monkeypatch, lugar)
+    ps = _toque(ecodes.BTN_MODE, 10.01, 10.2)
+    laco.chega(ps[0])
+    assert laco.volta(10.016) == []
+    laco.chega(ps[1])
+    assert laco.volta(12.5) == ["ps"], O_APERTO_NA_PARADA
+
+
+@LUGARES
+def test_o_aperto_da_pausa_nao_vira_gesto_atrasado(monkeypatch, lugar):
+    laco = _LacoDosGestos(monkeypatch, lugar)
+    laco.chega(*_toque(ecodes.BTN_MODE, 10.1, 10.3))
+    laco.volta(10.4, le=False)
+    assert laco.volta(10.5) == [], O_APERTO_NA_PARADA
+
+
+@LUGARES
+def test_o_ps_segurado_na_abertura_nao_vira_toque_na_parada(monkeypatch, lugar):
+    laco = _LacoDosGestos(monkeypatch, lugar, ecodes.BTN_MODE)
+    cruz = _toque(ecodes.BTN_SOUTH, 10.01, 10.3)
+    laco.chega(cruz[0])
+    laco.volta(10.016)
+    laco.chega(cruz[1])
+    assert laco.volta(10.5) == [], O_APERTO_NA_PARADA
+    laco.chega((10.6, _tecla(ecodes.BTN_MODE, 0)))
+    assert laco.volta(10.7) == []
+
+
+@LUGARES
+def test_o_rebote_do_botao_numa_volta_em_dia_segue_um_aperto_so(monkeypatch, lugar):
+    laco = _LacoDosGestos(monkeypatch, lugar)
+    laco.chega((10.01, _tecla(ecodes.BTN_MODE, 1)))
+    laco.volta(10.016)
+    laco.chega((10.02, _tecla(ecodes.BTN_MODE, 0)), (10.024, _tecla(ecodes.BTN_MODE, 1)))
+    assert laco.volta(10.033) == [], O_APERTO_NA_PARADA
+    laco.chega((10.04, _tecla(ecodes.BTN_MODE, 0)))
+    assert laco.volta(10.05) == ["ps"]
