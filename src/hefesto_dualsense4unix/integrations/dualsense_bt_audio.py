@@ -334,7 +334,8 @@ _ANEL_DO_FILHO = 1 << 22
 
 _CANO_DA_LAVAGEM = 1 << 20
 
-_PRAZO_DA_LAVAGEM_S = 0.25
+_PRAZO_DA_LAVAGEM_S = 1.0
+_FILHO_PARADO_S = 0.05
 
 _DITO_ANTES_DE_CHEGAR_S = 0.04
 
@@ -634,6 +635,7 @@ class SourceVirtualPipeWire:
         self._na_espera: deque[tuple[float, bytes]] = deque(maxlen=_QUADROS_NA_ESPERA)
         self._calada = False
         self._disse = False
+        self._por_lavar = 0
         self._marca_do_retrato: int | None = None
         self._sem_ninguem = False
         self._ouvida = False
@@ -759,7 +761,8 @@ class SourceVirtualPipeWire:
                     os.unlink(caminho)
         self._fifo = None
         self._conf = None
-
+        self._disse = False
+        self._por_lavar = 0
 
     def estado(self, ler: Callable[[list[str]], Any] | None = None) -> str | None:
         if self._processo is None or pactl_mudo():
@@ -806,6 +809,8 @@ class SourceVirtualPipeWire:
         if self._ninguem_ouve():
             self.calar()
             return False
+        if not self._lavou():
+            return False
         prazo = 0.0
         if self._calada:
             pcm = self._o_que_quem_chegou_perdeu()
@@ -846,15 +851,40 @@ class SourceVirtualPipeWire:
         from hefesto_dualsense4unix.integrations import microfone_filtrado
 
         self._calada = True
-        if self._disse and self._fd is not None:
+        if self._disse:
             self._disse = False
-            try:
-                _lavar_o_anel(self._fd)
-            except OSError:
-                self._perder_a_fifo()
+            self._por_lavar = _ANEL_DO_FILHO + _FIFO_BYTES
+            self._tirar_a_voz_do_cano()
+            self._lavou()
             if self._ouvida:
                 self._ouvida = False
                 microfone_filtrado.escoar(self.nome)
+        else:
+            self._lavou()
+
+    def _lavou(self) -> bool:
+        if not self._por_lavar:
+            return True
+        if self._fd is None:
+            self._abrir_fifo()
+        if self._fd is None:
+            return False
+        try:
+            self._por_lavar = _lavar_o_anel(self._fd, self._por_lavar)
+        except OSError:
+            self._perder_a_fifo()
+        return not self._por_lavar
+
+    def _tirar_a_voz_do_cano(self) -> None:
+        if self._fifo is None:
+            return
+        with contextlib.suppress(OSError):
+            leitor = os.open(self._fifo, os.O_RDONLY | os.O_NONBLOCK)
+            try:
+                while os.read(leitor, _FIFO_BYTES):
+                    pass
+            finally:
+                os.close(leitor)
 
     def _o_que_quem_chegou_perdeu(self) -> bytes:
         from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
@@ -870,7 +900,6 @@ class SourceVirtualPipeWire:
             with contextlib.suppress(OSError):
                 os.close(self._fd)
             self._fd = None
-        self._disse = False
         self._marca_do_retrato = None
         self._na_espera.clear()
 
@@ -907,14 +936,16 @@ def _tem_lugar_no_cano(fd: int, prazo_s: float) -> bool:
     return bool(espera.poll(prazo_s * 1000))
 
 
-def _lavar_o_anel(fd: int) -> None:
+def _lavar_o_anel(fd: int, falta: int) -> int:
+    if not _tem_lugar_no_cano(fd, 0.0):
+        return falta
     _medir_o_cano(fd, _CANO_DA_LAVAGEM)
     zeros = memoryview(bytes(_CANO_DA_LAVAGEM))
-    falta = _ANEL_DO_FILHO + _FIFO_BYTES
     limite = time.monotonic() + _PRAZO_DA_LAVAGEM_S
-    while falta > 0 and _tem_lugar_no_cano(fd, max(0.0, limite - time.monotonic())):
+    while falta > 0 and time.monotonic() < limite and _tem_lugar_no_cano(fd, _FILHO_PARADO_S):
         falta -= os.write(fd, zeros[:falta])
     _medir_o_cano(fd, _FIFO_BYTES)
+    return falta
 
 
 def _rodar(argv: list[str]) -> str | None:

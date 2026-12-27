@@ -249,8 +249,8 @@
   {
    "o_que": "quem sai leva a voz que o filho guardou",
    "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
-   "de": "                _lavar_o_anel(self._fd)\n",
-   "para": "                pass\n",
+   "de": "            self._por_lavar = _ANEL_DO_FILHO + _FIFO_BYTES\n",
+   "para": "            self._por_lavar = 0\n",
    "antigos": []
   },
   {
@@ -298,8 +298,8 @@
   {
    "o_que": "o filtro de voz escoa o que guardou de quem saiu",
    "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
-   "de": "            microfone_filtrado.escoar(self.nome)\n",
-   "para": "",
+   "de": "                microfone_filtrado.escoar(self.nome)\n",
+   "para": "                pass\n",
    "antigos": []
   },
   {
@@ -615,6 +615,41 @@
    "de": "nomes.get(stream.fonte, \"\") or microfone_filtrado.conversa_do_fluxo(\n        stream.props.get(\"object.id\", \"\"))",
    "para": "nomes.get(stream.fonte, \"\")",
    "antigos": []
+  },
+  {
+   "o_que": "a voz nova espera a lavagem que ficou devendo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": "        if not self._lavou():\n            return False\n        prazo = 0.0\n",
+   "para": "        prazo = 0.0\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a voz parada no cano sai com o filho dormindo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": "            self._tirar_a_voz_do_cano()\n",
+   "para": "            pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a lavagem cortada fica devendo o resto",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": "            self._por_lavar = _lavar_o_anel(self._fd, self._por_lavar)\n",
+   "para": "            _lavar_o_anel(self._fd, self._por_lavar)\n            self._por_lavar = 0\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o cano perdido com o filho vivo se reabre para lavar",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": "        if self._fd is None:\n            self._abrir_fifo()\n        if self._fd is None:\n            return False\n        try:\n",
+   "para": "        if self._fd is None:\n            return True\n        try:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a lavagem vai até o fim enquanto o filho lê, com o cano pequeno",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": "_PRAZO_DA_LAVAGEM_S = 1.0\n",
+   "para": "_PRAZO_DA_LAVAGEM_S = 0.1\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -624,7 +659,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 376244,
-  "porque": "os 22 antigos somam 340 775 letras e a junção 346 914: os nomes trocados nas colisões custam o resto. Em 24/12 os oito testes da consulta do som ocupado levaram a área a 356 680 letras. Em 25/12 os testes do escoadouro da voz somaram 3 100 letras. Em 27/12, a régua dos dois filtros da voz, o do jogo e o da conversa (369 889 letras). No mesmo dia, a régua do mudo que cala as duas vozes e falha fechado (376 244 letras)."
+  "valor": 378575,
+  "porque": "os 22 antigos somam 340 775 letras e a junção 346 914: os nomes trocados nas colisões custam o resto. Em 24/12 os oito testes da consulta do som ocupado levaram a área a 356 680 letras. Em 25/12 os testes do escoadouro da voz somaram 3 100 letras. Em 27/12, a régua dos dois filtros da voz, o do jogo e o da conversa (369 889 letras). No mesmo dia, a régua do mudo que cala as duas vozes e falha fechado (376 244 letras).; Em 27/12 os da lavagem com a cota de canos cheia somaram 2 700."
  }
 }

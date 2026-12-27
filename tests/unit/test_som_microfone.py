@@ -2293,6 +2293,20 @@ class _FilhoQueGuarda:
                 del self.anel[:-self.ANEL]
             time.sleep(0.0005)
 
+    def dormir(self) -> None:
+        self.fim.set()
+        self.fio.join()
+
+    def acordar(self) -> None:
+        self.fim.clear()
+        self.fio = threading.Thread(target=self._ler, daemon=True)
+        self.fio.start()
+
+    def no_cano(self) -> bytes:
+        dado = os.read(self.fd, 1 << 20)
+        self.anel += dado
+        return dado
+
     def ouviria(self, voz: bytes) -> int:
         time.sleep(0.03)
         return bytes(self.anel).count(voz)
@@ -2375,6 +2389,55 @@ def test_quem_abre_depois_nao_ouve_o_que_foi_dito_antes(ouvintes, lugar) -> None
     assert fonte.escrever(NOVA * QUADRO)
     assert filho.ouviria(VELHA) == 0
     assert filho.ouviria(NOVA) >= 4 * QUADRO
+
+
+@pytest.fixture()
+def cota_cheia(monkeypatch: pytest.MonkeyPatch) -> None:
+    medir = bt._medir_o_cano
+    monkeypatch.setattr(bt, "_medir_o_cano", lambda fd, tamanho: medir(fd, min(tamanho, 8192)))
+
+
+@pytest.mark.parametrize("lugar", range(4))
+def test_com_a_cota_de_canos_cheia_a_voz_velha_tambem_sai(ouvintes, cota_cheia, lugar) -> None:  # type: ignore[no-untyped-def]
+    test_quem_abre_depois_nao_ouve_o_que_foi_dito_antes(ouvintes, lugar)
+
+
+def test_com_a_cota_de_canos_cheia_quem_chega_ouve_so_a_fala_nova(ouvintes, cota_cheia, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    test_quem_chega_ouve_ja_no_aviso_sem_esperar_a_releitura(ouvintes, monkeypatch)
+
+
+@pytest.mark.parametrize("lugar", range(4))
+def test_o_filho_que_dorme_acorda_lavado_antes_de_ouvir_a_fala_nova(ouvintes, lugar) -> None:  # type: ignore[no-untyped-def]
+    fonte, filho = ouvintes.fontes[lugar], ouvintes.filhos[lugar]
+    processo = fonte._processo
+    ouvintes.mudar(lugar)
+    assert fonte.escrever(VELHA * QUADRO)
+    assert filho.ouviria(VELHA) == QUADRO
+    filho.dormir()
+    assert fonte.escrever(VELHA * QUADRO)
+    ouvintes.mudar()
+    assert not fonte.escrever(VELHA * QUADRO)
+    assert VELHA not in filho.no_cano()
+    ouvintes.mudar(lugar)
+    assert not fonte.escrever(NOVA * QUADRO)
+    filho.acordar()
+    fim = time.monotonic() + 5
+    while not fonte.escrever(NOVA * QUADRO) and time.monotonic() < fim:
+        assert filho.ouviria(NOVA) == 0
+    assert filho.ouviria(VELHA) == 0
+    assert filho.ouviria(NOVA) >= QUADRO
+    assert fonte._processo is processo and not processo.terminado
+
+
+def test_o_cano_que_cai_com_o_filho_vivo_nao_perdoa_a_lavagem(ouvintes) -> None:  # type: ignore[no-untyped-def]
+    fonte, filho = ouvintes.fontes[0], ouvintes.filhos[0]
+    ouvintes.mudar(0)
+    assert fonte.escrever(VELHA * QUADRO)
+    assert filho.ouviria(VELHA) == QUADRO
+    fonte._perder_a_fifo()
+    ouvintes.mudar()
+    fonte.calar()
+    assert filho.ouviria(VELHA) == 0
 
 
 def test_o_segundo_ouvinte_e_o_som_sem_retrato_nao_perdem_nada(ouvintes) -> None:  # type: ignore[no-untyped-def]
