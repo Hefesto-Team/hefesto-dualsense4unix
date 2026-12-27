@@ -36,6 +36,19 @@ class QuemJogaNoPad:
         self._respostas: dict[int, tuple[Any, bool, float]] = {}
         self._pedidos: dict[int, Any] = {}
         self._em_voo = False
+        self._perguntado: Any = None
+
+    def esquecer(self, pad: Any = None) -> None:
+        with self._trava:
+            if pad is None:
+                self._pedidos.clear()
+                self._respostas.clear()
+                self._perguntado = None
+                return
+            self._pedidos.pop(id(pad), None)
+            self._respostas.pop(id(pad), None)
+            if self._perguntado is pad:
+                self._perguntado = None
 
     def segura_ou_nao_se_sabe(self, pad: Any) -> bool:
         if pad is None or not callable(getattr(self._daemon, "_jogos_nos_pads", None)):
@@ -63,11 +76,16 @@ class QuemJogaNoPad:
                     self._em_voo = False
                     return
                 _chave, pad = self._pedidos.popitem()
+                self._perguntado = pad
             try:
                 segura = _um_jogo_segura(self._daemon, pad)
             except Exception as exc:
                 segura = False
                 logger.warning("jogo_no_pad_nao_se_leu", err=str(exc))
             with self._trava:
-                self._respostas[id(pad)] = (pad, segura, self._relogio())
-            self._ao_responder()
+                interessa = self._perguntado is pad
+                self._perguntado = None
+                if interessa:
+                    self._respostas[id(pad)] = (pad, segura, self._relogio())
+            if interessa:
+                self._ao_responder()

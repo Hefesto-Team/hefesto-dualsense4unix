@@ -1526,6 +1526,8 @@ class CoopManager:
         self._calib_sem_leitura.discard(identity)
         self._pronto_desde.pop(identity, None)
         self._tirar_da_fila(identity)
+        if player.vpad is not None:
+            self._quem_joga.esquecer(player.vpad)
         if self._nascendo is not None and self._nascendo[0] == identity:
             self._nascendo[2].descartar()
             self._nascendo = None
@@ -2198,6 +2200,7 @@ class CoopManager:
             self._teardown_player(key, estacionar=estacionar)
         for chave in list(self._esconderijo):
             self._soltar_o_esconderijo(chave)
+        self._quem_joga.esquecer()
         self._revert_player_leds()
         self._led_indisponivel = frozenset()
         self._discover_falhou = False

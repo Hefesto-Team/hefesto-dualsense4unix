@@ -30,6 +30,7 @@ fio,src/hefesto_dualsense4unix/daemon/subsystems/governador_do_radio.py,Governad
 fio,src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py,_disparar_piscada
 fio,src/hefesto_dualsense4unix/daemon/subsystems/identity.py,ControllerIdentityRegistry._agendar_a_pergunta_de_fabrica
 fio,src/hefesto_dualsense4unix/daemon/subsystems/metrics.py,MetricsSubsystem.start
+fio,src/hefesto_dualsense4unix/daemon/subsystems/quem_joga_no_pad.py,QuemJogaNoPad.segura_ou_nao_se_sabe
 fio,src/hefesto_dualsense4unix/daemon/subsystems/vigia_do_laco.py,VigiaDoLaco.ligar
 fio,src/hefesto_dualsense4unix/integrations/alto_falante_bt.py,CaixaQueSeparaNoCabo.subir
 fio,src/hefesto_dualsense4unix/integrations/alto_falante_bt.py,OuvidoDoNo.subir

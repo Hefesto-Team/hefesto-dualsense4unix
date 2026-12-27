@@ -20684,3 +20684,35 @@ def test_o_leitor_abre_o_no_que_a_passada_achou_sem_procurar_outra_vez(monkeypat
     leitor.o_no_voltou(Path("/dev/input/event12"))
     assert leitor._device_path == Path(aberto or "/dev/input/event12")
     assert acordou == ([] if aberto else [True]) and not leitor._reopen_flag.is_set()
+
+
+@pytest.mark.parametrize("saida", ["o_controle", "o_co_op"])
+def test_o_fio_de_quem_joga_acaba_com_quem_sai(monkeypatch, saida):
+    mesa = _MesaDoLugar(monkeypatch, jogos=list(OS_DE_TRAS))
+    entrou, solta = coop_mod.threading.Event(), coop_mod.threading.Event()
+
+    def devagar():
+        entrou.set()
+        assert solta.wait(_PRAZO_S)
+        return {mac: (4242, "jogo") for mac in OS_DE_TRAS}
+
+    monkeypatch.setattr(mesa.daemon, "_jogos_nos_pads", devagar)
+    quem_joga = mesa.coop._quem_joga
+    um, outro = [mesa.pads[mac] for mac in OS_DE_TRAS][:2]
+    try:
+        assert quem_joga.segura_ou_nao_se_sabe(um) and entrou.wait(_PRAZO_S)
+        assert quem_joga.segura_ou_nao_se_sabe(outro)
+        mesa.daemon._coop_adiantado = False
+        if saida == "o_controle":
+            for mac in OS_DE_TRAS:
+                mesa.coop._teardown_player(mac)
+        else:
+            quem_joga.segura_ou_nao_se_sabe(mesa.daemon._gamepad_device)
+            mesa.coop.disable()
+        solta.set()
+        assert _ate_ja(lambda: not quem_joga._em_voo)
+        assert quem_joga._respostas == {} and quem_joga._pedidos == {}
+        assert mesa.daemon._coop_adiantado is False
+    finally:
+        solta.set()
+        mesa.coop.disable()
