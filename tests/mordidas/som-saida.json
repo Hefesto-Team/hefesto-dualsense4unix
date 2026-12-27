@@ -616,8 +616,8 @@
   {
    "o_que": "o nome das peças do som não leva acento",
    "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
-   "de": "\"Motores do Controle\"",
-   "para": "\"Háptica do Controle\"",
+   "de": "NOME_DA_HAPTICA_DO_CONTROLE = \"Motores\"\n",
+   "para": "NOME_DA_HAPTICA_DO_CONTROLE = \"Háptica\"\n",
    "antigos": []
   },
   {
@@ -721,8 +721,8 @@
   {
    "o_que": "o cliente de acesso restrito fica intocado",
    "arquivo": "assets/wireplumber/hefesto-quem-ve-o-que.lua",
-   "de": "  if e_da_casa (props) or not sem_restricao (props[\"pipewire.access\"]) then\n",
-   "para": "  if e_da_casa (props) then\n",
+   "de": "  if isento or not sem_restricao (props[\"pipewire.access\"]) then\n",
+   "para": "  if isento then\n",
    "antigos": []
   },
   {
@@ -756,8 +756,8 @@
   {
    "o_que": "o nome do microfone sem filtro cabe no menu do jogo",
    "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
-   "de": "PREFIXO_DO_CRU = \"Sem filtro: \"\n",
-   "para": "PREFIXO_DO_CRU = \"Microfone sem filtro: \"\n",
+   "de": "    if len(dono) > cabe and nome and numero.isdigit():\n",
+   "para": "    if False:\n",
    "antigos": [],
    "sairam": [
     "tests/unit/test_som_saida.py::test_o_microfone_que_o_jogo_ve_e_um_so_e_o_cru_diz_que_nao_tem_filtro"
@@ -834,10 +834,10 @@
    "antigos": []
   },
   {
-   "o_que": "o microfone do controle com nome dado aparece limpo",
+   "o_que": "a voz filtrada leva o padrão da peça e do dono",
    "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
-   "de": " if limpa.startswith(SEM_NOME_DADO) else limpa\n",
-   "para": "\n",
+   "de": "    return _da_peca(ROTULO_DA_VOZ, descricao)\n",
+   "para": "    return descricao\n",
    "antigos": [],
    "sairam": [
     "tests/unit/test_som_saida.py::test_o_jogo_distingue_o_cru_e_o_microfone_que_ele_guardou_segue_valendo"
@@ -870,11 +870,46 @@
    "de": "  metadado:set (0, CONVERSA, \"Spa:String\", \"1\")\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "o painel que fala direto com o som não é da casa só por não ser cliente do pulse",
+   "arquivo": "assets/wireplumber/hefesto-quem-ve-o-que.lua",
+   "de": "  local isento = e_da_casa (props) and (props[\"hefesto.interno\"] ~= nil or not e_menu (props))\n",
+   "para": "  local isento = e_da_casa (props)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o menu se reconhece também pelo binário do programa",
+   "arquivo": "assets/wireplumber/hefesto-quem-ve-o-que.lua",
+   "de": "  for _, chave in ipairs { \"application.name\", \"application.process.binary\" } do\n",
+   "para": "  for _, chave in ipairs { \"application.name\" } do\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o nome da Sony fica só na saída que o jogo usa",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/vestido_de_dualsense.py",
+   "de": "    veste = com_o_nome_da_sony if com_a_sony else sem_o_nome_da_sony\n",
+   "para": "    veste = com_o_nome_da_sony\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a saída dos motores segue com o nome da Sony, que o jogo procura",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
+   "de": "        NOME_DA_HAPTICA_DO_CONTROLE, dono, numero_do_assento(dono), com_a_sony=True\n",
+   "para": "        NOME_DA_HAPTICA_DO_CONTROLE, dono, numero_do_assento(dono)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o microfone sem filtro diz de quem é no padrão da peça e do dono",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "    return _da_peca(ROTULO_DO_CRU, descricao)\n",
+   "para": "    return descricao\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 343762,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia, a régua da saída escolhida que se lê na hora (315 406 letras). Em 26/12, a régua dos motores do som do jogo que nascem em zero (316 897 letras). Ainda em 26/12, a régua dos nomes do som, do rótulo sem acento e do nome dado ao controle (2 200 letras). No mesmo dia, a régua do curador da háptica que vê as placas (596 letras). No mesmo dia, a régua de quem vê cada nó de som (7328 letras). No mesmo dia, a régua do instalador que põe e tira a regra (2067 letras). No mesmo dia, a régua do uninstall que tira as peças do som (1379 letras). No mesmo dia, a régua do nó escondido que o fluxo do jogo usa (2177 letras). Em 27/12, a régua da permissão de base de cada cliente do som (2365 letras). No mesmo dia, a régua do microfone sem filtro à vista do jogo (375 letras). No mesmo dia, a régua da placa casada com o controle dela e da permissão que não sobe (3180 letras). No mesmo dia, a régua do nome dado com o som parado (1133 letras). No mesmo dia, a régua do microfone com o nome dado (113 letras).; Em 27/12, a régua dos dois filtros da voz, o do jogo e o da conversa (343 649 letras)."
+  "valor": 344407,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia, a régua da saída escolhida que se lê na hora (315 406 letras). Em 26/12, a régua dos motores do som do jogo que nascem em zero (316 897 letras). Ainda em 26/12, a régua dos nomes do som, do rótulo sem acento e do nome dado ao controle (2 200 letras). No mesmo dia, a régua do curador da háptica que vê as placas (596 letras). No mesmo dia, a régua de quem vê cada nó de som (7328 letras). No mesmo dia, a régua do instalador que põe e tira a regra (2067 letras). No mesmo dia, a régua do uninstall que tira as peças do som (1379 letras). No mesmo dia, a régua do nó escondido que o fluxo do jogo usa (2177 letras). Em 27/12, a régua da permissão de base de cada cliente do som (2365 letras). No mesmo dia, a régua do microfone sem filtro à vista do jogo (375 letras). No mesmo dia, a régua da placa casada com o controle dela e da permissão que não sobe (3180 letras). No mesmo dia, a régua do nome dado com o som parado (1133 letras). No mesmo dia, a régua do microfone com o nome dado (113 letras).; Em 27/12, a régua dos dois filtros da voz, o do jogo e o da conversa (343 649 letras). Em 27/12/2026, a régua do painel que fala direto com o som (o menu nativo vê o mesmo que o menu do pulse) e o padrão único dos rótulos (344407 letras)."
  }
 }

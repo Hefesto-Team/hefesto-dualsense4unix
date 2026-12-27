@@ -4238,7 +4238,7 @@ _MODULOS = (
     "536870919\tmodule-pipe-source\tsource_name=hefesto_mic_00009e"
     " file=/run/user/1000/hefesto-hefesto_mic_00009e.fifo format=s16le"
     " rate=48000 channels=1 source_properties=\"device.description='Microfone"
-    " do Controle' priority.session=1500\"\t\n"
+    " - Controle' priority.session=1500\"\t\n"
     "536870920\tmodule-pipe-source\tsource_name=hefesto_dualsense_bt_00005c"
     " file=/run/user/1000/hefesto-hefesto_dualsense_bt_00005c.fifo format=s16le\t\n"
     "536870921\tmodule-pipe-source\tsource_name=outro_programa file=/tmp/x.fifo\t\n"
@@ -5205,7 +5205,7 @@ def test_a_palavra_que_abre_com_o_nome_sumido_se_elege_sem_esperar_a_volta(placa
 def test_renomear_depois_da_troca_le_a_fonte_nova(placa) -> None:
     _abrir_no_cabo(placa, P1_M10, CABO_1)
     placa.trocar_de_perfil()
-    canal.renomear(P1_M10, "Microfone do Controle 2", fabrica=SourceDeCabo, lancar=ParecDeVerdade)
+    canal.renomear(P1_M10, "Microfone - Controle 2", fabrica=SourceDeCabo, lancar=ParecDeVerdade)
     assert [p.fonte for p in ParecDeVerdade.vivos] == [CABO_1, HIFI_1]
     placa.fontes = [HIFI_2]
     canal.reerguer_o_que_sumiu(lancar=ParecDeVerdade)
@@ -5954,7 +5954,7 @@ class _Mundo:
 
     def abrir(self, uniq: str, fonte: str | None = CABO_M14) -> Any:
         return canal_do_microfone.abrir(
-            uniq, "Microfone do Controle 1", fonte=fonte, lancar=self.lancar, rodar=self.rodar,
+            uniq, "Microfone - Controle 1", fonte=fonte, lancar=self.lancar, rodar=self.rodar,
             filtrar=lambda argv: _Processo(argv),
             fabrica=lambda **kw: SourceVirtualPipeWire(
                 runner=self.servidor, lancar=self.servidor.lancar, **kw))
@@ -6045,7 +6045,7 @@ def test_o_renomear_e_a_volta_do_controle_respeitam_a_palavra(mundo_m14: _Mundo)
     mundo_m14.palavras[P_M14[0]] = False
     mundo_m14.abrir(P_M14[0])
     novo = canal_do_microfone.renomear(
-        P_M14[0], "Microfone do Controle 2", lancar=mundo_m14.lancar, rodar=mundo_m14.rodar,
+        P_M14[0], "Microfone - Controle 2", lancar=mundo_m14.lancar, rodar=mundo_m14.rodar,
         fabrica=lambda **kw: SourceVirtualPipeWire(
             runner=mundo_m14.servidor, lancar=mundo_m14.servidor.lancar, **kw))
     assert novo is not None and mundo_m14.vivos() == []
@@ -6188,7 +6188,7 @@ def filtros(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     microfone_filtrado.fechar_todos()
 
 
-def _abrir(uniq: str, descricao: str = "Microfone do Controle 1") -> Any:
+def _abrir(uniq: str, descricao: str = "Microfone - Controle 1") -> Any:
     return canal_do_microfone.abrir(uniq, descricao, fabrica=_Source, rodar=lambda _argv: True)
 
 
@@ -6298,7 +6298,7 @@ def test_a_luz_do_mic_mede_o_cru_sem_a_barra_e_a_voz_com_a_barra_de_p1_a_p4(
 class TestOFiltroDoPipeWire:
     def test_o_conf_e_o_echo_cancel_com_supressao_de_ruido(self) -> None:
         cru = _cru(MESA[0])
-        conf = microfone_filtrado.conf_do_filtro(cru, "Microfone do Controle 1")
+        conf = microfone_filtrado.conf_do_filtro(cru, "Microfone - Controle 1")
         assert "libpipewire-module-echo-cancel" in conf
         assert "library.name = aec/libspa-aec-webrtc" in conf
         assert "webrtc.noise_suppression = true" in conf
@@ -6358,11 +6358,11 @@ class TestOFiltroNasceEMorreComOCanal:
 
     def test_renomear_renasce_a_voz_com_o_rotulo_novo(self, filtros: list[_ProcessoM16]) -> None:
         uniq = MESA[3]
-        _abrir(uniq, "Microfone do Controle 4")
-        canal_do_microfone.renomear(uniq, "Microfone do Controle 2", fabrica=_Source,
+        _abrir(uniq, "Microfone - Controle 4")
+        canal_do_microfone.renomear(uniq, "Microfone - Controle 2", fabrica=_Source,
                                     rodar=lambda _argv: True)
         assert filtros[0].codigo is not None
-        assert "Microfone do Controle 2 (voz limpa)" in _conf(filtros[-1])
+        assert "Voz Limpa - Controle 2" in _conf(filtros[-1])
 
     def test_filtro_que_morre_devolve_o_cru(self, filtros: list[_ProcessoM16]) -> None:
         uniq = MESA[0]
@@ -7195,7 +7195,7 @@ class TestOPadraoGravadoNoCruPassaAVoz:
     def test_a_mesa_dos_quatro_mexe_so_no_dono_do_padrao(
             self, filtros: list[_ProcessoM16], servidor) -> None:
         for uniq in MESA:
-            _abrir(uniq, f"Microfone do Controle {MESA.index(uniq) + 1}")
+            _abrir(uniq, f"Microfone - Controle {MESA.index(uniq) + 1}")
         sv = servidor(_cru(MESA[2]), _cru(MESA[2]), _nas_fontes(*MESA))
         assert canal_do_microfone.acertar_o_padrao_da_voz() == [MESA[2]]
         assert sv.escritas == [_voz(MESA[2])]
@@ -7447,7 +7447,7 @@ def wireplumber(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
 
 
 def _abrir_o_canal(uniq: str) -> None:
-    canal_do_microfone.abrir(uniq, "Microfone do Controle 1", fabrica=_SourceNoServidor,
+    canal_do_microfone.abrir(uniq, "Microfone - Controle 1", fabrica=_SourceNoServidor,
                              rodar=lambda _argv: True)
 
 
@@ -9161,7 +9161,7 @@ class _MundoM20:
     def __init__(self, som: _Som) -> None:
         self.som = som
 
-    def abrir(self, uniq: str, descricao: str = "Microfone do Controle 1", *,
+    def abrir(self, uniq: str, descricao: str = "Microfone - Controle 1", *,
               cabo: bool = False) -> Any:
         return canal_do_microfone.abrir(
             uniq, descricao, fonte=CABO_M20 if cabo else None, fabrica=_SourceM20,
@@ -9230,7 +9230,7 @@ class TestOCanalRenasceEOVolumeVolta:
         escritas_no_outro = len(mundo_m20.som.escritas_em(_voz(b)))
         mundo_m20.som.morre(_voz(a), fantasma=True)
         mundo_m20.som.morre(_cru(a))
-        mundo_m20.renomear(a, "Microfone do Controle 3")
+        mundo_m20.renomear(a, "Microfone - Controle 3")
         assert _aguardar(lambda: any(e[0] == "recusada" for e in mundo_m20.som.escritas))
         mundo_m20.som.nasce(_cru(a), _voz(a))
         assert audio_control.esperar_os_avisos(5.0)
@@ -9244,7 +9244,7 @@ class TestOCanalRenasceEOVolumeVolta:
         mundo_m20.sobe_a_mesa((a,))
         mundo_m20.perfil(a, VOLUMES[2])
         mundo_m20.som.morre(_voz(a), fantasma=True)
-        mundo_m20.renomear(a, "Microfone do Controle 4")
+        mundo_m20.renomear(a, "Microfone - Controle 4")
         assert _aguardar(lambda: any(e[0] == "recusada" for e in mundo_m20.som.escritas))
         mundo_m20.som.nasce(_voz(a))
         assert audio_control.esperar_os_avisos(5.0)
@@ -9274,7 +9274,7 @@ class TestOCanalRenasceEOVolumeVolta:
 
         mundo_m20.som.morre(_voz(a))
         mundo_m20.som.morre(_cru(a))
-        mundo_m20.renomear(a, "Microfone do Controle 2")
+        mundo_m20.renomear(a, "Microfone - Controle 2")
         mundo_m20.som.nasce(_cru(a), _voz(a))
         assert audio_control.esperar_os_avisos(5.0)
         assert mundo_m20.som.nos[_voz(a)] == 21
@@ -9347,7 +9347,7 @@ class TestAAtivacaoChegaAntesDoNo:
 
             som.morre(_voz(a))
             som.morre(_cru(a))
-            mundo_m20.renomear(a, "Microfone do Controle 3")
+            mundo_m20.renomear(a, "Microfone - Controle 3")
             nasce_herdando()
             assert audio_control.esperar_os_avisos(5.0)
             assert som.nos[_voz(a)] == VOLUMES[3]
@@ -9415,7 +9415,7 @@ class TestOsQuatroNosDePe:
         for i in ordem:
             mundo_m20.som.morre(_voz(MESA[i]))
             mundo_m20.som.morre(_cru(MESA[i]))
-            mundo_m20.renomear(MESA[i], f"Microfone do Controle {i + 5}")
+            mundo_m20.renomear(MESA[i], f"Microfone - Controle {i + 5}")
             mundo_m20.som.nasce(_cru(MESA[i]), _voz(MESA[i]))
         assert audio_control.esperar_os_avisos(8.0)
         for uniq, volume in zip(MESA, VOLUMES, strict=True):
@@ -9465,7 +9465,7 @@ class TestODesfechoSaiEmInfo:
             mundo_m20.perfil(b, VOLUMES[1])
             monkeypatch.setattr(audio_control, "TETO_DO_NO_NASCER_S", 0.05)
             mundo_m20.som.morre(_voz(b), fantasma=True)
-            mundo_m20.renomear(b, "Microfone do Controle 4")
+            mundo_m20.renomear(b, "Microfone - Controle 4")
             assert audio_control.esperar_os_avisos(5.0)
         desfechos = [
             (linha["controle"], linha["desfecho"], linha["origem"])

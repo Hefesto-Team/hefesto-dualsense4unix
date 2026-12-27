@@ -3618,15 +3618,12 @@ def test_a_mesa_mista_o_ouvido_fica_no_jogo_de_qualquer_assento(assento: int) ->
     assert ensaio.ouvido.contadores["alvo_errado"] == 0 and ensaio.derrubados == []
 
 
-_SONY = " (DualSense Wireless Controller)"
-
-
 def _mic(n: object = "") -> str:
-    return f"Microfone do Controle {n}".rstrip() + _SONY
+    return f"Microfone - Controle {n}".rstrip()
 
 
 def _alto(n: object = "") -> str:
-    return f"Alto-falante do Controle {n}".rstrip() + _SONY
+    return f"Alto-falante - Controle {n}".rstrip()
 
 
 _P2_S15 = "aabbcc000001"
@@ -3652,12 +3649,13 @@ def numerador() -> Any:
 
 @_SEM_PACTL
 def test_o_numero_sai_do_rotulo_nas_duas_familias() -> None:
-    assert bt.numero_do_rotulo("Alto-falante do Controle 3") == 3
-    assert bt.numero_do_rotulo("Microfone do Controle 1") == 1
-    assert bt.numero_do_rotulo("Alto-falante do Controle") is None
+    assert bt.numero_do_rotulo("Alto-falante - Controle 3") == 3
+    assert bt.numero_do_rotulo("Microfone - Controle 1") == 1
+    assert bt.numero_do_rotulo("Motores - Controle 2 (DualSense Wireless Controller)") == 2
+    assert bt.numero_do_rotulo("Alto-falante - Controle") is None
     assert bt.numero_do_rotulo("") is None
-    assert bt.numero_do_rotulo("Microfone do Controle 0") is None
-    assert bt.numero_do_rotulo(f"Microfone do Controle {chr(0x0661)}") is None
+    assert bt.numero_do_rotulo("Microfone - Controle 0") is None
+    assert bt.numero_do_rotulo(f"Microfone - Controle {chr(0x0661)}") is None
 
 
 @_SEM_PACTL
@@ -5033,9 +5031,9 @@ SISTEMA = _sistema(_endpoint("Render", AUSENTE_1, 4, "Alto-falante antigo"),
     _endpoint("Capture", AUSENTE_3, 4, "Microfone que saiu"),
     _endpoint("Render", DUALSENSE_VIVO, 1, "DualSense Wireless Controller"),
     _endpoint("Render", PLACA, 1, "Áudio interno Estéreo"),
-    _endpoint("Render", CASA_MORTO, 1, "Alto-falante do Controle 2"),
+    _endpoint("Render", CASA_MORTO, 1, "Alto-falante - Controle 2"),
     _endpoint("Capture", CASA_MORTO_CAPTURA, 1, "Monitor do controle que saiu"),
-    _endpoint("Render", CASA_VIVO, 1, "Alto-falante do Controle 1"), _fora(), _ks_velho())
+    _endpoint("Render", CASA_VIVO, 1, "Alto-falante - Controle 1"), _fora(), _ks_velho())
 
 
 def _hex_do_guid(guid: str) -> str:
@@ -5100,7 +5098,7 @@ class TestAPodaTiraSoOQueNaoExisteMais:
         poda = _PODA
         for bloco in (_endpoint("Render", DUALSENSE_VIVO, 1, "DualSense Wireless Controller"),
                 _endpoint("Render", PLACA, 1, "Áudio interno Estéreo"),
-                _endpoint("Render", CASA_VIVO, 1, "Alto-falante do Controle 1"), _ks_velho()):
+                _endpoint("Render", CASA_VIVO, 1, "Alto-falante - Controle 1"), _ks_velho()):
             assert bloco in poda.sistema
         assert poda.usuario is not None
         for fica in (_mapa(0, NO_DA_PLACA, PLACA), _mapa(0, NO_DO_CABO, DUALSENSE_VIVO),
@@ -7988,7 +7986,8 @@ REGRAS = RAIZ_DOS_NOMES / "assets" / "wireplumber"
 ROTEIRO = REGRAS / "hefesto-quem-ve-o-que.lua"
 REGRA_55 = REGRAS / "55-hefesto-quem-ve-o-que.conf"
 MESA_DOS_NOMES = ("aabbcc000001", "aabbcc000002", "aabbcc000003", "aabbcc000004")
-SONY = "(DualSense Wireless Controller)"
+SONY = " (DualSense Wireless Controller)"
+VESTE = {"Alto-falante": "", "Microfone": "", "Motores": SONY}
 PECAS = {
     "Alto-falante": af.descricao_do_alto_falante,
     "Microfone": bt.descricao_do_microfone,
@@ -8011,25 +8010,26 @@ def test_o_nome_de_cada_peca_diz_o_jogador_e_passa_inteiro_pelo_json_do_pactl(
     peca: str, dados: dict[str, str]
 ) -> None:
     ditos = [PECAS[peca](uniq) for uniq in MESA_DOS_NOMES]
-    assert ditos == [f"{peca} do Controle {n} {SONY}" for n in (1, 2, 3, 4)]
+    assert ditos == [f"{peca} - Controle {n}{VESTE[peca]}" for n in (1, 2, 3, 4)]
     assert all(dito.isascii() for dito in ditos)
-    assert PECAS[peca]("aabbcc000009") == f"{peca} do Controle {SONY}"
+    assert PECAS[peca]("aabbcc000009") == f"{peca} - Controle{VESTE[peca]}"
 
 
 @pytest.mark.parametrize("peca", PECAS)
 @pytest.mark.parametrize(("dado", "no_som"), [
     ("Roxinho", "Roxinho"), ("João D'Ávila", "Joao D Avila"), ("a'b\"c=d\\e", "a b c d e"),
-    ("Controle Da Sala De Estar", "Controle Da Sa"), ("紫", "do Controle"),
+    ("Controle Da Sala De Estar", "Controle Da Sa"), ("紫", "Controle"),
 ])
 def test_o_nome_dado_ao_controle_e_o_que_o_som_mostra(
     peca: str, dado: str, no_som: str, dados: dict[str, str]
 ) -> None:
     dados[MESA_DOS_NOMES[2]] = dado
     dito = PECAS[peca](MESA_DOS_NOMES[2])
-    assert dito == f"{peca} {no_som} 3 {SONY}"
+    assert dito == f"{peca} - {no_som} 3{VESTE[peca]}"
     assert dito.isascii() and len(dito) <= vestido_de_dualsense.TETO_DO_NOME_NO_WINE
     assert bt.numero_do_rotulo(dito) == 3
-    assert bt.rotulo_envelheceu(f"{peca} do Controle 3 {SONY}", dito) is (no_som != "do Controle")
+    assert bt.rotulo_envelheceu(f"{peca} - Controle 3{VESTE[peca]}", dito) is (no_som != "Controle")
+    assert vestido_de_dualsense.dono_do_rotulo(dito) == f"{no_som} 3"
 
 
 @pytest.mark.parametrize(("peca", "dado", "voltas"), [
@@ -8060,11 +8060,11 @@ LETRAS_NO_MENU_DO_JOGO = 28
 
 
 @pytest.mark.parametrize(("dado", "na_voz", "no_cru"), [
-    ("", f"Microfone do Controle 1 {SONY} (voz limpa)", "Sem filtro: Controle 1"),
-    ("Roxinho", "Microfone Roxinho 1", "Sem filtro: Roxinho 1"),
-    ("Controle Da Sala De Estar", "Microfone Controle Da Sa 1", "Sem filtro: Controle Da Sa 1"),
+    ("", "Voz Limpa - Controle 1", "Sem filtro - Controle 1"),
+    ("Roxinho", "Voz Limpa - Roxinho 1", "Sem filtro - Roxinho 1"),
+    ("Controle Da Sala De Estar", "Voz Limpa - Controle Da Sa 1", "Sem filtro - Controle Da S 1"),
 ])
-def test_o_microfone_leva_o_nome_dado_e_sem_nome_segue_como_o_jogo_guardou(
+def test_o_microfone_filtrado_e_o_cru_seguem_o_padrao_da_peca_e_do_dono(
     dado: str, na_voz: str, no_cru: str, dados: dict[str, str]
 ) -> None:
     cru = f"hefesto_mic_{marca_do_aparelho(MESA_DOS_NOMES[0])}"
@@ -8075,7 +8075,8 @@ def test_o_microfone_leva_o_nome_dado_e_sem_nome_segue_como_o_jogo_guardou(
     assert microfone_filtrado.nome_da_conversa(cru).startswith("hefesto_mic_conversa_")
     assert f'node.name = "{voz}" node.description = "{na_voz}"' in microfone_filtrado.conf_do_filtro(cru, dito)
     assert microfone_filtrado.descricao_do_canal(cru, dito) == no_cru
-    assert len(no_cru) <= LETRAS_NO_MENU_DO_JOGO
+    assert max(len(na_voz), len(no_cru), len(dito)) <= LETRAS_NO_MENU_DO_JOGO
+    assert bt.numero_do_rotulo(na_voz) == bt.numero_do_rotulo(no_cru) == 1
     assert microfone_filtrado.descricao_do_canal("hefesto_dualsense_bt_x", dito) == dito
 
 
@@ -8356,6 +8357,24 @@ def test_cada_um_ve_so_o_que_e_dele(mesa: tuple[bool, ...], clientes_antes: bool
     assert fora[JOGO_DOS_NOMES] == dos["cru"] | dos["entrada"]
     assert fora[MENU] == dos["cru"] | dos["entrada"] | dos["motores"] | dos["placa"]
     assert fora[CASA] == fora[NATIVO] == set()
+
+
+PAINEL, PAINEL_PELO_BINARIO, PAINEL_DA_CASA = 5, 6, 7
+PAINEIS = [("cliente", PAINEL, "cosmic-settings", "", ""),
+           ("cliente", PAINEL_PELO_BINARIO, "Som", "", "", "application.process.binary=cosmic-settings"),
+           ("cliente", PAINEL_DA_CASA, "cosmic-settings", "", "1")]
+
+
+@pytest.mark.parametrize("mesa", [(True, False), (False, True, True, False)])
+@pytest.mark.parametrize("clientes_antes", [True, False])
+def test_o_painel_que_fala_direto_com_o_som_ve_o_mesmo_que_o_menu(
+    mesa: tuple[bool, ...], clientes_antes: bool, tmp_path: Path
+) -> None:
+    nos = [no for n, cabo in enumerate(mesa, 1) for no in _nos(n, cabo).values()]
+    todos = CLIENTES + PAINEIS
+    fora = _o_que_some(tmp_path, *(todos + nos if clientes_antes else nos + todos))
+    assert fora[MENU] and fora[PAINEL] == fora[PAINEL_PELO_BINARIO] == fora[MENU]
+    assert fora[PAINEL_DA_CASA] == fora[NATIVO] == set()
 
 
 @pytest.mark.parametrize(("sai", "volta"), [("voz", {"cru"}), ("cru", {"cru", "entrada"}), ("som", {"placa"})])

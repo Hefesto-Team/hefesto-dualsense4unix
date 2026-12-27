@@ -19,7 +19,9 @@ TETO_DO_NOME_NO_WINE = 62
 
 TETO_DO_NOME_DADO = 14
 
-DO_CONTROLE = " do Controle"
+SEPARADOR = " - "
+
+CONTROLE = "Controle"
 
 _SUFIXO = f" ({NOME_USB_DA_SONY})"
 
@@ -39,13 +41,20 @@ def nome_que_o_som_aceita(nome: str) -> str:
     return " ".join(limpo.split())[:TETO_DO_NOME_DADO].rstrip()
 
 
-def rotulo_da_peca(peca_do_controle: str, uniq: str, numero: int | None) -> str:
-    peca = peca_do_controle.removesuffix(DO_CONTROLE)
+def rotulo_da_peca(
+    peca: str, uniq: str, numero: int | None, *, com_a_sony: bool = False
+) -> str:
+    veste = com_o_nome_da_sony if com_a_sony else sem_o_nome_da_sony
     if isinstance(numero, bool) or not isinstance(numero, int) or numero <= 0:
-        return com_o_nome_da_sony(f"{peca}{DO_CONTROLE}")
+        return veste(f"{peca}{SEPARADOR}{CONTROLE}")
     dado = nome_que_o_som_aceita(nome_guardado(uniq)) if uniq else ""
-    dono = f" {dado}" if dado else DO_CONTROLE
-    return com_o_nome_da_sony(f"{peca}{dono} {numero}")
+    return veste(f"{peca}{SEPARADOR}{dado or CONTROLE} {numero}")
+
+
+def dono_do_rotulo(rotulo: str) -> str:
+    limpo = sem_o_nome_da_sony(rotulo)
+    _peca, separou, dono = limpo.partition(SEPARADOR)
+    return dono.strip() if separou else limpo
 
 
 def sem_o_nome_da_sony(rotulo: str) -> str:
@@ -77,15 +86,18 @@ def campos_da_identidade(sysfs_declarado: str, produto: str = "") -> tuple[str, 
 
 
 __all__ = [
+    "CONTROLE",
     "FABRICANTE_USB",
     "NOME_USB_DA_SONY",
     "PID_DUALSENSE",
+    "SEPARADOR",
     "TETO_DO_NOME_DADO",
     "TETO_DO_NOME_NO_WINE",
     "VID_SONY",
     "campos_da_identidade",
     "campos_do_nome",
     "com_o_nome_da_sony",
+    "dono_do_rotulo",
     "nome_que_o_som_aceita",
     "rotulo_da_peca",
     "sem_o_nome_da_sony",

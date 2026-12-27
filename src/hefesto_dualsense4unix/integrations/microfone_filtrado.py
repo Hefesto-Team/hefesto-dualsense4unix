@@ -31,7 +31,11 @@ from hefesto_dualsense4unix.integrations.porta_do_som import (
     NoDeSom,
     baixar_o_que_nasceu_acima_de_cem,
 )
-from hefesto_dualsense4unix.integrations.vestido_de_dualsense import sem_o_nome_da_sony
+from hefesto_dualsense4unix.integrations.vestido_de_dualsense import (
+    CONTROLE,
+    SEPARADOR,
+    dono_do_rotulo,
+)
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -44,6 +48,9 @@ __all__ = [
     "FORMATO_DA_REFERENCIA",
     "PAPEL_DO_FILTRO",
     "PRIORIDADE_DA_VOZ",
+    "ROTULO_DA_VOZ",
+    "ROTULO_DO_CRU",
+    "TETO_NO_MENU_DO_JOGO",
     "abrir",
     "conf_do_filtro",
     "conversa_de",
@@ -85,11 +92,11 @@ PAPEL_DO_FILTRO = "voz-filtrada"
 
 FORMATO_DA_REFERENCIA = "stream.dont-remix = true audio.position = [ FL FR ]"
 
-SUFIXO_DA_DESCRICAO = " (voz limpa)"
+ROTULO_DA_VOZ = "Voz Limpa"
 
-SEM_NOME_DADO = "Microfone do Controle"
+ROTULO_DO_CRU = "Sem filtro"
 
-PREFIXO_DO_CRU = "Sem filtro: "
+TETO_NO_MENU_DO_JOGO = 28
 
 _ESPERA_PELO_FIM_S = 2.0
 
@@ -141,17 +148,23 @@ def escoadouro_da_voz(canal: str) -> str:
     return f"hefesto-voz-escoa-{marca}" if marca else ""
 
 
+def _da_peca(peca: str, descricao: str) -> str:
+    dono = dono_do_rotulo(descricao) or CONTROLE
+    cabe = TETO_NO_MENU_DO_JOGO - len(peca) - len(SEPARADOR)
+    nome, _espaco, numero = dono.rpartition(" ")
+    if len(dono) > cabe and nome and numero.isdigit():
+        dono = f"{nome[: max(1, cabe - len(numero) - 1)].rstrip()} {numero}"
+    return f"{peca}{SEPARADOR}{dono}"
+
+
 def descricao_da_voz(descricao: str) -> str:
-    base = descricao.strip() or SEM_NOME_DADO
-    limpa = sem_o_nome_da_sony(base)
-    return f"{base}{SUFIXO_DA_DESCRICAO}" if limpa.startswith(SEM_NOME_DADO) else limpa
+    return _da_peca(ROTULO_DA_VOZ, descricao)
 
 
 def descricao_do_canal(canal: str, descricao: str) -> str:
     if not nome_da_voz(canal):
         return descricao
-    de_quem = sem_o_nome_da_sony(descricao).removeprefix("Microfone ").removeprefix("do ")
-    return f"{PREFIXO_DO_CRU}{de_quem}"
+    return _da_peca(ROTULO_DO_CRU, descricao)
 
 
 def conf_do_filtro(

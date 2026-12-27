@@ -95,7 +95,7 @@ DEGRAUS_DO_SILENCIO = ("66%", "33%", "0%")
 
 PASSO_DO_SILENCIO_S = 0.02
 
-NOME_DA_HAPTICA_DO_CONTROLE = "Motores do Controle"
+NOME_DA_HAPTICA_DO_CONTROLE = "Motores"
 
 _MODULO_NULL_SINK = "module-null-sink"
 
@@ -240,7 +240,9 @@ def descricao_da_haptica(uniq: str) -> str:
     )
 
     dono = str(uniq or "")
-    return rotulo_da_peca(NOME_DA_HAPTICA_DO_CONTROLE, dono, numero_do_assento(dono))
+    return rotulo_da_peca(
+        NOME_DA_HAPTICA_DO_CONTROLE, dono, numero_do_assento(dono), com_a_sony=True
+    )
 
 
 def campos_do_destino(nome: str) -> tuple[str, ...]:

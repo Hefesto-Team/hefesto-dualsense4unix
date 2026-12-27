@@ -1612,7 +1612,7 @@ def diagnosticar() -> Diagnostico:
     )
 
 
-NOME_DO_MICROFONE_DO_CONTROLE = "Microfone do Controle"
+NOME_DO_MICROFONE_DO_CONTROLE = "Microfone"
 
 _NUMERADOR_DE_ASSENTO: Callable[[str], int | None] | None = None
 

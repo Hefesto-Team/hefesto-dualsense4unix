@@ -21,10 +21,12 @@ local dono_da_placa = {}
 local regras_de_acesso = Conf.get_section_as_json ("access.rules")
 
 local function e_menu (props)
-  local nome = tostring (props["application.name"] or "")
-  for _, molde in ipairs (MENUS) do
-    if nome:find (molde) then
-      return true
+  for _, chave in ipairs { "application.name", "application.process.binary" } do
+    local nome = tostring (props[chave] or "")
+    for _, molde in ipairs (MENUS) do
+      if nome:find (molde) then
+        return true
+      end
     end
   end
   return false
@@ -40,7 +42,8 @@ end
 
 local function base_de_agora (cliente)
   local props = cliente.properties
-  if e_da_casa (props) or not sem_restricao (props["pipewire.access"]) then
+  local isento = e_da_casa (props) and (props["hefesto.interno"] ~= nil or not e_menu (props))
+  if isento or not sem_restricao (props["pipewire.access"]) then
     return nil
   end
   for _, chave in ipairs { "pipewire.client.access", "pipewire.access.effective" } do
