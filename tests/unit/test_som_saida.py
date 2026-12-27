@@ -8275,11 +8275,11 @@ def test_cada_um_ve_so_o_que_e_dele(mesa: tuple[bool, ...], clientes_antes: bool
     assert fora[CASA] == fora[NATIVO] == set()
 
 
-@pytest.mark.parametrize(("sai", "volta"), [("voz", {"cru"}), ("cru", {"entrada"}), ("som", {"placa"})])
+@pytest.mark.parametrize(("sai", "volta"), [("voz", {"cru"}), ("cru", {"cru", "entrada"}), ("som", {"placa"})])
 def test_sem_o_no_que_substitui_o_escondido_volta(sai: str, volta: set[str], tmp_path: Path) -> None:
     nos = _nos(1, True)
     fora = _o_que_some(tmp_path, *CLIENTES, *nos.values(), ("sai", nos[sai][1]))
-    assert fora[MENU] - {nos[sai][1]} == {nos[p][1] for p in {"cru", "entrada", "placa", "motores"} - volta - {sai}}
+    assert fora[MENU] == {nos[p][1] for p in {"cru", "entrada", "placa", "motores"} - volta}
 
 
 @pytest.mark.parametrize("rota", ["som", "motores", "caixa", "canal"])
