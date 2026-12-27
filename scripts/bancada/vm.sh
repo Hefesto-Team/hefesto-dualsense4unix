@@ -5,10 +5,15 @@ PASTA=$(cd "$1" && pwd -P); shift 2
 NOME=$(basename "$PASTA")
 [[ $NOME =~ ^[a-zA-Z0-9_-]+$ ]] || { echo "vm.sh: nome de pasta inesperado" >&2; exit 2; }
 NOME=$NOME-$(printf %s "$PASTA" | sha256sum | cut -c1-8)
-ONDE=${BANCADA_ONDE:-portatil}
 TETO=${BANCADA_TETO_S:-300}
 NUCLEOS=${BANCADA_NUCLEOS:-4}
 MEMORIA=${BANCADA_MEMORIA:-3G}
+MIB=$(($(numfmt --from=iec "$MEMORIA") / 1048576))
+FILA_PY=${BANCADA_FILA:-$(dirname "$(readlink -f "$0")")/../../docs/process/ferramentas-da-leva/fila.py}
+[ -f "$FILA_PY" ] || FILA_PY=/dev/null
+ONDE=${BANCADA_ONDE:-}
+[ -n "$ONDE" ] || [ "$FILA_PY" = /dev/null ] || ONDE=$(python3 "$FILA_PY" escolher --nucleos "$NUCLEOS" --mib "$MIB") || ONDE=
+ONDE=${ONDE:-portatil}
 LA=.cache/hefesto-bancada/$NOME
 RAIZ=${BANCADA_RAIZ:-}
 [ -z "$RAIZ" ] || [ -d "$RAIZ/usr" ] || { echo "vm.sh: BANCADA_RAIZ não é a raiz de um sistema" >&2; exit 2; }
@@ -43,17 +48,19 @@ ssh "$ONDE" "[ ! -L $LA ] && [ -z \"\$(find $LA -maxdepth 1 -type l)\" ]" \
 rsync -a --delete --exclude .git --exclude __pycache__ --exclude .venv --exclude /saida-da-vm "$PASTA/" "$ONDE:$LA/arvore/"
 rsync -a --delete --exclude __pycache__ "$PACOTES/" "$ONDE:$LA/pacotes/"
 [ -z "$RAIZ" ] || rsync -a --delete "$RAIZ/" "$ONDE:$LA/raiz/"
+ssh "$ONDE" "cat > $LA/fila.py" < "$FILA_PY"
 ssh "$ONDE" "cat > $LA/comando-$$.sh" <<<"$(printf '%q ' "$@")"
 ssh "$ONDE" "cat > $LA/modulos.sh" < "$(dirname "$(readlink -f "$0")")/modulos.sh"
 RC=0
 PONTA=
 trap '[ -z "$PONTA" ] || kill "$PONTA" 2>/dev/null; exit 143' TERM INT HUP
-ssh "$ONDE" "bash -s -- $LA $TETO $NUCLEOS $MEMORIA $NOME $$ ${BANCADA_FILA_S:-3600} ${RAIZ:+raiz}" <<'LA_FORA' &
+ssh "$ONDE" "bash -s -- $LA $TETO $NUCLEOS $MEMORIA $NOME $$ ${BANCADA_FILA_S:-3600} $MIB ${BANCADA_VEZ_S:-900} ${BANCADA_SOZINHA:-0} ${RAIZ:+raiz}" <<'LA_FORA' &
 set -u
 LA=$HOME/$1; TETO=$2; NUCLEOS=$3; MEMORIA=$4; NOME=$5; MEU=$LA/comando-$6.sh; SAI=$LA.saida; FILA=$7
-DE_FORA=${8:+--root $LA/raiz --rodir $LA=$LA}
+MIB=$8; SOZINHA=${10}
+DE_FORA=${11:+--root $LA/raiz --rodir $LA=$LA}
 exec 9>"$LA/trava"
-flock -w 900 9 || { echo "vm.sh: outra máquina deste bloco não saiu" >&2; exit 75; }
+flock -w "$9" 9 || { echo "vm.sh: outra máquina deste bloco não saiu" >&2; exit 75; }
 da_maquina() {
     local p
     for p in $(pgrep -u "$(id -u)" -f "$LA/entrada.sh"); do
@@ -68,16 +75,20 @@ matar_a_maquina() {
     for p in $(da_maquina); do kill -KILL "$p" 2>/dev/null; done
 }
 trap matar_a_maquina EXIT
+rm -rf "$SAI"; mkdir -p "$SAI"
+echo "$6" > "$SAI/de-quem"; : > "$LA/kernel.txt"
 quem_pediu_saiu() { [ "$(cut -d' ' -f4 "/proc/$$/stat")" = 1 ]; }
+NA_VEZ=()
+[ ! -s "$LA/fila.py" ] || NA_VEZ=(python3 "$LA/fila.py" segurar --tipo vm --nucleos "$NUCLEOS" --mib "$MIB" --nome "bancada-$NOME" --teto-s "$FILA")
+[ ${#NA_VEZ[@]} -eq 0 ] || { [ "$SOZINHA" = 0 ] || NA_VEZ+=(--sozinha); NA_VEZ+=(--); }
 exec 8>"$HOME/.cache/hefesto-bancada/maquina.trava"
-until flock -n 8; do
+until [ ${#NA_VEZ[@]} -gt 0 ] || flock -n 8; do
     ! quem_pediu_saiu || { echo "vm.sh: quem pediu saiu" >&2; exit 129; }
     [ "$SECONDS" -lt "$FILA" ] || { echo "vm.sh: outra máquina deste PC não saiu em $FILA s" >&2; exit 75; }
     sleep 1
 done
 timeout -k 5 300 nice -n 10 bash "$LA/modulos.sh" "$LA/arvore" "$HOME/.cache/hefesto-bancada/modulos" "$LA/modulos" </dev/null >&2 8>&- 9>&- \
     || echo "vm.sh: os módulos da árvore não saíram" >&2
-rm -rf "$SAI"; mkdir -p "$SAI"
 cat /sys/class/dmi/id/product_name > "$SAI/notebook.txt" 2>/dev/null || true
 if [ -n "$DE_FORA" ]; then
     ponto=$LA/raiz
@@ -116,18 +127,21 @@ python3 -I -m pip install -q --disable-pip-version-check --root-user-action igno
 bash /tmp/comando.sh > /tmp/saida/saida.txt 2>&1
 echo \$? > /tmp/saida/rc
 ENTRADA
-script -qec "timeout -k 5 $TETO vng --run $HOME/.local/share/hefesto-bancada/vmlinuz-$(uname -r) --disable-microvm --name bancada-$NOME --user root --cpus $NUCLEOS --memory $MEMORIA $DE_FORA --rwdir $SAI=$SAI --verbose -- bash $LA/entrada.sh" "$LA/kernel.txt" </dev/null >/dev/null 2>&1 8>&- 9>&- &
+"${NA_VEZ[@]}" bash -c 'exec "$@" 2>/dev/null' maquina script -qec "timeout -k 5 $TETO vng --run $HOME/.local/share/hefesto-bancada/vmlinuz-$(uname -r) --disable-microvm --name bancada-$NOME --user root --cpus $NUCLEOS --memory $MEMORIA $DE_FORA --rwdir $SAI=$SAI --verbose -- bash $LA/entrada.sh" "$LA/kernel.txt" </dev/null >/dev/null 8>&- 9>&- &
 VNG=$!
 while kill -0 "$VNG" 2>/dev/null; do
     ! quem_pediu_saiu || { echo "vm.sh: quem pediu saiu" >&2; exit 129; }
     sleep 0.2
 done
+wait "$VNG"
+VEIO=$?
 matar_a_maquina
 de_verdade() { [ -f "$1" ] && [ ! -L "$1" ]; }
 if de_verdade "$SAI/saida.txt"; then cat "$SAI/saida.txt"; fi
 SAIU=
 if de_verdade "$SAI/rc"; then SAIU=$(head -c 4 "$SAI/rc"); fi
 if [[ $SAIU =~ ^[0-9]+$ ]]; then exit "$SAIU"; fi
+if [ ${#NA_VEZ[@]} -gt 0 ] && [ "$VEIO" = 75 ]; then echo "vm.sh: a vez não chegou em $FILA s; nada rodou" >&2; exit 75; fi
 echo "vm.sh: a máquina não terminou o comando; o fim do kernel:" >&2
 tail -15 "$LA/kernel.txt" >&2
 exit 124
@@ -136,6 +150,8 @@ PONTA=$!
 wait "$PONTA" || RC=$?
 if [ -n "${BANCADA_TRAZER:-}" ]; then
     mkdir -p "$BANCADA_TRAZER"
-    rsync -rt --no-links "$ONDE:$LA.saida/" "$ONDE:$LA/kernel.txt" "$BANCADA_TRAZER/" || echo "vm.sh: a saída não veio de $ONDE" >&2
+    if ssh "$ONDE" "grep -qsx $$ $LA.saida/de-quem"; then
+        rsync -rt --no-links "$ONDE:$LA.saida/" "$ONDE:$LA/kernel.txt" "$BANCADA_TRAZER/" || echo "vm.sh: a saída não veio de $ONDE" >&2
+    else echo "vm.sh: a saída que está em $ONDE é de outra corrida; não veio" >&2; fi
 fi
 exit "$RC"

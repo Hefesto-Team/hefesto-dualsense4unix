@@ -135,7 +135,7 @@ def _casa_a_corrida(tmp_path: Path, vng: str, raiz: str = "", teto: str = "2") -
     confere = "" if raiz == "pacote" else '[ "$1" = -c ] && exit 0; '
     for qual, corpo in {
         "ssh": 'shift; cd "$HOME"; [ "$1" = "${1#bash}" ] && exec bash -c "$1"; exec $1', "rsync": "",
-        "python3": '[ "$3" = pip ] || { echo 3.12; exit; }; echo "$@" >> "$HOME/pip"; [ "$4" = install ] || mkdir -p "${11}"',
+        "python3": '[ "$1" = "${1%fila.py}" ] || exec /usr/bin/python3 "$@"; [ "$3" = pip ] || { echo 3.12; exit; }; echo "$@" >> "$HOME/pip"; [ "$4" = install ] || mkdir -p "${11}"',
         "curl": 'echo outro > "$5"', "sha256sum": f'{confere}exec /usr/bin/sha256sum "$@"',
         "script": 'shift; exec bash -c "$1"',
         "vng": f'echo "$@" > "$HOME/pedido"; cd "$HOME"; SAIDA={bloco}.saida; {vng}',
@@ -146,7 +146,7 @@ def _casa_a_corrida(tmp_path: Path, vng: str, raiz: str = "", teto: str = "2") -
         "args": ["bash", str(CASA_RAIZ / "scripts/bancada/vm.sh"), str(arvore), "--", "true"], "text": True,
         "stdout": subprocess.PIPE, "stderr": subprocess.PIPE,
         "env": {"PATH": f"{bins}:/usr/bin:/bin", "HOME": str(lar), "BANCADA_TETO_S": teto, "BANCADA_VEZ_S": "0.2",
-                "BANCADA_FILA_S": "1", "BANCADA_RAIZ": str(fora) if raiz in ("boa", "atalho") else ""}}
+                "BANCADA_FILA_S": "1", "BANCADA_FILA": str(tmp_path / "fila.py"), "BANCADA_RAIZ": str(fora) if raiz in ("boa", "atalho") else ""}}
 
 
 CASA_PRESA = 'setsid bash -c "echo \\$\\$ > pid; sleep 30; :" "$@" & sleep 30'
@@ -268,6 +268,38 @@ def test_casa_o_recibo_diz_quando_nenhum_modulo_da_casa_entrou() -> None:
     assert recibos["novo"]["onde"] == f"máquina virtual no N 1 ({rodar.SEM_MODULO})"
     assert contrato.sem_modulo_dito(recibos) == ["so-modulo", "so-notebook", "velho"]
     assert sorted(contrato.a_promover(recibos, {}, somas)) == sorted(mapa.corridas_de(recibos, somas)) == ["daqui", "novo"]
+
+
+@pytest.mark.parametrize("chega", [True, False])
+def test_casa_a_maquina_espera_a_vez_na_fila_dos_testes(tmp_path: Path, chega: bool) -> None:
+    lar, _, corrida = _casa_a_corrida(tmp_path, CASA_SETE)
+    (tmp_path / "fila.py").write_text(
+        "import subprocess, sys\nopen('pediu', 'w').write(' '.join(sys.argv[1:8]))\n"
+        f"sys.exit(subprocess.call(sys.argv[sys.argv.index('--') + 1:]) if {chega} else 75)")
+    corrida["env"]["BANCADA_ONDE"] = "pc"
+    with open(lar / ".cache/hefesto-bancada/maquina.trava", "w") as trava:
+        fcntl.flock(trava, fcntl.LOCK_EX)
+        feito = subprocess.run(**corrida, check=False, timeout=20)
+    assert (feito.returncode, (lar / "pedido").exists()) == ((7, True) if chega else (75, False)), feito.stderr
+    assert (lar / "pediu").read_text() == "segurar --tipo vm --nucleos 4 --mib 3072"
+
+
+@pytest.mark.parametrize("falta", ["fila", "trava", "maquina.trava", ""])
+def test_casa_quem_nao_teve_a_vez_nao_traz_a_saida_de_outra_corrida(tmp_path: Path, falta: str) -> None:
+    lar, bloco, corrida = _casa_a_corrida(tmp_path, CASA_SETE)
+    (tmp_path / "bin/rsync").write_text('#!/bin/bash\nexec /usr/bin/rsync "${@/#pc:/$HOME/}"\n')
+    velha, trazido = Path(f"{bloco}.saida"), tmp_path / "trazido"
+    velha.mkdir()
+    (velha / "operar.json").write_text('{"veredito": "passou"}')
+    corrida["env"] |= {"BANCADA_ONDE": "pc", "BANCADA_TRAZER": str(trazido), "BANCADA_SOZINHA": "1"}
+    if falta == "fila":
+        (tmp_path / "fila.py").write_text("import sys\nsys.exit(75 if '--sozinha' in sys.argv else 3)")
+    with open(bloco / "trava" if falta == "trava" else lar / f".cache/hefesto-bancada/{falta or 'livre'}", "w") as trava:
+        fcntl.flock(trava, fcntl.LOCK_EX)
+        feito = subprocess.run(**corrida, check=False, timeout=20)
+    assert feito.returncode == (75 if falta else 7), feito.stderr
+    assert (trazido / "rc").exists() is not bool(falta)
+    assert not (trazido / "operar.json").exists()
 
 
 def test_casa_quem_pede_a_maquina_e_morre_a_leva_junto(tmp_path: Path) -> None:

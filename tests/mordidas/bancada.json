@@ -318,8 +318,8 @@
   {
    "o_que": "uma máquina por vez em cada computador",
    "arquivo": "scripts/bancada/vm.sh",
-   "de": "until flock -n 8; do",
-   "para": "until true; do",
+   "de": "|| flock -n 8; do",
+   "para": "|| true; do",
    "antigos": []
   },
   {
@@ -2432,10 +2432,45 @@
    "de": "\"canal\": \"ipc.modo\", \"igual\": \"xbox\"",
    "para": "\"canal\": \"ipc.mudo\", \"igual\": \"xbox\"",
    "antigos": []
+  },
+  {
+   "o_que": "a máquina virtual pede a vez na fila dos testes",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "[ ! -s \"$LA/fila.py\" ] || NA_VEZ=(",
+   "para": "[ 1 ] || NA_VEZ=(",
+   "antigos": []
+  },
+  {
+   "o_que": "a vez que não chega é não medida",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "[ \"$VEIO\" = 75 ]",
+   "para": "false",
+   "antigos": []
+  },
+  {
+   "o_que": "quem fica na fila não deixa a saída da corrida anterior",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "rm -rf \"$SAI\"; mkdir -p \"$SAI\"\n",
+   "para": "mkdir -p \"$SAI\"\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a saída de outra corrida não vem",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "if ssh \"$ONDE\" \"grep -qsx $$ $LA.saida/de-quem\"; then",
+   "para": "if true; then",
+   "antigos": []
+  },
+  {
+   "o_que": "a prova que mede tempo pede a máquina só para ela",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "NA_VEZ+=(--sozinha)",
+   "para": "true",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 157424,
-  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras).; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê, e o aperto dado com o controle fora do ar (136 474 letras).; em 25/12/2026, as réguas da ausência no mesmo lugar, do jogador lido no aparelho, da ordem dos nós no jogo de mentira, do recibo de cada corrida, do som curto e do teto que vale para toda leitura pedem os testes que faltavam; em 26/12/2026, a volta comum que não escreve na árvore e a soma sem a forma de endereço (149064 letras); em 26/12/2026, a volta sem commit que não deixa recibo e a luz solta no rádio (150162 letras); em 26/12/2026, a construção, a entrega e a conferência dos módulos da árvore na máquina virtual (155603 letras); em 26/12/2026, o notebook e o módulo ditos no recibo (156335 letras); em 26/12/2026, o módulo que a construção não disse e a marca do que veio de fora da árvore (156745 letras); em 26/12, o endereço que o controle tem no ar (157424 letras)."
+  "valor": 159775,
+  "porque": "a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova; em 25/12/2026 entra o corte por prazo do comando que serve até ser parado; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê (135 712 letras).; a parada da máquina, a porta do rádio e a versão do Python dos pacotes ganharam prova Em 24/12, as réguas do medidor que junta os quatro pela hora do evento e abre o controle fora do fio que lê, e o aperto dado com o controle fora do ar (136 474 letras).; em 25/12/2026, as réguas da ausência no mesmo lugar, do jogador lido no aparelho, da ordem dos nós no jogo de mentira, do recibo de cada corrida, do som curto e do teto que vale para toda leitura pedem os testes que faltavam; em 26/12/2026, a volta comum que não escreve na árvore e a soma sem a forma de endereço (149064 letras); em 26/12/2026, a volta sem commit que não deixa recibo e a luz solta no rádio (150162 letras); em 26/12/2026, a construção, a entrega e a conferência dos módulos da árvore na máquina virtual (155603 letras); em 26/12/2026, o notebook e o módulo ditos no recibo (156335 letras); em 26/12/2026, o módulo que a construção não disse e a marca do que veio de fora da árvore (156745 letras); em 26/12, o endereço que o controle tem no ar (157424 letras).; em 26/12, a vez da máquina virtual na fila única e a saída velha que não se lê (159775 letras)."
  }
 }
