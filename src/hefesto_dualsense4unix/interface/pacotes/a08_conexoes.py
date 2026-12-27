@@ -506,7 +506,7 @@ def _o_movimento_da_central(cena: dict[str, Any] | None) -> Any:
     ap = next((a for a in aparelhos if a.get("id") == proposta.get("controle")), None)
     para = lugares.get(str(proposta.get("destino") or ""))
     de = lugares.get(str(ap.get("lugar") or "")) if ap is not None else None
-    if ap is None or para is None or de is None:
+    if ap is None or para is None or de is None or proposta.get("pelo_ruido"):
         return None
     evitados = _evitados_do_lugar(cena or {}, str(de["id"]))
     bons = None if evitados is None else ar_do_adaptador.CANAIS_DO_BT - len(evitados)
@@ -2667,7 +2667,9 @@ def _a_conta_fecha(cena: dict[str, Any], lid: str) -> bool:
 def reparticao_da_cena(cena: dict[str, Any]) -> Any:
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations import plano_de_radio
+    from hefesto_dualsense4unix.integrations.ruido_do_usb3 import RUIDO
 
+    ruidosos = {nome_do_jogador.mac(e) for e in RUIDO.adaptadores(esperar=False)}
     planos = {}
     pedem: list[str] = []
     for lug in cena.get("lugares", ()):
@@ -2675,7 +2677,7 @@ def reparticao_da_cena(cena: dict[str, Any]) -> Any:
         controles = _controles_no_radio(cena, lid)
         pedem += [str(a["id"]) for a in controles if a.get("pede_ponte")]
         planos[lid] = plano_de_radio.PlanoDoAdaptador(
-            endereco=lid,
+            endereco=lid, com_ruido=lid in ruidosos,
             orcamento=OrcamentoDoAdaptador(
                 adaptador=lid, n_max=n_max_do_lugar(cena, lid),
                 controles=tuple(ControleNoAr(str(a["id"]), ponte=a.get("ponte"))
@@ -5173,8 +5175,9 @@ def _a_proposta_da_cena(
         return None
     pelo_sinal = ({"pelo_sinal": True, "sinal_aqui": publicada.get("sinal_aqui"),
                    "sinal_la": publicada.get("sinal_la")} if publicada.get("pelo_sinal") else {})
+    pelo_ruido = {"pelo_ruido": True} if publicada.get("pelo_ruido") else {}
     return {"controle": dono["id"], "destino": nome_do_jogador.mac(publicada.get("destino")),
-            **pelo_sinal}
+            **pelo_sinal, **pelo_ruido}
 
 
 def _aparelhos_da_cena(ctx: Contexto, st: dict[str, Any], governador: dict[str, Any],

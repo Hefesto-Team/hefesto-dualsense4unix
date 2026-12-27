@@ -6154,6 +6154,21 @@ def test_o_leitor_que_parou_se_distingue_do_aparelho_que_calou(monkeypatch):
     assert mesa.linhas()[1]["voltas_vazias_no_pior"] == 100
 
 
+def test_o_minuto_com_buraco_chega_a_quem_propoe_o_adaptador(monkeypatch):
+    from hefesto_dualsense4unix.core.minutos_com_buraco import MinutosComBuraco
+
+    mesa = _MesaE16(monkeypatch, ConnectionType.BT)
+    minutos = MinutosComBuraco(relogio=lambda: mesa.t)
+    monkeypatch.setattr(be, "MINUTOS", minutos)
+    monkeypatch.setattr(be, "uniq_do_hidraw", lambda *_a, **_k: "aa:bb:cc:00:00:01")
+    monkeypatch.setattr(be, "_pulso_do_leitor",
+                        lambda _l, com_sinal=False: be.Pulso(recebidos=7, sinal=-31))
+    for esperado in (frozenset(), {"aabbcc000001"}):
+        mesa.calar(0.30, 75)
+        mesa.passar(be.BURACO_DA_ENTRADA_JANELA_SEC)
+        assert minutos.repetidos(acima_de_dbm=-48) == esperado
+
+
 @_com_o_c_do_hidapi
 @pytest.mark.parametrize(("nome", "con"), TRANSPORTES, ids=[t[0] for t in TRANSPORTES])
 def test_a_janela_sem_buraco_nao_escreve_nada(monkeypatch, nome, con):

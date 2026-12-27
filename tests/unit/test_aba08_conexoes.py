@@ -1739,6 +1739,39 @@ def test_os_controles_amontoados_acendem_a_lampada_e_o_equilibrar_tem_o_que_perg
         assert 'class="lampada"' in a08_lista.html_do_lugar(lug, na_tela)
 
 
+def test_a_proposta_pelo_ruido_usa_o_mover_de_sempre_sem_cartao_que_diga_outra_causa(
+    a08_lista, monkeypatch
+):
+    _montar(a08_lista, monkeypatch)
+    onde = {VERMELHO: 0, AZUL: 1}
+    destino = _id(ADAPTADORES_DA_TELA[2])
+    proposta = {"controle": rm.uniq(AZUL), "destino": ADAPTADORES_DA_TELA[2]}
+    cenas = [_cena(a08_lista, _estado(onde, central={
+        "movimentos": [], "proposta": {**proposta, "pelo_ruido": ruido}})) for ruido in (False, True)]
+    cartoes = [f'data-destino="{destino}"' in a08_lista._html_das_dicas([], c) for c in cenas]
+    assert cartoes == [True, False]
+    moldes = [a08_lista.html_dos_moldes(c) for c in cenas]
+    assert moldes[0] == moldes[1]
+    assert f'data-destino="{destino}" data-sim="Mover"' in moldes[1]
+    assert a08_lista.equilibrar_radio(None, {}, None) == {"armou": True}
+
+
+def test_o_conectar_da_tela_propoe_o_adaptador_longe_do_usb3(a08_lista, monkeypatch):
+    from hefesto_dualsense4unix.integrations.ruido_do_usb3 import RUIDO
+
+    _montar(a08_lista, monkeypatch)
+    for no_hub, limpo in ((0, 1), (1, 0)):
+        monkeypatch.setattr(RUIDO, "adaptadores", lambda *, esperar=True, n=no_hub: frozenset(
+            {ADAPTADORES_DA_TELA[n].replace(":", "")}))
+        assert _cena(a08_lista, _estado({}))["destino_da_central"] == _id(ADAPTADORES_DA_TELA[limpo])
+        cheia = _cena(a08_lista, _estado({c: 2 for c in QUATRO}, pontes={c: "som" for c in QUATRO}))
+        for ap in cheia["aparelhos"]:
+            ap["pede_ponte"] = True
+        cheia["teto_publicado"] = {_id(ADAPTADORES_DA_TELA[2]): 2}
+        lotado = {a.destino for a in a08_lista.reparticao_da_cena(cheia).assentos if not a.fica}
+        assert lotado == {_id(ADAPTADORES_DA_TELA[limpo])}
+
+
 def test_sem_proposta_o_equilibrar_treme(a08_lista, monkeypatch):
     _montar(a08_lista, monkeypatch)
     cena = _cena(a08_lista, _estado({VERMELHO: 0, AZUL: 0, VERDE: 1, ROXO: 2}))

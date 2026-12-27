@@ -582,6 +582,69 @@
    "de": "            self._contar_o_silencio(t)\n            return\n        vinha_andando",
    "para": "            return\n        vinha_andando",
    "antigos": []
+  },
+  {
+   "o_que": "o destino pesa o USB 3.0 no mesmo hub antes da folga e do endereço",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/plano_de_radio.py",
+   "de": "p.vaga_de_ponte <= 0, p.com_ruido,",
+   "para": "p.vaga_de_ponte <= 0, False,",
+   "antigos": []
+  },
+  {
+   "o_que": "o adaptador limpo sem vaga cede a vez ao do hub com USB 3.0",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/plano_de_radio.py",
+   "de": "p.vaga_de_ponte <= 0, p.com_ruido,",
+   "para": "False, p.com_ruido,",
+   "antigos": []
+  },
+  {
+   "o_que": "o buraco repetido no hub com USB 3.0 propõe o adaptador limpo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/plano_de_radio.py",
+   "de": "        return (_ordem_pelo_ruido(reais, com_buraco, varrendo=varrendo)\n                or _ordem_que_equilibra(reais, varrendo=varrendo))",
+   "para": "        return _ordem_que_equilibra(reais, varrendo=varrendo)",
+   "antigos": []
+  },
+  {
+   "o_que": "o buraco em adaptador sem USB 3.0 no hub não propõe mover",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/plano_de_radio.py",
+   "de": "        if not origem.com_ruido or origem.orcamento is None:",
+   "para": "        if origem.orcamento is None:",
+   "antigos": []
+  },
+  {
+   "o_que": "o equilíbrio não leva ao hub com USB 3.0 quem está limpo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/plano_de_radio.py",
+   "de": "        if destino.com_ruido and not origem.com_ruido:\n            continue\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o buraco com pacotes chegando não conta como ruído",
+   "arquivo": "src/hefesto_dualsense4unix/core/minutos_com_buraco.py",
+   "de": "        if recebidos > PACOTES_DE_QUEM_NAO_RECEBE:\n            return\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o buraco com sinal fraco não conta como ruído",
+   "arquivo": "src/hefesto_dualsense4unix/core/minutos_com_buraco.py",
+   "de": "quando >= desde and sinal > acima_de_dbm",
+   "para": "quando >= desde",
+   "antigos": []
+  },
+  {
+   "o_que": "o minuto com buraco vence",
+   "arquivo": "src/hefesto_dualsense4unix/core/minutos_com_buraco.py",
+   "de": "quando >= desde and sinal > acima_de_dbm",
+   "para": "sinal > acima_de_dbm",
+   "antigos": []
+  },
+  {
+   "o_que": "o adaptador lido antes de ter endereço se relê",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/ruido_do_usb3.py",
+   "de": "math.inf if completo else",
+   "para": "math.inf if agora else",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -591,7 +654,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 468785,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia entram a escrita de prova da fila e a parada com tráfego de outro aparelho: 467072 letras. Em 25/12 entra o controle rebatizado reconhecido pelo nome de fábrica, em três casos com três mordidas, no lugar do teste do clone: 467758 letras.; em 25/12/2026, o contador de engasgos do mouse ganhou a régua dele: 468682 Em 25/12 entrou o caso de quem vinha com o mouse devagar e acelera."
+  "valor": 476124,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia entram a escrita de prova da fila e a parada com tráfego de outro aparelho: 467072 letras. Em 25/12 entra o controle rebatizado reconhecido pelo nome de fábrica, em três casos com três mordidas, no lugar do teste do clone: 467758 letras.; em 25/12/2026, o contador de engasgos do mouse ganhou a régua dele: 468682 Em 25/12 entrou o caso de quem vinha com o mouse devagar e acelera. Em 27/12/2026 entra a régua do adaptador que divide o hub com aparelho USB 3.0, com a árvore de mentira: 476124 letras."
  }
 }

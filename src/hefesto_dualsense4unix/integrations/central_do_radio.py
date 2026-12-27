@@ -9,6 +9,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Protocol
 
+from hefesto_dualsense4unix.core.minutos_com_buraco import MINUTOS
 from hefesto_dualsense4unix.core.numeros_da_sony import (
     PID_DUALSENSE_EDGE_TEXTO,
     PID_DUALSENSE_TEXTO,
@@ -32,6 +33,8 @@ from hefesto_dualsense4unix.integrations.gesto_de_pareamento import (
     e_controle,
 )
 from hefesto_dualsense4unix.integrations.gesto_de_reconexao import mascarar, tem_hid_no_kernel
+from hefesto_dualsense4unix.integrations.radio_da_mesa import SINAL_QUE_ATRASA_DBM
+from hefesto_dualsense4unix.integrations.ruido_do_usb3 import RUIDO
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.nome_do_controle import e_nome_de_fabrica, nomes_guardados
 
@@ -953,6 +956,7 @@ class CentralDoRadio:
             self._ultimos_controles,
             ar=ar,
             adaptadores=[a.endereco for a in adaptadores or ()],
+            ruidosos=RUIDO.adaptadores(esperar=esperar),
             **self._sysfs,
         )
         return planos, varrendo
@@ -972,7 +976,8 @@ class CentralDoRadio:
             return None
         planos, varrendo = self._planos(ar, esperar=esperar)
         return plano_de_radio.ordem_de_redistribuicao(
-            planos, varrendo=varrendo, ouvidos=self._ouvidos_publicados()
+            planos, varrendo=varrendo, ouvidos=self._ouvidos_publicados(),
+            com_buraco=MINUTOS.repetidos(acima_de_dbm=SINAL_QUE_ATRASA_DBM),
         )
 
     def conhecer(self, controles: Iterable[Mapping[str, Any]]) -> None:

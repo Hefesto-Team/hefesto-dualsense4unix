@@ -144,7 +144,7 @@ def _plastico_dos_hubs(
     return saida
 
 
-def radio_largo_no_mesmo_hub(leitura: Leitura) -> Ordem | None:
+def radios_largos_por_adaptador(leitura: Leitura) -> list[tuple[Aparelho, Aparelho]]:
     largos = [
         aparelho
         for aparelho in leitura.censo.conectados()
@@ -153,12 +153,16 @@ def radio_largo_no_mesmo_hub(leitura: Leitura) -> Ordem | None:
         and not _e_bluetooth(aparelho)
     ]
     adaptadores = _bluetooth_do_censo(leitura.censo)
-    pares = [
+    return [
         (largo, dongle)
         for largo in largos
         for dongle in adaptadores
         if mesmo_hub_fisico(leitura, largo, dongle)
     ]
+
+
+def radio_largo_no_mesmo_hub(leitura: Leitura) -> Ordem | None:
+    pares = radios_largos_por_adaptador(leitura)
     if not pares:
         return None
     alvo, _acusador = next((par for par in pares if not par[0].soldado), pares[0])

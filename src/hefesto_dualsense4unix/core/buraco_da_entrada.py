@@ -8,6 +8,7 @@ from typing import Any
 from pydualsense.enums import ConnectionType
 
 from hefesto_dualsense4unix.core.atraso_da_entrada import ATRASOS
+from hefesto_dualsense4unix.core.minutos_com_buraco import MINUTOS
 from hefesto_dualsense4unix.core.physical_report_reader import uniq_do_hidraw
 from hefesto_dualsense4unix.core.pulso_do_radio import SEM_PULSO, Pulso, pulso_do_radio
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -96,6 +97,9 @@ def _fechar_a_janela_do_buraco(leitor: Any, conta: _BuracoDaEntrada, agora: floa
     conta.pior_sec = 0.0
     if not vezes:
         return
+    sinal = _pulso_do_leitor(leitor, com_sinal=True).sinal
+    if conta.uniq:
+        MINUTOS.anotar(conta.uniq, recebidos=recebidos, sinal=sinal)
     logger.info(
         "entrada_buraco_minuto",
         path=getattr(leitor, "_pinned_path", None),
@@ -104,7 +108,7 @@ def _fechar_a_janela_do_buraco(leitor: Any, conta: _BuracoDaEntrada, agora: floa
         pior_ms=round(pior * 1000),
         voltas_vazias_no_pior=voltas,
         no_adaptador_no_pior=recebidos,
-        sinal=_pulso_do_leitor(leitor, com_sinal=True).sinal,
+        sinal=sinal,
         janela_s=round(agora - desde),
     )
 

@@ -28,6 +28,7 @@ from hefesto_dualsense4unix.integrations.radio_da_mesa import (
     orcamento_por_adaptador,
     palavra_das_pontes,
 )
+from hefesto_dualsense4unix.integrations.ruido_do_usb3 import RUIDO
 from hefesto_dualsense4unix.integrations.usb_pai import RAIZ_HIDRAW
 
 SEM_NUMERO = "Sem número ainda"
@@ -47,6 +48,7 @@ class PlanoDoAdaptador:
     agora: Ocupacao = field(default_factory=Ocupacao)
     planejada: Ocupacao = field(default_factory=Ocupacao)
     orcamento: OrcamentoDoAdaptador | None = None
+    com_ruido: bool = False
 
     @property
     def pontes(self) -> int:
@@ -98,6 +100,7 @@ class Redistribuicao:
     pontes_no_destino_depois: int
     n_max: int
     pelo_sinal: bool = False
+    pelo_ruido: bool = False
     sinal_aqui: int | None = None
     sinal_la: int | None = None
 
@@ -111,6 +114,7 @@ class Redistribuicao:
             "pontes_no_destino_depois": self.pontes_no_destino_depois,
             "n_max": self.n_max,
             "pelo_sinal": self.pelo_sinal,
+            "pelo_ruido": self.pelo_ruido,
             "sinal_aqui": self.sinal_aqui,
             "sinal_la": self.sinal_la,
         }
@@ -128,6 +132,12 @@ MARGEM_DO_SINAL_QUE_COMPENSA_DBM = 8
 POR_QUE_IMPORTA_O_SINAL = (
     "o sinal do controle está fraco neste adaptador e o outro o ouve melhor: mais perto do "
     "rádio certo, o botão e o som chegam sem atraso."
+)
+
+
+POR_QUE_IMPORTA_O_RUIDO = (
+    "o USB 3.0 emite ruído na faixa de 2,4 GHz, a dos controles: longe dele, o comando "
+    "chega sem sumir."
 )
 
 
@@ -174,6 +184,7 @@ def plano_por_adaptador(
     ar: Mapping[str, Any] | None = None,
     n_max: int | None = None,
     adaptadores: Iterable[str] = (),
+    ruidosos: Iterable[str] | None = None,
     raiz: str = RAIZ_HIDRAW,
     listar: Callable[[str], list[str]] = os.listdir,
     ler: Callable[[str], str] | None = None,
@@ -203,6 +214,9 @@ def plano_por_adaptador(
     orcamentos = orcamento_por_adaptador(
         conectados, ar=ar, n_max=n_max, raiz=raiz, listar=listar, ler=ler
     )
+
+    com_ruido = {
+        _hex(e) for e in (RUIDO.adaptadores(esperar=False) if ruidosos is None else ruidosos)}
 
     juntos: dict[str, dict[str, Any]] = {}
 
@@ -241,6 +255,7 @@ def plano_por_adaptador(
             planejada=dados["planejada"],
             orcamento=orcamentos.get(endereco)
             or OrcamentoDoAdaptador(adaptador=endereco, n_max=n_max_do_adaptador(0, teto=n_max)),
+            com_ruido=_hex(endereco) in com_ruido,
         )
         for endereco, dados in juntos.items()
     }
@@ -268,7 +283,8 @@ def ordem_dos_destinos(
     ]
     return sorted(
         candidatos,
-        key=lambda p: (_hex(p.endereco) in em_busca, -p.vaga_de_ponte, p.no_ar, p.endereco),
+        key=lambda p: (_hex(p.endereco) in em_busca, p.vaga_de_ponte <= 0, p.com_ruido,
+                       -p.vaga_de_ponte, p.no_ar, p.endereco),
     )
 
 
@@ -322,9 +338,11 @@ def _melhor_lugar_pelo_sinal(
                 if controle.ponte and destino.pontes + 1 > destino.n_max:
                     continue
                 candidato = _MelhorLugar(origem, controle, destino, aqui, la)
-                if melhor is None or (aqui, -la, origem.endereco, controle.uniq) < (
-                    melhor.sinal_aqui, -melhor.sinal_la, melhor.origem.endereco,
-                    melhor.controle.uniq,
+                if melhor is None or (
+                    destino.com_ruido, aqui, -la, origem.endereco, controle.uniq
+                ) < (
+                    melhor.destino.com_ruido, melhor.sinal_aqui, -melhor.sinal_la,
+                    melhor.origem.endereco, melhor.controle.uniq,
                 ):
                     melhor = candidato
     return melhor
@@ -359,11 +377,53 @@ def _ordem_pelo_sinal(lugar: _MelhorLugar) -> Redistribuicao:
     )
 
 
+def _ordem_pelo_ruido(
+    reais: Mapping[str, PlanoDoAdaptador],
+    com_buraco: Iterable[str],
+    *,
+    varrendo: Iterable[str] | None = None,
+) -> Redistribuicao | None:
+    engasgam = {_hex(u) for u in com_buraco}
+    if not engasgam:
+        return None
+    destinos = [d for d in ordem_dos_destinos(reais, varrendo=varrendo) if not d.com_ruido]
+    for origem in sorted(reais.values(), key=lambda p: p.endereco):
+        if not origem.com_ruido or origem.orcamento is None:
+            continue
+        for controle in origem.orcamento.controles:
+            if not controle.uniq or _hex(controle.uniq) not in engasgam:
+                continue
+            leva = 1 if controle.ponte else 0
+            destino = next((d for d in destinos if d.pontes + leva <= d.n_max), None)
+            if destino is None:
+                continue
+            return Redistribuicao(
+                origem=origem.endereco,
+                destino=destino.endereco,
+                origem_na_tela=origem.nome_na_tela,
+                destino_na_tela=destino.nome_na_tela,
+                o_que_eu_vi=(
+                    f'a entrada de um controle some no "{origem.nome_na_tela}", com sinal forte '
+                    "e um aparelho USB 3.0 no mesmo hub."
+                ),
+                por_que_importa=POR_QUE_IMPORTA_O_RUIDO,
+                ganho_esperado=f'o "{destino.nome_na_tela}" não divide o hub com USB 3.0.',
+                controle=controle.uniq,
+                modo=str(controle.ponte or ""),
+                pontes_na_origem_depois=origem.pontes - leva,
+                pontes_no_destino_depois=destino.pontes + leva,
+                n_max=origem.n_max,
+                pelo_ruido=True,
+            )
+    return None
+
+
 def ordem_de_redistribuicao(
     planos: Mapping[str, PlanoDoAdaptador],
     *,
     varrendo: Iterable[str] | None = None,
     ouvidos: Mapping[str, Mapping[str, int]] | None = None,
+    com_buraco: Iterable[str] = (),
 ) -> Redistribuicao | None:
     reais = {
         endereco: plano
@@ -378,7 +438,8 @@ def ordem_de_redistribuicao(
         lugar = _melhor_lugar_pelo_sinal(reais, ouvidos)
         if lugar is not None:
             return _ordem_pelo_sinal(lugar)
-        return _ordem_que_equilibra(reais, varrendo=varrendo)
+        return (_ordem_pelo_ruido(reais, com_buraco, varrendo=varrendo)
+                or _ordem_que_equilibra(reais, varrendo=varrendo))
     origem = alem[0]
     lugar = _melhor_lugar_pelo_sinal(reais, ouvidos, origens=[origem], so_com_ponte=True)
     if lugar is not None:
@@ -441,6 +502,8 @@ def _ordem_que_equilibra(
         return None
     controle, modo = quem
     for destino in ordem_dos_destinos(reais, varrendo=varrendo, exceto=origem.endereco):
+        if destino.com_ruido and not origem.com_ruido:
+            continue
         if origem.no_ar - destino.no_ar < DIFERENCA_QUE_EQUILIBRA:
             continue
         if modo and destino.pontes + 1 > destino.n_max:
@@ -538,7 +601,8 @@ def _sentar_todos(
             sobra.append((controle, origem))
     for controle, origem in sobra:
         livres = [e for e in destinos if e != origem and lotacoes[e].senta_mais_um()]
-        destino = min(livres, key=lambda e: lotacoes[e].pontes) if livres else ""
+        destino = min(
+            livres, key=lambda e: (reais[e].com_ruido, lotacoes[e].pontes)) if livres else ""
         if destino:
             lotacoes[destino].sentar()
         assentos.append(Assento(controle.uniq, origem, destino))

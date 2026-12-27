@@ -10473,6 +10473,156 @@ def test_o_equilibrar_da_central_propoe_pelo_sinal_que_o_dono_ouviu() -> None:
     assert central.propor(esperar=False) is None, "sem leitura do ar a proposta é a de contagem"
 
 
+NO_HUB, DIRETA, TRASEIRA = "3-1.1.4", "3-4", "1-5"
+
+
+def _arvore_do_ruido(
+    monkeypatch: pytest.MonkeyPatch, portas: dict[str, str], *, pendrive: bool = True
+) -> None:
+    from hefesto_dualsense4unix.integrations import censo_do_barramento, entradas_do_gabinete
+    from hefesto_dualsense4unix.integrations import mesa_de_radio, ruido_do_usb3
+    from tests.unit import ensaio_das_ordens as ensaio
+
+    def bluetooth(nome: str) -> Any:
+        return ensaio.aparelho(nome, pai=f"usb{nome[0]}", busnum=int(nome[0]), devpath=nome[2:],
+                               classe="e0", subclasse="01", protocolo="01")
+
+    mais = [bluetooth(nome) for nome in portas.values() if nome != NO_HUB]
+    if pendrive:
+        mais.append(ensaio.aparelho("4-1.3", pai="4-1", busnum=4, devpath="1.3", classe="08",
+                                    pci=ensaio.PCI_DO_HUB, atras_de_hub=True, velocidade=5000.0))
+    censo = ensaio.censo(sem=("3-1.2", "4-1.1.2"), mais=tuple(mais))
+    monkeypatch.setattr(censo_do_barramento, "ler_o_barramento", lambda: censo)
+    monkeypatch.setattr(entradas_do_gabinete, "listar_entradas", ensaio.entradas)
+    monkeypatch.setattr(mesa_de_radio, "adaptadores_bluetooth", lambda: [
+        mesa_de_radio.Adaptador(interface=f"hci{n}", no=f"{ensaio.RAIZ}/{nome}")
+        for n, nome in enumerate(portas.values())])
+    monkeypatch.setattr(ruido_do_usb3, "adaptadores_na_mesa",
+                        lambda: {f"hci{n}": e for n, e in enumerate(portas)})
+    ruido = ruido_do_usb3.RuidoDoUsb3(retrato=lambda: frozenset({("mentira", 1)}))
+    ruido.adaptadores()
+    monkeypatch.setattr(cr, "RUIDO", ruido)
+    monkeypatch.setattr(plano, "RUIDO", ruido)
+
+
+def _central_do_ruido(enderecos: Any, varrendo: tuple[str, ...] = ()) -> cr.CentralDoRadio:
+    adaptadores = tuple(
+        bd.AdaptadorDoBluez(caminho=f"/org/bluez/hci{n}", hci=f"hci{n}", endereco=e,
+                            varrendo=e in varrendo) for n, e in enumerate(enderecos))
+    dono = SimpleNamespace(
+        pode_perguntar=lambda: True, atende_o_proprio_pareamento=True,
+        adaptadores=lambda: adaptadores, aparelhos=lambda: [])
+    central = cr.CentralDoRadio(dono=dono, onde_esta=lambda _u: "",  # type: ignore[arg-type]
+                                sysfs={"listar": lambda _p: [], "raiz": "/nao/existe"})
+    central._dono_visto = dono  # type: ignore[assignment]
+    return central
+
+
+def _no_ar_a25(uniq: str, adaptador: str, ponte: str | None = None) -> dict[str, Any]:
+    return {"uniq": uniq, "transport": "bt", "connected": True, "adaptador": adaptador,
+            "ponte_do_radio": ponte}
+
+
+@pytest.mark.parametrize("portas", [
+    {SALA: NO_HUB, QUARTO: DIRETA},
+    {QUARTO: NO_HUB, SALA: DIRETA},
+    {SALA: NO_HUB, QUARTO: DIRETA, VARANDA: TRASEIRA},
+    {VARANDA: NO_HUB, SALA: DIRETA, QUARTO: TRASEIRA},
+], ids=["dois", "dois-trocados", "tres", "tres-trocados"])
+def test_o_controle_novo_nao_nasce_no_adaptador_do_hub_com_usb3(
+    monkeypatch: pytest.MonkeyPatch, portas: dict[str, str]
+) -> None:
+    no_hub = next(e for e, nome in portas.items() if nome == NO_HUB)
+    limpos = [e for e in portas if e != no_hub]
+    _arvore_do_ruido(monkeypatch, portas)
+    central = _central_do_ruido(portas)
+    for controles in ([], [_no_ar_a25(FORTE, e) for e in limpos],
+                      [_no_ar_a25(u, limpos[0], "som") for u in (FORTE, OUTRO)]):
+        assert central.escolher_destino(controles=controles) in limpos
+    assert cr.CentralDoRadio.escolher_destino(
+        _central_do_ruido(portas, varrendo=tuple(limpos)), controles=[]) == no_hub
+
+
+def test_sem_o_usb3_no_hub_ou_com_um_adaptador_so_a_escolha_segue_como_era(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _arvore_do_ruido(monkeypatch, {SALA: NO_HUB, QUARTO: DIRETA}, pendrive=False)
+    assert _central_do_ruido((SALA, QUARTO)).escolher_destino(controles=[]) == SALA
+    _arvore_do_ruido(monkeypatch, {SALA: NO_HUB})
+    sozinha = _central_do_ruido((SALA,))
+    assert sozinha.escolher_destino(controles=[]) == SALA
+    assert sozinha.propor([_no_ar_a25(FORTE, SALA)]) is None
+
+
+def test_o_limpo_sem_vaga_de_ponte_cede_a_vez_ao_do_hub() -> None:
+    cheio = _plano(QUARTO_A25, (_controle_a25(OUTRO, -30), _controle_a25(ULTIMO, -30)))
+    do_hub = dataclasses.replace(_plano(SALA_A25, ()), com_ruido=True)
+    ordem = plano.ordem_dos_destinos({SALA_A25: do_hub, QUARTO_A25: cheio})
+    assert [p.endereco for p in ordem] == [SALA_A25, QUARTO_A25]
+
+
+def _mesa_do_hub(a: Any, b: Any, *, ruidosos: tuple[str, ...] = (SALA_A25,)) -> Any:
+    return {e: dataclasses.replace(p, com_ruido=e in ruidosos)
+            for e, p in _mesa_a25(a, b).items()}
+
+
+def test_dois_minutos_com_buraco_no_hub_com_usb3_propoem_o_adaptador_limpo(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.core.minutos_com_buraco import MinutosComBuraco
+
+    _arvore_do_ruido(monkeypatch, {SALA: NO_HUB, QUARTO: DIRETA})
+    relogio = rm.Relogio()
+    minutos = MinutosComBuraco(relogio=relogio)
+    monkeypatch.setattr(cr, "MINUTOS", minutos)
+    central = _central_do_ruido((SALA, QUARTO))
+    controles = [_no_ar_a25(FORTE, QUARTO), _no_ar_a25(ULTIMO, SALA)]
+    minutos.anotar(ULTIMO, recebidos=0, sinal=-31)
+    assert central.propor(controles) is None, "um minuto só não prova o ruído"
+    minutos.anotar(ULTIMO, recebidos=40, sinal=-31)
+    minutos.anotar(ULTIMO, recebidos=None, sinal=-31)
+    assert central.propor(controles) is None, "o rádio que recebe não está calado pelo ruído"
+    relogio.dormir(60.0)
+    minutos.anotar(ULTIMO, recebidos=0, sinal=-35)
+    ordem = central.propor(controles)
+    assert ordem is not None
+    assert (ordem.controle, ordem.origem, ordem.destino) == (ULTIMO, SALA, QUARTO)
+    assert ordem.publicar()["pelo_ruido"] is True
+    assert central.propor([_no_ar_a25(FORTE, SALA), _no_ar_a25(ULTIMO, QUARTO)]) is None
+    relogio.dormir(601.0)
+    assert central.propor(controles) is None, "o buraco velho não vale para sempre"
+    for _ in range(2):
+        minutos.anotar(ULTIMO, recebidos=0, sinal=-60)
+    assert central.propor(controles) is None, "o sinal fraco tem outra causa"
+
+
+def test_o_equilibrio_nao_leva_quem_esta_limpo_para_o_hub_com_usb3() -> None:
+    tres = tuple(_controle_a25(u, -30, None) for u in (FORTE, OUTRO, ULTIMO))
+    assert _ordem(_mesa_do_hub((), tres)) is None
+    assert _ordem(_mesa_do_hub((), tres, ruidosos=())) is not None
+    assert _ordem(_mesa_do_hub(tres, ())).destino == QUARTO_A25
+
+
+def test_o_ruido_se_rele_so_quando_o_barramento_muda_ou_falta_endereco() -> None:
+    from hefesto_dualsense4unix.integrations import ruido_do_usb3
+
+    leituras = [(frozenset[str](), False), (frozenset({"a"}), True), (frozenset[str](), True)]
+    retrato, relogio, lidas = [frozenset({("x", 1)})], rm.Relogio(), []
+
+    def ler() -> Any:
+        lidas.append(1)
+        return leituras[len(lidas) - 1]
+
+    ruido = ruido_do_usb3.RuidoDoUsb3(ler, lambda: retrato[0], relogio)
+    assert ruido.adaptadores() == ruido.adaptadores() == frozenset() and len(lidas) == 1
+    relogio.dormir(ruido_do_usb3.SEM_ENDERECO_RELE_EM_S)
+    assert ruido.adaptadores() == {"a"}, "o adaptador que ganhou endereço ficou por limpo"
+    relogio.dormir(3600.0)
+    assert ruido.adaptadores() == {"a"} and len(lidas) == 2
+    retrato[0] = frozenset({("x", 2)})
+    assert ruido.adaptadores() == frozenset() and len(lidas) == 3
+
+
 def test_o_sinal_que_o_state_full_publica_chega_ao_equilibrar_sem_dubles_no_meio() -> None:
 
     def entrada(uniq: str, adaptador: str, sinal: int | None, slot: int) -> dict[str, Any]:
