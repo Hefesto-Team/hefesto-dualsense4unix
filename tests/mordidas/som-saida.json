@@ -815,11 +815,25 @@
    "de": "    bases[dono] = base or false\n",
    "para": "    bases[dono] = base\n",
    "antigos": []
+  },
+  {
+   "o_que": "o nome dado com o som parado chega ao alto-falante",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "                and not self._ha_nome_a_trocar(gerenciador)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o nome dado com o som parado chega aos motores",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": " or any(\n            callable(velho) and velho() is True for velho in velhos)\n",
+   "para": "\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 338890,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia, a régua da saída escolhida que se lê na hora (315 406 letras). Em 26/12, a régua dos motores do som do jogo que nascem em zero (316 897 letras). Ainda em 26/12, a régua dos nomes do som, do rótulo sem acento e do nome dado ao controle (2 200 letras). No mesmo dia, a régua do curador da háptica que vê as placas (596 letras). No mesmo dia, a régua de quem vê cada nó de som (7328 letras). No mesmo dia, a régua do instalador que põe e tira a regra (2067 letras). No mesmo dia, a régua do uninstall que tira as peças do som (1379 letras). No mesmo dia, a régua do nó escondido que o fluxo do jogo usa (2177 letras). Em 27/12, a régua da permissão de base de cada cliente do som (2365 letras). No mesmo dia, a régua do microfone sem filtro à vista do jogo (375 letras). No mesmo dia, a régua da placa casada com o controle dela e da permissão que não sobe (3180 letras)."
+  "valor": 340023,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia, a régua da saída escolhida que se lê na hora (315 406 letras). Em 26/12, a régua dos motores do som do jogo que nascem em zero (316 897 letras). Ainda em 26/12, a régua dos nomes do som, do rótulo sem acento e do nome dado ao controle (2 200 letras). No mesmo dia, a régua do curador da háptica que vê as placas (596 letras). No mesmo dia, a régua de quem vê cada nó de som (7328 letras). No mesmo dia, a régua do instalador que põe e tira a regra (2067 letras). No mesmo dia, a régua do uninstall que tira as peças do som (1379 letras). No mesmo dia, a régua do nó escondido que o fluxo do jogo usa (2177 letras). Em 27/12, a régua da permissão de base de cada cliente do som (2365 letras). No mesmo dia, a régua do microfone sem filtro à vista do jogo (375 letras). No mesmo dia, a régua da placa casada com o controle dela e da permissão que não sobe (3180 letras). No mesmo dia, a régua do nome dado com o som parado (1133 letras)."
  }
 }

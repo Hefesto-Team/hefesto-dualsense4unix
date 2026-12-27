@@ -2776,7 +2776,11 @@ class AltoFalanteSubsystem:
         while not self._parar.is_set():
             with self._passos_da_volta().isolado("som.retrato"):
                 self._fontes_do_perfil()
-            if self._pela_rede and self._assinatura == self._assinatura_da_volta(gerenciador):
+            if (
+                self._pela_rede
+                and self._assinatura == self._assinatura_da_volta(gerenciador)
+                and not self._ha_nome_a_trocar(gerenciador)
+            ):
                 self._contar("som.volta.puladas")
             else:
                 from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
@@ -2790,6 +2794,13 @@ class AltoFalanteSubsystem:
                 self._assinatura = self._assinatura_da_volta(gerenciador)
             if self._esperar_a_mesa_do_som(gerenciador):
                 return
+
+    def _ha_nome_a_trocar(self, gerenciador: Any) -> bool:
+        espera = getattr(gerenciador, "o_nome_espera", None)
+        nos = list(getattr(gerenciador, "nos", {}) or {}) if callable(espera) else []
+        velhos = [getattr(e, "rotulo_envelheceu", None) for e in list(self._endpoints.values())]
+        return any(espera(u) is True for u in nos) or any(
+            callable(velho) and velho() is True for velho in velhos)
 
     def _contar(self, contador: str) -> None:
         bump = getattr(self._store, "bump", None)

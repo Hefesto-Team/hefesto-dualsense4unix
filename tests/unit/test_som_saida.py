@@ -8032,6 +8032,30 @@ def test_o_nome_dado_ao_controle_e_o_que_o_som_mostra(
     assert bt.rotulo_envelheceu(f"{peca} do Controle 3 {SONY}", dito) is (no_som != "do Controle")
 
 
+@pytest.mark.parametrize(("peca", "dado", "voltas"), [
+    ("Alto-falante", "", 0), ("Alto-falante", "Roxinho", 1), ("Motores", "", 0), ("Motores", "Roxinho", 1),
+])
+def test_o_nome_dado_com_o_som_parado_chega_a_peca_na_volta_seguinte(
+    peca: str, dado: str, voltas: int, dados: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    uniq = MESA_DOS_NOMES[2]
+    sub, ger = mod.AltoFalanteSubsystem(), GerenciadorDeNosDeSom()
+    if peca == "Motores":
+        motores = eh.EndpointDeHaptica(uniq=uniq, ancora=SimpleNamespace(syspath="x"))
+        motores._module_id, motores.rotulo = "7", motores.rotulo_de_agora()
+        sub._endpoints["m"] = motores
+    else:
+        ger._nos[uniq] = SimpleNamespace(descricao=PECAS[peca](uniq))
+    dados[uniq] = dado
+    feitas: list[Any] = []
+    sub._gerenciador, sub._pela_rede, sub._assinatura = ger, True, ("parada",)
+    monkeypatch.setattr(sub, "_assinatura_da_volta", lambda _g: ("parada",))
+    monkeypatch.setattr(sub, "_reconciliar", feitas.append)
+    monkeypatch.setattr(sub, "_esperar_a_mesa_do_som", lambda _g: True)
+    sub._loop()
+    assert len(feitas) == voltas
+
+
 LETRAS_NO_MENU_DO_JOGO = 28
 
 
