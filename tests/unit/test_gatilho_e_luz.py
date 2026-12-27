@@ -6085,7 +6085,7 @@ class _LeitorG19:
     def stop(self, *_a: Any) -> None:
         pass
 
-    request_reopen = o_no_voltou = stop
+    request_reopen = o_no_voltou = ouve_o_no = largou_o_no = stop
 
     def snapshot(self) -> Any:
         return self.snap
