@@ -4167,7 +4167,7 @@ msgstr ""
 
 #. Aba Conexões: nome lido pelo leitor de tela
 #: 08-conexoes.html
-msgid "Ajuste: Wi-Fi colado nos rádios"
+msgid "Ajuste: USB 3.0 no mesmo hub"
 msgstr ""
 
 #. Aba Conexões: dica
@@ -4177,7 +4177,7 @@ msgstr ""
 
 #. Aba Conexões: título
 #: 08-conexoes.html
-msgid "Wi-Fi colado nos rádios"
+msgid "USB 3.0 no mesmo hub"
 msgstr ""
 
 #. Aba Conexões: nome lido pelo leitor de tela

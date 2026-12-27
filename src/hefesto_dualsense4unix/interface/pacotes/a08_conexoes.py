@@ -2664,12 +2664,56 @@ def _a_conta_fecha(cena: dict[str, Any], lid: str) -> bool:
         pontes=len(_pontes(cena, lid)), teto=n_max_do_lugar(cena, lid))
 
 
+DONO_USB3 = "usb3"
+PERDA_QUE_SE_MOSTRA = 0.05
+MARCA_SEM_COMPARACAO = 12
+PESO_DO_RITMO_NOVO = 0.1
+_RITMO_LONGE_DO_USB3: dict[str, float] = {}
+
+
+def adaptadores_ao_lado_do_usb3() -> set[str]:
+    perfil._com_o_src()
+    from hefesto_dualsense4unix.integrations.ruido_do_usb3 import RUIDO
+
+    return {nome_do_jogador.mac(e) for e in RUIDO.adaptadores(esperar=False)}
+
+
+def perdas_para_o_usb3(cena: dict[str, Any], ruidosos: set[str]) -> dict[str, int]:
+    perdas: dict[str, int] = {}
+    for lug in cena.get("lugares") or ():
+        lid = str(lug["id"])
+        for a in _moradores(cena, lid):
+            if a.get("tipo") != "controle" or not _no_ar(a) or a.get("usb"):
+                continue
+            uid, hz = str(a["id"]), a.get("hz_mov")
+            medido = isinstance(hz, int | float) and not isinstance(hz, bool) and hz > 0
+            de_costume = _RITMO_LONGE_DO_USB3.get(uid)
+            if lid not in ruidosos:
+                if medido:
+                    _RITMO_LONGE_DO_USB3[uid] = float(hz) if de_costume is None else (
+                        (1 - PESO_DO_RITMO_NOVO) * de_costume + PESO_DO_RITMO_NOVO * float(hz))
+                continue
+            perda = 1 - float(hz) / de_costume if medido and de_costume else 0.0
+            perdas[uid] = round(100 * perda) if perda >= PERDA_QUE_SE_MOSTRA else 0
+    return perdas
+
+
+def titulo_do_usb3() -> str:
+    perfil._com_o_src()
+    from hefesto_dualsense4unix.integrations.dicas_da_conexao import TITULO_DO_USB3
+
+    return TITULO_DO_USB3
+
+
+def fala_do_usb3(perda: int) -> str:
+    return f"{titulo_do_usb3()} tira {perda}% do ritmo" if perda else titulo_do_usb3()
+
+
 def reparticao_da_cena(cena: dict[str, Any]) -> Any:
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations import plano_de_radio
-    from hefesto_dualsense4unix.integrations.ruido_do_usb3 import RUIDO
 
-    ruidosos = {nome_do_jogador.mac(e) for e in RUIDO.adaptadores(esperar=False)}
+    ruidosos = adaptadores_ao_lado_do_usb3()
     planos = {}
     pedem: list[str] = []
     for lug in cena.get("lugares", ()):
@@ -3284,15 +3328,21 @@ def _moldes_de_painel(cena: dict[str, Any]) -> str:
                       f'data-alvo="{_x(viz["id"])}" data-titulo="O que é este rádio?">'
                       f'{grade_do_o_que_e(str(viz["id"]))}</template>')
     busca = _onde_espera(lugares, list(cena.get("aparelhos") or ()))
-    destino = busca or cena.get("destino_do_conectar") or (lugares[0]["id"] if lugares else "")
+    ruidosos = adaptadores_ao_lado_do_usb3() if lugares else set()
+    limpos = [lug for lug in lugares if str(lug["id"]) not in ruidosos]
+    destino = busca or cena.get("destino_do_conectar") or (
+        (limpos or lugares)[0]["id"] if lugares else "")
 
     def chip(lug: dict[str, Any]) -> str:
         lid = str(lug["id"])
         aceso = str(lid == destino).lower()
-        return (f'<button class="op" aria-pressed="{aceso}" '
-                f'data-dica="Com som: {len(_pontes(cena, lid))} de {n_max_do_lugar(cena, lid)}" '
+        com_som = f"Com som: {len(_pontes(cena, lid))} de {n_max_do_lugar(cena, lid)}"
+        ao_lado = lid in ruidosos
+        dica = f"{titulo_do_usb3()} · {com_som}" if ao_lado else com_som
+        return (f'<button class="op{" usb3" if ao_lado else ""}" aria-pressed="{aceso}" '
+                f'data-dica="{_x(dica)}" '
                 f'data-gesto="escolher-adaptador" data-alvo="{_x(lid)}">'
-                f'{_x(_titulo_do_lugar(lug))}</button>')
+                f'{_ic("pendrive") if ao_lado else ""}{_x(_titulo_do_lugar(lug))}</button>')
 
     chips = "".join(chip(lug) for lug in lugares)
     achados = html_dos_achados(
@@ -4017,7 +4067,8 @@ def _respiros_da_cena(cena: dict[str, Any]) -> dict[str, int]:
 
 def _a_linha_do_ar(linha: Any, rot: str, cores: dict[str, str], nomes: dict[str, str],
                    subs: dict[str, str] | None = None, respiro: int = 0,
-                   fora_do_2_4: tuple[str, dict[str, Any]] | None = None) -> str:
+                   fora_do_2_4: tuple[str, dict[str, Any]] | None = None,
+                   usb3: int | None = None) -> str:
     cor = cores[linha.id]
     nada = _passo_da_linha(linha.id) == receptor_sem_fio.PASSO_NADA
     if linha.celulas:
@@ -4055,14 +4106,20 @@ def _a_linha_do_ar(linha: Any, rot: str, cores: dict[str, str], nomes: dict[str,
                      f'aria-label="{_x(frase or linha.sem_faixa)}">{passo}</div>')
     donos = " ".join(dict.fromkeys(t for t, _n in linha.quem))
     tira = quem_tira_canais(linha, nomes, subs or {})
+    perda = ""
+    if usb3 is not None and linha.celulas and linha.bons:
+        tira[DONO_USB3] = fala_do_usb3(usb3)
+        perda = f";--perda:{min(100, usb3 or MARCA_SEM_COMPARACAO)}%"
     culpados = f" data-tira=\"{_x(json.dumps(tira, ensure_ascii=False))}\"" if tira else ""
+    if perda:
+        culpados += f' data-usb3="{usb3}"'
     if respiro:
         culpados += f' data-respira="{respiro}"'
     return (f'<div class="ar-linha" data-id="{_x(linha.id)}" data-tipo="{_x(linha.tipo)}" '
             f'data-legenda="{_x(tipo_na_legenda(str(linha.tipo)))}" '
             f'data-briga="{_x(" ".join(linha.briga))}" data-quem="{_x(donos)}"{culpados} '
             f'tabindex="0" role="group" aria-label="{_x(nomes[linha.id])}" '
-            f'style="--cor:{_x(cor)}">{rot}{faixa}'
+            f'style="--cor:{_x(cor)}{perda}">{rot}{faixa}'
             f'<div class="ar-estado">{_o_ponto(linha)}</div></div>')
 
 
@@ -4138,6 +4195,7 @@ def html_dos_canais(cena: dict[str, Any]) -> str:
         subs[linha.id] = linha.sub
     saida = []
     respiros = _respiros_da_cena(cena)
+    perdas = perdas_para_o_usb3(cena, adaptadores_ao_lado_do_usb3())
     pede = {str(x.get("lugar")) for x in cena.get("pedindo") or ()}
     pulso = (f'<span class="ar-pulso" role="img" data-dica="{PEDINDO_PARA_PAREAR}" '
              f'aria-label="{PEDINDO_PARA_PAREAR}"></span>')
@@ -4150,7 +4208,7 @@ def html_dos_canais(cena: dict[str, Any]) -> str:
         if linhas:
             saida += [f'<div class="ar-do cor-{_x(ad.cor)}" data-do="{_x(ad.id)}">' + "".join(_em_colunas(
                 [_a_linha_do_ar(ln, _o_rotulo_do_aparelho(ln), cores, nomes, subs,
-                                respiros.get(ln.id, 0))
+                                respiros.get(ln.id, 0), usb3=perdas.get(ln.id))
                  for ln in linhas]))
                 + "</div>"]
         saida.append("</div>")

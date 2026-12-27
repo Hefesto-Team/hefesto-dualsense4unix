@@ -19,6 +19,7 @@ PALAVRA_DO_NIVEL = {GRAVE: "Urgente", AJUSTE: "Ajuste", NOTA: "Nota"}
 
 ICONE_RADIO = "radio"
 ICONE_WIFI = "wifi"
+ICONE_USB3 = "pendrive"
 ICONE_TECLADO = "teclado"
 ICONE_ENTRADA = "hub"
 ICONE_AJUDA = "ajuda"
@@ -42,11 +43,13 @@ ROTULO_MOVER = "Mover"
 ROTULO_VOLTAR_A_MOSTRAR = "Mostrar"
 ROTULO_PAREAR = "Parear"
 
+TITULO_DO_USB3 = "USB 3.0 no mesmo hub"
+
 SEM_CAUSA_DA_QUEDA = "A placa saiu do barramento e voltou; o diário do kernel não diz a causa."
 
 DA_ORDEM: dict[str, tuple[str, str, str]] = {
     ordens.R1_RADIO_LARGO_NO_MESMO_HUB: (
-        ICONE_WIFI, "Wi-Fi colado nos rádios", ROTULO_VER_NO_MAPA),
+        ICONE_USB3, TITULO_DO_USB3, ROTULO_VER_NO_MAPA),
     ordens.R2_DOIS_RADIOS_COLADOS: (
         ICONE_RADIO, "Dois rádios colados", ROTULO_VER_NO_MAPA),
     ordens.R3_DONGLE_ATRAS_DE_HUB: (

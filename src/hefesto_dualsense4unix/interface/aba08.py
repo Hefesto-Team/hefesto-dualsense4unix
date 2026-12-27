@@ -1107,6 +1107,10 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .conectar > .botoes-da-procura > .escolha-lugar{flex-wrap:nowrap;gap:4px}
   .radio .conectar > .botoes-da-procura > .procura{flex-wrap:nowrap;gap:5px}
   .radio .conectar > .botoes-da-procura .op{padding-left:5px;padding-right:5px}
+  .radio .conectar .escolha-lugar .op.usb3{border-style:dashed;border-color:var(--orange);
+                     color:var(--orange);display:inline-flex;align-items:center;gap:4px;
+                     white-space:nowrap}
+  .radio .conectar .escolha-lugar .op.usb3 svg.i{width:12px;height:12px;flex:none}
   .radio .conectar > .botoes-da-procura .cadeado{padding:0 6px;gap:5px}
   .radio .conectar > .botoes-da-procura .espera{padding-left:5px;padding-right:5px;gap:4px}
   .radio .painel[data-tipo="conectar"] .achados{flex:1 1 auto;min-height:0;overflow-y:auto;
@@ -1256,6 +1260,8 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .ar-faixa i.b{background:var(--cor)}
   .radio .ar-faixa u{position:absolute;left:0;right:0;bottom:0;height:4px;
                      background:var(--m);text-decoration:none}
+  .radio .ar-linha[data-usb3] .ar-faixa i.b::after{content:"";position:absolute;left:0;right:0;
+                     bottom:0;height:var(--perda);background:var(--orange);border-radius:0 0 1px 1px}
   .radio .ar-faixa i.n{background:repeating-linear-gradient(135deg,var(--cor) 0 1px,
                        var(--vazio) 1px 4px)}
   .radio .ar-faixa i.n.a{box-shadow:inset 0 3px 0 var(--cor)}
@@ -1634,6 +1640,8 @@ def _o_x_do_dualsense() -> str:
 
 
 SIMBOLOS_DAS_FAIXAS = (
+    '  <symbol id="rd-pendrive" viewBox="0 0 24 24"><rect x="7" y="9" width="10" height="13" '
+    'rx="2"/><path d="M9 9V3h6v6M11 5.5v1M13 5.5v1"/></symbol>\n'
     '  <symbol id="rd-celular" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" '
     'rx="2"/><path d="M11 18h2"/></symbol>\n'
     '  <symbol id="rd-relogio" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" '
@@ -2290,6 +2298,20 @@ SCRIPT_DAS_FAIXAS = r"""
       var postos = [];
       Object.keys(tira).forEach(function(dono){
         var celulas = Array.prototype.slice.call(la.querySelectorAll('.ar-faixa i'));
+        if(dono === 'usb3'){
+          var seguidas = [], maior = [];
+          celulas.forEach(function(c, n){
+            if(c.classList.contains('b')){
+              seguidas.push(n); if(seguidas.length > maior.length) maior = seguidas.slice();
+            } else seguidas = [];
+          });
+          if(!maior.length) return;
+          var a3 = celulas[maior[0]].getBoundingClientRect();
+          var z3 = celulas[maior[maior.length - 1]].getBoundingClientRect();
+          postos.push({x: (a3.left + z3.right) / 2 - base.left, y: a3.top - 14 - base.top,
+                       passo: -24, cor: 'var(--orange)', fala: tira[dono]});
+          return;
+        }
         var quais = [];
         celulas.forEach(function(c, n){
           if(c.classList.contains('p') && c.getAttribute('data-dono') === dono){

@@ -6165,3 +6165,144 @@ def test_o_adaptador_fechado_sozinho_na_fila_tem_a_largura_do_aberto(como_a_jane
         assert [a for f in filas for a, _w in f].count(True) == bool(aberto)
         for fila in filas:
             assert sum(w for _a, w in fila) + 6 * (len(fila) - 1) == pytest.approx(sala, abs=1)
+
+
+from hefesto_dualsense4unix.integrations import ordens_da_mesa
+
+
+@pytest.fixture
+def ao_lado_do_usb3(monkeypatch):
+    quem: set[str] = set()
+    monkeypatch.setattr(cx, "adaptadores_ao_lado_do_usb3", lambda: set(quem))
+    monkeypatch.setattr(cx, "_RITMO_LONGE_DO_USB3", {})
+    return quem
+
+
+def _com_o_ritmo(fator: float, **lugar_de: str) -> dict[str, Any]:
+    cena = copy.deepcopy(aba08.CENA_CRUA_DO_RADIO)
+    for a in cena["aparelhos"]:
+        if a.get("hz_mov"):
+            a["hz_mov"] *= fator
+        a["lugar"] = lugar_de.get(str(a["id"]), a["lugar"])
+    return cena
+
+
+def _marcadas_pelo_usb3(canais: str) -> dict[str, tuple[int, str]]:
+    abres = re.findall(r"<div class=\"ar-linha\" data-id=\"([^\"]*)\"([^>]*)>", canais)
+    return {uid: (int(re.search(r"data-usb3=\"(\d+)\"", abre).group(1)), abre.replace("&quot;", "\""))
+            for uid, abre in abres if "data-usb3" in abre}
+
+
+NO_RADIO = {"P1", "P2", "P3", "P4"}
+
+
+def test_a_perda_do_usb3_aparece_so_nas_barras_do_controle_do_adaptador_ao_lado(ao_lado_do_usb3):
+    limpo = cx.html_dos_canais(_com_o_ritmo(1.0))
+    assert not _marcadas_pelo_usb3(limpo) and cx.DONO_USB3 not in limpo
+    ao_lado_do_usb3.add("L3")
+    marcadas = _marcadas_pelo_usb3(cx.html_dos_canais(_com_o_ritmo(0.67)))
+    assert set(marcadas) == NO_RADIO
+    fala = f"{dicas_da_conexao.TITULO_DO_USB3} tira 33% do ritmo"
+    assert all(perda == 33 and "--perda:33%" in abre and f"\"{cx.DONO_USB3}\": \"{fala}\"" in abre
+               for perda, abre in marcadas.values())
+    ao_lado_do_usb3.clear()
+    assert not _marcadas_pelo_usb3(cx.html_dos_canais(_com_o_ritmo(0.67)))
+
+
+def test_sem_ritmo_de_comparacao_a_marca_e_minima_e_a_fala_nao_inventa_porcentagem(ao_lado_do_usb3):
+    ao_lado_do_usb3.add("L3")
+    marcadas = _marcadas_pelo_usb3(cx.html_dos_canais(_com_o_ritmo(0.67)))
+    assert set(marcadas) == NO_RADIO
+    so_o_titulo = f"\"{cx.DONO_USB3}\": \"{dicas_da_conexao.TITULO_DO_USB3}\""
+    assert all(perda == 0 and f"--perda:{cx.MARCA_SEM_COMPARACAO}%" in abre and so_o_titulo in abre
+               and "do ritmo" not in abre for perda, abre in marcadas.values())
+
+
+def test_o_ritmo_de_costume_segue_o_controle_ao_trocar_de_adaptador_e_o_cabo_nao_conta(ao_lado_do_usb3):
+    assert cx.perdas_para_o_usb3(_com_o_ritmo(1.0), ao_lado_do_usb3) == {}
+    mudou = _com_o_ritmo(0.5, P1="L1")
+    assert cx.perdas_para_o_usb3(mudou, {"L1"}) == {"P1": 50}
+    assert cx.perdas_para_o_usb3(_com_o_ritmo(0.97, P1="L1"), {"L1"}) == {"P1": 0}
+    nos_dois = cx.perdas_para_o_usb3(mudou, {"L1", "L3"})
+    assert set(nos_dois) == NO_RADIO and nos_dois["P1"] == 50 and all(nos_dois.values())
+
+
+def _os_adaptadores_do_conectar(cena: dict[str, Any]) -> dict[str, str]:
+    grupo = cx.html_dos_moldes(cena).split("class=\"escolha-lugar\"")[1].split("</div>")[0]
+    return {alvo: botao for botao, alvo in re.findall(
+        r"(<button class=\"op[^>]*data-alvo=\"([^\"]*)\">.*?</button>)", grupo)}
+
+
+def test_no_conectar_o_adaptador_ao_lado_do_usb3_vem_marcado_segue_clicavel_e_nao_nasce_aceso(ao_lado_do_usb3):
+    cena = {**cena_procurando_com_seis(3), "destino_do_conectar": "", "aberto": ""}
+    cena["lugares"][0].pop("conectando")
+    ao_lado_do_usb3.add("L1")
+    botoes = _os_adaptadores_do_conectar(cena)
+    assert list(botoes) == ["L1", "L2", "L3"]
+    assert {alvo for alvo, b in botoes.items() if "class=\"op usb3\"" in b} == {"L1"}
+    assert "#rd-pendrive" in botoes["L1"] and "data-gesto=\"escolher-adaptador\"" in botoes["L1"]
+    assert f"data-dica=\"{dicas_da_conexao.TITULO_DO_USB3} · Com som" in botoes["L1"]
+    assert [alvo for alvo, b in botoes.items() if "aria-pressed=\"true\"" in b] == ["L2"]
+    assert "rd-pendrive" not in botoes["L2"] + botoes["L3"]
+    escolhido = _os_adaptadores_do_conectar({**cena, "destino_do_conectar": "L1"})
+    assert [alvo for alvo, b in escolhido.items() if "aria-pressed=\"true\"" in b] == ["L1"]
+    ao_lado_do_usb3.update({"L2", "L3"})
+    assert "aria-pressed=\"true\"" in _os_adaptadores_do_conectar(cena)["L1"]
+
+
+def test_a_dica_do_alto_diz_usb3_com_o_desenho_do_pendrive():
+    icone, titulo, _rotulo = dicas_da_conexao.DA_ORDEM[ordens_da_mesa.R1_RADIO_LARGO_NO_MESMO_HUB]
+    assert (icone, titulo) == (dicas_da_conexao.ICONE_USB3, "USB 3.0 no mesmo hub")
+    assert f"id=\"rd-{icone}\"" in aba08.SIMBOLOS_DAS_FAIXAS and f"#rd-{icone}" in cx.icone_da_dica(icone)
+
+
+O_USB3_NA_PAGINA = r"""(function(){
+  var todas = Array.prototype.slice.call(document.querySelectorAll(".radio .pistas .ar-linha[data-usb3]"));
+  var a_vista = todas.filter(function(l){ var c = l.querySelector(".ar-faixa i.b");
+    return c && c.getBoundingClientRect().height > 0; });
+  if(!a_vista.length) return JSON.stringify({sem_linha: todas.length,
+    mapa: document.getElementById("rd-mapa-do-ar").getBoundingClientRect().height,
+    da_primeira: todas[0] ? todas[0].getBoundingClientRect().height : null,
+    pai: todas[0] ? todas[0].parentElement.className + "|" + getComputedStyle(todas[0].parentElement).display : null});
+  var linha = a_vista[0];
+  var celula = linha.querySelector(".ar-faixa i.b"), fatia = getComputedStyle(celula, "::after");
+  linha.dispatchEvent(new MouseEvent("mouseover", {bubbles: true}));
+  var faixa = linha.querySelector(".ar-faixa").getBoundingClientRect();
+  var baloes = Array.prototype.map.call(document.querySelectorAll(".radio .pistas .ar-balao"), function(b){
+    var r = b.getBoundingClientRect();
+    return {fala: b.textContent, borda: getComputedStyle(b).borderTopColor, acima: r.bottom <= faixa.top + 1,
+            dentro: r.left >= 0 && r.right <= innerWidth && r.width > 0}; });
+  var medida = {altura: parseFloat(fatia.height), da_celula: celula.getBoundingClientRect().height,
+    cor: fatia.backgroundColor, da_linha: getComputedStyle(celula).backgroundColor,
+    rola: document.documentElement.scrollHeight > innerHeight + 1};
+  document.getElementById("rd-b-conectar").click();
+  var chips = Array.prototype.map.call(document.querySelectorAll(".conectar .escolha-lugar .op"), function(c){
+    var s = getComputedStyle(c), d = c.querySelector("svg.i");
+    return {alvo: c.getAttribute("data-alvo"), marcado: c.classList.contains("usb3"), traco: s.borderTopStyle,
+            borda: s.borderTopColor, aceso: c.getAttribute("aria-pressed"), desenho: !!d && d.getBoundingClientRect().width > 0,
+            gesto: c.getAttribute("data-gesto"), a_vista: c.getBoundingClientRect().width > 0,
+            fora_do_meio: d ? Math.abs((d.getBoundingClientRect().top + d.getBoundingClientRect().bottom) / 2
+              - (c.getBoundingClientRect().top + c.getBoundingClientRect().bottom) / 2) : 0}; });
+  return JSON.stringify(Object.assign(medida, {baloes: baloes, chips: chips}));
+})()"""
+
+
+@_nas_vistas
+def test_na_pagina_a_fatia_o_balao_e_o_adaptador_marcado_do_usb3_aparecem_em_laranja(ao_lado_do_usb3, vista):
+    _a_08()
+    cx.html_dos_canais(_com_o_ritmo(1.0))
+    ao_lado_do_usb3.add("L3")
+    campos = {k: v for k, v in cx.campos_da_secao(_com_o_ritmo(0.67)).items() if isinstance(v, (str, list))}
+    passo = f"(function(){{ ({APLICAR})({json.dumps(campos)}); return {O_USB3_NA_PAGINA}; }})()"
+    lido = _no_webkit(PAGINA_aprovado, vista, [passo])[0]
+    assert "sem_linha" not in lido, lido
+    assert abs(lido["altura"] - 0.33 * lido["da_celula"]) < 1 and lido["cor"] != lido["da_linha"], lido
+    do_usb3 = [b for b in lido["baloes"] if b["fala"] == f"{dicas_da_conexao.TITULO_DO_USB3} tira 33% do ritmo"]
+    assert len(do_usb3) == 1 and do_usb3[0]["borda"] == lido["cor"]
+    assert do_usb3[0]["acima"] and do_usb3[0]["dentro"] and not lido["rola"]
+    marcados = [c for c in lido["chips"] if c["marcado"]]
+    assert [c["alvo"] for c in marcados] == ["L3"] and len(lido["chips"]) == 3
+    assert marcados[0]["traco"] == "dashed" and marcados[0]["borda"] == lido["cor"] and marcados[0]["desenho"]
+    assert all(c["a_vista"] and c["gesto"] == "escolher-adaptador" for c in lido["chips"])
+    assert all(c["traco"] != "dashed" for c in lido["chips"] if not c["marcado"])
+    assert marcados[0]["fora_do_meio"] < 2
