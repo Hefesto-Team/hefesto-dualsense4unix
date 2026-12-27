@@ -5877,3 +5877,57 @@ class TestExposicaoDoFisico:
 
     def test_sysfs_ilegivel_devolve_vazio(self, tmp_path: Any) -> None:
         assert hb.physical_nodes_exposure(1000, sys_class_hidraw=str(tmp_path / "nao-existe")) == {}
+
+
+class TestONoFechadoNaoReabrePelaEtiqueta:
+    @staticmethod
+    def _no(bus: str, produto: str, no: str, *, do_pad: bool = False) -> Any:
+        from tests.unit import apoio_o_fisico_nasce_escondido_em_qualquer_maquina as udev
+
+        hid = f"{bus}:054C:{produto}.0007"
+        usb = {"idVendor": "054c", "idProduct": produto.lower()}
+        pasta = "/devices/virtual/misc/uhid"
+        if bus == "0003":
+            pasta = "/devices/pci0000:00/0000:00:14.0/usb1/1-7/1-7:1.3"
+        if do_pad:
+            pasta = "/devices/platform/vhci_hcd.0/usb9/9-1/9-1:1.3"
+            usb["serial"] = "hefesto-pad-1"
+        entrada = not no.startswith("hidraw")
+        pais = [udev.Elo(hid, "hid", "playstation")]
+        if entrada:
+            nome = {"name": "DualSense Wireless Controller Touchpad", "id/vendor": "054c"}
+            pais.insert(0, udev.Elo("input30", "input", "", nome))
+        if bus == "0003":
+            pais.append(udev.Elo("1-7", "usb", "usb", usb))
+        ap = udev.Aparelho(
+            f"{pasta}/{hid}/" + (f"input/input30/{no}" if entrada else f"hidraw/{no}"),
+            pais,
+            env={"ID_INPUT_JOYSTICK": "1"} if entrada else {},
+            subsistema="input" if entrada else "hidraw",
+        )
+        ap.tags = udev.EtiquetasQueNaoSaem({"uaccess"})
+        return ap
+
+    @pytest.mark.parametrize("no", ["event10", "js1", "hidraw7"])
+    @pytest.mark.parametrize("produto", ["0CE6", "0DF2"])
+    @pytest.mark.parametrize("bus", ["0003", "0005"], ids=["cabo", "radio"])
+    @pytest.mark.parametrize("aberta", [False, True], ids=["fechada", "aberta"])
+    def test_a_permissao_da_sessao_so_chega_ao_no_que_a_regra_abre(
+        self, tmp_path: Path, bus: str, produto: str, no: str, aberta: bool
+    ) -> None:
+        from tests.unit import apoio_o_fisico_nasce_escondido_em_qualquer_maquina as udev
+
+        raiz = udev.montar(tmp_path / "raiz")
+        for regra in (REGRA_72, REGRA_73) if aberta else ():
+            destino = raiz / "etc" / "udev" / "rules.d" / regra.name
+            assert TestARegraFechaOsNosDeEntrada._abrir(regra, destino).returncode == 0
+        soquete, marca = "/run/hefesto-hidraw-broker/broker.sock", TESTE_DA_MARCA.split('"')[1]
+        da_sessao = ("builtin", "uaccess")
+        real = udev.rodar(self._no(bus, produto, no), raiz, existentes={soquete})
+        assert (da_sessao in real.run) == aberta
+        marcado = udev.rodar(self._no(bus, produto, no), raiz, existentes={soquete, marca})
+        assert da_sessao not in marcado.run
+        if bus == "0003":
+            pad = udev.rodar(self._no(bus, produto, no, do_pad=True), raiz,
+                             existentes={soquete, marca})
+            assert da_sessao in pad.run

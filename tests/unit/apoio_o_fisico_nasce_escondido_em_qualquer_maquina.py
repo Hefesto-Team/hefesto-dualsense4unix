@@ -41,6 +41,11 @@ class Elo:
     attrs: dict[str, str] = field(default_factory=dict)
 
 
+class EtiquetasQueNaoSaem(set[str]):
+    def discard(self, _etiqueta: str) -> None:
+        return
+
+
 @dataclass
 class Aparelho:
     devpath: str
@@ -163,6 +168,12 @@ def _aplicar(ap: Aparelho, termos: list[tuple[str, str, str]]) -> str | None:
             ap.env[chave[4:-1]] = valor
         elif chave == "RUN" or chave.startswith("RUN{"):
             tipo = chave[4:-1] if chave.startswith("RUN{") else "program"
+            if "RUN" in ap.finais or not valor:
+                continue
+            if op in ("=", ":="):
+                ap.run.clear()
+            if op == ":=":
+                ap.finais.add("RUN")
             ap.run.append((tipo, valor))
         elif chave == "GOTO":
             goto = valor
