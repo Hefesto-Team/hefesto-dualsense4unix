@@ -6160,6 +6160,7 @@ def test_o_minuto_com_buraco_chega_a_quem_propoe_o_adaptador(monkeypatch):
     mesa = _MesaE16(monkeypatch, ConnectionType.BT)
     minutos = MinutosComBuraco(relogio=lambda: mesa.t)
     monkeypatch.setattr(be, "MINUTOS", minutos)
+    monkeypatch.setattr(be, "ATRASOS", type(be.ATRASOS)())
     monkeypatch.setattr(be, "uniq_do_hidraw", lambda *_a, **_k: "aa:bb:cc:00:00:01")
     monkeypatch.setattr(be, "_pulso_do_leitor",
                         lambda _l, com_sinal=False: be.Pulso(recebidos=7, sinal=-31))

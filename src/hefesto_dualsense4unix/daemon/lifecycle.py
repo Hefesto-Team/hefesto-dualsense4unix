@@ -4495,6 +4495,7 @@ FIOS_DE_PASSAGEM: tuple[FiosDeUmDono, ...] = (
     FiosDeUmDono(("hefesto-fontes",), "a abertura das fontes do cursor", 0),
     FiosDeUmDono(("hefesto-consult",), "a consulta do som na eleição do microfone", 0),
     FiosDeUmDono(("receptores-2-4g",), "o vigia dos receptores sem fio", 0),
+    FiosDeUmDono(("hefesto-ruido-u",), "a leitura do USB 3.0 ao lado dos adaptadores", 0),
 )
 
 

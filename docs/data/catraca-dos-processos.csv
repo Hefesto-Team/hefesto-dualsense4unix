@@ -63,6 +63,7 @@ fio,src/hefesto_dualsense4unix/integrations/ondas_de_som.py,OndasDeSom._garantir
 fio,src/hefesto_dualsense4unix/integrations/quem_segura_o_pad.py,AvisoDeAbertura.olhar
 fio,src/hefesto_dualsense4unix/integrations/radio_da_mesa.py,LeitorDoSinal.talvez_ler
 fio,src/hefesto_dualsense4unix/integrations/receptor_sem_fio.py,MonitorDosReceptores.iniciar
+fio,src/hefesto_dualsense4unix/integrations/ruido_do_usb3.py,RuidoDoUsb3.adaptadores
 fio,src/hefesto_dualsense4unix/integrations/transiente_do_jogo.py,OuvidoDoJogo._ligar
 fio,src/hefesto_dualsense4unix/integrations/transiente_do_jogo.py,OuvidoDoJogo.comecar
 fio,src/hefesto_dualsense4unix/integrations/transiente_do_jogo.py,TocadorDoEstalo._escrever_enquanto_toca
