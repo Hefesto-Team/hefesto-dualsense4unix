@@ -850,7 +850,11 @@ class _EvdevReconnectLoop:
 
     _TETO_SEM_AVISO_S: ClassVar[float] = 60.0
 
-    _BUSCAS_DEPOIS_DO_AVISO: ClassVar[int] = 3
+    _BUSCAS_DEPOIS_DO_AVISO: ClassVar[int] = 5
+
+    _PASSO_LOGO_S: ClassVar[float] = 0.05
+
+    _LOGO_POR_S: ClassVar[float] = 3.0
 
     _LEITURA_FIRME_S: ClassVar[float] = 0.1
 
@@ -2382,14 +2386,14 @@ def _novo_aviso_de_entrada() -> InputDirWatch:
 @dataclass
 class _EsperaSemNo:
     aviso: Any
+    backoff: float
     acomodacao: int = 0
-    backoff: float = 0.5
 
 
 def _a_espera_de(leitor: _EvdevReconnectLoop) -> _EsperaSemNo:
     espera = getattr(leitor, "_espera_sem_no", None)
     if espera is None:
-        espera = _EsperaSemNo(aviso=_novo_aviso_de_entrada())
+        espera = _EsperaSemNo(aviso=_novo_aviso_de_entrada(), backoff=leitor._PASSO_LOGO_S)
         leitor._espera_sem_no = espera
     return espera
 
@@ -2400,7 +2404,7 @@ def _procurar_o_no(leitor: _EvdevReconnectLoop) -> Path | None:
     caminho = leitor._find_device()
     if caminho is not None:
         espera.acomodacao = 0
-        espera.backoff = 0.5
+        espera.backoff = leitor._PASSO_LOGO_S
     return caminho
 
 
@@ -2409,18 +2413,19 @@ def _esperar_o_no(leitor: _EvdevReconnectLoop) -> bool:
     if espera.acomodacao > 0:
         espera.acomodacao -= 1
         segundos = espera.backoff
-        espera.backoff = min(espera.backoff * 2, 5.0)
+        espera.backoff = min(espera.backoff * 3, 5.0)
         return _esperar_o_backoff(leitor, segundos)
     parar = _esperar_o_aviso(leitor, espera.aviso)
     espera.acomodacao = leitor._BUSCAS_DEPOIS_DO_AVISO
-    espera.backoff = 0.5
+    espera.backoff = leitor._PASSO_LOGO_S
     return parar
 
 
 def _esperar_o_aviso(leitor: _EvdevReconnectLoop, aviso: Any) -> bool:
-    passo = leitor._SELECT_TIMEOUT_S
+    inteiro = leitor._SELECT_TIMEOUT_S
     esperado = 0.0
     while esperado < leitor._TETO_SEM_AVISO_S:
+        passo = min(inteiro, leitor._PASSO_LOGO_S) if esperado < leitor._LOGO_POR_S else inteiro
         try:
             pronto = prontos_para_ler([getattr(leitor, "_wake_r", -1)], passo)
         except (OSError, ValueError):

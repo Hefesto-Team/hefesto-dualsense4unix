@@ -815,6 +815,37 @@ def test_o_stop_acorda_o_leitor_que_espera(cena):
     assert time.monotonic() - inicio < 1.0
 
 
+def _esperas_do_leitor(monkeypatch, nasce_na_volta: int) -> tuple[Any, list[float]]:
+    pausas: list[float] = []
+    voltas = iter(range(1, 10_000))
+    monkeypatch.setattr(er, "prontos_para_ler", lambda _fds, s: pausas.append(s) or [])
+    leitor = er.EvdevReader(device_path=Path("/dev/input/event29"), target_uniq="aabbcc000004")
+    aviso = SimpleNamespace(poll=lambda: next(voltas) >= nasce_na_volta)
+    leitor._espera_sem_no = er._EsperaSemNo(aviso=aviso, backoff=leitor._PASSO_LOGO_S)
+    return leitor, pausas
+
+
+def test_o_no_que_renasce_logo_e_visto_sem_a_espera_inteira(monkeypatch):
+    leitor, pausas = _esperas_do_leitor(monkeypatch, nasce_na_volta=6)
+    assert er._esperar_o_no(leitor) is False
+    assert len(pausas) == 6 and sum(pausas) <= 0.31
+
+
+def test_o_controle_que_nao_volta_cai_no_passo_inteiro(monkeypatch):
+    leitor, pausas = _esperas_do_leitor(monkeypatch, nasce_na_volta=10_000)
+    assert er._esperar_o_no(leitor) is False
+    assert pausas[-1] == leitor._SELECT_TIMEOUT_S and len(pausas) <= 180
+
+
+def test_a_busca_que_chega_antes_da_permissao_tenta_de_novo_logo(monkeypatch):
+    leitor, pausas = _esperas_do_leitor(monkeypatch, nasce_na_volta=1)
+    er._esperar_o_no(leitor)
+    pausas.clear()
+    for _ in range(leitor._BUSCAS_DEPOIS_DO_AVISO):
+        er._esperar_o_no(leitor)
+    assert pausas[0] <= 0.05 and pausas[1] <= 0.2 and sum(pausas) >= 3.5
+
+
 class _AvisoDoHub:
     def __init__(self) -> None:
         self.mudou = False
