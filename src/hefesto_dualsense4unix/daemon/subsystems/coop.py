@@ -2302,10 +2302,10 @@ class CoopManager:
 
     def _parar_no_lugar(self, player: _SecondaryPlayer, no: str | None = None) -> None:
         player.a_espera = True
-        ja_ouve = no is not None and player.reader.ouve_o_no(Path(no))
+        ja_ouve = player.reader.ouve_o_no(Path(no) if no is not None else None)
         if _so_tem_o_caminho(player):
             paradas = [lambda: player.reader.set_grab(False), player.reader.stop]
-        elif ja_ouve:
+        elif ja_ouve or player.reader.largou_o_no():
             paradas = []
         else:
             paradas = [lambda: player.reader.request_reopen("espera_no_lugar")]

@@ -14538,7 +14538,7 @@ def test_o_de_fora_que_some_do_lugar_para_o_relogio_junto_com_os_leitores():
     parados: list[str] = []
     jogador = _de_fora(2, None, object())
     jogador.reader = SimpleNamespace(
-        set_grab=lambda _v: None, stop=lambda: parados.append("evdev")
+        set_grab=_nada, stop=lambda: parados.append("evdev"), ouve_o_no=lambda _n: True
     )
     gerente = SimpleNamespace(
         _parar_o_relogio_do_de_fora=lambda p: parados.append(f"relogio:{p.identity}"),
@@ -20479,6 +20479,9 @@ class _LeitorDoLugar(_LeitorV7):
     def ouve_o_no(self, caminho):
         return self.no_aberto and self.device_path == caminho
 
+    def largou_o_no(self):
+        return not self.no_aberto
+
     def o_no_voltou(self, caminho):
         self.device_path, self.no_aberto = caminho, True
 
@@ -20658,6 +20661,31 @@ def test_a_passada_atrasada_nao_cala_o_leitor_que_ja_ouve_o_no_novo(monkeypatch,
         assert jogador.reader.device_path == novo and jogador.reader.grab_state == "held"
     finally:
         mesa.coop.disable()
+
+
+@pytest.mark.parametrize("mascara", ["dualsense", "xbox"])
+@pytest.mark.parametrize("quem", list(OS_DE_TRAS))
+def test_a_queda_vista_tarde_nao_reabre_o_leitor_que_ja_largou_o_no(monkeypatch, mascara, quem):
+    mesa = _MesaDoLugar(monkeypatch, mascara=mascara, sinal="game")
+    try:
+        leitor = mesa.coop._players[quem].reader
+        leitor.no_aberto = False
+        mesa.cai(quem)
+        assert mesa.coop._players[quem].a_espera and leitor.pedidos == []
+        assert mesa.pads[quem].quadros[-1] == frozenset()
+    finally:
+        mesa.coop.disable()
+
+
+@pytest.mark.parametrize("existe", [True, False])
+def test_a_lista_vazia_nao_nega_o_no_que_o_leitor_tem_aberto(tmp_path, existe):
+    no = tmp_path / "event29"
+    if existe:
+        no.touch()
+    leitor = EvdevReader(device_path=no, target_uniq=P2)
+    assert leitor.largou_o_no() and leitor.ouve_o_no(None) is False
+    leitor._active_dev = SimpleNamespace(path=str(no))
+    assert leitor.ouve_o_no(None) is existe and not leitor.largou_o_no()
 
 
 @pytest.mark.parametrize("estado", ["aberto", "outro_no", "reabrindo", "fechado"])
