@@ -3889,6 +3889,139 @@ def test_o_cursor_anda_um_passo_por_cadencia_com_o_fio_e_o_tique_vivos(monkeypat
     assert all(em - max(a for a in andou if a < em) < 1.25 * PERIODO_DA_MESA_S for em in presas)
 
 
+class _ToqueDeMentira:
+    ponteiro_do_sistema = False
+
+    def __init__(self) -> None:
+        self.dedo = False
+
+    def touch_state(self) -> TouchState:
+        return TouchState(touching=self.dedo, x=0, y=0, largura=1920, altura=1080, pontos=())
+
+    def regions_pressed(self) -> frozenset[str]:
+        return frozenset()
+
+    def consume_motion(self) -> tuple[int, int]:
+        return 0, 0
+
+    def __getattr__(self, _nome: str) -> Any:
+        return lambda *_a, **_k: None
+
+
+def _a_navegacao_em_descanso(monkeypatch: pytest.MonkeyPatch, passo: float, cenario: Any) -> None:
+    monkeypatch.setattr(lc, "INPUT_GRACE_SEC", 0.0)
+    monkeypatch.setattr(lc, "_a_fabrica_do_supervisor", lambda: lambda daemon: None)
+    monkeypatch.setattr(Daemon, "_garantir_sensor_hub", lambda self: None)
+    monkeypatch.setattr(lc, "DESCANSO_DEPOIS_DE_S", 0.1)
+    monkeypatch.setattr(lc, "PASSO_DO_DESCANSO_S", passo)
+    leitor, mouse_, teclado = _leitor(1), _NoDaNavegacao({}), _NoDaNavegacao({})
+    mouse_._ajuste = None  # type: ignore[attr-defined]
+    controle = _ControleDaNavegacao(transport="usb")
+    controle._evdev = leitor  # type: ignore[attr-defined]
+    daemon = Daemon(controller=controle, config=DaemonConfig(
+        poll_hz=60, ipc_enabled=False, udp_enabled=False, autoswitch_enabled=False))
+
+    async def correr() -> None:
+        rodando = asyncio.create_task(daemon.run())
+        while daemon.store.counter("poll.tick") < 2:
+            await asyncio.sleep(0.005)
+        daemon._gamepad_device, daemon._native_mode, daemon._emulation_suppressed = None, False, False
+        daemon.config.mouse_emulation_enabled = True
+        daemon._mouse_device, daemon._keyboard_device = cast(Any, mouse_), cast(Any, teclado)
+        daemon._touchpad_reader = cast(Any, _ToqueDeMentira())
+        fio = lc._o_aperto_do_laco(daemon).fio
+        for _ in range(400):
+            if fio._descansa and daemon._retrato_da_navegacao is not None:
+                break
+            await asyncio.sleep(0.01)
+        try:
+            assert fio._descansa and daemon._retrato_da_navegacao is not None
+            await cenario(daemon, leitor, mouse_, teclado)
+        finally:
+            daemon.stop()
+            await asyncio.wait_for(rodando, timeout=5.0)
+
+    asyncio.run(correr())
+
+
+@_com_o_laco_sem_a_maquina
+def test_a_navegacao_com_o_controle_parado_descansa(monkeypatch):
+    voltas: list[int] = []
+
+    async def cenario(daemon: Any, *_resto: Any) -> None:
+        antes = daemon.store.counter("poll.volta_do_aperto")
+        await asyncio.sleep(1.0)
+        voltas.append(daemon.store.counter("poll.volta_do_aperto") - antes)
+
+    _a_navegacao_em_descanso(monkeypatch, lc.PASSO_DO_DESCANSO_S, cenario)
+    assert 3 <= voltas[0] <= 14
+
+
+@_com_o_laco_sem_a_maquina
+@pytest.mark.parametrize("quem", ["tecla", "cursor", "dedo"])
+def test_a_navegacao_sai_do_descanso_na_hora(monkeypatch, quem):
+    saiu: list[bool] = []
+
+    async def cenario(daemon: Any, leitor: Any, mouse_: Any, teclado: Any) -> None:
+        antes = daemon.store.counter("poll.volta_do_aperto")
+        if quem == "tecla":
+            _apertar(leitor, ecodes.BTN_SOUTH, 1)
+        elif quem == "cursor":
+            _mexer(leitor, lx=255)
+        else:
+            daemon._touchpad_reader.dedo = True
+
+        def chegou() -> bool:
+            if quem == "tecla":
+                return any(aperto for _em, aperto in teclado.teclas)
+            if quem == "cursor":
+                return len(mouse_.passos) >= 5
+            return bool(daemon.store.counter("poll.volta_do_aperto") >= antes + 5)
+
+        for _ in range(300):
+            if chegou():
+                break
+            await asyncio.sleep(0.01)
+        saiu.append(chegou())
+
+    _a_navegacao_em_descanso(monkeypatch, 30.0, cenario)
+    assert saiu == [True]
+
+
+@pytest.mark.parametrize("anda", [
+    "nada", "botão", "gatilho", "analógico", "outro-controle", "dedo", "ajuste", "sem-mãos"])
+def test_o_que_anda_na_navegacao(anda):
+    toque = _ToqueDeMentira()
+    toque.dedo = anda == "dedo"
+    daemon = SimpleNamespace(
+        _touchpad_reader=toque,
+        _mouse_device=SimpleNamespace(_ajuste=1 if anda == "ajuste" else None))
+    parada = mouse.Mao("p1", frozenset(), 0, 0, (128, 131, 120, 128))
+    primeira = {
+        "botão": parada._replace(botoes=frozenset({"cross"})),
+        "gatilho": parada._replace(r2=9),
+        "analógico": parada._replace(eixos=(128, 128, 128, 148)),
+    }.get(anda, parada)
+    segunda = parada._replace(eixos=(90, 128, 128, 128)) if anda == "outro-controle" else parada
+    maos = None if anda == "sem-mãos" else (primeira, segunda)
+    assert mouse._nada_anda(daemon, maos) is (anda == "nada")
+
+
+@_com_o_laco_sem_a_maquina
+@pytest.mark.parametrize("entregue, parado_ha_s, descansa", [
+    (True, 5.0, True), (False, 5.0, False), (True, 0.0, False)])
+def test_o_fio_da_entrega_so_descansa_com_licenca(monkeypatch, entregue, parado_ha_s, descansa):
+    monkeypatch.setattr(lc._FioDaEntrada, "_correr", lambda self: None)
+    pad = _PadQueDescansa()
+    pad.entregue = entregue
+    daemon = _LacoForaDaMesa(_gerente({2: _leitor(2)}, {2: pad}), poll_hz=60)  # type: ignore[dict-item]
+    daemon._gamepad_device = None  # type: ignore[attr-defined]
+    fio = lc._FioDaEntrada(None, daemon)  # type: ignore[arg-type]
+    fio._ultima = fio._mexeu_em + parado_ha_s
+    fio._ver_se_descansa()
+    assert fio._descansa is descansa
+
+
 class _RelogioDaVolta:
     thread_time = staticmethod(time.thread_time)
 

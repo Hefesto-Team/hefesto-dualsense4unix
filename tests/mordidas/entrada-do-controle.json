@@ -997,11 +997,46 @@
    "de": "            fio is not None and fio.is_alive() and self._ff_last_sent == (0, 0)\n",
    "para": "            self._ff_last_sent == (0, 0)\n",
    "antigos": []
+  },
+  {
+   "o_que": "no descanso o passo do cursor não acorda o fio",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "if self._descansa or getattr(self._daemon, \"_retrato_da_navegacao\", None) is None:",
+   "para": "if getattr(self._daemon, \"_retrato_da_navegacao\", None) is None:",
+   "antigos": []
+  },
+  {
+   "o_que": "o dedo no touchpad tira a navegação do descanso",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "    if mudou or o_dedo_no_toque(daemon):\n",
+   "para": "    if mudou:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a navegação parada também descansa",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "\n         and not getattr(daemon, \"_navegacao_parada\", False))\n",
+   "para": ")\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o analógico fora da zona morta não é navegação parada",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/mouse.py",
+   "de": "        and all(abs(eixo - acoes.CENTRO_DO_ANALOGICO) < MOVE_DEADZONE\n                for m in maos for eixo in m.eixos))\n",
+   "para": "        )\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o ajuste do cursor não deixa a navegação descansar",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/mouse.py",
+   "de": "        maos is not None and getattr(daemon._mouse_device, \"_ajuste\", None) is None\n",
+   "para": "        maos is not None\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 384350,
-  "porque": "os 25 antigos somam 321 465 letras e a junção 326 104: os nomes trocados nas colisões custam o resto. Em 23/12, a régua da volta atrasada passou a injetar a medida do processador em vez de depender do relógio da máquina e a ler pelo vigia o quadro onde o fio da entrada estava (328 325 letras). Em 23/12, as réguas da captura que se solta fora do laço e do acionador preso que se solta fora dele (330 793 letras). Em 24/12, as réguas do botão segurado na abertura do leitor (339 807 letras). Em 24/12, as réguas de quem alterna, trava ou dispara atalho com o botão segurado na volta: os modos que alternam por controle, no jogo e no computador (349 409 letras). Em 24/12, as réguas da entrega por processo à parte: o gesto com o serviço ocupado, a queda, o encerramento e os modos Xbox e Nintendo (359 653 letras). Em 25/12, as réguas do que a tela desliga (touchpad, giroscópio e mira) e do nascimento do processo à parte (361 779 letras). Em 26/12, as réguas do processo que segue falando com o controle mudo e do lugar recém-aberto que não passa por livre (363 905 letras). Em 26/12, a régua do PS apertado na chegada, que corre por lugar, modo, transporte e volta noutra porta no lugar do caso único (374 104 letras). Em 26/12, a régua do primeiro relatório do controle de fora, antes e depois do prazo, em toda faixa e sem alavanca (376 719 letras). Em 26/12, as réguas do gesto feito inteiro na parada do laço, nos três lugares do leitor (381 761 letras). Em 27/12/2026, as réguas do leitor que olha de perto o nó que acabou de cair (383860 letras) e a da hora inteira sem o controle (384343 letras). Ainda em 27/12/2026, o teto da hora sem o controle desce ao que era (384350 letras)."
+  "valor": 395148,
+  "porque": "os 25 antigos somam 321 465 letras e a junção 326 104: os nomes trocados nas colisões custam o resto. Em 23/12, a régua da volta atrasada passou a injetar a medida do processador em vez de depender do relógio da máquina e a ler pelo vigia o quadro onde o fio da entrada estava (328 325 letras). Em 23/12, as réguas da captura que se solta fora do laço e do acionador preso que se solta fora dele (330 793 letras). Em 24/12, as réguas do botão segurado na abertura do leitor (339 807 letras). Em 24/12, as réguas de quem alterna, trava ou dispara atalho com o botão segurado na volta: os modos que alternam por controle, no jogo e no computador (349 409 letras). Em 24/12, as réguas da entrega por processo à parte: o gesto com o serviço ocupado, a queda, o encerramento e os modos Xbox e Nintendo (359 653 letras). Em 25/12, as réguas do que a tela desliga (touchpad, giroscópio e mira) e do nascimento do processo à parte (361 779 letras). Em 26/12, as réguas do processo que segue falando com o controle mudo e do lugar recém-aberto que não passa por livre (363 905 letras). Em 26/12, a régua do PS apertado na chegada, que corre por lugar, modo, transporte e volta noutra porta no lugar do caso único (374 104 letras). Em 26/12, a régua do primeiro relatório do controle de fora, antes e depois do prazo, em toda faixa e sem alavanca (376 719 letras). Em 26/12, as réguas do gesto feito inteiro na parada do laço, nos três lugares do leitor (381 761 letras). Em 27/12/2026, as réguas do leitor que olha de perto o nó que acabou de cair (383860 letras) e a da hora inteira sem o controle (384343 letras). Ainda em 27/12/2026, o teto da hora sem o controle desce ao que era (384350 letras).; Em 27/12, as réguas do descanso da entrega com o controle parado, no pad e na navegação: o que o impede e o que o acorda (393 049 letras)."
  }
 }

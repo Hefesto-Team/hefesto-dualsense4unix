@@ -646,6 +646,7 @@ class Daemon:
     _cursores_esperam_o_login: set[str] = field(default_factory=set)
     _maos_do_tique: Any = None
     _retrato_da_navegacao: Any = None
+    _navegacao_parada: bool = False
     _toque_fora_desde: float | None = None
     _foco_do_toque_lido_em: float = field(default=float("-inf"))
     _emu_manual_ts: float = field(default=float("-inf"))
@@ -4900,7 +4901,7 @@ class _FioDaEntrada:
         return not (isinstance(parada, asyncio.Event) and parada.is_set())
 
     def _o_passo_que_vem(self) -> float:
-        if getattr(self._daemon, "_retrato_da_navegacao", None) is None:
+        if self._descansa or getattr(self._daemon, "_retrato_da_navegacao", None) is None:
             return math.inf
         passo = _passo_do_cursor(self._daemon).proximo
         return passo if passo > self._comecou else math.inf
@@ -5090,10 +5091,14 @@ def _navegar_no_tique(
     retrato: Any, passos: Any,
 ) -> None:
     from hefesto_dualsense4unix.daemon.subsystems.gamepad import a_entrega_acordou
-    from hefesto_dualsense4unix.daemon.subsystems.mouse import entregar_a_navegacao
+    from hefesto_dualsense4unix.daemon.subsystems.mouse import entregar_a_navegacao, o_dedo_no_toque
+    from hefesto_dualsense4unix.integrations.virtual_pad import tirar_do_descanso
 
     with trava_da_entrada(daemon):
+        mudou = getattr(daemon, "_retrato_da_navegacao", None) != retrato
         daemon._retrato_da_navegacao = retrato
+    if mudou or o_dedo_no_toque(daemon):
+        tirar_do_descanso()
     if a_entrega_acordou(daemon):
         return
     entregar_a_navegacao(daemon, state, emu_buttons, gatilhos, retrato, passos)

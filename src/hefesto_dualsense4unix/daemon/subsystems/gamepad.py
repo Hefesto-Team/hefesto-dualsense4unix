@@ -2091,7 +2091,8 @@ def a_entrega_pode_descansar(daemon: Any) -> bool:
     store, controle = getattr(daemon, "store", None), getattr(daemon, "controller", None)
     ponte = getattr(daemon, _ATRIBUTO_DA_PONTE, None)
     if (
-        getattr(daemon, "_retrato_da_navegacao", None) is not None
+        (getattr(daemon, "_retrato_da_navegacao", None) is not None
+         and not getattr(daemon, "_navegacao_parada", False))
         or getattr(daemon, "_cursor_do_toque", None)
         or ACESSIVEL.vale() is not None
         or (isinstance(ponte, PonteDosAcionadores) and ponte._abertos)

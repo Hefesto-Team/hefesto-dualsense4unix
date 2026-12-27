@@ -1010,6 +1010,22 @@ class RetratoDaNavegacao(NamedTuple):
     acessivel: bool
 
 
+def o_dedo_no_toque(daemon: Any) -> bool:
+    leitor = getattr(daemon, "_touchpad_reader", None)
+    return leitor is not None and bool(leitor.touch_state().touching or leitor.regions_pressed())
+
+
+def _nada_anda(daemon: Any, maos: tuple[Mao, ...] | None) -> bool:
+    from hefesto_dualsense4unix.integrations.uinput_mouse import MOVE_DEADZONE
+
+    return (
+        maos is not None and getattr(daemon._mouse_device, "_ajuste", None) is None
+        and not o_dedo_no_toque(daemon)
+        and not any(m.botoes or m.l2 or m.r2 for m in maos)
+        and all(abs(eixo - acoes.CENTRO_DO_ANALOGICO) < MOVE_DEADZONE
+                for m in maos for eixo in m.eixos))
+
+
 def entregar_a_navegacao(
     daemon: Any, state: Any, emu_buttons: frozenset[str], gatilhos: tuple[int, int],
     retrato: RetratoDaNavegacao, passos: Any, *, cursor: bool = True,
@@ -1026,6 +1042,7 @@ def entregar_a_navegacao(
         with passos.isolado("maos_do_tique"):
             maos = maos_do_computador(daemon, state, emu_buttons, gatilhos)
     daemon._maos_do_tique = maos
+    daemon._navegacao_parada = _nada_anda(daemon, maos)
     try:
         if cursor:
             with passos.isolado("clique_escolhido"):
