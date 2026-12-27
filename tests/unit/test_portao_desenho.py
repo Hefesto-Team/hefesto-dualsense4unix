@@ -1233,7 +1233,7 @@ MEDIR_AS_PILULAS = """(function(casos){
     return [...j.querySelectorAll('.cv-pl')].map(function(p){
       var letras = document.createRange(), nome = p.querySelector('.cv-pl-nome') || p; letras.selectNodeContents(p);
       var caixa = p.getBoundingClientRect(), tinta = letras.getBoundingClientRect(), corte = nome === p ? caixa : nome.getBoundingClientRect();
-      return {nome: p.textContent, dica: p.title, esquerda: tinta.left - caixa.left, direita: caixa.right - Math.min(tinta.right, corte.right),
+      return {nome: p.textContent, dica: p.dataset.dica, esquerda: tinta.left - caixa.left, direita: caixa.right - Math.min(tinta.right, corte.right),
               cortado: tinta.right > corte.right + .5, reticencias: nome !== p && getComputedStyle(nome).textOverflow === 'ellipsis',
               largura: caixa.width}})}))})"""
 
@@ -1567,3 +1567,47 @@ def test_todo_texto_de_toda_pagina_se_desenha_com_as_fontes_da_casa(tela):
             sem_desenho.append(f"{quem} [{pilha}] {falta}")
     assert lido and fora == [], f"{tela} tem texto na letra do sistema ({OS_BOTOES_HERDAM_A_LETRA}): {fora}"
     assert sem_desenho == [], f"{tela} mostra símbolo que nenhuma fonte embarcada desenha ({OS_SIMBOLOS_VEM_COM_O_PRODUTO}): {sem_desenho}"
+
+
+AS_DICAS_NA_CAIXA_DA_CASA = "AS-DICAS-DA-TELA-SAEM-NA-CAIXA-DA-CASA-01"
+DICA_DO_SISTEMA = re.compile(r"""(?<![\w-])title=\\?["']|data-hef-atributo=["']title|(?<!\bdocument)\.title\s*=(?!=)""")
+LER_AS_DICAS = r"""(function(){
+  var quem = function(el){ return el.outerHTML.replace(/\s+/g, ' ').slice(0, 160); }, nome = function(el){
+    var de = document.getElementById(el.getAttribute('aria-labelledby')), rotulos = [...(el.labels || [])];
+    return [el, de].concat(rotulos).map(function(x){ return x ? x.textContent : ''; }).join(' ') + (el.getAttribute('aria-label') || '') + (el.placeholder || ''); };
+  return JSON.stringify({
+    preta: [...document.querySelectorAll('[title]:not(svg *, option)')].map(quem),
+    muda: [...document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,summary,[tabindex],[role=button]')]
+      .filter(function(el){ return !el.closest('[hidden],[aria-hidden=true]') && getComputedStyle(el).display !== 'none' && !/[\p{L}\p{N}+\u2212]/u.test(nome(el)); }).map(quem)}); })()"""
+
+
+def test_nenhum_gerador_escreve_a_dica_do_sistema():
+    fontes = [f for f in sorted(INTERFACE.rglob("*")) if f.suffix in {".py", ".js", ".html"}
+              and f not in [onde.PUBLICADO / tela for tela in gerar.PAGINAS.values()]]
+    fora = [f"{f.relative_to(INTERFACE)}:{texto.count(chr(10), 0, a.start()) + 1}" for f in fontes
+            for texto in [f.read_text(encoding="utf-8")] for a in DICA_DO_SISTEMA.finditer(texto)
+            if not texto.startswith("<option", texto.rfind("<", 0, a.start()))]
+    assert fora == [], f"dica fora da caixa da casa ({AS_DICAS_NA_CAIXA_DA_CASA}): {fora}"
+
+
+@pytest.mark.parametrize("tela", sorted({*gerar.PAGINAS.values(), "mapa-do-radio.html"}))
+def test_toda_dica_sai_na_caixa_da_casa_e_todo_botao_tem_nome(tela):
+    lido = _no_webkit(tela, [LER_AS_DICAS])[0]
+    assert lido == {"preta": [], "muda": []}, f"{tela} ({AS_DICAS_NA_CAIXA_DA_CASA}): {lido}"
+
+
+O_ESPECTRO_DIZ_O_CANAL = r"""(function(){ %s;
+  var faixa = document.querySelector('.ar-linha[data-tipo=controle] .ar-faixa[data-mhz]'), casa = window.__hefDica, lido = [];
+  faixa.children[29].dispatchEvent(new MouseEvent('mouseover', {bubbles: true}));
+  lido.push(faixa.dataset.dica, document.querySelectorAll('.ar-faixa i[data-dica], .ar-faixa i[title]').length);
+  ['ArrowRight', 'ArrowLeft', 'ArrowLeft'].forEach(function(tecla){ faixa.dispatchEvent(new KeyboardEvent('keydown', {key: tecla, bubbles: true})); lido.push(faixa.dataset.dica, casa.texto()); });
+  return JSON.stringify(lido); })()"""
+
+
+def test_o_espectro_tem_uma_dica_so_que_segue_o_ponteiro_e_as_setas():
+    from hefesto_dualsense4unix.interface import hefesto_vivo
+
+    canal, sem_atributo, *pelas_setas = _no_webkit("08-conexoes.html", [O_ESPECTRO_DIZ_O_CANAL.replace("%s", hefesto_vivo.DICA_DA_CASA)])[0]
+    assert canal.startswith("Canal 29 · 2431 MHz · ") and sem_atributo == 0
+    ditos = [dica.split(" · ")[0] for dica in pelas_setas]
+    assert ditos == [f"Canal {n}" for n in (30, 30, 29, 29, 28, 28)], (AS_DICAS_NA_CAIXA_DA_CASA, pelas_setas)

@@ -309,7 +309,7 @@ def chips_de_quem_navega(lugares: list[dict[str, Any]], escolhido: str = "") -> 
         marca = " on" if i == aceso else ""
         pref = html.escape(str(lugar.get("pref") or f"p{i + 1}"))
         chips.append(f'<span class="chip plastico{marca}"{cor} data-gesto="ac-quem" '
-                     f'data-v="{pref}"><span class="nm" title="{nome}">{nome}</span></span>')
+                     f'data-v="{pref}"><span class="nm" data-dica="{nome}">{nome}</span></span>')
     return "".join(chips)
 
 

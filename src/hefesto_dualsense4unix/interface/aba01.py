@@ -561,8 +561,6 @@ def _conferir(doc):
            "a fileira não tem os seis chips (três em cada lado)")
     exigir('class="' 'ajuda"' not in corpo and ">?<" not in corpo,
            "voltou um «?» à aba — as ajudas são dica no mouse (`data-dica`)")
-    exigir(' title="' not in re.sub(r"<svg.*?</svg>", "", status, flags=re.S),
-           "voltou um `title` ao Status — a dica é `data-dica`")
 
     for frase in ("sem giroscópio", "só chegam ao jogo por aqui",
                   "só chegam ao jogo pelo", "sem touchpad para o jogo"):

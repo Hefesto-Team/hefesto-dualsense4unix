@@ -555,7 +555,7 @@ def desenho_da_luz(tinta: str, brilho: float, jogador: int, dica: str = "",
     marca = (f' data-campo="{ENDERECO_DA_INCERTA}" data-hef-alvo="classe"'
              f' data-hef-classe="{CLASSE_DA_INCERTA}"')
     aviso = f" {CLASSE_DA_INCERTA}" if incerta else ""
-    diz = f' title="{html.escape(dica)}"' if dica else ""
+    diz = f' data-dica="{html.escape(dica)}"' if dica else ""
     tira = f'<span class="tira-luz %s{aviso}"{veste}{marca}{diz}></span>'
     try:
         lampadas = monta.luzinhas(jogador, acesas=acesas)

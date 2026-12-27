@@ -330,7 +330,7 @@ def _celula_da_intensidade(c):
             f'<input class="trilho arrasta" type="range" min="0" max="{TETO_DA_INTENSIDADE}" '
             f'step="{PASSO_DA_INTENSIDADE}" value="{pct}" '
             f'data-papel="{GESTO_DA_INTENSIDADE}" data-campo="{CAMPO_DA_INTENSIDADE}" '
-            f'data-hef-alvo="valor" title="{DICA_DA_INTENSIDADE}">'
+            f'data-hef-alvo="valor" data-dica="{DICA_DA_INTENSIDADE}">'
             f'<span class="num" data-campo="{CAMPO_DA_INTENSIDADE}-pct">{TRAVESSAO if not vivo else pct}</span>'
             f'<span class="teto">%</span></div>')
 
@@ -633,7 +633,7 @@ def _conferir(doc):
         exigir('min="0"' in t and f'max="{TETO_DA_INTENSIDADE}"' in t and f'step="{PASSO_DA_INTENSIDADE}"' in t,
                f"o trilho da intensidade não vai de 0 a {TETO_DA_INTENSIDADE}, de {PASSO_DA_INTENSIDADE} em "
                f"{PASSO_DA_INTENSIDADE}: {t}")
-        exigir(f'title="{DICA_DA_INTENSIDADE}"' in t, "o trilho da intensidade perdeu a dica de uma frase")
+        exigir(f'data-dica="{DICA_DA_INTENSIDADE}"' in t, "o trilho da intensidade perdeu a dica de uma frase")
     exigir(all(f'data-papel="{GESTO_DA_INTENSIDADE}"' in t and "data-hef=" not in t for t in trilhos),
            "o trilho da intensidade não manda o gesto: sem `data-papel` ele só pinta e não grava")
     exigir(corpo.count(f">{ROTULO_DA_INTENSIDADE}<") == 1, "o rótulo da intensidade não aparece uma vez só")

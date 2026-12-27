@@ -145,7 +145,7 @@ def _o_botao_da_dica(acao: Any, classe: str) -> str:
     if acao.href:
         return f'<a class="btn {classe}" href="{_e(acao.href)}">{rotulo}</a>'
     dados = "".join(f' data-{_e(k)}="{_e(v)}"' for k, v in acao.dados)
-    dica = f' title="{_e(acao.titulo)}"' if acao.titulo else ""
+    dica = f' data-dica="{_e(acao.titulo)}"' if acao.titulo else ""
     return (f'<button class="btn {classe}" type="button" data-gesto="{_e(acao.gesto)}"'
             f'{dados}{dica}>{rotulo}</button>')
 
@@ -230,7 +230,7 @@ def html_do_mapa(
         linhas.append(f'<span class="mm-v">{_e(texto)}</span>')
         return (f'<button class="mm-sq" data-v="{_e(classe)}" '
                 f'data-gesto="escolher-entrada" data-entrada="{_e(numero)}" '
-                f'title="{_e(porque)}">' + "".join(linhas) + "</button>")
+                f'data-dica="{_e(porque)}">' + "".join(linhas) + "</button>")
 
     face_da_entrada = {n: str(f.get("nome", "")) for f in faces for n in f.get("portas", [])}
 
@@ -240,7 +240,7 @@ def html_do_mapa(
             ROTULO_SEM_FACE,
         )
 
-        return (f'            <div class="tn-frase" title="{_e(DICA_SEM_FACE)}">'
+        return (f'            <div class="tn-frase" data-dica="{_e(DICA_SEM_FACE)}">'
                 f'{_e(ROTULO_SEM_FACE)}</div>')
 
     blocos = []
@@ -251,7 +251,7 @@ def html_do_mapa(
             f'''            <div class="mm-face" data-face="{indice}">
               <div class="mm-face-cab"><span class="mm-face-nome">{_e(face.get("nome", ""))}</span>
                 <button class="btn mini" data-gesto="nova-entrada" data-face="{indice}" '''
-            f'''title="{_e(dicas["nova_entrada"])}">{_e(rotulos["nova_entrada"])}</button></div>
+            f'''data-dica="{_e(dicas["nova_entrada"])}">{_e(rotulos["nova_entrada"])}</button></div>
               <div class="mm-grade">{grade}</div>
             </div>''')
 
@@ -297,7 +297,7 @@ def html_do_mapa(
         f'''            <div class="mm-face" data-face="hubs">
               <div class="mm-face-cab"><span class="mm-face-nome">Hubs e extensões</span>
                 <button class="btn mini" data-gesto="novo-hub" aria-expanded="{expandido}" '''
-        f'''title="{_e(_mm.DICA_NOVO_HUB)}">{_e(_mm.ROTULO_NOVO_HUB)}</button></div>{pergunta_html}
+        f'''data-dica="{_e(_mm.DICA_NOVO_HUB)}">{_e(_mm.ROTULO_NOVO_HUB)}</button></div>{pergunta_html}
               <div class="mm-grade mm-grade-hubs">{celulas}</div>
             </div>''')
     return "\n".join(blocos)

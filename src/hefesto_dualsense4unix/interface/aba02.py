@@ -462,7 +462,7 @@ def identidade(c, *, bat, carga=None, meio="", com_mascara=True):
         "campos": {"nome": "peca", "via": "via"},
         "quem": f'<span data-campo="quem-joga" data-hef-alvo="html">P{n_com_endereco}</span>',
     }
-    return f'''          <span class="card-nome" data-campo="card-vpad" data-hef-alvo="atributo" data-hef-atributo="title"><span class="so-fechado">P{n_com_endereco}{SEPARADOR}</span>{rotulo(com_endereco, "peca")}<span class="so-vaga">Player {n_com_endereco} <span class="pt">•</span> {SEM_NINGUEM_AQUI}</span></span>
+    return f'''          <span class="card-nome" data-campo="card-vpad" data-hef-alvo="atributo" data-hef-atributo="data-dica"><span class="so-fechado">P{n_com_endereco}{SEPARADOR}</span>{rotulo(com_endereco, "peca")}<span class="so-vaga">Player {n_com_endereco} <span class="pt">•</span> {SEM_NINGUEM_AQUI}</span></span>
 {_a_mascara(c["mascara"]) if com_mascara else ""}{meio}
 {sensores_da_peca(c)}
           <span class="bat">Bateria
@@ -475,7 +475,7 @@ def resumo_fechado(mic_mudo):
     porque = ("Microfone calado: a luz vermelha do controle está apagada."
               if mic_mudo else "Capturando: o som que entra por este controle chega ao PC.")
     return (f'<span class="div so-fechado">·</span>\n'
-            f'          <span class="leia so-fechado" title="{porque}">Microfone '
+            f'          <span class="leia so-fechado" data-dica="{porque}">Microfone '
             f'{selo_do_microfone(mic_mudo)}</span>')
 
 
@@ -514,10 +514,10 @@ GLIFOS_DA_CARGA = _RAIO + _CHEIO + _ATENCAO
 
 def selo_da_carga(estado):
     palavra = carga_na_tela(estado)
-    titulo = f' title="{palavra}"' if palavra else ""
+    titulo = f' data-dica="{palavra}"' if palavra else ""
     marca = f' data-carga="{palavra}"' if palavra else ""
-    return (f'<span class="carga" data-campo="bateria-carga"'
-            f' data-hef-alvo="atributo" data-hef-atributo="title"{titulo}'
+    return (f'<span class="carga" role="img" data-campo="bateria-carga"'
+            f' data-hef-alvo="atributo" data-hef-atributo="data-dica"{titulo}'
             f'><i class="carga-i" data-campo="bateria-carga"'
             f' data-hef-alvo="atributo" data-hef-atributo="data-carga"{marca}'
             f'>{GLIFOS_DA_CARGA}</i></span>')
@@ -552,7 +552,7 @@ GLIFO_DO_CLIQUE = {lado: recortado(_so_o_desenho(glifo(f"stick_{lado}")), CAIXA_
 def clique_do_analogico(lado, apertado=False):
     rotulo = ROTULO_DO_CLIQUE[lado]
     return (f'<span class="clique{" on" if apertado else ""}" data-campo="{rotulo.lower()}" '
-            f'data-hef-alvo="classe" data-hef-quando="{CLICADO % rotulo}" title="{rotulo}">'
+            f'data-hef-alvo="classe" data-hef-quando="{CLICADO % rotulo}" data-dica="{rotulo}">'
             f'{GLIFO_DO_CLIQUE[lado]}</span>')
 
 
@@ -601,7 +601,7 @@ def sufixo_do_canal(c):
     palavra = (mesa_viva.selo_do_alto_falante(False, True) if na_mesa
                else NADA_A_DIZER)
     return ('<span data-campo="alto-canal-porque" data-hef-alvo="atributo"'
-            ' data-hef-atributo="title"><span class="selo-ativo no-rotulo'
+            ' data-hef-atributo="data-dica"><span class="selo-ativo no-rotulo'
             f'{" on" if na_mesa else ""}"'
             ' data-campo="alto-canal" data-hef-alvo="classe" data-hef-classe="on"'
             f' data-hef-quando="{SELO_SOM_ATIVO}"'
@@ -640,7 +640,7 @@ def bloco(c, *, bat, carga=None, glifos_on, l2, r2, touch, sticks,
         on = " on" if lugar else ""
         return (f'<span data-campo="{CAMPOS_DO_JOGO[alvo]}" data-hef-alvo="posicao"{lugar}>'
                 f'<span class="pj{on}" data-campo="{ACENDE_O_JOGO[alvo]}" data-hef-alvo="classe" '
-                f'title="{DICA_DO_PONTO_DO_JOGO}"></span></span>')
+                f'data-dica="{DICA_DO_PONTO_DO_JOGO}"></span></span>')
     selo_do_mic = selo_do_microfone(mic_mudo, estilo=' style="margin-left:5px"')
     regiao = regiao_do_toque(touch) if tocando else ""
     tercas = "".join(
@@ -658,7 +658,7 @@ def bloco(c, *, bat, carga=None, glifos_on, l2, r2, touch, sticks,
                 class="v pos" data-campo="{chave}-pos" data-hef-alvo="largura" style="width:{meias[1]}%"></span></span></div>''')
     giro_html = chr(10).join(gx("giro", e, v, cor) for e, v, cor in giro)
     accel_html = chr(10).join(gx("accel", e, v, cor) for e, v, cor in (accel or []))
-    fx = f'''      <label class="faixa" for="{rid}" title="{ABRE_O_CARD if conectado else LUGAR_VAZIO_AQUI}">
+    fx = f'''      <label class="faixa" for="{rid}" data-dica="{ABRE_O_CARD if conectado else LUGAR_VAZIO_AQUI}">
 {identidade(c, bat=bat, carga=carga, meio=resumo_fechado(mic_mudo), com_mascara=com_mascara)}
       </label>'''
     corpo_do_card = f'''    <div class="{classe}"{casca} data-controle="{c.get("uniq") or c["pref"]}"{marca}>
@@ -671,7 +671,7 @@ def bloco(c, *, bat, carga=None, glifos_on, l2, r2, touch, sticks,
           <div class="moldura touchp">
             <div class="rot rot-linha">Touchpad
               <button class="sw todo-sw-toque" data-gesto="touchpad" data-campo="touchpad" data-hef-alvo="classe" data-hef-classe="off" data-hef-quando="DESLIGADO" data-dica="{DICA_DO_TOUCHPAD}"><span class="p"></span><span class="t-lig">{ROTULO_TOUCHPAD_LIGADO}</span><span class="t-des">{ROTULO_TOUCHPAD_DESLIGADO}</span></button></div>
-            <div class="unico"><div class="desenho" data-campo="luz-porque" data-hef-alvo="atributo" data-hef-atributo="title" title="{DE_QUEM_E_A_LUZ}">
+            <div class="unico"><div class="desenho" data-campo="luz-porque" data-hef-alvo="atributo" data-hef-atributo="data-dica" data-dica="{DE_QUEM_E_A_LUZ}">
               {glifo_unico(luz, c["jogador"])}
               <div class="touch">
               {tercas}
@@ -1387,7 +1387,7 @@ def _conferir(doc, aba="02-controles"):
     exigir(corpo.count('data-campo="bateria-carga"') == 2 * len(MESA),
            "o estado de carga perdeu o endereço `bateria-carga` — o ícone "
            "volta a ser o que este gerador desenhou")
-    for atributo in ("title", "data-carga"):
+    for atributo in ("data-dica", "data-carga"):
         exigir(corpo.count(f'data-hef-atributo="{atributo}"') >= len(CONECTADOS),
                f"o ícone da carga perdeu o `data-hef-atributo={atributo}`: o "
                f"piloto recusa a pintura calada e o desenho fica congelado")
@@ -1396,7 +1396,7 @@ def _conferir(doc, aba="02-controles"):
         ESTADO[c["pref"]].get("carga") == "carregando" for c in no_radio),
         "nenhum controle no RÁDIO aparece carregando: a cena voltou a ensinar "
         "que carregar é coisa do cabo, que é a premissa corrigida")
-    exigir(f'title="{carga_na_tela("carregando")}"' in corpo,
+    exigir(f'data-dica="{carga_na_tela("carregando")}"' in corpo,
            "o ícone de carregando ficou sem nome acessível — quem não "
            "reconhece o desenho fica sem o dado")
 
@@ -1437,8 +1437,8 @@ def _conferir(doc, aba="02-controles"):
            "a dica do Giroscópio no desenho não é a de hoje nos controles "
            "conectados — a dica só muda com a Mira acesa, e o desenho nasce com a "
            "Mira apagada")
-    exigir(not any("title=" in botao for _, botao in dicas_do_giro),
-           "o botão do Giroscópio ganhou `title` próprio — ele calaria a dica do "
+    exigir(not any("data-dica=" in botao for _, botao in dicas_do_giro),
+           "o botão do Giroscópio ganhou dica própria — ele calaria a dica do "
            "invólucro, e a frase da Mira acesa nunca apareceria")
     exigir(corpo.count(
         f'<span class="sensores-peca" data-campo="mira-fora" data-hef-alvo="classe" '
@@ -1465,10 +1465,6 @@ def _conferir(doc, aba="02-controles"):
     exigir('data-rota="junto"' not in corpo and 'class="rota trio"' in corpo
            and corpo.count('class="rota trio"') == len(MESA),
            "a fileira do alto-falante não tem as três rotas, uma por linha")
-    _canto = MIOLO.split('<div class="quadro-corpo">', 1)[0]
-    _trilhos = "".join(re.findall(r'<input class="puxa-vol"[^>]*>', corpo))
-    exigir("title=" not in _canto and "title=" not in _trilhos,
-           "o canto do alto ou o deslizante de volume ganhou `title` estático: a dica é `data-dica`")
 
     trilhos = {"volume": 2}
     exigir(corpo.count('type="range"') == sum(trilhos.values()) * len(MESA),
@@ -1514,10 +1510,10 @@ def _conferir(doc, aba="02-controles"):
 
     exigir(corpo.count('data-conectado="nao"') == VAZIOS,
            f"os lugares vazios não são {VAZIOS}")
-    exigir(corpo.count(f'title="{LUGAR_VAZIO_AQUI}"') == VAZIOS,
+    exigir(corpo.count(f'data-dica="{LUGAR_VAZIO_AQUI}"') == VAZIOS,
            f"a tira do lugar vazio não diz que é lugar vazio em {VAZIOS} assento(s) "
            f"— a dica voltou a prometer que abre o card, e a folha recusa")
-    exigir(corpo.count(f'title="{ABRE_O_CARD}"') == len(CONECTADOS),
+    exigir(corpo.count(f'data-dica="{ABRE_O_CARD}"') == len(CONECTADOS),
            f"a promessa de abrir o card não está nos {len(CONECTADOS)} conectados")
     for sufixo, oque in ((" ", "a altura do cartão"), (" > .faixa", "a moldura da faixa"),
                          (" > .corpo-cx", "o corpo que apareceria"),
@@ -1613,7 +1609,7 @@ def _conferir(doc, aba="02-controles"):
                f"o anel do jogo `{campo}` não tem o endereço do alvo `posicao` nos "
                f"{lugares} lugares — o produto não teria onde pôr o que o jogo recebe")
         exigir(doc.count(f'data-campo="{ACENDE_O_JOGO[alvo]}" data-hef-alvo="classe" '
-                         f'title="{DICA_DO_PONTO_DO_JOGO}"') == lugares,
+                         f'data-dica="{DICA_DO_PONTO_DO_JOGO}"') == lugares,
                f"o anel `{ACENDE_O_JOGO[alvo]}` não acende pela classe nos {lugares} lugares")
     exigir(doc.count(f'data-campo="{CAMPOS_DO_JOGO["ana-e"]}" data-hef-alvo="posicao" '
                      f'style="--hef-x:') == 1

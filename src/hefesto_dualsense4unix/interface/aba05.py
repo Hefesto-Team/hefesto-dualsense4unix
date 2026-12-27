@@ -302,7 +302,7 @@ def _trilho(valor, teto, passo, campo, papel, titulo, extra=""):
             f' max="{teto}" step="{passo}" value="{valor}"'
             f' data-papel="{papel}" data-campo="{campo}"'
             f' data-hef-alvo="valor"{extra}'
-            f' title="{titulo}">')
+            f' data-dica="{titulo}">')
 
 
 def _linha_da_forca(pct, vazio=False):
@@ -326,7 +326,7 @@ def _barra_de_motor(valor, sigla, m, ligado, botao, vazio=False):
                      titulo, extra=f' data-lado="{sigla}"')
     return (f'<div class="motor mult{"" if ligado else " off"}"'
             f' data-campo="motor-{sigla}-pedido" data-hef-alvo="atributo"'
-            f' data-hef-atributo="title">'
+            f' data-hef-atributo="data-dica">'
             f'{botao}{trilho}{_trilho_travado()}'
             f'<span class="num" data-campo="{campo}-pct">'
             f'{VAZIO if vazio else valor}</span>'
@@ -338,7 +338,7 @@ def _linha_da_haptica(valor, ligado, vazio=False):
              f'data-gesto="haptica" '
              f'data-campo="lado-h" data-hef-alvo="classe" '
              f'data-hef-quando="1" '
-             f'title="Háptica por áudio — a vibração fina que o jogo envia como som.">'
+             f'data-dica="Háptica por áudio — a vibração fina que o jogo envia como som.">'
              f'{glifo("haptica", tam=18)}</button>')
     titulo = (f'A força da háptica por áudio neste controle — 0 a {TETO_DA_HAPTICA}%.'
               f' 50% é o jogo como ele mandou. Grava na hora, só para ele.')
@@ -352,7 +352,7 @@ def _linha_da_haptica(valor, ligado, vazio=False):
             f'{VAZIO if vazio else valor}</span>'
             f'<span class="teto no-ar" data-campo="haptica-no-ar"'
             f' data-hef-alvo="classe"'
-            f' title="Aceso: há háptica chegando a este controle agora.">%</span></div>')
+            f' data-dica="Aceso: há háptica chegando a este controle agora.">%</span></div>')
 
 
 ESTILO_DA_CENA = "fps"
@@ -472,14 +472,14 @@ def _coluna(c, e=None, conectado=None):
                  f'data-gesto="lado" data-lado="{sigla}" '
                  f'data-campo="lado-{sigla}" data-hef-alvo="classe" '
                  f'data-hef-quando="1" '
-                 f'title="{m["nome"]} — {m["nota"]}">'
+                 f'data-dica="{m["nome"]} — {m["nota"]}">'
                  f'{glifo(m["glifo"], tam=18)}</button>')
         linhas.append(_barra_de_motor(valor, sigla, m, ligado, botao,
                                       vazio=not conectado))
 
     classe = "ctrl" if conectado else "ctrl off"
     marca = ("" if conectado else
-             ' data-conectado="nao" title="Nenhum controle neste lugar."')
+             ' data-conectado="nao" data-dica="Nenhum controle neste lugar."')
     tinta = f' style="--plastico:{plastico}"' if conectado else ""
     if conectado:
         rotulo = monta_.rotulo(c, "modelo")
@@ -490,7 +490,7 @@ def _coluna(c, e=None, conectado=None):
             <div class="moldura" data-hef="desenho" data-campo="plastico"
                  data-hef-alvo="plastico"{tinta}>{desenho}</div>
             <div class="rot-ctrl" data-campo="identidade-titulo" data-hef-alvo="atributo"
-                 data-hef-atributo="title" title="{re.sub(r"<[^>]+>", "", rotulo)}">{monta_.nome_do_controle(f'<span data-hef="identidade">{rotulo}</span>')}</div>
+                 data-hef-atributo="data-dica" data-dica="{re.sub(r"<[^>]+>", "", rotulo)}">{monta_.nome_do_controle(f'<span data-hef="identidade">{rotulo}</span>')}</div>
             <div class="forca" data-campo="padrao" data-hef-alvo="classe"
                  data-hef-classe="padrao">
               {_linha_da_forca(e["pct"], vazio=not conectado)}

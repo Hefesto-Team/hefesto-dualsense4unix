@@ -227,8 +227,8 @@ def _fila_que_virou_html(fila: Fila) -> str:
     dica = f"{FRASE_DO_QUE_VIROU} {repositorio}. {DICA_DO_QUE_VIROU} {fila.virou}"
     return f'''          <div class="lf ausente lf-virou" data-lancador="{_a(fila.chave)}">
             <span class="ext-ico lf-ico">{_icone(fila.chave)}</span>
-            <span class="lf-nome"><span class="lanc-nome" title="{_a(fila.nome)}">{_e(fila.nome)}</span></span>
-            <span class="lanc-jogos" title="{_a(dica)}">{_e(FRASE_DO_QUE_VIROU)} <code>{_e(repositorio)}</code></span>
+            <span class="lf-nome"><span class="lanc-nome" data-dica="{_a(fila.nome)}">{_e(fila.nome)}</span></span>
+            <span class="lanc-jogos" data-dica="{_a(dica)}">{_e(FRASE_DO_QUE_VIROU)} <code>{_e(repositorio)}</code></span>
           </div>'''
 
 
@@ -2789,7 +2789,7 @@ def pagina_html(mod: str, pagina: PaginaDaJanela) -> str:
         return (f'<div class="mj-pagina" id="mod-pagina" data-dica="{_a(pagina.rotulo)}">'
                 f'<p class="mj-pagina-recusa">{_e(pagina.recusa)}</p></div>')
     quadro = (f'<iframe class="mj-pagina-quadro" sandbox="allow-scripts" '
-              f'referrerpolicy="no-referrer" title="{_a(pagina.rotulo)}" data-mod="{_a(mod)}" '
+              f'referrerpolicy="no-referrer" aria-label="{_a(pagina.rotulo)}" data-mod="{_a(mod)}" '
               f'style="height:{int(pagina.altura)}px;--altura:{int(pagina.altura)}px" '
               f'srcdoc="{_a(documento_da_pagina(pagina.html))}"></iframe>')
     return (f'<div class="mj-pagina" id="mod-pagina" data-dica="{_a(pagina.rotulo)}">{quadro}'

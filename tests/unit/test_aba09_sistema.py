@@ -253,7 +253,7 @@ def test_decisao_2_o_nome_curto_na_tela_e_o_inteiro_na_dica(a09):
     saida = a09._com_quem_esta_na_frente("Ligado", vendo)
     assert saida is not None
     assert ">CosmicTerm</span>" in saida
-    assert 'title="com.system76.CosmicTerm"' in saida
+    assert 'data-dica="com.system76.CosmicTerm"' in saida
 
     assert a09._curto("Hefesto-Dualsense4Unix") == "Hefesto-Dualsense4Unix"
 

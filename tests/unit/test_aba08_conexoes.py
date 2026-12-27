@@ -163,7 +163,7 @@ def test_cada_modelo_tem_o_seu_desenho_no_quadrado_no_cabo_e_no_radio(base, bus)
 def test_o_nome_do_modelo_mora_na_dica_do_quadrado_e_nao_no_corpo_da_linha(vp):
     base = PRO if vp == "057e:2009" else XBOX
     (linha,) = _linhas(_externo(base, "usb", 1))
-    assert f'title="{MODELO[vp]}"' in linha and f'aria-label="{MODELO[vp]}"' in linha
+    assert f'data-dica="{MODELO[vp]}"' in linha and f'aria-label="{MODELO[vp]}"' in linha
     sem_atributos = re.sub(r"<[^>]+>", "|", linha)
     assert MODELO[vp] not in sem_atributos
 
@@ -182,7 +182,7 @@ def test_o_que_nao_tem_desenho_proprio_leva_o_generico_e_quatro_externos_cabem_e
 def test_o_joy_con_nao_ganha_o_desenho_do_pro_controller(bus):
     (linha,) = _linhas(_externo(JOYCON, bus, 1))
     assert '<use href="#ext-generico"/>' in linha
-    assert 'title="Joy-Con (E)"' in linha
+    assert 'data-dica="Joy-Con (E)"' in linha
 
 
 GABINETE = {
@@ -329,8 +329,8 @@ def test_o_mapa_sem_face_diz_uma_frase_curta_e_a_explicacao_vai_na_dica():
     html = html_do_mapa([], quem_esta={}, extensoes={}, veredito_de=lambda n, e: ("", "", ""),
                         rotulos={"vazia": "", "por_extensao": "", "nova_entrada": ""},
                         dicas={"esticada": "", "enumera": "", "nova_entrada": "", "novo_hub": ""})
-    assert ROTULO_SEM_FACE in html and DICA_SEM_FACE not in html.split("title=")[0]
-    assert f'title="{DICA_SEM_FACE}"' in html
+    assert ROTULO_SEM_FACE in html and DICA_SEM_FACE not in html.split("data-dica=")[0]
+    assert f'data-dica="{DICA_SEM_FACE}"' in html
     assert ROTULO_SEM_FACE.count(".") == 1
 
 
@@ -1012,14 +1012,14 @@ def test_o_rodape_do_mapa_vem_do_dono():
 
 def test_o_exame_nao_manda_procurar_um_botao_que_nao_existe():
     def citam(html):
-        dicas = re.findall(r'title="([^"]*)"', html)
+        dicas = re.findall(r'data-dica="([^"]*)"', html)
         dicas += re.findall(r'data-campo="achado-explica"[^>]*>(.*?)</span>', html)
         assert dicas
         return [d for d in dicas if aba08.VER_IGNORADAS in d]
 
     html = _texto(onde.pagina("08-conexoes.html"))
     assert not citam(html)
-    mordida = html.replace('title="', f'title="{aba08.VER_IGNORADAS} ', 1)
+    mordida = html.replace('data-dica="', f'data-dica="{aba08.VER_IGNORADAS} ', 1)
     assert citam(mordida)
 
 
@@ -1140,7 +1140,7 @@ def test_o_desenho_esmaece_a_dica_calada_e_o_botao_de_voltar_responde(pacote, ce
     calada = re.search(r'<section class="cartao-dica [^"]*calada.*?</section>', coluna, re.S)
     assert calada
     assert 'data-gesto="ignorar"' in calada.group(0) and ">Mostrar</button>" in calada.group(0)
-    assert f'title="{pacote.DICA_DO_DESFAZER}"' in calada.group(0)
+    assert f'data-dica="{pacote.DICA_DO_DESFAZER}"' in calada.group(0)
 
 
 def test_a_dica_do_ignorar_vem_do_produto():
@@ -1758,7 +1758,7 @@ def test_todo_sinal_do_adaptador_aberto_diz_o_que_e(a08_lista, monkeypatch, mora
     cena.update(aberto=lug["id"], destino_do_conectar=lug["id"],
                 proposta={"destino": lug["id"]} if lampada else None)
     cartao = a08_lista.html_do_lugar(lug, cena)
-    sinais = re.findall(r'class="(?:marca (?:junto|usb3)|lampada)"[^>]* title="([^"]+)"', cartao)
+    sinais = re.findall(r'class="(?:marca (?:junto|usb3)|lampada)"[^>]* data-dica="([^"]+)"', cartao)
     assert " aberto" in cartao and len(sinais) == lampada + junto + usb3
     escrito = re.split(r"<[^>]*>", cartao.split('<div class="aparelhos"')[1])
     assert [s for s in sinais if s not in escrito] == []
@@ -1947,7 +1947,7 @@ def _o_nome_em_cada_lugar(ctx, uniq):
         "dica do jogador": re.search(r"O (.+) é o Player", a04.pacote(ctx)["colunas"][uniq]["players"])[1],
         "dica da troca": re.findall(r": o (.+) fica com o", a04.pacote(ctx)["colunas"][
             ctx.conectados[n - 1]["uniq"]]["players"])[n - (n > 0)],
-        "dica da luz": re.search(r'title="(.+?) \(', a04.pacote(ctx)["colunas"][uniq]["luz"])[1],
+        "dica da luz": re.search(r'data-dica="(.+?) \(', a04.pacote(ctx)["colunas"][uniq]["luz"])[1],
     }
 
 
@@ -2968,7 +2968,7 @@ def test_o_controle_sem_ponte_ocupa_a_vaga_a_espera_e_diz_por_que():
     lugar = cx.html_do_lugar(cena["lugares"][0], cena)
     assert re.search(r'<i class="aguarda" style="--p:#7eb8d4">', lugar)
     assert "jogo" not in cx.fala_da_lotacao(cena["lugares"][0], cena)
-    assert re.search(r'class="coluna som off aguarda"[^>]*title="[^"]*Nada tocando neste controle agora', lugar)
+    assert re.search(r'class="coluna som off aguarda"[^>]*data-dica="[^"]*Nada tocando neste controle agora', lugar)
     assert "ar-ponte" not in cx.html_dos_canais(cena)
 
 
@@ -3015,7 +3015,7 @@ def test_a_ponte_que_espera_o_ar_do_adaptador_nao_diz_nada_na_coluna():
     cena["aparelhos"][0]["sem_ar"] = True
     lugar = cx.html_do_lugar(cena["lugares"][0], cena)
     for coluna, rotulo in (("som", "Som"), ("vibra", "Vibração")):
-        achado = re.search(rf'class="coluna {coluna} off aguarda"[^>]*title="([^"]*)"', lugar)
+        achado = re.search(rf'class="coluna {coluna} off aguarda"[^>]*data-dica="([^"]*)"', lugar)
         assert achado
         assert achado.group(1) == rotulo
     assert "Nada tocando" not in lugar and "já tem" not in lugar
@@ -3039,7 +3039,7 @@ def test_a_vaga_parada_diz_zero_e_nada_tocando_e_a_de_pe_mostra_os_quadros_por_s
     lugar = cx.html_do_lugar(parada["lugares"][0], parada, com_hz=True)
     for coluna in ("som", "vibra"):
         assert re.search(rf'class="coluna {coluna} off aguarda"[^>]*'
-                         rf'title="[^"]*: Nada tocando neste controle agora"[^>]*>.*?'
+                         rf'data-dica="[^"]*: Nada tocando neste controle agora"[^>]*>.*?'
                          rf'<span class="hz"[^>]*>0 Hz</span>', lugar)
     de_pe = _a_cena_da_tarde("som")
     de_pe["aparelhos"][0].update(hz_ponte=77.6, ponte_cedendo=False)
@@ -3156,10 +3156,10 @@ def test_na_rede_de_5_ghz_a_linha_do_wifi_pinta_a_rede_na_faixa_dela():
     linha = _a_linha_do_wifi(5180, 80)
     faixa = linha.split('<div class="ar-faixa')[1].split("</div>")[0]
     assert faixa.startswith(' banda" data-banda="5 GHz"')
-    pintadas = re.findall(r'<i class="b" title="([^"]*)"', faixa)
-    assert len(pintadas) == 8 and all(t.startswith("5 GHz · canal 36 · ") for t in pintadas)
-    assert pintadas[0].endswith("5170 MHz") and pintadas[-1].endswith("5240 MHz")
-    assert faixa.count("<i ") == cx.CANAIS_DO_BT
+    canais = re.findall(r'<i( class="b")?(?: data-dica-do-canal="([^"]*)")?></i>', faixa)
+    dicas = {n: dica for n, (_pintado, dica) in enumerate(canais) if dica}
+    assert [n for n, (pintado, _dica) in enumerate(canais) if pintado] == [*range(2, 10)] and len(canais) == cx.CANAIS_DO_BT
+    assert dicas == {0: "{mhz} MHz", 2: "5 GHz · canal 36 · {mhz} MHz", 10: "{mhz} MHz"} and 'data-mhz="5150,10,1"' in faixa
     assert f'<p class="od-banda">{cx.fala_fora_do_2_4("5 GHz")}</p>' in linha
 
 

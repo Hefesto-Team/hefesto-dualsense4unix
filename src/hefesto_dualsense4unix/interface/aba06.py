@@ -428,7 +428,9 @@ SCRIPT = """<script>
   document.documentElement.classList.add('alvos-24');
   const titulos = () => document.querySelectorAll('select').forEach(s => {
     const o = s.options[s.selectedIndex];
-    if (o && s.title !== o.textContent.trim()) s.title = o.textContent.trim();
+    const dica = o ? o.textContent.trim() : '';
+    if (!dica || (s.hasAttribute('data-dica') && !s.hasAttribute('data-dica-da-escolha')) || s.dataset.dica === dica) return;
+    s.dataset.dica = dica; s.dataset.dicaDaEscolha = '';
   });
   document.addEventListener('change', titulos);
   window.addEventListener('load', () => { titulos(); setInterval(titulos, 500); });

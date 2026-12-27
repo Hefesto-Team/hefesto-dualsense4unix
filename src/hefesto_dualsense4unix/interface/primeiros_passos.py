@@ -585,7 +585,7 @@ def janela_passo_a_passo(v: Vista) -> str:
     return (
         f'<div class="bv-veu"><div class="bv-cx" data-passo="{passo}">'
         f'<div class="bv-topo"><span class="bv-tit">{TITULO}</span>'
-        '<button class="bv-x" data-gesto="bv-depois" title="Fechar">×</button></div>'
+        '<button class="bv-x" data-gesto="bv-depois" data-dica="Fechar">×</button></div>'
         f'{trilha(passo)}<div class="bv-corpo">'
         f'{parte_das_permissoes(v)}{parte_das_atualizacoes(v)}{parte_das_entradas(v)}'
         f'{parte_do_fim(v)}</div>'
@@ -600,7 +600,7 @@ def janela_das_entradas(v: Vista) -> str:
     return (
         '<div class="bv-veu"><div class="bv-cx" data-passo="3">'
         '<div class="bv-topo"><span class="bv-tit">Medir as entradas USB</span>'
-        '<button class="bv-x" data-gesto="bv-fechar-entradas" title="Fechar">×</button></div>'
+        '<button class="bv-x" data-gesto="bv-fechar-entradas" data-dica="Fechar">×</button></div>'
         '<div class="bv-corpo"><div class="bv-parte" data-parte="3">'
         f'{miolo_das_entradas(v, "Já medi todas")}</div></div>'
         '<div class="bv-rod"><button class="pular" data-gesto="bv-fechar-entradas">Fazer depois'

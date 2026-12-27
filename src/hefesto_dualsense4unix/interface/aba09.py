@@ -286,7 +286,7 @@ def item_escondido(rotulo, diz, gesto, campo, cls="btn"):
 def item_cinza(rotulo, diz, gesto, cls=""):
     return ('            <div class="acao">'
             + botao_cinza(rotulo, _razao(gesto), tom=cls,
-                          extra=f'data-gesto="{_gesto(gesto)}" title="{diz}"')
+                          extra=f'data-gesto="{_gesto(gesto)}" data-dica="{diz}"')
             + "</div>")
 
 

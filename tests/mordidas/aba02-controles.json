@@ -207,7 +207,7 @@
     {
       "o_que": "o desenho do touchpad que deixa de dizer quem manda na luz é acusado",
       "arquivo": "src/hefesto_dualsense4unix/interface/aba02.py",
-      "de": "<div class=\"desenho\" data-campo=\"luz-porque\" data-hef-alvo=\"atributo\" data-hef-atributo=\"title\" title=\"{DE_QUEM_E_A_LUZ}\">",
+      "de": "<div class=\"desenho\" data-campo=\"luz-porque\" data-hef-alvo=\"atributo\" data-hef-atributo=\"data-dica\" data-dica=\"{DE_QUEM_E_A_LUZ}\">",
       "para": "<div class=\"desenho\">",
       "antigos": []
     },

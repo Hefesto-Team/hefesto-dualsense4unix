@@ -55,6 +55,7 @@ VOGAL = re.compile(r"[aeiouáéíóúâêôãõAEIOUÁÉÍÓÚ]")
 
 LUGAR_DO_ATRIBUTO = {
     "title": "dica", "data-dica": "dica", "data-dica-aceso": "dica", "data-dica-apagado": "dica",
+    "data-dica-do-canal": "dica",
     "aria-label": "nome lido pelo leitor de tela", "label": "grupo de opções",
     "placeholder": "exemplo dentro do campo", "alt": "descrição da imagem", "data-titulo": "título da janela",
 }

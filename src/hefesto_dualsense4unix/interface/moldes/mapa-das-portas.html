@@ -1207,14 +1207,14 @@ __BASE_COMUM_CSS__</style>
       + ensinaNaEntrada(porta)
       + (achado && alocacao[porta.n] === achado ? ' data-achado="1"' : "")
       + (entradaDaChegada() === porta.n ? ' data-chegada="1"' : "")
-      + ' aria-label="' + titulo + '" title="' + titulo + '"></button><span class="rotulo">';
+      + ' aria-label="' + titulo + '" data-dica="' + titulo + '"></button><span class="rotulo">';
     var batismo = nomeDe(porta.n);
-    if (batismo) h += '<span class="nomeada" title="' + emAtributo(batismo) + '">'
+    if (batismo) h += '<span class="nomeada" data-dica="' + emAtributo(batismo) + '">'
       + emAtributo(batismo) + '</span>';
     if (ap) {
       h += '<button class="ap-btn nome" data-ap-abre="' + porta.n + '"'
         + ((doProduto() ? GRAVA.indexOf(String(porta.n)) !== -1 : true) ? ' draggable="true"' : "")
-        + ' style="color:' + ap.cor + '" title="Abrir o painel de ' + emAtributo(rotuloDoAparelho(ap))
+        + ' style="color:' + ap.cor + '" data-dica="Abrir o painel de ' + emAtributo(rotuloDoAparelho(ap))
         + '">' + emAtributo(rotuloDoAparelho(ap)) + '</button><span class="caminho">' + emAtributo(caminhoDe(ap.id) || "—") + "</span>";
       if (vered) h += '<span class="veredito ' + estado + '">' + vered + "</span>";
       if (porque) h += '<span class="porque">' + frase1(porque) + "</span>";
@@ -1223,7 +1223,7 @@ __BASE_COMUM_CSS__</style>
     } else {
       h += '<span class="vazio">Vazia</span>';
     }
-    if (noExtensor) h += '<span class="no-extensor" title="' + DICA_DO_EXTENSOR + '">↳ ' + ROTULO_DO_EXTENSOR + "</span>";
+    if (noExtensor) h += '<span class="no-extensor" data-dica="' + DICA_DO_EXTENSOR + '">↳ ' + ROTULO_DO_EXTENSOR + "</span>";
     if ((DECLARADO[porta.n] && DECLARADO[porta.n].liga === "hub") || HUB_LIDO[porta.n]) h += '<span class="decl">Hub</span>';
     h += "</span></div>";
     if (porta.filho) h += '<div class="filho"><div class="cabo">↳ ' + emAtributo(porta.filho.cabo) + "</div>" + soqueteHTML(porta.filho, ctx, true) + "</div>";
@@ -1343,7 +1343,7 @@ __BASE_COMUM_CSS__</style>
     var ligado = !!(DECLARADO[n] || {}).extensor;
     return '<button class="chave" role="switch" aria-checked="' + ligado + '" data-extensor="' + n + '"'
       + ' data-ligado="' + (!ligado) + '"' + gravaNaEntrada(n, "entrada-extensor")
-      + ' title="' + DICA_DO_EXTENSOR + '" aria-label="' + ROTULO_DO_EXTENSOR + '"><i></i></button>';
+      + ' data-dica="' + DICA_DO_EXTENSOR + '" aria-label="' + ROTULO_DO_EXTENSOR + '"><i></i></button>';
   }
   function semLugar(p) {
     return FACES.some(function (f) { return !!f.semLugar && f.portas.indexOf(p) !== -1; });
@@ -1367,7 +1367,7 @@ __BASE_COMUM_CSS__</style>
     var m = r.motivo[quem.id] || { razoes: [], essencial: false, ganho: 0 };
     if (receitaManda(n, para, m)) {
       var razao = m.razoes.length ? m.razoes[0].txt : "";
-      return '<div class="estado troca"' + (razao ? ' title="' + emAtributo(frase1(razao)) + '"' : "")
+      return '<div class="estado troca"' + (razao ? ' data-dica="' + emAtributo(frase1(razao)) + '"' : "")
         + "><span>Melhor na " + emAtributo(naFraseDe(para)) + '</span><button class="btn" id="ver-a-sugestao">Ver</button></div>';
     }
     return n ? '<div class="estado bom">✓ Boa entrada</div>' : "";
@@ -1414,11 +1414,11 @@ __BASE_COMUM_CSS__</style>
         var trava = soNaTela || razao;
         return '<button class="escolha' + (trava ? " apagado" : "") + '" data-liga="' + o[0] + '"'
           + (trava ? ' aria-disabled="true"' : gravaNaEntrada(n, "entrada-o-que-tem"))
-          + (razao ? ' title="' + emAtributo(razao) + '"' : "")
+          + (razao ? ' data-dica="' + emAtributo(razao) + '"' : "")
           + ' aria-pressed="' + (liga === o[0]) + '">' + o[1] + "</button>";
       }).join("") + "</div></div>";
     var origem = doProduto() && podeGravar(n) ? FRASES_DA_ORIGEM[USB_DE[String(n)] || ""] || "" : "";
-    h += '<div class="campo"><span>USB</span><div class="seg"' + (origem ? ' title="' + emAtributo(origem) + '"' : "") + ">"
+    h += '<div class="campo"><span>USB</span><div class="seg"' + (origem ? ' data-dica="' + emAtributo(origem) + '"' : "") + ">"
       + [[3, "3.0"], [2, "2.0"]].map(function (o) {
           return '<button class="escolha' + (soNaTela ? ' apagado" aria-disabled="true"' : '"') + ' data-usb="' + o[0] + '"'
             + (soNaTela ? "" : gravaNaEntrada(n, "entrada-velocidade")) + ' aria-pressed="' + (p.usb === o[0]) + '"'
@@ -1428,7 +1428,7 @@ __BASE_COMUM_CSS__</style>
     var estilo = ' style="padding-left:10px"';
     if (semLugar(p) && (!doProduto() || podeGravar(n))) h += '<label class="campo"><span>Lugar</span><span class="sel"><select class="lugar-da-entrada"'
       + ' data-gesto="entrada-lugar" data-entrada="' + n + '" aria-label="Lugar da entrada"'
-      + ' title="Diga onde fica esta entrada para entrar nas sugestões"' + estilo + '>'
+      + ' data-dica="Diga onde fica esta entrada para entrar nas sugestões"' + estilo + '>'
       + '<option value="" selected>Sem lugar</option>'
       + LUGARES_DA_ENTRADA.map(function (nome) {
           return '<option>' + emAtributo(nome) + '</option>';
@@ -1440,7 +1440,7 @@ __BASE_COMUM_CSS__</style>
     });
     var mover = !outras.length ? "" : '<label class="campo"><span>Mover</span><span class="sel"><select class="mover-para"'
       + ' data-gesto="entrada-trocar" data-entrada="' + n + '" aria-label="Mover para outra entrada"'
-      + ' title="Troca o que está nesta entrada com o que está na escolhida"' + estilo + '>'
+      + ' data-dica="Troca o que está nesta entrada com o que está na escolhida"' + estilo + '>'
       + '<option value="" selected>Mover para…</option>'
       + outras.map(function (m) {
           var ali = alocacao[m] ? acha(alocacao[m]) : null;
@@ -1457,8 +1457,8 @@ __BASE_COMUM_CSS__</style>
       + (n && podeGravar(n) ? ' data-entrada="' + n + '"' : "");
     return '<div class="pe">'
       + (identificando === quem.id ? '<span class="dica-id">Tire e ponha de novo, depois clique em Examinar.</span>' : "")
-      + (identificavel(quem) ? '<button class="btn" id="identificar" title="Acende a entrada dele depois do Examinar">Identificar</button>' : "")
-      + '<button class="btn" id="voltar-ao-automatico" title="Esquece o nome e o tipo que você deu"'
+      + (identificavel(quem) ? '<button class="btn" id="identificar" data-dica="Acende a entrada dele depois do Examinar">Identificar</button>' : "")
+      + '<button class="btn" id="voltar-ao-automatico" data-dica="Esquece o nome e o tipo que você deu"'
       + (doProduto() ? gVolta : "") + (edita ? "" : " disabled") + ">Automático</button></div>";
   }
   function htmlDoPainel(n, quem) {

@@ -587,7 +587,7 @@ msgstr ""
 msgid "Reconectar controles"
 msgstr ""
 
-#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 10: botão que a página escreve; Aba Navegação, Aba Conexões, O mapa do controle: nome lido pelo leitor de tela; Aba Experimental, Aba Conexões: dica; Aba Experimental, Aba Conexões, Calibrar giroscópio: atalho; O mapa das entradas: nome lido pelo leitor de tela que a página escreve
+#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 10: botão que a página escreve; Aba Navegação, O mapa do controle: nome lido pelo leitor de tela; Aba Experimental, Aba Conexões: dica; Aba Experimental, Aba Conexões, Calibrar giroscópio: atalho; O mapa das entradas: nome lido pelo leitor de tela que a página escreve
 #: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html calibrar-sensores.html mapa-das-portas.html mapa-do-controle.html primeiros-passos.html
 msgid "Fechar"
 msgstr ""
@@ -4008,7 +4008,7 @@ msgstr ""
 msgid "Editar"
 msgstr ""
 
-#. Aba Experimental: rótulo; Aba Experimental: dica
+#. Aba Experimental: rótulo; Aba Experimental: dica; Aba Experimental: nome lido pelo leitor de tela
 #: 07-lancadores.html
 msgid "Página da extensão"
 msgstr ""
@@ -4298,12 +4298,12 @@ msgstr ""
 msgid "Qual controle"
 msgstr ""
 
-#. Aba Conexões, O mapa do controle: opção de lista; Aba Conexões: dica; Aba Conexões: nome lido pelo leitor de tela; Aba Conexões: texto; Aba Conexões: exemplo dentro do campo; Aba Conexões, O mapa do controle: botão
+#. Aba Conexões, O mapa do controle: opção de lista; Aba Conexões: nome lido pelo leitor de tela; Aba Conexões: dica; Aba Conexões: texto; Aba Conexões: exemplo dentro do campo; Aba Conexões, O mapa do controle: botão
 #: 08-conexoes.html mapa-do-controle.html
 msgid "Galactic Purple"
 msgstr ""
 
-#. Aba Conexões, O mapa do controle: opção de lista; Aba Conexões: dica; Aba Conexões: nome lido pelo leitor de tela; Aba Conexões: texto; Aba Conexões: exemplo dentro do campo; Aba Conexões, O mapa do controle: botão
+#. Aba Conexões, O mapa do controle: opção de lista; Aba Conexões: nome lido pelo leitor de tela; Aba Conexões: dica; Aba Conexões: texto; Aba Conexões: exemplo dentro do campo; Aba Conexões, O mapa do controle: botão
 #: 08-conexoes.html mapa-do-controle.html
 msgid "White"
 msgstr ""
@@ -4513,7 +4513,7 @@ msgstr ""
 msgid "Relógio"
 msgstr ""
 
-#. Aba Conexões: botão; Aba Conexões: dica; Aba Conexões: nome lido pelo leitor de tela; Aba Conexões: exemplo dentro do campo; Aba Conexões: texto
+#. Aba Conexões: botão; Aba Conexões: nome lido pelo leitor de tela; Aba Conexões: dica; Aba Conexões: exemplo dentro do campo; Aba Conexões: texto
 #: 08-conexoes.html
 msgid "Acessório"
 msgstr ""
@@ -4558,7 +4558,7 @@ msgstr ""
 msgid "Entrada 4.4"
 msgstr ""
 
-#. Aba Conexões: dica; Aba Conexões: nome lido pelo leitor de tela; Aba Conexões: exemplo dentro do campo; Aba Conexões: texto; Aba Conexões: botão; O mapa das entradas: texto que a página escreve
+#. Aba Conexões: nome lido pelo leitor de tela; Aba Conexões: dica; Aba Conexões: exemplo dentro do campo; Aba Conexões: texto; Aba Conexões: botão; O mapa das entradas: texto que a página escreve
 #: 08-conexoes.html mapa-das-portas.html
 msgid "Caixa de som"
 msgstr ""
@@ -4570,397 +4570,12 @@ msgstr ""
 
 #. Aba Conexões: dica
 #: 08-conexoes.html
-msgid "Canal 0 · 2402 MHz · bom"
+msgid "Canal {c} · {mhz} MHz · bom"
 msgstr ""
 
 #. Aba Conexões: dica
 #: 08-conexoes.html
-msgid "Canal 1 · 2403 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 2 · 2404 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 3 · 2405 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 4 · 2406 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 5 · 2407 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 6 · 2408 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 7 · 2409 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 8 · 2410 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 9 · 2411 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 10 · 2412 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 11 · 2413 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 12 · 2414 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 13 · 2415 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 14 · 2416 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 15 · 2417 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 16 · 2418 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 17 · 2419 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 18 · 2420 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 19 · 2421 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 20 · 2422 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 21 · 2423 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 22 · 2424 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 23 · 2425 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 24 · 2426 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 25 · 2427 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 26 · 2428 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 27 · 2429 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 28 · 2430 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 29 · 2431 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 30 · 2432 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 31 · 2433 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 32 · 2434 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 33 · 2435 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 34 · 2436 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 35 · 2437 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 36 · 2438 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 37 · 2439 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 38 · 2440 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 39 · 2441 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 40 · 2442 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 41 · 2443 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 42 · 2444 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 43 · 2445 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 44 · 2446 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 45 · 2447 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 46 · 2448 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 47 · 2449 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 48 · 2450 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 49 · 2451 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 50 · 2452 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 51 · 2453 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 52 · 2454 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 53 · 2455 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 54 · 2456 MHz · perdido para ruído só neste adaptador (canais 54 a 65). Só este adaptador perde esses canais."
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 55 · 2457 MHz · perdido para ruído só neste adaptador (canais 54 a 65). Só este adaptador perde esses canais."
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 56 · 2458 MHz · perdido para ruído só neste adaptador (canais 54 a 65). Só este adaptador perde esses canais."
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 57 · 2459 MHz · perdido para ruído só neste adaptador (canais 54 a 65). Só este adaptador perde esses canais."
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 58 · 2460 MHz · perdido para ruído só neste adaptador (canais 54 a 65). Só este adaptador perde esses canais."
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 59 · 2461 MHz · perdido para ruído só neste adaptador (canais 54 a 65). Só este adaptador perde esses canais."
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 60 · 2462 MHz · perdido para ruído só neste adaptador (canais 54 a 65). Só este adaptador perde esses canais."
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 61 · 2463 MHz · perdido para ruído só neste adaptador (canais 54 a 65). Só este adaptador perde esses canais."
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 62 · 2464 MHz · perdido para ruído só neste adaptador (canais 54 a 65). Só este adaptador perde esses canais."
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 63 · 2465 MHz · perdido para ruído só neste adaptador (canais 54 a 65). Só este adaptador perde esses canais."
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 64 · 2466 MHz · perdido para ruído só neste adaptador (canais 54 a 65). Só este adaptador perde esses canais."
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 65 · 2467 MHz · perdido para ruído só neste adaptador (canais 54 a 65). Só este adaptador perde esses canais."
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 66 · 2468 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 67 · 2469 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 68 · 2470 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 69 · 2471 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 70 · 2472 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 71 · 2473 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 72 · 2474 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 73 · 2475 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 74 · 2476 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 75 · 2477 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 76 · 2478 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 77 · 2479 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 78 · 2480 MHz · bom"
+msgid "Canal {c} · {mhz} MHz · perdido para ruído só neste adaptador (canais 54 a 65). Só este adaptador perde esses canais."
 msgstr ""
 
 #. Aba Conexões: nome lido pelo leitor de tela
@@ -4968,7 +4583,7 @@ msgstr ""
 msgid "Boa 67/79"
 msgstr ""
 
-#. Aba Conexões: dica; Aba Conexões: nome lido pelo leitor de tela; Aba Conexões: exemplo dentro do campo; Aba Conexões: texto; Aba Conexões: botão
+#. Aba Conexões: nome lido pelo leitor de tela; Aba Conexões: dica; Aba Conexões: exemplo dentro do campo; Aba Conexões: texto; Aba Conexões: botão
 #: 08-conexoes.html
 msgid "Fone"
 msgstr ""
@@ -4990,122 +4605,12 @@ msgstr ""
 
 #. Aba Conexões: dica
 #: 08-conexoes.html
-msgid "Canal 20 · 2422 MHz · perdido para Teclado (canais 20 a 24)"
+msgid "Canal {c} · {mhz} MHz · perdido para Teclado (canais 20 a 24)"
 msgstr ""
 
 #. Aba Conexões: dica
 #: 08-conexoes.html
-msgid "Canal 21 · 2423 MHz · perdido para Teclado (canais 20 a 24)"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 22 · 2424 MHz · perdido para Teclado (canais 20 a 24)"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 23 · 2425 MHz · perdido para Teclado (canais 20 a 24)"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 24 · 2426 MHz · perdido para Teclado (canais 20 a 24)"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 25 · 2427 MHz · perdido para Wi-Fi (canais 25 a 31)"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 26 · 2428 MHz · perdido para Wi-Fi (canais 25 a 31)"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 27 · 2429 MHz · perdido para Wi-Fi (canais 25 a 31)"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 28 · 2430 MHz · perdido para Wi-Fi (canais 25 a 31)"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 29 · 2431 MHz · perdido para Wi-Fi (canais 25 a 31)"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 30 · 2432 MHz · perdido para Wi-Fi (canais 25 a 31)"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 31 · 2433 MHz · perdido para Wi-Fi (canais 25 a 31)"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 54 · 2456 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 55 · 2457 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 56 · 2458 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 57 · 2459 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 58 · 2460 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 59 · 2461 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 60 · 2462 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 61 · 2463 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 62 · 2464 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 63 · 2465 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 64 · 2466 MHz · bom"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 65 · 2467 MHz · bom"
+msgid "Canal {c} · {mhz} MHz · perdido para Wi-Fi (canais 25 a 31)"
 msgstr ""
 
 #. Aba Conexões: nome lido pelo leitor de tela
@@ -5123,7 +4628,7 @@ msgstr ""
 msgid "White: 67 dos 79 canais bons"
 msgstr ""
 
-#. Aba Conexões: dica; Aba Conexões: nome lido pelo leitor de tela; Aba Conexões: texto; Aba Conexões: botão; O mapa das entradas: texto que a página escreve
+#. Aba Conexões: nome lido pelo leitor de tela; Aba Conexões: dica; Aba Conexões: texto; Aba Conexões: botão; O mapa das entradas: texto que a página escreve
 #: 08-conexoes.html mapa-das-portas.html
 msgid "Outro aparelho"
 msgstr ""
@@ -5140,202 +4645,12 @@ msgstr ""
 
 #. Aba Conexões: dica
 #: 08-conexoes.html
-msgid "Canal LE 0 · 2402 MHz · anúncio, não medido"
+msgid "Canal LE {c} · {mhz} MHz · anúncio, não medido"
 msgstr ""
 
 #. Aba Conexões: dica
 #: 08-conexoes.html
-msgid "Canal LE 1 · 2404 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 2 · 2406 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 3 · 2408 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 4 · 2410 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 5 · 2412 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 6 · 2414 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 7 · 2416 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 8 · 2418 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 9 · 2420 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 10 · 2422 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 11 · 2424 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 12 · 2426 MHz · anúncio, não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 13 · 2428 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 14 · 2430 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 15 · 2432 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 16 · 2434 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 17 · 2436 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 18 · 2438 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 19 · 2440 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 20 · 2442 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 21 · 2444 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 22 · 2446 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 23 · 2448 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 24 · 2450 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 25 · 2452 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 26 · 2454 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 27 · 2456 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 28 · 2458 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 29 · 2460 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 30 · 2462 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 31 · 2464 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 32 · 2466 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 33 · 2468 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 34 · 2470 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 35 · 2472 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 36 · 2474 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 37 · 2476 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 38 · 2478 MHz · não medido"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal LE 39 · 2480 MHz · anúncio, não medido"
+msgid "Canal LE {c} · {mhz} MHz · não medido"
 msgstr ""
 
 #. Aba Conexões: dica; Aba Conexões: nome lido pelo leitor de tela
@@ -5365,47 +4680,12 @@ msgstr ""
 
 #. Aba Conexões: dica
 #: 08-conexoes.html
-msgid "5 GHz · canal 161 · 5730 MHz"
+msgid "{mhz} MHz"
 msgstr ""
 
 #. Aba Conexões: dica
 #: 08-conexoes.html
-msgid "5 GHz · canal 161 · 5740 MHz"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "5 GHz · canal 161 · 5750 MHz"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "5 GHz · canal 161 · 5760 MHz"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "5 GHz · canal 161 · 5770 MHz"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "5 GHz · canal 161 · 5780 MHz"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "5 GHz · canal 161 · 5790 MHz"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "5 GHz · canal 161 · 5800 MHz"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "5 GHz · canal 161 · 5810 MHz"
+msgid "5 GHz · canal 161 · {mhz} MHz"
 msgstr ""
 
 #. Aba Conexões: dica; Aba Conexões: nome lido pelo leitor de tela
@@ -5430,397 +4710,17 @@ msgstr ""
 
 #. Aba Conexões: dica
 #: 08-conexoes.html
-msgid "Canal 0 · 2402 MHz · livre para os outros"
+msgid "Canal {c} · {mhz} MHz · livre para os outros"
 msgstr ""
 
 #. Aba Conexões: dica
 #: 08-conexoes.html
-msgid "Canal 1 · 2403 MHz · livre para os outros"
+msgid "Canal {c} · {mhz} MHz · ocupado aqui · Cosmic Red perde aqui"
 msgstr ""
 
 #. Aba Conexões: dica
 #: 08-conexoes.html
-msgid "Canal 2 · 2404 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 3 · 2405 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 4 · 2406 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 5 · 2407 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 6 · 2408 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 7 · 2409 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 8 · 2410 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 9 · 2411 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 10 · 2412 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 11 · 2413 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 12 · 2414 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 13 · 2415 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 14 · 2416 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 15 · 2417 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 16 · 2418 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 17 · 2419 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 18 · 2420 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 19 · 2421 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 20 · 2422 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 21 · 2423 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 22 · 2424 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 23 · 2425 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 24 · 2426 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 25 · 2427 MHz · ocupado aqui · Cosmic Red perde aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 26 · 2428 MHz · ocupado aqui · Cosmic Red perde aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 27 · 2429 MHz · ocupado aqui · Cosmic Red perde aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 28 · 2430 MHz · ocupado aqui · Cosmic Red perde aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 29 · 2431 MHz · ocupado aqui · Cosmic Red perde aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 30 · 2432 MHz · ocupado aqui · Cosmic Red perde aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 31 · 2433 MHz · ocupado aqui · Cosmic Red perde aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 32 · 2434 MHz · ocupado aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 33 · 2435 MHz · ocupado aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 34 · 2436 MHz · ocupado aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 35 · 2437 MHz · ocupado aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 36 · 2438 MHz · ocupado aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 37 · 2439 MHz · ocupado aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 38 · 2440 MHz · ocupado aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 39 · 2441 MHz · ocupado aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 40 · 2442 MHz · ocupado aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 41 · 2443 MHz · ocupado aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 42 · 2444 MHz · ocupado aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 43 · 2445 MHz · ocupado aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 44 · 2446 MHz · ocupado aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 45 · 2447 MHz · ocupado aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 46 · 2448 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 47 · 2449 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 48 · 2450 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 49 · 2451 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 50 · 2452 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 51 · 2453 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 52 · 2454 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 53 · 2455 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 54 · 2456 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 55 · 2457 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 56 · 2458 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 57 · 2459 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 58 · 2460 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 59 · 2461 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 60 · 2462 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 61 · 2463 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 62 · 2464 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 63 · 2465 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 64 · 2466 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 65 · 2467 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 66 · 2468 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 67 · 2469 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 68 · 2470 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 69 · 2471 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 70 · 2472 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 71 · 2473 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 72 · 2474 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 73 · 2475 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 74 · 2476 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 75 · 2477 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 76 · 2478 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 77 · 2479 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 78 · 2480 MHz · livre para os outros"
+msgid "Canal {c} · {mhz} MHz · ocupado aqui"
 msgstr ""
 
 #. Aba Conexões: dica; Aba Conexões: nome lido pelo leitor de tela
@@ -5841,96 +4741,6 @@ msgstr ""
 #. Aba Conexões: nome lido pelo leitor de tela
 #: 08-conexoes.html
 msgid "Teclado: faixa ocupada"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 18 · 2420 MHz · ocupado aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 19 · 2421 MHz · ocupado aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 20 · 2422 MHz · ocupado aqui · Cosmic Red perde aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 21 · 2423 MHz · ocupado aqui · Cosmic Red perde aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 22 · 2424 MHz · ocupado aqui · Cosmic Red perde aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 23 · 2425 MHz · ocupado aqui · Cosmic Red perde aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 24 · 2426 MHz · ocupado aqui · Cosmic Red perde aqui"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 35 · 2437 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 36 · 2438 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 37 · 2439 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 38 · 2440 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 39 · 2441 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 40 · 2442 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 41 · 2443 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 42 · 2444 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 43 · 2445 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 44 · 2446 MHz · livre para os outros"
-msgstr ""
-
-#. Aba Conexões: dica
-#: 08-conexoes.html
-msgid "Canal 45 · 2447 MHz · livre para os outros"
 msgstr ""
 
 #. Aba Conexões: dica; Aba Conexões: nome lido pelo leitor de tela

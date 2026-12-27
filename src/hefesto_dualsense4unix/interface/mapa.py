@@ -729,13 +729,13 @@ JS = r"""
   const escuta = on => {
     ouvindo = on; soModificador = null;
     gravar.classList.toggle('ouvindo', on);
-    gravar.classList.remove('recusou'); gravar.removeAttribute('title');
+    gravar.classList.remove('recusou'); delete gravar.dataset.dica;
     gravar.querySelector('span:last-child').textContent = on ? 'Aperte uma tecla ou um botão' : ROTULO;
   };
   let enviada = null;
   const recusa = nome => {
     gravar.classList.add('recusou');
-    gravar.title = FRASE_DA_RECUSA.replace('{}', nome);
+    gravar.dataset.dica = FRASE_DA_RECUSA.replace('{}', nome);
     gravar.querySelector('span:last-child').textContent = nome + ' não está no teclado virtual';
   };
   const manda = (campo, valor) => {
@@ -992,7 +992,7 @@ def main():
 <div class="cx mc" role="dialog" aria-modal="true" aria-label="Mapa do controle" data-tipo="nav"
      data-campo="mc-tipo" data-hef-alvo="atributo" data-hef-atributo="data-tipo">
   <div class="mc-topo">
-    <a class="voltar2 voltar" href="06-navegacao.html" data-gesto="mapa-cancelar" onclick="if (history.length > 1) {{ history.back(); return false }}" title="Volta para onde você estava">← Voltar</a>
+    <a class="voltar2 voltar" href="06-navegacao.html" data-gesto="mapa-cancelar" onclick="if (history.length > 1) {{ history.back(); return false }}" data-dica="Volta para onde você estava">← Voltar</a>
     <h1 id="mc-titulo">Mapa do controle</h1>
     <span class="mc-vale"><span class="mc-rot" data-dica="A troca e a sequência valem para os controles acesos. A tecla e o mouse valem para todos, pelo perfil.">Vale para</span><div class="mc-chips" data-bloco="controles-do-mapa">{_chips_de_exemplo()}</div></span>
   </div>

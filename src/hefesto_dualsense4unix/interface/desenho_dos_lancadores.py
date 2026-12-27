@@ -99,7 +99,7 @@ def acao_html(a: Acao) -> str:
     classe = f"btn {a.classe}".strip()
     endereco = f' data-gesto="{_a(a.gesto)}"' if a.gesto else ""
     valor = f' data-v="{_a(a.v)}"' if a.v else ""
-    dica = f' title="{_a(a.dica)}"' if a.dica else ""
+    dica = f' data-dica="{_a(a.dica)}"' if a.dica else ""
     if a.href:
         return (f'<a class="{classe}" href="{_a(a.href)}"'
                 f'{endereco}{valor}{dica}>{_e(a.rotulo)}</a>')

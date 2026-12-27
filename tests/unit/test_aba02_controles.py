@@ -844,7 +844,7 @@ def test_o_touchpad_a_luz_e_o_led_moram_numa_caixa_so_e_num_svg_so_com_os_glifos
         assert 'data-campo="luz-hex"' not in cartao and not re.search(r">[^<]*#[0-9a-fA-F]{6}\b", coluna), (
             "o código da cor da luz voltou ao cartão do touchpad")
         abre_o_desenho = re.search(r'<div class="desenho"[^>]*>', coluna).group(0)
-        assert 'data-campo="luz-porque"' in abre_o_desenho and 'data-hef-atributo="title"' in abre_o_desenho, (
+        assert 'data-campo="luz-porque"' in abre_o_desenho and 'data-hef-atributo="data-dica"' in abre_o_desenho, (
             f"o desenho não explica quem manda na luz: {abre_o_desenho}")
         desenho = coluna.split(abre_o_desenho, 1)[1]
         svg = desenho.split("<svg", 1)[1].split("</svg>", 1)[0]
@@ -893,7 +893,7 @@ def test_o_touchpad_o_l3_e_o_r3_acendem_so_com_o_estado_vivo() -> None:
       const botoes = [false, true].map(off => { botao.classList.toggle('off', off); return caixa(botao); });
       botao.classList.toggle('off', estava);
       return {
-        cartao: caixa(tp), botoes, texto: tp.innerText, dica: tp.querySelector('.desenho').title,
+        cartao: caixa(tp), botoes, texto: tp.innerText, dica: tp.querySelector('.desenho').dataset.dica,
         pontos: [...c.querySelectorAll('.desenho circle[data-regiao]')].map(cor),
         l3: c.querySelector('[data-campo="l3"]').classList.contains('on'),
         r3: c.querySelector('[data-campo="r3"]').classList.contains('on'),

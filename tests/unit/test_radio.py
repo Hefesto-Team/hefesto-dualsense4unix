@@ -792,7 +792,7 @@ def test_o_grupo_do_adaptador_que_ouve_aparece_com_o_ponto_mesmo_sem_linha() -> 
     grupo = re.search(r'<div class="ar-grupo[^"]*" data-grupo="AABBCC0000A1">.*?</div>', html)
     assert grupo, html
     assert 'class="ar-pulso"' in grupo.group(0)
-    assert f'title="{a08.PEDINDO_PARA_PAREAR}"' in grupo.group(0)
+    assert f'data-dica="{a08.PEDINDO_PARA_PAREAR}"' in grupo.group(0)
     assert 'data-grupo="AABBCC0000B2"' not in html, "o adaptador sem pedido e sem linha apareceu"
 
 

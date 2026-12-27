@@ -334,10 +334,12 @@ BOOTSTRAP = r"""
       if(vazio || t === '—'){
         if(antes === null) return 0;
         el.removeAttribute(nome);
+        if(nome === 'data-dica' && window.__hefDica) window.__hefDica.trocar(el, '');
         return 1;
       }
       if(antes === t) return 0;
       el.setAttribute(nome, t);
+      if(nome === 'data-dica' && window.__hefDica) window.__hefDica.trocar(el, t);
       return el.getAttribute(nome) === antes ? 0 : 1;
     }
     const trilho_do_numero = barra_do_numero(el);
@@ -1062,22 +1064,25 @@ DICA_DA_CASA = r"""
       E.tempo = setTimeout(mostrar, ATRASO);
       return;
     }
+    if(a.texto !== E.texto){ E.texto = a.texto; if(E.aberta) mostrar(); }
     if(!E.aberta && !E.tempo){ E.tempo = setTimeout(mostrar, ATRASO); }
   }, true);
   document.addEventListener('mouseout', function(ev){
     if(!ev.relatedTarget) limpar();
   }, true);
-  document.addEventListener('focusin', function(ev){
-    var el = ev.target, visivel = false;
-    try { visivel = !!(el && el.matches && el.matches(':focus-visible')); } catch(_){ visivel = false; }
-    if(!visivel || window.__hefFocoDoCodigo === el) return;
+  function mostrar_no_foco(el, onde){
     var a = achar(el);
     if(!a) return;
-    var r = el.getBoundingClientRect();
+    var r = onde.getBoundingClientRect();
     limpar();
     E.alvo = a; E.texto = a.texto; E.peloFoco = true;
     E.x = r.left - 14; E.y = r.bottom - 16;
     mostrar();
+  }
+  document.addEventListener('focusin', function(ev){
+    var el = ev.target, visivel = false;
+    try { visivel = !!(el && el.matches && el.matches(':focus-visible')); } catch(_){ visivel = false; }
+    if(visivel && window.__hefFocoDoCodigo !== el) mostrar_no_foco(el, el);
   }, true);
   document.addEventListener('focusout', function(){
     if(E.peloFoco){ E.peloFoco = false; limpar(); }
@@ -1096,6 +1101,7 @@ DICA_DA_CASA = r"""
     aberta: function(){ return E.aberta; },
     texto: function(){ return E.aberta ? E.texto : ''; },
     quantas: function(){ return E.abriu; },
+    focar: mostrar_no_foco,
     varrer: function(){
       if(E.alvo && !document.contains(E.alvo.el)){
         esconder(); E.alvo = null; E.texto = '';

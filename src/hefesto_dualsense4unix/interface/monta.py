@@ -190,7 +190,7 @@ def quem_joga_com_o_numero(nomes: dict[str, str], uniq: str, jogador: Any) -> st
     numero = dono_na_linha({}, uniq, jogador, em_html=True)
     if quem in ("", numero):
         return quem
-    return (f'<span class="quem-nome" title="{quem}">{quem}</span>'
+    return (f'<span class="quem-nome" data-dica="{quem}">{quem}</span>'
             f'<span class="quem-num">{SEPARADOR}{numero}</span>')
 
 

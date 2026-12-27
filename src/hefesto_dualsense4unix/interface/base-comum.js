@@ -109,13 +109,13 @@
     if (liga && el.getAttribute('data-hef-nome') !== 'dica') lista.push('hef-dica');
     if (lista.length) el.setAttribute('aria-describedby', lista.join(' ')); else el.removeAttribute('aria-describedby');
   };
-  const mostrar = el => {
+  const mostrar = (el, onde = el) => {
     if (alvo && alvo !== el) descrever(alvo, false);
     if (!dica) { dica = document.createElement('div'); dica.id = 'hef-dica'; dica.className = 'da-base'; dica.setAttribute('role', 'tooltip'); }
     alvo = el; dica.textContent = el.dataset.dica;
     descrever(el, true);
     if (!dica.isConnected) document.body.append(dica);
-    const r = el.getBoundingClientRect(), d = dica.getBoundingClientRect();
+    const r = onde.getBoundingClientRect(), d = dica.getBoundingClientRect();
     let x = r.left + r.width / 2 - d.width / 2, y = r.bottom + 8;
     if (y + d.height > innerHeight - 6) y = r.top - d.height - 8;
     dica.style.left = Math.max(6, Math.min(x, innerWidth - d.width - 6)) + 'px'; dica.style.top = y + 'px';
@@ -137,6 +137,30 @@
       return;
     }
   }, true);
+  const dizerOCanal = (faixa, n) => {
+    const [mhz, passo, porCanal] = faixa.dataset.mhz.split(',').map(Number), c = Math.floor(n / porCanal);
+    let trecho = faixa.children[n];
+    while (!trecho.dataset.dicaDoCanal) trecho = trecho.previousElementSibling;
+    faixa.dataset.canal = n;
+    faixa.dataset.dica = hefesto.t(trecho.dataset.dicaDoCanal, {c, mhz: mhz + c * passo});
+  };
+  document.addEventListener('mouseover', e => {
+    const canal = e.target.closest && e.target.closest('[data-mhz]>i'), faixa = canal && canal.parentElement;
+    if (!faixa) return;
+    dizerOCanal(faixa, Array.prototype.indexOf.call(faixa.children, canal));
+    if (alvo === faixa) mostrar(faixa, canal);
+  }, true);
+  document.addEventListener('focusin', e => {
+    if (e.target.matches('[data-mhz]')) dizerOCanal(e.target, +e.target.dataset.canal || 0);
+  }, true);
+  document.addEventListener('keydown', e => {
+    const anda = {ArrowLeft: -1, ArrowRight: 1}[e.key], faixa = e.target;
+    if (!anda || !faixa.matches || !faixa.matches('[data-mhz]')) return;
+    e.preventDefault();
+    const n = Math.max(0, Math.min(faixa.children.length - 1, (+faixa.dataset.canal || 0) + anda));
+    dizerOCanal(faixa, n);
+    if (window.__hefDica) window.__hefDica.focar(faixa, faixa.children[n]); else mostrar(faixa, faixa.children[n]);
+  });
   for (const [ev, f] of [['mouseover', 'in'], ['focusin', 'in'], ['mouseout', 'out'], ['focusout', 'out']])
     document.addEventListener(ev, e => {
       if (window.__hefDica || (f === 'in' && window.__hefFocoDoCodigo === e.target)) return;
@@ -212,7 +236,7 @@
 (() => {
   const NATIVO = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[contenteditable=""],[contenteditable="true"]';
   const GESTO = '[data-gesto],[data-hef-gesto]';
-  const SEM_PARADA = 'option,optgroup,html,body';
+  const SEM_PARADA = 'option,optgroup,html,body,:has(> iframe)';
   const aparece = el => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
   const jaTemParada = el => el.hasAttribute('tabindex') || el.matches(NATIVO)
     || Array.from(el.querySelectorAll(NATIVO)).some(d => !d.disabled && aparece(d));
@@ -299,8 +323,10 @@
   const NATIVO = 'a[href],button,input:not([type=hidden]),select,textarea,summary';
   const GESTO = '[data-gesto],[data-hef-gesto]';
   const DONO_DO_PAPEL = 'tr,li,output,template,option,optgroup';
+  const COM_NOME = GESTO + ',[data-dica],[data-hef-nome]';
   const REGIAO_VIVA = '.ressalva';
   const texto = el => (el.textContent || '').replace(/\s+/g, ' ').trim();
+  const LEGIVEL = /[\p{L}\p{N}+−]/u;
   const ajustar = (el, nome, valor) => {
     if (valor === null) { if (el.hasAttribute(nome)) el.removeAttribute(nome); }
     else if (el.getAttribute(nome) !== valor) el.setAttribute(nome, valor);
@@ -312,8 +338,8 @@
     }
     return '';
   };
-  const semNome = el => !(el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby') || el.hasAttribute('title')
-    || el.getAttribute('placeholder') || texto(el) || (el.labels && el.labels.length));
+  const semNome = el => !(el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby')
+    || el.getAttribute('placeholder') || LEGIVEL.test(texto(el)) || (el.labels && el.labels.length));
   const nomear = el => {
     if (el.hasAttribute('data-hef-nome')) { el.removeAttribute('aria-label'); el.removeAttribute('data-hef-nome'); }
     if (!semNome(el)) return;
@@ -355,22 +381,26 @@
   };
   const preparar = el => {
     if (el.matches(REGIAO_VIVA) && !el.hasAttribute('role')) el.setAttribute('role', 'status');
-    if (!el.matches(GESTO) || el.matches('template')) return;
-    dar_o_papel(el);
+    if (!el.matches(COM_NOME) || el.matches('template')) return;
     nomear(el);
+    if (!el.matches(GESTO)) {
+      if (el.dataset.hefNome && el.tabIndex >= 0 && !el.matches('[role],' + NATIVO)) el.setAttribute('role', 'img');
+      return;
+    }
+    dar_o_papel(el);
     estado(el);
   };
   const varrer = raiz => {
     if (raiz.nodeType !== 1) return;
     preparar(raiz);
-    raiz.querySelectorAll(GESTO + ',' + REGIAO_VIVA).forEach(preparar);
+    raiz.querySelectorAll(COM_NOME + ',' + REGIAO_VIVA).forEach(preparar);
   };
   varrer(document.body);
   new MutationObserver(ms => {
     for (const m of ms) {
       if (m.type === 'childList') m.addedNodes.forEach(varrer);
-      else if (m.target.matches && m.target.matches(GESTO)) {
-        if (m.attributeName === 'data-dica') nomear(m.target); else estado(m.target);
+      else if (m.target.matches && m.target.matches(COM_NOME)) {
+        if (m.attributeName === 'data-dica') preparar(m.target); else if (m.target.matches(GESTO)) estado(m.target);
       }
     }
   }).observe(document.body, {subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'data-dica']});

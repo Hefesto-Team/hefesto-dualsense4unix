@@ -286,7 +286,7 @@ def chips_html(vivo: Vivo, gesto: str, mod: str) -> str:
         on = " on" if n == vivo.escolhido else ""
         nome = html.escape(c.nome)
         itens.append(f'<span class="cv-pl{on}" style="--plastico:{html.escape(c.cor)}" '
-                     f'data-gesto="{gesto}" data-v="{html.escape(mod)}:{n}" title="{nome}" '
+                     f'data-gesto="{gesto}" data-v="{html.escape(mod)}:{n}" data-dica="{nome}" '
                      f'role="button"><span class="cv-pl-nome">{nome}</span></span>')
     return f'<div class="cv-pls">{"".join(itens)}</div>'
 

@@ -145,7 +145,8 @@ def sel(opcoes, escolhida, classe="pronto", dica="", gesto="", campo=""):
     endereco = f' data-campo="{campo}" data-hef-alvo="valor"' if campo else ""
     corpo = "".join(f'<option{" selected" if o == escolhida else ""}>{o}</option>'
                     for o in opcoes)
-    return f'<select class="{classe}" title="{dica}"{marca}{endereco}>{corpo}</select>'
+    diz = f' data-dica="{dica}"' if dica else ""
+    return f'<select class="{classe}"{diz}{marca}{endereco}>{corpo}</select>'
 
 
 _CRU_DA_SIGLA = {"USB": "usb", "BT": "bt"}
@@ -714,18 +715,18 @@ def linha_do_controle(c):
     return f'''          <div class="gc-item gc-{c["pref"]}{marca}" data-controle="{c["pref"]}"{diz}>
             {barra}
             <div class="gc-cabeca">
-              <label class="gc-abre" for="gc-{c["pref"]}" data-gesto="alvo" title="{dica_linha}">
+              <label class="gc-abre" for="gc-{c["pref"]}" data-gesto="alvo" data-dica="{dica_linha}">
                 {desenho_do_controle(c, luz)}
               </label>
               <div class="gc-quem">
-                <label class="gc-num" for="gc-{c["pref"]}" data-gesto="alvo" title="{dica_linha}"><span data-campo="numero" data-hef-alvo="html">P{c["jogador"]}</span></label>
+                <label class="gc-num" for="gc-{c["pref"]}" data-gesto="alvo" data-dica="{dica_linha}"><span data-campo="numero" data-hef-alvo="html">P{c["jogador"]}</span></label>
                 <span class="gc-nome" data-campo="nome" data-hef-alvo="html">{vale(_selos_da_cena(c), nome_do_lugar_vazio(c))}</span>
               </div>
             </div>
             <div class="gc-pe">
               <input class="gc-dono" type="text" data-gesto="dono-renomear" data-campo="dono" data-hef-alvo="valor"
                      value="" placeholder="Nome" maxlength="24" spellcheck="false"
-                     aria-label="Nome de quem joga com este controle" title="{DONO_DICA}">
+                     aria-label="Nome de quem joga com este controle" data-dica="{DONO_DICA}">
               <a class="btn gc-diag" href="#diagnostico" data-gesto="diagnostico" data-v="{c.get("uniq", "")}" data-dica="Procura e corrige os problemas deste controle">{_pacote08.ICONES_DO_SELO["Diagnóstico"]}<span>Diagnóstico</span></a>
             </div>
           </div>'''
@@ -872,7 +873,7 @@ _confere_no_produto(_MAPA_PY, [
 
 def ap_botao(esp, no, em):
     dica = DICA_JA_COLOCADO.format(onde=com_artigo(na_frase(em), em=True)) if em else ""
-    titulo = f' title="{dica}"' if dica else ""
+    titulo = f' data-dica="{dica}"' if dica else ""
     return (f'<button class="mm-ap{" on" if no == ESCOLHIDO else ""}" '
             f'data-gesto="escolher-aparelho"{titulo}>{esp}'
             f'<span class="pt">·</span><code>{no}</code></button>')
@@ -888,7 +889,7 @@ def quadrado(n, esticada=False):
         linhas.append(f'<span class="mm-ext">{MAPA["ROTULO_POR_EXTENSAO"]}</span>')
     linhas.append(f'<span class="mm-v">{texto}</span>')
     return (f'<button class="mm-sq" data-v="{estado}" data-gesto="escolher-entrada" '
-            f'title="{porque}">'
+            f'data-dica="{porque}">'
             + "".join(linhas) + "</button>")
 
 
@@ -920,7 +921,7 @@ def pergunta_da_sala(texto, dica, respostas, marcada, gesto):
         f'data-hef-quando="{ident or _pacote08._ID_NAO_SEI}">{nome}</button>'
         for ident, nome in respostas)
     return f'''              <div class="mm-perg">
-                <span class="mm-q" title="{dica}">{texto}</span>
+                <span class="mm-q" data-dica="{dica}">{texto}</span>
                 <div class="seg">{botoes}</div>
               </div>'''
 
@@ -930,11 +931,11 @@ TELA_MAPEAR = f'''
   <div class="tn-cx">
     <div class="tn-topo">
       <span class="tn-tit" data-dica="{DICA_DO_MAPEAR}">{MAPEAR_ENTRADAS}</span>
-      <a class="tn-x" href="#" title="Fechar">×</a>
+      <a class="tn-x" href="#" data-dica="Fechar">×</a>
     </div>
     <div class="tn-corpo">
       <div class="moldura">
-        <div class="mm-rot-linha"><span class="mm-rot" title="Tudo o que está ligado ao computador. O que já tem lugar continua na lista: clique nele para mudar de entrada.">{MAPA["ROTULO_APARELHOS"]}</span></div>
+        <div class="mm-rot-linha"><span class="mm-rot" data-dica="Tudo o que está ligado ao computador. O que já tem lugar continua na lista: clique nele para mudar de entrada.">{MAPA["ROTULO_APARELHOS"]}</span></div>
         <div class="mm-lista" data-campo="aparelhos" data-hef-alvo="html">
 {chr(10).join("          " + ap_botao(*a) for a in CENSO)}
         </div>
@@ -943,7 +944,7 @@ TELA_MAPEAR = f'''
         </div>
 
         <div class="mm-sala">
-          <div class="mm-rot-linha"><span class="mm-rot" title="Duas coisas que nenhuma leitura do sistema alcança. Não responder não é o mesmo que “Não sei”: “Não sei” é você dizendo que olhou.">O que só você sabe</span></div>
+          <div class="mm-rot-linha"><span class="mm-rot" data-dica="Duas coisas que nenhuma leitura do sistema alcança. Não responder não é o mesmo que “Não sei”: “Não sei” é você dizendo que olhou.">O que só você sabe</span></div>
 {pergunta_da_sala(SALA["_PERGUNTA_DA_ALTURA"], SALA["_DICA_DA_ALTURA"],
                   RESPOSTAS_DA_ALTURA, "Sim", "sala-altura")}
 {pergunta_da_sala(SALA["_PERGUNTA_DA_VISADA"], SALA["_DICA_DA_VISADA"],
@@ -953,10 +954,10 @@ TELA_MAPEAR = f'''
       {CONFISSAO_NA_TELA}
 
       <div class="acoes mm-acoes">
-        <button class="btn apagado" data-gesto="tirar-daqui" title="Acende quando você clica numa entrada que tem aparelho. Ele escreve “sem aparelho” nessa entrada — a entrada continua no desenho, só fica vazia.">{MAPA["ROTULO_TIRAR"]}</button>
-        <button class="btn apagado" data-gesto="nova-extensao" title="Acende quando você clica numa entrada cujo número é só dígito. Cria a filha da entrada — a 10 vira 10a, depois 10b. Não há neta.">{MAPA["ROTULO_EXTENSAO"]}</button>
+        <button class="btn apagado" data-gesto="tirar-daqui" data-dica="Acende quando você clica numa entrada que tem aparelho. Ele escreve “sem aparelho” nessa entrada — a entrada continua no desenho, só fica vazia.">{MAPA["ROTULO_TIRAR"]}</button>
+        <button class="btn apagado" data-gesto="nova-extensao" data-dica="Acende quando você clica numa entrada cujo número é só dígito. Cria a filha da entrada — a 10 vira 10a, depois 10b. Não há neta.">{MAPA["ROTULO_EXTENSAO"]}</button>
         <span class="mm-nova"><input class="mm-campo" placeholder="{MAPA["NOME_DA_FACE_EM_BRANCO"]}" maxlength="16">
-          <button class="btn" data-gesto="nova-face" title="Cria uma face com o nome que você escreveu, sem entrada nenhuma. Sem nome, não cria.">{MAPA["ROTULO_NOVA_FACE"]}</button></span>
+          <button class="btn" data-gesto="nova-face" data-dica="Cria uma face com o nome que você escreveu, sem entrada nenhuma. Sem nome, não cria.">{MAPA["ROTULO_NOVA_FACE"]}</button></span>
       </div>
     </div>
     <div class="tn-rod mm-rod">
@@ -1198,7 +1199,8 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .miolo{padding-bottom:8px;row-gap:8px}
   .radio .linha .quem{display:flex;align-items:center;min-width:0;overflow:hidden;white-space:nowrap}
   .radio .linha .quem .nome{flex:0 1 auto;min-width:4ch}
-  .radio .lugar-topo[draggable="true"]{cursor:grab}
+  .radio .lugar-topo[draggable="true"],.radio .lugar-topo[draggable="true"] .espera.busca{cursor:grab}
+  input:is(.gc-dono,.nome)[data-dica]{cursor:text}
   .radio .lugar.arrastando{opacity:.45}
   .radio .linha .menu-da-linha{width:24px;height:24px;padding:0;display:inline-flex;
                           align-items:center;justify-content:center;border-radius:50%;
@@ -2947,7 +2949,7 @@ TELA_MAPEAR_PORTAS = f'''
   <div class="tn-cx mp-cx">
     <div class="tn-topo">
       <span class="tn-tit" data-dica="{DICA_DO_MAPEAR_PORTAS}">{MAPEAR_ENTRADAS}</span>
-      <a class="tn-x" href="#" title="Fechar">×</a>
+      <a class="tn-x" href="#" data-dica="Fechar">×</a>
     </div>
     <div class="tn-corpo mp" id="mp-forma">
       <p class="mp-diz"><i class="mp-luz" data-campo="mapear-estado" data-hef-alvo="atributo" data-hef-atributo="data-estado" data-estado="{_MP_CENA["mapear-estado"]}"></i><span data-campo="mapear-diz">{_MP_CENA["mapear-diz"]}</span></p>
@@ -3008,7 +3010,7 @@ def cerimonia(ident, pergunta, contador, quem, botoes, dica, rodape):
   <div class="tn-cx">
     <div class="tn-topo">
       <span class="tn-tit" data-dica="{dica}">{MAPEAR_UMA_A_UMA}</span>
-      <a class="tn-x" href="#" title="Fechar" data-gesto="entrada-parar">×</a>
+      <a class="tn-x" href="#" data-dica="Fechar" data-gesto="entrada-parar">×</a>
     </div>
     <div class="tn-corpo">
       {f'<div class="tn-frase">{PENEIRA}</div>' if PENEIRA else ""}
@@ -3029,7 +3031,7 @@ def cerimonia(ident, pergunta, contador, quem, botoes, dica, rodape):
 '''
 
 
-JA_CHEGA = (f'<a class="btn" href="#" data-gesto="entrada-parar" title="Fecha a janela na hora, '
+JA_CHEGA = (f'<a class="btn" href="#" data-gesto="entrada-parar" data-dica="Fecha a janela na hora, '
             f'sem confirmação e sem resumo. Nada se perde: cada resposta já foi ao disco.">'
             f'{CALIB["ROTULO_JA_CHEGA"]}</a>')
 
@@ -3041,11 +3043,11 @@ TELA_SENTADA = cerimonia(
     f'{SEM_LUGAR[0][0]} <span class="pt">·</span> <code>{SEM_LUGAR[0][1]}</code>',
     "".join(
         f'<button class="btn{" foco" if i == 0 else ""}" data-gesto="entrada-face" '
-        f'value="{_ee.identificador_do_lugar(f)}" title="Cria uma entrada nesta face para este '
+        f'value="{_ee.identificador_do_lugar(f)}" data-dica="Cria uma entrada nesta face para este '
         f'aparelho e para o que estiver pendurado nele. Gravado na hora.">{f}</button>'
         for i, f in enumerate(_ee.FACES)),
     "A pergunta é sobre a entrada, não sobre o aparelho",
-    f'<button class="btn" data-gesto="entrada-pular" title="Pula esta entrada, sem gravar '
+    f'<button class="btn" data-gesto="entrada-pular" data-dica="Pula esta entrada, sem gravar '
     f'nada e sem perguntar de novo.">{CALIB["ROTULO_NAO_SEI"]}</button>\n      {JA_CHEGA}')
 
 TELA_FIM = cerimonia(
@@ -3053,10 +3055,10 @@ TELA_FIM = cerimonia(
     CALIB["FIM_DA_FASE_SENTADA"],
     "",
     "",
-    f'<button class="btn foco" data-gesto="entrada-levantar" title="Guarda a leitura '
+    f'<button class="btn foco" data-gesto="entrada-levantar" data-dica="Guarda a leitura '
     f'de agora como referência e entra na fase em pé. É a única porta para a fase em pé.">'
     f'{CALIB["ROTULO_VOU_MOSTRAR"]}</button>'
-    f'<a class="btn" href="#" data-gesto="entrada-parar" title="Fecha a janela. Mesmo destino do “{CALIB["ROTULO_JA_CHEGA"]}”.">'
+    f'<a class="btn" href="#" data-gesto="entrada-parar" data-dica="Fecha a janela. Mesmo destino do “{CALIB["ROTULO_JA_CHEGA"]}”.">'
     f'{CALIB["ROTULO_DEIXAR_PARA_DEPOIS"]}</a>',
     "Falta marcar as entradas vazias",
     JA_CHEGA)
@@ -3066,7 +3068,7 @@ TELA_EM_PE = cerimonia(
     ENCAIXE_CURTO,
     _pacote08.contador_da_cerimonia(1, EM_PE_TOTAL),
     CALIB["PROCURANDO"],
-    f'<button class="btn foco" data-gesto="entrada-nao-alcanco" title="Tira esta entrada da '
+    f'<button class="btn foco" data-gesto="entrada-nao-alcanco" data-dica="Tira esta entrada da '
     f'conta de vez: não vira dívida, não vira aviso, e o Hefesto não volta a perguntar. Isso '
     f'diminui o total do contador, não o feito.">{CALIB["ROTULO_NAO_ALCANCO"]}</button>',
     "Encaixe o DualSense com o cabo numa entrada vazia",
@@ -3098,12 +3100,12 @@ MIOLO = f'''{TABELA_DAS_CORES}
         </div>
         {_pacote08.html_do_diagnostico(CENA_DO_RADIO)}
         <div class="ferramentas">
-          <a class="btn" href="#mapear-portas" title="{MAPEAR_ENTRADAS} — ligue o DualSense em cada entrada, uma por vez; o nome e o lugar são opcionais">
+          <a class="btn" href="#mapear-portas" data-dica="{MAPEAR_ENTRADAS} — ligue o DualSense em cada entrada, uma por vez; o nome e o lugar são opcionais">
             <svg class="i" aria-hidden="true"><use href="#rd-mapa"/></svg> {MAPEAR_ENTRADAS}</a>
           {_pacote08.botao_do_usar_como(CENA_DO_RADIO)}
-          <a class="btn" href="mapa-do-controle.html" title="O mapa do controle — abre aqui, na janela">
+          <a class="btn" href="mapa-do-controle.html" data-dica="O mapa do controle — abre aqui, na janela">
             <svg class="i ds" aria-hidden="true"><use href="#rd-ds"/></svg> Mapa do controle</a>
-          <a class="btn" href="mapa-das-portas.html" title="O mapa das conexões: cada entrada do computador, o que está ligado ali e o que mudar">
+          <a class="btn" href="mapa-das-portas.html" data-dica="O mapa das conexões: cada entrada do computador, o que está ligado ali e o que mudar">
             <svg class="i" aria-hidden="true"><use href="#rd-hub"/></svg> Mapa das conexões</a>
         </div>
       </div>
@@ -3121,10 +3123,10 @@ MIOLO = f'''{TABELA_DAS_CORES}
         <div class="direita">
           {LEGENDA_DAS_FAIXAS}
           <span class="so-com-dois{" some" if CAMPOS_DO_RADIO["radio-um-so"] else ""}" data-campo="radio-um-so" data-hef-alvo="classe" data-hef-classe="some" data-hef-quando="sim">
-            <button class="btn" id="rd-b-equilibrar" data-gesto="equilibrar-radio" data-campo="radio-ocupado" data-hef-alvo="classe" data-hef-classe="apagado" title="Move um controle por vez">
+            <button class="btn" id="rd-b-equilibrar" data-gesto="equilibrar-radio" data-campo="radio-ocupado" data-hef-alvo="classe" data-hef-classe="apagado" data-dica="Move um controle por vez">
               <svg class="i" aria-hidden="true"><use href="#rd-equilibrar"/></svg> Equilibrar</button>
           </span>
-          <button class="btn principal" id="rd-b-conectar" data-gesto="conectar-aparelho" title="Procura e conecta um aparelho novo">
+          <button class="btn principal" id="rd-b-conectar" data-gesto="conectar-aparelho" data-dica="Procura e conecta um aparelho novo">
             <svg class="i" aria-hidden="true"><use href="#rd-mais"/></svg> Conectar</button>
         </div>
       </div>
@@ -3159,7 +3161,7 @@ MIOLO = f'''{TABELA_DAS_CORES}
           <div class="painel-cab">
             <span class="pulso" id="rd-pulso"></span>
             <h2 id="rd-painel-titulo"></h2>
-            <button class="btn so-icone fechar" id="rd-fechar" aria-label="Fechar" title="Fechar">
+            <button class="btn so-icone fechar" id="rd-fechar" data-dica="Fechar">
               <svg class="i" aria-hidden="true"><use href="#rd-sair"/></svg></button>
           </div>
           <div id="rd-painel-corpo"></div>

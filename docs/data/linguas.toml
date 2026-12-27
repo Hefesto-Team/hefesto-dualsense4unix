@@ -25,6 +25,7 @@ atributos = [
     "data-dica",
     "data-dica-aceso",
     "data-dica-apagado",
+    "data-dica-do-canal",
     "aria-label",
     "label",
     "placeholder",

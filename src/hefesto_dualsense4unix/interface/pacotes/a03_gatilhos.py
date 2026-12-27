@@ -599,7 +599,7 @@ def chip_do_controle(jogador: int, nome: str, via: str, plastico: str,
                 "fica neutra.")
     else:
         dica = nome
-    titulo = f' title="{html.escape(dica, quote=True)}"' if dica else ""
+    titulo = f' data-dica="{html.escape(dica, quote=True)}"' if dica else ""
     return (f'<span class="{classe}"{titulo}>'
             f"{miolo_do_chip(jogador, nome, via, conectado)}</span>")
 

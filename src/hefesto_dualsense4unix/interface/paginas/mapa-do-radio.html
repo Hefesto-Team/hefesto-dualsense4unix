@@ -655,7 +655,7 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
     <div class="painel-cab">
       <span class="pulso" id="pulso"></span>
       <h2 id="painel-titulo">Procurando</h2>
-      <button class="btn so-icone fechar" id="b-fechar" aria-label="Fechar" title="Fechar">
+      <button class="btn so-icone fechar" id="b-fechar" aria-label="Fechar" data-dica="Fechar">
         <svg class="i"><use href="#i-sair"/></svg></button>
     </div>
     <div id="painel-corpo"></div>
@@ -1028,8 +1028,8 @@ function pintar() {
     abre.className = 'abre-lugar';
     abre.innerHTML = '<span aria-hidden="true">\u25B6</span>';
     abre.setAttribute('aria-expanded', String(lug.aberto));
-    abre.title = (lug.aberto ? 'Esconder' : 'Ver') + ' os aparelhos deste adaptador';
-    abre.setAttribute('aria-label', abre.title);
+    abre.dataset.dica = (lug.aberto ? 'Esconder' : 'Ver') + ' os aparelhos deste adaptador';
+    abre.setAttribute('aria-label', abre.dataset.dica);
     abre.dataset.gesto = 'abrir-adaptador';
     abre.dataset.alvo = lug.id;
     abre.addEventListener('click', () => {
@@ -1063,7 +1063,7 @@ function pintar() {
       const m = document.createElement('span');
       m.className = 'marca ' + (lug.tipo === 'hub' ? 'hub' : 'direto');
       m.appendChild(icone(lug.tipo === 'hub' ? 'i-hub' : 'i-placa'));
-      m.title = lug.face; m.setAttribute('role', 'img');
+      m.dataset.dica = lug.face; m.setAttribute('role', 'img'); m.setAttribute('aria-label', lug.face);
       m.setAttribute('aria-label', lug.face);
       onde.appendChild(m);
       const e = document.createElement('span');
@@ -1074,8 +1074,8 @@ function pintar() {
       const v = document.createElement('span');
       v.className = 'marca varrendo';
       v.appendChild(icone('i-varrendo'));
-      v.title = 'Outro programa está procurando aparelhos por aqui. Controle novo vai para outro adaptador.';
-      v.setAttribute('role', 'img'); v.setAttribute('aria-label', v.title);
+      v.dataset.dica = 'Outro programa está procurando aparelhos por aqui. Controle novo vai para outro adaptador.';
+      v.setAttribute('role', 'img'); v.setAttribute('aria-label', v.dataset.dica);
       v.dataset.campo = 'lugar-varrendo';
       onde.appendChild(v);
     }
@@ -1085,16 +1085,16 @@ function pintar() {
       const j = document.createElement('span');
       j.className = 'marca junto';
       j.appendChild(icone('i-aviso'));
-      j.title = maiuscula(aPorta.porque) + '.';
-      j.setAttribute('role', 'img'); j.setAttribute('aria-label', j.title);
+      j.dataset.dica = maiuscula(aPorta.porque) + '.';
+      j.setAttribute('role', 'img'); j.setAttribute('aria-label', j.dataset.dica);
       onde.appendChild(j);
     }
     if (/3\.0/.test(lug.usb || '')) {
       const u = document.createElement('span');
       u.className = 'marca usb3';
       u.appendChild(icone('i-aviso'));
-      u.title = 'Entrada USB 3.0: faz ruído no rádio. Prefira uma 2.0.';
-      u.setAttribute('role', 'img'); u.setAttribute('aria-label', u.title);
+      u.dataset.dica = 'Entrada USB 3.0: faz ruído no rádio. Prefira uma 2.0.';
+      u.setAttribute('role', 'img'); u.setAttribute('aria-label', u.dataset.dica);
       onde.appendChild(u);
     }
     for (const ap of esperando) {
@@ -1104,7 +1104,7 @@ function pintar() {
       e.dataset.alvo = ap.id;
       e.appendChild(silhueta(ap));
       e.append('Segure PS + Create');
-      e.title = 'Segure PS + Create no ' + (ap.cor_nome || ap.nome) + ' até a luz piscar.';
+      e.dataset.dica = 'Segure PS + Create no ' + (ap.cor_nome || ap.nome) + ' até a luz piscar.';
       onde.appendChild(e);
     }
     topo.appendChild(onde);
@@ -1120,10 +1120,10 @@ function pintar() {
     q.dataset.cabem = String(cabem);
     q.appendChild(icone('i-som'));
     q.append(n + '/' + cabem);
-    q.title = 'Controles com som ou vibração: ' + n + ' de ' + cabem +
+    q.dataset.dica = 'Controles com som ou vibração: ' + n + ' de ' + cabem +
       (n > cabem ? ' — o som engasga' : '');
     q.setAttribute('role', 'img');
-    q.setAttribute('aria-label', q.title);
+    q.setAttribute('aria-label', q.dataset.dica);
     conta.appendChild(q);
 
     const canais = canaisDe(lug.id);
@@ -1132,11 +1132,11 @@ function pintar() {
     ch.dataset.nivel = nivelDosCanais(canais);
     ch.appendChild(icone('i-radio'));
     ch.append(canais + '/' + CANAIS_DO_BT);
-    ch.title = (canais === CANAIS_DO_BT ? 'Usa os ' + CANAIS_DO_BT + ' canais'
+    ch.dataset.dica = (canais === CANAIS_DO_BT ? 'Usa os ' + CANAIS_DO_BT + ' canais'
       : 'Evita ' + (CANAIS_DO_BT - canais) + ' dos ' + CANAIS_DO_BT + ' canais (vizinhos)')
       + (ch.dataset.nivel === 'engasga' ? '. Usa o mínimo que o rádio aceita' : '');
     ch.setAttribute('role', 'img');
-    ch.setAttribute('aria-label', ch.title);
+    ch.setAttribute('aria-label', ch.dataset.dica);
     conta.appendChild(ch);
 
     const livres = cabem - n;
@@ -1145,13 +1145,13 @@ function pintar() {
     if (livres >= 1) {
       sobra.appendChild(icone('i-mais'));
       for (let i = 0; i < livres; i++) sobra.appendChild(icone('i-ds', 'ds'));
-      sobra.title = livres === 1 ? 'Cabe mais 1 com som' : 'Cabem mais ' + livres + ' com som';
+      sobra.dataset.dica = livres === 1 ? 'Cabe mais 1 com som' : 'Cabem mais ' + livres + ' com som';
     } else {
       sobra.appendChild(icone('i-nao-cabe'));
-      sobra.title = livres < 0 ? 'Passou do limite: o som engasga' : 'Cheio de som (sem som, cabe)';
+      sobra.dataset.dica = livres < 0 ? 'Passou do limite: o som engasga' : 'Cheio de som (sem som, cabe)';
     }
     sobra.setAttribute('role', 'img');
-    sobra.setAttribute('aria-label', sobra.title);
+    sobra.setAttribute('aria-label', sobra.dataset.dica);
     conta.appendChild(sobra);
     topo.appendChild(conta);
     const barra = document.createElement('div');
@@ -1171,10 +1171,10 @@ function pintar() {
         v.style.background = veuDaCor(corDe(ap), .5);
         if (i < PONTES_POR_ADAPTADOR) v.style.borderColor = corDe(ap);
         v.appendChild(icone(ICONE_DO_CUSTO[ap.ligado.ponte]));
-        v.title = (ap.cor_nome || ap.nome) + ' · ' + NOME_CUSTO[ap.ligado.ponte] +
+        v.dataset.dica = (ap.cor_nome || ap.nome) + ' · ' + NOME_CUSTO[ap.ligado.ponte] +
           (ap.esperando ? ' · esperando' : '') + (i >= PONTES_POR_ADAPTADOR ? ' · passou do limite' : '');
       } else {
-        v.title = 'Vaga livre';
+        v.dataset.dica = 'Vaga livre';
       }
       trilho.appendChild(v);
     }
@@ -1183,7 +1183,7 @@ function pintar() {
       const marca = document.createElement('div');
       marca.className = 'marca-do-teto';
       marca.style.left = 'calc(' + (PONTES_POR_ADAPTADOR / escala) * 100 + '% - 1.5px)';
-      marca.title = 'Limite: ' + PONTES_POR_ADAPTADOR;
+      marca.dataset.dica = 'Limite: ' + PONTES_POR_ADAPTADOR;
       barra.appendChild(marca);
       trilho.classList.add('estourado');
     }
@@ -1205,7 +1205,7 @@ function pintar() {
       pe.className = 'soltar';
       pe.appendChild(icone('i-soltar'));
       pe.append(moradores.length ? 'Arraste outro para cá' : 'Arraste um aparelho para cá');
-      pe.title = 'Trazer um aparelho para cá';
+      pe.dataset.dica = 'Trazer um aparelho para cá';
       pe.dataset.gesto = 'trazer-para-ca';
       pe.dataset.alvo = lug.id;
       pe.addEventListener('click', () => quemVemPraCa(lug));
@@ -1215,8 +1215,8 @@ function pintar() {
         const lamp = document.createElement('button');
         lamp.className = 'lampada';
         lamp.appendChild(icone('i-lampada'));
-        lamp.title = 'Quem funciona melhor aqui';
-        lamp.setAttribute('aria-label', lamp.title);
+        lamp.dataset.dica = 'Quem funciona melhor aqui';
+        lamp.setAttribute('aria-label', lamp.dataset.dica);
         lamp.dataset.gesto = 'sugerir-alocacao';
         lamp.dataset.alvo = lug.id;
         lamp.addEventListener('click', () => mostrarBalao(card, s));
@@ -1414,7 +1414,7 @@ function linhaDe(ap) {
   const nome = document.createElement('input');
   nome.className = 'nome'; nome.value = ap.nome;
   nome.setAttribute('aria-label', 'Nome deste aparelho');
-  nome.title = 'Clique para renomear; arraste para mover';
+  nome.dataset.dica = 'Clique para renomear; arraste para mover';
   nome.draggable = true;
   nome.addEventListener('focus', () => { nome.draggable = false; });
   nome.addEventListener('blur', () => { nome.draggable = true; });
@@ -1459,7 +1459,7 @@ function linhaDe(ap) {
     const v1 = document.createElement('div');
     v1.className = 'vaga entrada fixa partida';
     v1.style.flex = ap.entrada + (ap.ligado.mic ? ap.mic : 0) + ' 0 0';
-    v1.title = 'O que o controle manda';
+    v1.dataset.dica = 'O que o controle manda';
 
     const mov = document.createElement('span');
     mov.className = 'parte movimento';
@@ -1469,7 +1469,7 @@ function linhaDe(ap) {
     const sinal = document.createElement('span');
     sinal.className = 'nivel';
     sinal.setAttribute('role', 'img');
-    sinal.title = DICA_DO_MOVIMENTO[nivel];
+    sinal.dataset.dica = DICA_DO_MOVIMENTO[nivel];
     sinal.appendChild(icone('i-sinal'));
     mov.appendChild(sinal);
     const hz1 = document.createElement('span');
@@ -1478,15 +1478,15 @@ function linhaDe(ap) {
     hz1.dataset.alvo = ap.id;
     hz1.textContent = Math.round(hz.mov) + ' Hz';
     mov.appendChild(hz1);
-    mov.title = 'Movimento: ' + Math.round(hz.mov) + ' por segundo';
+    mov.dataset.dica = 'Movimento: ' + Math.round(hz.mov) + ' por segundo';
 
     for (const [ic, rot] of PASSAGEIROS) {
       const s = document.createElement('span');
       s.className = 'passageiro';
       s.appendChild(icone(ic));
-      s.title = rot + ': vem junto, não custa nada';
+      s.dataset.dica = rot + ': vem junto, não custa nada';
       s.setAttribute('role', 'img');
-      s.setAttribute('aria-label', s.title);
+      s.setAttribute('aria-label', s.dataset.dica);
       mov.appendChild(s);
     }
     v1.appendChild(mov);
@@ -1502,7 +1502,7 @@ function linhaDe(ap) {
     }
     mic.setAttribute('aria-pressed', String(ap.ligado.mic));
     mic.setAttribute('aria-label', 'Microfone de ' + ap.nome);
-    mic.title = 'Microfone: divide a fila com o movimento';
+    mic.dataset.dica = 'Microfone: divide a fila com o movimento';
     mic.dataset.gesto = 'custo-mic';
     mic.dataset.alvo = ap.id;
     mic.addEventListener('click', e => {
@@ -1517,7 +1517,7 @@ function linhaDe(ap) {
     setaM.setAttribute('role', 'img');
     manda.appendChild(setaM);
     manda.appendChild(v1);
-    manda.title = 'O que o controle manda';
+    manda.dataset.dica = 'O que o controle manda';
     faixa.appendChild(manda);
 
     const ponte = document.createElement('div');
@@ -1536,7 +1536,7 @@ function linhaDe(ap) {
       b.setAttribute('aria-label', maiuscula(NOME_CUSTO[k]) + ' de ' + ap.nome);
       const alem = ap.ligado.ponte === k && vagaDe(ap) > PONTES_POR_ADAPTADOR;
       if (alem) b.classList.add('alem');
-      b.title = maiuscula(NOME_CUSTO[k]) + ': ' + Math.round(HZ.ponte) + ' por segundo. ' +
+      b.dataset.dica = maiuscula(NOME_CUSTO[k]) + ': ' + Math.round(HZ.ponte) + ' por segundo. ' +
         'Pelo rádio, som ou vibração, um por vez.' + (alem ? ' Passou do limite: pode engasgar.' : '');
       b.style.flex = ap.ligado.ponte === null ? '1 1 0'
                    : (ap.ligado.ponte === k ? '1 1 0' : '0 0 34px');
@@ -1561,7 +1561,7 @@ function linhaDe(ap) {
     setaR.setAttribute('role', 'img');
     recebe.appendChild(setaR);
     recebe.appendChild(ponte);
-    recebe.title = 'O que o PC manda para o controle';
+    recebe.dataset.dica = 'O que o PC manda para o controle';
     faixa.appendChild(recebe);
 
     const luz = document.createElement('button');
@@ -1569,7 +1569,7 @@ function linhaDe(ap) {
     luz.appendChild(icone('i-lightbar'));
     luz.setAttribute('aria-pressed', String(ap.ligado.luz));
     luz.setAttribute('aria-label', 'Barra de luz de ' + ap.nome);
-    luz.title = 'Barra de luz: não pesa no rádio';
+    luz.dataset.dica = 'Barra de luz: não pesa no rádio';
     luz.dataset.gesto = 'custo-luz';
     luz.dataset.alvo = ap.id;
     luz.addEventListener('click', e => {
@@ -1582,13 +1582,13 @@ function linhaDe(ap) {
       const nada = document.createElement('span');
       nada.className = 'sem-radio';
       nada.textContent = 'Sem rádio';
-      nada.title = 'Não usa rádio; só ocupa porta';
+      nada.dataset.dica = 'Não usa rádio; só ocupa porta';
       features.appendChild(nada);
       linha.appendChild(features);
       const z = document.createElement('span');
       z.className = 'fatias zero';
       z.textContent = '\u2013';
-      z.title = 'Não usa rádio';
+      z.dataset.dica = 'Não usa rádio';
       linha.appendChild(z);
       return linha;
     }
@@ -1601,7 +1601,7 @@ function linhaDe(ap) {
     hzO.textContent = custoDe(ap) === 0 ? 'Sem rádio'
                     : Math.round(custoDe(ap) / FATIAS_DO_PACOTE_A2DP) + ' Hz';
     v.appendChild(hzO);
-    v.title = maiuscula(ap.nome) + ': ' + Math.round(custoDe(ap) / FATIAS_DO_PACOTE_A2DP) + ' pacotes de som por segundo';
+    v.dataset.dica = maiuscula(ap.nome) + ': ' + Math.round(custoDe(ap) / FATIAS_DO_PACOTE_A2DP) + ' pacotes de som por segundo';
     v.style.background = 'var(--panel)';
     v.style.borderColor = corDe(ap);
     v.style.color = corDe(ap);
@@ -1615,7 +1615,7 @@ function linhaDe(ap) {
   f.dataset.campo = 'vaga-de-ponte';
   f.dataset.alvo = ap.id;
   f.textContent = vaga ? vaga + ' de ' + PONTES_POR_ADAPTADOR : '\u2013';
-  f.title = vaga ? (vaga > PONTES_POR_ADAPTADOR ? 'Passou do limite' : 'Som ' + vaga + ' de ' + PONTES_POR_ADAPTADOR)
+  f.dataset.dica = vaga ? (vaga > PONTES_POR_ADAPTADOR ? 'Passou do limite' : 'Som ' + vaga + ' de ' + PONTES_POR_ADAPTADOR)
                : 'Sem som';
   linha.appendChild(f);
 
@@ -1725,7 +1725,7 @@ function pintarPortas() {
   for (const g of grupos) {
     const bloco = document.createElement('div');
     bloco.className = 'grupo-de-portas';
-    bloco.title = g.nome;
+    bloco.dataset.dica = g.nome;
     bloco.setAttribute('aria-label', g.nome);
     for (const porta of g.portas) {
       const meu = oQueOcupa(porta);
@@ -1740,9 +1740,9 @@ function pintarPortas() {
         if (meu.cor) ic.style.color = meu.cor;
         c.appendChild(ic);
       }
-      c.title = 'Entrada ' + porta.caminho + ' · USB ' + porta.usb + ' · ' +
+      c.dataset.dica = 'Entrada ' + porta.caminho + ' · USB ' + porta.usb + ' · ' +
         (meu ? meu.nome || meu.tipo : 'livre') + ' — ' + como.porque + '.';
-      c.setAttribute('aria-label', c.title);
+      c.setAttribute('aria-label', c.dataset.dica);
       c.addEventListener('mouseenter', () => acenderGrupo(g.nome, true));
       c.addEventListener('mouseleave', () => acenderGrupo(g.nome, false));
       c.addEventListener('focus', () => acenderGrupo(g.nome, true));
@@ -1784,7 +1784,7 @@ function pintarEspectro() {
     d.style.left = (v.ini / 79 * 100) + '%';
     d.style.width = ((v.fim - v.ini) / 79 * 100) + '%';
     const dono = LUGARES.find(l => l.id === v.lugar);
-    d.title = (dono ? maiuscula(comoSeChamaOLugar(dono)).replace(/<\/?b>/g, '') : 'O rádio') +
+    d.dataset.dica = (dono ? maiuscula(comoSeChamaOLugar(dono)).replace(/<\/?b>/g, '') : 'O rádio') +
       ' parou de saltar nos canais ' + v.ini + ' a ' + v.fim + ' — medido no próprio adaptador';
     faixa.appendChild(d);
   }
@@ -1804,7 +1804,7 @@ function pintarEspectro() {
     d.style.width = ((e.fim - e.ini) / 79 * 100) + '%';
     const custa = canaisQueCusta(e);
     if (custa) d.classList.add('custa');
-    d.title = (e.nome || 'Rádio sem nome') +
+    d.dataset.dica = (e.nome || 'Rádio sem nome') +
       (e.forca === 'fora' ? ' em 5 GHz: fora desta faixa'
         : ' — canais ' + e.ini + ' a ' + e.fim + ' (provável)') +
       (custa ? '. Custa ' + custa + ' canais.' : '.');
@@ -1813,10 +1813,10 @@ function pintarEspectro() {
     d.addEventListener('click', () => batizarRadio(e));
     if (semNome) {
       d.appendChild(icone('i-ajuda'));
-      d.setAttribute('aria-label', d.title + '. Toque para dizer o que é.');
+      d.setAttribute('aria-label', d.dataset.dica + '. Toque para dizer o que é.');
     } else {
       d.appendChild(icone(ICONE_DO_RADIO[e.tipo] || 'i-radio'));
-      d.setAttribute('aria-label', d.title + '. Toque para trocar.');
+      d.setAttribute('aria-label', d.dataset.dica + '. Toque para trocar.');
     }
     const ch = document.createElement('span');
     ch.className = 'ch'; ch.textContent = ' ' + e.ini + '\u2013' + e.fim;
@@ -1837,9 +1837,9 @@ function pintarEspectro() {
     s.className = 'selo-fora';
     s.appendChild(icone(ICONE_DO_RADIO[e.tipo] || 'i-radio'));
     s.append(' 5 GHz');
-    s.title = (e.nome || 'Este rádio') + ' em 5 GHz: fora desta faixa';
+    s.dataset.dica = (e.nome || 'Este rádio') + ' em 5 GHz: fora desta faixa';
     s.setAttribute('role', 'img');
-    s.setAttribute('aria-label', s.title);
+    s.setAttribute('aria-label', s.dataset.dica);
     fora.appendChild(s);
   }
   const meus = document.getElementById('meus-no-ar');
@@ -1857,8 +1857,8 @@ function pintarEspectro() {
   const restam = Math.min(...cada) === Math.max(...cada) ? String(cada[0])
                : Math.min(...cada) + '\u2013' + Math.max(...cada);
   meus.append('\u00A0' + n + ' no ar');
-  meus.title = 'Seus ' + n + ' aparelhos Bluetooth saltam pelos ' + restam + ' canais livres';
-  conta.title = 'O adaptador que mais evita: ' + evitados + ' de 79 canais' +
+  meus.dataset.dica = 'Seus ' + n + ' aparelhos Bluetooth saltam pelos ' + restam + ' canais livres';
+  conta.dataset.dica = 'O adaptador que mais evita: ' + evitados + ' de 79 canais' +
     (pior && canaisQueCusta(pior) ? '. Pior vizinho: ' + (pior.nome || 'sem nome') + '.' : '.');
 }
 
@@ -1925,7 +1925,7 @@ document.getElementById('b-conectar').addEventListener('click', () => {
     b.className = 'op';
     b.textContent = l.nome || 'Entrada ' + l.entrada;
     b.setAttribute('aria-pressed', String(l.id === maisVazio.id));
-    b.title = 'Com som: ' + pontesDe(l.id).length + ' de ' + PONTES_POR_ADAPTADOR;
+    b.dataset.dica = 'Com som: ' + pontesDe(l.id).length + ' de ' + PONTES_POR_ADAPTADOR;
     b.dataset.gesto = 'escolher-adaptador';
     b.dataset.alvo = l.id;
     b.addEventListener('click', () => {
@@ -1951,7 +1951,7 @@ document.getElementById('b-conectar').addEventListener('click', () => {
     n.className = 'nome'; n.textContent = a.nome; div.appendChild(n);
     const f = document.createElement('span');
     f.className = 'forca'; f.textContent = a.forca + ' dBm';
-    f.title = 'Sinal: mais perto de zero, mais perto';
+    f.dataset.dica = 'Sinal: mais perto de zero, mais perto';
     div.appendChild(f);
     const b = document.createElement('button');
     b.className = 'btn';
@@ -2004,13 +2004,13 @@ function batizarRadio(radio) {
 }
 
 const bEquilibrar = document.getElementById('b-equilibrar');
-const TITULO_DO_EQUILIBRAR = bEquilibrar.title;
+const TITULO_DO_EQUILIBRAR = bEquilibrar.dataset.dica;
 function recusar(botao, porque) {
-  botao.title = porque;
+  botao.dataset.dica = porque;
   botao.classList.remove('recusa');
   void botao.offsetWidth;
   botao.classList.add('recusa');
-  setTimeout(() => { botao.classList.remove('recusa'); botao.title = TITULO_DO_EQUILIBRAR; }, 2500);
+  setTimeout(() => { botao.classList.remove('recusa'); botao.dataset.dica = TITULO_DO_EQUILIBRAR; }, 2500);
 }
 bEquilibrar.addEventListener('click', () => {
   const esperando = APARELHOS.find(a => a.esperando);
@@ -2154,7 +2154,7 @@ pintar();
 (() => {
   const NATIVO = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[contenteditable=""],[contenteditable="true"]';
   const GESTO = '[data-gesto],[data-hef-gesto]';
-  const SEM_PARADA = 'option,optgroup,html,body';
+  const SEM_PARADA = 'option,optgroup,html,body,:has(> iframe)';
   const aparece = el => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
   const jaTemParada = el => el.hasAttribute('tabindex') || el.matches(NATIVO)
     || Array.from(el.querySelectorAll(NATIVO)).some(d => !d.disabled && aparece(d));
@@ -2241,8 +2241,10 @@ pintar();
   const NATIVO = 'a[href],button,input:not([type=hidden]),select,textarea,summary';
   const GESTO = '[data-gesto],[data-hef-gesto]';
   const DONO_DO_PAPEL = 'tr,li,output,template,option,optgroup';
+  const COM_NOME = GESTO + ',[data-dica],[data-hef-nome]';
   const REGIAO_VIVA = '.ressalva';
   const texto = el => (el.textContent || '').replace(/\s+/g, ' ').trim();
+  const LEGIVEL = /[\p{L}\p{N}+−]/u;
   const ajustar = (el, nome, valor) => {
     if (valor === null) { if (el.hasAttribute(nome)) el.removeAttribute(nome); }
     else if (el.getAttribute(nome) !== valor) el.setAttribute(nome, valor);
@@ -2254,8 +2256,8 @@ pintar();
     }
     return '';
   };
-  const semNome = el => !(el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby') || el.hasAttribute('title')
-    || el.getAttribute('placeholder') || texto(el) || (el.labels && el.labels.length));
+  const semNome = el => !(el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby')
+    || el.getAttribute('placeholder') || LEGIVEL.test(texto(el)) || (el.labels && el.labels.length));
   const nomear = el => {
     if (el.hasAttribute('data-hef-nome')) { el.removeAttribute('aria-label'); el.removeAttribute('data-hef-nome'); }
     if (!semNome(el)) return;
@@ -2297,22 +2299,26 @@ pintar();
   };
   const preparar = el => {
     if (el.matches(REGIAO_VIVA) && !el.hasAttribute('role')) el.setAttribute('role', 'status');
-    if (!el.matches(GESTO) || el.matches('template')) return;
-    dar_o_papel(el);
+    if (!el.matches(COM_NOME) || el.matches('template')) return;
     nomear(el);
+    if (!el.matches(GESTO)) {
+      if (el.dataset.hefNome && el.tabIndex >= 0 && !el.matches('[role],' + NATIVO)) el.setAttribute('role', 'img');
+      return;
+    }
+    dar_o_papel(el);
     estado(el);
   };
   const varrer = raiz => {
     if (raiz.nodeType !== 1) return;
     preparar(raiz);
-    raiz.querySelectorAll(GESTO + ',' + REGIAO_VIVA).forEach(preparar);
+    raiz.querySelectorAll(COM_NOME + ',' + REGIAO_VIVA).forEach(preparar);
   };
   varrer(document.body);
   new MutationObserver(ms => {
     for (const m of ms) {
       if (m.type === 'childList') m.addedNodes.forEach(varrer);
-      else if (m.target.matches && m.target.matches(GESTO)) {
-        if (m.attributeName === 'data-dica') nomear(m.target); else estado(m.target);
+      else if (m.target.matches && m.target.matches(COM_NOME)) {
+        if (m.attributeName === 'data-dica') preparar(m.target); else if (m.target.matches(GESTO)) estado(m.target);
       }
     }
   }).observe(document.body, {subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'data-dica']});

@@ -68,4 +68,4 @@ def moldura(topo: str | None = None, caixa: str = ".cx") -> str:
 def voltar(reserva: str) -> str:
     return (f'<a class="voltar" href="{reserva}"'
             ' onclick="if (history.length > 1) { history.back(); return false }"'
-            ' title="Volta para a aba anterior.">← Voltar</a>')
+            ' data-dica="Volta para a aba anterior.">← Voltar</a>')

@@ -776,7 +776,7 @@ def _html_dos_aparelhos() -> str:
         aceso = " on" if logica.escolhido == caminho else ""
         fora.append(
             f'          <button class="mm-ap{aceso}" data-gesto="escolher-aparelho" '
-            f'data-caminho="{_e(caminho)}" title="{_e(dica)}">{_e(a.especie)}'
+            f'data-caminho="{_e(caminho)}" data-dica="{_e(dica)}">{_e(a.especie)}'
             f'<span class="pt">·</span><code>{_e(caminho)}</code></button>')
     return "\n".join(fora)
 
@@ -817,7 +817,7 @@ def marcas_do_externo(entrada: dict[str, Any], elemento: str) -> tuple[str, str]
 
         tom = tom_para_a_borda(a_declaracao["cor"])
         atributos = (f' style="--plastico:{tom};border-color:var(--plastico)" '
-                     f'title="{html.escape(a_declaracao["cor_nome"], quote=True)}"')
+                     f'data-dica="{html.escape(a_declaracao["cor_nome"], quote=True)}"')
     botoes = ""
     if a_declaracao["botoes"]:
         from hefesto_dualsense4unix.interface import mesa_viva
@@ -826,7 +826,7 @@ def marcas_do_externo(entrada: dict[str, Any], elemento: str) -> tuple[str, str]
         texto = " ".join(letras[b] for b in _FACE_DO_EXTERNO)
         dica = "Botões declarados"
         botoes = (f'<{elemento} class="ext-botoes" data-botoes="{a_declaracao["botoes"]}" '
-                  f'title="{dica}">{texto}</{elemento}>')
+                  f'data-dica="{dica}">{texto}</{elemento}>')
     return atributos, botoes
 
 
@@ -854,7 +854,7 @@ def _lista_do_externo(gesto: str, quem: str, titulo: str, vazio: str,
         for v, r in itens)
     dono = html.escape(quem, quote=True)
     return (f'<select class="pronto" data-gesto="{gesto}" data-externo="{dono}" '
-            f'title="{html.escape(titulo, quote=True)}">{miolo}</select>')
+            f'data-dica="{html.escape(titulo, quote=True)}">{miolo}</select>')
 
 
 def declaracao_do_externo_para_editar(entrada: dict[str, Any]) -> str:
@@ -912,7 +912,7 @@ def desenho_do_externo(entrada: dict[str, Any]) -> str:
     from hefesto_dualsense4unix.app.actions.external_controllers import friendly_type
 
     modelo = html.escape(friendly_type(entrada), quote=True)
-    return (f'<span class="ext-desenho" title="{modelo}" role="img" aria-label="{modelo}">'
+    return (f'<span class="ext-desenho" data-dica="{modelo}" role="img" aria-label="{modelo}">'
             f'<svg aria-hidden="true"><use href="#{simbolo_do_externo(entrada)}"/></svg></span>')
 
 
@@ -1041,7 +1041,7 @@ def _html_dos_externos(ctx: Contexto) -> str:
             f'<div class="ext-linha"{" data-larga" if aviso else ""}{da_borda}>'
             f'{desenho_do_externo(entrada)}'
             f'<span class="ext-nome">{_e(_format_external_title(entrada))}</span>'
-            f'<span class="ext-via" title="{_e(_format_external_subtitle(entrada))}">'
+            f'<span class="ext-via" data-dica="{_e(_format_external_subtitle(entrada))}">'
             f'{_e(_format_external_subtitle(entrada))}</span>'
             f'{linha_do_aviso}{botoes}{declara}</div>')
     return "".join(fora)
@@ -1947,7 +1947,7 @@ def nova_face(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     _gravar_o_mapa(p)
 
 
-from collections.abc import Callable  # noqa: E402
+from collections.abc import Callable, Iterable  # noqa: E402
 
 from hefesto_dualsense4unix.integrations import (  # noqa: E402
     censo_das_ondas,
@@ -2335,7 +2335,7 @@ def botao_do_usar_como(cena: dict[str, Any]) -> str:
             'data-campo="acionador-nenhum" data-hef-alvo="classe" data-hef-classe="apagado" '
             f'data-hef-atributo="aria-disabled" data-dica-aceso="{DICA_DO_USAR_COMO}" '
             f'data-dica-apagado="{DICA_SEM_ACIONADOR}" '
-            f'title="{DICA_SEM_ACIONADOR if nenhum else DICA_DO_USAR_COMO}">'
+            f'data-dica="{DICA_SEM_ACIONADOR if nenhum else DICA_DO_USAR_COMO}">'
             f'{_ic("botoes")} {USAR_COMO_BOTOES}</a>')
 
 
@@ -2840,11 +2840,11 @@ def _a_coluna(ap: dict[str, Any], cena: dict[str, Any], chave: str, rotulo: str,
         return (f'<span class="{classes}" data-campo="hz-nivel" data-hef-alvo="atributo" '
                 f'data-hef-atributo="data-nivel" data-alvo="{aid}"{no_nivel}>'
                 '<span class="nivel" role="img" data-campo="hz-dica" data-hef-alvo="atributo" '
-                f'data-hef-atributo="title" data-alvo="{aid}" title="{_x(dica)}">'
+                f'data-hef-atributo="data-dica" data-alvo="{aid}" data-dica="{_x(dica)}">'
                 f'{_ic(icone)}</span>{hz}</span>')
     if chave == "mic" and controle:
         return (f'<button class="{classes} selo-mic" aria-pressed="{str(ligada).lower()}" '
-                f'aria-label="Microfone{de_quem}" title="Microfone" '
+                f'aria-label="Microfone{de_quem}" data-dica="Microfone" '
                 f'data-gesto="custo-mic" data-alvo="{aid}">{_ic(icone)}{hz}</button>')
     alem = " alem" if chave in ("som", "vibra") and ligada and ap.get("alem") else ""
     passou = ": passou do limite, pode engasgar" if alem else ""
@@ -2852,7 +2852,7 @@ def _a_coluna(ap: dict[str, Any], cena: dict[str, Any], chave: str, rotulo: str,
         alem = " aguarda"
         passou = "" if ap.get("sem_ar") else f": {_x(por_que_sem_ponte(ap))}"
     return (f'<span class="{classes}{alem}" role="img" aria-label="{rotulo}{de_quem}: {estado}" '
-            f'title="{rotulo}{passou}" data-alvo="{aid}">{_ic(icone)}{hz}</span>')
+            f'data-dica="{rotulo}{passou}" data-alvo="{aid}">{_ic(icone)}{hz}</span>')
 
 
 def _linha_do_controle(ap: dict[str, Any], cena: dict[str, Any], com_hz: bool) -> str:
@@ -2861,7 +2861,7 @@ def _linha_do_controle(ap: dict[str, Any], cena: dict[str, Any], com_hz: bool) -
                       for chave, rotulo, icone in COLUNAS_DA_LINHA)
     fala = (cena.get("falas_da_falta") or {}).get(str(ap["id"]))
     if fala is not None:
-        colunas += (f'<span class="falta" title="{_x(dica_da_fala(fala))}">'
+        colunas += (f'<span class="falta" data-dica="{_x(dica_da_fala(fala))}">'
                     f'{_x(fala[0])}</span>')
     return colunas
 
@@ -2884,7 +2884,7 @@ def _o_menu(ap: dict[str, Any]) -> str:
     nome = _quem_se_esquece(ap)
     verbo = ESQUECER if _pode_esquecer(ap) else TIRAR_A_LINHA
     dica = f"{verbo} {nome}".strip() if _pode_esquecer(ap) else verbo
-    return (f'<button class="menu-da-linha" title="{_x(dica)}" aria-label="{_x(dica)}" '
+    return (f'<button class="menu-da-linha" data-dica="{_x(dica)}" aria-label="{_x(dica)}" '
             f'aria-haspopup="true" data-gesto="aparelho-menu" data-alvo="{_x(ap["id"])}" '
             f'data-lugar="{_x(ap.get("lugar") or "")}">{_ic("x")}</button>')
 
@@ -2907,21 +2907,21 @@ def html_da_linha(ap: dict[str, Any], cena: dict[str, Any], com_hz: bool = False
                   else " desligado no-cabo" if ap.get("desligado") and ap.get("usb")
                   else " desligado" if ap.get("desligado") else "")
         dica = ("" if not ap.get("desligado") else
-                ' title="Pareado neste adaptador, ligado no USB agora"' if ap.get("usb")
-                else ' title="Pareado neste adaptador, fora do ar"')
+                ' data-dica="Pareado neste adaptador, ligado no USB agora"' if ap.get("usb")
+                else ' data-dica="Pareado neste adaptador, fora do ar"')
         abre = (f'<div class="linha{estado}" data-id="{aid}" '
                 f'data-alvo="{aid}" aria-label="{le}"{dica}>')
     desenho = _desenho_de(ap)
     sem_nome = nome_sem_dono(ap.get("cor_nome")) if controle else rotulo
     campo = ('<span class="quem">'
              f'<input class="nome" value="{_x(nome)}" placeholder="{_x(sem_nome)}" '
-             'aria-label="Nome deste aparelho" title="Clique para renomear; arraste para mover" '
+             'aria-label="Nome deste aparelho" data-dica="Clique para renomear; arraste para mover" '
              f'draggable="true" data-gesto="aparelho-renomear" data-alvo="{aid}"></span>')
     if esperando:
         gesto = gesto_de_parear(ap)
         dica = _x(re.sub(r"</?b>", "", _como_se_pareia(ap)))
         fala = f'<span class="segure">{_x(gesto)}</span>' if gesto else ""
-        return (abre + desenho + campo + f'<div class="features solta" title="{dica}">{fala}'
+        return (abre + desenho + campo + f'<div class="features solta" data-dica="{dica}">{fala}'
                 '</div></div>')
     if ap.get("nao_conectou"):
         fixo = (f'<span class="quem"><span class="nome-fixo">{_x(nome_na_conexoes(ap))}'
@@ -2932,9 +2932,9 @@ def html_da_linha(ap: dict[str, Any], cena: dict[str, Any], com_hz: bool = False
         dica = ("Esquece o pareamento antigo e pareia de novo neste adaptador" if refaz
                 else "Conectar de novo neste adaptador")
         return (abre + desenho + fixo + '<div class="features solta">'
-                f'<span class="ar-selo sofrendo nao-conectou" role="img" title="{NAO_CONECTOU}" '
+                f'<span class="ar-selo sofrendo nao-conectou" role="img" data-dica="{NAO_CONECTOU}" '
                 f'aria-label="{NAO_CONECTOU}"></span>'
-                f'<button class="btn tentar" title="{dica}" '
+                f'<button class="btn tentar" data-dica="{dica}" '
                 f'data-gesto="{gesto}" data-alvo="{_x(ap.get("lugar") or "")}" '
                 f'data-linha="{aid}"{abre_o_painel}>{PAREAR}</button></div>'
                 + _o_menu(ap) + '</div>')
@@ -2950,10 +2950,10 @@ def _linha_sem_tipo(ap: dict[str, Any], abre: str, le: str, nome: str, rotulo: s
     quem = _x(f"{nome or 'Aparelho'}, sem tipo")
     abre = abre.replace(f'aria-label="{le}', f'aria-label="{quem}', 1)
     pergunta = (f'<a class="tipo-qual" href="#tipo-do-aparelho" data-alvo="{aid}" '
-                f'title="{SEM_TIPO_DICA}. Clique e escolha o que ele é">?</a>')
+                f'data-dica="{SEM_TIPO_DICA}. Clique e escolha o que ele é">?</a>')
     campo = ('<span class="quem">'
              f'<input class="nome" value="{_x(nome)}" placeholder="{_x(rotulo or SEM_NOME)}" '
-             'aria-label="Nome deste aparelho" title="Clique para renomear; arraste para mover" '
+             'aria-label="Nome deste aparelho" data-dica="Clique para renomear; arraste para mover" '
              f'draggable="true" data-gesto="aparelho-renomear" data-alvo="{aid}"></span>')
     return (abre + pergunta + campo
             + f'<div class="features">{_linha_do_controle(ap, {}, False)}</div>'
@@ -2972,12 +2972,12 @@ def _avisos_do_lugar(lug: dict[str, Any]) -> dict[str, str]:
 def _marcas_de_onde(lug: dict[str, Any], cena: dict[str, Any]) -> str:
     partes = []
     aceso = " aceso" if lug.get("varrendo") else ""
-    partes.append(f'<span class="marca varrendo{aceso}" role="img" title="{MARCA_VARRENDO}" '
+    partes.append(f'<span class="marca varrendo{aceso}" role="img" data-dica="{MARCA_VARRENDO}" '
                   f'aria-label="{MARCA_VARRENDO}" data-campo="radio-varrendo" '
                   'data-hef-alvo="classe" data-hef-classe="aceso" data-hef-quando="sim">'
                   f'{_ic("varrendo")}</span>')
     for classe, dica in _avisos_do_lugar(lug).items():
-        partes.append(f'<span class="marca {classe}" role="img" title="{dica}" '
+        partes.append(f'<span class="marca {classe}" role="img" data-dica="{dica}" '
                       f'aria-label="{dica}">{_ic("aviso")}</span>')
     for ap in _moradores(cena, str(lug["id"])):
         if ap.get("esperando"):
@@ -2988,7 +2988,7 @@ def _marcas_de_onde(lug: dict[str, Any], cena: dict[str, Any]) -> str:
 
 ESPERA_DA_BUSCA = (
     '<span class="espera busca" data-alvo="" '
-    f'title="{SEGURE} no controle até a luz piscar.">{{desenho}}{SEGURE}</span>')
+    f'data-dica="{SEGURE} no controle até a luz piscar.">{{desenho}}{SEGURE}</span>')
 
 
 def _o_que_segurar(ap: dict[str, Any]) -> str:
@@ -2996,7 +2996,7 @@ def _o_que_segurar(ap: dict[str, Any]) -> str:
     quem = nome_na_conexoes(ap) or PALAVRA_DO_TIPO.get(str(ap.get("tipo")), "controle")
     dica = (f"{gesto} no {quem} até a luz piscar." if gesto
             else re.sub(r"</?b>", "", _como_se_pareia(ap)))
-    return (f'<span class="espera" data-alvo="{_x(ap["id"])}" title="{_x(dica)}">'
+    return (f'<span class="espera" data-alvo="{_x(ap["id"])}" data-dica="{_x(dica)}">'
             f'{_desenho_de(ap)}{_x(gesto)}</span>')
 
 
@@ -3083,7 +3083,7 @@ def html_do_lugar(lug: dict[str, Any], cena: dict[str, Any], com_hz: bool = Fals
                'data-hef-atributo="aria-disabled')
     lampada = ""
     if _tem_lampada(cena, str(lug["id"])):
-        lampada = (f'<button class="lampada{apagado}" title="{QUEM_FUNCIONA_MELHOR}" '
+        lampada = (f'<button class="lampada{apagado}" data-dica="{QUEM_FUNCIONA_MELHOR}" '
                    f'aria-label="{QUEM_FUNCIONA_MELHOR}" data-gesto="sugerir-alocacao" '
                    f'data-alvo="{lid}">{_ic("lampada")}{QUEM_FUNCIONA_MELHOR}</button>')
     vazio = _lugar_vazio(cena, str(lug["id"]))
@@ -3108,12 +3108,12 @@ def html_do_lugar(lug: dict[str, Any], cena: dict[str, Any], com_hz: bool = Fals
     if vazio:
         ver = NADA_NO_ADAPTADOR
     seta = "" if unica else (
-        f'<button class="abre-lugar" aria-expanded="{str(aberto).lower()}" title="{ver}" '
+        f'<button class="abre-lugar" aria-expanded="{str(aberto).lower()}" data-dica="{ver}" '
         f'aria-label="{ver}" data-gesto="abrir-adaptador" data-alvo="{lid}"'
         '><span aria-hidden="true">▾</span></button>')
     arrasta = "" if unica else (
         ' draggable="true" data-hef-ordem=".lugar" data-hef-ordem-entrega="rd-reordenar" '
-        'title="Arraste para mudar a ordem"')
+        'data-dica="Arraste para mudar a ordem"')
     topo = (
         f'<div class="lugar-topo"{arrasta}>' + seta
         + f'<span class="lugar-ico">{_ic("hub" if lug.get("hub") else "placa")}</span>'
@@ -3288,7 +3288,7 @@ def _moldes_de_painel(cena: dict[str, Any]) -> str:
         lid = str(lug["id"])
         aceso = str(lid == destino).lower()
         return (f'<button class="op" aria-pressed="{aceso}" '
-                f'title="Com som: {len(_pontes(cena, lid))} de {n_max_do_lugar(cena, lid)}" '
+                f'data-dica="Com som: {len(_pontes(cena, lid))} de {n_max_do_lugar(cena, lid)}" '
                 f'data-gesto="escolher-adaptador" data-alvo="{_x(lid)}">'
                 f'{_x(_titulo_do_lugar(lug))}</button>')
 
@@ -3322,7 +3322,7 @@ def barras_do_sinal(dbm: object) -> str:
     dica = f"Sinal: {int(dbm)} dBm"
     barras = "".join('<i class="on"></i>' if k < acesas else "<i></i>"
                      for k in range(BARRAS_DO_SINAL))
-    return (f'<span class="sinal" role="img" aria-label="{dica}" title="{dica}" '
+    return (f'<span class="sinal" role="img" aria-label="{dica}" data-dica="{dica}" '
             f'data-barras="{acesas}">{barras}</span>')
 
 
@@ -3370,7 +3370,7 @@ def interruptor_procurar(procurando: object) -> str:
     ligada = " ligada" if procurando == PROCURAR_LIGADO else ""
     return (f'<button class="cadeado{ligada}" data-gesto="radio-procurar" '
             'data-campo="radio-procurando" data-hef-alvo="classe" data-hef-classe="ligada" '
-            f'data-hef-quando="{PROCURAR_LIGADO}" title="{DICA_DO_PROCURAR}">'
+            f'data-hef-quando="{PROCURAR_LIGADO}" data-dica="{DICA_DO_PROCURAR}">'
             '<span class="p"></span>Procurar</button>')
 
 
@@ -3860,7 +3860,7 @@ def _nao_e_sem_fio(viz: dict[str, Any]) -> bool:
 
 def _rotulo_do_ocupante(nome: str, tipo: str, sub: str) -> str:
     dica = " · ".join(t for t in (nome, sub) if t)
-    return (f'<div class="ar-rot" title="{_x(dica)}" role="img" aria-label="{_x(dica)}">'
+    return (f'<div class="ar-rot" data-dica="{_x(dica)}" role="img" aria-label="{_x(dica)}">'
             f'{_ic(glifo_do_tipo(tipo))}</div>')
 
 
@@ -3872,7 +3872,7 @@ def _rotulo_do_vizinho(viz: dict[str, Any], nome: str, procedencia: str, glifo: 
         "equivale": f"{nome} Toque para dizer o que é.",
         "produto": f"{nome}. Toque para dizer o que é.",
     }.get(procedencia, "Rádio sem nome. Toque para dizer o que é."))
-    return (f'<div class="ar-rot"><button class="rotulo vizinho" title="{_x(dica)}" '
+    return (f'<div class="ar-rot"><button class="rotulo vizinho" data-dica="{_x(dica)}" '
             f'aria-label="{_x(nome)}" data-gesto="vizinho-o-que-e" data-alvo="{_x(viz["id"])}">'
             f'{_ic(glifo)}</button></div>')
 
@@ -3883,12 +3883,20 @@ def _cor_na_regua(tipo: str, cor: str = "") -> str:
     return f"var(--c-{tipo if tipo in TIPOS_COM_COR_NA_REGUA else 'outro'})"
 
 
-def _o_canal_le(c: Any) -> str:
-    k = faixas_do_ar.canal_le_da_celula(c.canal)
+def _a_faixa(abre: str, canais: Iterable[tuple[str, str]], mhz: int = 2402, passo: int = 1,
+             por_canal: int = 1) -> str:
+    antes, corpo = "", []
+    for desenho, dica in canais:
+        novo = f' data-dica-do-canal="{_x(dica)}">' if dica != antes else ">"
+        corpo.append(desenho.replace(">", novo, 1))
+        antes = dica
+    return f'<div {abre} role="img" tabindex="0" data-mhz="{mhz},{passo},{por_canal}">{"".join(corpo)}</div>'
+
+
+def _o_canal_le(c: Any) -> tuple[str, str]:
     anuncio = c.estado == faixas_do_ar.ANUNCIO
-    classe = "n a" if anuncio else "n"
     sobre = "anúncio, não medido" if anuncio else "não medido"
-    return f'<i class="{classe}" title="Canal LE {k} · {2402 + 2 * k} MHz · {sobre}"></i>'
+    return f'<i class="{"n a" if anuncio else "n"}"></i>', f"Canal LE {{c}} · {{mhz}} MHz · {sobre}"
 
 
 def _trechos_perdidos(celulas: Any) -> dict[int, tuple[int, int]]:
@@ -3905,13 +3913,12 @@ def _trechos_perdidos(celulas: Any) -> dict[int, tuple[int, int]]:
 
 
 def _o_canal(c: Any, cores: dict[str, str], nomes: dict[str, str],
-             trecho: tuple[int, int] | None = None) -> str:
+             trecho: tuple[int, int] | None = None) -> tuple[str, str]:
     if c.estado in (faixas_do_ar.NAO_MEDIDO, faixas_do_ar.ANUNCIO):
         return _o_canal_le(c)
-    mhz = 2402 + c.canal
-    onde = f"Canal {c.canal} · {mhz} MHz"
+    onde = "Canal {c} · {mhz} MHz"
     if c.estado == faixas_do_ar.BOM:
-        return f'<i class="b" title="{onde} · bom"></i>'
+        return '<i class="b"></i>', f"{onde} · bom"
     if c.estado == faixas_do_ar.PERDIDO:
         cor = cores.get(c.dono, "var(--c-ruido)")
         dono = nomes.get(c.dono) or faixas_do_ar.nome_do_ruido(c.dono)
@@ -3921,14 +3928,14 @@ def _o_canal(c: Any, cores: dict[str, str], nomes: dict[str, str],
         dica = f"{onde} · perdido para {dono}" + (f" (canais {ini} a {fim})" if fim > ini else "")
         explica = faixas_do_ar.explicacao_do_ruido(c.dono)
         dica += f".\n{explica}" if explica else ""
-        return (f'<i class="p" data-dono="{_x(c.dono)}" title="{_x(dica)}">'
-                f'<u style="--m:{_x(cor)}"></u></i>')
+        return (f'<i class="p" data-dono="{_x(c.dono)}">'
+                f'<u style="--m:{_x(cor)}"></u></i>', dica)
     if c.estado == faixas_do_ar.OCUPADO:
         marca = (f'<u style="--m:{_x(cores.get(c.marca, "var(--c-ruido)"))}"></u>'
                  if c.marca else "")
-        quem = f" · {_x(nomes.get(c.marca, ''))} perde aqui" if c.marca else ""
-        return f'<i class="b" title="{onde} · ocupado aqui{quem}">{marca}</i>'
-    return f'<i title="{onde} · livre para os outros"></i>'
+        quem = f" · {nomes.get(c.marca, '')} perde aqui" if c.marca else ""
+        return f'<i class="b">{marca}</i>', f"{onde} · ocupado aqui{quem}"
+    return "<i></i>", f"{onde} · livre para os outros"
 
 
 TUDO_CERTO = "Tudo certo"
@@ -3972,7 +3979,7 @@ def _o_ponto(linha: Any) -> str:
     dica = " · ".join([TUDO_CERTO if selo is not None and not ruim else dito, *extras])
     fala = " · ".join([dito, *extras])
     classe = nivel if selo is not None else "sem"
-    return (f'<span class="ar-selo {classe}" role="img" title="{_x(dica)}" '
+    return (f'<span class="ar-selo {classe}" role="img" data-dica="{_x(dica)}" '
             f'aria-label="{_x(fala)}"></span>')
 
 
@@ -4019,16 +4026,15 @@ def _a_linha_do_ar(linha: Any, rot: str, cores: dict[str, str], nomes: dict[str,
                   else f"{nomes[linha.id]}: faixa ocupada")
         classe = "ar-faixa le" if le else "ar-faixa"
         trechos = _trechos_perdidos(linha.celulas)
-        faixa = (f'<div class="{classe}" role="img" aria-label="{_x(resumo)}">'
-                 + "".join(_o_canal(c, cores, nomes, trechos.get(c.canal)) for c in linha.celulas)
-                 + "</div>")
+        faixa = _a_faixa(f'class="{classe}" aria-label="{_x(resumo)}"',
+                         (_o_canal(c, cores, nomes, trechos.get(c.canal)) for c in linha.celulas),
+                         passo=2 if le else 1, por_canal=2 if le else 1)
     elif linha.tipo == "wifi" and not linha.sem_faixa and fora_do_2_4 is not None:
         faixa = a_faixa_fora_do_2_4(*fora_do_2_4)
     elif linha.tipo == "wifi" and not linha.sem_faixa:
         fala = f"{nomes[linha.id]} · {linha.sub}" if linha.sub else nomes[linha.id]
-        faixa = (f'<div class="ar-faixa" role="img" aria-label="{_x(fala)}">'
-                 + "".join(f'<i title="Canal {c} · {2402 + c} MHz"></i>'
-                           for c in range(CANAIS_DO_BT)) + "</div>")
+        faixa = _a_faixa(f'class="ar-faixa" aria-label="{_x(fala)}"',
+                         [("<i></i>", "Canal {c} · {mhz} MHz")] * CANAIS_DO_BT)
     else:
         frase, descobrir = _o_botao_da_descoberta(linha)
         if descobrir:
@@ -4039,7 +4045,7 @@ def _a_linha_do_ar(linha: Any, rot: str, cores: dict[str, str], nomes: dict[str,
                 f"{frase} · {TENTAR_DE_NOVO_SO}" if nada else DESCOBRIR_A_FAIXA)
             faixa = (f'<button class="ar-faixa sem descobrir" type="button" '
                      f'data-gesto="receptor-descobrir" data-alvo="{_x(linha.id)}" '
-                     f'title="{_x(dica)}" aria-label="{_x(f"{rotulo} · {nomes[linha.id]}")}">'
+                     f'data-dica="{_x(dica)}" aria-label="{_x(f"{rotulo} · {nomes[linha.id]}")}">'
                      f'<span>{rotulo}</span></button>')
         else:
             passo = f"<span>{_x(frase)}</span>" if frase else ""
@@ -4053,7 +4059,8 @@ def _a_linha_do_ar(linha: Any, rot: str, cores: dict[str, str], nomes: dict[str,
     return (f'<div class="ar-linha" data-id="{_x(linha.id)}" data-tipo="{_x(linha.tipo)}" '
             f'data-legenda="{_x(tipo_na_legenda(str(linha.tipo)))}" '
             f'data-briga="{_x(" ".join(linha.briga))}" data-quem="{_x(donos)}"{culpados} '
-            f'tabindex="0" style="--cor:{_x(cor)}">{rot}{faixa}'
+            f'tabindex="0" role="group" aria-label="{_x(nomes[linha.id])}" '
+            f'style="--cor:{_x(cor)}">{rot}{faixa}'
             f'<div class="ar-estado">{_o_ponto(linha)}</div></div>')
 
 
@@ -4079,14 +4086,11 @@ def a_faixa_fora_do_2_4(banda: str, rede: dict[str, Any]) -> str:
     mhz = int(rede["mhz"])
     ini, fim = o_bloco_da_rede(mhz, rede.get("largura"))
     canal = _canal_do_wifi(mhz)
-    celulas = []
-    for c in range(CANAIS_DO_BT):
-        de = comeco + c * passo
-        usa = de < fim and de + passo > ini
-        celulas.append(f'<i class="b" title="{_x(canal)} · {de} MHz"></i>' if usa
-                       else f'<i title="{de} MHz"></i>')
-    return (f'<div class="ar-faixa banda" data-banda="{_x(banda)}" role="img" '
-            f'aria-label="{_x(canal)}">' + "".join(celulas) + "</div>")
+    usa = [de < fim and de + passo > ini
+           for de in range(comeco, comeco + CANAIS_DO_BT * passo, passo)]
+    da_rede = ('<i class="b"></i>', f"{canal} · {{mhz}} MHz")
+    return _a_faixa(f'class="ar-faixa banda" data-banda="{_x(banda)}" aria-label="{_x(canal)}"',
+                    [da_rede if u else ("<i></i>", "{mhz} MHz") for u in usa], comeco, passo)
 
 
 def _banda_da_rede(mhz: int) -> str:
@@ -4099,7 +4103,7 @@ def _glifo_do_aparelho(linha: Any) -> str:
 
 
 def _o_rotulo_do_aparelho(linha: Any) -> str:
-    return (f'<div class="ar-rot" title="{_x(linha.nome)}" role="img" '
+    return (f'<div class="ar-rot" data-dica="{_x(linha.nome)}" role="img" '
             f'aria-label="{_x(linha.nome)}">{_glifo_do_aparelho(linha)}</div>')
 
 
@@ -4133,7 +4137,7 @@ def html_dos_canais(cena: dict[str, Any]) -> str:
     saida = []
     respiros = _respiros_da_cena(cena)
     pede = {str(x.get("lugar")) for x in cena.get("pedindo") or ()}
-    pulso = (f'<span class="ar-pulso" role="img" title="{PEDINDO_PARA_PAREAR}" '
+    pulso = (f'<span class="ar-pulso" role="img" data-dica="{PEDINDO_PARA_PAREAR}" '
              f'aria-label="{PEDINDO_PARA_PAREAR}"></span>')
     for ad, linhas in regua.grupos:
         if not linhas and ad.id not in pede:

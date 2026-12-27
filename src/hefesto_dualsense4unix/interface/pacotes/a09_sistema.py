@@ -603,7 +603,7 @@ def _com_quem_esta_na_frente(valor: Any, state: Any) -> str | None:
     if not classe:
         return None
     return (f"{html.escape(valor)} <span class=\"pt\">·</span> "
-            f'<span title="{html.escape(classe)}">{html.escape(_curto(classe))}</span>')
+            f'<span data-dica="{html.escape(classe)}">{html.escape(_curto(classe))}</span>')
 
 
 CAMPO_DO_SOZINHO = "atualizar-sozinho"
