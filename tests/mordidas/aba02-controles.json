@@ -275,10 +275,10 @@
       "antigos": []
     },
     {
-      "o_que": "o rótulo do cartão com a dica fixa do desenho é acusado",
+      "o_que": "o rótulo do cartão que o pacote não alcança, com a dica fixa do desenho, é acusado",
       "arquivo": "src/hefesto_dualsense4unix/interface/aba02.py",
-      "de": "for=\"{rid}\" {DICA_DO_LUGAR} data-dica=\"",
-      "para": "for=\"{rid}\" data-dica=\"",
+      "de": "DICA_DO_LUGAR = 'data-campo=\"card-abre\" data-hef-alvo=\"atributo\" data-hef-atributo=\"data-dica\"'",
+      "para": "DICA_DO_LUGAR = 'data-campo=\"card-abriu\" data-hef-alvo=\"atributo\" data-hef-atributo=\"data-dica\"'",
       "antigos": []
     }
   ],
