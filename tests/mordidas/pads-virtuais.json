@@ -1566,8 +1566,8 @@
   {
    "o_que": "o leitor que vai reabrir não conta como quem já ouve o nó",
    "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
-   "de": "        aberto = self._active_dev is not None and not self._reopen_flag.is_set()\n",
-   "para": "        aberto = self._active_dev is not None\n",
+   "de": "        if self._active_dev is None or ouvido is None or self._reopen_flag.is_set():\n",
+   "para": "        if self._active_dev is None or ouvido is None:\n",
    "antigos": []
   },
   {
