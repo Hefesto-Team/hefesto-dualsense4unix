@@ -678,6 +678,7 @@ class AltoFalanteSubsystem:
     _clientes_do_rumble: frozenset[str] = frozenset()
     _aparelhos_com_jogo: frozenset[str] = frozenset()
     _aparelhos_com_haptica_do_jogo: frozenset[str] = frozenset()
+    _escuta_dos_motores: Any = None
     _sem_registro_no_jogo: frozenset[str] = frozenset()
     _teste_da_haptica: Mapping[str, float] = MappingProxyType({})
     _forma_em_laco: Mapping[str, str] = MappingProxyType({})
@@ -1656,8 +1657,11 @@ class AltoFalanteSubsystem:
         if not self._tocadores and not self._endpoints:
             self._clientes_do_rumble = frozenset()
             self._aparelhos_com_jogo = self._aparelhos_com_haptica_do_jogo = frozenset()
+            if self._escuta_dos_motores is not None:
+                self._escuta_dos_motores.parar()
             return
         from hefesto_dualsense4unix.integrations.endpoint_de_haptica import (
+            EscutaDosMotores,
             fluxos_nos_endpoints,
         )
 
@@ -1665,8 +1669,12 @@ class AltoFalanteSubsystem:
             marca: str(getattr(ep, "nome", "") or "")
             for marca, ep in list(self._endpoints.items())
         }
+        indices: dict[str, set[int]] = {}
         try:
-            lido = fluxos_nos_endpoints([n for n in nomes.values() if n])
+            lido = fluxos_nos_endpoints(
+                [n for n in nomes.values() if n],
+                ao_achar=lambda nome, indice: indices.setdefault(nome, set()).add(indice),
+            )
         except Exception as exc:
             logger.debug("haptica_fina_fluxos_ilegiveis", err=str(exc))
             lido = None
@@ -1680,11 +1688,20 @@ class AltoFalanteSubsystem:
         self._aparelhos_com_haptica_do_jogo = frozenset(
             marca for marca, nome in nomes.items() if nome and nome in com_haptica
         )
+        if indices and self._escuta_dos_motores is None:
+            self._escuta_dos_motores = EscutaDosMotores()
+        if self._escuta_dos_motores is not None:
+            self._escuta_dos_motores.casar({
+                marca: frozenset(indices[nome]) for marca, nome in nomes.items() if nome in indices
+            })
 
     def o_jogo_manda_a_haptica(self, uniq: str) -> bool:
         chave = self._chave_do_rumble(uniq)
-        return chave is not None and (
-            self._aparelho_de.get(chave) in self._aparelhos_com_haptica_do_jogo)
+        marca = self._aparelho_de.get(chave) if chave is not None else None
+        if marca is None or marca not in self._aparelhos_com_haptica_do_jogo:
+            return False
+        escuta = self._escuta_dos_motores
+        return escuta is None or bool(escuta.tocou(marca))
 
     def _conferir_os_tocadores(self, aparelho_de: Mapping[str, str]) -> None:
         for marca, tocador in list(self._tocadores.items()):
@@ -2684,10 +2701,10 @@ class AltoFalanteSubsystem:
             await asyncio.gather(
                 *(asyncio.to_thread(t.parar) for t in tocadores), return_exceptions=True
             )
-        cabo = self._cabo
-        if cabo is not None:
-            with contextlib.suppress(Exception):
-                await asyncio.to_thread(cabo.parar)
+        for som in (self._cabo, self._escuta_dos_motores):
+            if som is not None:
+                with contextlib.suppress(Exception):
+                    await asyncio.to_thread(som.parar)
         ouvidos = [*self._ouvidos_das_placas.values(), *self._ouvidos_do_radio.values()]
         self._ouvidos_das_placas = MappingProxyType({})
         self._ouvidos_do_radio = MappingProxyType({})

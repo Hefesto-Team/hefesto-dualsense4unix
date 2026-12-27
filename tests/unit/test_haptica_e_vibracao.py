@@ -10,6 +10,7 @@ import importlib.util
 import fnmatch
 import itertools
 import os
+import queue
 import re
 import structlog
 import threading
@@ -5536,12 +5537,94 @@ def test_a_haptica_do_jogo_se_le_sem_tocador_por_assento_e_sai_quando_o_fluxo_so
                       for i in range(4)}
     alvo = f"hefesto_haptica_{assento}"
     lido = (frozenset(), frozenset({alvo}), frozenset({alvo}))
-    monkeypatch.setattr(eh, "fluxos_nos_endpoints", lambda _n, _r=None: lido)
+    monkeypatch.setattr(eh, "fluxos_nos_endpoints", lambda _n, _r=None, **_k: lido)
     sub._ver_quem_toca_nos_endpoints()
     assert [sub.o_jogo_manda_a_haptica(u) for u in P_H14] == [i == assento for i in range(4)]
     lido = (frozenset(), frozenset({alvo}), frozenset())
     sub._ver_quem_toca_nos_endpoints()
     assert not any(sub.o_jogo_manda_a_haptica(u) for u in P_H14)
+
+
+class _GravadorDoFluxo:
+    def __init__(self) -> None:
+        self.blocos: queue.Queue[bytes] = queue.Queue()
+        self.stdout = SimpleNamespace(read=lambda _n: self.blocos.get(timeout=5))
+
+
+def _mesa_com_o_jogo_aberto(
+    monkeypatch: pytest.MonkeyPatch, tem_gravador: bool = True,
+) -> tuple[Any, dict[int, Any], dict[str, int]]:
+    sub = _subsistema(monkeypatch)
+    sub._aparelho_de = {u: f"m{i}" for i, u in enumerate(P_H14)}
+    sub._endpoints = {f"m{i}": SimpleNamespace(module_id=i, nome=f"hefesto_haptica_{i}")
+                      for i in range(4)}
+    gravadores: dict[int, _GravadorDoFluxo] = {}
+    abertos = {f"hefesto_haptica_{i}": 100 + i for i in range(4)}
+
+    def ler(_nomes: Any, _runner: Any = None, ao_achar: Any = None) -> Any:
+        for nome, indice in abertos.items():
+            ao_achar(nome, indice)
+        return frozenset(), frozenset(abertos), frozenset(abertos)
+
+    def abrir(argv: list[str]) -> _GravadorDoFluxo:
+        return gravadores.setdefault(int(argv[0]), _GravadorDoFluxo())
+
+    monkeypatch.setattr(eh, "fluxos_nos_endpoints", ler)
+    sub._escuta_dos_motores = eh.EscutaDosMotores(
+        lambda indice: [str(indice)] if tem_gravador else [], abrir,
+        lambda _proc, **_k: None)
+    sub._ver_quem_toca_nos_endpoints()
+    return sub, gravadores, abertos
+
+
+def _bloco(frente: int = 0, motores: int = 0) -> bytes:
+    return struct.pack("<4h", frente, frente, motores, motores) * 160
+
+
+def _esperar_que(condicao: Any) -> bool:
+    fim = time.monotonic() + 3.0
+    while time.monotonic() < fim:
+        if condicao():
+            return True
+        time.sleep(0.005)
+    return bool(condicao())
+
+
+@pytest.mark.parametrize("assento", range(4))
+def test_o_jogo_so_manda_a_haptica_depois_de_tocar_nos_motores_e_segura_ate_fechar(
+    monkeypatch: pytest.MonkeyPatch, assento: int,
+) -> None:
+    sub, gravadores, abertos = _mesa_com_o_jogo_aberto(monkeypatch)
+    for gravador in gravadores.values():
+        gravador.blocos.put(_bloco())
+        gravador.blocos.put(_bloco(frente=9000))
+    assert _esperar_que(lambda: all(g.blocos.empty() for g in gravadores.values()))
+    time.sleep(0.05)
+    assert not any(sub.o_jogo_manda_a_haptica(u) for u in P_H14)
+    gravadores[100 + assento].blocos.put(_bloco(motores=9000))
+    assert _esperar_que(lambda: sub.o_jogo_manda_a_haptica(P_H14[assento]))
+    sub._ver_quem_toca_nos_endpoints()
+    assert [sub.o_jogo_manda_a_haptica(u) for u in P_H14] == [i == assento for i in range(4)]
+    alvo = f"hefesto_haptica_{assento}"
+    abertos[alvo] = 200
+    sub._ver_quem_toca_nos_endpoints()
+    assert not any(sub.o_jogo_manda_a_haptica(u) for u in P_H14)
+    for gravador in gravadores.values():
+        gravador.blocos.put(b"")
+
+
+def test_a_escuta_dos_motores_le_os_canais_pela_ordem_e_nao_pelo_nome() -> None:
+    argv = eh.argv_da_escuta(77, achar=lambda nome: nome)
+    assert argv[0] == "parec" and "--monitor-stream=77" in argv
+    assert "--channel-map=aux0,aux1,aux2,aux3" in argv
+    assert eh.argv_da_escuta(77, achar=lambda _nome: None) == []
+
+
+def test_sem_quem_escute_o_fluxo_aberto_do_jogo_manda_como_antes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sub, _gravadores, _abertos = _mesa_com_o_jogo_aberto(monkeypatch, tem_gravador=False)
+    assert all(sub.o_jogo_manda_a_haptica(u) for u in P_H14)
 
 
 @pytest.mark.parametrize("motivo", [

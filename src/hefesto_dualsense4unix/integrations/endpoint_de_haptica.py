@@ -31,6 +31,7 @@ from hefesto_dualsense4unix.integrations.alto_falante_bt import (
     rodar_pactl,
     serial_do_no,
     subir_sem_salto,
+    tem_sinal_no_pcm,
     volumes_do_sink,
 )
 from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
@@ -41,7 +42,11 @@ from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
     campo_do_controle,
     marca_do_aparelho,
 )
-from hefesto_dualsense4unix.integrations.filho_de_som import lancar_filho
+from hefesto_dualsense4unix.integrations.filho_de_som import (
+    derrubar_leitor_de_pipe,
+    lancar_filho,
+    lancar_leitor,
+)
 from hefesto_dualsense4unix.integrations.haptica_bt import TAXA_DE_ENTRADA, TETO_DA_MISTURA
 from hefesto_dualsense4unix.integrations.vestido_de_dualsense import (
     PID_DUALSENSE,
@@ -977,9 +982,103 @@ def reabrir_os_motores(fluxo: Any, chamar: Callable[[list[str]], str | None]) ->
     return True
 
 
+ROTULO_DA_ESCUTA = "hefesto-ouvido-dos-motores"
+TAXA_DA_ESCUTA = 8_000
+LATENCIA_DA_ESCUTA_MS = 50
+
+
+def argv_da_escuta(indice: int, achar: Callable[[str], str | None] = shutil.which) -> list[str]:
+    if achar("parec") is None:
+        return []
+    return [
+        "parec", f"--monitor-stream={indice}", "--raw", "--format=s16le",
+        f"--rate={TAXA_DA_ESCUTA}", f"--channels={CANAIS_DA_HAPTICA}",
+        "--channel-map=aux0,aux1,aux2,aux3",
+        f"--latency-msec={LATENCIA_DA_ESCUTA_MS}", f"--client-name={ROTULO_DA_ESCUTA}",
+        f"--property=node.name={ROTULO_DA_ESCUTA}",
+    ]
+
+
+class EscutaDosMotores:
+    def __init__(
+        self,
+        montar_argv: Callable[[int], list[str]] = argv_da_escuta,
+        abrir: Callable[[list[str]], Any] = lancar_leitor,
+        derrubar: Callable[..., Any] = derrubar_leitor_de_pipe,
+    ) -> None:
+        self._montar_argv = montar_argv
+        self._abrir = abrir
+        self._derrubar = derrubar
+        self._trava = threading.Lock()
+        self._fluxos: Mapping[str, frozenset[int]] = {}
+        self._tocaram: frozenset[int] = frozenset()
+        self._abertos: dict[int, tuple[Any, threading.Thread]] = {}
+
+    def tocou(self, marca: str) -> bool:
+        fluxos = self._fluxos.get(marca)
+        return fluxos is None or not fluxos.isdisjoint(self._tocaram)
+
+    def casar(self, fluxos: Mapping[str, frozenset[int]]) -> None:
+        vivos = frozenset().union(*fluxos.values())
+        with self._trava:
+            self._fluxos = dict(fluxos)
+            self._tocaram &= vivos
+            sobram = [
+                self._abertos.pop(i) for i in list(self._abertos)
+                if i not in vivos or i in self._tocaram or not self._abertos[i][1].is_alive()
+            ]
+            faltam = vivos - self._tocaram - set(self._abertos)
+        for proc, fio in sobram:
+            self._derrubar(proc, leitor=fio)
+        for indice in sorted(faltam):
+            self._escutar(indice)
+
+    def parar(self) -> None:
+        self.casar({})
+
+    def _escutar(self, indice: int) -> None:
+        argv = self._montar_argv(indice)
+        try:
+            proc = self._abrir(argv) if argv else None
+        except OSError:
+            proc = None
+        if proc is None:
+            self._marcar(indice, "sem_escuta")
+            return
+        fio = threading.Thread(
+            target=self._ler, args=(indice, proc.stdout),
+            name="hefesto-ouvido-dos-motores", daemon=True,
+        )
+        with self._trava:
+            self._abertos[indice] = (proc, fio)
+        fio.start()
+
+    def _ler(self, indice: int, saida: Any) -> None:
+        leu = False
+        while True:
+            try:
+                pcm = saida.read(TAXA_DA_ESCUTA // 50 * 2 * CANAIS_DA_HAPTICA)
+            except (OSError, ValueError):
+                return
+            if not pcm:
+                if not leu:
+                    self._marcar(indice, "sem_escuta")
+                return
+            leu = True
+            if tem_sinal_no_pcm(pcm, canais=CANAIS_DA_HAPTICA):
+                self._marcar(indice, "sinal")
+                return
+
+    def _marcar(self, indice: int, porque: str) -> None:
+        with self._trava:
+            self._tocaram |= {indice}
+        logger.info("haptica_do_jogo_tocou", fluxo=indice, porque=porque)
+
+
 def fluxos_nos_endpoints(
     nomes: Iterable[str],
     runner: Callable[[list[str]], str | None] | None = None,
+    ao_achar: Callable[[str, int], object] | None = None,
 ) -> tuple[frozenset[str], frozenset[str], frozenset[str]] | None:
     alvos = {n for n in nomes if n}
     if not alvos:
@@ -1019,6 +1118,8 @@ def fluxos_nos_endpoints(
             com_outro.add(alvo)
             if (canais_do_fluxo(fluxo) or 0) >= CANAIS_DA_HAPTICA:
                 com_haptica.add(alvo)
+                if ao_achar is not None:
+                    ao_achar(alvo, fluxo.indice)
                 reabrir_os_motores(fluxo, chamar)
     return frozenset(nossos), frozenset(com_outro), frozenset(com_haptica)
 

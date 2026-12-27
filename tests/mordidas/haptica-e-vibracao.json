@@ -455,6 +455,34 @@
    "de": "        if sem_a_porta is not None:\n            sem_a_porta()\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "o jogo só manda a háptica depois de tocar nos motores",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "escuta is None or bool(escuta.tocou(marca))",
+   "para": "True",
+   "antigos": []
+  },
+  {
+   "o_que": "a cessão ao jogo segura até o fluxo dele fechar",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
+   "de": "            self._tocaram &= vivos\n",
+   "para": "            self._tocaram = frozenset()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "sem gravador o fluxo aberto do jogo manda",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
+   "de": "        if proc is None:\n            self._marcar(indice, \"sem_escuta\")\n",
+   "para": "        if proc is None:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a escuta dos motores lê os canais pela ordem",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
+   "de": "--channel-map=aux0,aux1,aux2,aux3",
+   "para": "--channel-map=front-left,front-right,rear-left,rear-right",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -464,7 +492,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 357700,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce."
+  "valor": 360500,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. Em 26/12 entraram os três testes da escuta dos motores, que dizem quando o jogo manda a háptica."
  }
 }
