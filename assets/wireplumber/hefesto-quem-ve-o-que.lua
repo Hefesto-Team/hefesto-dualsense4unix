@@ -7,7 +7,11 @@ local clientes = ObjectManager { Interest { type = "client" } }
 local nos = ObjectManager {
   Interest { type = "node", Constraint { "media.class", "matches", "Audio/*", type = "pw" } },
 }
+local fluxos = ObjectManager {
+  Interest { type = "node", Constraint { "media.class", "matches", "Stream/*/Audio", type = "pw" } },
+}
 local escondidos = {}
+local usados = {}
 
 local function e_menu (props)
   local nome = tostring (props["application.name"] or "")
@@ -88,6 +92,11 @@ local function acertar (cliente, r)
   local dono = cliente["bound-id"]
   local antes = escondidos[dono] or {}
   local agora = o_que_some (r, cliente.properties)
+  for _, uso in pairs (usados) do
+    if uso.cliente == dono then
+      agora[uso.no] = nil
+    end
+  end
   local mudou = {}
   for id in pairs (agora) do
     if not antes[id] then
@@ -121,5 +130,35 @@ end)
 nos:connect ("object-added", acertar_todos)
 nos:connect ("object-removed", acertar_todos)
 
+fluxos:connect ("object-removed", function (_, fluxo)
+  if usados[fluxo["bound-id"]] then
+    usados[fluxo["bound-id"]] = nil
+    acertar_todos ()
+  end
+end)
+
+SimpleEventHook {
+  name = "hefesto/mostrar-o-no-que-o-fluxo-usa",
+  after = "linking/prepare-link",
+  before = "linking/link-target",
+  interests = { EventInterest { Constraint { "event.type", "=", "select-target" } } },
+  execute = function (event)
+    local alvo = event:get_data ("target")
+    local fluxo = event:get_subject ():get_associated_proxy ("node")
+    local no = alvo and alvo:get_associated_proxy ("node")
+    local dono = fluxo and tonumber (fluxo.properties["client.id"])
+    if not no or not dono then
+      return
+    end
+    usados[fluxo["bound-id"]] = { cliente = dono, no = no["bound-id"] }
+    for cliente in clientes:iterate () do
+      if cliente["bound-id"] == dono then
+        acertar (cliente, retrato ())
+      end
+    end
+  end
+}:register ()
+
 nos:activate ()
 clientes:activate ()
+fluxos:activate ()

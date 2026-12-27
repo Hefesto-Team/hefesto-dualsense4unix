@@ -696,6 +696,27 @@
    "de": "(hefesto_|_HEFESTO)/ { print $1 }",
    "para": "(hefesto_)/ { print $1 }",
    "antigos": []
+  },
+  {
+   "o_que": "o jogo que usa um nó escondido passa a vê-lo",
+   "arquivo": "assets/wireplumber/hefesto-quem-ve-o-que.lua",
+   "de": "      agora[uso.no] = nil\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o nó aparece antes de o som ligar o fluxo",
+   "arquivo": "assets/wireplumber/hefesto-quem-ve-o-que.lua",
+   "de": "  before = \"linking/link-target\",\n",
+   "para": "  before = \"linking/unlink-target\",\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o nó volta a se esconder quando o fluxo acaba",
+   "arquivo": "assets/wireplumber/hefesto-quem-ve-o-que.lua",
+   "de": "    usados[fluxo[\"bound-id\"]] = nil\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

@@ -8095,7 +8095,10 @@ function ObjectManager (t)
     local i = 0
     return function () i = i + 1; return self.objetos[i] end
   end
-  function om:por (o) table.insert (self.objetos, o); self.ouvintes["object-added"] (self, o) end
+  function om:por (o)
+    table.insert (self.objetos, o)
+    if self.ouvintes["object-added"] then self.ouvintes["object-added"] (self, o) end
+  end
   function om:tirar (id)
     for i, o in ipairs (self.objetos) do
       if o["bound-id"] == id then
@@ -8103,8 +8106,17 @@ function ObjectManager (t)
       end
     end
   end
-  gerentes[om.tipo] = om
+  gerentes[t[1][1] and t[1][1][3]:find ("^Stream") and "fluxo" or om.tipo] = om
   return om
+end
+local gancho
+function EventInterest (t) return t end
+function SimpleEventHook (t) gancho = t; function t:register () self.posto = true end; return t end
+local function item (no)
+  return no and { get_associated_proxy = function (_, qual) return qual == "node" and no or nil end }
+end
+local function achar (om, id)
+  for _, o in ipairs (om.objetos) do if o["bound-id"] == id then return o end end
 end
 dofile (os.getenv ("ROTEIRO"))
 local clientes = {}
@@ -8117,6 +8129,14 @@ for linha in io.lines () do
     gerentes.client:por (clientes[p[2]])
   elseif p[1] == "no" then
     gerentes.node:por (objeto (tonumber (p[2]), { ["node.name"] = p[3], ["media.class"] = p[4] }))
+  elseif p[1] == "fluxo" then
+    gerentes.fluxo:por (objeto (tonumber (p[2]), { ["client.id"] = p[3] }))
+  elseif p[1] == "escolhe" and gancho.posto then
+    local alvo = item (achar (gerentes.node, tonumber (p[3])))
+    gancho.execute ({ get_data = function (_, qual) return qual == "target" and alvo or nil end,
+      get_subject = function () return item (achar (gerentes.fluxo, tonumber (p[2]))) end })
+  elseif p[1] == "acaba" then
+    gerentes.fluxo:tirar (tonumber (p[2]))
   elseif p[1] == "sai" then
     gerentes.node:tirar (tonumber (p[2]))
   end
@@ -8199,6 +8219,30 @@ def test_sem_o_no_que_substitui_o_escondido_volta(sai: str, volta: set[str], tmp
     nos = _nos(1, True)
     fora = _o_que_some(tmp_path, *CLIENTES, *nos.values(), ("sai", nos[sai][1]))
     assert fora[MENU] == {nos[p][1] for p in {"cru", "entrada", "placa", "motores"} - volta}
+
+
+@pytest.mark.parametrize("peca", ["cru", "entrada"])
+def test_o_no_escondido_que_o_fluxo_do_jogo_usa_aparece_so_para_ele(peca: str, tmp_path: Path) -> None:
+    nos = _nos(1, True)
+    outro = 5
+    antes = [*CLIENTES, ("cliente", outro, "outro.exe", PULSE, ""), *nos.values()]
+    usa = [("fluxo", 801, JOGO_DOS_NOMES), ("escolhe", 801, nos[peca][1])]
+    chega = list(_nos(2, False).values())
+    todos = {nos["cru"][1], nos["entrada"][1]}
+    fora = _o_que_some(tmp_path, *antes, *usa)
+    assert fora[JOGO_DOS_NOMES] == todos - {nos[peca][1]} and fora[outro] == todos
+    fora = _o_que_some(tmp_path, *antes, *usa, *chega)
+    assert nos[peca][1] not in fora[JOGO_DOS_NOMES]
+    fora = _o_que_some(tmp_path, *antes, *usa, ("acaba", 801))
+    assert fora[JOGO_DOS_NOMES] == todos
+    fora = _o_que_some(tmp_path, *antes, ("fluxo", 801, JOGO_DOS_NOMES), ("escolhe", 801, 999))
+    assert fora[JOGO_DOS_NOMES] == todos
+
+
+def test_o_no_aparece_antes_de_o_som_ligar_o_fluxo() -> None:
+    roteiro = ROTEIRO.read_text(encoding="utf-8")
+    assert '  after = "linking/prepare-link",\n  before = "linking/link-target",\n' in roteiro
+    assert '"event.type", "=", "select-target"' in roteiro
 
 
 def test_a_saida_do_computador_e_outro_controle_ninguem_esconde(tmp_path: Path) -> None:
