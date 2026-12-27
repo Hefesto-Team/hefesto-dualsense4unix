@@ -3641,7 +3641,7 @@ def test_os_icones_do_cartao_ocupam_a_largura_da_linha_sem_mudar_a_altura(vista,
                 assert abs(c["icone"] - TAMANHO_DO_SELO_PX) < 0.5
             assert abs(c["altura"][0] - c["altura"][1]) < 0.5
             if bateria:
-                assert c["pct_ao_lado"] and abs(c["pct"] / c["icone"] - 2 / 3) < 0.05
+                assert c["pct_ao_lado"] and c["pct"] == 12
 
 
 def test_o_quadrado_cheio_sem_aparelho_nao_diz_vazia():

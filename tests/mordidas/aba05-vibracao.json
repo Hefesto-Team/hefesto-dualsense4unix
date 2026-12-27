@@ -177,8 +177,8 @@
     {
       "o_que": "o nome dos grupos do editor da Experimental que volta ao verde do Aplicar é acusado",
       "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
-      "de": "#mod-janela .mj-vc-grupo { font-size:11px;color:var(--rot-campo);margin:0 2px 0 4px }\n",
-      "para": "#mod-janela .mj-vc-grupo { font-size:11px;color:var(--green);margin:0 2px 0 4px }\n",
+      "de": "#mod-janela .mj-vc-grupo { font-size:var(--letra-1);color:var(--rot-campo);margin:0 2px 0 4px }\n",
+      "para": "#mod-janela .mj-vc-grupo { font-size:var(--letra-1);color:var(--green);margin:0 2px 0 4px }\n",
       "antigos": []
     },
     {

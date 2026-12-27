@@ -6503,7 +6503,7 @@ def html_da_ficha(ficha: FichaDoTeste) -> str:
                 aberta = False
             partes.append(
                 '<button type="button" class="btn verde" data-gesto="teste-zona-morta" '
-                f'data-dica="{_x(ln.dica)}" style="height:28px;font-size:12px">'
+                f'data-dica="{_x(ln.dica)}" style="height:28px;font-size:var(--letra-1)">'
                 f"{_x(ln.valor)}</button>")
             continue
         if not aberta:
@@ -6513,7 +6513,7 @@ def html_da_ficha(ficha: FichaDoTeste) -> str:
         classe = "est warn" if ln.aviso else "est"
         if ln.botao:
             miolo = (f'<button type="button" class="btn" data-gesto="{ln.gesto}"{dica} '
-                     'style="margin-left:auto;height:20px;padding:0 12px;font-size:11px">'
+                     'style="margin-left:auto;height:20px;padding:0 12px;font-size:var(--letra-1)">'
                      f"{_x(ln.botao)}</button>")
             dica = ""
         else:

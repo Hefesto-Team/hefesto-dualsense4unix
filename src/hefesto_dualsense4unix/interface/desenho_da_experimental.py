@@ -24,7 +24,9 @@ from hefesto_dualsense4unix.interface.desenho_dos_lancadores import (
     _a,
     _e,
 )
+from hefesto_dualsense4unix.interface.folha_da_casa import ESCALA_DA_LETRA
 from hefesto_dualsense4unix.interface.movimento_da_casa import folha_do_giro
+from hefesto_dualsense4unix.interface.tokens_do_topo import raiz_do_topo
 
 _PASTA = pathlib.Path(__file__).with_name("experimental")
 
@@ -32,7 +34,7 @@ ROTULO_DA_TIRA = "Experimental"
 
 CSS_DA_VITRINE = (
     ".vit-abre[hidden]{display:none}\n"
-    ".vit-abre{height:24px;padding:0 10px;margin:-4px 0 -4px 10px;font-size:12px;text-decoration:none;white-space:pre}\n"
+    ".vit-abre{height:24px;padding:0 10px;margin:-4px 0 -4px 10px;font-size:var(--letra-1);text-decoration:none;white-space:pre}\n"
     ".vit-cx{width:1040px}\n"
     ".vit-cx .ext-lista{max-height:60vh}\n")
 CSS = ((_PASTA / "experimental.css").read_text(encoding="utf-8") + cv.CSS + CSS_DA_VITRINE
@@ -2545,7 +2547,7 @@ ROTULO_DO_ABRIR_A_JOGAR = "Abrir a aba Jogar"
 DICA_DO_ABRIR_A_JOGAR = "Escolha o jogo e abra-o pela aba Jogar"
 BOTAO_DO_ABRIR_A_JOGAR = (
     f'<a class="btn mini" href="{ABA_DO_JOGAR}" style="margin-left:auto;height:24px;padding:0 9px;'
-    f'font-size:11px;text-decoration:none;display:inline-flex;align-items:center" '
+    f'font-size:var(--letra-1);text-decoration:none;display:inline-flex;align-items:center" '
     f'data-dica="{DICA_DO_ABRIR_A_JOGAR}">{ROTULO_DO_ABRIR_A_JOGAR}</a>')
 A_TODOS = "todos"
 
@@ -2768,8 +2770,9 @@ _DENTRO_DA_PAGINA = """(function(){
   }});
 })();"""
 BASE_DA_PAGINA = '<base href="about:srcdoc">'
-_BASE_DA_PAGINA = ("html,body{margin:0;background:transparent;color:var(--fg,#f8f8f2);"
-                   "font:12px/1.45 system-ui,sans-serif}")
+_BASE_DA_PAGINA = (f":root{{{raiz_do_topo(ESCALA_DA_LETRA)}}}"
+                   "html,body{margin:0;background:transparent;color:var(--fg,#f8f8f2);"
+                   "font:var(--letra-1)/1.45 system-ui,sans-serif}")
 
 
 def documento_da_pagina(html: str) -> str:
@@ -2797,9 +2800,9 @@ def pagina_html(mod: str, pagina: PaginaDaJanela) -> str:
 ROTULO_DA_FAIXA_LIGAR = "Ligar"
 ESTILO_DA_PAGINA = """.mj-aba-faixa { display:flex;align-items:center;gap:10px;margin:2px 0 10px;
   padding:6px 8px 6px 12px;border:1px solid var(--orange);border-radius:8px;
-  background:rgba(255,184,108,.08);color:var(--orange);font-size:12px }
+  background:rgba(255,184,108,.08);color:var(--orange);font-size:var(--letra-1) }
 .mj-aba-faixa .pino { width:7px;height:7px;border-radius:50%;background:var(--border-forte) }
-.mj-aba-faixa .btn.mini { margin-left:auto;height:26px;padding:0 14px;font-size:11.5px }
+.mj-aba-faixa .btn.mini { margin-left:auto;height:26px;padding:0 14px;font-size:var(--letra-1) }
 #mod-janela .mj-pagina { margin-top:8px;border:1px solid var(--border-sutil);
   border-radius:8px;background:var(--panel);overflow:hidden }
 #mod-janela .mj-pagina-quadro { display:block;width:100%;border:0;background:transparent }
@@ -3627,7 +3630,7 @@ def valor_da_acao(mod: str, acao_id: str, alvo: str = "") -> str:
 
 CHAVE_DAS_ACOES = "acoes"
 TEXTO_AO_LADO = 120
-ESTILO_DO_TEXTO_AO_LADO = ("font-size:11.5px;color:var(--texto-suave);min-width:0;overflow:hidden;"
+ESTILO_DO_TEXTO_AO_LADO = ("font-size:var(--letra-1);color:var(--texto-suave);min-width:0;overflow:hidden;"
                            "text-overflow:ellipsis;white-space:nowrap")
 
 

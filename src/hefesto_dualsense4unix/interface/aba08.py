@@ -255,7 +255,7 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
 
   .letreiro{position:relative;display:flex;align-items:center;min-height:30px;box-sizing:border-box;
         overflow:hidden;border:1px solid var(--orange);border-radius:9px;
-        background:rgba(255,184,108,.08);color:var(--fg);font-size:13px}
+        background:rgba(255,184,108,.08);color:var(--fg);font-size:var(--letra-2)}
   .lt-trilho{display:flex;align-items:center;flex:none}
   .cartao-dica{display:flex;align-items:center;gap:10px;flex:none;white-space:nowrap}
   .cartao-dica + .cartao-dica::before{content:"";flex:none;width:5px;height:5px;margin:0 22px 0 26px;
@@ -265,16 +265,16 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .cartao-dica.nivel-nota .cd-ic{color:var(--yellow)}
   .cartao-dica.nivel-grave h4{color:var(--orange)}
   .cartao-dica .cd-ic svg.i{width:16px;height:16px;flex:0 0 16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-  .cartao-dica h4{margin:0;font-size:13px;font-weight:600;color:var(--fg);line-height:1.3}
+  .cartao-dica h4{margin:0;font-size:var(--letra-2);font-weight:600;color:var(--fg);line-height:1.3}
   .cartao-dica .cd-x{order:9;flex:0 0 24px;width:24px;height:24px;padding:0;
-              border:0;border-radius:5px;background:none;color:var(--fg);font-size:16px;
+              border:0;border-radius:5px;background:none;color:var(--fg);font-size:var(--letra-3);
               line-height:1;display:inline-flex;align-items:center;justify-content:center;
               cursor:pointer}
   .cartao-dica .cd-x:hover{background:var(--sel-bg);color:var(--fg)}
-  .cd-detalhe{margin:0;font-size:11.5px;font-family:'JetBrains Mono',monospace;
+  .cd-detalhe{margin:0;font-size:var(--letra-1);font-family:'JetBrains Mono',monospace;
               color:var(--texto-suave)}
   .cartao-dica .cd-pic{display:flex;align-items:center;gap:6px;margin:0;
-             font-size:11.5px;font-family:'JetBrains Mono',monospace;color:var(--texto-suave)}
+             font-size:var(--letra-1);font-family:'JetBrains Mono',monospace;color:var(--texto-suave)}
   .cartao-dica .cd-pic i{font-style:normal;color:var(--green)}
   .cd-acao{display:flex}
   .cartao-dica .cd-botao{display:flex;align-items:center;justify-content:center;width:auto;
@@ -291,14 +291,14 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .gc .ext-linha[data-larga]{grid-column:1/-1}
   .gc .ext-linha{display:flex;align-items:center;gap:8px;
                  min-height:28px;padding:0 12px;
-                 font-size:12px;color:var(--fg);
+                 font-size:var(--letra-1);color:var(--fg);
                  border-top:1px solid var(--border-sutil);
                  border-left:3px dashed var(--border-forte)}
   .gc .ext-nome{color:var(--fg);font-weight:600;white-space:nowrap;flex:0 0 auto}
-  .gc .ext-via{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;
+  .gc .ext-via{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:var(--letra-1);
                white-space:nowrap}
-  .gc .ext-aviso{color:var(--orange);font-size:11.5px;text-align:right}
-  .gc .ext-botoes{font-size:11px;letter-spacing:.06em;white-space:nowrap}
+  .gc .ext-aviso{color:var(--orange);font-size:var(--letra-1);text-align:right}
+  .gc .ext-botoes{font-size:var(--letra-1);letter-spacing:.06em;white-space:nowrap}
   .gc .ext-desenho{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
                    width:34px;height:22px;color:var(--fg)}
   .gc .ext-desenho svg{width:34px;height:22px;display:block}
@@ -314,7 +314,7 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .gc .ext-acessorio .c-laranja{color:var(--orange)}
   .gc .ext-acessorio .c-mudo{color:var(--texto-mudo)}
   .gc .ext-acessorio .c-acessorio{color:var(--c-acessorio)}
-  .gc .ext-acessorio .est{display:inline-flex;align-items:center;gap:5px;font-size:11px;
+  .gc .ext-acessorio .est{display:inline-flex;align-items:center;gap:5px;font-size:var(--letra-1);
                           white-space:nowrap;flex:none}
   .gc .ext-acessorio .est i{width:8px;height:8px;border-radius:50%;display:inline-block}
   .gc .ext-acessorio .est-verde{color:var(--green)}
@@ -334,7 +334,7 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .miolo .acoes .btn{width:100%;display:flex;align-items:center;justify-content:center;
                      padding:0 10px}
 
-  select.pronto{border-radius:6px;font-size:11.5px;font-family:inherit;padding:0 8px;
+  select.pronto{border-radius:6px;font-size:var(--letra-1);font-family:inherit;padding:0 8px;
     border:1px solid var(--border-forte);background:var(--app-bg);color:var(--texto-suave);
     cursor:pointer}
   select.pronto:hover{border-color:var(--comment)}
@@ -352,11 +352,11 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
              border-bottom:1px solid var(--border-sutil)}
   .gc-quem{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;
            column-gap:6px;row-gap:1px}
-  .gc-num{flex:0 0 auto;font-size:13.5px;font-weight:700;color:var(--purple);
+  .gc-num{flex:0 0 auto;font-size:var(--letra-2);font-weight:700;color:var(--purple);
           cursor:pointer}
   .gc-dono{box-sizing:border-box;width:100%;min-width:0;height:28px;padding:0 8px;
            border:1px solid var(--border-forte);border-radius:7px;background:transparent;
-           color:var(--fg);font:inherit;font-size:12.5px;font-weight:600;
+           color:var(--fg);font:inherit;font-size:var(--letra-2);font-weight:600;
            text-overflow:ellipsis}
   .gc-dono::placeholder{color:var(--fg);font-weight:400}
   .gc-dono:hover{border-color:var(--texto-suave)}
@@ -365,7 +365,7 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
            cursor:pointer;border-radius:7px}
   .gc-cabeca:hover .gc-nome{color:var(--fg)}
   .gc-abre .ds-mini{flex:0 0 76px;width:76px;height:auto}
-  .gc-nome{flex:0 1 auto;min-width:0;max-width:100%;font-size:12.5px;font-weight:600;color:var(--texto-suave);
+  .gc-nome{flex:0 1 auto;min-width:0;max-width:100%;font-size:var(--letra-2);font-weight:600;color:var(--texto-suave);
            white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .btn.apagado{cursor:help}
   .ferramentas .btn.apagado{opacity:.45}
@@ -374,7 +374,7 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
 
   .gc-cabeca{border-bottom:0}
   .gc .gi{flex:none;width:15px;height:15px;color:var(--texto-suave)}
-  .gc .gi.emo{width:auto;height:auto;font-size:14px;line-height:1;
+  .gc .gi.emo{width:auto;height:auto;font-size:var(--letra-3);line-height:1;
     font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif}
   .gc-selos{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:24px;
             --i:clamp(15px,calc(100cqw / (var(--n) * 1.3 - .3 + var(--p) * 1.9)),20px)}
@@ -383,7 +383,7 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .gc-selo .gi{width:var(--i);height:var(--i);color:var(--fg)}
   .gc-selo.on{opacity:1}
   .gc-selo.on .gi{color:var(--cyan)}
-  .gc-selo .gc-pct{margin-left:calc(var(--i) * 2 / 15);font-size:calc(var(--i) * 2 / 3);line-height:1;
+  .gc-selo .gc-pct{margin-left:calc(var(--i) * 2 / 15);font-size:var(--letra-1);line-height:1;
                    font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--fg)}
   .gc-selo.on .gc-pct{color:var(--cyan)}
   .gc-selo.baixa .gi,.gc-selo.baixa .gc-pct{color:var(--orange)}
@@ -391,7 +391,7 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .gc-nome .pt{display:none}
   .gc-pe{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;
          padding-top:6px}
-  .gc-pe > .btn{box-sizing:border-box;width:100%;min-width:0;height:28px;margin:0;font-size:12px}
+  .gc-pe > .btn{box-sizing:border-box;width:100%;min-width:0;height:28px;margin:0;font-size:var(--letra-1)}
   .gc-pe > .gc-diag{padding:0 10px}
   .gc-item{container-type:inline-size}
   @container (max-width:300px){.gc-pe > .gc-diag{padding:0 4px;gap:5px}}
@@ -402,10 +402,10 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .gc-item.off .gc-quem{position:absolute;inset:0}
   .dg-cx{width:600px}
   .dg-corpo{gap:6px;overflow-y:auto}
-  .dg-resumo{font-size:12.5px;color:var(--orange);font-weight:600;margin-bottom:2px}
+  .dg-resumo{font-size:var(--letra-2);color:var(--orange);font-weight:600;margin-bottom:2px}
   .dg-resumo.ok{color:var(--green)}
   .dg-resumo.sem{color:var(--texto-suave)}
-  .dg-sep{font-size:11.5px;color:var(--texto-suave);margin-top:8px}
+  .dg-sep{font-size:var(--letra-1);color:var(--texto-suave);margin-top:8px}
   .dg-l{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;
     border:1px solid var(--border-sutil);border-radius:8px;background:var(--app-bg)}
   .dg-l.warn{border-color:var(--orange)}
@@ -415,8 +415,8 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .dg-l.sem .dg-st{color:var(--texto-suave)}
   .dg-st .gi{width:18px;height:18px}
   .dg-o{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-  .dg-o b{font-size:12.5px;color:var(--fg)}
-  .dg-o .dg-t{font-size:11.5px;color:var(--texto-suave);line-height:1.35}
+  .dg-o b{font-size:var(--letra-2);color:var(--fg)}
+  .dg-o .dg-t{font-size:var(--letra-1);color:var(--texto-suave);line-height:1.35}
   .dg-l .btn{flex:none;height:28px;text-decoration:none}
   .dg-l.ok{min-height:36px}
   .dg-rod{padding-top:4px}
@@ -429,7 +429,7 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .mp-cx{width:760px}
   .mp{display:flex;flex-direction:column;gap:14px}
   .mp-diz{margin:0;display:flex;align-items:center;gap:9px;color:var(--fg);
-          font-size:13px;font-weight:600}
+          font-size:var(--letra-2);font-weight:600}
   .mp-luz{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:var(--comment)}
   .mp-luz[data-estado="esperando"]{background:var(--cyan);animation:mp-pulso 1.4s steps(8) infinite}
   .mp-luz[data-estado="porta"]{background:var(--green);box-shadow:0 0 6px var(--green)}
@@ -439,12 +439,12 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .mp-duas::before{content:"";grid-column:2;grid-row:1;background:var(--border-sutil)}
   .mp-esq{grid-column:1;grid-row:1;display:flex;flex-direction:column;gap:8px;min-width:0}
   .mp-dir{grid-column:3;grid-row:1;display:flex;flex-direction:column;gap:8px;min-width:0}
-  .mp-rot{font-size:12px;font-weight:600;color:var(--rot-campo)}
+  .mp-rot{font-size:var(--letra-1);font-weight:600;color:var(--rot-campo)}
   .mp-porta{border:1px solid var(--border-sutil);border-radius:7px;background:var(--app-bg);
             padding:4px 12px;min-height:42px}
   .mp-porta > .nada{display:none}
   .mp-fatos{display:grid;grid-template-columns:auto minmax(0,1fr);margin:0}
-  .mp-fatos dt,.mp-fatos dd{margin:0;height:25.5px;display:flex;align-items:center;font-size:12px;
+  .mp-fatos dt,.mp-fatos dd{margin:0;height:25.5px;display:flex;align-items:center;font-size:var(--letra-1);
                             border-bottom:1px solid var(--border-sutil)}
   .mp-fatos dt{color:var(--fg);padding-right:16px}
   .mp-fatos dd{color:var(--fg);font-weight:600;min-width:0;overflow:hidden;
@@ -454,25 +454,25 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .mp-campos label{display:flex;flex-direction:column;gap:5px;min-width:0}
   .mp-campos input,.mp-campos select{width:100%;height:var(--h-escolha,34px);padding:0 9px;
                   border-radius:7px;border:1px solid var(--border-forte);background:var(--app-bg);
-                  color:var(--fg);font:inherit;font-size:12.5px}
+                  color:var(--fg);font:inherit;font-size:var(--letra-2)}
   .mp-campos input:focus,.mp-campos select:focus{border-color:var(--purple);outline:none}
-  .mp-casas{list-style:none;margin:0;padding:0;display:grid;font-size:12px;
+  .mp-casas{list-style:none;margin:0;padding:0;display:grid;font-size:var(--letra-1);
             grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
   .mp-casas:has(li:nth-child(26)){grid-template-columns:repeat(8,minmax(0,1fr))}
   .mp-casas:has(li:nth-child(41)){grid-template-columns:repeat(13,minmax(0,1fr));gap:3px;
-                                  font-size:11px}
+                                  font-size:var(--letra-1)}
   .mp-casas li{height:27px;display:flex;align-items:center;justify-content:center;
                border-radius:6px;font-weight:600;color:var(--green);
                border:1px solid rgba(80,250,123,.55);background:rgba(80,250,123,.09);cursor:help}
   .mp-casas li.vazio{grid-column:1 / -1;justify-content:flex-start;height:25.5px;border:0;
                      background:none;color:var(--fg);font-weight:400;cursor:default}
-  .mp-conta{margin:0;font-size:11.5px;color:var(--fg)}
+  .mp-conta{margin:0;font-size:var(--letra-1);color:var(--fg)}
   .mp-cx .tn-rod .btn.principal{border-color:var(--green);color:var(--green)}
   .mp-cx .tn-rod .btn.principal:hover{background:rgba(80,250,123,.09)}
-  .acao{font-size:10.5px;color:var(--cyan);border-bottom:1px dotted var(--cyan);cursor:pointer}
+  .acao{font-size:var(--letra-1);color:var(--cyan);border-bottom:1px dotted var(--cyan);cursor:pointer}
 
-  .tab{width:100%;border-collapse:collapse;font-size:11.5px}
-  .tab th{color:var(--rot-campo);font-weight:600;text-align:left;font-weight:600;font-size:10px;
+  .tab{width:100%;border-collapse:collapse;font-size:var(--letra-1)}
+  .tab th{color:var(--rot-campo);font-weight:600;text-align:left;font-weight:600;font-size:var(--letra-1);
           padding:0 8px 6px 0;
           border-bottom:1px solid var(--border-forte)}
   .tab td{padding:6px 8px 6px 0;color:var(--texto-suave);border-bottom:1px solid var(--border-sutil)}
@@ -481,10 +481,10 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .vizinhos{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:11px}
   .vizinhos select.pronto{width:100%}
   .viz{display:flex;flex-direction:column;gap:4px;min-width:0}
-  .viz .qual{font-size:10.5px;color:var(--fg);white-space:nowrap;overflow:hidden;
+  .viz .qual{font-size:var(--letra-1);color:var(--fg);white-space:nowrap;overflow:hidden;
              text-overflow:ellipsis}
   .viz .vaviso{display:none}
-  .viz .onde{font-size:10.5px;color:var(--fg);white-space:nowrap;overflow:hidden;
+  .viz .onde{font-size:var(--letra-1);color:var(--fg);white-space:nowrap;overflow:hidden;
              text-overflow:ellipsis}
   .viz .vaviso.on ~ .onde{color:var(--orange)}
   .lado-e > .empurra,.lado-d > .empurra{margin-top:auto}
@@ -492,49 +492,50 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   a.btn{text-decoration:none}
 
   .tn-cx .moldura{padding-right:6px}
-  .mm-rot{font-size:10px;font-weight:600;color:var(--purple);
+  .mm-rot{font-size:var(--letra-1);font-weight:600;color:var(--purple);
           }
   .mm-rot-linha{display:flex;align-items:center;gap:8px;height:19px}
 
   .mm-lista{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px}
   .mm-ap{height:26px;padding:0 9px;border-radius:6px;background:var(--elevated);
          border:1px solid var(--border-forte);color:var(--texto-suave);
-         font:inherit;font-size:11px;cursor:pointer;display:inline-flex;
+         font:inherit;font-size:var(--letra-1);cursor:pointer;display:inline-flex;
          align-items:center;gap:4px}
-  .mm-ap code{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--fg)}
+  .mm-ap code{font-family:'JetBrains Mono',monospace;font-size:var(--letra-1);color:var(--fg)}
   .mm-ap:hover{border-color:var(--comment);color:var(--fg)}
   .mm-ap.on{border-color:var(--purple);background:var(--sel-bg);color:var(--fg);font-weight:600}
   .mm-ap.on code{color:var(--purple)}
 
   .mm-face{margin-bottom:12px}
   .mm-face-cab{display:flex;align-items:center;gap:9px;margin-bottom:6px}
-  .mm-face-nome{font-size:11.5px;font-weight:600;color:var(--texto-suave)}
-  .tn-cx .mm-face-cab .btn{height:23px;font-size:10px;padding:0 8px}
-  .mm-grade{display:grid;grid-template-columns:repeat(7,minmax(0,84px));
+  .mm-face-nome{font-size:var(--letra-1);font-weight:600;color:var(--texto-suave)}
+  .tn-cx .mm-face-cab .btn{height:23px;font-size:var(--letra-1);padding:0 8px}
+  #mapear-entradas .tn-cx{width:820px}
+  .mm-grade{display:grid;grid-template-columns:repeat(7,minmax(0,104px));
             gap:5px;align-items:start;justify-content:start}
-  .mm-grade-hubs{grid-template-columns:repeat(3,minmax(0,148px))}
-  .mm-hub-nome{font-size:11px;font-weight:600;color:var(--texto-suave);padding-left:2px;
+  .mm-grade-hubs{grid-template-columns:repeat(3,minmax(0,200px))}
+  .mm-hub-nome{font-size:var(--letra-1);font-weight:600;color:var(--texto-suave);padding-left:2px;
                overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .hub-pergunta{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:5px 7px;
                 border:1px dashed var(--border-forte);border-radius:7px}
-  .hub-rot{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--texto-suave)}
+  .hub-rot{display:flex;align-items:center;gap:7px;font-size:var(--letra-1);color:var(--texto-suave)}
   .hub-sel{height:var(--h-acao);min-width:64px;padding:0 7px;border-radius:7px;background:var(--app-bg);
-           border:1px solid var(--border-forte);color:var(--fg);font:inherit;font-size:11.5px}
+           border:1px solid var(--border-forte);color:var(--fg);font:inherit;font-size:var(--letra-1)}
   .hub-nome{flex:1 1 auto;min-width:0;width:auto}
   .hub-pergunta .btn{flex:0 0 auto}
-  .mm-ligado{font-size:10px;color:var(--fg);line-height:1.4;padding-left:2px}
+  .mm-ligado{font-size:var(--letra-1);color:var(--fg);line-height:1.4;padding-left:2px}
   .mm-ligado b{color:var(--texto-suave);font-weight:600}
   .mm-cel{display:flex;flex-direction:column;gap:4px}
-  .mm-sq{min-height:56px;width:100%;padding:4px 3px;border-radius:6px;
+  .mm-sq{min-height:56px;width:100%;padding:2px 3px;border-radius:6px;
          background:var(--app-bg);border:1px solid var(--border-forte);
          color:var(--texto-suave);font:inherit;cursor:pointer;
          display:flex;flex-direction:column;align-items:center;justify-content:center;
          gap:1px;text-align:center;line-height:1.15;overflow:hidden}
-  .mm-n{font-family:'JetBrains Mono',monospace;font-size:11.5px;font-weight:700;color:var(--fg)}
-  .mm-c{font-size:9px;color:var(--texto-suave);word-break:break-word}
+  .mm-n{font-family:'JetBrains Mono',monospace;font-size:var(--letra-1);font-weight:700;color:var(--fg)}
+  .mm-c{font-size:var(--letra-1);color:var(--texto-suave);word-break:break-word}
   .mm-c.mm-vazia{color:var(--fg);font-style:italic}
-  .mm-ext{font-size:8.5px;color:var(--fg)}
-  .mm-v{font-size:9px;font-weight:600}
+  .mm-ext{font-size:var(--letra-1);color:var(--fg)}
+  .mm-v{font-size:var(--letra-1);font-weight:600}
   .mm-sq[data-v="cheia"]{opacity:.72}
   .mm-sq[data-v="cheia"] .mm-v{color:var(--fg)}
   .mm-sq[data-v="serve"]{border-color:var(--comment)}
@@ -548,11 +549,11 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .mm-sala{margin:14px 0 12px}
   .mm-perg{display:flex;align-items:center;gap:10px;margin-top:9px}
   .mm-perg > .mm-q{flex:1;min-width:0}
-  .mm-q{font-size:11.5px;color:var(--texto-suave);display:flex;align-items:center;gap:7px}
+  .mm-q{font-size:var(--letra-1);color:var(--texto-suave);display:flex;align-items:center;gap:7px}
   .tn-cx .mm-sala .seg button{flex:0 0 auto;min-width:92px;height:28px;
-                              font-size:11px;padding:0 14px}
+                              font-size:var(--letra-1);padding:0 14px}
 
-  .mm-conf-linha{margin:11px 0 0;font-size:11.5px;line-height:1.55;
+  .mm-conf-linha{margin:11px 0 0;font-size:var(--letra-1);line-height:1.55;
                  color:var(--fg)}
   .mm-conf-linha b{font-weight:600;color:var(--texto-suave)}
   .mm-conf-linha span{cursor:help;border-bottom:1px dotted var(--border-forte)}
@@ -563,7 +564,7 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .mm-nova{display:flex;align-items:center;gap:8px;margin-left:auto}
   .mm-campo{height:var(--h-acao);width:118px;padding:0 9px;border-radius:7px;
             background:var(--app-bg);border:1px solid var(--border-forte);
-            color:var(--fg);font:inherit;font-size:11.5px}
+            color:var(--fg);font:inherit;font-size:var(--letra-1)}
   .mm-campo::placeholder{color:var(--fg)}
   .tn-rod.mm-rod{justify-content:flex-end}
   .tn-rod.mm-rod .btn{flex:0 0 auto;padding:0 22px}
@@ -571,10 +572,10 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .ce-cartao{display:flex;flex-direction:column;gap:6px;padding:14px 15px;
              border-radius:8px;background:var(--app-bg);
              border:1px solid var(--border-sutil)}
-  .ce-perg{font-size:15px;font-weight:600;color:var(--fg);line-height:1.35}
-  .ce-cont{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--purple)}
-  .ce-quem{font-size:11.5px;color:var(--texto-suave);line-height:1.55}
-  .ce-quem code{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--fg)}
+  .ce-perg{font-size:var(--letra-3);font-weight:600;color:var(--fg);line-height:1.35}
+  .ce-cont{font-family:'JetBrains Mono',monospace;font-size:var(--letra-1);color:var(--purple)}
+  .ce-quem{font-size:var(--letra-1);color:var(--texto-suave);line-height:1.55}
+  .ce-quem code{font-family:'JetBrains Mono',monospace;font-size:var(--letra-1);color:var(--fg)}
   .ce-botoes{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-top:12px}
   .tn-cx .ce-botoes .btn{width:100%;text-decoration:none;justify-content:center;
                          padding:0 6px;min-width:0}
@@ -610,7 +611,7 @@ _regras = [
 CSS += "\n" + "\n".join(_regras) + "\n"
 
 CSS += """
-  .porta{margin-left:auto;font-size:11px;line-height:17px;height:17px;
+  .porta{margin-left:auto;font-size:var(--letra-1);line-height:17px;height:17px;
     color:var(--fg);text-decoration:none;white-space:nowrap}
   .porta:hover{color:var(--cyan);text-decoration:underline}
 """
@@ -1075,7 +1076,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .quadro-topo.cab{margin-bottom:0}
   .radio .quadro-topo.cab .conta{margin-left:4px}
   .radio .lugar:not(.aberto) > .aparelhos{display:none}
-  .radio .sala-vazia{color:var(--fg);font-size:12.5px;padding:10px 4px}
+  .radio .sala-vazia{color:var(--fg);font-size:var(--letra-2);padding:10px 4px}
   .radio .moldes{display:none}
   .radio .btn.apagado{cursor:not-allowed}
   .radio .conectar{display:flex;flex-direction:column;gap:11px;min-height:0}
@@ -1104,9 +1105,9 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .conectar > .botoes-da-procura{flex:0 0 auto;display:flex;align-items:center;align-content:flex-start;flex-wrap:wrap;gap:8px 5px}
   .radio .conectar > .botoes-da-procura > .escolha-lugar{flex-wrap:nowrap;gap:4px}
   .radio .conectar > .botoes-da-procura > .procura{flex-wrap:nowrap;gap:5px}
-  .radio .conectar > .botoes-da-procura .op{padding-left:7px;padding-right:7px}
-  .radio .conectar > .botoes-da-procura .cadeado{padding:0 8px;gap:6px}
-  .radio .conectar > .botoes-da-procura .espera{padding-left:7px;padding-right:7px;gap:4px}
+  .radio .conectar > .botoes-da-procura .op{padding-left:5px;padding-right:5px}
+  .radio .conectar > .botoes-da-procura .cadeado{padding:0 6px;gap:5px}
+  .radio .conectar > .botoes-da-procura .espera{padding-left:5px;padding-right:5px;gap:4px}
   .radio .painel[data-tipo="conectar"] .achados{flex:1 1 auto;min-height:0;overflow-y:auto;
     padding-right:4px}
   .radio .painel[data-tipo="conectar"] .grupo-rot{position:sticky;top:0;z-index:1;margin-top:0;
@@ -1116,7 +1117,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .painel[data-tipo="conectar"] .achados::-webkit-scrollbar-thumb{
     background:var(--border-forte);border-radius:3px}
   .radio .grupo{display:flex;flex-direction:column;gap:6px}
-  .radio .grupo-rot{font-size:11px;font-weight:600;display:flex;align-items:center;gap:6px;
+  .radio .grupo-rot{font-size:var(--letra-1);font-weight:600;display:flex;align-items:center;gap:6px;
     margin-top:2px;color:var(--cor-do-grupo)}
   .radio .grupo-rot i{font-style:normal;font-weight:500;color:var(--texto-mudo)}
   .radio [data-grupo="controles"]{--cor-do-grupo:var(--purple)}
@@ -1128,14 +1129,14 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
     place-items:center;color:var(--cor-do-grupo);
     background:color-mix(in srgb,var(--cor-do-grupo) 13%,transparent);
     border:1px solid color-mix(in srgb,var(--cor-do-grupo) 38%,transparent)}
-  .radio .achado .tile .ico{width:20px;height:20px;font-size:20px;color:inherit;fill:none;
+  .radio .achado .tile .ico{width:20px;height:20px;font-size:var(--letra-4);color:inherit;fill:none;
     stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
   .radio .achado .tile .ds{width:26px;height:18px;color:inherit}
   .radio .achado .quem{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;
     line-height:15px}
   .radio .achado .nome{font-weight:600;color:var(--fg);padding:0;white-space:nowrap;overflow:hidden;
     text-overflow:ellipsis}
-  .radio .achado .tipo{font-size:11px;color:var(--texto-mudo)}
+  .radio .achado .tipo{font-size:var(--letra-1);color:var(--texto-mudo)}
   .radio .achado .sinal{display:inline-flex;align-items:flex-end;gap:2px;height:13px;
     flex:0 0 auto}
   .radio .achado .sinal i{width:3px;border-radius:1px;background:var(--border-forte)}
@@ -1164,7 +1165,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio span.vaga.som[data-ligada]{border-color:var(--c-som);color:var(--c-som)}
   .radio span.vaga.haptica[data-ligada]{border-color:var(--c-haptica);color:var(--c-haptica)}
   .radio span.selo-zero[data-ligada]{border-color:var(--yellow);color:var(--yellow)}
-  .radio .ponte .falta{flex:2 1 0;min-width:0;align-self:center;font-size:12.5px;cursor:help;
+  .radio .ponte .falta{flex:2 1 0;min-width:0;align-self:center;font-size:var(--letra-2);cursor:help;
                        color:var(--texto-suave);white-space:nowrap;overflow:hidden;
                        text-overflow:ellipsis;text-align:center}
   .radio div.opcoes-da-falta{display:flex;flex-direction:column;gap:6px;margin-top:10px}
@@ -1185,7 +1186,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .rd-abas{display:flex;gap:2px;margin-left:10px}
   .rd-aba{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border:0;
           border-bottom:2px solid transparent;background:none;color:var(--texto-mudo);font:inherit;
-          font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
+          font-size:var(--letra-2);font-weight:600;white-space:nowrap;cursor:pointer}
   .rd-aba:hover,.rd-aba[aria-selected="true"]{color:var(--fg)}
   .rd-aba[aria-selected="true"]{border-bottom-color:var(--pink)}
   .rd-aba:focus-visible{outline:2px solid var(--purple);outline-offset:-2px;border-radius:6px}
@@ -1202,16 +1203,16 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .linha .menu-da-linha{width:24px;height:24px;padding:0;display:inline-flex;
                           align-items:center;justify-content:center;border-radius:50%;
                           border:1px solid transparent;background:transparent;cursor:pointer;
-                          color:var(--orange);font-size:16px}
+                          color:var(--orange);font-size:var(--letra-3)}
   .radio .linha .menu-da-linha .i{stroke-width:2.4}
   .radio .linha .menu-da-linha:hover{background:rgba(255,184,108,.12);
                           border-color:rgba(255,184,108,.45)}
   .radio .linha .menu-da-linha:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
-  .radio .linha .nome-fixo{font-size:12.5px;color:var(--texto-suave);overflow:hidden;
+  .radio .linha .nome-fixo{font-size:var(--letra-2);color:var(--texto-suave);overflow:hidden;
                            text-overflow:ellipsis}
-  .radio .linha .features .desligado{color:var(--fg);font-size:11.5px}
+  .radio .linha .features .desligado{color:var(--fg);font-size:var(--letra-1)}
   .radio .linha .btn.tentar{height:22px;min-height:0;padding:0 12px;display:inline-flex;align-items:center;
-                            font-size:11.5px;border-color:var(--green);color:var(--green)}
+                            font-size:var(--letra-1);border-color:var(--green);color:var(--green)}
   .radio .linha.nao-conectou .features,.radio .linha.desligado .features{display:flex;
                             align-items:center}
   .radio .linha.nao-conectou,.radio .linha.desligado{cursor:default}
@@ -1225,13 +1226,13 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio button.rotulo:focus-visible{outline:2px solid var(--purple);outline-offset:1px}
   .radio .espectro{--vazio:var(--c-vazio)}
   .radio .ar{display:flex;flex-direction:column;gap:7px}
-  .radio .ar-grupo{display:flex;align-items:center;gap:8px;font-size:12px;
+  .radio .ar-grupo{display:flex;align-items:center;gap:8px;font-size:var(--letra-1);
                    color:var(--fg);margin-top:6px}
   .radio .ar-do{border-left:2px solid var(--cor-do-grupo,var(--border-forte));
                 padding-left:8px;margin-left:2px}
   .radio .ar-bloco:first-child > .ar-grupo{margin-top:0;padding-top:0;border-top:0}
   .radio .ar-grupo b{font-weight:600;color:var(--cor-do-grupo,var(--fg))}
-  .radio .ar-grupo .glifo-do-grupo{color:var(--cor-do-grupo,var(--texto-suave));font-size:14px}
+  .radio .ar-grupo .glifo-do-grupo{color:var(--cor-do-grupo,var(--texto-suave));font-size:var(--letra-3)}
   .radio .ar-linha{display:grid;align-items:center;column-gap:12px;
                    grid-template-columns:30px minmax(0,1fr) 12px}
   .radio .ar-do{display:flex;flex-direction:column;gap:7px}
@@ -1256,11 +1257,11 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .ar-faixa i.n{background:repeating-linear-gradient(135deg,var(--cor) 0 1px,
                        var(--vazio) 1px 4px)}
   .radio .ar-faixa i.n.a{box-shadow:inset 0 3px 0 var(--cor)}
-  .radio .ar-faixa.sem{display:flex;align-items:center;font-size:11px;color:var(--fg);
+  .radio .ar-faixa.sem{display:flex;align-items:center;font-size:var(--letra-1);color:var(--fg);
                        background:repeating-linear-gradient(90deg,var(--vazio) 0 9px,transparent 9px 11px)}
   .radio button.ar-faixa.descobrir{justify-content:center;height:18px;padding:0;cursor:pointer;
                        background:transparent;
-                       font:inherit;font-size:11.5px;color:var(--texto-suave);
+                       font:inherit;font-size:var(--letra-1);color:var(--texto-suave);
                        border:1px dashed var(--comment);border-radius:5px}
   .radio button.ar-faixa.descobrir span{background:var(--panel);padding:0 8px;border-radius:4px}
   .radio button.ar-faixa.descobrir:hover,.radio button.ar-faixa.descobrir:focus-visible{
@@ -1271,7 +1272,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
                           stroke-width:1;transform-box:fill-box}
   .radio .ar-balao{position:absolute;z-index:3;pointer-events:none;white-space:nowrap;
                    transform:translate(-50%,-50%);padding:3px 9px;border-radius:6px;
-                   font-size:11.5px;font-weight:600;color:var(--fg);background:var(--app-bg);
+                   font-size:var(--letra-1);font-weight:600;color:var(--fg);background:var(--app-bg);
                    border:1px solid var(--cor)}
   .radio .pistas:has([aria-describedby~="hef-dica"]) .ar-balao{visibility:hidden}
   .radio .ar-linha.acesa .ar-faixa i.p.tirado u{height:100%}
@@ -1310,15 +1311,15 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   html .tela-nova.df-janela#descobrir-a-faixa:has(> .df-cx[data-passo]:not([data-passo=""])){
     opacity:1;pointer-events:auto}
   .df-cx{width:560px}
-  .df-quem{font-size:12.5px;color:var(--texto-suave);min-width:0;overflow:hidden;
+  .df-quem{font-size:var(--letra-2);color:var(--texto-suave);min-width:0;overflow:hidden;
            text-overflow:ellipsis;white-space:nowrap}
-  .df-trilha{display:grid;gap:6px;padding:12px 18px 0;flex:none;font-size:12px;
+  .df-trilha{display:grid;gap:6px;padding:12px 18px 0;flex:none;font-size:var(--letra-1);
              grid-template-columns:repeat(auto-fit,minmax(clamp(20%,(1em - 12.2px)*9999,40%),1fr))}
   .df-passo{display:flex;align-items:center;gap:7px;height:30px;padding:0 10px;min-width:0;
             border-radius:7px;border:1px solid var(--border-sutil);color:var(--texto-suave);
             white-space:nowrap}
   .df-passo .n{width:18px;height:18px;border-radius:50%;border:1px solid currentColor;flex:none;
-               display:flex;align-items:center;justify-content:center;font-size:10.5px;
+               display:flex;align-items:center;justify-content:center;font-size:var(--letra-1);
                font-style:normal}
   .df-cx[data-passo="tire"] .df-passo[data-passo="tire"],
   .df-cx[data-passo="medindo-sem"] .df-passo[data-passo="medindo-sem"],
@@ -1356,14 +1357,14 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .df-cx[data-passo="ponha"]:has(> .df-espera[data-longa="sim"]) .df-fala[data-passo="ponha"]{display:none}
   .df-cx[data-passo="ponha"]:has(> .df-espera[data-longa="sim"]) .df-fala[data-passo="espera-longa"]{display:flex}
   .df-cx[data-passo="nada"]:has(> .df-causa:not([data-causa=""])) .df-fala[data-passo="nada"]{display:none}
-  .df-diz{margin:0;font-size:17px;font-weight:600;color:var(--fg);line-height:1.3}
-  .df-sub{margin:0;font-size:13px;color:var(--texto-suave);line-height:1.5}
+  .df-diz{margin:0;font-size:var(--letra-4);font-weight:600;color:var(--fg);line-height:1.3}
+  .df-sub{margin:0;font-size:var(--letra-2);color:var(--texto-suave);line-height:1.5}
   .df-fim{--vazio:var(--c-vazio);display:flex;flex-direction:column;gap:7px}
   .df-fim:empty{display:none}
   .df-fim .ar-faixa{display:grid;grid-template-columns:repeat(79,minmax(0,1fr));gap:1px;height:14px}
   .df-fim .ar-faixa i{display:block;background:var(--vazio);border-radius:1px}
   .df-fim .ar-faixa i.b{background:var(--cor)}
-  .df-canais{margin:0;font-size:13px;color:var(--fg)}
+  .df-canais{margin:0;font-size:var(--letra-2);color:var(--fg)}
   .df-cx .df-de-novo,.df-cx .df-pronto{display:none}
   .df-cx[data-passo="nada"] .df-de-novo,.df-cx:is([data-passo="achou"],[data-passo="nada"]) .df-pronto{display:flex}
   .df-cx:is([data-passo="achou"],[data-passo="nada"]) .df-parar{display:none}
@@ -1386,7 +1387,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .ar-legenda button:focus-visible{outline:2px solid var(--purple);outline-offset:1px}
 
   .radio .painel:not([data-tipo="conectar"]) .cadeado{display:none}
-  .radio .painel .explica{margin:0 0 10px;font-size:12.5px;color:var(--texto-suave);
+  .radio .painel .explica{margin:0 0 10px;font-size:var(--letra-2);color:var(--texto-suave);
                           line-height:1.4}
   .radio .painel[data-tipo="menu"]{bottom:auto;width:auto;min-width:200px;max-width:340px;
     border:1px solid var(--border-forte);border-radius:9px;box-shadow:0 10px 28px rgba(0,0,0,.5);
@@ -1414,7 +1415,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   @media (prefers-reduced-motion: reduce){.radio .linha.recusa{animation:none}}
   .radio .cadeado{display:inline-flex;align-items:center;justify-content:center;gap:7px;
            margin-left:auto;height:26px;flex:0 0 auto;white-space:nowrap;
-           border-radius:7px;padding:0 12px;font-size:12.5px;font-family:inherit;
+           border-radius:7px;padding:0 12px;font-size:var(--letra-2);font-family:inherit;
            cursor:pointer;
            border:1px solid var(--border-forte);background:var(--app-bg);
            color:var(--fg)}
@@ -1451,16 +1452,16 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
                      border-radius:8px;background:color-mix(in srgb,var(--ad) 11%,var(--panel))}
   .radio .lugar.aberto > .lugar-topo{border-radius:8px 8px 0 0;
                      border-bottom:1px solid color-mix(in srgb,var(--ad) 40%,var(--linha))}
-  .radio .abre-lugar{width:22px;height:22px;font-size:12px;transform:rotate(-90deg)}
+  .radio .abre-lugar{width:22px;height:22px;font-size:var(--letra-1);transform:rotate(-90deg)}
   .radio .abre-lugar[aria-expanded="true"]{transform:none}
   .radio .lugar-ico{width:46px;flex:0 0 46px;display:flex;justify-content:center;
-                    color:var(--ad);font-size:19px}
+                    color:var(--ad);font-size:var(--letra-4)}
   .radio .lugar-nome{height:26px}
   .radio .lugar-nome[class*="cor-"]:not(:focus){
                      border-color:color-mix(in srgb,var(--ad) 30%,var(--linha))}
   .radio .lotacao{margin-left:auto;margin-right:36px;display:flex;align-items:center;gap:8px;
                   height:22px;color:var(--texto-suave)}
-  .radio .lotacao .i{font-size:14px}
+  .radio .lotacao .i{font-size:var(--letra-3)}
   .radio .lotacao .vagas{display:flex;align-items:center;gap:3px;width:170px;height:12px}
   .radio .lotacao .vagas > i{flex:1;height:10px;border-radius:3px}
   .radio .lotacao .vagas > i.livre{border:1px dashed var(--texto-suave);opacity:.6}
@@ -1472,9 +1473,9 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .lotacao:focus-visible{outline:2px solid var(--purple);outline-offset:4px;border-radius:4px}
   .radio .aparelhos{gap:2px;padding:4px 10px}
   .radio .soltar-fila{justify-content:flex-start;flex-wrap:wrap;gap:4px 14px;margin-top:0;
-                      padding:4px 6px 4px 34px;font-size:13px}
+                      padding:4px 6px 4px 34px;font-size:var(--letra-2)}
   .radio .soltar-fila .motivo{color:var(--texto-suave)}
-  .radio .lampada{width:auto;margin-left:auto;padding:0 10px;gap:7px;font-size:12px}
+  .radio .lampada{width:auto;margin-left:auto;padding:0 10px;gap:7px;font-size:var(--letra-1)}
   .radio .aparelhos.junta{gap:0;padding-top:2px;padding-bottom:2px}
   .radio .aparelhos.junta .linha{height:26px}
   .radio .lugar.aberto > .aparelhos.aperta{overflow-y:auto;box-sizing:border-box}
@@ -1493,15 +1494,15 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .aparelhos .linha > .menu-da-linha{grid-column:10}
   .radio .coluna{--k:var(--cyan);display:inline-flex;align-items:center;justify-content:center;
                  gap:6px;height:24px;min-width:0;padding:0;border-radius:6px;white-space:nowrap;
-                 font-family:var(--font-dado);font-size:11.5px;font-weight:500;color:var(--k);
+                 font-family:var(--font-dado);font-size:var(--letra-1);font-weight:500;color:var(--k);
                  border:1px solid color-mix(in srgb,var(--k) 55%,transparent);
                  background:color-mix(in srgb,var(--k) 9%,transparent);cursor:help}
   .radio .coluna.mic{--k:var(--c-mic)}
   .radio .coluna.som{--k:var(--c-som)}
   .radio .coluna.vibra{--k:var(--c-haptica)}
-  .radio .coluna .i{font-size:14px}
+  .radio .coluna .i{font-size:var(--letra-3)}
   .radio .coluna .nivel{display:inline-flex}
-  .radio .coluna .hz{font-size:11.5px;opacity:1;margin-left:0;color:var(--fg)}
+  .radio .coluna .hz{font-size:var(--letra-canto);opacity:1;margin-left:0;color:var(--fg)}
   .radio .coluna.off{border:1px dashed var(--border-forte);background:transparent;
                      color:var(--texto-suave);opacity:.42}
   .radio .coluna.off .hz{color:var(--texto-suave)}
@@ -1512,7 +1513,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .coluna.entrada[data-nivel="engasga"] .hz{color:var(--orange);font-weight:600}
   .radio button.coluna{cursor:pointer}
   .radio button.coluna:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
-  .radio .features .falta{grid-column:6;font-size:12.5px;color:var(--texto-suave);cursor:help;
+  .radio .features .falta{grid-column:6;font-size:var(--letra-2);color:var(--texto-suave);cursor:help;
                           white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .radio .linha.desligado .ds,.radio .linha.desligado .nome{opacity:.5}
   .radio .linha.desligado.no-cabo .ds{opacity:1}
@@ -1520,13 +1521,13 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .some{display:none}
   .radio .linha .tipo-qual{width:20px;height:20px;border-radius:50%;border:1px dashed var(--orange);
     color:var(--orange);display:inline-flex;align-items:center;justify-content:center;
-    font-size:12px;font-weight:600;text-decoration:none;flex:none}
+    font-size:var(--letra-1);font-weight:600;text-decoration:none;flex:none}
   .radio .linha .tipo-qual:hover{background:rgba(255,184,108,.12)}
   .tipo-cx{width:min(620px,92vw)}
   .tipo-grade{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
   .tipo-op{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
     height:104px;border-radius:10px;border:1px solid var(--border-sutil);background:var(--app-bg);
-    color:var(--texto-suave);font-family:inherit;font-size:13px;cursor:pointer}
+    color:var(--texto-suave);font-family:inherit;font-size:var(--letra-2);cursor:pointer}
   .tipo-op .i{width:40px;height:40px;display:block;fill:none;stroke:currentColor;
     stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
   .tipo-op .i.ds{width:58px;height:40px;color:var(--cyan)}
@@ -1537,24 +1538,25 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .linha[data-r3="14"] .sem-radio{margin-right:0}
   .radio .linha[data-r3="14"] .btn.usar-como{width:150px;height:24px;min-height:24px;margin-left:0;
     padding:0;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;
-    font-size:12px}
+    font-size:var(--letra-1)}
   .ac-cx{width:min(960px,94vw)}
+  .ac-cx .gc-est{font-size:var(--letra-3)}
   .ac-corpo{flex-direction:row !important;gap:22px;align-items:stretch}
   .ac-lista{flex:0 0 300px;display:flex;flex-direction:column;gap:10px}
   .ac-teclas{display:flex;flex-direction:column;gap:10px}
-  .ac-dica{font-size:12.5px;color:var(--texto-suave);line-height:1.5;margin-bottom:6px}
+  .ac-dica{font-size:var(--letra-2);color:var(--texto-suave);line-height:1.5;margin-bottom:6px}
   .ac-tecla{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;
     box-sizing:border-box;border:1px solid var(--border-sutil);border-radius:8px;cursor:pointer;
-    font-size:13px}
+    font-size:var(--letra-2)}
   .ac-tecla input{display:none}
   .ac-tecla:has(input:checked){border-color:var(--purple);background:var(--sel-bg)}
   .ac-de{color:var(--fg)}
   .ac-seta{color:var(--texto-mudo)}
   .ac-para{margin-left:auto;color:var(--cyan);font-weight:600}
-  .ac-mais{margin-top:auto;height:34px;font-size:12.5px}
+  .ac-mais{margin-top:auto;height:34px;font-size:var(--letra-2)}
   .ac-qual:empty{display:none}
   .ac-quem,.ac-qual{margin-left:10px;height:28px;padding:0 8px;border-radius:6px;border:1px solid var(--linha);
-    background:var(--app-bg);color:var(--fg);font-family:inherit;font-size:12.5px}
+    background:var(--app-bg);color:var(--fg);font-family:inherit;font-size:var(--letra-2)}
   .ac-desenho{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;
     background:var(--app-bg);border-radius:9px;padding:8px}
   .ac-svg{width:100%;height:auto;max-height:52vh}
@@ -1581,11 +1583,11 @@ CSS_DAS_ONDAS_DE_FORA = """
   .radio .ar-rot.onda{position:relative;cursor:pointer}
   .radio .onda.perto{position:relative;display:flex;align-items:center;gap:6px;height:20px;
                      padding-left:5px;cursor:pointer;color:var(--texto-suave)}
-  .radio .onda.perto > .i{font-size:14px;width:14px;height:14px}
+  .radio .onda.perto > .i{font-size:var(--letra-3);width:14px;height:14px}
   .radio .onda-detalhe{display:none;position:absolute;z-index:30;left:0;top:calc(100% + 4px);
       width:max-content;min-width:300px;max-width:620px;padding:10px 12px;border-radius:8px;
       background:var(--panel);border:1px solid var(--border-forte);
-      box-shadow:0 8px 24px rgba(0,0,0,.45);font-size:12.5px;color:var(--fg);white-space:normal;
+      box-shadow:0 8px 24px rgba(0,0,0,.45);font-size:var(--letra-2);color:var(--fg);white-space:normal;
       text-align:left;cursor:default}
   .radio .onda > .onda-detalhe{width:560px}
   .radio:has(.painel[data-largo]) .onda-detalhe{display:none !important}
@@ -1594,17 +1596,17 @@ CSS_DAS_ONDAS_DE_FORA = """
   .radio .onda.mostra > .onda-detalhe{
       display:flex;flex-direction:column;gap:8px}
   .radio .od-tit{display:flex;align-items:center;gap:8px;margin:0}
-  .radio .od-tit .i{color:var(--cor,var(--fg));font-size:16px}
-  .radio .od-tit span{color:var(--texto-suave);font-size:12px}
+  .radio .od-tit .i{color:var(--cor,var(--fg));font-size:var(--letra-3)}
+  .radio .od-tit span{color:var(--texto-suave);font-size:var(--letra-1)}
   .radio .onda-detalhe ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;
                           gap:5px}
   .radio .onda-detalhe li{display:grid;grid-template-columns:28px 1fr auto;column-gap:12px;
                           align-items:center}
   .radio .onda-detalhe li svg.ds{width:24px;height:16px}
-  .radio .onda-detalhe .v{font-family:var(--font-dado);font-size:11.5px;text-align:right}
-  .radio .od-quedas{margin:0;font-size:12px;color:var(--orange)}
-  .radio .od-banda{margin:0;font-size:12px;color:var(--fg)}
-  .radio .od-medir{align-self:flex-start;height:26px;font-size:12px;display:inline-flex;gap:6px;
+  .radio .onda-detalhe .v{font-family:var(--font-dado);font-size:var(--letra-1);text-align:right}
+  .radio .od-quedas{margin:0;font-size:var(--letra-1);color:var(--orange)}
+  .radio .od-banda{margin:0;font-size:var(--letra-1);color:var(--fg)}
+  .radio .od-medir{align-self:flex-start;height:26px;font-size:var(--letra-1);display:inline-flex;gap:6px;
                    align-items:center}
   .df-cx:has(> .df-de[data-de="wifi"]) .receptor,
   .df-cx:not(:has(> .df-de[data-de="wifi"])) .wifi{display:none !important}
