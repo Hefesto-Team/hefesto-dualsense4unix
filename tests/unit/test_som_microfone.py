@@ -6287,7 +6287,7 @@ class TestOFiltroNasceEMorreComOCanal:
         canal_do_microfone.renomear(uniq, "Microfone do Controle 2", fabrica=_Source,
                                     rodar=lambda _argv: True)
         assert filtros[0].codigo is not None
-        assert "Microfone do Controle 2 (voz limpa)" in _conf(filtros[-1])
+        assert 'node.description = "Microfone do Controle 2"' in _conf(filtros[-1])
 
     def test_filtro_que_morre_devolve_o_cru(self, filtros: list[_ProcessoM16]) -> None:
         uniq = MESA[0]

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import unicodedata
+
 from hefesto_dualsense4unix.core.numeros_da_sony import (
     PID_DUALSENSE_TEXTO,
     PIDS_DUALSENSE_TEXTO,
     VID_SONY_TEXTO,
 )
+from hefesto_dualsense4unix.utils.nome_do_controle import nome_guardado
 
 VID_SONY = VID_SONY_TEXTO
 PID_DUALSENSE = PID_DUALSENSE_TEXTO
@@ -13,6 +16,10 @@ NOME_USB_DA_SONY = "DualSense Wireless Controller"
 FABRICANTE_USB = "Sony Interactive Entertainment"
 
 TETO_DO_NOME_NO_WINE = 62
+
+TETO_DO_NOME_DADO = 14
+
+DO_CONTROLE = " do Controle"
 
 _SUFIXO = f" ({NOME_USB_DA_SONY})"
 
@@ -23,6 +30,22 @@ def com_o_nome_da_sony(rotulo: str) -> str:
         return ""
     vestido = f"{base}{_SUFIXO}"
     return vestido if len(vestido) <= TETO_DO_NOME_NO_WINE else base
+
+
+def nome_que_o_som_aceita(nome: str) -> str:
+    letras = unicodedata.normalize("NFKD", str(nome or ""))
+    limpo = "".join(ch if ch.isalnum() or ch in " -_.+" else " "
+                    for ch in letras if ch.isascii())
+    return " ".join(limpo.split())[:TETO_DO_NOME_DADO].rstrip()
+
+
+def rotulo_da_peca(peca_do_controle: str, uniq: str, numero: int | None) -> str:
+    peca = peca_do_controle.removesuffix(DO_CONTROLE)
+    if isinstance(numero, bool) or not isinstance(numero, int) or numero <= 0:
+        return com_o_nome_da_sony(f"{peca}{DO_CONTROLE}")
+    dado = nome_que_o_som_aceita(nome_guardado(uniq)) if uniq else ""
+    dono = f" {dado}" if dado else DO_CONTROLE
+    return com_o_nome_da_sony(f"{peca}{dono} {numero}")
 
 
 def sem_o_nome_da_sony(rotulo: str) -> str:
@@ -57,10 +80,13 @@ __all__ = [
     "FABRICANTE_USB",
     "NOME_USB_DA_SONY",
     "PID_DUALSENSE",
+    "TETO_DO_NOME_DADO",
     "TETO_DO_NOME_NO_WINE",
     "VID_SONY",
     "campos_da_identidade",
     "campos_do_nome",
     "com_o_nome_da_sony",
+    "nome_que_o_som_aceita",
+    "rotulo_da_peca",
     "sem_o_nome_da_sony",
 ]

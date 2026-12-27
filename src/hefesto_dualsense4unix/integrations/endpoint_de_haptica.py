@@ -52,7 +52,7 @@ from hefesto_dualsense4unix.integrations.vestido_de_dualsense import (
     VID_SONY,
     campos_da_identidade,
     campos_do_nome,
-    com_o_nome_da_sony,
+    rotulo_da_peca,
     sem_o_nome_da_sony,
 )
 from hefesto_dualsense4unix.profiles import formas_de_haptica as formas
@@ -95,7 +95,7 @@ DEGRAUS_DO_SILENCIO = ("66%", "33%", "0%")
 
 PASSO_DO_SILENCIO_S = 0.02
 
-NOME_DA_HAPTICA_DO_CONTROLE = "Háptica do Controle"
+NOME_DA_HAPTICA_DO_CONTROLE = "Motores do Controle"
 
 _MODULO_NULL_SINK = "module-null-sink"
 
@@ -234,19 +234,13 @@ def nome_do_endpoint(uniq: str) -> str:
     return nome_da_marca(marca_do_aparelho(uniq))
 
 
-def rotulo_da_haptica(numero: int | None) -> str:
-    base = NOME_DA_HAPTICA_DO_CONTROLE
-    if isinstance(numero, int) and not isinstance(numero, bool) and numero > 0:
-        base = f"{base} {numero}"
-    return com_o_nome_da_sony(base)
-
-
 def descricao_da_haptica(uniq: str) -> str:
     from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
         numero_do_assento,
     )
 
-    return rotulo_da_haptica(numero_do_assento(str(uniq or "")))
+    dono = str(uniq or "")
+    return rotulo_da_peca(NOME_DA_HAPTICA_DO_CONTROLE, dono, numero_do_assento(dono))
 
 
 def campos_do_destino(nome: str) -> tuple[str, ...]:
@@ -1968,7 +1962,6 @@ __all__ = [
     "nome_do_endpoint",
     "nome_sem_porta",
     "propriedades_do_endpoint",
-    "rotulo_da_haptica",
     "rotulo_do_tocador",
     "rotulo_no_ar",
     "somar_os_lados",

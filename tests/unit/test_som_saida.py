@@ -25,11 +25,13 @@ import random
 import typer
 from typing import Any, cast
 from hefesto_dualsense4unix.integrations import (alto_falante_bt as af, laco_de_audio,
+    vestido_de_dualsense,
     audio_control as ac, filho_de_som, endpoint_de_haptica as eh, audio_ks_dualsense as ks,
     haptica_do_cabo as hc, porta_do_som as ps, quem_ouve_o_microfone as qom,
     transiente_do_jogo as tj, canal_do_microfone as canal, retrato_do_som as rs,
     eleicao_de_microfone, teste_do_microfone, dualsense_bt_audio as bt, fontes_de_captura,
     energia_do_som, microfone_filtrado, monitor_do_microfone, som_do_controle_na_tv, usb_pai)
+from hefesto_dualsense4unix.integrations.dualsense_bt_audio import marca_do_aparelho
 from types import MappingProxyType, SimpleNamespace
 from array import array
 from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
@@ -7978,3 +7980,58 @@ def test_o_leitor_da_fonte_padrao_nunca_levanta() -> None:
 
 def test_o_uniq_da_fixture_nao_vem_de_endereco_real() -> None:
     assert _P1_S27.startswith("aabbcc")
+
+
+MESA_DOS_NOMES = ("aabbcc000001", "aabbcc000002", "aabbcc000003", "aabbcc000004")
+SONY = "(DualSense Wireless Controller)"
+PECAS = {
+    "Alto-falante": af.descricao_do_alto_falante,
+    "Microfone": bt.descricao_do_microfone,
+    "Motores": eh.descricao_da_haptica,
+}
+
+
+@pytest.fixture
+def dados(monkeypatch: pytest.MonkeyPatch) -> Any:
+    nomes: dict[str, str] = {}
+    monkeypatch.setattr(vestido_de_dualsense, "nome_guardado", lambda uniq: nomes.get(uniq, ""))
+    assentos = {uniq: n for n, uniq in enumerate(MESA_DOS_NOMES, 1)}
+    anterior = bt.registrar_numerador_de_assento(assentos.get)
+    yield nomes
+    bt.registrar_numerador_de_assento(anterior)
+
+
+@pytest.mark.parametrize("peca", PECAS)
+def test_o_nome_de_cada_peca_diz_o_jogador_e_passa_inteiro_pelo_json_do_pactl(
+    peca: str, dados: dict[str, str]
+) -> None:
+    ditos = [PECAS[peca](uniq) for uniq in MESA_DOS_NOMES]
+    assert ditos == [f"{peca} do Controle {n} {SONY}" for n in (1, 2, 3, 4)]
+    assert all(dito.isascii() for dito in ditos)
+    assert PECAS[peca]("aabbcc000009") == f"{peca} do Controle {SONY}"
+
+
+@pytest.mark.parametrize("peca", PECAS)
+@pytest.mark.parametrize(("dado", "no_som"), [
+    ("Roxinho", "Roxinho"), ("João D'Ávila", "Joao D Avila"), ("a'b\"c=d\\e", "a b c d e"),
+    ("Controle Da Sala De Estar", "Controle Da Sa"), ("紫", "do Controle"),
+])
+def test_o_nome_dado_ao_controle_e_o_que_o_som_mostra(
+    peca: str, dado: str, no_som: str, dados: dict[str, str]
+) -> None:
+    dados[MESA_DOS_NOMES[2]] = dado
+    dito = PECAS[peca](MESA_DOS_NOMES[2])
+    assert dito == f"{peca} {no_som} 3 {SONY}"
+    assert dito.isascii() and len(dito) <= vestido_de_dualsense.TETO_DO_NOME_NO_WINE
+    assert bt.numero_do_rotulo(dito) == 3
+    assert bt.rotulo_envelheceu(f"{peca} do Controle 3 {SONY}", dito) is (no_som != "do Controle")
+
+
+def test_o_microfone_que_o_jogo_ve_e_um_so_e_o_cru_diz_que_nao_tem_filtro() -> None:
+    cru = f"hefesto_mic_{marca_do_aparelho(MESA_DOS_NOMES[0])}"
+    dito = f"Microfone do Controle 1 {SONY}"
+    voz = microfone_filtrado.nome_da_voz(cru)
+    assert voz.startswith("hefesto_mic_voz_")
+    assert f'node.name = "{voz}" node.description = "{dito}"' in microfone_filtrado.conf_do_filtro(cru, dito)
+    assert microfone_filtrado.descricao_do_canal(cru, dito) == "Microfone do Controle 1 (sem filtro)"
+    assert microfone_filtrado.descricao_do_canal("hefesto_dualsense_bt_x", dito) == dito

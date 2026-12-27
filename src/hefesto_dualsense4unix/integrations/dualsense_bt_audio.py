@@ -678,12 +678,15 @@ class SourceVirtualPipeWire:
             os.unlink(self._fifo)
         self._conf = str(Path(self._fifo).with_suffix(".conf"))
         _matar_os_filhos_orfaos(self.nome, self._conf)
+        from hefesto_dualsense4unix.integrations import microfone_filtrado
+
+        o_do_canal = microfone_filtrado.descricao_do_canal(self.nome, self.descricao)
         self._nasceu = time.monotonic()
         self._morte_dita = False
         try:
             Path(self._conf).write_text(
                 conf_da_fonte(self.nome, self._fifo, self.taxa_hz, self.canais,
-                              propriedades_da_source(self.descricao, self.controle)),
+                              propriedades_da_source(o_do_canal, self.controle)),
                 encoding="utf-8")
             self._processo = (self._lancar or _lancar_o_filho)(["pipewire", "-c", self._conf])
         except Exception as exc:
@@ -1634,14 +1637,9 @@ def o_assento_ainda_vem(uniq: str) -> bool:
 
 
 def descricao_do_microfone(uniq: str) -> str:
-    from hefesto_dualsense4unix.integrations.vestido_de_dualsense import (
-        com_o_nome_da_sony,
-    )
+    from hefesto_dualsense4unix.integrations.vestido_de_dualsense import rotulo_da_peca
 
-    numero = numero_do_assento(uniq)
-    if numero is None:
-        return com_o_nome_da_sony(NOME_DO_MICROFONE_DO_CONTROLE)
-    return com_o_nome_da_sony(f"{NOME_DO_MICROFONE_DO_CONTROLE} {numero}")
+    return rotulo_da_peca(NOME_DO_MICROFONE_DO_CONTROLE, uniq, numero_do_assento(uniq))
 
 
 def numero_do_rotulo(rotulo: str) -> int | None:

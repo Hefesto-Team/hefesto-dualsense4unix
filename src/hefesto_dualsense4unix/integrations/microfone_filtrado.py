@@ -29,6 +29,7 @@ from hefesto_dualsense4unix.integrations.porta_do_som import (
     NoDeSom,
     baixar_o_que_nasceu_acima_de_cem,
 )
+from hefesto_dualsense4unix.integrations.vestido_de_dualsense import sem_o_nome_da_sony
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -42,7 +43,7 @@ __all__ = [
     "abrir",
     "conf_do_filtro",
     "de_pe",
-    "descricao_da_voz",
+    "descricao_do_canal",
     "entrada_do_filtro",
     "entrada_ligada",
     "escoadouro_da_voz",
@@ -70,7 +71,7 @@ PAPEL_DO_FILTRO = "voz-filtrada"
 
 FORMATO_DA_REFERENCIA = "stream.dont-remix = true audio.position = [ FL FR ]"
 
-SUFIXO_DA_DESCRICAO = " (voz limpa)"
+SUFIXO_DO_CRU = " (sem filtro)"
 
 _ESPERA_PELO_FIM_S = 2.0
 
@@ -100,9 +101,10 @@ def escoadouro_da_voz(canal: str) -> str:
     return f"hefesto-voz-escoa-{marca}" if marca else ""
 
 
-def descricao_da_voz(descricao: str) -> str:
-    base = descricao.strip() or "Microfone do Controle"
-    return f"{base}{SUFIXO_DA_DESCRICAO}"
+def descricao_do_canal(canal: str, descricao: str) -> str:
+    if not nome_da_voz(canal):
+        return descricao
+    return f"{sem_o_nome_da_sony(descricao)}{SUFIXO_DO_CRU}"
 
 
 def conf_do_filtro(
@@ -120,7 +122,7 @@ def conf_do_filtro(
         f"node.passive = true node.dont-fallback = true {papel}"
     )
     saida = (
-        f"node.name = {q(voz)} node.description = {q(descricao_da_voz(descricao))} "
+        f"node.name = {q(voz)} node.description = {q(descricao)} "
         f"media.class = Audio/Source priority.session = {int(prioridade)}"
     )
     referencia = (

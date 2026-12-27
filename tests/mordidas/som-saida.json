@@ -605,11 +605,32 @@
    "de": "    _MOTORES_REABERTOS.add(fluxo.indice)\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "o som mostra o nome que a pessoa deu ao controle",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/vestido_de_dualsense.py",
+   "de": "    dado = nome_que_o_som_aceita(nome_guardado(uniq)) if uniq else \"\"\n",
+   "para": "    dado = \"\"\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o nome das peças do som não leva acento",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
+   "de": "\"Motores do Controle\"",
+   "para": "\"Háptica do Controle\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o microfone filtrado leva o nome limpo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "node.description = {q(descricao)} \"",
+   "para": "node.description = {q(descricao + ' (voz limpa)')} \"",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 317000,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia, a régua da saída escolhida que se lê na hora (315 406 letras). Em 26/12, a régua dos motores do som do jogo que nascem em zero (316 897 letras)."
+  "valor": 319500,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia, a régua da saída escolhida que se lê na hora (315 406 letras). Em 26/12, a régua dos motores do som do jogo que nascem em zero (316 897 letras). Ainda em 26/12, a régua dos nomes do som, do rótulo sem acento e do nome dado ao controle (2 200 letras)."
  }
 }

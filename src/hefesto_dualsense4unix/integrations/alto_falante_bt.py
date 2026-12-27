@@ -3209,20 +3209,10 @@ def descricao_do_alto_falante(uniq: str) -> str:
     from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
         numero_do_assento,
     )
+    from hefesto_dualsense4unix.integrations.vestido_de_dualsense import rotulo_da_peca
 
-    numero = numero_do_assento(str(uniq or ""))
-    return rotulo_do_alto_falante(numero)
-
-
-def rotulo_do_alto_falante(numero: int | None) -> str:
-    from hefesto_dualsense4unix.integrations.vestido_de_dualsense import (
-        com_o_nome_da_sony,
-    )
-
-    base = NOME_DO_ALTO_FALANTE_DO_CONTROLE
-    if isinstance(numero, int) and not isinstance(numero, bool) and numero > 0:
-        base = f"{base} {numero}"
-    return com_o_nome_da_sony(base)
+    dono = str(uniq or "")
+    return rotulo_da_peca(NOME_DO_ALTO_FALANTE_DO_CONTROLE, dono, numero_do_assento(dono))
 
 
 if TYPE_CHECKING:
@@ -3716,7 +3706,6 @@ __all__ = [
     "propriedades_do_sink",
     "rodar_pactl",
     "rota_do_no",
-    "rotulo_do_alto_falante",
     "rotulo_do_gravador",
     "saida_muda_do_controle",
     "serial_do_no",
