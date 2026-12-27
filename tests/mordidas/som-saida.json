@@ -758,7 +758,10 @@
    "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
    "de": "PREFIXO_DO_CRU = \"Sem filtro: \"\n",
    "para": "PREFIXO_DO_CRU = \"Microfone sem filtro: \"\n",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_som_saida.py::test_o_microfone_que_o_jogo_ve_e_um_so_e_o_cru_diz_que_nao_tem_filtro"
+   ]
   },
   {
    "o_que": "a saída da placa só some com o alto-falante do controle dela",
