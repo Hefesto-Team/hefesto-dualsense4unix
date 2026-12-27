@@ -15,6 +15,7 @@ from structlog.testing import capture_logs
 import json
 import signal
 import subprocess
+import types
 import sys
 import ast
 import contextlib
@@ -8035,3 +8036,17 @@ def test_o_microfone_que_o_jogo_ve_e_um_so_e_o_cru_diz_que_nao_tem_filtro() -> N
     assert f'node.name = "{voz}" node.description = "{dito}"' in microfone_filtrado.conf_do_filtro(cru, dito)
     assert microfone_filtrado.descricao_do_canal(cru, dito) == "Microfone do Controle 1 (sem filtro)"
     assert microfone_filtrado.descricao_do_canal("hefesto_dualsense_bt_x", dito) == dito
+
+
+def test_quem_roda_avulso_leva_a_marca_do_som(monkeypatch: pytest.MonkeyPatch) -> None:
+    visto: list[Any] = []
+
+    def _anota(argv: list[str], **kw: Any) -> Any:
+        visto.append(kw["env"]["PULSE_PROP"])
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    monkeypatch.delenv("PULSE_PROP", raising=False)
+    monkeypatch.setattr(ks.subprocess, "run", _anota)
+    monkeypatch.setattr(ks, "sys", types.SimpleNamespace(modules={}))
+    assert ks._pactl(["pactl", "list", "sinks"]) == ""
+    assert ["hefesto.interno=1" in dito.split() for dito in visto] == [True]

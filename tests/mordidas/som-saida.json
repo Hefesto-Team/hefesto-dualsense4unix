@@ -626,11 +626,18 @@
    "de": "node.description = {q(descricao)} \"",
    "para": "node.description = {q(descricao + ' (voz limpa)')} \"",
    "antigos": []
+  },
+  {
+   "o_que": "o curador da háptica no lançamento do jogo vê as placas",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/audio_ks_dualsense.py",
+   "de": ", \"PULSE_PROP\": \"hefesto.interno=1\"}",
+   "para": "}",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 319500,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia, a régua da saída escolhida que se lê na hora (315 406 letras). Em 26/12, a régua dos motores do som do jogo que nascem em zero (316 897 letras). Ainda em 26/12, a régua dos nomes do som, do rótulo sem acento e do nome dado ao controle (2 200 letras)."
+  "valor": 320019,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia, a régua da saída escolhida que se lê na hora (315 406 letras). Em 26/12, a régua dos motores do som do jogo que nascem em zero (316 897 letras). Ainda em 26/12, a régua dos nomes do som, do rótulo sem acento e do nome dado ao controle (2 200 letras). No mesmo dia, a régua do curador da háptica que vê as placas (596 letras)."
  }
 }

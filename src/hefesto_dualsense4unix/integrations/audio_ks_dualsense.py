@@ -155,7 +155,7 @@ def _pactl(argv: list[str]) -> str | None:
             text=True,
             timeout=5,
             check=False,
-            env={**os.environ, "LC_ALL": "C"},
+            env={**os.environ, "LC_ALL": "C", "PULSE_PROP": "hefesto.interno=1"},
         )
     except (OSError, subprocess.SubprocessError):
         return None
