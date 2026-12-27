@@ -21,7 +21,10 @@ from hefesto_dualsense4unix.core.numeros_da_sony import (
     VENDOR_SONY,
 )
 from hefesto_dualsense4unix.integrations import ponte_escada, ponte_tentativa
-from hefesto_dualsense4unix.integrations.envs_do_lancamento import ENV_ALLOWLIST
+from hefesto_dualsense4unix.integrations.envs_do_lancamento import (
+    ENV_ALLOWLIST,
+    SAIDA_DO_GE_PARA_O_FISICO,
+)
 from hefesto_dualsense4unix.profiles.steam_app import steam_appid_from_wm_class
 from hefesto_dualsense4unix.utils.leitura_pela_assinatura import (
     Assinatura,
@@ -1154,6 +1157,7 @@ def compose_env(
             env["SDL_JOYSTICK_HIDAPI"] = "0"
         if tem_cobertura:
             env["SDL_GAMECONTROLLER_IGNORE_DEVICES"] = _IGNORE_SEM_OS_PADS
+            env[SAIDA_DO_GE_PARA_O_FISICO] = "0"
         else:
             logger.info(
                 "launch_env_ignore_omitido_sem_cobertura",
@@ -1965,6 +1969,7 @@ def _o_ambiente_padrao(foto: _FotoDoLancamento) -> tuple[dict[str, str], str]:
         arriscados = _nativos_fora_da_antecipacao(_load_profiles(foto.leitor))
         if arriscados:
             del default_env["SDL_GAMECONTROLLER_IGNORE_DEVICES"]
+            default_env.pop(SAIDA_DO_GE_PARA_O_FISICO, None)
             estado += " ignore_omitido=perfil_nativo_sem_appid"
             logger.info(
                 "launch_env_ignore_omitido_por_perfil_nativo",

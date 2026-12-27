@@ -1429,6 +1429,20 @@
    "de": "                    _log(\"pad_usb_soltar_falhou\", aparelho=os.path.basename(aparelho),\n                         errno=exc.errno)\n",
    "para": "                    del exc\n",
    "antigos": []
+  },
+  {
+   "o_que": "o jogo do Proton vê uma segunda saída, muda, para o controle físico no rádio",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/launch_env.py",
+   "de": "            env[SAIDA_DO_GE_PARA_O_FISICO] = \"0\"\n",
+   "para": "            pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a chave da saída do Proton segue ligada com perfil nativo sem jogo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/launch_env.py",
+   "de": "            default_env.pop(SAIDA_DO_GE_PARA_O_FISICO, None)\n",
+   "para": "            pass\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -1442,7 +1456,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 763993,
-  "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras). Ainda em 26/12, o comando de rádio no desenho que o SDL escreve (728 127 letras) e a régua do apoio do broker que não lê a função HID da máquina. E o teste do diário que guarda o começo do comando estranho do jogo.; 26/12/2026: os testes do modo pedido, que se publica a caminho e só se avisa quando chega, e os cliques e o Freestyle dados no meio do nascimento; 26/12/2026: os testes de quem conta na volta do modo, do ambiente que não esconde o pad de outra máscara, do físico sem esconderijo e do retrato da trava que não lê o disco 26/12/2026: a sobra da ligação anterior, o módulo que não responde e o pad que cai ao nascer (743 804 letras).; 26/12/2026: os testes do nó trocado, do atalho e da permissão que o broker dá ao hidraw do pad e do físico à vista com o broker parado; 26/12/2026: os testes da ordem dos quatro pads quando um é largado ao nascer e da descida dele com o jogo aberto"
+  "valor": 765352,
+  "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras). Ainda em 26/12, o comando de rádio no desenho que o SDL escreve (728 127 letras) e a régua do apoio do broker que não lê a função HID da máquina. E o teste do diário que guarda o começo do comando estranho do jogo.; 26/12/2026: os testes do modo pedido, que se publica a caminho e só se avisa quando chega, e os cliques e o Freestyle dados no meio do nascimento; 26/12/2026: os testes de quem conta na volta do modo, do ambiente que não esconde o pad de outra máscara, do físico sem esconderijo e do retrato da trava que não lê o disco 26/12/2026: a sobra da ligação anterior, o módulo que não responde e o pad que cai ao nascer (743 804 letras).; 26/12/2026: os testes do nó trocado, do atalho e da permissão que o broker dá ao hidraw do pad e do físico à vista com o broker parado; 26/12/2026: os testes da ordem dos quatro pads quando um é largado ao nascer e da descida dele com o jogo aberto Em 27/12/2026, os testes da saída que o Proton cria para o físico."
  }
 }

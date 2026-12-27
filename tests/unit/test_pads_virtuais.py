@@ -10180,6 +10180,7 @@ ENV_DO_COMUM: dict[str, str] = {
     "SDL_ACCELEROMETER_AS_JOYSTICK": "0",
     "PROTON_KEEP_SONY_AUDIO_ENDPOINT_VISIBLE": "1",
     "PROTON_ENABLE_MHWILDS_USB_AUDIO": "1",
+    "PROTON_DUALSENSE_BT_HAPTICS": "0",
 }
 
 
@@ -10385,6 +10386,32 @@ def test_a_env_do_pad_e_a_do_comum(vpads):
                             "backends": ["uhid"] * vpads, "fisicos": vpads}
 
     assert le.compose_env(**base) == ENV_DO_COMUM, O_PAD_VESTE_SO_O_COMUM
+
+
+@pytest.mark.parametrize("mascara", ["dualsense", "xbox"])
+@pytest.mark.parametrize("muda, vai", [
+    ({}, True),
+    ({"native_mode": True}, False),
+    ({"emulation_enabled": False}, False),
+    ({"backends": []}, False),
+    ({"backends": ["uhid"] * 3}, False),
+])
+def test_a_saida_do_proton_para_o_fisico_so_sai_com_todos_cobertos(mascara, muda, vai):
+    base: dict[str, Any] = {"native_mode": False, "emulation_enabled": True, "flavor": mascara,
+                            "backends": ["uhid"] * 4, "fisicos": 4}
+    env = le.compose_env(**{**base, **muda})
+    assert env.get("PROTON_DUALSENSE_BT_HAPTICS") == ("0" if vai else None)
+
+
+@pytest.mark.parametrize("nativos", [[], ["de antes"]])
+def test_o_ambiente_padrao_guarda_a_saida_do_proton_para_o_perfil_nativo(monkeypatch, nativos):
+    modo = le.ModoAntecipado(native=False, emulacao=True, mascara="dualsense",
+                             backends=("uhid",), motivo="teste", fisicos=1)
+    monkeypatch.setattr(le, "_load_profiles", lambda _leitor: [])
+    monkeypatch.setattr(le, "_nativos_fora_da_antecipacao", lambda _perfis: nativos)
+    foto = SimpleNamespace(modo_do_computador=None, modo_vivo=modo, externos=(), leitor=None)
+    env, _estado = le._o_ambiente_padrao(foto)
+    assert env.get("PROTON_DUALSENSE_BT_HAPTICS") == (None if nativos else "0")
 
 
 def _perfil_do_ficticio07() -> Profile:

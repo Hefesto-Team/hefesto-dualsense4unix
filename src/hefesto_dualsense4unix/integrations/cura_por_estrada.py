@@ -84,7 +84,9 @@ def ambiente_da_ponte(pasta: Path | None = None) -> dict[str, str]:
 
 
 def ambiente_da_carona(pasta: Path | None = None) -> dict[str, str]:
-    ponte = ambiente_da_ponte(pasta)
+    from hefesto_dualsense4unix.integrations.envs_do_lancamento import SO_COM_O_SERVICO_DE_PE
+
+    ponte = {k: v for k, v in ambiente_da_ponte(pasta).items() if k not in SO_COM_O_SERVICO_DE_PE}
     return {**ponte, **dict(CORRECOES_DA_CARONA)} if ponte else {}
 
 

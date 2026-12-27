@@ -1518,6 +1518,16 @@ def test_a_carona_leva_o_ambiente_a_copia_do_jogo(tmp_path):
 
 
 @pytest.mark.usefixtures("_lar_l6")
+def test_a_carona_nao_grava_o_que_so_vale_com_o_servico_de_pe(tmp_path):
+    copia = _heroic_l6()
+    amb = _ponte(tmp_path, (*_PONTE_L6, ("PROTON_DUALSENSE_BT_HAPTICS", "0")))
+    _carona_l6(tmp_path, amb)
+    assert _MHWILDS[0] in _pares(copia)
+    casa = copia.parent.parent / "config.json"
+    assert "PROTON_DUALSENSE_BT_HAPTICS" not in copia.read_text() + casa.read_text()
+
+
+@pytest.mark.usefixtures("_lar_l6")
 def test_no_modo_nativo_o_ignore_sai_da_copia(tmp_path):
     copia = _heroic_l6()
     _carona_l6(tmp_path, _ponte(tmp_path))
@@ -1845,13 +1855,14 @@ def test_as_copias_da_lista_de_variaveis_seguem_a_fonte():
     fonte = set(envs_do_lancamento.ENV_ALLOWLIST)
     da_carona = {chave for chave, _valor in cura_por_estrada.CORRECOES_DA_CARONA}
     do_usuario = cura_por_estrada.PODEM_SER_DO_USUARIO
+    na_copia = fonte - envs_do_lancamento.SO_COM_O_SERVICO_DE_PE
 
     assert len(fonte) == len(envs_do_lancamento.ENV_ALLOWLIST)
     assert le.ENV_ALLOWLIST is envs_do_lancamento.ENV_ALLOWLIST
     assert do_usuario <= fonte
-    assert fonte - do_usuario == cura_por_estrada._DO_PRODUTO_SEM_REGISTRO
-    assert set(memoria_dos_controles.VARIAVEIS_DO_PRODUTO) == fonte | da_carona
-    assert len(memoria_dos_controles.VARIAVEIS_DO_PRODUTO) == len(fonte | da_carona)
+    assert na_copia - do_usuario == cura_por_estrada._DO_PRODUTO_SEM_REGISTRO
+    assert set(memoria_dos_controles.VARIAVEIS_DO_PRODUTO) == na_copia | da_carona
+    assert len(memoria_dos_controles.VARIAVEIS_DO_PRODUTO) == len(na_copia | da_carona)
     assert do_usuario | da_carona == memoria_dos_controles._VARIAVEIS_QUE_PODEM_SER_DO_USUARIO
 
     lancador = (Path(__file__).resolve().parents[2] / "assets" / "hefesto-launch.sh").read_text(encoding="utf-8")
@@ -4816,6 +4827,26 @@ def test_o_jogo_excluido_abre_sem_nada_do_hefesto(tmp_path, _runtime_com_daemon)
     dentro, marca_dentro = _lancar_l18(_runtime_com_daemon, tmp_path, "9939437")
     assert "HIDAPI=0|" in dentro.stdout
     assert marca_dentro.exists()
+
+
+@pytest.mark.parametrize("de_pe", [True, False])
+def test_a_saida_do_proton_para_o_fisico_so_sai_com_o_servico_de_pe(tmp_path, de_pe):
+    base = tmp_path / "rt"
+    (base / "hefesto-dualsense4unix").mkdir(parents=True)
+    estado = tmp_path / "estado"
+    _write_env_file(estado, "default.env", ["PROTON_DUALSENSE_BT_HAPTICS=0"])
+    daemon = _FakeDaemon(_socket_path(base)) if de_pe else None
+    try:
+        r = subprocess.run(
+            ["sh", str(_O_WRAPPER), "sh", "-c", 'echo "BT=$PROTON_DUALSENSE_BT_HAPTICS|"'],
+            env={"PATH": _path_sem_game_mode(base), "XDG_RUNTIME_DIR": str(base),
+                 "XDG_STATE_HOME": str(estado), "HOME": str(tmp_path / "casa-vazia"),
+                 "XDG_CONFIG_HOME": str(tmp_path), "SteamAppId": "9939437"},
+            capture_output=True, text=True, timeout=15, check=False)
+    finally:
+        if daemon is not None:
+            daemon.stop()
+    assert ("BT=0|" if de_pe else "BT=|") in r.stdout
 
 
 @pytest.mark.usefixtures("_config_de_mentira")

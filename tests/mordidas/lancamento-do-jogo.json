@@ -244,6 +244,20 @@
    "de": "if nascendo is not None and not native:",
    "para": "if False:",
    "antigos": []
+  },
+  {
+   "o_que": "o lançador engole a chave da saída do Proton",
+   "arquivo": "assets/hefesto-launch.sh",
+   "de": "            PROTON_DUALSENSE_BT_HAPTICS=*)       printf '%s\\n' \"$line\" ;;\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a carona grava no Heroic a chave que só vale com o serviço de pé",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/cura_por_estrada.py",
+   "de": ".items() if k not in SO_COM_O_SERVICO_DE_PE}",
+   "para": ".items()}",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -253,7 +267,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 282260,
-  "porque": "os 21 antigos somam 267 805 letras; a junção só tirou o que se repetia e trocou as fixtures automáticas por usefixtures nos testes que as pediam, o que soma uma linha de marca por teste. Em 25/12 os dois testes do ambiente do que a janela abre somaram 2 300 letras. Em 25/12/2026 a costura do lote soma testes de dois ramos: 282260 letras."
+  "valor": 283715,
+  "porque": "os 21 antigos somam 267 805 letras; a junção só tirou o que se repetia e trocou as fixtures automáticas por usefixtures nos testes que as pediam, o que soma uma linha de marca por teste. Em 25/12 os dois testes do ambiente do que a janela abre somaram 2 300 letras. Em 25/12/2026 a costura do lote soma testes de dois ramos: 282260 letras. Em 27/12/2026, os testes da saída que o Proton cria para o físico."
  }
 }

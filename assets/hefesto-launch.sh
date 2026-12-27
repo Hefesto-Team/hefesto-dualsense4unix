@@ -258,6 +258,7 @@ PYEOF
             __GL_SHADER_DISK_CACHE_SKIP_CLEANUP=*) printf '%s\n' "$line" ;;
             PROTON_KEEP_SONY_AUDIO_ENDPOINT_VISIBLE=*) printf '%s\n' "$line" ;;
             PROTON_ENABLE_MHWILDS_USB_AUDIO=*)   printf '%s\n' "$line" ;;
+            PROTON_DUALSENSE_BT_HAPTICS=*)       printf '%s\n' "$line" ;;
         esac
     done <<HEFESTO_AMBIENTE_EOF
 $linhas
