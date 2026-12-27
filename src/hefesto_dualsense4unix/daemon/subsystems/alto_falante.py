@@ -2796,7 +2796,7 @@ class AltoFalanteSubsystem:
                 return
 
     def _ha_nome_a_trocar(self, gerenciador: Any) -> bool:
-        espera = getattr(gerenciador, "o_nome_espera", None)
+        espera: Any = getattr(gerenciador, "o_nome_espera", None)
         nos = list(getattr(gerenciador, "nos", {}) or {}) if callable(espera) else []
         velhos = [getattr(e, "rotulo_envelheceu", None) for e in list(self._endpoints.values())]
         return any(espera(u) is True for u in nos) or any(
