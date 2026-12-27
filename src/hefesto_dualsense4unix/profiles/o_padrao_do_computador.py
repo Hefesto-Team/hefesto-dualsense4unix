@@ -1231,6 +1231,7 @@ def _as_teclas_do_ps_nos_perfis() -> dict[str, str]:
 
 def a_tecla_do_ps_sobe_ao_computador() -> str | None:
     from hefesto_dualsense4unix.core import acoes_do_gesto as ag
+    from hefesto_dualsense4unix.profiles import loader
     from hefesto_dualsense4unix.utils.maquina import carregar_maquina, gravar_maquina
 
     maquina = carregar_maquina()
@@ -1256,6 +1257,10 @@ def a_tecla_do_ps_sobe_ao_computador() -> str | None:
         logger.info("ps_subiu_ao_computador", tecla=tecla, de=achadas[tecla])
     elif achadas:
         logger.info("ps_com_mais_de_uma_tecla_ficou_no_de_fabrica", teclas=sorted(achadas))
+    ficaram = {perfil.name: da_vez for perfil in loader.load_all_profiles()
+               if (da_vez := _a_tecla_do_ps(perfil.button_actions)) and da_vez != tecla}
+    if ficaram:
+        logger.info("ps_tecla_do_perfil_nao_vale_mais", perfis=ficaram)
     return tecla
 
 

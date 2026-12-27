@@ -71,10 +71,16 @@ def _a_metade_da_maquina(cfg: Any, do_computador: Any = None) -> str:
     return da_maquina
 
 
-def _a_acao_da_maquina(da_maquina: str, comando: Any, **ato: Any) -> None:
+def _o_jogo_fica_com_o_ps() -> bool:
     appid = _jogo_aberto_agora()
-    if appid is not None:
-        logger.info("hotkey_ps_solo_skip_jogo_vivo", appid=appid, sinal="wrapper")
+    if appid is None:
+        return False
+    logger.info("hotkey_ps_solo_skip_jogo_vivo", appid=appid, sinal="wrapper")
+    return True
+
+
+def _a_acao_da_maquina(da_maquina: str, comando: Any, **ato: Any) -> None:
+    if _o_jogo_fica_com_o_ps():
         return
     from hefesto_dualsense4unix.core import acoes_do_gesto as ag
 
@@ -141,12 +147,12 @@ def build_ps_solo_callback(daemon: DaemonProtocol, atos: Any = None) -> Any:
         if getattr(daemon, "_emulation_suppressed", False):
             logger.info("hotkey_ps_solo_skip_modo_jogo")
             return
-        if digita:
-            _digitar_o_ps(daemon, tecla)
-        if da_maquina == _NADA_DO_GESTO:
-            return
         if getattr(daemon, "display_authority", None) == "game":
             logger.info("hotkey_ps_solo_skip_jogo_vivo", sinal="autoridade")
+            return
+        if digita:
+            if not _o_jogo_fica_com_o_ps():
+                _digitar_o_ps(daemon, tecla)
             return
         comando: Any = None
         if da_maquina == "custom":

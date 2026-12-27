@@ -7160,12 +7160,16 @@ A_MIGRACAO: dict[str, tuple[dict[str, Any], tuple[str, Any]]] = {
 
 
 @pytest.mark.parametrize("caso", list(A_MIGRACAO))
-def test_a_tecla_do_ps_sobe_uma_vez_e_o_perfil_fica_como_esta(caso: str) -> None:
+def test_a_tecla_do_ps_sobe_uma_vez_e_o_perfil_fica_como_esta(
+        monkeypatch: pytest.MonkeyPatch, caso: str) -> None:
     from hefesto_dualsense4unix.profiles import loader
     from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
 
     campos, quer = A_MIGRACAO[caso]
     antes = _no_disco(**campos)
+    diario: list[tuple[str, dict[str, Any]]] = []
+    monkeypatch.setattr(opc.logger, "info", lambda ev, **c: diario.append((ev, c)))
+    perdidas = {n: t for n, t in campos["perfis"].items() if t and t != quer[1]}
 
     def _ps() -> tuple[str, str | None]:
         e = ag.tabela(mq.carregar_maquina())["ps"]
@@ -7174,6 +7178,8 @@ def test_a_tecla_do_ps_sobe_uma_vez_e_o_perfil_fica_como_esta(caso: str) -> None
     for _ in range(2):
         opc.a_tecla_do_ps_sobe_ao_computador()
         assert _ps() == quer
+    assert [c["perfis"] for ev, c in diario if ev == "ps_tecla_do_perfil_nao_vale_mais"] == (
+        [perdidas] if perdidas else []), "o diário diz uma vez que tecla deixou de valer"
     assert {n: loader.arquivo_do_perfil(n).read_bytes() for n in antes} == antes
     assert mq.gravar_maquina({"gestos": {"ps": {"faz": "nada", "tecla": None}}})
     assert opc.restaurar_o_computador()
@@ -7265,7 +7271,7 @@ JOGOS = {"fechado": ("daemon", None), "com_autoridade": ("game", None),
 
 
 SEXTOS = {"nada": {"ps": {"faz": "nada"}}, "steam": {"ps": {"faz": "abrir_a_steam"}},
-          "nao_declarado": {}}
+          "nao_declarado": {}, "tecla": {"ps": {"faz": "nada", "tecla": "KEY_F11"}}}
 
 
 @pytest.mark.parametrize("sexto", list(SEXTOS))
@@ -7276,10 +7282,11 @@ def test_o_ps_sozinho_so_age_sem_jogo_e_de_fabrica_abre_o_hefesto(
     abertas: list[str | None] = []
     autoridade, appid = JOGOS[jogo]
     monkeypatch.setattr(hotkey, "_abrir_o_ato_da_bandeja", lambda ato, _g: abertas.append(ato))
+    monkeypatch.setattr(hotkey, "_digitar_o_ps", lambda _d, tecla: abertas.append(tecla))
     monkeypatch.setattr(steam_launcher, "open_or_focus_steam",
                         lambda *a, **k: abertas.append("steam") or True)
     monkeypatch.setattr(autoswitch, "jogo_do_wrapper_vivo", lambda **_k: appid)
-    faz = {"steam": ["steam"], "nao_declarado": ["abrir"]}.get(sexto, [])
+    faz = {"steam": ["steam"], "nao_declarado": ["abrir"], "tecla": ["KEY_F11"]}.get(sexto, [])
     for mac, _via, _n in CONTROLES:
         abertas.clear()
         d = _daemon_k18(SEXTOS[sexto], autoridade=autoridade)

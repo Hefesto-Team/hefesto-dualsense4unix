@@ -449,6 +449,20 @@
    "de": "        {marca: True for marca in MARCAS_DO_COMPUTADOR if getattr(computador, marca)})",
    "para": "        {\"migrado\": True} if computador.migrado else {})",
    "antigos": []
+  },
+  {
+   "o_que": "com jogo aberto, o PS não digita a tecla do computador",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py",
+   "de": "            if not _o_jogo_fica_com_o_ps():\n                _digitar_o_ps(daemon, tecla)",
+   "para": "            _digitar_o_ps(daemon, tecla)",
+   "antigos": []
+  },
+  {
+   "o_que": "o diário diz a tecla de perfil que deixou de valer no PS",
+   "arquivo": "src/hefesto_dualsense4unix/profiles/o_padrao_do_computador.py",
+   "de": "    if ficaram:\n",
+   "para": "    if False:\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [

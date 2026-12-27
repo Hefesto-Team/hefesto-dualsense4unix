@@ -67,7 +67,7 @@ modo que ficar de pé é guardado no perfil do jogo.
 De fábrica, o PS sozinho abre o Hefesto. A linha do PS, na aba Navegação, troca isso
 por outra ação ou por uma tecla. A escolha é uma só para o computador: vale igual em
 todo perfil, em qualquer controle. Com um jogo aberto, no Modo Nativo e no modo jogo, o
-PS sozinho não faz a ação.
+PS sozinho não faz a ação nem digita a tecla.
 
 Nota de 26/12/2026: a tecla do PS morava em cada perfil. Quem já tinha uma segue com ela,
 agora no computador; o arquivo do perfil não muda, e a tecla escrita nele não vale mais.
