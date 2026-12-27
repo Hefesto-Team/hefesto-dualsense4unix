@@ -50,6 +50,7 @@ from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
     EMU_BLOQUEADO_POR_JOGO,
     LAUNCH_RECONCILE_INTERVAL_SEC,
     OrigemEmulacao,
+    a_entrega_pode_descansar,
     ancorar_o_p1_no_aparelho,
     andar_os_acionadores,
     botoes_do_edge_no_estado,
@@ -4815,6 +4816,8 @@ ESPERA_DO_FIO_DA_ENTRADA_S: Final[float] = 0.25
 ATRASO_DA_VOLTA_S: Final[float] = 0.016
 INTERVALO_DO_AVISO_DE_ATRASO_S: Final[float] = 1.0
 JANELA_DO_REPOUSO_S: Final[float] = 1.0
+DESCANSO_DEPOIS_DE_S: Final[float] = 1.0
+PASSO_DO_DESCANSO_S: Final[float] = 0.1
 
 
 def _o_periodo_do_repouso(daemon: Any) -> float:
@@ -4826,14 +4829,15 @@ def _o_periodo_do_repouso(daemon: Any) -> float:
 
 class _FioDaEntrada:
     __slots__ = (
-        "_acordado", "_acordado_em", "_comecou", "_daemon", "_dito_em", "_em_volta", "_fio",
-        "_laco", "_onde", "_repouso_ate", "_ultima")
+        "_acordado", "_acordado_em", "_comecou", "_daemon", "_descansa", "_dito_em", "_em_volta",
+        "_fio", "_laco", "_mexeu_em", "_onde", "_repouso_ate", "_ultima")
 
     def __init__(self, laco: asyncio.AbstractEventLoop, daemon: Any) -> None:
         self._laco = laco
         self._daemon = daemon
         self._acordado = threading.Event()
-        self._acordado_em = self._comecou = self._ultima = time.monotonic()
+        self._acordado_em = self._comecou = self._ultima = self._mexeu_em = time.monotonic()
+        self._descansa = False
         self._dito_em = self._repouso_ate = -math.inf
         self._em_volta: float | None = None
         self._onde: tuple[float, str] | None = None
@@ -4842,6 +4846,29 @@ class _FioDaEntrada:
         self._fio.start()
 
     def acordar(self) -> None:
+        self._mexeu_em = time.monotonic()
+        self._descansa = False
+        self._tocar()
+
+    def sair_do_descanso(self) -> None:
+        if self._descansa:
+            self.acordar()
+
+    def _periodo(self) -> float:
+        return PASSO_DO_DESCANSO_S if self._descansa else _o_periodo_do_repouso(self._daemon)
+
+    def _ver_se_descansa(self) -> None:
+        if self._ultima - self._mexeu_em < DESCANSO_DEPOIS_DE_S:
+            self._descansa = False
+            return
+        self._descansa = True
+        pode = False
+        with contextlib.suppress(Exception):
+            pode = a_entrega_pode_descansar(self._daemon)
+        if not pode:
+            self._descansa = False
+
+    def _tocar(self) -> None:
         if not self._acordado.is_set():
             self._acordado_em = time.monotonic()
         self._acordado.set()
@@ -4849,8 +4876,8 @@ class _FioDaEntrada:
     def acordar_o_repouso(self) -> None:
         agora = time.monotonic()
         self._repouso_ate = agora + JANELA_DO_REPOUSO_S
-        if agora - self._ultima >= _o_periodo_do_repouso(self._daemon) / 2:
-            self.acordar()
+        if agora - self._ultima >= self._periodo() / (1 if self._descansa else 2):
+            self._tocar()
 
     def vivo(self) -> bool:
         return self._fio.is_alive()
@@ -4883,7 +4910,7 @@ class _FioDaEntrada:
             agora = time.monotonic()
             prazo, passo = math.inf, self._o_passo_que_vem()
             if agora < self._repouso_ate:
-                prazo = self._ultima + _o_periodo_do_repouso(self._daemon)
+                prazo = self._ultima + self._periodo()
                 prazo = min(prazo, passo)
             if self._acordado.wait(min(ESPERA_DO_FIO_DA_ENTRADA_S, max(0.0, prazo - agora))):
                 self._acordado.clear()
@@ -4901,6 +4928,7 @@ class _FioDaEntrada:
             self._comecou = time.monotonic()
             _volta_do_aperto(self._daemon)
             self._ultima, self._em_volta = time.monotonic(), None
+            self._ver_se_descansa()
             onde, self._onde = self._onde, None
             self._dizer_o_atraso(self._ultima - inicio, time.thread_time() - cpu,
                                  onde[1] if onde and onde[0] in (pedido, inicio) else "")
@@ -4921,6 +4949,7 @@ class _OAperto:
 
     def __init__(self, laco: asyncio.AbstractEventLoop, daemon: Any = None) -> None:
         from hefesto_dualsense4unix.core.evdev_reader import definir_o_despertador
+        from hefesto_dualsense4unix.integrations.virtual_pad import definir_quem_tira_do_descanso
 
         self.laco = laco
         self.previsto: float | None = None
@@ -4930,6 +4959,7 @@ class _OAperto:
             vigia.olhar_tambem("entrada", self.fio.olhar)
         definir_o_despertador(
             self.fio.acordar, lambda uniq: _o_movimento_vai_ao_stick(daemon, uniq))
+        definir_quem_tira_do_descanso(self.fio.sair_do_descanso)
 
     def levar_o_previsto(self) -> float | None:
         previsto, self.previsto = self.previsto, None

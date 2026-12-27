@@ -14,6 +14,18 @@ logger = get_logger(__name__)
 
 UHID_BIND_TIMEOUT_S = 0.5
 
+_quem_tira_do_descanso: Callable[[], None] | None = None
+
+
+def definir_quem_tira_do_descanso(acordar: Callable[[], None] | None) -> None:
+    global _quem_tira_do_descanso
+    _quem_tira_do_descanso = acordar
+
+
+def tirar_do_descanso() -> None:
+    if _quem_tira_do_descanso is not None:
+        _quem_tira_do_descanso()
+
 CAMINHO_DUALSENSE = "dualsense"
 CAMINHO_XBOX = "xbox"
 CAMINHOS: tuple[str, ...] = (CAMINHO_DUALSENSE, CAMINHO_XBOX)

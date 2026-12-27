@@ -2078,6 +2078,38 @@ def a_entrega_acordou(daemon: Any) -> bool:
     return False
 
 
+def _ninguem_segura(leitor: Any) -> bool:
+    if leitor is None or not leitor.is_available():
+        return False
+    foto = leitor.snapshot()
+    return not (foto.buttons_pressed or foto.l2_raw or foto.r2_raw)
+
+
+def a_entrega_pode_descansar(daemon: Any) -> bool:
+    from hefesto_dualsense4unix.core.acessivel import ACESSIVEL
+
+    store, controle = getattr(daemon, "store", None), getattr(daemon, "controller", None)
+    ponte = getattr(daemon, _ATRIBUTO_DA_PONTE, None)
+    if (
+        getattr(daemon, "_retrato_da_navegacao", None) is not None
+        or getattr(daemon, "_cursor_do_toque", None)
+        or ACESSIVEL.vale() is not None
+        or (isinstance(ponte, PonteDosAcionadores) and ponte._abertos)
+        or filtro_de_botao.alguma(store)
+        or ativacao_de_botao.alguma(store)
+        or roteador_ativo(store) is not None
+        or any(getattr(h, "is_edge", False) is True
+               for h in list(getattr(controle, "_handles", {}).values()))
+    ):
+        return False
+    coop = getattr(daemon, "_coop_manager", None)
+    mesa = [(p.reader, p.vpad) for p in list(getattr(coop, "_players", {}).values())
+            if p.vpad is not None]
+    if daemon._gamepad_device is not None:
+        mesa.append((getattr(controle, "_evdev", None), daemon._gamepad_device))
+    return all(_ninguem_segura(leitor) and pad.nada_a_entregar() for leitor, pad in mesa)
+
+
 def o_que_passa_direto(
     daemon: Any, uniq: str | None, crus: frozenset[str], arranjo: Any,
     gatilhos: bool,

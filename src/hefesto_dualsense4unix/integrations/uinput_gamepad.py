@@ -24,6 +24,7 @@ from hefesto_dualsense4unix.core.numeros_da_sony import (
 from hefesto_dualsense4unix.core.rumble import pedido_mais_forte
 from hefesto_dualsense4unix.integrations import classe_do_rumble, entrega_a_parte
 from hefesto_dualsense4unix.integrations import entrega_a_parte_filho as filho
+from hefesto_dualsense4unix.integrations.virtual_pad import tirar_do_descanso
 from hefesto_dualsense4unix.utils import sd_notify
 from hefesto_dualsense4unix.utils.espera import prontos_para_ler
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -606,6 +607,8 @@ class UinputGamepad(entrega_a_parte.PadAParte):
                         self._handle_ff_event(event)
                     except Exception as exc:
                         logger.warning("vpad_ff_event_failed", err=str(exc))
+            if not self.nada_a_entregar():
+                tirar_do_descanso()
 
     def _create_device(self, *, with_ff: bool) -> Any | None:
         if fake_mode_enabled():
@@ -927,6 +930,12 @@ class UinputGamepad(entrega_a_parte.PadAParte):
             return int(code) if isinstance(code, int) else None
         return None
 
+
+    def nada_a_entregar(self) -> bool:
+        fio = getattr(self, "_ff_fio", None)
+        return not self._ff_supported or (
+            fio is not None and fio.is_alive() and self._ff_last_sent == (0, 0)
+            and not self._ff_playing and not self._ff_devidos)
 
     def pump_ff(self) -> None:
         device = self._device

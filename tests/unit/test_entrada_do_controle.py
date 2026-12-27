@@ -15,7 +15,7 @@ from hefesto_dualsense4unix.core import (
     evdev_reader as er, backend_pydualsense as bp, physical_report_reader as prr,
     demora_do_aperto as da, roteador_de_movimento as roteador, saida_presa,
     buraco_da_entrada as be, ds_output_report as rep, volta_do_leitor as vl, filtro_de_botao,
-    curva_do_analogico as cv, roteador_de_movimento as rot,
+    curva_do_analogico as cv, roteador_de_movimento as rot, acessivel,
 )
 from hefesto_dualsense4unix.core.backend_pydualsense import PyDualSenseController
 from hefesto_dualsense4unix.core.evdev_reader import (
@@ -33,6 +33,7 @@ from pathlib import Path
 from tests.unit.sysfs_de_entrada_de_mentira import publicar_no
 from hefesto_dualsense4unix.integrations import (
     entrega_a_parte as ep, entrega_a_parte_filho as filho, uhid_gamepad as uhid_ep, uinput_gamepad as uinput_ep,
+    virtual_pad,
 )
 import pathlib
 from hefesto_dualsense4unix.core.controller import (
@@ -3983,6 +3984,147 @@ def test_o_repouso_segue_sem_aperto_quando_o_laco_para(monkeypatch, quantos):
     asyncio.run(daemon.rodar(cenario))
     assert seguiram == [True], O_REPOUSO_SEGUE_NO_FIO_DA_ENTREGA
     assert max(acordado.prazos) <= 1.01 * PERIODO_DA_MESA_S, O_REPOUSO_SEGUE_NO_FIO_DA_ENTREGA
+
+
+class _PadQueDescansa(_PadDaMesaDeQuatro):
+    def __init__(self) -> None:
+        super().__init__({})
+        self.entregue = True
+
+    def nada_a_entregar(self) -> bool:
+        return self.entregue
+
+
+def _a_mesa_em_descanso(monkeypatch: pytest.MonkeyPatch, quantos: int, passo: float, cenario: Any) -> None:
+    monkeypatch.setattr(lc, "DESCANSO_DEPOIS_DE_S", 0.1)
+    monkeypatch.setattr(lc, "PASSO_DO_DESCANSO_S", passo)
+    leitores = {n: _leitor(n) for n in range(1, quantos + 1)}
+    pads = {n: _PadQueDescansa() for n in leitores}
+    daemon = _LacoForaDaMesa(_gerente(leitores, pads), poll_hz=60)  # type: ignore[arg-type]
+    daemon._gamepad_device = None
+
+    async def correr() -> None:
+        fio = lc._o_aperto_do_laco(daemon).fio
+        for _ in range(400):
+            if fio._descansa:
+                break
+            await asyncio.sleep(0.01)
+        assert fio._descansa
+        await cenario(leitores, pads)
+
+    asyncio.run(daemon.rodar(correr))
+
+
+@_com_o_laco_sem_a_maquina
+@pytest.mark.parametrize("quantos", [1, 4])
+def test_o_controle_parado_descansa_e_o_pad_segue_falando(monkeypatch, quantos):
+    contas: list[int] = []
+
+    async def cenario(_leitores: Any, pads: Any) -> None:
+        antes = {n: len(pad.escritas) for n, pad in pads.items()}
+        await asyncio.sleep(1.0)
+        contas.extend(len(pad.escritas) - antes[n] for n, pad in pads.items())
+
+    _a_mesa_em_descanso(monkeypatch, quantos, lc.PASSO_DO_DESCANSO_S, cenario)
+    assert len(contas) == quantos
+    assert all(3 <= conta <= 14 for conta in contas), contas
+
+
+@_com_o_laco_sem_a_maquina
+@pytest.mark.parametrize("quem", ["aperto", "jogo"])
+def test_o_que_chega_no_descanso_sai_na_hora(monkeypatch, quem):
+    saiu: list[bool] = []
+
+    async def cenario(leitores: Any, pads: Any) -> None:
+        antes = len(pads[1].escritas)
+        if quem == "aperto":
+            _apertar(leitores[1], ecodes.BTN_SOUTH, 1)
+        else:
+            pads[1].entregue = False
+            virtual_pad.tirar_do_descanso()
+        for _ in range(200):
+            if len(pads[1].escritas) > antes:
+                break
+            await asyncio.sleep(0.01)
+        saiu.append(len(pads[1].escritas) > antes)
+        if quem == "aperto":
+            saiu.append(pads[1].botoes[-1][1])
+
+    _a_mesa_em_descanso(monkeypatch, 1, 30.0, cenario)
+    assert saiu and all(saiu)
+
+
+_O_QUE_IMPEDE_O_DESCANSO: dict[str, Callable[[Any, Any, Any, pytest.MonkeyPatch], object]] = {
+    "botão": lambda d, leitor, pad, m: _apertar(leitor, ecodes.BTN_SOUTH, 1),
+    "gatilho": lambda d, leitor, pad, m: _mexer(leitor, l2=90),
+    "leitor-sem-nó": lambda d, leitor, pad, m: setattr(leitor, "_device_path", None),
+    "jogo": lambda d, leitor, pad, m: setattr(pad, "entregue", False),
+    "navegação": lambda d, leitor, pad, m: setattr(d, "_retrato_da_navegacao", 1),
+    "cursor-do-toque": lambda d, leitor, pad, m: setattr(d, "_cursor_do_toque", {"p1": 1}),
+    "acessível": lambda d, leitor, pad, m: m.setattr(acessivel.PedidoQueVale, "vale", lambda _s: 1),
+    "acionador": lambda d, leitor, pad, m: setattr(d, gp._ATRIBUTO_DA_PONTE, _ponte_com_um_aberto()),
+    "filtro": lambda d, leitor, pad, m: filtro_de_botao.definir_ativo(
+        d.store, filtro_de_botao.Filtro(repique_s=0.01)),
+    "turbo": lambda d, leitor, pad, m: ab.definir_ativo(
+        d.store, ab.Ativacao(repetir=frozenset({"cross"}))),
+    "movimento": lambda d, leitor, pad, m: m.setattr(gp, "roteador_ativo", lambda _s: 1),
+    "edge": lambda d, leitor, pad, m: setattr(
+        d.controller, "_handles", {"p1": SimpleNamespace(is_edge=True)}),
+}
+
+
+def _ponte_com_um_aberto() -> Any:
+    ponte = gp.PonteDosAcionadores()
+    ponte._abertos["pedal"] = cast(Any, object())
+    return ponte
+
+
+@_com_o_laco_sem_a_maquina
+@pytest.mark.parametrize("lugar", ["p1", "p2"])
+@pytest.mark.parametrize("impede", sorted(_O_QUE_IMPEDE_O_DESCANSO))
+def test_o_que_impede_o_descanso_da_entrega(monkeypatch, impede, lugar):
+    leitor, pad = _leitor(1), _PadQueDescansa()
+    daemon = _daemon_do_primario(leitor, pad)  # type: ignore[arg-type]
+    if lugar == "p2":
+        daemon = _LacoForaDaMesa(_gerente({2: leitor}, {2: pad}), poll_hz=60)  # type: ignore[dict-item]
+        daemon._gamepad_device = None
+    assert gp.a_entrega_pode_descansar(daemon)
+    _O_QUE_IMPEDE_O_DESCANSO[impede](daemon, leitor, pad, monkeypatch)
+    assert not gp.a_entrega_pode_descansar(daemon)
+
+
+@pytest.mark.parametrize("campo, valor", [
+    ("_last_sent", (9, 0)), ("_rumble_a_entregar", (0, 0)), ("_rumble_pico_a_entregar", (9, 9)),
+    ("_rumble_toque_restante", 1), ("_fim_de_sessao_a_entregar", True),
+    ("_mic_solta_a_entregar", True), ("_replica_pending", {"luz": 1}),
+    ("_gadget_caiu", True), ("_gadget_falhou", True)])
+def test_o_pad_dualsense_com_algo_do_jogo_a_entregar_nao_descansa(campo, valor):
+    pad = uhid_ep.UhidDualSense(player=1, blueprint=None)
+    assert pad.nada_a_entregar()
+    setattr(pad, campo, valor)
+    assert not pad.nada_a_entregar()
+
+
+def test_o_pad_xbox_so_descansa_com_o_fio_da_vibracao_de_pe():
+    pad = uinput_ep.UinputGamepad.for_flavor("xbox")
+    assert pad.nada_a_entregar()
+    pad._ff_supported = True
+    assert not pad.nada_a_entregar()
+    pad._ff_fio = cast(Any, SimpleNamespace(is_alive=lambda: True))
+    assert pad.nada_a_entregar()
+    pad._ff_devidos.add(1)
+    assert not pad.nada_a_entregar()
+
+
+def test_o_comando_do_jogo_no_pad_dualsense_tira_do_descanso(monkeypatch):
+    toques: list[int] = []
+    monkeypatch.setattr(virtual_pad, "_quem_tira_do_descanso", lambda: toques.append(1))
+    pad = uhid_ep.UhidDualSense(player=1, blueprint=None)
+    pad._handle_event(struct.pack("<I", uhid_ep.UHID_OPEN))
+    assert not toques
+    pad._replica_pending["luz"] = 1  # type: ignore[index]
+    pad._handle_event(struct.pack("<I", uhid_ep.UHID_OPEN))
+    assert toques == [1]
 
 
 @_com_o_laco_sem_a_maquina

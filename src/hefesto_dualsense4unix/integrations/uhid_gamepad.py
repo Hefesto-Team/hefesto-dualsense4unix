@@ -46,6 +46,7 @@ from hefesto_dualsense4unix.core.rumble import pedido_mais_forte
 from hefesto_dualsense4unix.integrations import entrega_a_parte, o_cabo_em_espera, pad_usb, usb_pai
 from hefesto_dualsense4unix.integrations import entrega_a_parte_filho as filho
 from hefesto_dualsense4unix.integrations.hidraw_broker_client import RECUSAS_DA_SESSAO
+from hefesto_dualsense4unix.integrations.virtual_pad import tirar_do_descanso
 from hefesto_dualsense4unix.utils import sd_notify
 from hefesto_dualsense4unix.utils.espera import prontos_para_ler
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -1320,6 +1321,14 @@ class UhidDualSense(entrega_a_parte.PadAParte):
                 return False
 
 
+    def nada_a_entregar(self) -> bool:
+        return (
+            self._last_sent == (0, 0) and self._rumble_a_entregar is None
+            and self._rumble_pico_a_entregar is None and self._rumble_toque_restante <= 0
+            and not self._fim_de_sessao_a_entregar and not self._mic_solta_a_entregar
+            and not self._replica_pending and not any(self._as_filas().values())
+            and not self._gadget_caiu and not self._gadget_falhou)
+
     def pump_ff(self) -> None:
         if self._gadget is not None:
             return _bombear_o_gadget(self)
@@ -1370,6 +1379,8 @@ class UhidDualSense(entrega_a_parte.PadAParte):
             self._reply_get_report(data)
         elif event_type == UHID_SET_REPORT:
             self._reply_set_report(data)
+        if not self.nada_a_entregar():
+            tirar_do_descanso()
 
     def _dizer_o_estranho(self, report: bytes) -> None:
         visto = (report[0], len(report))

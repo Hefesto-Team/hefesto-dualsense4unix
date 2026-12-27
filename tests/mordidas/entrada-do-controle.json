@@ -256,7 +256,7 @@
   {
    "o_que": "o relatório de repouso segue no fio da entrega quando o laço para",
    "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
-   "de": "                prazo = self._ultima + _o_periodo_do_repouso(self._daemon)\n",
+   "de": "                prazo = self._ultima + self._periodo()\n",
    "para": "                prazo = math.inf\n",
    "antigos": []
   },
@@ -560,7 +560,7 @@
   {
    "o_que": "o repouso no fio da entrega sai a cada período, e não de vez em quando",
    "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
-   "de": "                prazo = self._ultima + _o_periodo_do_repouso(self._daemon)\n",
+   "de": "                prazo = self._ultima + self._periodo()\n",
    "para": "                prazo = self._ultima + 8 * _o_periodo_do_repouso(self._daemon)\n",
    "antigos": []
   },
@@ -919,6 +919,83 @@
    "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
    "de": "    inteiro = leitor._SELECT_TIMEOUT_S * leitor._FOLGA_DO_AUSENTE\n",
    "para": "    inteiro = leitor._SELECT_TIMEOUT_S\n",
+   "antigos": []
+  },
+  {
+   "o_que": "com o controle parado, a volta de repouso da entrega descansa",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "        return PASSO_DO_DESCANSO_S if self._descansa else _o_periodo_do_repouso(self._daemon)\n",
+   "para": "        return _o_periodo_do_repouso(self._daemon)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o tique não tira a entrega do descanso antes da hora",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "        if agora - self._ultima >= self._periodo() / (1 if self._descansa else 2):\n",
+   "para": "        if agora - self._ultima >= _o_periodo_do_repouso(self._daemon) / 2:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o que o jogo manda tira a entrega do descanso",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "        if self._descansa:\n            self.acordar()\n",
+   "para": "        return\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a entrega pergunta se pode antes de descansar",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "        if not pode:\n            self._descansa = False\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "com botão ou gatilho apertado a entrega não descansa",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "    return not (foto.buttons_pressed or foto.l2_raw or foto.r2_raw)\n",
+   "para": "    return True\n",
+   "antigos": []
+  },
+  {
+   "o_que": "com algo do jogo a entregar a entrega não descansa",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "    return all(_ninguem_segura(leitor) and pad.nada_a_entregar() for leitor, pad in mesa)\n",
+   "para": "    return all(_ninguem_segura(leitor) for leitor, _pad in mesa)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "com turbo ou trava a entrega não descansa",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "        or ativacao_de_botao.alguma(store)\n        or roteador_ativo(store) is not None\n",
+   "para": "        or roteador_ativo(store) is not None\n",
+   "antigos": []
+  },
+  {
+   "o_que": "com um Edge na mesa a entrega não descansa",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "        or any(getattr(h, \"is_edge\", False) is True\n               for h in list(getattr(controle, \"_handles\", {}).values()))\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a vibração em curso no pad DualSense impede o descanso",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "            self._last_sent == (0, 0) and self._rumble_a_entregar is None\n",
+   "para": "            self._rumble_a_entregar is None\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o comando do jogo no pad DualSense tira a entrega do descanso",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uhid_gamepad.py",
+   "de": "        if not self.nada_a_entregar():\n            tirar_do_descanso()\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o pad Xbox sem o fio da vibração não descansa",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_gamepad.py",
+   "de": "            fio is not None and fio.is_alive() and self._ff_last_sent == (0, 0)\n",
+   "para": "            self._ff_last_sent == (0, 0)\n",
    "antigos": []
   }
  ],
