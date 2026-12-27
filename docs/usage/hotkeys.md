@@ -23,13 +23,13 @@ Hefesto na frente.
 | o botão de «Ligar e desligar com» de uma extensão | liga e desliga a extensão, em qualquer controle, sem o aperto chegar ao jogo |
 | PS + Triângulo | trava ou destrava a navegação dos controles na janela do Hefesto, com a janela na frente |
 | PS + Triângulo | trava ou destrava a navegação dos controles na janela do Hefesto, com a janela na frente; com a janela atrás, os dois botões seguem para o jogo |
-| PS, sozinho | abre a Steam, ou a traz para a frente se já estiver aberta |
+| PS, sozinho | abre o Hefesto, com nenhum jogo aberto; a aba Navegação lhe dá outra ação ou uma tecla, a mesma em todo perfil |
 | L3 / R3, no modo Navegação | abre / fecha o teclado na tela |
 | botão do microfone | liga e desliga o microfone daquele controle |
 
 Os dois botões de uma combinação contam juntos se chegarem em até 0,15 s. O toque
 no PS sozinho só age quando você o solta sem ter feito combinação nenhuma, então um
-PS + direcional nunca abre a Steam.
+PS + direcional nunca abre o Hefesto.
 
 Comece pelo PS. Com o L3 ou o R3 afundado antes do PS, o teclado na tela abre
 antes de a combinação valer. Afundar os dois analógicos com o PS dispara um
@@ -64,9 +64,18 @@ modo que ficar de pé é guardado no perfil do jogo.
 
 ## O botão PS sozinho
 
-O que o PS faz sozinho é o campo `ps_button_action`:
+De fábrica, o PS sozinho abre o Hefesto. A linha do PS, na aba Navegação, troca isso
+por outra ação ou por uma tecla. A escolha é uma só para o computador: vale igual em
+todo perfil, em qualquer controle. Com um jogo aberto, no Modo Nativo e no modo jogo, o
+PS sozinho não faz a ação.
 
-- `steam` (o padrão): abre a Steam, ou traz a janela da Steam para a frente;
+Nota de 26/12/2026: a tecla do PS morava em cada perfil. Quem já tinha uma segue com ela,
+agora no computador; o arquivo do perfil não muda, e a tecla escrita nele não vale mais.
+
+Enquanto ninguém escolheu nada nessa linha, o campo `ps_button_action` também manda:
+
+- `fabrica` (o padrão): o de fábrica, abrir o Hefesto;
+- `steam`: abre a Steam, ou traz a janela da Steam para a frente;
 - `none`: não faz nada;
 - `custom`: roda o comando de `ps_button_command`, uma lista de argumentos
   (nunca uma linha de shell). Por exemplo,
@@ -93,7 +102,7 @@ no computador, como o PS + Options, e fazer de novo devolve: é a saída de emer
 faz com uma mão só, em qualquer controle. A pausa vem ao soltar, entre os 2 e os 5 segundos;
 quem segura o PS até o controle se desligar pelo Bluetooth (perto dos 5 segundos) não pausa
 nada. Soltar antes dos 2 segundos, ou apertar outro botão com o PS já apertado, não pausa
-nada; o toque curto no PS segue abrindo a Steam. O controle que acabou de ligar com o PS
+nada; o toque curto no PS segue fazendo a ação dele. O controle que acabou de ligar com o PS
 apertado não pausa nada até o PS ser solto. Nos modos Nativo e Steam Input o gesto fica
 calado.
 
@@ -110,15 +119,11 @@ apertado não o dispara até soltá-lo.
 
 No PS, só o aperto longo vale, e o PS segue ao jogo como em todo gesto dele (os outros botões
 do gesto é que se calam). O atalho age entre 0,7 e 1,5 segundo: no maior entre o
-«Segurar conta após» e o toque que abre a Steam, e nunca a menos de meio segundo da pausa de
-emergência. O toque curto segue abrindo a Steam. Segurar o PS até a pausa faz os dois, o atalho
+«Segurar conta após» e o toque curto do PS, e nunca a menos de meio segundo da pausa de
+emergência. O toque curto segue fazendo a ação dele. Segurar o PS até a pausa faz os dois, o atalho
 primeiro e a pausa ao soltar, e a extensão termina desligada; segurado por 5 segundos ou mais,
 a pausa não vem, e a extensão termina desligada do mesmo jeito. Nos modos Nativo e Steam Input
 o atalho fica calado.
-
-A tabela dos botões no computador, da aba Navegação, vence o `ps_button_action`:
-com uma ação escolhida ali para o PS, essa ação é a do toque no PS, e o campo só vale
-quando a tabela não escolheu nada.
 
 ## O PS + Options
 

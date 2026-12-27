@@ -1315,7 +1315,7 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
   botões) e `entradas_juntas`: os glifos entram no rótulo, espelhados pela `mao` (o manifesto fala pela mão
   direita, e o valor guardado não muda).
   O `atalho` (desde 08/12/2026) guarda um botão do controle e o aperto: `gestos` traz de 1 a 2 de «Aperto longo» e
-  «Aperto curto», `so_o_longo` nomeia os botões que só aceitam o longo (o PS sempre: o curto abre a Steam), e o
+  «Aperto curto», `so_o_longo` nomeia os botões que só aceitam o longo (o PS sempre: o curto faz a ação dele), e o
   `padrao` é `{botoes: [um botão], gesto}`. O clique no glifo põe o campo à espera, e o primeiro botão que desce em
   qualquer controle, do P1 ao P4, grava (lido do `apertados` do `ao_vivo`; o que já estava apertado não conta, e
   em 10 s desiste); recusa o analógico e o botão que já tem ação numa grade ligada da mesma extensão. No Modo
