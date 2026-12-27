@@ -617,6 +617,11 @@ class ProfileSpeakerConfig(BaseModel):
             )
         return data
 
+    @field_validator("muted")
+    @classmethod
+    def _o_mudo_e_o_volume_em_zero(cls, _gravado: bool) -> bool:
+        return False
+
     @model_serializer(mode="wrap")
     def _rota_sem_opiniao_nao_vai_para_o_disco(
         self, handler: SerializerFunctionWrapHandler
@@ -2154,7 +2159,9 @@ NASCIMENTO_DOS_CAMPOS: dict[str, Nascimento] = {
         "tranca o alto-falante em zero, e nem o próprio mudo o solta.",
     ),
     "ProfileSpeakerConfig.muted": Nascimento(
-        NASCE_NO_ESQUEMA, "`False`: o alto-falante nasce com voz. Não se mexe."
+        NASCE_NO_ESQUEMA,
+        "`False`: nenhuma tela mostra nem tira este mudo, e o alto-falante se cala "
+        "pelo volume em 0; o gravado antes lê-se como `False`.",
     ),
     "ProfileSpeakerConfig.rota": Nascimento(
         NASCE_NA_ADOCAO,

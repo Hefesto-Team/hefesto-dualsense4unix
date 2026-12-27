@@ -149,6 +149,27 @@ def test_o_salvar_sem_escolher_nada_devolve_a_secao_inteira(secao: str) -> None:
     assert DraftConfig.from_profile(sem).to_profile("E").mouse is None
 
 
+@pytest.mark.parametrize("jogador", JOGADORES)
+def test_o_mudo_antigo_do_alto_falante_nao_cala_o_controle(pasta: Path, jogador: int) -> None:
+    chave = _uniq(jogador).replace(":", "")
+    som = {"volume": 102, "muted": True, "rota": 2, "fonte": "sfx"}
+    (pasta / "e.json").write_text(json.dumps({
+        "name": "E", "match": {"type": "any"}, "speaker": {"volume": 90, "muted": True},
+        "controllers": {chave: {"speaker": som}}}), encoding="utf-8")
+    pedidos: dict[str | None, tuple[int, bool]] = {}
+    gerente = ProfileManager(
+        controller=object(),
+        speaker_applier=lambda volume, muted, *, uniq=None, **_k: pedidos.update(
+            {uniq: (volume, muted)}))
+    lido = loader.load_profile("E")
+    gerente.apply_speaker(lido)
+    gerente.apply_controller_speakers(lido)
+    assert pedidos == {None: (90, False), chave: (102, False)}
+    loader.save_profile(lido)
+    gravado = json.loads((pasta / "e.json").read_text(encoding="utf-8"))
+    assert gravado["controllers"][chave]["speaker"] == {**som, "muted": False}
+
+
 def test_o_coop_local_de_fabrica_ganha_o_match_novo_uma_vez_e_o_editado_fica(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
