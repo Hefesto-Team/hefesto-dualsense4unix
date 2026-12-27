@@ -34,7 +34,7 @@ def erro_da_fonte(raiz: Path, ref: str) -> str:
         ambiente = {c: v for c, v in os.environ.items() if not c.startswith(("PYTHON", "HEFESTO_"))}
         feito = subprocess.run(
             [sys.executable, str(Path(pasta, GERAR))], cwd=pasta, capture_output=True, text=True, check=False,
-            timeout=TETO_S, env={**ambiente, "PYTHONPATH": str(Path(pasta, "src")), "PYTHONDONTWRITEBYTECODE": "1"})
+            timeout=TETO_S, env={**ambiente, "PYTHONDONTWRITEBYTECODE": "1"})
         if feito.returncode == 0:
             return ""
         return ((feito.stderr or feito.stdout).strip().splitlines() or ["sem saída"])[-1].replace(pasta, "")
