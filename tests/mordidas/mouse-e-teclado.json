@@ -399,7 +399,10 @@
    "arquivo": "src/hefesto_dualsense4unix/core/acoes_do_gesto.py",
    "de": "    GESTO_DO_PS: ABRIR_O_HEFESTO,",
    "para": "    GESTO_DO_PS: ABRIR_A_STEAM,",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_mouse_e_teclado.py::test_o_ps_sozinho_so_abre_a_steam_sem_jogo_e_com_o_sexto_na_steam"
+   ]
   },
   {
    "o_que": "o padrão do PS sai só da tabela dos gestos",
@@ -413,7 +416,11 @@
    "arquivo": "src/hefesto_dualsense4unix/core/acoes_de_botao.py",
    "de": "if b != BOTAO_PS and (b in tabela or b in DO_EDGE)})",
    "para": "if b in tabela or b in DO_EDGE})",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_mouse_e_teclado.py::test_o_nada_antigo_do_perfil_nao_cala_o_sexto",
+    "tests/unit/test_mouse_e_teclado.py::test_o_steam_antigo_do_perfil_nao_vence_o_sexto"
+   ]
   },
   {
    "o_que": "a tecla do PS sobe ao computador uma vez só",
@@ -444,7 +451,48 @@
    "antigos": []
   }
  ],
- "nao_mordem": [],
+ "nao_mordem": [
+  {
+   "arquivo": "tests/unit/test_mouse_e_teclado.py::test_a_porta_do_ps_distingue_o_calado_do_nada",
+   "porque": "o canal que levava a tecla do PS do perfil ao serviço (ps_action_sink, definir_acao_do_ps) saiu em 7a4d471f6a: a tecla mora na máquina, em gestos.ps"
+  },
+  {
+   "arquivo": "tests/unit/test_mouse_e_teclado.py::test_o_canal_do_ps_chega_pela_fabrica_do_gerente",
+   "porque": "o canal que levava a tecla do PS do perfil ao serviço (ps_action_sink, definir_acao_do_ps) saiu em 7a4d471f6a: a tecla mora na máquina, em gestos.ps"
+  },
+  {
+   "arquivo": "tests/unit/test_mouse_e_teclado.py::test_o_canal_quebrado_nao_derruba_a_ativacao",
+   "porque": "o canal que levava a tecla do PS do perfil ao serviço (ps_action_sink, definir_acao_do_ps) saiu em 7a4d471f6a: a tecla mora na máquina, em gestos.ps"
+  },
+  {
+   "arquivo": "tests/unit/test_mouse_e_teclado.py::test_o_empurrao_do_ps_nao_espera_device_de_mouse",
+   "porque": "o canal que levava a tecla do PS do perfil ao serviço (ps_action_sink, definir_acao_do_ps) saiu em 7a4d471f6a: a tecla mora na máquina, em gestos.ps"
+  },
+  {
+   "arquivo": "tests/unit/test_mouse_e_teclado.py::test_o_perfil_empurra_a_escolha_do_ps",
+   "porque": "o canal que levava a tecla do PS do perfil ao serviço (ps_action_sink, definir_acao_do_ps) saiu em 7a4d471f6a: a tecla mora na máquina, em gestos.ps"
+  },
+  {
+   "arquivo": "tests/unit/test_mouse_e_teclado.py::test_o_perfil_sem_opiniao_apaga_a_escolha_de_ontem",
+   "porque": "o canal que levava a tecla do PS do perfil ao serviço (ps_action_sink, definir_acao_do_ps) saiu em 7a4d471f6a: a tecla mora na máquina, em gestos.ps"
+  },
+  {
+   "arquivo": "tests/unit/test_mouse_e_teclado.py::test_o_perfil_vence_a_maquina_calada",
+   "porque": "o canal que levava a tecla do PS do perfil ao serviço (ps_action_sink, definir_acao_do_ps) saiu em 7a4d471f6a: a tecla mora na máquina, em gestos.ps"
+  },
+  {
+   "arquivo": "tests/unit/test_mouse_e_teclado.py::test_a_escolha_sem_atendente_nao_digita_e_nao_cala_a_maquina",
+   "porque": "o canal que levava a tecla do PS do perfil ao serviço (ps_action_sink, definir_acao_do_ps) saiu em 7a4d471f6a: a tecla mora na máquina, em gestos.ps"
+  },
+  {
+   "arquivo": "tests/unit/test_mouse_e_teclado.py::test_a_tecla_sai_antes_da_steam",
+   "porque": "a tecla do PS deixou de conviver com um ato em 7a4d471f6a: ela mora em gestos.ps ao lado do ato «Nada», e outro ato a tira"
+  },
+  {
+   "arquivo": "tests/unit/test_mouse_e_teclado.py::test_sem_teclado_virtual_o_ps_nao_digita_e_a_steam_continua",
+   "porque": "a tecla do PS deixou de conviver com um ato em 7a4d471f6a: ela mora em gestos.ps ao lado do ato «Nada», e outro ato a tira"
+  }
+ ],
  "teto_de_letras": {
   "valor": 307939,
   "porque": "os 19 antigos somam 296 277 letras. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com as peças do Edge no computador e o mouse e o teclado virtuais com um escritor por vez, na troca, na parada e no PS que digita, 299 616 letras. Em 24/12, a régua do movimento do cursor numa escrita só e a da cor guardada que não serve a outro fio, 301 098 letras. Em 24/12, as réguas do cursor pelo processo à parte: andar, parar, calar e voltar (304 124 letras). Em 25/12, a régua da fonte do cursor que abre devagar, também na chegada de outro controle (306 556 letras). Em 25/12, as réguas do processo à parte pronto antes do movimento e da fila velha (307 739 letras)."
