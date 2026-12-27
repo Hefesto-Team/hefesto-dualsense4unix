@@ -552,7 +552,10 @@
    "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
    "de": "{CLASSE_SEM_LISTA if da_conversa else 'Audio/Source'}",
    "para": "Audio/Source",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_som_saida.py::test_o_filtro_da_conversa_so_aparece_para_quem_grava_dele"
+   ]
   },
   {
    "o_que": "mudo desconhecido conta como mudo",
@@ -587,7 +590,10 @@
    "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
    "de": "_voz_aberta(filtro, leitor) is None:\n                    _fechar_a_conversa(filtro)\n",
    "para": "_voz_aberta(filtro, leitor) is None:\n                    pass\n",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_som_microfone.py::test_sem_a_leitura_do_som_nada_muda"
+   ]
   },
   {
    "o_que": "o filtro da conversa morre antes de a marca sair",
