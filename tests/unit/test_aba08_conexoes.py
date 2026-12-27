@@ -6221,6 +6221,9 @@ def test_sem_ritmo_de_comparacao_a_marca_e_minima_e_a_fala_nao_inventa_porcentag
 def test_o_ritmo_de_costume_segue_o_controle_ao_trocar_de_adaptador_e_o_cabo_nao_conta(ao_lado_do_usb3):
     assert cx.perdas_para_o_usb3(_com_o_ritmo(1.0), ao_lado_do_usb3) == {}
     mudou = _com_o_ritmo(0.5, P1="L1")
+    no_cabo = next(a for a in mudou["aparelhos"] if a["id"] == "cabo-p1")
+    no_cabo.update(desligado=False, hz_mov=30.0)
+    assert no_cabo["usb"] and no_cabo["lugar"] == "L1"
     assert cx.perdas_para_o_usb3(mudou, {"L1"}) == {"P1": 50}
     assert cx.perdas_para_o_usb3(_com_o_ritmo(0.97, P1="L1"), {"L1"}) == {"P1": 0}
     nos_dois = cx.perdas_para_o_usb3(mudou, {"L1", "L3"})

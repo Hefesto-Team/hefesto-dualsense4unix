@@ -2686,14 +2686,14 @@ def perdas_para_o_usb3(cena: dict[str, Any], ruidosos: set[str]) -> dict[str, in
             if a.get("tipo") != "controle" or not _no_ar(a) or a.get("usb"):
                 continue
             uid, hz = str(a["id"]), a.get("hz_mov")
-            medido = isinstance(hz, int | float) and not isinstance(hz, bool) and hz > 0
+            ritmo = float(hz) if isinstance(hz, int | float) and not isinstance(hz, bool) else 0.0
             de_costume = _RITMO_LONGE_DO_USB3.get(uid)
             if lid not in ruidosos:
-                if medido:
-                    _RITMO_LONGE_DO_USB3[uid] = float(hz) if de_costume is None else (
-                        (1 - PESO_DO_RITMO_NOVO) * de_costume + PESO_DO_RITMO_NOVO * float(hz))
+                if ritmo > 0:
+                    _RITMO_LONGE_DO_USB3[uid] = ritmo if de_costume is None else (
+                        (1 - PESO_DO_RITMO_NOVO) * de_costume + PESO_DO_RITMO_NOVO * ritmo)
                 continue
-            perda = 1 - float(hz) / de_costume if medido and de_costume else 0.0
+            perda = 1 - ritmo / de_costume if ritmo > 0 and de_costume else 0.0
             perdas[uid] = round(100 * perda) if perda >= PERDA_QUE_SE_MOSTRA else 0
     return perdas
 
