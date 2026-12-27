@@ -17,7 +17,7 @@ fi
 _tmp="$(mktemp)"
 trap 'rm -f "${_tmp}"' EXIT
 
-sed -E -e '\#/renasce-fechado/#!s/MODE:?="0600", OWNER:?="root", GROUP:?="root", TAG-="uaccess", RUN\{builtin\}:="path_id"/MODE="0660", TAG+="uaccess"/' \
+sed -E -e '\#/renasce-fechado/#!s/MODE:?="0600", OWNER:?="root", GROUP:?="root", TAG-="uaccess"(, RUN\{builtin\}:="path_id")?/MODE="0660", TAG+="uaccess"/' \
     "${ORIGEM}" > "${_tmp}"
 
 _regras() { grep -v '^[[:space:]]*#' "$1" || true; }

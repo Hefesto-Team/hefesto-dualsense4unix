@@ -292,6 +292,12 @@ check_udev() {
             warn "${r}: regra descontinuada presente (amplificava o storm -71) — remova: sudo bash scripts/install_udev.sh"
         fi
     done
+    local _destravada
+    for _destravada in 72-hefesto-touchpad-motion-uaccess.rules "${REGRA_DO_NO}"; do
+        if _a_regra_fecha_sem_travar "${_destravada}"; then
+            warn "${_destravada}: a regra instalada é a de antes — fecha o nó do controle físico e não trava a permissão da sessão: o jogo pode abri-lo quando o controle volta, e o controle cai outra vez; $(conselho_de_instalacao "" "/usr/share/hefesto-dualsense4unix/scripts/install-host-udev.sh")"
+        fi
+    done
     local _faltam_82 _faltam_83
     _faltam_82="$(_roteiros_que_faltam_a_regra 82-nintendo-pro-nosniff.rules)"
     if [[ -n "${_faltam_82}" ]]; then
@@ -360,6 +366,14 @@ _regra_do_no_e_a_aberta() {
     [[ -r "${caminho}" ]] || return 1
     efetivas="$(grep -v -e '^[[:space:]]*#' -e '/renasce-fechado/' "${caminho}" 2>/dev/null || true)"
     [[ "${efetivas}" != *'TAG-="uaccess"'* ]]
+}
+
+_a_regra_fecha_sem_travar() {
+    local nome="$1" caminho
+    shift
+    caminho="$(_regras_udev_em_ordem "$@" | awk -F'\t' -v nome="${nome}" '$1 == nome { print $2 }')"
+    [[ -r "${caminho}" ]] || return 1
+    awk '!/^[[:space:]]*#/ && /TAG-="uaccess"/ && !/RUN[{]builtin[}]:="path_id"/ { velha = 1 } END { exit !velha }' "${caminho}"
 }
 
 _regras_que_reabrem_o_fisico() {

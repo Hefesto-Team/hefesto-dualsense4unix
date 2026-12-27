@@ -5931,3 +5931,41 @@ class TestONoFechadoNaoReabrePelaEtiqueta:
             pad = udev.rodar(self._no(bus, produto, no, do_pad=True), raiz,
                              existentes={soquete, marca})
             assert da_sessao in pad.run
+
+    @pytest.mark.parametrize("regra", [REGRA_72, REGRA_73], ids=["72", "73"])
+    def test_a_regra_de_antes_ja_instalada_e_acusada_e_reabre(
+        self, tmp_path: Path, regra: Path
+    ) -> None:
+        instaladas = tmp_path / "rules.d"
+        instaladas.mkdir()
+        no_disco = instaladas / regra.name
+        nova = regra.read_text(encoding="utf-8")
+        de_antes = nova.replace(', RUN{builtin}:="path_id"', "")
+        funcoes = "".join(
+            f'source <(sed -n "/^{f}()/,/^}}/p" "{DOCTOR}"); '
+            for f in ("_regras_udev_em_ordem", "_a_regra_fecha_sem_travar")
+        )
+
+        def acusada(texto: str) -> bool:
+            no_disco.write_text(texto, encoding="utf-8")
+            r = subprocess.run(
+                ["bash", "-c", funcoes + '_a_regra_fecha_sem_travar "$1" "$2"', "-",
+                 regra.name, str(instaladas)],
+                capture_output=True, text=True, check=False,
+            )
+            assert r.stderr == ""
+            return r.returncode == 0
+
+        assert acusada(de_antes)
+        assert not acusada(nova)
+        aberta = tmp_path / "aberta.rules"
+        no_disco.write_text(de_antes, encoding="utf-8")
+        assert TestARegraFechaOsNosDeEntrada._abrir(no_disco, aberta).returncode == 0
+        fechadas = [ln for ln in _linhas_de_codigo(aberta) if 'TAG-="uaccess"' in ln]
+        assert fechadas == [ln for ln in _linhas_de_codigo(no_disco) if TESTE_DA_MARCA in ln]
+
+    def test_o_broker_parado_nao_deixa_o_soquete_que_fecha_o_no(self) -> None:
+        unidade = RAIZ / "assets" / "systemd" / "hefesto-hidraw-broker.socket"
+        (soquete,) = _diretivas(unidade, "ListenStream")
+        assert f'TEST=="{soquete}"' in REGRA_72.read_text(encoding="utf-8")
+        assert _diretivas(unidade, "RemoveOnStop") == ["yes"]
