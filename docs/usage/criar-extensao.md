@@ -74,9 +74,9 @@ extensão, a linha mais nova primeiro.
 | `MODOS_DO_GATILHO`, `FIM_DEPOIS_DO_INICIO`, `MODOS_DE_DEPURACAO_DO_GATILHO` | os modos do gatilho com a faixa de cada parâmetro, os modos em que o fim vem depois do início e os modos de depuração que o `Custom` recusa |
 | `GOLPES_POR_PADRAO`, `DURACAO_MAXIMA_MS`, `PADROES_POR_EXTENSAO`, `PRAZO_DO_PREPARO_S` | os tetos do contrato: golpes por padrão, a duração de um golpe, os padrões por extensão e o prazo do `preparar` |
 
-`python3 hefesto_mod.py versao` diz a versão do kit. Quando o Hefesto traz um kit novo, a cópia velha
-da pasta é a que o `mod validar` acusa. O kit 5 muda a espera do `porta.pedir`: a tarefa cancelada no instante em que a
-resposta chega para, também no Python 3.10 e no 3.11.
+`python3 hefesto_mod.py versao` diz a versão do kit. Quando o Hefesto traz um kit novo, a cópia velha da pasta é a que
+o `mod validar` acusa, e também a cópia editada, que diz o mesmo número e não é igual. O kit 5 muda a espera do
+`porta.pedir`: a tarefa cancelada no instante em que a resposta chega para, também no Python 3.10 e no 3.11.
 
 ### Ver a janela sem instalar
 

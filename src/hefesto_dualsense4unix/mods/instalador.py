@@ -1075,6 +1075,11 @@ def os_defeitos_da_pasta(pasta: Path) -> tuple[Manifesto, list[str], list[str]]:
         defeitos.append(
             f"o hefesto_mod.py da pasta é o kit {da_pasta} e este Hefesto traz o {do_pacote}: "
             "copie o arquivo de novo.")
+    elif da_pasta is not None and da_pasta == do_pacote and (
+            (pasta / "hefesto_mod.py").read_bytes() != ARQUIVO_DO_KIT.read_bytes()):
+        defeitos.append(
+            f"o hefesto_mod.py da pasta diz ser o kit {da_pasta} e não é a cópia do deste Hefesto: "
+            "copie o arquivo de novo.")
     return manifesto, defeitos, avisos
 
 

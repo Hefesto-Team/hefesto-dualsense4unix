@@ -18453,6 +18453,9 @@ def _estragada(pasta, estrago):
         (pasta / nome).write_text(texto, encoding="utf-8")
     if estrago == "kit velho":
         (pasta / "hefesto_mod.py").write_text("VERSAO_DO_KIT = 1\n", encoding="utf-8")
+    elif estrago == "kit mexido":
+        with (pasta / "hefesto_mod.py").open("ab") as copia:
+            copia.write(b"#")
     elif estrago == "importa por dentro":
         (pasta / "mais.py").write_text("import hefesto_dualsense4unix.mods.porta\n",
                                        encoding="utf-8")
@@ -18472,8 +18475,8 @@ SEM_O_TERMINAL = ("import runpy, sys; sys.modules.update(typer=None, rich=None);
 
 def test_o_conferidor_recusa_o_que_o_mod_validar_recusa(tmp_path):
     raiz = Path(__file__).resolve().parents[2]
-    reprovam = ("kit velho", "importa por dentro", "processo que falta", "sem manifesto",
-                "bloco sem tipo")
+    reprovam = ("kit velho", "kit mexido", "importa por dentro", "processo que falta",
+                "sem manifesto", "bloco sem tipo")
     for i, estrago in enumerate((*reprovam, "nenhum", "só aviso")):
         pasta = _estragada(_nova(tmp_path / str(i)), estrago)
         validar = _rodar("validar", str(pasta))
