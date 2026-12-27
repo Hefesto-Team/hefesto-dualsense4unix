@@ -621,10 +621,10 @@
    "antigos": []
   },
   {
-   "o_que": "o microfone filtrado leva o nome limpo",
+   "o_que": "o microfone filtrado guarda o nome que o jogo já gravou",
    "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
-   "de": "node.description = {q(descricao)} \"",
-   "para": "node.description = {q(descricao + ' (voz limpa)')} \"",
+   "de": "node.description = {q(descricao_da_voz(descricao))} \"",
+   "para": "node.description = {q(descricao)} \"",
    "antigos": []
   },
   {
@@ -656,7 +656,7 @@
    "antigos": []
   },
   {
-   "o_que": "o microfone sem filtro só some quando o filtrado existe",
+   "o_que": "o microfone sem filtro só some do menu quando o filtrado existe",
    "arquivo": "assets/wireplumber/hefesto-quem-ve-o-que.lua",
    "de": "    if r.vozes[marca] then\n",
    "para": "    if true then\n",
@@ -738,11 +738,32 @@
    "de": "    if antes[id] ~= agora[id] then\n",
    "para": "    if antes[id] ~= agora[id] and (antes[id] or some[id]) then\n",
    "antigos": []
+  },
+  {
+   "o_que": "o jogo vê o microfone sem filtro",
+   "arquivo": "assets/wireplumber/hefesto-quem-ve-o-que.lua",
+   "de": "  if r.crus_ao_todo >= #r.microfones then\n",
+   "para": "  for id in pairs (r.crus) do\n    some[id] = true\n  end\n  if r.crus_ao_todo >= #r.microfones then\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a entrada da placa só some com o microfone do Hefesto no ar",
+   "arquivo": "assets/wireplumber/hefesto-quem-ve-o-que.lua",
+   "de": "  if r.crus_ao_todo >= #r.microfones then\n",
+   "para": "  if true then\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o nome do microfone sem filtro cabe no menu do jogo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "PREFIXO_DO_CRU = \"Sem filtro: \"\n",
+   "para": "PREFIXO_DO_CRU = \"Microfone sem filtro: \"\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 335335,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia, a régua da saída escolhida que se lê na hora (315 406 letras). Em 26/12, a régua dos motores do som do jogo que nascem em zero (316 897 letras). Ainda em 26/12, a régua dos nomes do som, do rótulo sem acento e do nome dado ao controle (2 200 letras). No mesmo dia, a régua do curador da háptica que vê as placas (596 letras). No mesmo dia, a régua de quem vê cada nó de som (7328 letras). No mesmo dia, a régua do instalador que põe e tira a regra (2067 letras). No mesmo dia, a régua do uninstall que tira as peças do som (1379 letras). No mesmo dia, a régua do nó escondido que o fluxo do jogo usa (2177 letras). Em 27/12, a régua da permissão de base de cada cliente do som (2365 letras)."
+  "valor": 335710,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia, a régua da saída escolhida que se lê na hora (315 406 letras). Em 26/12, a régua dos motores do som do jogo que nascem em zero (316 897 letras). Ainda em 26/12, a régua dos nomes do som, do rótulo sem acento e do nome dado ao controle (2 200 letras). No mesmo dia, a régua do curador da háptica que vê as placas (596 letras). No mesmo dia, a régua de quem vê cada nó de som (7328 letras). No mesmo dia, a régua do instalador que põe e tira a regra (2067 letras). No mesmo dia, a régua do uninstall que tira as peças do som (1379 letras). No mesmo dia, a régua do nó escondido que o fluxo do jogo usa (2177 letras). Em 27/12, a régua da permissão de base de cada cliente do som (2365 letras). No mesmo dia, a régua do microfone sem filtro à vista do jogo (375 letras)."
  }
 }

@@ -65,7 +65,7 @@ local function da_placa (props, classe)
 end
 
 local function retrato ()
-  local r = { crus = {}, vozes = {}, vozes_ao_todo = 0, caixas = 0,
+  local r = { crus = {}, vozes = {}, crus_ao_todo = 0, caixas = 0,
               hapticas = {}, placas = {}, microfones = {}, pecas = {} }
   for no in nos:iterate () do
     local props = no.properties
@@ -75,9 +75,9 @@ local function retrato ()
     local cru = nome:match ("^hefesto_mic_(.+)$")
     if voz then
       r.vozes[voz] = true
-      r.vozes_ao_todo = r.vozes_ao_todo + 1
     elseif cru then
       r.crus[id] = cru
+      r.crus_ao_todo = r.crus_ao_todo + 1
       table.insert (r.pecas, id)
     elseif nome:find ("^hefesto_som_") then
       r.caixas = r.caixas + 1
@@ -97,17 +97,17 @@ end
 
 local function o_que_some (r, props)
   local some = {}
-  for id, marca in pairs (r.crus) do
-    if r.vozes[marca] then
-      some[id] = true
-    end
-  end
-  if r.vozes_ao_todo >= #r.microfones then
+  if r.crus_ao_todo >= #r.microfones then
     for _, id in ipairs (r.microfones) do
       some[id] = true
     end
   end
   if e_menu (props) then
+    for id, marca in pairs (r.crus) do
+      if r.vozes[marca] then
+        some[id] = true
+      end
+    end
     for _, id in ipairs (r.hapticas) do
       some[id] = true
     end

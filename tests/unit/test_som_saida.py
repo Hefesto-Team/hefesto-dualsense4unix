@@ -8032,13 +8032,26 @@ def test_o_nome_dado_ao_controle_e_o_que_o_som_mostra(
     assert bt.rotulo_envelheceu(f"{peca} do Controle 3 {SONY}", dito) is (no_som != "do Controle")
 
 
-def test_o_microfone_que_o_jogo_ve_e_um_so_e_o_cru_diz_que_nao_tem_filtro() -> None:
+LETRAS_NO_MENU_DO_JOGO = 28
+
+
+@pytest.mark.parametrize(("dado", "no_cru"), [
+    ("", "Sem filtro: Controle 1"), ("Roxinho", "Sem filtro: Roxinho 1"),
+    ("Controle Da Sala De Estar", "Sem filtro: Controle Da Sa 1"),
+])
+def test_o_jogo_distingue_o_cru_e_o_microfone_que_ele_guardou_segue_valendo(
+    dado: str, no_cru: str, dados: dict[str, str]
+) -> None:
     cru = f"hefesto_mic_{marca_do_aparelho(MESA_DOS_NOMES[0])}"
-    dito = f"Microfone do Controle 1 {SONY}"
+    dados[MESA_DOS_NOMES[0]] = dado
+    dito = bt.descricao_do_microfone(MESA_DOS_NOMES[0])
+    if not dado:
+        assert dito == f"Microfone do Controle 1 {SONY}"
     voz = microfone_filtrado.nome_da_voz(cru)
     assert voz.startswith("hefesto_mic_voz_")
-    assert f'node.name = "{voz}" node.description = "{dito}"' in microfone_filtrado.conf_do_filtro(cru, dito)
-    assert microfone_filtrado.descricao_do_canal(cru, dito) == "Microfone do Controle 1 (sem filtro)"
+    assert f'node.name = "{voz}" node.description = "{dito} (voz limpa)"' in microfone_filtrado.conf_do_filtro(cru, dito)
+    assert microfone_filtrado.descricao_do_canal(cru, dito) == no_cru
+    assert len(no_cru) <= LETRAS_NO_MENU_DO_JOGO
     assert microfone_filtrado.descricao_do_canal("hefesto_dualsense_bt_x", dito) == dito
 
 
@@ -8224,12 +8237,12 @@ def test_cada_um_ve_so_o_que_e_dele(mesa: tuple[bool, ...], clientes_antes: bool
     nos = [no for posto in postos for no in posto.values()]
     fora = _o_que_some(tmp_path, *(CLIENTES + nos if clientes_antes else nos + CLIENTES))
     dos = {peca: {p[peca][1] for p in postos if peca in p} for peca in ("cru", "motores", "placa", "entrada")}
-    assert fora[JOGO_DOS_NOMES] == dos["cru"] | dos["entrada"]
+    assert fora[JOGO_DOS_NOMES] == dos["entrada"]
     assert fora[MENU] == dos["cru"] | dos["entrada"] | dos["motores"] | dos["placa"]
     assert fora[CASA] == fora[NATIVO] == set()
 
 
-@pytest.mark.parametrize(("sai", "volta"), [("voz", {"cru", "entrada"}), ("som", {"placa"})])
+@pytest.mark.parametrize(("sai", "volta"), [("voz", {"cru"}), ("cru", {"cru", "entrada"}), ("som", {"placa"})])
 def test_sem_o_no_que_substitui_o_escondido_volta(sai: str, volta: set[str], tmp_path: Path) -> None:
     nos = _nos(1, True)
     fora = _o_que_some(tmp_path, *CLIENTES, *nos.values(), ("sai", nos[sai][1]))
@@ -8252,9 +8265,9 @@ def test_o_cliente_restrito_fica_com_a_permissao_que_tinha(dele: str, regra: str
 
 def test_o_no_que_volta_volta_com_a_base_do_cliente(tmp_path: Path) -> None:
     nos = _nos(1, True)
-    vida = [*CLIENTES, *nos.values(), ("sai", nos["voz"][1])]
+    vida = [*CLIENTES, *nos.values(), ("sai", nos["cru"][1])]
     for regra, base in (("", "all"), ("default_permissions=rx", "rx")):
-        assert _permissoes(tmp_path, *vida, regra=regra)[JOGO_DOS_NOMES][nos["cru"][1]] == base
+        assert _permissoes(tmp_path, *vida, regra=regra)[JOGO_DOS_NOMES][nos["entrada"][1]] == base
 
 
 def test_o_roteiro_que_volta_desfaz_o_que_o_morto_deixou_escondido(tmp_path: Path) -> None:
@@ -8263,14 +8276,14 @@ def test_o_roteiro_que_volta_desfaz_o_que_o_morto_deixou_escondido(tmp_path: Pat
     assert ditos[nos["motores"][1]] == ditos[nos["placa"][1]] == "all"
 
 
-@pytest.mark.parametrize("peca", ["cru", "entrada"])
-def test_o_no_escondido_que_o_fluxo_do_jogo_usa_aparece_so_para_ele(peca: str, tmp_path: Path) -> None:
+def test_o_no_escondido_que_o_fluxo_do_jogo_usa_aparece_so_para_ele(tmp_path: Path) -> None:
+    peca = "entrada"
     nos = _nos(1, True)
     outro = 5
     antes = [*CLIENTES, ("cliente", outro, "outro.exe", PULSE, ""), *nos.values()]
     usa = [("fluxo", 801, JOGO_DOS_NOMES), ("escolhe", 801, nos[peca][1])]
     chega = list(_nos(2, False).values())
-    todos = {nos["cru"][1], nos["entrada"][1]}
+    todos = {nos["entrada"][1]}
     fora = _o_que_some(tmp_path, *antes, *usa)
     assert fora[JOGO_DOS_NOMES] == todos - {nos[peca][1]} and fora[outro] == todos
     fora = _o_que_some(tmp_path, *antes, *usa, *chega)
