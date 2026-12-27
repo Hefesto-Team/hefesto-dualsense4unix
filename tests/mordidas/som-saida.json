@@ -630,8 +630,8 @@
   {
    "o_que": "o curador da háptica no lançamento do jogo vê as placas",
    "arquivo": "src/hefesto_dualsense4unix/integrations/audio_ks_dualsense.py",
-   "de": ", \"PULSE_PROP\": \"hefesto.interno=1\"}",
-   "para": "}",
+   "de": "            env={**os.environ, \"LC_ALL\": \"C\", \"PULSE_PROP\": \"hefesto.interno=1\"},\n",
+   "para": "            env={**os.environ, \"LC_ALL\": \"C\"},\n",
    "antigos": []
   },
   {
