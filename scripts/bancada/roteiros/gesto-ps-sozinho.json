@@ -1,0 +1,12 @@
+{
+ "mesa": [{"lugar": 1, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
+  {"faz": "servico.modo", "valores": {"modo": "dualsense"}},
+  {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 10},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "ps"}, "por_s": 0.2},
+  {"canal": "unidade.diario", "igual": "ps_solo_released", "ate_s": 5},
+  {"canal": "unidade.diario", "igual": "gesto_fez", "ate_s": 5}
+ ]
+}

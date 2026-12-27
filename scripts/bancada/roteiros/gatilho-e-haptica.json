@@ -1,0 +1,33 @@
+{
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "controle.sai", "em": 2},
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
+  {"faz": "controle.volta", "em": 2},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 30},
+  {"faz": "servico.modo", "valores": {"modo": "dualsense"}},
+  {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 10},
+  {"canal": "no.pads", "igual": 2, "ate_s": 30},
+  {"faz": "jogo.abre", "valores": {"le": "hidraw"}},
+  {"canal": "jogo.le", "minimo": 2, "ate_s": 20},
+  {"faz": "jogo.gatilho", "em": 1, "valores": {"lado": "direito", "efeito": "Weapon", "parametros": [3, 6, 128]}},
+  {"canal": "gatilho.direito", "em": 1, "igual": "arma", "ate_s": 5},
+  {"canal": "gatilho.direito.forca", "em": 1, "igual": 0.5, "ate_s": 5},
+  {"canal": "gatilho.direito.forca", "em": 2, "igual": 0.5, "ausente": true, "ate_s": 0.5},
+  {"faz": "jogo.vibra", "em": 1, "valores": {"forte": 200, "fraca": 100}},
+  {"canal": "vibracao", "em": 1, "minimo": 1, "ate_s": 5},
+  {"canal": "vibracao", "em": 2, "minimo": 1, "ausente": true, "ate_s": 0.5},
+  {"faz": "jogo.vibra", "em": 1, "valores": {"forte": 0, "fraca": 0}},
+  {"canal": "vibracao", "em": 1, "igual": 0, "ate_s": 5},
+  {"faz": "jogo.gatilho", "em": 2, "valores": {"lado": "direito", "efeito": "Weapon", "parametros": [3, 6, 200]}},
+  {"canal": "gatilho.direito", "em": 2, "igual": "arma", "ate_s": 5},
+  {"canal": "gatilho.direito.forca", "em": 2, "igual": 0.75, "ate_s": 5},
+  {"canal": "gatilho.direito.forca", "em": 1, "igual": 0.75, "ausente": true, "ate_s": 0.5},
+  {"faz": "jogo.vibra", "em": 2, "valores": {"forte": 200, "fraca": 100}},
+  {"canal": "vibracao", "em": 2, "minimo": 1, "ate_s": 5},
+  {"canal": "vibracao", "em": 1, "minimo": 1, "ausente": true, "ate_s": 0.5},
+  {"faz": "jogo.vibra", "em": 2, "valores": {"forte": 0, "fraca": 0}},
+  {"canal": "vibracao", "em": 2, "igual": 0, "ate_s": 5}
+ ]
+}

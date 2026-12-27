@@ -2995,6 +2995,12 @@ def test_ar_a_mesa_chega_pelo_ar():
         ("ar.sobe", None), ("ar.pareia", 3), ("ar.pareia", 1), ("ar.sai", 1)]
 
 
+@pytest.mark.parametrize("onde", (CENARIOS.parent / "roteiros").glob("*.json"), ids=lambda onde: onde.stem)
+def test_ar_o_roteiro_pronto_tem_quem_o_faca(onde):
+    lido = operar.ler_o_roteiro(json.loads(onde.read_text()), "ar")
+    assert not operar.sem_dono(lido, rodar.juntar())
+
+
 def test_ar_o_comando_quebrado_nao_reprova(monkeypatch, tmp_path, capfd):
     monkeypatch.setattr(operar, "pedir", lambda *_: 1 / 0)
     assert operar.main(["--roteiro", "x", "--saida", str(tmp_path)]) == 76

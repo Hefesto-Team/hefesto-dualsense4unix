@@ -1,0 +1,17 @@
+{
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "roteiro": [
+  {"faz": "som.cala", "por_s": 6},
+  {"canal": "som.saida_padrao", "igual": "computador", "ate_s": 15},
+  {"faz": "som.toca", "valores": {"sinal": "surround"}},
+  {"canal": "som.nivel", "minimo": -60, "ate_s": 15},
+  {"canal": "haptica.nivel", "em": 1, "maximo": -100, "ate_s": 12},
+  {"faz": "som.escolhe", "em": 1},
+  {"canal": "som.saida_padrao", "igual": "controle", "ate_s": 12},
+  {"faz": "som.toca", "em": 1, "valores": {"sinal": "varredura", "s": 3}},
+  {"canal": "som.nivel", "em": 1, "minimo": -20, "ate_s": 12},
+  {"canal": "som.estalo", "em": 1, "maximo": 0, "ate_s": 12},
+  {"canal": "som.corte_ms", "em": 1, "maximo": 0, "ate_s": 12},
+  {"canal": "som.semelhanca", "em": 1, "minimo": 0.95, "ate_s": 12}
+ ]
+}

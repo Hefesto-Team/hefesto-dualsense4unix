@@ -2425,6 +2425,13 @@
    "de": "    return controle.endereco if controle else endereco_do_lugar(lugar)\n",
    "para": "    return endereco_do_lugar(lugar)\n",
    "antigos": []
+  },
+  {
+   "o_que": "o roteiro pronto só pede o canal que a bancada sabe ler",
+   "arquivo": "scripts/bancada/roteiros/gesto-combo.json",
+   "de": "\"canal\": \"ipc.modo\", \"igual\": \"xbox\"",
+   "para": "\"canal\": \"ipc.mudo\", \"igual\": \"xbox\"",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
