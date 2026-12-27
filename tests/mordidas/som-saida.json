@@ -838,7 +838,10 @@
    "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
    "de": " if limpa.startswith(SEM_NOME_DADO) else limpa\n",
    "para": "\n",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_som_saida.py::test_o_jogo_distingue_o_cru_e_o_microfone_que_ele_guardou_segue_valendo"
+   ]
   }
  ],
  "nao_mordem": [],
