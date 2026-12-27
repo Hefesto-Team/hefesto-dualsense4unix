@@ -4371,7 +4371,7 @@ def html_da_descoberta(campos: dict[str, str], giro: str) -> str:
         "</div>"
         + trilha
         + f'<div class="tn-corpo df-corpo"><div class="df-cena">{gesto}{do_wifi}'
-        f'<span class="df-giro" role="img" aria-label="Medindo" style="--giro:{giro}"></span></div>'
+        f'<span class="df-giro" role="img" aria-label="Medindo" style="--giro:{_x(giro)}"></span></div>'
         f'<div class="df-falas">{falas(receptor_sem_fio.FALA_DO_PASSO, "receptor")}'
         f'{falas(so_do_receptor, "receptor")}{falas(FALA_DO_WIFI, "wifi")}'
         '<div class="df-fim" data-campo="descoberta-fim" data-hef-alvo="html">'

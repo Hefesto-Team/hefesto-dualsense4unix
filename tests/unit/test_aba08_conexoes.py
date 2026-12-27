@@ -5831,7 +5831,9 @@ LER_A_JANELA_DA_FAIXA = r"""(function(){
     && getComputedStyle(e).visibility !== 'hidden'; };
   var lista = function(sel){ return Array.prototype.filter.call(cx.querySelectorAll(sel), ve)
     .map(function(e){ return e.innerText.trim().replace(/\s*\n+\s*/g, ' | '); }); };
-  return JSON.stringify({aberta: ve(cx), falas: lista('.df-fala'), botoes: lista('.tn-rod .btn')});
+  var giro = getComputedStyle(cx.querySelector('.df-giro'));
+  return JSON.stringify({aberta: ve(cx), falas: lista('.df-fala'), botoes: lista('.tn-rod .btn'),
+    giro: giro.opacity === '1' && giro.backgroundImage.slice(0, 24)});
 })()"""
 
 
@@ -5851,7 +5853,9 @@ def test_a_janela_da_faixa_fala_aos_20_s_e_fica_aberta_no_prazo_com_a_causa():
     saiu.iniciar(CHAVE_DO_DONGLE, 0.0)
     saiu.andar(rsf.ESPERA_DO_GESTO_S, _sem_mapa, True)
     passos.append(_a_janela_em(_descoberta_em_campos(saiu)))
-    antes, longa, nao_voltou, nao_saiu = _no_webkit(PAGINA_aprovado, VISTA, passos)
+    passos.append(_a_janela_em({**_descoberta_em_campos(saiu), "descoberta-passo": rsf.PASSO_MEDINDO_SEM}))
+    antes, longa, nao_voltou, nao_saiu, medindo = _no_webkit(PAGINA_aprovado, VISTA, passos)
+    assert (antes["giro"], medindo["giro"]) == (False, 'url("data:image/svg+xml,')
     assert antes["falas"] == ["Ponha o receptor de volta | Na mesma entrada USB."]
     assert longa["falas"] == ["Nada chegou ainda | Encaixe até o fim. Qualquer entrada USB serve."]
     assert antes["botoes"] == longa["botoes"] == ["Cancelar"]
