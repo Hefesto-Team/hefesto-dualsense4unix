@@ -1517,14 +1517,70 @@ def test_a_carona_leva_o_ambiente_a_copia_do_jogo(tmp_path):
     assert pares["MANGOHUD"] == "1"
 
 
-@pytest.mark.usefixtures("_lar_l6")
-def test_a_carona_nao_grava_o_que_so_vale_com_o_servico_de_pe(tmp_path):
+_SAIDA_DO_GE = "PROTON_DUALSENSE_BT_HAPTICS"
+
+
+def _a_saida_do_ge_em(copia: Path) -> list[str | None]:
+    casa = json.loads((copia.parent.parent / "config.json").read_text())["defaultSettings"]
+    caixa = _caixa(Path.home())
+    linhas = caixa.read_text().splitlines() if caixa.is_file() else []
+    return [_pares(copia).get(_SAIDA_DO_GE),
+            {e["key"]: e["value"] for e in casa["enviromentOptions"]}.get(_SAIDA_DO_GE),
+            next((x.partition("=")[2] for x in linhas if x.startswith(_SAIDA_DO_GE)), None)]
+
+
+def _desinstalar_l6(amb: Path) -> int:
+    return cpe.main(["--desfazer", "--lar", str(Path.home()), "--pasta-do-ambiente", str(amb)])
+
+
+@pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas", "_lar_l6")
+@pytest.mark.parametrize("no_ambiente", [True, False])
+def test_a_saida_do_ge_se_grava_no_heroic_e_no_lutris_e_o_uninstall_tira(tmp_path, no_ambiente):
     copia = _heroic_l6()
-    amb = _ponte(tmp_path, (*_PONTE_L6, ("PROTON_DUALSENSE_BT_HAPTICS", "0")))
+    _flatpak(Path.home(), _LUTRIS)
+    amb = _ponte(tmp_path, (*_PONTE_L6, *(((_SAIDA_DO_GE, "0"),) if no_ambiente else ())))
     _carona_l6(tmp_path, amb)
-    assert _MHWILDS[0] in _pares(copia)
+    assert _a_saida_do_ge_em(copia) == ["0", "0", "0"]
+    assert _desinstalar_l6(amb) == 0
+    assert _a_saida_do_ge_em(copia) == [None, None, None]
+    assert _pares(copia)["MANGOHUD"] == "1"
+
+
+@pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas", "_lar_l6")
+@pytest.mark.parametrize("valor", ["1", "0"])
+def test_a_saida_do_ge_que_a_pessoa_escreveu_fica(tmp_path, valor):
+    copia = _heroic_l6(copia=(*_COPIA_VELHA, (_SAIDA_DO_GE, valor)))
     casa = copia.parent.parent / "config.json"
-    assert "PROTON_DUALSENSE_BT_HAPTICS" not in copia.read_text() + casa.read_text()
+    casa.write_text(json.dumps(
+        {"defaultSettings": {"enviromentOptions": _lista((*_COPIA_VELHA, (_SAIDA_DO_GE, valor)))}}))
+    _flatpak(Path.home(), _LUTRIS)
+    _caixa(Path.home()).parent.mkdir(parents=True, exist_ok=True)
+    _caixa(Path.home()).write_text(f"[Environment]\n{_SAIDA_DO_GE}={valor}\n")
+    amb = _ponte(tmp_path)
+    _carona_l6(tmp_path, amb)
+    _carona_l6(tmp_path, amb)
+    assert _a_saida_do_ge_em(copia) == [valor] * 3
+    assert _desinstalar_l6(amb) == 0
+    assert _a_saida_do_ge_em(copia) == [valor] * 3
+
+
+@pytest.mark.usefixtures("_lar_l6")
+def test_o_jogo_do_heroic_excluido_perde_a_saida_do_ge(tmp_path):
+    copia = _heroic_l6()
+    amb = _ponte(tmp_path)
+    _carona_l6(tmp_path, amb)
+    assert _pares(copia)[_SAIDA_DO_GE] == "0"
+    assert antiga.adicionar(_CHAVE, lancador="heroic", nome="Guardiões") == "adicionado"
+    _carona_l6(tmp_path, amb)
+    assert _SAIDA_DO_GE not in _pares(copia)
+
+
+@pytest.mark.usefixtures("_as_extensoes_de_caixa_ligadas")
+def test_o_jogo_do_lutris_excluido_nao_herda_a_saida_do_ge(_lar):
+    yml = _lutris_flatpak(_lar)
+    _carona(_lar)
+    assert antiga.adicionar(_JANELA, lancador="lutris", nome="Recettear", lar=_lar) == "adicionado"
+    assert _env_do_yml(yml).get(_SAIDA_DO_GE) == ""
 
 
 @pytest.mark.usefixtures("_lar_l6")
@@ -1855,14 +1911,13 @@ def test_as_copias_da_lista_de_variaveis_seguem_a_fonte():
     fonte = set(envs_do_lancamento.ENV_ALLOWLIST)
     da_carona = {chave for chave, _valor in cura_por_estrada.CORRECOES_DA_CARONA}
     do_usuario = cura_por_estrada.PODEM_SER_DO_USUARIO
-    na_copia = fonte - envs_do_lancamento.SO_COM_O_SERVICO_DE_PE
 
     assert len(fonte) == len(envs_do_lancamento.ENV_ALLOWLIST)
     assert le.ENV_ALLOWLIST is envs_do_lancamento.ENV_ALLOWLIST
     assert do_usuario <= fonte
-    assert na_copia - do_usuario == cura_por_estrada._DO_PRODUTO_SEM_REGISTRO
-    assert set(memoria_dos_controles.VARIAVEIS_DO_PRODUTO) == na_copia | da_carona
-    assert len(memoria_dos_controles.VARIAVEIS_DO_PRODUTO) == len(na_copia | da_carona)
+    assert fonte - do_usuario - da_carona == cura_por_estrada._DO_PRODUTO_SEM_REGISTRO
+    assert set(memoria_dos_controles.VARIAVEIS_DO_PRODUTO) == fonte | da_carona
+    assert len(memoria_dos_controles.VARIAVEIS_DO_PRODUTO) == len(fonte | da_carona)
     assert do_usuario | da_carona == memoria_dos_controles._VARIAVEIS_QUE_PODEM_SER_DO_USUARIO
 
     lancador = (Path(__file__).resolve().parents[2] / "assets" / "hefesto-launch.sh").read_text(encoding="utf-8")

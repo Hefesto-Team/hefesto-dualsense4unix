@@ -24,6 +24,8 @@ except ImportError:  # pragma: no cover
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     from hefesto_dualsense4unix.integrations import sandbox_dos_lancadores as _caixa
 
+from hefesto_dualsense4unix.integrations.envs_do_lancamento import SAIDA_DO_GE_PARA_O_FISICO
+
 HEROIC_CONFIG = "heroic-config"
 FLATPAK_OVERRIDE = "flatpak-override"
 
@@ -48,7 +50,8 @@ _DO_PRODUTO_SEM_REGISTRO: frozenset[str] = frozenset({
     "PROTON_ENABLE_MHWILDS_USB_AUDIO",
 })
 
-CORRECOES_DA_CARONA: tuple[tuple[str, str], ...] = (("PROTON_USE_XALIA", "0"),)
+CORRECOES_DA_CARONA: tuple[tuple[str, str], ...] = (
+    ("PROTON_USE_XALIA", "0"), (SAIDA_DO_GE_PARA_O_FISICO, "0"))
 
 DO_USUARIO_MANDA: frozenset[str] = frozenset(k for k, _ in CORRECOES_DA_CARONA)
 
@@ -84,9 +87,7 @@ def ambiente_da_ponte(pasta: Path | None = None) -> dict[str, str]:
 
 
 def ambiente_da_carona(pasta: Path | None = None) -> dict[str, str]:
-    from hefesto_dualsense4unix.integrations.envs_do_lancamento import SO_COM_O_SERVICO_DE_PE
-
-    ponte = {k: v for k, v in ambiente_da_ponte(pasta).items() if k not in SO_COM_O_SERVICO_DE_PE}
+    ponte = ambiente_da_ponte(pasta)
     return {**ponte, **dict(CORRECOES_DA_CARONA)} if ponte else {}
 
 
