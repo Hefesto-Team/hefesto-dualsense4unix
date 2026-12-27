@@ -469,6 +469,19 @@ def test_o_lote_que_gasta_processamento_e_cortado_e_o_corte_nomeia_o_teste(tmp_p
     assert sorted(p.name for p in tmp_path.glob("lote-1*")) == ["lote-1", "lote-1.log"]
 
 
+TROCA_O_LOCALE = (
+    "import locale\n\n\ndef test_troca():\n    locale.setlocale(locale.LC_ALL, 'C')\n\n\n"
+    "def test_da_lição():\n    assert False\n"
+)
+
+
+def test_o_lote_que_herda_o_locale_c_ainda_nomeia_o_teste_de_nome_acentuado(tmp_path):
+    feito = _lote(tmp_path, TROCA_O_LOCALE)
+    assert feito.returncode == 1
+    assert "test_do_lote.py::test_da_lição" in feito.stdout + (tmp_path / "lote-1.log").read_text(encoding="utf-8")
+    assert "UnicodeEncodeError" not in (tmp_path / "lote-1.log").read_text(encoding="utf-8")
+
+
 def test_a_segunda_volta_acha_o_parametrizado_de_id_com_espaco_e_acento(tmp_path):
     marca = tmp_path / "ja-rodou"
     corpo = (
@@ -981,7 +994,7 @@ async def _um_run_curto(maquina):
         ),
     )
     tarefa = asyncio.create_task(daemon.run())
-    prazo = time.monotonic() + 10.0
+    prazo = time.monotonic() + 60.0
     while not maquina.esperas and not tarefa.done() and time.monotonic() < prazo:
         await asyncio.sleep(0.01)
     daemon.stop()

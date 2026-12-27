@@ -20,7 +20,7 @@ def pytest_configure(config):
     RAIZ[0] = str(config.rootpath)
 def pytest_runtest_logstart(nodeid, location):
     if MARCA:
-        with open(MARCA, "w") as f:
+        with open(MARCA, "w", encoding="utf-8") as f:
             f.write(nodeid)
 def anotar(sufixo, no, *mais):
     if not CONTA:

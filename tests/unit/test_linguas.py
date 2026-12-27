@@ -3,9 +3,12 @@ from __future__ import annotations
 import gettext
 import importlib.util
 import json
+import locale
+import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -34,12 +37,27 @@ acentuacao = _do_script("validar_acentuacao", "validar-acentuacao.py")
 
 
 @pytest.fixture(autouse=True)
-def _a_lingua_volta(monkeypatch: pytest.MonkeyPatch) -> None:
+def _a_lingua_volta(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(i18n, "_em_uso", None)
     monkeypatch.setattr(i18n, "_tradutor", None)
     monkeypatch.setattr(i18n, "_inscritos", [])
     for nome in i18n.DO_SISTEMA:
         monkeypatch.delenv(nome, raising=False)
+    antes = locale.setlocale(locale.LC_ALL)
+    yield
+    locale.setlocale(locale.LC_ALL, antes)
+
+
+def test_o_locale_que_o_gtk_deixa_sem_lang_nao_passa_ao_teste_seguinte(tmp_path: Path) -> None:
+    dois = tmp_path / "test_dois.py"
+    dois.write_text(
+        "import locale\n\nfrom tests.unit.test_linguas import _a_lingua_volta\n\n\n"
+        "def test_a_troca(_a_lingua_volta):\n    locale.setlocale(locale.LC_ALL, 'C')\n\n\n"
+        "def test_b_seguinte():\n    assert locale.getencoding() == 'UTF-8'\n", encoding="utf-8")
+    feito = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--rootdir", str(tmp_path),
+                            "-c", "/dev/null", str(dois)], cwd=RAIZ, capture_output=True, text=True, timeout=120,
+                           encoding="utf-8", env={**os.environ, "LC_ALL": "C.UTF-8", "PYTHONPATH": f"{RAIZ}/src:{RAIZ}"})
+    assert feito.returncode == 0 and "2 passed" in feito.stdout, feito.stdout + feito.stderr
 
 
 def _catalogo(frases: dict[Any, str]) -> gettext.GNUTranslations:

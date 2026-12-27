@@ -244,6 +244,13 @@
    "de": "            if not texto[k].isspace():",
    "para": "            if texto[k] != \"\\n\":",
    "antigos": []
+  },
+  {
+   "o_que": "o teste das línguas deixa o locale C ao teste seguinte",
+   "arquivo": "tests/unit/test_linguas.py",
+   "de": "    locale.setlocale(locale.LC_ALL, antes)\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": []
