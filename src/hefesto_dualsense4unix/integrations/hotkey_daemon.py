@@ -97,6 +97,7 @@ class _Aperto:
     borda: int = 0
     volta: int = -1
     visto_em: float = 0.0
+    borda_em: float = 0.0
 
 
 @dataclass
@@ -235,8 +236,10 @@ class HotkeyManager:
         antes, aperto.visto_em = aperto.visto_em, t
         aperto.leitor, aperto.volta = leitor, self.volta
         novas = [b for b in bordas if b[0] > aperto.borda]
-        if not seguida or not novas:
-            aperto.borda = bordas[-1][0] if bordas else 0
+        if not seguida:
+            aperto.borda, aperto.borda_em = bordas[-1][0] if bordas else 0, t
+            return []
+        if not novas:
             return []
         mexidos = {nome for _numero, nome, _apertou, _quando in novas}
         da_parede = t - self.relogio_da_borda()
@@ -244,7 +247,7 @@ class HotkeyManager:
         passos: list[tuple[frozenset[str], float]] = []
         ate = 0
         for i, (_numero, nome, apertou, quando) in enumerate(novas, 1):
-            instante = min(t, max(antes, quando + da_parede))
+            instante = min(t, max(aperto.borda_em, quando + da_parede))
             passos.append((botoes, instante))
             botoes = botoes | {nome} if apertou else botoes - {nome}
             passos.append((botoes, instante))
@@ -254,7 +257,9 @@ class HotkeyManager:
             return []
         ate = ate or len(novas)
         aperto.borda = novas[ate - 1][0]
-        return passos[:2 * ate] if t - antes > PARADA_DO_LACO_S else []
+        em_dia = t - min(antes, passos[0][1]) <= PARADA_DO_LACO_S
+        aperto.borda_em = t if em_dia else passos[2 * ate - 1][1]
+        return [] if em_dia else passos[:2 * ate]
 
     def _aperto_de(self, de: str | None) -> _Aperto:
         with self._trava_dos_apertos:

@@ -10313,6 +10313,16 @@ def test_o_aperto_solto_na_parada_dura_o_que_durou_na_mao(monkeypatch, lugar):
 
 
 @LUGARES
+@pytest.mark.parametrize("ate,esperado", [(10.3, ["ps"]), (11.2, [])])
+def test_o_aperto_que_o_leitor_entrega_tarde_dura_o_que_durou(monkeypatch, lugar, ate, esperado):
+    laco = _LacoDosGestos(monkeypatch, lugar)
+    for n in range(1, 101):
+        laco.volta(10 + n * 0.016)
+    laco.chega(*_toque(ecodes.BTN_MODE, 10.1, ate))
+    assert laco.volta(11.616) == esperado, O_APERTO_NA_PARADA
+
+
+@LUGARES
 def test_o_aperto_da_pausa_nao_vira_gesto_atrasado(monkeypatch, lugar):
     laco = _LacoDosGestos(monkeypatch, lugar)
     laco.chega(*_toque(ecodes.BTN_MODE, 10.1, 10.3))
