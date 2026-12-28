@@ -464,6 +464,19 @@ def glifo(nome: str, tam: int = 24) -> str:
     i = x.index(">", x.index("<svg "))
     return f'{x[:i + 1]}<title>{html.escape(titulo)}</title>{x[i + 1:]}'
 
+def deslizante_da_casa(alvo):
+    nos = alvo.split(",")
+    def de(sufixo):
+        return ",".join(a + sufixo for a in nos)
+    return f"""  {alvo}{{appearance:none;-webkit-appearance:none;margin:0;padding:0;border:0;overflow:hidden;
+    background:linear-gradient(var(--sel-bg),var(--sel-bg)) center/100% 9px no-repeat;border-radius:5px;cursor:grab}}
+  {de("::-webkit-slider-runnable-track")}{{height:17px;background:transparent}}
+  {de("::-webkit-slider-thumb")}{{appearance:none;-webkit-appearance:none;box-sizing:border-box;width:17px;height:17px;
+    border-radius:50%;background:var(--pink);border:2px solid var(--panel)}}
+  {de(":focus-visible")}{{outline:2px solid var(--purple);outline-offset:2px}}
+"""
+
+
 CSS_GLIFO = """  .gl{display:inline-block;vertical-align:-6px;flex:0 0 auto}
   .gls{display:inline-flex;align-items:center;gap:5px}
   .gls .mais{color:var(--fg);font-size:var(--letra-1);margin:0 1px}

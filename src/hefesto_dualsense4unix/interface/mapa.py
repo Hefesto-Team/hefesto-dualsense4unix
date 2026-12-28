@@ -656,6 +656,15 @@ CSS_TELA = """
     background:transparent;color:var(--texto-suave);font:var(--letra-2) var(--f);cursor:pointer;text-decoration:none}
   .btn2.amarelo{border-color:var(--yellow);color:var(--yellow)}
   .btn2.roxo{border-color:var(--purple);color:var(--purple)}
+  .voltar2{flex:none;white-space:nowrap}
+  .mc-lado,.mc-baixo{container:teclas / inline-size;font-size:var(--letra-1)}
+  .mc-baixo .b2-nm{width:auto;min-width:58px}
+  @media (max-width:1000px){.mc-baixo .b2-nm{width:auto;min-width:60px}}
+  @container teclas (max-width:19em){
+    .mc-lado .b2{grid-template-columns:90px minmax(0,1fr);gap:4px;padding:0 4px}
+    .mc-lado .b2-gl{display:none}
+    .mc-lado .b2-val{padding:0 5px}
+  }
 """
 
 _PINTA = (":is(.peca, rect, circle, path, ellipse):not(.sem-tinta)"

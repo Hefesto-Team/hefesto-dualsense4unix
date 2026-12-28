@@ -537,6 +537,12 @@
 </style>
 <style data-todo-css="sem-rolagem">
   .pagina > .corpo { padding-bottom: 32px }
+  .palco > .bandeja .lista { container: cadeia / inline-size; font-size: var(--letra-1); }
+  @container cadeia (max-width: 17em) {
+    .bandeja .chip .txt > span:not(.enlace) { display: none; }
+    .bandeja .chip .txt > b, .bandeja .chip .txt > b:has(+ span:not(.enlace)) { max-width: 100%; white-space: normal; }
+    .bandeja .chip .txt span.enlace { white-space: normal; line-height: 1.15; }
+  }
 </style>
 <style id="base-comum">
 __BASE_COMUM_CSS__</style>

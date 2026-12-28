@@ -316,6 +316,9 @@ CSS = """
 .hp .bv-pag-rod .bv-btn{margin-left:auto;min-width:172px}
 @media (max-width:1100px){.hp .bv-tres{gap:10px;padding:12px 14px}
   .hp .bv-cartao{padding:12px 11px 10px}.hp .bv-cartao .bv-seg button{padding:0 9px}}
+.hp .bv-feitas{container:entradas / inline-size;font-size:var(--letra-1);max-height:max(196px,16.5em)}
+@container entradas (max-width:26em){.hp .bv-feitas li .lado,.hp .bv-feitas li .usb{display:none}
+  .hp .bv-feitas li .v{margin-left:auto}}
 """
 
 

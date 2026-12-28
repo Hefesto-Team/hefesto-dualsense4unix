@@ -214,7 +214,7 @@ CSS = CSS_GLIFO + """  .g2-grade{display:grid;grid-template-columns:44px minmax(
   .g2-barras{display:flex;align-items:center;gap:26px;padding:4px 16px 14px}
   .g2-barra{display:flex;align-items:center;gap:10px;flex:1 1 0;min-width:0}
   .g2-barra .g2-bn{font-size:var(--letra-1);font-weight:600;color:var(--rot-campo);white-space:nowrap}
-  .g2-barra input{flex:1;min-width:60px;accent-color:var(--purple);height:24px}
+  .g2-barra input{flex:1;min-width:60px;height:24px}
   .g2-barra b{font:700 var(--letra-1) 'JetBrains Mono',monospace;color:var(--fg);min-width:40px;text-align:left}
   .g2-sentir{height:30px;padding:0 14px;border-radius:7px;border:1px solid var(--pink);
     background:rgba(255,121,198,.1);color:var(--pink);font:600 var(--letra-2)/1 'Space Grotesk',system-ui,sans-serif;
@@ -228,7 +228,13 @@ CSS = CSS_GLIFO + """  .g2-grade{display:grid;grid-template-columns:44px minmax(
   .g2-fam::before{content:attr(data-fam)}
   .g2-fam::after{content:"";width:1px;height:14px;background:var(--border-sutil);margin-left:7px}
   @media (max-height:830px){.criar .criar-linha{padding:8px 16px;row-gap:6px}.g2-barras{padding-bottom:8px}}
+  .g2-env{container:efeito / inline-size;font-size:var(--letra-1)}
+  @container efeito (max-width:15em){
+    .g2-fam{display:none}
+    .g2-env .g2-fam[data-fam] + .g2-imersao{padding-left:11px}
+  }
 """
+CSS += monta_.deslizante_da_casa(".g2-barra input")
 CSS = CSS.replace("repeat(N_COLS,", f"repeat({len(MESA)},")
 CSS += "".join(
     f'\n  .g2-fam[data-fam="{f}"] + .g2-imersao{{padding-left:max({29 + round(len(f) * 6.6)}px,'

@@ -230,6 +230,11 @@ CSS = """  .status3{display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(
        line-height:1.4;color:var(--texto-suave);overflow:auto;white-space:pre-wrap;
        overflow-wrap:anywhere}
   .sec-rot .btn.copiar{height:22px;padding:0 12px;font-size:var(--letra-1)}
+  .col-lista{container:estado / inline-size;font-size:var(--letra-1)}
+  @container estado (max-width:26em){
+    .saude .selo.ok{flex:0 0 28px !important;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;padding-inline:0}
+    .saude .selo.ok .sg{display:inline-block;width:28px;margin:0;text-align:center}
+  }
 """ + CSS_GLIFO
 
 

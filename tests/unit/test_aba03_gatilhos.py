@@ -451,11 +451,18 @@ O_QUE_NAO_CABE = r"""(function(){
 })()""".replace("FAMILIAS", json.dumps(list(imersao.FAMILIAS_DA_PAGINA)))
 
 
-@pytest.mark.parametrize(("pagina", "textos", "cortados"), [
-    (PAGINA, 40, ["Do estilo · Metralhadora", "Motor que sobe", "Rajada de recuo", "Rajada que esquenta", "Rajada que sobe"]),
-    ("04-iluminacao.html", 30, []), ("calibrar-sensores.html", 30, [])])
-def test_na_menor_janela_nenhum_texto_passa_da_caixa_do_botao_nem_do_quadro(
-        monkeypatch: pytest.MonkeyPatch, pagina: str, textos: int, cortados: list[str]) -> None:
+OS_DESLIZANTES = """(function(){
+  var lidos = [];
+  document.querySelectorAll('input[type=range]').forEach(function(e){
+    var r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+    if(r.width < 1) return;
+    lidos.push({da_casa: cs.webkitAppearance === 'none', alto: Math.round(r.height), corre: Math.round(r.width)});
+  });
+  return JSON.stringify({deslizantes: lidos});
+})()"""
+
+
+def _na_menor_janela(monkeypatch: pytest.MonkeyPatch, pagina: str, leitura: str) -> Any:
     gerar.garantir()
     abrir = tela._a_view_de
 
@@ -465,6 +472,36 @@ def test_na_menor_janela_nenhum_texto_passa_da_caixa_do_botao_nem_do_quadro(
         return view, janela, destruir
 
     monkeypatch.setattr(tela, "_a_view_de", a_metade)
-    lido = tela._no_webkit(onde.PUBLICADO / pagina, (606, 404), [O_QUE_NAO_CABE])[0]
+    return tela._no_webkit(onde.PUBLICADO / pagina, (606, 404), [leitura])[0]
+
+
+@pytest.mark.parametrize(("pagina", "quantos", "corre"), [(PAGINA, 6, 70), ("calibrar-sensores.html", 6, 256)])
+def test_na_menor_janela_todo_deslizante_e_o_da_casa_e_tem_por_onde_correr(
+        monkeypatch: pytest.MonkeyPatch, pagina: str, quantos: int, corre: int) -> None:
+    lidos = _na_menor_janela(monkeypatch, pagina, OS_DESLIZANTES)["deslizantes"]
+    assert len(lidos) == quantos, lidos
+    assert [d for d in lidos if not d["da_casa"] or d["alto"] > 24 or d["corre"] < corre] == [], lidos
+
+
+@pytest.mark.parametrize(("pagina", "textos", "cortados"), [
+    (PAGINA, 40, ["Do estilo · Metralhadora"]),
+    ("04-iluminacao.html", 30, []), ("calibrar-sensores.html", 30, []),
+    ("07-lancadores.html", 10,
+     ["1 fora do Proton fixado", "12 jogos", "48 jogos", "Lutris", "Steam"]),
+    ("09-sistema.html", 10,
+     ["A atualização desfez a correção do controle", "LIGADO", "O Steam Input de Jogo um mudou", "OK"]),
+    ("10-perfis.html", 10,
+     ["Editar", "Perfis salvos", "rola rolo"]),
+    ("mapa-do-controle.html", 10,
+     ["007 First Light Limited Edition", "Astro Bot Joyful Limited Edition", "Genshin Impact Limited Edition",
+      "Ghost of Yōtei Black Limited Edition", "Ghost of Yōtei Gold Limited Edition", "God of War 20th Anniversary",
+      "Marathon Limited Edition", "Monster Hunter Wilds Limited Edition"]),
+    ("primeiros-passos.html", 10,
+     ["Reinicie quando puder. Esperam o reinício: o grupo do Hefesto e a economia de energia do Wi-Fi."]),
+    ("mapa-das-portas.html", 10,
+     ["3-1.1.4", "Bluetooth", "Com o extensor", "Ocupada", "Vazia", "rola corpo"])])
+def test_na_menor_janela_nenhum_texto_passa_da_caixa_do_botao_nem_do_quadro(
+        monkeypatch: pytest.MonkeyPatch, pagina: str, textos: int, cortados: list[str]) -> None:
+    lido = _na_menor_janela(monkeypatch, pagina, O_QUE_NAO_CABE)
     assert lido["largura"] == 1212 and lido["textos"] >= textos, lido
-    assert sorted(lido["fora"]) == sorted(cortados), sorted(lido["fora"])
+    assert sorted(lido["fora"]) == sorted(cortados), " | ".join(sorted(lido["fora"]))

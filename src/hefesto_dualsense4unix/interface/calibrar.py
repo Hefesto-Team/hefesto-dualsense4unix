@@ -258,8 +258,7 @@ CSS = """
   .desl .n{grid-row:1;grid-column:2;font-family:var(--m);font-size:var(--letra-1);
            color:var(--fg);white-space:nowrap}
   .desl .un{color:var(--fg)}
-  .desl .trilho{grid-row:2;grid-column:1 / -1;width:100%;margin:0;
-                accent-color:var(--purple)}
+  .desl .trilho{grid-row:2;grid-column:1 / -1;width:100%;height:24px}
   .desl .lista,.desl .inverter{grid-row:2;grid-column:1 / -1}
   .desl .lista{width:100%;height:24px;padding:0 8px;border-radius:6px;
                border:1px solid var(--border-forte);background:var(--app-bg);
@@ -280,12 +279,19 @@ CSS = """
   [data-gesto]{min-height:24px}
 
   .eixos{grid-row:2;grid-column:1 / -1;display:grid;row-gap:2px}
-  .eixo{display:grid;grid-template-columns:10em minmax(0,1fr) 2ch;align-items:center;
+  .eixo{display:grid;grid-template-columns:minmax(0,max(120px,8.8em)) minmax(0,1fr) 2ch;align-items:center;
         column-gap:8px}
   .eixo .r{grid-column:1}
   .eixo .trilho{grid-row:1;grid-column:2}
   .eixo .n{grid-row:1;grid-column:3;text-align:right}
+  .mira{container-type:inline-size}
+  @container (max-width:15em){
+    .eixo{grid-template-columns:minmax(0,1fr) 2ch;row-gap:0}
+    .eixo .trilho{grid-row:2;grid-column:1 / -1}
+    .eixo .n{grid-column:2}
+  }
 """
+CSS += monta.deslizante_da_casa(".desl .trilho,.eixo .trilho")
 CSS = CSS.replace("@RAIZ_DA_CASA@", raiz_do_topo())
 
 

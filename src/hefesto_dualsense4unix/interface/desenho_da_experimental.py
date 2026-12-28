@@ -36,7 +36,17 @@ CSS_DA_VITRINE = (
     ".vit-abre[hidden]{display:none}\n"
     ".vit-abre{height:24px;padding:0 10px;margin:-4px 0 -4px 10px;font-size:var(--letra-1);text-decoration:none;white-space:pre}\n"
     ".vit-cx{width:1040px}\n"
-    ".vit-cx .ext-lista{max-height:60vh}\n")
+    ".vit-cx .ext-lista{max-height:60vh}\n"
+    ".ext-quem{container:ficha / inline-size;font-size:var(--letra-1)}\n"
+    ".ext-lista .ext{grid-template-columns:28px minmax(0,1fr) minmax(104px,max-content) 30px 26px}\n"
+    ".ext .nj-tog{width:auto;min-width:104px;padding:0 3px}\n"
+    ".lf > .lf-imped{flex:0 1 auto;white-space:normal;line-height:1.1;text-align:right}\n"
+    "@media (max-height:860px){.lanc-fila{grid-auto-rows:minmax(32px,auto)}}\n"
+    ".lf > .lf-nome-2{min-width:max-content}\n"
+    ".lf-botoes .btn.mini:not([data-icone]){width:auto;min-width:76px;padding:0 3px}\n"
+    "@container ficha (max-width:24em){.ext-sub{gap:4px}}\n"
+    "@container ficha (max-width:24em){.ext-lista .ext-faz:not(.ext-espera-sim){display:none}\n"
+    "  .ext-lista .ext-faz.ext-espera-sim{white-space:normal;line-height:1.15}}\n")
 CSS = ((_PASTA / "experimental.css").read_text(encoding="utf-8") + cv.CSS + CSS_DA_VITRINE
        + folha_do_giro("#mod-janela .mj-gira") + CSS_DAS_TIRAS_DE_LUZ + CSS_LUZINHAS)
 SCRIPT = (_PASTA / "comportamento.js").read_text(encoding="utf-8") + cv.JS

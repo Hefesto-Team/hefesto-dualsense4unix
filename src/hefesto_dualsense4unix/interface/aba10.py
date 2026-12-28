@@ -257,6 +257,7 @@ CSS = CSS_GLIFO + """  .perfis{flex:1;min-height:0;display:grid;grid-template-co
     .tab.miuda td{padding:0 8px}
     .guarda{margin-top:5px;padding-top:5px}
   }
+  .rolo .tab col[data-coluna="criado"],.rolo .tab col[data-coluna="modificado"]{width:max(104px,calc(6em + 24px))}
 """
 
 

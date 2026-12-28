@@ -205,6 +205,76 @@
       "de": "  .g2-criar .g2-partir{width:auto;min-width:190px;flex:0 0 auto;height:30px}",
       "para": "  .g2-criar .g2-partir{width:190px;flex:0 0 auto;height:30px}",
       "antigos": []
+    },
+    {
+      "o_que": "na menor janela a família do efeito sai da lista dos Gatilhos e os nomes cabem",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba03.py",
+      "de": "  @container efeito (max-width:15em){",
+      "para": "  @container efeito (max-width:1em){",
+      "antigos": []
+    },
+    {
+      "o_que": "os deslizantes de criar efeito usam o desenho da casa",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba03.py",
+      "de": "CSS += monta_.deslizante_da_casa(\".g2-barra input\")",
+      "para": "CSS += \"\"",
+      "antigos": []
+    },
+    {
+      "o_que": "os deslizantes da Calibrar usam o desenho da casa e cabem na linha",
+      "arquivo": "src/hefesto_dualsense4unix/interface/calibrar.py",
+      "de": "CSS += monta.deslizante_da_casa(\".desl .trilho,.eixo .trilho\")",
+      "para": "CSS += \"\"",
+      "antigos": []
+    },
+    {
+      "o_que": "na menor janela o deslizante do eixo ganha a linha inteira para correr",
+      "arquivo": "src/hefesto_dualsense4unix/interface/calibrar.py",
+      "de": "  @container (max-width:15em){",
+      "para": "  @container (max-width:1em){",
+      "antigos": []
+    },
+    {
+      "o_que": "na menor janela o selo verde do Status cede a palavra e a linha cabe",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba09.py",
+      "de": "  @container estado (max-width:26em){",
+      "para": "  @container estado (max-width:1em){",
+      "antigos": []
+    },
+    {
+      "o_que": "as datas dos Perfis cabem inteiras na menor janela",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba10.py",
+      "de": "{width:max(104px,calc(6em + 24px))}",
+      "para": "{width:104px}",
+      "antigos": []
+    },
+    {
+      "o_que": "na menor janela o mapa do controle cede o ícone e o nome do botão cabe",
+      "arquivo": "src/hefesto_dualsense4unix/interface/mapa.py",
+      "de": "  @container teclas (max-width:19em){",
+      "para": "  @container teclas (max-width:1em){",
+      "antigos": []
+    },
+    {
+      "o_que": "na menor janela a entrada dos Primeiros passos cede o lado e o USB e o nome cabe",
+      "arquivo": "src/hefesto_dualsense4unix/interface/primeiros_passos.py",
+      "de": "@container entradas (max-width:26em){",
+      "para": "@container entradas (max-width:1em){",
+      "antigos": []
+    },
+    {
+      "o_que": "na menor janela o chip da cadeia do mapa das portas cede o tipo e o nome cabe",
+      "arquivo": "src/hefesto_dualsense4unix/interface/moldes/mapa-das-portas.html",
+      "de": "@container cadeia (max-width: 17em) {",
+      "para": "@container cadeia (max-width: 1em) {",
+      "antigos": []
+    },
+    {
+      "o_que": "na menor janela a descrição da extensão sai e o nome cabe",
+      "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
+      "de": "\"@container ficha (max-width:24em){.ext-lista .ext-faz:not(.ext-espera-sim){display:none}\\n\"",
+      "para": "\"@container ficha (max-width:1em){.ext-lista .ext-faz:not(.ext-espera-sim){display:none}\\n\"",
+      "antigos": []
     }
   ],
   "nao_mordem": []

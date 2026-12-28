@@ -1,7 +1,7 @@
 "arquivo","area","linhas","testes","primeira","votos","segunda","votos_da_segunda","origem"
 "tests/unit/test_aba01_jogar.py","aba01-jogar",820,38,"janela-e-bandeja",10,"aba01-jogar",4,"area"
 "tests/unit/test_aba02_controles.py","aba02-controles",1064,50,"janela-e-bandeja",8,"aba02-controles",4,"area"
-"tests/unit/test_aba03_gatilhos.py","aba03-gatilhos",470,23,"janela-e-bandeja",11,"aba02-controles",5,"area"
+"tests/unit/test_aba03_gatilhos.py","aba03-gatilhos",507,24,"janela-e-bandeja",11,"aba02-controles",5,"area"
 "tests/unit/test_aba05_vibracao.py","aba05-vibracao",709,31,"janela-e-bandeja",16,"aba01-jogar",5,"area"
 "tests/unit/test_aba06_navegacao.py","aba06-navegacao",523,23,"mouse-e-teclado",6,"aba06-navegacao",2,"area"
 "tests/unit/test_aba07_lancadores.py","aba07-lancadores",1602,92,"janela-e-bandeja",14,"perfis",6,"area"
