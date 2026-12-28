@@ -220,6 +220,110 @@
       "para": "        raise _recusar_com(\"O --casa e o --json acompanham o --ler-os-jogos.\")\n",
       "antigos": [],
       "sairam": []
+    },
+    {
+      "o_que": "o elo dos estímulos vem depois do corte do estado normal, e o evento derrubado não entra",
+      "arquivo": "src/hefesto_dualsense4unix/utils/logging_config.py",
+      "de": "        guardar_o_estimulo,\n        desce_o_estado_normal,\n",
+      "para": "        desce_o_estado_normal,\n        guardar_o_estimulo,\n",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o mesmo controle com o endereço colado e separado conta como dois",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": "    return mascarar_endereco(uniq) or uniq\n",
+      "para": "    return uniq\n",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "a perda de todos os controles sem dizer qual não dá a saída de quem estava ligado",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": "sairam = [chave] if \"uniq\" in evento else list(self._na_mesa)",
+      "para": "sairam = [chave]",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o quinto controle não toma o lugar de quem saiu",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": "if not livres and self._ausentes:",
+      "para": "if not livres and not self._ausentes:",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "a partida sem jogo conta como jogo que fechou",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": "or (para == \"game\") == self._jogo_aberto",
+      "para": "or (para == \"game\" and self._jogo_aberto)",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o gesto que troca para DualSense ou Xbox não entra no registro",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": "    \"ponte_troca_pedida_por_gesto\": (\"servico.modo\",),\n",
+      "para": "",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "a conta do que passou do teto não vai na linha seguinte",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": "            linha[\"passaram\"] = passaram\n",
+      "para": "            pass\n",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o registro de estímulos não tem teto por minuto",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": "if conta >= TETO_POR_MINUTO:",
+      "para": "if conta < 0:",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "a linha vencida fica no registro de estímulos",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": "and quando >= corte",
+      "para": "and quando >= 0 * corte",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o registro de estímulos guarda um texto livre no tipo",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": "isinstance(tipo, str) and _TIPO.fullmatch(tipo) and mascarar_endereco(tipo) is None",
+      "para": "isinstance(tipo, str)",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o resumo das linhas somadas conta o estímulo outra vez",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": "if not self.arquivo.aberto or evento.get(_MARCA_DO_AGREGADO):",
+      "para": "if not self.arquivo.aberto:",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "a frase das linhas perdidas entra no registro de estímulos",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": "        return b\"\"\n",
+      "para": "        return super()._aviso_das_perdidas(_perdidas)\n",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o fio do registro de estímulos fica sem dono na tabela",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+      "de": "    FiosDeUmDono((\"registro-de-est\",), \"o registro de estímulos\"),\n",
+      "para": "",
+      "antigos": [],
+      "sairam": []
     }
   ],
   "nao_mordem": [],

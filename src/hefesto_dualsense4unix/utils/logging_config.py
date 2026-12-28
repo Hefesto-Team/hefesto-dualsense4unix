@@ -424,6 +424,9 @@ def _a_hora() -> bytes:
 
 
 class RegistroDoServico:
+    NOME_DO_FIO = "registro-do-servico"
+    NASCE_AO_ABRIR = True
+
     def __init__(self) -> None:
         self._vez = threading.Condition()
         self._linhas: deque[bytes] = deque()
@@ -437,6 +440,14 @@ class RegistroDoServico:
         self._tamanho = 0
 
     @property
+    def teto(self) -> int:
+        return TETO_DO_REGISTRO
+
+    @property
+    def geracoes(self) -> int:
+        return GERACOES_DO_REGISTRO
+
+    @property
     def aberto(self) -> bool:
         return self._caminho is not None
 
@@ -444,12 +455,12 @@ class RegistroDoServico:
         caminho.parent.mkdir(parents=True, exist_ok=True)
         self._caminho = caminho
         try:
-            self._arquivo = self._abrir_o_arquivo(caminho)
+            self._arquivo = self._abrir_o_arquivo(caminho) if self.NASCE_AO_ABRIR else None
         except OSError:
             self._caminho = None
             raise
         self._parar = False
-        self._fio = threading.Thread(target=self._rodar, name="registro-do-servico", daemon=True)
+        self._fio = threading.Thread(target=self._rodar, name=self.NOME_DO_FIO, daemon=True)
         self._fio.start()
 
     def _abrir_o_arquivo(self, caminho: Path) -> int:
@@ -463,6 +474,9 @@ class RegistroDoServico:
         linha = _COR_DO_TERMINAL.sub("", texto).encode("utf-8", "replace")
         if not _JA_TEM_HORA.match(linha):
             linha = _a_hora() + b" " + linha
+        self.enfileirar(linha)
+
+    def enfileirar(self, linha: bytes) -> None:
         linha = linha[:TETO_DA_FILA_DO_REGISTRO - 1] + b"\n"
         with self._vez:
             self._linhas.append(linha)
@@ -490,7 +504,7 @@ class RegistroDoServico:
         if self._arquivo is not None:
             os.close(self._arquivo)
             self._arquivo = None
-        for geracao in range(GERACOES_DO_REGISTRO, 0, -1):
+        for geracao in range(self.geracoes, 0, -1):
             velho = caminho.with_name(f"{caminho.name}.{geracao - 1}") if geracao > 1 else caminho
             with contextlib.suppress(FileNotFoundError):
                 os.replace(velho, caminho.with_name(f"{caminho.name}.{geracao}"))
@@ -500,7 +514,7 @@ class RegistroDoServico:
         caminho = self._caminho
         if caminho is None:
             return
-        if self._tamanho and self._tamanho + len(dados) > TETO_DO_REGISTRO:
+        if self._tamanho and self._tamanho + len(dados) > self.teto:
             self._girar(caminho)
         if self._arquivo is None:
             self._arquivo = self._abrir_o_arquivo(caminho)
@@ -510,13 +524,14 @@ class RegistroDoServico:
             self._tamanho += escrito
             resto = resto[escrito:]
 
+    def _aviso_das_perdidas(self, perdidas: int) -> bytes:
+        frase = "1 linha saiu" if perdidas == 1 else f"{perdidas} linhas saíram"
+        return _a_hora() + f" ({frase}: o disco não acompanhou)\n".encode()
+
     def _gravar_contando(self, dados: bytes) -> None:
         with self._vez:
             perdidas = self._perdidas
-        aviso = b""
-        if perdidas:
-            frase = "1 linha saiu" if perdidas == 1 else f"{perdidas} linhas saíram"
-            aviso = _a_hora() + f" ({frase}: o disco não acompanhou)\n".encode()
+        aviso = self._aviso_das_perdidas(perdidas) if perdidas else b""
         try:
             self._gravar(aviso + dados)
         except OSError:
@@ -571,8 +586,22 @@ _AGREGADO = AgregadoDoDiario()
 atexit.register(_AGREGADO.fechar_tudo)
 
 
+def guardar_o_estimulo(
+    _logger: Any, _nivel: str, evento: MutableMapping[str, Any]
+) -> MutableMapping[str, Any]:
+    from hefesto_dualsense4unix.utils import estimulos
+
+    try:
+        estimulos.REGISTRO.anotar(evento)
+    except Exception:
+        with contextlib.suppress(OSError, ValueError):
+            _escrever_no_stderr(traceback.format_exc())
+    return evento
+
+
 def cadeia_do_diario(fmt: str = "console", stream: Any = None) -> list[Processor]:
     shared_processors: list[Processor] = [
+        guardar_o_estimulo,
         desce_o_estado_normal,
         _AGREGADO,
         structlog.contextvars.merge_contextvars,
@@ -656,12 +685,19 @@ def geracoes_do_registro(atual: Path) -> list[Path]:
 def guardar_o_registro_do_servico(caminho: Path | None = None) -> None:
     if _REGISTRO.aberto:
         return
+    from hefesto_dualsense4unix.utils import estimulos
+
+    caminho = caminho or caminho_do_registro()
     try:
-        _REGISTRO.abrir(caminho or caminho_do_registro())
+        _REGISTRO.abrir(caminho)
     except OSError as erro:
         get_logger(__name__).warning("registro_do_servico_sem_arquivo", err=str(erro))
         return
     logging.getLogger().addHandler(_ManipuladorDoRegistro())
+    try:
+        estimulos.REGISTRO.abrir(caminho.with_name(estimulos.NOME_DOS_ESTIMULOS))
+    except OSError as erro:
+        get_logger(__name__).warning("registro_de_estimulos_sem_arquivo", err=str(erro))
 
 
 def get_logger(name: str | None = None) -> Any:
@@ -674,7 +710,10 @@ def get_logger(name: str | None = None) -> Any:
 
 def reset_for_tests() -> None:
     global _configured, _nivel_minimo, _o_padrao_do_reset
+    from hefesto_dualsense4unix.utils import estimulos
+
     _REGISTRO.fechar()
+    estimulos.REGISTRO.arquivo.fechar()
     raiz = logging.getLogger()
     for manipulador in list(raiz.handlers):
         if isinstance(manipulador, _ManipuladorDoRegistro):
@@ -699,6 +738,7 @@ __all__ = [
     "desce_o_estado_normal",
     "geracoes_do_registro",
     "get_logger",
+    "guardar_o_estimulo",
     "guardar_o_registro_do_servico",
     "instalar_os_ganchos_do_fio_que_cai",
     "ligar_a_pilha_da_queda_nativa",

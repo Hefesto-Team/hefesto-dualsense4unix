@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import asyncio
 import errno
+import io
 import json
 import os
 import secrets
 import tempfile
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -17,6 +19,7 @@ import structlog
 
 from hefesto_dualsense4unix.app.actions import atos_da_bandeja as bandeja
 from hefesto_dualsense4unix.cli import cmd_limpar
+from hefesto_dualsense4unix.daemon import lifecycle
 from hefesto_dualsense4unix.daemon.subsystems import external_mask as em
 from hefesto_dualsense4unix.daemon.subsystems import vigia_do_laco as vl
 from hefesto_dualsense4unix.integrations import curas_da_casa as curas
@@ -25,7 +28,7 @@ from hefesto_dualsense4unix.integrations import tela_do_jogo
 from hefesto_dualsense4unix.integrations import vigia_do_jogo_novo as vigia
 from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.profiles.schema import MatchAny, Profile
-from hefesto_dualsense4unix.utils import escrita_inteira, maquina, xdg_paths
+from hefesto_dualsense4unix.utils import escrita_inteira, estimulos, maquina, nome_do_fio, xdg_paths
 from hefesto_dualsense4unix.utils import logging_config as lc
 from hefesto_dualsense4unix.utils import o_que_se_baixa as tabela
 from hefesto_dualsense4unix.utils import session as session_mod
@@ -1358,3 +1361,215 @@ def test_quem_ainda_escreve_no_fio_do_laco_vai_ao_diario(
     avisos = [r for r in diario if r["event"] == "escrita_no_fio_do_laco"]
     assert [(r["log_level"], r["alvo"]) for r in avisos] == [("warning", "x.json")]
     assert avisos[0]["onde"].startswith("unit/test_memoria_e_utilitarios.py:")
+
+
+ENDERECOS = ("aa:bb:cc:12:34:01", "aa:bb:cc:12:34:02", "aa:bb:cc:12:34:03", "aa:bb:cc:12:34:04")
+HORA_DOS_ESTIMULOS = 1_800_000_000.0
+
+
+class _Estimulos:
+    def __init__(self, pasta: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.arquivo = pasta / "estado" / estimulos.NOME_DOS_ESTIMULOS
+        self.mono = 100.0
+        monkeypatch.setattr(estimulos.REGISTRO, "relogio", lambda: HORA_DOS_ESTIMULOS)
+        monkeypatch.setattr(estimulos.REGISTRO, "mono", lambda: self.mono)
+        lc.reset_for_tests()
+        lc.configure_logging(level="INFO", stream=io.StringIO())
+        self.logger = lc.get_logger("t")
+
+    def ligar(self) -> None:
+        lc.guardar_o_registro_do_servico(self.arquivo.with_name(lc.NOME_DO_REGISTRO))
+
+    def chegou(self, n: int, fio: str) -> None:
+        self.logger.info("controller_connected", transport=fio, uniq=lc.mascarar_a_linha(ENDERECOS[n - 1]))
+
+    def texto(self) -> str:
+        assert estimulos.REGISTRO.arquivo.escoar(5.0)
+        return self.arquivo.read_text(encoding="utf-8") if self.arquivo.exists() else ""
+
+    def linhas(self) -> list[dict[str, Any]]:
+        return [json.loads(x) for x in self.texto().splitlines()]
+
+    def bordas(self) -> list[tuple[Any, ...]]:
+        return [(x["estimulo"], x["em"], x["valores"]) for x in self.linhas()]
+
+
+@pytest.fixture
+def do_servico(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
+    registro = _Estimulos(tmp_path, monkeypatch)
+    registro.ligar()
+    yield registro
+    lc.reset_for_tests()
+
+
+def test_cada_controle_vira_estimulo_com_o_mesmo_lugar_e_sem_endereco(do_servico: _Estimulos) -> None:
+    do_servico.logger.info("daemon_starting", poll_hz=60, paused=False)
+    for n, fio in enumerate(("usb", "bt", "usb", "bt"), start=1):
+        do_servico.chegou(n, fio)
+    do_servico.logger.info("controller_disconnected", reason="alvo_sumiu", uniq=ENDERECOS[1].replace(":", ""))
+    do_servico.chegou(2, "usb")
+    do_servico.logger.info("troca_de_transporte_concluida", uniq=ENDERECOS[0].replace(":", ""), transporte="bt")
+    do_servico.logger.info("controller_disconnected", reason="alvo_sumiu", uniq=ENDERECOS[2])
+    do_servico.logger.info("controller_disconnected", reason="probe_offline")
+    do_servico.logger.info("linha_de_fora_da_tabela", uniq=ENDERECOS[0], transporte="usb")
+
+    cabo, radio = {"transporte": "cabo"}, {"transporte": "radio"}
+    assert do_servico.bordas() == [
+        ("servico.sobe", None, {}),
+        ("controle.volta", 1, cabo), ("controle.volta", 2, radio),
+        ("controle.volta", 3, cabo), ("controle.volta", 4, radio),
+        ("controle.sai", 2, {}), ("controle.volta", 2, cabo), ("controle.volta", 1, radio),
+        ("controle.sai", 3, {}),
+        ("controle.sai", 1, {}), ("controle.sai", 2, {}), ("controle.sai", 4, {}),
+    ]
+    linhas = do_servico.linhas()
+    assert list(linhas[1]) == ["v", "tipo", "n", "mono", "quando", "estimulo", "em", "jogador", "valores",
+                               "origem", "evento"]
+    assert [x["n"] for x in linhas] == list(range(1, 13))
+    assert linhas[1]["evento"] == "controller_connected" and linhas[1]["origem"] == "fora"
+    fio = estimulos.REGISTRO.arquivo._fio
+    assert fio is not None and lifecycle.dono_do_fio(nome_do_fio.nome_curto(fio.name).decode()) is not None
+    texto = do_servico.texto()
+    assert "bb" not in texto and lc.mascarar_a_linha(texto) == texto
+    assert do_servico.arquivo.stat().st_mode & 0o777 == 0o600
+
+
+def test_o_quinto_controle_toma_o_lugar_de_quem_saiu_ha_mais_tempo(do_servico: _Estimulos) -> None:
+    for n in range(1, 5):
+        do_servico.chegou(n, "usb")
+    quinto = "aa:bb:cc:12:34:05"
+    do_servico.logger.info("controller_connected", transport="bt", uniq=quinto)
+    do_servico.logger.info("controller_disconnected", uniq=quinto)
+    do_servico.logger.info("controller_disconnected", uniq=ENDERECOS[2])
+    do_servico.logger.info("controller_disconnected", uniq=ENDERECOS[0])
+    do_servico.logger.info("controller_connected", transport="bt", uniq=quinto)
+    do_servico.logger.info("controller_connected", transport="usb", uniq="None")
+    assert [em for _gesto, em, _v in do_servico.bordas()] == [1, 2, 3, 4, None, None, 3, 1, 3, None]
+
+
+def test_o_evento_que_o_diario_corta_ainda_entra_no_registro(
+    do_servico: _Estimulos, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(estimulos.ESTIMULOS_DO_EVENTO, "som_do_sistema_mudou", ("som.saida_some",))
+    do_servico.logger.info("som_do_sistema_mudou", saida="alsa_output.usb-Sony-00", fonte="x")
+    do_servico.logger.info("luz_do_mic_escrita", estimulo="som.saida_volta", tipo="hdmi", origem="servico",
+                           nome="Zelda", jogador=2, modo="Zelda", transporte="alsa_output.usb-Sony-00")
+    do_servico.logger.info("evento_novo", estimulo="Texto livre: Zelda")
+    do_servico.logger.info("evento_novo", estimulo="som.saida_volta", tipo="aabbccddeeff")
+    assert [(x["estimulo"], x["valores"], x["origem"], x["jogador"]) for x in do_servico.linhas()] == [
+        ("som.saida_some", {}, "fora", None),
+        ("som.saida_volta", {"tipo": "hdmi"}, "servico", 2),
+        ("som.saida_volta", {}, "fora", None),
+    ]
+
+
+def test_o_resumo_do_agregado_nao_conta_o_estimulo_duas_vezes(do_servico: _Estimulos) -> None:
+    lc._AGREGADO._escrever(_janela_com({"event": "daemon_starting"}))
+    assert do_servico.linhas() == []
+
+
+def _janela_com(evento: dict[str, Any]) -> lc._Janela:
+    janela = lc._Janela(0.0, 60.0)
+    janela.contagem, janela.recente = 3, evento
+    return janela
+
+
+def test_o_jogo_e_o_modo_viram_estimulo_so_quando_mudam_de_verdade(do_servico: _Estimulos) -> None:
+    for de, para in (("unknown", "daemon"), ("daemon", "game"), ("game", "unknown"), ("unknown", "game"),
+                     ("game", "unknown"), ("unknown", "daemon"), ("daemon", "unknown")):
+        do_servico.logger.info("game_signal_transition", de=de, para=para, evidencia="x", processo="Zelda.exe")
+    assert do_servico.bordas() == [("jogo.abre", None, {}), ("jogo.fecha", None, {})]
+
+    do_servico.logger.info("modo_unico_pedido", modo="xbox", porta="ipc")
+    do_servico.logger.info("ponte_troca_pedida_por_gesto", de="xbox", para="dualsense")
+    do_servico.logger.info("ponte_troca_pedida_por_gesto", de="dualsense", para="mouse_teclado")
+    do_servico.logger.info("arranjo_do_desktop_aplicado", profile="Zelda", arranjo="navegacao", origin="manual")
+    do_servico.logger.info("native_mode_changed", native=True, origin="profile")
+    do_servico.logger.info("native_mode_changed", native=False, origin="manual")
+    do_servico.logger.info("modo_unico_pedido", modo="Zelda", porta="ipc")
+    assert [(x["estimulo"], x["valores"]["modo"], x["origem"]) for x in do_servico.linhas()[2:]] == [
+        ("servico.modo", "xbox", "fora"), ("servico.modo", "dualsense", "fora"),
+        ("servico.modo", "mouse_teclado", "fora"), ("servico.modo", "nativo", "servico"),
+    ]
+    assert "Zelda" not in do_servico.texto()
+
+
+def test_o_teto_por_minuto_conta_o_que_passou(do_servico: _Estimulos) -> None:
+    for _ in range(estimulos.TETO_POR_MINUTO + 5):
+        do_servico.chegou(1, "usb")
+    do_servico.logger.info("controller_disconnected", uniq=ENDERECOS[0])
+    do_servico.mono += 60.0
+    do_servico.chegou(1, "bt")
+    do_servico.chegou(1, "bt")
+    linhas = do_servico.linhas()
+    assert len(linhas) == estimulos.TETO_POR_MINUTO + 3
+    assert [x["n"] for x in linhas[-3:]] == [36, 37, 38], "o salto no número diz que linhas passaram"
+    assert [x.get("passaram") for x in linhas[-3:]] == [None, 5, None]
+
+
+def test_o_registro_de_estimulos_gira_no_teto_e_o_que_se_perde_nao_suja_o_arquivo(
+    do_servico: _Estimulos, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(estimulos, "TETO_DOS_ESTIMULOS", 2048)
+    estimulos.REGISTRO.arquivo._perdidas = 3
+    for _ in range(40):
+        do_servico.mono += 60.0
+        do_servico.chegou(1, "usb")
+        assert estimulos.REGISTRO.arquivo.escoar(5.0)
+    geracoes = estimulos.geracoes_dos_estimulos(do_servico.arquivo)
+    assert len(geracoes) == 2 and all(0 < g.stat().st_size <= 2048 for g in geracoes)
+    assert sorted(p.name for p in do_servico.arquivo.parent.iterdir()) == sorted(
+        [lc.NOME_DO_REGISTRO, *(g.name for g in geracoes)])
+    numeros = [json.loads(x)["n"] for g in reversed(geracoes) for x in g.read_text().splitlines()]
+    assert numeros == list(range(numeros[0], 41))
+
+
+def test_a_linha_de_oito_dias_sai_na_partida_e_a_de_seis_fica(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    registro = _Estimulos(tmp_path, monkeypatch)
+    registro.arquivo.parent.mkdir(parents=True)
+
+    def de(dias: float) -> str:
+        quando = datetime.fromtimestamp(HORA_DOS_ESTIMULOS - dias * 86400).astimezone()
+        return json.dumps({"n": dias, "quando": quando.isoformat(timespec="milliseconds")}) + "\n"
+
+    anterior = estimulos.geracoes_dos_estimulos(registro.arquivo)[1]
+    anterior.write_text(de(9) + de(8))
+    registro.arquivo.write_text(de(8) + "linha quebrada\n[]\n" + de(6) + '{"n": 1, "qua')
+    try:
+        registro.ligar()
+        registro.logger.info("daemon_starting")
+        assert [x["n"] for x in registro.linhas()] == [6, 1]
+        assert not anterior.exists()
+    finally:
+        lc.reset_for_tests()
+
+
+def test_quem_nao_e_o_servico_nao_guarda_estimulo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    registro = _Estimulos(tmp_path, monkeypatch)
+    registro.logger.info("daemon_starting")
+    assert estimulos.REGISTRO.arquivo._linhas == type(estimulos.REGISTRO.arquivo._linhas)()
+    assert not registro.arquivo.parent.exists()
+    lc.reset_for_tests()
+
+
+def test_o_estimulo_escrito_sob_trava_nao_espera_o_disco(
+    do_servico: _Estimulos, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    solto, escreveram, real = threading.Event(), [], os.write
+
+    def preso(fd: int, dados: Any) -> int:
+        if fd == estimulos.REGISTRO.arquivo._arquivo:
+            escreveram.append(threading.get_ident())
+            solto.wait(10.0)
+        return real(fd, dados)
+
+    monkeypatch.setattr(lc.os, "write", preso)
+    comeco = time.monotonic()
+    for n in range(1, 5):
+        do_servico.chegou(n, "bt")
+    gasto = time.monotonic() - comeco
+    solto.set()
+    assert len(do_servico.linhas()) == 4 and gasto < 5.0
+    assert escreveram and threading.get_ident() not in escreveram

@@ -4444,6 +4444,7 @@ FIOS_FIXOS_DO_SERVICO: tuple[FiosDeUmDono, ...] = (
     FiosDeUmDono(("hefesto-watchdo",), "o watchdog do laço"),
     FiosDeUmDono(("hefesto-vigia-d",), "o vigia do laço"),
     FiosDeUmDono(("registro-do-ser",), "o registro do serviço"),
+    FiosDeUmDono(("registro-de-est",), "o registro de estímulos"),
     FiosDeUmDono(("agregado-do-dia",), "as linhas repetidas do diário"),
     FiosDeUmDono(("nivel_do_microf",), "o nível do microfone"),
     FiosDeUmDono(("tato-ouvido-do-",), "o ouvido do jogo do tato vivo"),
