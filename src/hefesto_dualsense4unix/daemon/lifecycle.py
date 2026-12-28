@@ -4477,7 +4477,7 @@ FIOS_DE_PASSAGEM: tuple[FiosDeUmDono, ...] = (
     FiosDeUmDono(("hefesto-governa", "radio-sinal"),
                  "o governador e o sinal do rádio", 0),
     FiosDeUmDono(("hefesto-metrics",), "as métricas", 0),
-    FiosDeUmDono(("hefesto-volume-", "energia_do_som", "hefesto-ondas-d"),
+    FiosDeUmDono(("hefesto-volume-", "energia_do_som", "hefesto-ondas-d", "hefesto-escoa-o"),
                  "o som do controle", 0),
     FiosDeUmDono(("hefesto-o-decla", "hefesto-semeadu"),
                  "o censo dos lançadores e a semeadura dos perfis", 0),
