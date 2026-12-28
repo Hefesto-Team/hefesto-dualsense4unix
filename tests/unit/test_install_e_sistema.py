@@ -6794,23 +6794,114 @@ def test_o_voltar_so_pede_o_servico_quando_a_faixa_so_mexe_no_servico(casa_i14, 
     assert casa_i14.topo() == primeira
 
 
-@_i14
-def test_o_voltar_guarda_a_configuracao_quando_a_faixa_mexe_em_perfis(
-        casa_i14, lar, monkeypatch):
+PERFIL_DE_ANTES = '{"nome": "meu", "formato": 1}\n'
+
+
+PERFIL_MIGRADO = '{"nome": "meu", "formato": 2}\n'
+
+
+def _na_versao_que_migra(casa_i14):
     perfil = at._config() / "profiles" / "meu.json"
     perfil.parent.mkdir(parents=True)
-    _gravar(perfil, '{"nome": "meu"}\n')
+    _gravar(perfil, PERFIL_DE_ANTES)
+    _gravar(at._config() / "mods.json", '{"mods": ["de-antes"]}')
     primeira = _versao(casa_i14, "1.0.0")
     _avancar_para(casa_i14, primeira)
     segunda = _versao(casa_i14, "1.1.0", caminho="src/hefesto_dualsense4unix/profiles/novo.json")
     _avancar_para(casa_i14, segunda)
-    copias = va._estado_da_baixa().parent / va.PASTA_DAS_COPIAS
-    guardadas = len(list(copias.iterdir())) if copias.is_dir() else 0
+    _gravar(perfil, PERFIL_MIGRADO)
+    _gravar(perfil.with_name("criado-depois.json"), "{}")
+    _gravar(at._config() / ".migrado", "1")
+    (at._config() / "mods.json").unlink()
+    return perfil, primeira, segunda
+
+
+def _copias_da_configuracao(commit):
+    return sorted((at._estado() / va.PASTA_DAS_COPIAS).glob(f"*-{commit[:va.CURTO]}"))
+
+
+def _arvore_da_configuracao():
+    return {str(p.relative_to(at._config())): _texto(p)
+            for p in at._config().rglob("*") if p.is_file()}
+
+
+@_i14
+def test_o_voltar_devolve_a_configuracao_de_antes_e_guarda_a_de_agora(
+        casa_i14, lar, monkeypatch):
+    perfil, primeira, segunda = _na_versao_que_migra(casa_i14)
+    escolha = at.ler_a_escolha()
+    escolha.seguradas["mangohud"] = "0.9"
+    at.gravar_a_escolha(escolha)
+    trava = at._config() / "maquina.json.lock"
+    trava.touch()
+    no_da_trava = trava.stat().st_ino
 
     _a_peca_volta(casa_i14, monkeypatch)
 
-    assert len(list(copias.iterdir())) == guardadas + 1
     assert casa_i14.topo() == primeira
+    assert _arvore_da_configuracao().keys() == {
+        "profiles/meu.json", "mods.json", at.ARQUIVO_DA_ESCOLHA, trava.name}
+    assert _texto(perfil) == PERFIL_DE_ANTES
+    assert _texto(at._config() / "mods.json") == '{"mods": ["de-antes"]}'
+    assert at.ler_a_escolha().seguradas == {"mangohud": "0.9", "hefesto": "1.1.0"}
+    assert trava.stat().st_ino == no_da_trava
+    [de_agora] = _copias_da_configuracao(segunda)
+    assert _texto(de_agora / "profiles" / "meu.json") == PERFIL_MIGRADO
+    assert (de_agora / "profiles" / "criado-depois.json").is_file()
+    assert _texto(_copias_da_configuracao(primeira)[-1] / "profiles" / "meu.json") \
+        == PERFIL_DE_ANTES
+
+
+@_i14
+def test_a_copia_de_antes_fica_enquanto_a_versao_anterior_ainda_volta(
+        casa_i14, lar, monkeypatch):
+    perfil, _primeira, segunda = _na_versao_que_migra(casa_i14)
+    for _ in range(va.COPIAS_GUARDADAS + 1):
+        va.guardar_a_configuracao(segunda)
+
+    _a_peca_volta(casa_i14, monkeypatch)
+
+    assert _texto(perfil) == PERFIL_DE_ANTES
+    assert len(_copias_da_configuracao(segunda)) == va.COPIAS_GUARDADAS
+
+
+@_i14
+@pytest.mark.parametrize("falha", ["o git não volta", "a reposição para no meio", "sem a cópia"])
+def test_a_volta_que_falha_deixa_a_configuracao_inteira_como_estava(
+        casa_i14, lar, monkeypatch, falha):
+    _perfil, primeira, segunda = _na_versao_que_migra(casa_i14)
+    como_estava = _arvore_da_configuracao()
+    git, renomear = va._git, Path.rename
+
+    def _sem_reset(raiz, *args, **k):
+        return None if args[0] == "reset" else git(raiz, *args, **k)
+
+    def _para_no_perfil(de, para):
+        if Path(para) == at._config() / "profiles" and de.parent.name == "antes":
+            raise OSError(errno.EIO, "falha de mentira")
+        return renomear(de, para)
+
+    if falha == "o git não volta":
+        monkeypatch.setattr(va, "_git", _sem_reset)
+    elif falha == "a reposição para no meio":
+        monkeypatch.setattr(Path, "rename", _para_no_perfil)
+    else:
+        for copia in _copias_da_configuracao(primeira):
+            shutil.rmtree(copia)
+    monkeypatch.setattr(va, "_install_em_curso", lambda: False)
+
+    def _voltar():
+        return va.voltar_a(casa_i14.clone, jogo_aberto=lambda: False, disparar=lambda _i: None)
+
+    if falha == "o git não volta":
+        with pytest.raises(ValueError, match="a volta não coube"):
+            _voltar()
+    else:
+        _voltar()
+
+    assert casa_i14.topo() == (segunda if falha == "o git não volta" else primeira)
+    assert _arvore_da_configuracao() == como_estava
+    assert not (at._config() / va.PREPARO_DA_VOLTA).exists()
 
 
 @_i14

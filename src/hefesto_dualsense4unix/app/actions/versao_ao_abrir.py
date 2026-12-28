@@ -86,6 +86,8 @@ FRASES_DA_BAIXA = {
 PEDEM_COPIA = (f"{_PACOTE}/profiles/", f"{_PACOTE}/mods/")
 PASTA_DAS_COPIAS = "copias-da-configuracao"
 COPIAS_GUARDADAS = 3
+PREPARO_DA_VOLTA = ".volta-da-configuracao"
+TRAVAS_DA_CONFIGURACAO = (".lock", ".trava")
 
 
 def _dizer(frase: str) -> None:
@@ -488,13 +490,61 @@ def guardar_a_configuracao(antes: str) -> Path | None:
     carimbo = datetime.now().strftime("%Y%m%dT%H%M%S%f")
     destino = pasta / f"{carimbo}-{antes[:CURTO]}"
     try:
-        shutil.copytree(origem, destino, symlinks=True)
+        shutil.copytree(origem, destino, symlinks=True,
+                        ignore=shutil.ignore_patterns(PREPARO_DA_VOLTA))
     except OSError:
         shutil.rmtree(destino, ignore_errors=True)
         raise
+    poupada = _a_copia_de(str(ler_a_anterior().get("antes") or ""))
     for velha in sorted(p for p in pasta.iterdir() if p.is_dir())[:-COPIAS_GUARDADAS]:
-        shutil.rmtree(velha, ignore_errors=True)
+        if velha != poupada:
+            shutil.rmtree(velha, ignore_errors=True)
     return destino
+
+
+def _a_copia_de(commit: str) -> Path | None:
+    from hefesto_dualsense4unix.utils.xdg_paths import state_dir
+
+    if not commit:
+        return None
+    return max((state_dir() / PASTA_DAS_COPIAS).glob(f"*-{commit[:CURTO]}"), default=None)
+
+
+def _preparar_a_volta(copia: Path) -> Path:
+    from hefesto_dualsense4unix.utils.xdg_paths import config_dir
+
+    preparo = config_dir(ensure=True) / PREPARO_DA_VOLTA
+    shutil.rmtree(preparo, ignore_errors=True)
+    try:
+        (preparo / "agora").mkdir(parents=True)
+        shutil.copytree(copia, preparo / "antes", symlinks=True)
+    except OSError:
+        shutil.rmtree(preparo, ignore_errors=True)
+        raise
+    return preparo
+
+
+def _repor_a_configuracao(preparo: Path) -> None:
+    from hefesto_dualsense4unix.app.actions.atualizador import ARQUIVO_DA_ESCOLHA
+
+    config, antes, agora = preparo.parent, preparo / "antes", preparo / "agora"
+    nomes = {p.name for pasta in (config, antes) for p in pasta.iterdir()}
+    feitas: list[tuple[Path, Path]] = []
+    try:
+        for nome in sorted(nomes - {PREPARO_DA_VOLTA, ARQUIVO_DA_ESCOLHA}):
+            if nome.endswith(TRAVAS_DA_CONFIGURACAO):
+                continue
+            for de, para in ((config / nome, agora / nome), (antes / nome, config / nome)):
+                if os.path.lexists(de):
+                    de.rename(para)
+                    feitas.append((de, para))
+    except OSError:
+        for de, para in reversed(feitas):
+            with contextlib.suppress(OSError):
+                para.rename(de)
+        raise
+    finally:
+        shutil.rmtree(preparo, ignore_errors=True)
 
 
 def _nota_do_install() -> Path:
@@ -843,15 +893,28 @@ def voltar_a(
     caminhos = _git(raiz, "diff", "--name-only", "--no-renames", antes, alvo)
     if caminhos is None:
         raise ValueError("o git não respondeu")
+    preparo = None
     if any(n.startswith(PEDEM_COPIA) for n in caminhos.splitlines()):
         try:
             copia = guardar_a_configuracao(alvo)
+            de_antes = _a_copia_de(antes)
+            if de_antes is None:
+                _a_configuracao_fica("a cópia de antes da atualização não existe")
+            else:
+                preparo = _preparar_a_volta(de_antes)
         except OSError as erro:
             raise ValueError(f"a cópia da configuração não coube: {erro}") from erro
         if copia is not None:
             _guardada_no_registro(copia)
     if _git(raiz, "reset", "--quiet", "--keep", antes, com_teto=False) is None:
+        if preparo is not None:
+            shutil.rmtree(preparo, ignore_errors=True)
         raise ValueError("a volta não coube: fica como está")
+    if preparo is not None:
+        try:
+            _repor_a_configuracao(preparo)
+        except OSError as erro:
+            _a_configuracao_fica(str(erro))
     _esquecer_a_anterior()
     pede = o_que_a_faixa_pede(caminhos.splitlines())
     if pede == "install":
@@ -874,6 +937,13 @@ def _guardada_no_registro(copia: Path) -> None:
 
     _anotar(f"configuração guardada em {copia}")
     _dizer(f"a configuração ficou guardada em {copia}")
+
+
+def _a_configuracao_fica(motivo: str) -> None:
+    from hefesto_dualsense4unix.app.actions.atualizador import _anotar
+
+    _anotar(f"a configuração fica como está ({motivo})")
+    _dizer(f"a configuração fica como está ({motivo})")
 
 
 def baixar_ao_abrir(raiz: Path) -> threading.Thread | None:
