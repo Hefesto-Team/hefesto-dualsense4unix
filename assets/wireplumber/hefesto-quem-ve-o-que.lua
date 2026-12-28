@@ -110,8 +110,12 @@ local function casar_as_placas (placas, sons)
   dono_da_placa = vivas
 end
 
+local function e_haptica (nome)
+  return nome:find ("^hefesto_haptica_") ~= nil or nome:find ("^alsa_output%..*HEFESTO") ~= nil
+end
+
 local function retrato ()
-  local r = { crus = {}, vozes = {}, caixas = {}, canais = {},
+  local r = { crus = {}, vozes = {}, caixas = {}, canais = {}, tatos = {},
               hapticas = {}, placas = {}, microfones = {}, pecas = {} }
   local placas, sons = {}, {}
   for no in nos:iterate () do
@@ -132,7 +136,7 @@ local function retrato ()
     elseif som then
       r.caixas[som] = true
       sons[nome], sons[serial] = som, som
-    elseif nome:find ("^hefesto_haptica_") or nome:find ("^alsa_output%..*HEFESTO") then
+    elseif e_haptica (nome) then
       table.insert (r.hapticas, id)
       table.insert (r.pecas, id)
     elseif saida or da_placa (props, "Audio/Source") then
@@ -145,6 +149,12 @@ local function retrato ()
     end
   end
   casar_as_placas (placas, sons)
+  for fluxo, uso in pairs (usados) do
+    if uso.tato then
+      r.tatos[fluxo] = uso.cliente
+      table.insert (r.pecas, fluxo)
+    end
+  end
   return r
 end
 
@@ -169,6 +179,9 @@ local function o_que_some (r, props)
         some[id] = true
       end
     end
+    for id, _ in pairs (r.tatos) do
+      some[id] = true
+    end
   end
   return some
 end
@@ -180,9 +193,10 @@ local function acertar (cliente, r)
     return
   end
   local some = o_que_some (r, cliente.properties)
-  for _, uso in pairs (usados) do
+  for fluxo, uso in pairs (usados) do
     if uso.cliente == dono then
       some[uso.no] = nil
+      some[fluxo] = nil
     end
   end
   local antes = ditos[dono] or {}
@@ -291,7 +305,13 @@ SimpleEventHook {
     if not no or not dono then
       return
     end
-    usados[fluxo["bound-id"]] = { cliente = dono, no = no["bound-id"] }
+    local tato = e_haptica (tostring (no.properties["node.name"] or ""))
+        and fluxo.properties["media.class"] == "Stream/Output/Audio"
+    usados[fluxo["bound-id"]] = { cliente = dono, no = no["bound-id"], tato = tato }
+    if tato then
+      acertar_todos ()
+      return
+    end
     for cliente in clientes:iterate () do
       if cliente["bound-id"] == dono then
         acertar (cliente, retrato ())

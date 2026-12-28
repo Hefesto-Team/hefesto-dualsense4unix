@@ -8346,6 +8346,16 @@ def _filtro_da_conversa(lugar: int) -> tuple[Any, ...]:
     return ("no", 100 * lugar + 20, f"hefesto_mic_conversa_{_marca(lugar)}", "Audio/Source/Internal")
 
 
+def test_o_fluxo_da_haptica_do_jogo_some_do_menu_e_fica_com_o_jogo(tmp_path: Path) -> None:
+    nos, sai = _nos(1, False), "media.class=Stream/Output/Audio"
+    some = _o_que_some(
+        tmp_path, *CLIENTES, *PAINEIS, *nos.values(), ("fluxo", 801, JOGO_DOS_NOMES, sai),
+        ("fluxo", 802, JOGO_DOS_NOMES, sai), ("escolhe", 801, nos["motores"][1]), ("escolhe", 802, nos["som"][1]))
+    assert all(801 in some[menu] for menu in (MENU, PAINEL, PAINEL_PELO_BINARIO))
+    assert all(801 not in some[c] for c in (JOGO_DOS_NOMES, CASA, NATIVO, PAINEL_DA_CASA))
+    assert all(802 not in sumidos for sumidos in some.values())
+
+
 @pytest.mark.parametrize("lugar", [1, 2, 3, 4])
 def test_so_o_fluxo_marcado_vai_ao_filtro_da_conversa_do_mesmo_controle(lugar: int, tmp_path: Path) -> None:
     nos = [no for n in (1, 2, 3, 4) for no in _nos(n, n < 3).values()]
