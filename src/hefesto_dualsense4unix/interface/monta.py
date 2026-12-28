@@ -464,9 +464,9 @@ def glifo(nome: str, tam: int = 24) -> str:
     i = x.index(">", x.index("<svg "))
     return f'{x[:i + 1]}<title>{html.escape(titulo)}</title>{x[i + 1:]}'
 
-def deslizante_da_casa(alvo):
+def deslizante_da_casa(alvo: str) -> str:
     nos = alvo.split(",")
-    def de(sufixo):
+    def de(sufixo: str) -> str:
         return ",".join(a + sufixo for a in nos)
     return f"""  {alvo}{{appearance:none;-webkit-appearance:none;margin:0;padding:0;border:0;overflow:hidden;
     background:linear-gradient(var(--sel-bg),var(--sel-bg)) center/100% 9px no-repeat;border-radius:5px;cursor:grab}}

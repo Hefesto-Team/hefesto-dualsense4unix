@@ -258,7 +258,7 @@
     {
       "o_que": "na menor janela a entrada dos Primeiros passos cede o lado e o USB e o nome cabe",
       "arquivo": "src/hefesto_dualsense4unix/interface/primeiros_passos.py",
-      "de": "@container entradas (max-width:26em){",
+      "de": "@container entradas (max-width:22.75em){",
       "para": "@container entradas (max-width:1em){",
       "antigos": []
     },
