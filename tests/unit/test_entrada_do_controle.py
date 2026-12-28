@@ -8067,6 +8067,7 @@ def test_cada_saida_do_controle_cai_no_proprio_byte_nos_dois_transportes(leitor)
     assert c[rep.COMMON_SPEAKER_VOLUME] == 50, "audio.alto_falante.volume"
     assert c[rep.COMMON_AUDIO_PATH] == 0x30, "audio.alto_falante.rota"
     assert c[rep.COMMON_AUDIO_CONTROL2] == 2, "audio.alto_falante.preamp"
+    assert rep.SP_PREAMP_GAIN_PADRAO == rep.SP_PREAMP_GAIN_MASK == 7
     assert (c[2], c[3]) == (40, 90), "vibracao.rumble.direito e vibracao.rumble.esquerdo"
     assert tuple(c[10:13]) == (int(TriggerModes.Rigid.value), 0, 200), (
         "gatilho.direito.adaptativo e gatilho.adaptativo"

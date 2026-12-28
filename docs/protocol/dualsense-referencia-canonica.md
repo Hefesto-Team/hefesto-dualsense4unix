@@ -647,8 +647,14 @@ escreve os três:
 | campo | onde é escrito | grau |
 |---|---|---|
 | volume, `common[5]` | o laço dos quatro bytes de áudio — `_AUDIO_COMMON_OFFSETS` em `core/backend_pydualsense.py` | **ALTA** — lido no código |
-| pré-amp, `common[37]` | `_build_common` em `core/backend_pydualsense.py`, com o `VALID_FLAG1_AUDIO_CONTROL2_ENABLE` de `core/ds_output_report.py`; o valor padrão `0x2` é o `SP_PREAMP_GAIN_PADRAO`, no mesmo arquivo | **ALTA** — lido no código |
+| pré-amp, `common[37]` | `_build_common` em `core/backend_pydualsense.py`, com o `VALID_FLAG1_AUDIO_CONTROL2_ENABLE` de `core/ds_output_report.py`; o valor padrão `0x7`, o máximo do campo, é o `SP_PREAMP_GAIN_PADRAO`, no mesmo arquivo (até 28/12/2026 era `0x2`, o do driver do kernel) | **ALTA** — lido no código |
 | rota, `common[7]` bits 4-5 | `_byte_da_rota` em `core/backend_pydualsense.py` | **MEDIDO** — de ouvido em 02/08, rota 3 audível, rota 0 sem fone inaudível |
+
+**O pré-amp é ganho de verdade (28/12/2026).** Golpes de ruído de 30 ms a -0,9 dBFS no alto-falante de um controle pelo
+rádio, gravados pelo microfone de outro controle ao lado (o do próprio cancela o alto-falante dele e não serve de
+régua), com o byte de volume em 80 para o microfone não saturar: pré-amp 2, perto de -60 dB; 4, -57 dB; 7, -52 dB, já
+no teto do microfone. Com o byte em 102 o microfone satura em -52 dB nos três e nada distingue. O byte acima de 102
+não soma (102, 160 e 255 dentro de 2 dB). O valor que o console usa não tem fonte pública.
 
 **A curva do volume com o pré-amp não está medida.** A de 01/08/2026 («mudo até 38, satura em 102») foi levantada
 **sem** o pré-amp, num caminho de código que não existe mais, e não descreve o produto de hoje.
