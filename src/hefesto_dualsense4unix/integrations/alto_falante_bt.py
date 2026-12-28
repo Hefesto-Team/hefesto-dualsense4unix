@@ -1746,6 +1746,51 @@ def fonte_de_arquivo(fd: int) -> Callable[[int], bytes]:
     return _ler
 
 
+FOLGA_DO_GRAVADOR_S = 0.1
+
+
+def fonte_sem_represa(fd: int, *, teto: int, alinhamento: int) -> Callable[[int], bytes]:
+    meu = os.dup(fd)
+    guardado = bytearray()
+    chegou = threading.Condition()
+    estado = {"fim": False, "teto": max(teto - teto % alinhamento, alinhamento)}
+
+    def _escoar() -> None:
+        try:
+            while True:
+                try:
+                    pedaco = os.read(meu, 65536)
+                except OSError:
+                    break
+                if not pedaco:
+                    break
+                with chegou:
+                    guardado.extend(pedaco)
+                    sobra = len(guardado) - estado["teto"]
+                    if sobra > 0:
+                        del guardado[: sobra + (-sobra) % alinhamento]
+                    chegou.notify()
+        finally:
+            with contextlib.suppress(OSError):
+                os.close(meu)
+            with chegou:
+                estado["fim"] = True
+                chegou.notify()
+
+    threading.Thread(target=_escoar, name="hefesto-escoa-o-gravador", daemon=True).start()
+
+    def _ler(quantos: int) -> bytes:
+        with chegou:
+            estado["teto"] = max(estado["teto"], 2 * quantos - (2 * quantos) % alinhamento)
+            while len(guardado) < quantos and not estado["fim"]:
+                chegou.wait()
+            pedaco = bytes(guardado[:quantos])
+            del guardado[:quantos]
+            return pedaco
+
+    return _ler
+
+
 SOLTURA_DO_LIMITADOR_S = 0.3
 
 
@@ -2384,7 +2429,9 @@ def fonte_do_monitor_do_no(
         return None, None, (
             f"o gravador ligou-se a `{ligado_a}` e não ao monitor de `{id_do_no}`"
         )
-    return fonte_limitada(fonte_de_arquivo(saida.fileno()), taxa=taxa, canais=canais), proc, ""
+    sem_represa = fonte_sem_represa(
+        saida.fileno(), teto=int(taxa * FOLGA_DO_GRAVADOR_S) * canais * 4, alinhamento=canais * 4)
+    return fonte_limitada(sem_represa, taxa=taxa, canais=canais), proc, ""
 
 
 TAXA_DA_CAIXA_NO_CABO = TAXA_DE_ENTRADA
@@ -3686,6 +3733,7 @@ __all__ = [
     "fonte_do_monitor_do_no",
     "fonte_limitada",
     "fonte_que_ouve",
+    "fonte_sem_represa",
     "ha_gravador_de_monitor",
     "historico_das_saidas",
     "julgar_o_grafo",

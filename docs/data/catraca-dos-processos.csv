@@ -35,6 +35,7 @@ fio,src/hefesto_dualsense4unix/daemon/subsystems/vigia_do_laco.py,VigiaDoLaco.li
 fio,src/hefesto_dualsense4unix/integrations/alto_falante_bt.py,CaixaQueSeparaNoCabo.subir
 fio,src/hefesto_dualsense4unix/integrations/alto_falante_bt.py,OuvidoDoNo.subir
 fio,src/hefesto_dualsense4unix/integrations/alto_falante_bt.py,PonteDeSomPorRadio.subir
+fio,src/hefesto_dualsense4unix/integrations/alto_falante_bt.py,fonte_sem_represa
 fio,src/hefesto_dualsense4unix/integrations/audio_control.py,avisar_no_de_pe
 fio,src/hefesto_dualsense4unix/integrations/bluez_dbus.py,BarramentoGio.abrir
 fio,src/hefesto_dualsense4unix/integrations/bluez_dbus.py,DonoVivo._em_segundo_plano

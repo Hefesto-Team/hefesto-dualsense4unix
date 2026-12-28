@@ -343,6 +343,26 @@ class TestAFonteLeAteCompletar:
         finally:
             os.close(leitura)
 
+    def test_o_gravador_nunca_fica_represado_e_o_atraso_tem_teto(self) -> None:
+        leitura, escrita = os.pipe()
+        quadros = 60000
+        dados = b"".join(struct.pack("<II", n, n) for n in range(quadros))
+        fonte = af.fonte_sem_represa(leitura, teto=8000, alinhamento=8)
+        escritor = threading.Thread(
+            target=lambda: (os.write(escrita, dados), os.close(escrita)), daemon=True)
+        escritor.start()
+        escritor.join(timeout=5.0)
+        try:
+            assert not escritor.is_alive()
+            lido = fonte(800)
+            primeiro, par = struct.unpack("<II", lido[:8])
+            assert len(lido) == 800 and primeiro == par and primeiro >= quadros - 10000
+            while pedaco := fonte(800):
+                lido = pedaco
+            assert struct.unpack("<II", lido[-8:]) == (quadros - 1, quadros - 1)
+        finally:
+            os.close(leitura)
+
 
 def _usr_bin(nome: str) -> str:
     return f"/usr/bin/{nome}"
