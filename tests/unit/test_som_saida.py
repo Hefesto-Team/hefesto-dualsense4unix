@@ -82,6 +82,7 @@ from hefesto_dualsense4unix.profiles import loader as loader_module
 from hefesto_dualsense4unix.profiles.loader import save_profile
 from hefesto_dualsense4unix.profiles.manager import ProfileManager
 from hefesto_dualsense4unix.testing import FakeController
+from hefesto_dualsense4unix.utils import logging_config
 from tests.unit.ensaio_do_som_junto import (HDMI, P1, SINK_P1, Pactl, Store, cabo,
     o_usuario_clica, escrever_perfil)
 import zlib
@@ -4619,6 +4620,87 @@ def test_a_saida_escolhida_se_le_na_hora_e_a_rajada_numa_vez_so(monkeypatch: Any
     monkeypatch.setattr(mod_ouvinte, "RAJADA_S", 3600.0)
     asyncio.run(mod_ouvinte._uma_volta(SimpleNamespace()))
     assert lidos == [{"server"}, {"server", "sinks"}]
+
+
+class _SomQueSomeEVolta:
+    def __init__(self) -> None:
+        self.nos: dict[int, tuple[str, dict[str, str]]] = {
+            10: ("alsa_output.pci-0000_09_00.1.hdmi-stereo", {}),
+            11: ("alsa_output.usb-Sony_Interactive_Entertainment_DualSense_Wireless_Controller-00.HiFi", {}),
+            12: ("bluez_output.caixa_de_mentira.1", {}),
+            13: ("hefesto_som_APARELHOAAAAAA", {"hefesto.controle": "APARELHOAAAAAA"}),
+            14: (eh.nome_do_endpoint(P1_S3), {"device.bus": "usb"}),
+            15: ("alsa_output.pci-0000_0b_00.4.analog-stereo", {}),
+            16: ("alsa_output.pci-0000_01_00.1.pro-output-3", {"alsa.id": "HDMI 0"}),
+            17: ("easyeffects_sink", {})}
+        self.padrao, self.mudo, self.lidas = 10, False, 0
+
+    def ler(self, argv: Sequence[str]) -> str | None:
+        if tuple(argv) == rs._SONDA_DO_JSON:
+            return "{}"
+        if tuple(argv) == ("pactl", "info"):
+            return f"Default Sink: {self.nos[self.padrao][0]}\nDefault Source: x\n"
+        if tuple(argv) != tuple(pj.argv_json("sinks")):
+            return "[]"
+        self.lidas += 1
+        return None if self.mudo else pj.texto(*(
+            pj.no(i, nome, descricao="TV da Sala", props=props) for i, (nome, props) in self.nos.items()))
+
+    def ouvir(self, monkeypatch: pytest.MonkeyPatch, *passos: Callable[[], object]) -> list[list[dict[str, Any]]]:
+        partes: list[list[dict[str, Any]]] = []
+
+        async def linhas() -> Any:
+            for passo in passos:
+                antes = len(diario)
+                passo()
+                yield b"Event 'remove' on sink #10"
+                yield b"Event 'change' on server #0"
+                await asyncio.sleep(0.15)
+                partes.append([{k: v for k, v in linha.items() if k != "log_level"}
+                    for linha in diario[antes:] if linha["event"].startswith("som_saida_")])
+
+        monkeypatch.setattr(rs, "RETRATO", rs.RetratoDoSom(ler=self.ler))
+        escuta = SimpleNamespace(stdout=linhas(), kill=int, wait=lambda: asyncio.sleep(0))
+        monkeypatch.setattr(ps, "abrir_a_escuta_do_som", lambda: asyncio.sleep(0, escuta))
+        monkeypatch.setattr(mod_ouvinte, "RAJADA_S", 0.01)
+        with capture_logs() as diario:
+            assert asyncio.run(mod_ouvinte._uma_volta(SimpleNamespace())) is True
+        return partes
+
+
+def _linha_da_saida(que: str, tipo: str, *, padrao: bool = False, origem: str = "fora") -> dict[str, Any]:
+    return {"event": f"som_saida_{que}", "tipo": tipo, "era_padrao": padrao, "origem": origem,
+        "estimulo": {"sumiu": "som.saida_some", "voltou": "som.saida_volta"}[que]}
+
+
+@pytest.mark.parametrize(("indice", "tipo", "origem"), [
+    (11, "usb", "fora"), (12, "bluetooth", "fora"), (13, "hefesto", "servico"), (14, "hefesto", "servico"),
+    (15, "computador", "fora"), (16, "hdmi", "fora"), (17, "outra", "fora")])
+def test_a_saida_que_some_e_volta_diz_o_tipo_e_a_origem(
+        indice: int, tipo: str, origem: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    som = _SomQueSomeEVolta()
+    no = som.nos[indice]
+    assert som.ouvir(monkeypatch, lambda: som.nos.pop(indice), lambda: som.nos.update({90: no})) == [
+        [_linha_da_saida("sumiu", tipo, origem=origem)], [_linha_da_saida("voltou", tipo, origem=origem)]]
+
+
+def test_a_tv_que_some_por_uns_segundos_deixa_linha_sem_o_nome(monkeypatch: pytest.MonkeyPatch) -> None:
+    som = _SomQueSomeEVolta()
+    tv = som.nos[10]
+
+    def fica(padrao: int, **novos: tuple[str, dict[str, str]]) -> None:
+        som.nos = {i: no for i, no in som.nos.items() if no != tv}
+        som.nos.update({int(i[1:]): no for i, no in novos.items()})
+        som.padrao, som.mudo = padrao, False
+
+    passos = som.ouvir(monkeypatch, lambda: None, lambda: fica(15), lambda: fica(15, _20=tv),
+        lambda: fica(20, _20=tv), lambda: setattr(som, "mudo", True), lambda: fica(21, _21=tv),
+        lambda: fica(21, _21=tv, _22=("auto_null", {})))
+    some, volta = (_linha_da_saida(que, "hdmi", padrao=True) for que in ("sumiu", "voltou"))
+    assert passos == [[], [some], [volta], [], [], [some, volta], []]
+    assert som.lidas == 1 + len(passos)
+    for linha in (some, volta):
+        assert logging_config.desce_o_estado_normal(None, "info", dict(linha)) == linha
 
 
 def _sem_retrato(monkeypatch: pytest.MonkeyPatch) -> None:

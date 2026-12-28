@@ -53,6 +53,46 @@ def _o_padrao_do_retrato() -> SomDoSistema:
         entrada_nome=descricoes.get(entrada, ""))
 
 
+def _tipo_da_saida(no: porta_do_som.NoDeSom) -> str:
+    nome = no.nome.lower()
+    if "hefesto" in nome:
+        return "hefesto"
+    if nome.startswith("bluez_"):
+        return "bluetooth"
+    if "hdmi" in nome or "hdmi" in no.propriedades.get("alsa.id", "").lower():
+        return "hdmi"
+    if nome.startswith("alsa_output.usb-"):
+        return "usb"
+    return "computador" if nome.startswith("alsa_output.") else "outra"
+
+
+def _saidas_do_retrato() -> dict[int, tuple[str, str]] | None:
+    nos = retrato_do_som.RETRATO.nos("sinks")
+    if nos is None:
+        return None
+    return {no.indice: (no.nome, _tipo_da_saida(no))
+            for no in nos if not no.nome.startswith("auto_null")}
+
+
+def _dizer_quem_sumiu_e_quem_voltou(
+    antes: dict[int, tuple[str, str]], agora: dict[int, tuple[str, str]],
+    padrao: str, eram_padrao: set[str],
+) -> None:
+    for nome, tipo in (antes[i] for i in antes if i not in agora):
+        if nome == padrao:
+            eram_padrao.add(nome)
+        logger.info("som_saida_sumiu", estimulo="som.saida_some", tipo=tipo,
+                    era_padrao=nome == padrao, origem=_origem(tipo))
+    for nome, tipo in (agora[i] for i in agora if i not in antes):
+        logger.info("som_saida_voltou", estimulo="som.saida_volta", tipo=tipo,
+                    era_padrao=nome in eram_padrao, origem=_origem(tipo))
+        eram_padrao.discard(nome)
+
+
+def _origem(tipo: str) -> str:
+    return "servico" if tipo == "hefesto" else "fora"
+
+
 def tipo_do_evento(linha: str) -> str | None:
     partes = linha.split()
     if len(partes) < 4 or partes[0] != "Event":
@@ -139,6 +179,8 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
     try:
         await _carregar_o_retrato(retrato)
         anterior = await ler_o_padrao()
+        saidas = await asyncio.to_thread(_saidas_do_retrato)
+        eram_padrao: set[str] = set()
         _guardar(daemon, anterior)
         _contar_o_aviso(daemon)
         await _publicar(daemon, anterior)
@@ -146,7 +188,7 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
             anunciar(anterior)
 
         async def aplicar() -> None:
-            nonlocal anterior
+            nonlocal anterior, saidas
             tipos = set(pendentes)
             pendentes.clear()
             tipos.update(retrato.faltando())
@@ -157,6 +199,12 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
                 return
             _contar_o_aviso(daemon)
             agora = await ler_o_padrao()
+            de_pe = await asyncio.to_thread(_saidas_do_retrato)
+            if de_pe is not None:
+                if saidas is not None:
+                    _dizer_quem_sumiu_e_quem_voltou(
+                        saidas, de_pe, anterior.saida, eram_padrao)
+                saidas = de_pe
             if agora == anterior:
                 return
             anterior = agora
