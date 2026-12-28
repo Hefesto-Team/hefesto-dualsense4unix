@@ -92,6 +92,8 @@ PAPEL_DO_FILTRO = "voz-filtrada"
 
 FORMATO_DA_REFERENCIA = "stream.dont-remix = true audio.position = [ FL FR ]"
 
+LATENCIA_DO_FILTRO = "1024/48000"
+
 ROTULO_DA_VOZ = "Voz Limpa"
 
 ROTULO_DO_CRU = "Sem filtro"
@@ -217,6 +219,7 @@ def conf_do_filtro(
         "            monitor.mode = true",
         "            audio.channels = 1",
         "            audio.position = [ MONO ]",
+        f"            node.latency = {LATENCIA_DO_FILTRO}",
         f"            aec.args = {{ {ajustes} }}",
         f"            capture.props = {{ {entrada} }}",
         f"            source.props = {{ {saida} }}",

@@ -650,6 +650,15 @@
    "de": "_PRAZO_DA_LAVAGEM_S = 1.0\n",
    "para": "_PRAZO_DA_LAVAGEM_S = 0.1\n",
    "antigos": []
+  },
+  {
+   "o_que": "o filtro de voz pede o ciclo padrão e não puxa a saída para um ciclo curto",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/microfone_filtrado.py",
+   "de": "        f\"            node.latency = {LATENCIA_DO_FILTRO}\",\n",
+   "para": "",
+   "antigos": [
+    "tests/unit/test_som_microfone.py"
+   ]
   }
  ],
  "nao_mordem": [
@@ -659,7 +668,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 378575,
-  "porque": "os 22 antigos somam 340 775 letras e a junção 346 914: os nomes trocados nas colisões custam o resto. Em 24/12 os oito testes da consulta do som ocupado levaram a área a 356 680 letras. Em 25/12 os testes do escoadouro da voz somaram 3 100 letras. Em 27/12, a régua dos dois filtros da voz, o do jogo e o da conversa (369 889 letras). No mesmo dia, a régua do mudo que cala as duas vozes e falha fechado (376 244 letras).; Em 27/12 os da lavagem com a cota de canos cheia somaram 2 700."
+  "valor": 378821,
+  "porque": "os 22 antigos somam 340 775 letras e a junção 346 914: os nomes trocados nas colisões custam o resto. Em 24/12 os oito testes da consulta do som ocupado levaram a área a 356 680 letras. Em 25/12 os testes do escoadouro da voz somaram 3 100 letras. Em 27/12, a régua dos dois filtros da voz, o do jogo e o da conversa (369 889 letras). No mesmo dia, a régua do mudo que cala as duas vozes e falha fechado (376 244 letras).; Em 27/12 os da lavagem com a cota de canos cheia somaram 2 700. Em 28/12, a régua do ciclo que o filtro de voz pede somou 260."
  }
 }

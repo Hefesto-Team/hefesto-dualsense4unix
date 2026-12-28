@@ -6312,6 +6312,12 @@ class TestOFiltroDoPipeWire:
         assert conf.count('hefesto.papel = "voz-filtrada"') == 2
         assert "stream.dont-remix = true audio.position = [ FL FR ]" in conf.split("sink.props")[1]
 
+
+    def test_o_filtro_nao_puxa_a_saida_para_um_ciclo_curto(self) -> None:
+        for conversa in (False, True):
+            conf = microfone_filtrado.conf_do_filtro(_cru(MESA[0]), "Mic", da_conversa=conversa)
+            assert conf.count("node.latency = 1024/48000") == 1
+
     def test_so_a_conversa_ouve_a_saida_do_computador(self) -> None:
         cru = _cru(MESA[0])
         jogo = microfone_filtrado.conf_do_filtro(cru, "x")
