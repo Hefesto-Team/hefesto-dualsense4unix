@@ -22,6 +22,7 @@ from typing import Any, TextIO, TypeVar
 from hefesto_dualsense4unix.core.formas_do_endereco import mascarar
 from hefesto_dualsense4unix.utils import sd_notify
 from hefesto_dualsense4unix.utils.logging_config import get_logger
+from hefesto_dualsense4unix.utils.paginas_no_lugar import PaginasNoLugar
 from hefesto_dualsense4unix.utils.xdg_paths import runtime_dir, state_dir
 
 logger = get_logger(__name__)
@@ -540,6 +541,7 @@ def vigia_ativo() -> VigiaDoLaco | None:
 async def vigiado(corrotina: Awaitable[T], **ajustes: Any) -> T:
     vigia = VigiaDoLaco(**ajustes)
     vigia.ligar()
+    vigia.olhar_tambem("paginas", PaginasNoLugar().olhar)
     try:
         return await corrotina
     finally:

@@ -9182,3 +9182,105 @@ def test_o_leitor_reabre_o_no_que_renasce_sem_pausa_nem_varredura(
     leitor._run()
     assert mesa.aberturas == [str(meu)] * 2
     assert passos == ([] if espera == "olhada" else ["pausa", "varredura"])
+
+
+from hefesto_dualsense4unix.utils import paginas_no_lugar
+
+MAPAS_DE_EXEMPLO = """\
+10000000-10010000 r--p 00000000 08:12 1311 /usr/bin/python3.12
+10010000-10110000 r-xp 00010000 08:12 1311 /usr/bin/python3.12
+10110000-10111000 rw-p 00110000 08:12 1311 /usr/bin/python3.12
+11000000-11100000 rw-p 00000000 00:00 0 [heap]
+20000000-20010000 rw-p 00000000 00:00 0
+30000000-30100000 r--p 00000000 08:12 2622 /usr/lib/locale/locale-archive
+31000000-31010000 r--p 00000000 08:12 4801 /usr/lib/x86_64-linux-gnu/libc.so.6
+31010000-31110000 r-xp 00010000 08:12 4801 /usr/lib/x86_64-linux-gnu/libc.so.6
+32000000-32010000 r--s 00000000 08:12 7001 /var/cache/fontconfig/uma.cache
+33000000-33010000 r--p 00000000 08:12 7002 /usr/lib/velha.so (deleted)
+34000000-34010000 rw-p 00000000 00:01 9001 /dev/shm/som
+35000000-35010000 rw-p 00000000 00:01 9002 /memfd:pulseaudio (deleted)
+36000000-36010000 ---p 00000000 08:12 4801 /usr/lib/x86_64-linux-gnu/libc.so.6
+70000000-70010000 rw-p 00000000 00:00 0 [stack]
+"""
+CODIGO = [(0x10010000, 0x10110000), (0x31010000, 0x31110000)]
+DADOS = [(0x10000000, 0x10010000), (0x10110000, 0x10111000), (0x30000000, 0x30100000), (0x31000000, 0x31010000)]
+
+
+def test_so_o_mapa_de_arquivo_privado_e_legivel_entra_e_o_codigo_vem_primeiro() -> None:
+    assert paginas_no_lugar.mapas_de_arquivo(MAPAS_DE_EXEMPLO) == CODIGO + DADOS
+    assert paginas_no_lugar.mapas_de_arquivo("") == []
+
+
+class _TravaDeMentira:
+    def __init__(self, recusa: dict[int, int] | None = None) -> None:
+        self.pedidos: list[tuple[int, int]] = []
+        self.recusa = recusa or {}
+
+    def __call__(self, inicio: int, tamanho: int) -> int:
+        self.pedidos.append((inicio, tamanho))
+        return self.recusa.get(inicio, 0)
+
+
+def test_cada_mapa_de_arquivo_se_prende_uma_vez_so_ao_tocar_e_o_novo_entra_na_passada_seguinte() -> None:
+    texto = [MAPAS_DE_EXEMPLO]
+    trava = _TravaDeMentira()
+    paginas = paginas_no_lugar.PaginasNoLugar(ler=lambda: texto[0], travar=trava)
+    assert paginas.segurar() == len(CODIGO + DADOS)
+    assert trava.pedidos == [(inicio, fim - inicio) for inicio, fim in CODIGO + DADOS]
+    assert paginas.segurar() == 0 and len(trava.pedidos) == len(CODIGO + DADOS)
+    texto[0] = MAPAS_DE_EXEMPLO + "40000000-40040000 r-xp 00000000 08:12 5005 /usr/lib/chegou-depois.so\n"
+    assert paginas.segurar() == 1 and trava.pedidos[-1] == (0x40000000, 0x40000)
+    assert paginas_no_lugar.SO_AO_TOCAR == 1
+
+
+@pytest.mark.parametrize("erro", sorted(paginas_no_lugar.SEM_MARGEM))
+def test_o_limite_de_memoria_travada_nao_quebra_nada_e_o_recusado_tenta_de_novo(erro: int) -> None:
+    recusado = DADOS[2][0]
+    trava = _TravaDeMentira({recusado: erro})
+    paginas = paginas_no_lugar.PaginasNoLugar(ler=lambda: MAPAS_DE_EXEMPLO, travar=trava)
+    assert paginas.segurar() == len(CODIGO + DADOS) - 1
+    assert paginas.segurar() == 0 and [p[0] for p in trava.pedidos].count(recusado) == 2
+    trava.recusa.clear()
+    assert paginas.segurar() == 1
+
+
+def test_sem_a_chamada_do_sistema_ou_sem_ler_os_mapas_o_servico_segue() -> None:
+    def nao_le() -> str:
+        raise OSError("sem /proc")
+
+    sem_chamada = paginas_no_lugar.PaginasNoLugar(ler=lambda: MAPAS_DE_EXEMPLO, travar=None)
+    assert sem_chamada.segurar() == 0
+    sem_chamada.olhar()
+    trava = _TravaDeMentira()
+    assert paginas_no_lugar.PaginasNoLugar(ler=nao_le, travar=trava).segurar() == 0 and trava.pedidos == []
+
+
+def test_a_passada_das_paginas_roda_na_partida_logo_depois_e_entao_de_tempos_em_tempos() -> None:
+    agora = [100.0]
+    leituras: list[float] = []
+
+    def ler() -> str:
+        leituras.append(agora[0])
+        return MAPAS_DE_EXEMPLO
+
+    paginas = paginas_no_lugar.PaginasNoLugar(ler=ler, travar=_TravaDeMentira(), relogio=lambda: agora[0])
+    curto, longo = paginas_no_lugar.PRIMEIRAS_PASSADAS_S, paginas_no_lugar.REPASSA_S
+    for passo in (0.0, 0.025, curto - 0.1, curto, curto + 1, 2 * curto, 2 * curto + longo - 1, 2 * curto + longo):
+        agora[0] = 100.0 + passo
+        paginas.olhar()
+    assert leituras == [100.0, 100.0 + curto, 100.0 + 2 * curto, 100.0 + 2 * curto + longo]
+    assert curto < longo
+
+
+def test_o_vigia_do_laco_ganha_o_olho_das_paginas_ao_ligar(monkeypatch: pytest.MonkeyPatch) -> None:
+    vistos: list[Any] = []
+    olho = object()
+    monkeypatch.setattr(vl.VigiaDoLaco, "ligar", lambda self: vistos.append(self))
+    monkeypatch.setattr(vl.VigiaDoLaco, "desligar", lambda self: None)
+    monkeypatch.setattr(vl, "PaginasNoLugar", lambda: SimpleNamespace(olhar=olho))
+
+    async def nada() -> int:
+        return 7
+
+    assert asyncio.run(vl.vigiado(nada())) == 7
+    assert len(vistos) == 1 and vistos[0]._olhos.get("paginas") is olho
