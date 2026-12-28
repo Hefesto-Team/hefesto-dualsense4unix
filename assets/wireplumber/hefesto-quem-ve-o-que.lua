@@ -320,6 +320,40 @@ SimpleEventHook {
   end
 }:register ()
 
+local function so_por_escolha (nome)
+  nome = tostring (nome or ""):lower ()
+  return nome:find ("^hefesto[_-]") ~= nil or nome:find ("dualsense", 1, true) ~= nil
+      or nome:find ("wireless[_ ]controller") ~= nil
+end
+
+SimpleEventHook {
+  name = "hefesto/o-controle-so-e-padrao-por-escolha",
+  before = { "default-nodes/find-selected-default-node", "default-nodes/find-stored-default-node",
+             "default-nodes/find-best-default-node" },
+  interests = { EventInterest { Constraint { "event.type", "=", "select-default-node" } } },
+  execute = function (event)
+    local vistos = event:get_data ("available-nodes")
+    vistos = vistos and vistos:parse ()
+    if not vistos or event:get_properties ()["default-node.type"] ~= "audio.sink" then
+      return
+    end
+    local escolhido
+    for metadado in metadados:iterate () do
+      local dito = metadado:find (0, "default.configured.audio.sink")
+      escolhido = dito and Json.Raw (dito):parse ().name
+    end
+    local ficam = {}
+    for _, props in ipairs (vistos) do
+      if props["node.name"] == escolhido or not so_por_escolha (props["node.name"]) then
+        table.insert (ficam, Json.Object (props))
+      end
+    end
+    if #ficam > 0 and #ficam < #vistos then
+      event:set_data ("available-nodes", Json.Array (ficam))
+    end
+  end
+}:register ()
+
 nos:activate ()
 clientes:activate ()
 metadados:activate ()

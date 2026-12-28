@@ -7019,15 +7019,18 @@ def test_a_escolhida_sem_porta_ligada_conta_como_fora() -> None:
     assert af.padrao_sem_o_hefesto(ligado, [FONE_DO_NOTEBOOK]) == FONE_DO_NOTEBOOK
 
 
-def test_o_controle_escolhido_antes_na_pilha_fica_no_padrao() -> None:
-    assert O_CONTROLE_SO_E_PADRAO_POR_ESCOLHA
+SO_A_ESCOLHA_DE_AGORA = "D-2812-A-SAIDA-DO-CONTROLE-SO-E-PADRAO-QUANDO-E-A-ESCOLHA-DE-AGORA"
+
+
+def test_o_controle_escolhido_antes_na_pilha_nao_segura_o_padrao() -> None:
+    assert SO_A_ESCOLHA_DE_AGORA
     veredito = af.julgar_o_grafo(_notebook_com_o_controle_eleito(CONTROLE_CRU).texto(), {})
     assert veredito is not None
     escritas: list[list[str]] = []
     assert af.tirar_o_hefesto_do_padrao(veredito,
-        [FONE_DO_NOTEBOOK, CONTROLE_CRU, ALTO_FALANTE_DO_NOTEBOOK], [CONTROLE_CRU],
-        runner=_anotador(escritas)) == ""
-    assert escritas == []
+        [FONE_DO_NOTEBOOK, CONTROLE_CRU, ALTO_FALANTE_DO_NOTEBOOK], [],
+        runner=_anotador(escritas)) == ALTO_FALANTE_DO_NOTEBOOK
+    assert escritas == [af.argv_do_padrao_efetivo(ALTO_FALANTE_DO_NOTEBOOK)]
 
 
 @pytest.mark.parametrize("controle", [CONTROLE_CRU, "renomeado", NO])
@@ -8236,6 +8239,20 @@ for linha in io.lines () do
       end } end,
     })
     print ("alvo\t" .. tostring (alvo and alvo.properties["node.name"]))
+  elseif p[1] == "elege" then
+    ditos_do_metadado["0default.configured.audio.sink"] = p[3] ~= "" and '{"name":"' .. p[3] .. '"}' or nil
+    local vistos, ficam = {}, nil
+    for i = 4, #p do table.insert (vistos, { ["node.name"] = p[i] }) end
+    Json = { Raw = function (s) return { parse = function () return { name = s:match ('"name":"([^"]*)"') } end } end,
+             Object = function (o) return o end, Array = function (a) return a end }
+    ganchos["hefesto/o-controle-so-e-padrao-por-escolha"].execute ({
+      get_data = function () return { parse = function () return vistos end } end,
+      get_properties = function () return { ["default-node.type"] = p[2] } end,
+      set_data = function (_, _, novos) ficam = novos end,
+    })
+    local nomes = {}
+    for _, o in ipairs (ficam or vistos) do table.insert (nomes, o["node.name"]) end
+    print ("elegiveis\t" .. table.concat (nomes, ","))
   elseif p[1] == "escolhe" then
     local alvo = item (achar (gerentes.node, tonumber (p[3])))
     gancho.execute ({ get_data = function (_, qual) return qual == "target" and alvo or nil end,
@@ -8368,6 +8385,26 @@ def test_so_o_fluxo_marcado_vai_ao_filtro_da_conversa_do_mesmo_controle(lugar: i
     assert ditos == [
         ["regra", "1"], ["alvo", voz], ["alvo", voz], ["refaz", "schedule-rescan linking"],
         ["alvo", conversa[2]], ["alvo", voz], ["alvo", f"hefesto_mic_{_marca(lugar)}"], ["alvo", voz]]
+
+
+def test_a_saida_do_controle_so_entra_na_eleicao_do_padrao_quando_e_a_escolhida(tmp_path: Path) -> None:
+    assert SO_A_ESCOLHA_DE_AGORA
+    tv, pc, cru = "alsa_output.pci-0000_09_00.1.hdmi-stereo", "alsa_output.pci-0000_0b_00.4.iec958-stereo", CONTROLE_CRU
+    nos = [f"hefesto_som_{_marca(1)}", f"hefesto_haptica_HEFESTO{_marca(2)}"]
+    ditos = _rodar_o_roteiro(
+        tmp_path,
+        ("elege", "audio.sink", tv, pc, cru, *nos),
+        ("elege", "audio.sink", cru, pc, cru, *nos),
+        ("elege", "audio.sink", nos[0], tv, cru, *nos),
+        ("elege", "audio.sink", "", pc, cru, *nos),
+        ("elege", "audio.sink", tv, cru, *nos),
+        ("elege", "audio.source", tv, pc, cru, *nos))
+    assert [d[1].split(",") for d in ditos if d[0] == "elegiveis"] == [
+        [pc], [pc, cru], [tv, nos[0]], [pc], [cru, *nos], [pc, cru, *nos]]
+    gancho = ROTEIRO.read_text(encoding="utf-8").split('"hefesto/o-controle-so-e-padrao-por-escolha"')[1]
+    antes = set(re.findall(r'"(default-nodes/[^"]+)"', gancho.split("interests")[0]))
+    assert antes == {"default-nodes/find-selected-default-node", "default-nodes/find-stored-default-node",
+                     "default-nodes/find-best-default-node"}
 
 
 def test_o_desvio_vem_depois_da_escolha_e_antes_da_ligacao() -> None:

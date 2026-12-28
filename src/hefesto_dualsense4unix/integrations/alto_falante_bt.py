@@ -3583,10 +3583,10 @@ def padrao_sem_o_hefesto(
     de_controle: Iterable[str] = (),
 ) -> str:
     de_pe = {nome for nome, _p in veredito.saidas}
-    for nome in historico:
-        if nome in de_pe and not e_no_do_hefesto(nome):
-            return nome
     fora = set(de_controle)
+    for nome in historico:
+        if nome in de_pe and not so_vira_padrao_por_escolha(nome) and nome not in fora:
+            return nome
     candidatas = [
         (prioridade, nome) for nome, prioridade in veredito.saidas
         if not so_vira_padrao_por_escolha(nome) and nome not in fora
