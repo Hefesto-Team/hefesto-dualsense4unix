@@ -39,6 +39,21 @@ def escrever_rumble_no_dono(
     controller.set_rumble(weak=weak, strong=strong)
 
 
+def levar_ao_som(daemon: Any, dono: str | None, weak: int, strong: int) -> bool:
+    if not isinstance(dono, str) or not dono:
+        return False
+    levar = getattr(
+        getattr(daemon, "_alto_falante_subsystem", None), "levar_o_pedido_da_tela", None
+    )
+    if not callable(levar):
+        return False
+    try:
+        return levar(dono, weak, strong) is True
+    except Exception as exc:
+        logger.debug("rumble_pelo_som_falhou", err=str(exc))
+        return False
+
+
 def escrever_com_a_forca(
     daemon: Any,
     dono: str | None,
@@ -62,6 +77,7 @@ def escrever_com_a_forca(
     if isinstance(dono, str) and dono:
         par = _par(dono)
         escrever_rumble_no_dono(controller, dono, *par)
+        levar_ao_som(daemon, dono, *par)
         return any(par)
     mesa = quem_recebe_sem_dono(controller)
     if not mesa:
@@ -72,6 +88,7 @@ def escrever_com_a_forca(
     for uniq in mesa:
         par = _par(uniq)
         escrever_rumble_no_dono(controller, uniq, *par)
+        levar_ao_som(daemon, uniq, *par)
         vibrou = vibrou or any(par)
     return vibrou
 
@@ -435,6 +452,7 @@ __all__ = [
     "escrever_com_a_forca",
     "escrever_rumble_no_dono",
     "fixar_par",
+    "levar_ao_som",
     "modo_nativo_manda_nos_motores",
     "o_nativo_recusa_o_rumble",
     "par_fixado_vale_para",

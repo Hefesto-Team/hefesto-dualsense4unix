@@ -3155,6 +3155,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             escrever_com_a_forca,
             escrever_rumble_no_dono,
             fixar_par,
+            levar_ao_som,
             o_nativo_recusa_o_rumble,
         )
 
@@ -3201,6 +3202,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
                     "strong": 0,
                     "passthrough": True,
                 }
+            levar_ao_som(self.daemon, uniq, eff_weak, eff_strong)
             if daemon_cfg is not None:
                 fixar_par(
                     daemon_cfg, uniq, weak, strong, time.monotonic(), so_este=True
@@ -3251,6 +3253,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             RUMBLE_SOLTO_NO_MODO_NATIVO,
             escrever_rumble_no_dono,
             fixar_par,
+            levar_ao_som,
             modo_nativo_manda_nos_motores,
             silenciar_dono_abandonado,
             soltar_todos,
@@ -3283,6 +3286,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             if daemon_cfg is not None:
                 fixar_par(daemon_cfg, uniq, 0, 0, time.monotonic(), so_este=True)
             escrever_rumble_no_dono(self.controller, uniq, 0, 0)
+            levar_ao_som(self.daemon, uniq, 0, 0)
             return {"status": "ok", "desfecho": RUMBLE_PARADO}
         if daemon_cfg is not None:
             par_velho = getattr(daemon_cfg, "rumble_active", None)
@@ -3295,6 +3299,7 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
                 silenciar_dono_abandonado(self.controller, dono_velho, dono_de_agora)
             daemon_cfg.rumble_dono_vibrando = None
         self.controller.set_rumble(weak=0, strong=0)
+        levar_ao_som(self.daemon, dono_de_agora, 0, 0)
         return {"status": "ok", "desfecho": RUMBLE_PARADO}
 
     async def _handle_rumble_passthrough(self, params: dict[str, Any]) -> dict[str, Any]:

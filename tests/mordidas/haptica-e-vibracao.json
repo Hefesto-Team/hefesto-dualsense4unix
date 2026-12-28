@@ -553,6 +553,13 @@
    "de": "        return min(self.fator_sem_o_pico(uniq), self._ate_onde_o_pico_deixa(uniq))\n",
    "para": "        return self.fator_sem_o_pico(uniq)\n",
    "antigos": []
+  },
+  {
+   "o_que": "o pedido de vibração da tela também vai pelo som quando o som do jogo ocupa os motores",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "            levar_ao_som(self.daemon, uniq, eff_weak, eff_strong)\n",
+   "para": "            levar_ao_som(self.daemon, None, eff_weak, eff_strong)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -562,7 +569,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 366948,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. Em 26/12 entraram os três testes da escuta dos motores, que dizem quando o jogo manda a háptica, e as conferências do piso, da vibração tirada do som e da releitura. Em 27/12, os três testes do destino que a saída diz ao Proton e do fluxo que volta ou se encerra com ela.; Em 26/12/2026, o caso do efeito guardado no computador que só toca no jogo em que foi escolhido: 358590 letras. Em 27/12, o kernel de mentira que recusa o cano maior somou 570. Em 28/12, o teste do ganho que não passa do teto do aparelho quando o jogo manda a vibração forte."
+  "valor": 368404,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. Em 26/12 entraram os três testes da escuta dos motores, que dizem quando o jogo manda a háptica, e as conferências do piso, da vibração tirada do som e da releitura. Em 27/12, os três testes do destino que a saída diz ao Proton e do fluxo que volta ou se encerra com ela.; Em 26/12/2026, o caso do efeito guardado no computador que só toca no jogo em que foi escolhido: 358590 letras. Em 27/12, o kernel de mentira que recusa o cano maior somou 570. Em 28/12, o teste do ganho que não passa do teto do aparelho quando o jogo manda a vibração forte. Em 28/12, também o teste do pedido de vibração da tela que vai pelo som quando o som do jogo ocupa os motores."
  }
 }

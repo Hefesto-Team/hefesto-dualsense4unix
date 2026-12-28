@@ -1028,11 +1028,8 @@ def toca_os_motores(pcm: bytes) -> bool:
 def pico_dos_motores(pcm: bytes) -> float:
     quadro = 2 * CANAIS_DA_HAPTICA
     amostras = memoryview(pcm)[:len(pcm) - len(pcm) % quadro].cast("h")
-    maior = 0
-    for canal in (amostras[2::4].tolist(), amostras[3::4].tolist()):
-        if canal:
-            maior = max(maior, max(canal), -min(canal))
-    return min(1.0, maior / 32768.0)
+    motores = amostras[2::4].tolist() + amostras[3::4].tolist()
+    return min(1.0, max(map(abs, motores), default=0) / 32768.0)
 
 
 class EscutaDosMotores:
@@ -1110,17 +1107,13 @@ class EscutaDosMotores:
         self._derrubar(proc)
 
     def _dizer_os_picos(self, indice: int, saida: Any) -> None:
-        while True:
-            try:
-                pcm = saida.read(TAXA_DA_ESCUTA // 50 * 2 * CANAIS_DA_HAPTICA)
-            except (OSError, ValueError):
-                return
-            if not pcm:
-                return
-            marca = next((m for m, fluxos in self._fluxos.items() if indice in fluxos), None)
-            if marca is not None and self._ao_pico is not None:
-                with contextlib.suppress(Exception):
-                    self._ao_pico(marca, pico_dos_motores(pcm))
+        bloco = TAXA_DA_ESCUTA // 50 * 2 * CANAIS_DA_HAPTICA
+        with contextlib.suppress(OSError, ValueError):
+            while pcm := saida.read(bloco):
+                marca = next((m for m, f in self._fluxos.items() if indice in f), None)
+                if marca is not None and self._ao_pico is not None:
+                    with contextlib.suppress(Exception):
+                        self._ao_pico(marca, pico_dos_motores(pcm))
 
     @staticmethod
     def _ouvir_ate_tocar(saida: Any) -> str:

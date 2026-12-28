@@ -683,6 +683,7 @@ class AltoFalanteSubsystem:
     _teste_da_haptica: Mapping[str, float] = MappingProxyType({})
     _forma_em_laco: Mapping[str, str] = MappingProxyType({})
     _teste_no_par: frozenset[str] = frozenset()
+    _pedido_da_tela: frozenset[str] = frozenset()
     _com_haptica_de_audio: frozenset[str] = frozenset()
     _trava_do_rumble = threading.Lock()
 
@@ -1198,6 +1199,24 @@ class AltoFalanteSubsystem:
                 vivos[chave] = (reaplicar, retrato)
             self._rumble_vivo = MappingProxyType(vivos)
         return retrato
+
+    def levar_o_pedido_da_tela(self, uniq: str, fraco: int, forte: int) -> bool:
+        chave = self._chave_do_rumble(uniq)
+        if chave is None:
+            return False
+        if fraco or forte:
+            if not self.a_vibracao_vai_pelo_audio_em(chave):
+                return False
+            with self._trava_do_rumble:
+                self._pedido_da_tela = self._pedido_da_tela | {chave}
+        else:
+            if chave not in self._pedido_da_tela:
+                return False
+            with self._trava_do_rumble:
+                self._pedido_da_tela = self._pedido_da_tela - {chave}
+        return bool(self._levar_ao_tocador(
+            chave, fraco, forte, reaplicar=None, onda=None, vivo=False, do_jogo=False
+        ))
 
     def a_vibracao_vai_pelo_audio_em(self, uniq: str) -> bool:
         try:

@@ -8838,6 +8838,39 @@ def test_no_radio_sem_fatia_a_forma_longa_cede_dizendo_e_volta_quando_ha(
     assert com_toque.sub._teste_no_par == frozenset()
 
 
+@pytest.mark.asyncio
+async def test_o_teste_de_vibracao_da_tela_vibra_pelo_som_quando_o_som_do_jogo_ocupa_os_motores(
+    com_toque: _Mundo, mesa_h9: _MesaH9
+) -> None:
+    com_toque.mesa.volta(*_no_cabo_os_quatro(com_toque))
+    sub, uniq = com_toque.sub, _QUATRO[1]
+    assert sub.levar_o_pedido_da_tela(uniq, 90, 120) is False
+    sub._com_haptica_de_audio = frozenset({uniq})
+    sub.levar_o_pedido_da_tela(uniq, 90, 120)
+    tocador = com_toque.tocador(uniq)
+    assert tocador.nivel == (90, 120)
+    sub.levar_o_pedido_da_tela(uniq, 0, 0)
+    assert tocador.nivel == (0, 0)
+    sub.levar_o_rumble(uniq, 70, 70, vivo=True)
+    assert sub.levar_o_pedido_da_tela(uniq, 0, 0) is False and tocador.nivel == (70, 70)
+
+    levados: list[tuple[Any, ...]] = []
+    mesa_h9.daemon._alto_falante_subsystem = SimpleNamespace(
+        levar_o_pedido_da_tela=lambda *a: levados.append(a) or True
+    )
+    p1 = mesa_h9.uniqs[0]
+    await mesa_h9.server._handle_rumble_set({"weak": 160, "strong": 220, "uniq": p1})
+    assert [p[0] for p in levados] == [p1] and all(levados[0][1:])
+    await mesa_h9.server._handle_rumble_stop({"uniq": p1})
+    assert levados[-1] == (p1, 0, 0)
+    levados.clear()
+    await mesa_h9.alvo(p1)
+    await mesa_h9.server._handle_rumble_set({"weak": 160, "strong": 220})
+    assert p1 in [p[0] for p in levados] and all(any(p[1:]) for p in levados)
+    await mesa_h9.server._handle_rumble_stop({})
+    assert levados[-1] == (p1, 0, 0)
+
+
 @pytest.mark.usefixtures("_sem_teste_ligado")
 def test_a_forma_curta_toca_no_radio_mesmo_sem_fatia(
     com_toque: _Mundo, monkeypatch: pytest.MonkeyPatch
