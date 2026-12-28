@@ -933,7 +933,10 @@
    "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
    "de": "        if nome in de_pe and not so_vira_padrao_por_escolha(nome) and nome not in fora:\n",
    "para": "        if nome in de_pe and not e_no_do_hefesto(nome):\n",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_som_saida.py::test_o_controle_escolhido_antes_na_pilha_fica_no_padrao"
+   ]
   }
  ],
  "nao_mordem": [],

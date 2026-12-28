@@ -6972,7 +6972,7 @@ def test_a_escolha_explicita_do_controle_vale() -> None:
 
 ALTO_FALANTE_DO_NOTEBOOK = "alsa_output.pci-0000_00_1f.3-platform-skl_hda_dsp_generic.HiFi__Speaker__sink"
 FONE_DO_NOTEBOOK = "alsa_output.pci-0000_00_1f.3-platform-skl_hda_dsp_generic.HiFi__Headphones__sink"
-O_CONTROLE_SO_E_PADRAO_POR_ESCOLHA = "D-2012-A-SAIDA-DO-CONTROLE-SO-VIRA-PADRAO-POR-ESCOLHA"
+O_CONTROLE_SO_E_PADRAO_POR_ESCOLHA = "D-2812-A-SAIDA-DO-CONTROLE-SO-E-PADRAO-QUANDO-E-A-ESCOLHA-DE-AGORA"
 NO_CABO_O_NO_NAO_VIRA_PADRAO = "D-0609-O-NO-DE-SOM-VIVE-COM-O-CONTROLE"
 A_SAIDA_SEM_PORTA_LIGADA_FICA_DE_FORA = "D-2012-A-SAIDA-SEM-PORTA-LIGADA-NAO-RECEBE-O-PADRAO"
 CONTROLE_CRU = ("alsa_output.usb-Sony_Interactive_Entertainment_DualSense_Wireless_Controller-00.HiFi__Speaker__sink")
@@ -7019,7 +7019,7 @@ def test_a_escolhida_sem_porta_ligada_conta_como_fora() -> None:
     assert af.padrao_sem_o_hefesto(ligado, [FONE_DO_NOTEBOOK]) == FONE_DO_NOTEBOOK
 
 
-SO_A_ESCOLHA_DE_AGORA = "D-2812-A-SAIDA-DO-CONTROLE-SO-E-PADRAO-QUANDO-E-A-ESCOLHA-DE-AGORA"
+SO_A_ESCOLHA_DE_AGORA = O_CONTROLE_SO_E_PADRAO_POR_ESCOLHA
 
 
 def test_o_controle_escolhido_antes_na_pilha_nao_segura_o_padrao() -> None:
