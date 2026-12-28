@@ -6458,6 +6458,39 @@ def test_a_forca_nova_chega_na_hora_ao_tocador_e_acorda_a_volta() -> None:
     assert acordadas == [1, 2]
 
 
+def test_o_ganho_da_vibracao_do_jogo_nunca_passa_do_teto_do_aparelho() -> None:
+    from hefesto_dualsense4unix.daemon import ganho_da_haptica as gh
+
+    agora = [100.0]
+    dono = GanhoDaHaptica()
+    dono._relogio = lambda: agora[0]
+    dono.ler_do_perfil(_forca(HAPTICA_PCT_MAX))
+    acordadas: list[int] = []
+    dono.avisar(lambda: acordadas.append(dono.versao))
+    gravador = _GravadorDoFluxo()
+    escuta = eh.EscutaDosMotores(
+        lambda indice: [str(indice)], lambda _argv: gravador, lambda _proc, **_k: None,
+        ao_pico=lambda _marca, pico: dono.ver_o_pico(_DONO, pico),
+    )
+    escuta.casar({"m": frozenset({7})})
+    gravador.blocos.put(_bloco(motores=3000))
+    gravador.blocos.put(_bloco(motores=3000))
+    assert _esperar_que(lambda: escuta.tocou("m") and gravador.blocos.empty())
+    assert dono.fator(_DONO) == pytest.approx(HAPTICA_FATOR_MAX) and not acordadas
+    for motores in (20000, 32000):
+        gravador.blocos.put(_bloco(motores=motores))
+        pico = motores / 32768
+        assert _esperar_que(lambda p=pico: p * dono.fator(_DONO) <= gh.TETO_DO_APARELHO or
+                            dono.fator(_DONO) == 1.0)
+    assert dono.fator(_DONO) == 1.0 and len(acordadas) == 2
+    gravador.blocos.put(_bloco(motores=3000))
+    assert _esperar_que(gravador.blocos.empty) and dono.fator(_DONO) == 1.0
+    agora[0] += gh.SEGURA_O_PICO_S + 1
+    assert dono.fator(_DONO) == pytest.approx(HAPTICA_FATOR_MAX)
+    gravador.blocos.put(b"")
+    escuta.parar()
+
+
 def test_no_produto_o_tocador_conta_com_o_laco_e_a_forca_nova_acorda_a_volta(
     servidor_h15: _ServidorH15, monkeypatch: pytest.MonkeyPatch
 ) -> None:

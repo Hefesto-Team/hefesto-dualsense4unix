@@ -1692,11 +1692,16 @@ class AltoFalanteSubsystem:
             marca for marca, nome in nomes.items() if nome and nome in com_haptica
         )
         if indices and self._escuta_dos_motores is None:
-            self._escuta_dos_motores = EscutaDosMotores()
+            self._escuta_dos_motores = EscutaDosMotores(ao_pico=self._o_pico_do_jogo)
         if self._escuta_dos_motores is not None:
             self._escuta_dos_motores.casar({
                 marca: frozenset(indices[nome]) for marca, nome in nomes.items() if nome in indices
             })
+
+    def _o_pico_do_jogo(self, marca: str, pico: float) -> None:
+        for chave, aparelho in self._aparelho_de.items():
+            if aparelho == marca:
+                GANHO.ver_o_pico(chave, pico)
 
     def o_jogo_manda_a_haptica(self, uniq: str) -> bool:
         chave = self._chave_do_rumble(uniq)

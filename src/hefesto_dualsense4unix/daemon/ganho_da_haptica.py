@@ -1,12 +1,17 @@
 from __future__ import annotations
 
 import contextlib
+import time
 from collections.abc import Callable
 from typing import Any
 
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
+
+TETO_DO_APARELHO = 0.9
+SEGURA_O_PICO_S = 10.0
+PASSO_DO_TETO = 0.05
 
 def _chave(uniq: str | None) -> str | None:
     if not uniq:
@@ -29,6 +34,8 @@ class GanhoDaHaptica:
         self._daemon: Any = None
         self._versao = 0
         self._avisados: list[Callable[[], object]] = []
+        self._picos: dict[str, tuple[float, float]] = {}
+        self._relogio: Callable[[], float] = time.monotonic
 
     @property
     def versao(self) -> int:
@@ -169,12 +176,38 @@ class GanhoDaHaptica:
         return self._teto_de(uniq) is not None
 
     def fator(self, uniq: str | None) -> float:
+        return min(self.fator_sem_o_pico(uniq), self._ate_onde_o_pico_deixa(uniq))
+
+    def fator_sem_o_pico(self, uniq: str | None) -> float:
         nosso = self.fator_nosso(uniq)
         if not self.economia_vale_em(uniq) or not self._o_pad_e_xbox(uniq):
             return nosso
         from hefesto_dualsense4unix.core.rumble import ganho_da_via_no_xbox
 
         return max(nosso, ganho_da_via_no_xbox(self.fator_sem_a_economia(uniq)))
+
+    def _ate_onde_o_pico_deixa(self, uniq: str | None) -> float:
+        chave = _chave(uniq)
+        visto = self._picos.get(chave) if chave is not None else None
+        if visto is None or self._relogio() > visto[1] or visto[0] <= 0.0:
+            return float("inf")
+        degraus = int(TETO_DO_APARELHO / visto[0] / PASSO_DO_TETO)
+        return max(1.0, degraus * PASSO_DO_TETO)
+
+    def ver_o_pico(self, uniq: str | None, pico: float) -> None:
+        chave = _chave(uniq)
+        if chave is None:
+            return
+        agora = self._relogio()
+        antes = self.fator(chave)
+        visto = self._picos.get(chave)
+        if visto is None or agora > visto[1] or pico >= visto[0]:
+            if pico * self.fator_sem_o_pico(chave) > TETO_DO_APARELHO:
+                self._picos[chave] = (float(pico), agora + SEGURA_O_PICO_S)
+            elif visto is not None and agora > visto[1]:
+                self._picos.pop(chave, None)
+        if self.fator(chave) != antes:
+            self._mudou()
 
     def _o_pad_e_xbox(self, uniq: str | None) -> bool:
         daemon = self._daemon
