@@ -74,6 +74,33 @@ registro desta seção. `python3 scripts/conferir.py --registro` reprova a linha
 - **Por quê:** regra de julgamento não se confere por roteiro, mas se lembra na hora certa.
 - **Quem cumpre:** as linhas `regra-1` a `regra-9` da tabela, mostradas pelo `scripts/conferir.py` e pelo robô.
 
+### O Trípode é o controle de teste
+
+**Registro:** `o-tripode-e-o-controle-de-teste` · 28/12/2026
+
+- **Decisão:** o Trípode é o controle de teste do produto: um DualSense que não existe e se comporta como o de
+  verdade. Toda feature do controle tem uma linha em `docs/data/mapa-da-bancada.csv` com um de três estados: falta,
+  pronto ou fiel. Só é fiel a que foi conferida contra o aparelho, com a data, o instrumento, o firmware do controle
+  e o kernel; mudou um deles, volta a pronto. O Trípode entra no produto que se instala sem a máquina virtual: a
+  página, o catálogo com os recibos, o doutor, o repetidor e o comando. Nenhum controle de teste nasce no computador
+  de quem usa; isso é fase seguinte, com desenho próprio.
+- **Por quê:** o aparelho físico e o tempo de quem o tem são o gargalo: em 28/12/2026, 114 sprints esperavam o teste
+  no aparelho.
+- **Quem cumpre:** `python3 scripts/bancada/mapa.py conferir` (a linha `mapa-da-bancada` da tabela).
+
+### Cura de defeito sobe com o recibo do cenário
+
+**Registro:** `cura-com-recibo-do-cenario` · 28/12/2026
+
+- **Decisão:** a mudança que cura um defeito sobe com o recibo de um cenário do Trípode: vermelho sem a cura, verde
+  com ela, gravado em `docs/data/recibos-da-bancada.csv`. O cenário fica de guarda: mudança posterior que o alcança
+  roda de novo. No computador de quem usa, a atualização só lê o próprio estado por dez minutos e volta sozinha à
+  versão anterior se piorou.
+- **Por quê:** em 28/12/2026 havia 237 cenários e nenhuma corrida gravada; uma causa dita sem reprodução já levou a
+  cura errada.
+- **Quem cumpre:** «avisa» (a linha `recibo-do-cenario` da tabela), até o passo do envio que recusa a cura sem recibo
+  existir.
+
 ## Decisões do produto que o código segue
 
 Vieram das ADRs de antes de 12/12/2026, enxutas. O número antigo fica entre parênteses.
@@ -94,6 +121,7 @@ Vieram das ADRs de antes de 12/12/2026, enxutas. O número antigo fica entre par
 | Extensão é uma pasta com `hefesto-mod.json` e roda em processo à parte (021, no lugar da 017) | extensão que cai não derruba o serviço | `src/hefesto_dualsense4unix/mods/` |
 | UDP em `127.0.0.1:26760`, no protocolo DSU, ligado de fábrica (022) | emuladores leem o movimento sem configuração | `src/hefesto_dualsense4unix/daemon/servidor_dsu.py` |
 | O controle USB virtual usa um `usb_f_hid` próprio, por DKMS (023) | o do kernel não entrega o que o jogo lê | `src/hefesto_dualsense4unix/integrations/pad_usb.py` |
+| O controle de teste é o Trípode, e o catálogo dele é o mapa da bancada (28/12/2026) | o defeito se reproduz e se cura sem o aparelho físico | `scripts/bancada/`, `docs/data/mapa-da-bancada.csv` |
 
 ## Modelo
 
