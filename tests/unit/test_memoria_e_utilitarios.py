@@ -1365,6 +1365,9 @@ def test_quem_ainda_escreve_no_fio_do_laco_vai_ao_diario(
 
 ENDERECOS = ("aa:bb:cc:12:34:01", "aa:bb:cc:12:34:02", "aa:bb:cc:12:34:03", "aa:bb:cc:12:34:04")
 HORA_DOS_ESTIMULOS = 1_800_000_000.0
+TODA_TROCA_DE_MODO = "D-2812-O-REGISTRO-DE-ESTIMULOS-GUARDA-TODA-TROCA-DE-MODO"
+VIVE_SETE_DIAS = "D-2812-O-REGISTRO-DE-ESTIMULOS-VIVE-SETE-DIAS"
+O_LUGAR_DE_QUEM_SAIU = "D-2812-O-QUINTO-CONTROLE-TOMA-O-LUGAR-DE-QUEM-SAIU-HA-MAIS-TEMPO"
 
 
 class _Estimulos:
@@ -1435,6 +1438,7 @@ def test_cada_controle_vira_estimulo_com_o_mesmo_lugar_e_sem_endereco(do_servico
 
 
 def test_o_quinto_controle_toma_o_lugar_de_quem_saiu_ha_mais_tempo(do_servico: _Estimulos) -> None:
+    assert O_LUGAR_DE_QUEM_SAIU
     for n in range(1, 5):
         do_servico.chegou(n, "usb")
     quinto = "aa:bb:cc:12:34:05"
@@ -1475,6 +1479,7 @@ def _janela_com(evento: dict[str, Any]) -> lc._Janela:
 
 
 def test_o_jogo_e_o_modo_viram_estimulo_so_quando_mudam_de_verdade(do_servico: _Estimulos) -> None:
+    assert TODA_TROCA_DE_MODO
     for de, para in (("unknown", "daemon"), ("daemon", "game"), ("game", "unknown"), ("unknown", "game"),
                      ("game", "unknown"), ("unknown", "daemon"), ("daemon", "unknown")):
         do_servico.logger.info("game_signal_transition", de=de, para=para, evidencia="x", processo="Zelda.exe")
@@ -1527,6 +1532,7 @@ def test_o_registro_de_estimulos_gira_no_teto_e_o_que_se_perde_nao_suja_o_arquiv
 def test_a_linha_de_oito_dias_sai_na_partida_e_a_de_seis_fica(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    assert VIVE_SETE_DIAS
     registro = _Estimulos(tmp_path, monkeypatch)
     registro.arquivo.parent.mkdir(parents=True)
 
