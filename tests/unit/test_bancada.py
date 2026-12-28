@@ -3147,3 +3147,49 @@ def test_controle_solta_o_aparelho_antes_da_porta(tmp_path):
     fio._soltar_a_porta(4)
     assert ordem == [(["3-5"], False)]
     assert (vhci / "detach").read_text() == "4"
+
+
+def _relatorio(fio: str, flags0: int, motor: int, flag2: int = 0) -> bytes:
+    comum = bytearray(rep.COMMON_LEN)
+    comum[0], comum[2], comum[3], comum[38] = flags0, motor, motor, flag2
+    return bytes(rep.build_usb_report(comum) if fio == "cabo" else rep.build_bt_report(comum, seq=1))
+
+
+@pytest.mark.parametrize("fio", ["cabo", "radio"])
+def test_corpo_o_motor_so_obedece_aos_bytes_na_chave_de_modo_medida_no_aparelho(fio: str) -> None:
+    from bancada import corpo
+
+    medido_em_2812 = [
+        (0x00, 200, 0, False), (0x03, 200, 0, True), (0x00, 200, 0, False), (0x03, 200, 0, True),
+        (0x00, 200, 0x04, False), (0x03, 0, 0, False), (0x01, 200, 0, False), (0x03, 0, 0, False),
+        (0x02, 200, 0, False), (0x03, 0, 0, False), (0x00, 200, 0x04, False), (0x03, 0, 0, False),
+        (0x02, 200, 0x04, True), (0x03, 0, 0, False), (0x01, 200, 0x04, False), (0x03, 0, 0, False),
+        (0xFE, 200, 0, False), (0xFE, 0, 0, False), (0xFE, 200, 0x04, True), (0xFC, 200, 0, False),
+    ]
+    c = corpo.Corpo()
+    for passo, (flags0, motor, flag2, vibrou) in enumerate(medido_em_2812):
+        sentido = c.escrito(float(passo), _relatorio(fio, flags0, motor, flag2))
+        assert sentido is not None and sentido.vibra is vibrou, (fio, passo)
+        assert c.vibrou_entre(passo + 0.1, passo + 0.9) is vibrou
+    assert c.escrito(99.0, b"") is None and c.escrito(99.0, b"\x05\x00") is None
+
+
+def test_corpo_com_o_som_nos_motores_o_pedido_sem_os_bits_so_vibra_se_o_som_chegar() -> None:
+    from bancada import corpo
+
+    sem_a_cura = corpo.sentir([(0.0, _relatorio("cabo", 0xFC, 90))])
+    assert sem_a_cura.vibrou_entre(0.0, 6.0) is False
+    com_a_cura = corpo.sentir([(0.0, _relatorio("cabo", 0xFC, 90))])
+    com_a_cura.som_dos_motores(0.1, 0.35, 0.35)
+    assert com_a_cura.vibrou_entre(0.0, 6.0) and com_a_cura.historia[-1].modo == corpo.PELO_SOM
+    assert com_a_cura.escrito(0.2, _relatorio("cabo", 0xFE, 0, 0x04)).vibra is False
+
+
+def test_corpo_o_som_acima_do_fundo_de_escala_corta() -> None:
+    from bancada import corpo
+
+    c = corpo.Corpo()
+    assert c.som_dos_motores(0.0, 0.9, 0.9).cortou is False
+    forte = c.som_dos_motores(0.1, 1.89, 1.89)
+    assert forte.cortou and forte.motor_direito == forte.motor_esquerdo == 1.0
+
