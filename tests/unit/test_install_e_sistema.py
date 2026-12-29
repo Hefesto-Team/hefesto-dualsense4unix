@@ -8803,7 +8803,7 @@ SEM_LINHA_PROPRIA = {
         camadas_da_steam_fora.env opcoes_por_jogo.txt steam_input_apps.txt mods.json mods-de-fabrica.json opcoes.json
         por-jogo.json opcoes-de-agora.json atalhos-dos-lancadores.json atualizador.json memoria_dos_jogos.json
         peso_da_mira_dos_jogos.json""",
-    "mora na pasta de execução, que some no fim da sessão": """
+    "mora na pasta de execução, que some no fim da sessão, ou na de reserva, no cache que o --purge-config apaga": """
         dono-do-p1 teclado-na-tela.json daemon.pid radio.lock cosmic_tray_warned.flag bandeja.vez abrir-do-lancador
         runtime mods.sock mods-estado.json vigia-do-laco.json""",
     "mora dentro de uma pasta que tem linha": """
@@ -8824,6 +8824,29 @@ def test_todo_arquivo_que_a_memoria_conhece_tem_linha_com_dono_ou_motivo():
     isentos = [nome for nomes in SEM_LINHA_PROPRIA.values() for nome in nomes.split()]
     com_linha = {n for n in conhecidos if any(fnmatch.fnmatch(n, c) or n in c.split("/") for c in linhas)}
     assert conhecidos - com_linha == set(isentos) and len(isentos) == len(set(isentos))
+
+
+PASTA_DE_ESTADO = r"(?:xdg_paths\.)?(?:state_dir|pasta_de_estado)\([^()]*\)"
+
+
+def _que_o_codigo_grava_no_estado():
+    vistos = set()
+    for arquivo in (a for a in _arquivos() if a.name != "uninstall.sh" and "bancada" not in a.parts):
+        texto = arquivo.read_text(encoding="utf-8", errors="replace")
+        casas = "|".join([PASTA_DE_ESTADO, *(rf"\b{v}" for v in re.findall(rf"(\w+) = {PASTA_DE_ESTADO}\n", texto))])
+        for literal, constante in re.findall(rf'(?:{casas})\)? / (?:"([^"]+)"|(\w+))', texto):
+            vistos.add(literal or re.search(rf'^{constante}\b.*= "([^"]+)"', texto, re.M)[1])
+        vistos |= set(re.findall(r"(?:STATE_HOME|\.local/state)[^\s\"/]*(?:/state\})?/hefesto-dualsense4unix/([\w.-]+)", texto))
+        if arquivo.name == "storm_watch.sh":
+            vistos |= set(re.findall(r"\$\{STATE_DIR\}/([\w.-]+)", texto))
+    return vistos
+
+
+def test_todo_arquivo_de_estado_que_o_codigo_grava_tem_linha_com_dono():
+    vistos = _que_o_codigo_grava_no_estado()
+    assert {"interface.log", "saida-de-reserva", "cmdline-owners.conf", "kernel-watch.religar"} <= vistos
+    linhas = [b.caminho for b in (*tabela.BAIXADOS, *tabela.CRIADOS_EM_USO) if b.raiz == "estado"]
+    assert {n for n in vistos if not any(fnmatch.fnmatch(n.removesuffix(".1"), c) for c in linhas)} == set()
 
 
 def test_os_nomes_nao_se_repetem():
