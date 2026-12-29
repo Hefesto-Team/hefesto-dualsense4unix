@@ -195,7 +195,7 @@
   {
    "o_que": "só a corrida que passou conta no mapa",
    "arquivo": "scripts/bancada/mapa.py",
-   "de": " and nome in somas and recibo[\"estado\"] == \"passou\" and diz_a_maquina(recibo)}\n",
+   "de": " and nome in somas and e_verde(recibo) and diz_a_maquina(recibo)}\n",
    "para": " and nome in somas and diz_a_maquina(recibo)}\n",
    "antigos": []
   },
@@ -288,6 +288,55 @@
    "arquivo": "scripts/bancada/mapa.py",
    "de": " and no.func.attr in ESCREVEM and no.args:",
    "para": " and no.args:",
+   "antigos": []
+  },
+  {
+   "o_que": "o par só é Fiel com o recibo do aparelho",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "FIEL if par[1] in fieis else PRONTO",
+   "para": "FIEL if par[1] else PRONTO",
+   "antigos": []
+  },
+  {
+   "o_que": "a conferência contra o aparelho vale só com o firmware, o modelo e o kernel de hoje",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "all(hoje) and dito == hoje and",
+   "para": "all(hoje) and",
+   "antigos": []
+  },
+  {
+   "o_que": "a conferência de outro conteúdo do cenário não vale",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": " and recibo[\"soma\"] == somas.get(nome), recibo)",
+   "para": ", recibo)",
+   "antigos": []
+  },
+  {
+   "o_que": "sem firmware lido ninguém é Fiel",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "(all(hoje) and dito == hoje",
+   "para": "(dito == hoje",
+   "antigos": []
+  },
+  {
+   "o_que": "o firmware de referência é o do mesmo modelo de controle",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "_o_mais_novo(recibos, APARELHO, \"firmware\", nomes)",
+   "para": "_o_mais_novo(recibos, APARELHO, \"firmware\", somas)",
+   "antigos": []
+  },
+  {
+   "o_que": "o estado da linha é o do pior par",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "next(e for e in DO_PIOR_AO_MELHOR if pares[e])",
+   "para": "next(e for e in reversed(DO_PIOR_AO_MELHOR) if pares[e])",
+   "antigos": []
+  },
+  {
+   "o_que": "a soma do modelo lê os três arquivos dele",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "\"scripts/bancada/controle.py\", \"scripts/bancada/gravacoes/corpos.json\")",
+   "para": "\"scripts/bancada/gravacoes/corpos.json\")",
    "antigos": []
   }
  ]

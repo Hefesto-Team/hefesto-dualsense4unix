@@ -102,12 +102,80 @@ def test_mapa_a_catraca_so_desce(
 def test_mapa_so_a_corrida_que_passou_com_o_conteudo_de_hoje_conta(
         estado: str, soma: str, falta: str, sem_corrida: int) -> None:
     um = _mapa_cenario(_mapa_aperta(), Espera("jogo.botao", 1, "cross"))
-    recibo = {"estado": estado, "soma": soma, "onde": "simulado"}
-    recibos = {("um", "depois"): recibo, ("um", "antes"): {**recibo, "estado": "passou", "soma": "hoje"}} if estado else {}
+    recibo = {"estado": estado, "soma": soma, "onde": "simulado", "voltas": "3", "lado": "depois"}
+    recibos = {("um", "depois"): recibo,
+               ("um", "antes"): {**recibo, "estado": "passou", "soma": "hoje", "lado": "antes"}} if estado else {}
     corridas = mapa.corridas_de(recibos, {"um": "hoje"})
     linhas, descoberto, sem = mapa.montar([MAPA_CRUZ], [um], MAPA_TUDO, corridas)
     assert (descoberto, sem) == (3, sem_corrida)
     assert linhas[0]["falta"].split("; ")[1:] == ([falta] if falta else [])
+
+
+MAPA_DEPOIS = {"soma": "hoje", "estado": "passou", "voltas": "3", "data": "2026-12-29", "onde": "simulado", "kernel": "7.2.15-a"}
+MAPA_APARELHO = {**MAPA_DEPOIS, "produto": "modelo", "data": "2026-12-20", "onde": "gravador", "firmware": "0x0630",
+                 "kernel": "7.2.9-b"}
+
+
+def _mapa_estados(monkeypatch: pytest.MonkeyPatch, *recibos: tuple[str, str, dict[str, str]],
+                  coisa: mapa.Coisa = MAPA_CRUZ) -> tuple[str, str, str]:
+    monkeypatch.setattr(mapa, "soma_do_modelo", lambda: "modelo")
+    ve = Espera("jogo.botao", 1, "cross")
+    um = _mapa_cenario(_mapa_aperta(), ve, *MAPA_XBOX, _mapa_aperta(), ve)
+    todos = [um, replace(um, id="dois", prova=("X-01",)),
+             replace(um, id="edge", prova=("X-01",), mesa=(Aparelho(1, modelo="edge"),))]
+    feitos = {(nome, lado): {**dict.fromkeys(contrato.COLUNAS_DO_RECIBO, ""), **recibo, "cenario": nome, "lado": lado}
+              for nome, lado, recibo in recibos}
+    somas = dict.fromkeys(("um", "dois", "edge"), "hoje")
+    linhas, _, sem = mapa.montar([coisa], todos, MAPA_TUDO, mapa.corridas_de(feitos, somas),
+                                 mapa.conferencias_de(feitos, somas, todos))
+    assert (f"Falta {sem}" if sem else "") in linhas[0]["pares"]
+    return linhas[0]["estado"], linhas[0]["pares"], linhas[0]["conferida"]
+
+
+def test_mapa_o_par_e_falta_pronto_ou_fiel(monkeypatch: pytest.MonkeyPatch) -> None:
+    pronto, fiel = ("um", "depois", MAPA_DEPOIS), ("um", "aparelho", MAPA_APARELHO)
+    so_no_cabo, sem_fio = replace(MAPA_CRUZ, transportes=("cabo",)), replace(MAPA_CRUZ, transportes=())
+    dita = "cabo: 2026-12-20, gravador, 0x0630, 7.2.9-b"
+    assert _mapa_estados(monkeypatch) == ("Falta", "Falta 4", "")
+    assert _mapa_estados(monkeypatch, ("um", "depois", {**MAPA_DEPOIS, "voltas": "1"})) == ("Falta", "Falta 4", "")
+    assert _mapa_estados(monkeypatch, pronto) == ("Falta", "Falta 2; Pronto 2", "")
+    assert _mapa_estados(monkeypatch, fiel) == ("Falta", "Falta 4", dita)
+    assert _mapa_estados(monkeypatch, pronto, fiel) == ("Falta", "Falta 2; Fiel 2", dita)
+    assert _mapa_estados(monkeypatch, pronto, coisa=so_no_cabo) == ("Pronto", "Pronto 2", "")
+    assert _mapa_estados(monkeypatch, pronto, fiel, coisa=so_no_cabo) == ("Fiel", "Fiel 2", dita)
+    assert _mapa_estados(monkeypatch, pronto, fiel, coisa=sem_fio) == ("Pronto", "Pronto 2", "")
+
+
+@pytest.mark.parametrize("nome, lado, muda, estado", [
+    ("um", "aparelho", {"estado": "reprovou"}, "Pronto"), ("um", "aparelho", {"produto": "outro"}, "Pronto"),
+    ("um", "aparelho", {"soma": "ontem"}, "Pronto"), ("um", "aparelho", {"kernel": "7.1.15-a"}, "Pronto"),
+    ("um", "aparelho", {"firmware": ""}, "Pronto"), ("um", "depois", {"kernel": ""}, "Pronto"),
+    ("dois", "aparelho", {"data": "2026-12-21", "firmware": "0x0640", "estado": "reprovou"}, "Pronto"),
+    ("dois", "aparelho", {"data": "2026-12-19", "firmware": "0x0620"}, "Fiel"),
+    ("edge", "aparelho", {"data": "2026-12-21", "firmware": "0x0640"}, "Fiel"),
+    ("dois", "depois", {"data": "2026-12-30", "kernel": "7.3.0-a"}, "Pronto"),
+    ("dois", "depois", {"data": "2026-12-28", "kernel": "7.3.0-a"}, "Fiel"),
+], ids=["reprovou", "modelo", "conteudo", "kernel", "sem-firmware", "sem-kernel", "firmware-novo", "firmware-velho",
+        "outro-modelo", "kernel-novo", "kernel-velho"])
+def test_mapa_o_fiel_volta_a_pronto_quando_a_referencia_muda(
+        nome: str, lado: str, muda: dict[str, str], estado: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    recibos = {("um", "depois"): MAPA_DEPOIS, ("um", "aparelho"): MAPA_APARELHO}
+    recibos[nome, lado] = {**(MAPA_DEPOIS if lado == "depois" else MAPA_APARELHO), **muda}
+    visto = _mapa_estados(monkeypatch, *((*chave, recibo) for chave, recibo in recibos.items()),
+                          coisa=replace(MAPA_CRUZ, transportes=("cabo",)))
+    assert visto[0] == estado
+
+
+def test_mapa_a_soma_do_modelo_acompanha_cada_arquivo_dele(tmp_path: Path) -> None:
+    for nome in mapa.MODELO:
+        (tmp_path / nome).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / nome).write_bytes((mapa.RAIZ / nome).read_bytes())
+    somas = {mapa.soma_do_modelo(), mapa.soma_do_modelo(tmp_path)}
+    assert len(somas) == 1
+    for nome in ("corpo.py", "controle.py", "gravacoes/corpos.json"):
+        (tmp_path / "scripts" / "bancada" / nome).write_text("outro", encoding="utf-8")
+        somas.add(mapa.soma_do_modelo(tmp_path))
+    assert len(somas) == 4
 
 
 def test_mapa_o_recibo_sem_cenario_reprova_e_sai_no_gerar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

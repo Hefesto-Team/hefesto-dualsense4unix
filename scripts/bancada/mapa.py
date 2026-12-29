@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import ast
 import csv
+import hashlib
 import importlib
 import io
 import json
@@ -23,6 +24,7 @@ if __package__ in (None, ""):
     sys.path[0] = str(Path(__file__).resolve().parents[1])
 
 from bancada.contrato import (
+    APARELHO,
     CENARIOS,
     DEPOIS,
     MAPA,
@@ -33,9 +35,11 @@ from bancada.contrato import (
     Espera,
     Passo,
     Produto,
+    Recibos,
     a_promover,
     arranca_a_cura,
     diz_a_maquina,
+    e_verde,
     gravar_recibos,
     ler_cenario,
     ler_recibos,
@@ -51,11 +55,15 @@ TRADUCAO = f"{PRODUTO}/utils/estimulos.py"
 TABELA = "ESTIMULOS_DO_EVENTO"
 ESCREVEM = frozenset({"debug", "info", "warning", "error", "exception", "critical"})
 COLUNAS = ("chave", "classe", "onde", "estimulo", "olho", "nivel", "transportes", "modos", "cenarios",
-           "origem_da_resposta", "falta")
+           "origem_da_resposta", "falta", "estado", "pares", "conferida")
 COLUNAS_DOS_PASSOS = ("passo", "montagem", "minutos", "hoje", "nivel", "chaves", "medida", "sobra", "porque")
 TETO_DESCOBERTO = 1924
 TETO_SEM_CORRIDA = 2055
 VALE, VELHA = "vale", "a corrida é de outro conteúdo"
+FALTA, PRONTO, FIEL = DO_PIOR_AO_MELHOR = ("Falta", "Pronto", "Fiel")
+MODELO = ("scripts/bancada/corpo.py", "scripts/bancada/controle.py", "scripts/bancada/gravacoes/corpos.json")
+DA_CONFERENCIA = ("data", "onde", "firmware", "kernel")
+Conferencias = dict[tuple[str, str], tuple[bool, dict[str, str]]]
 MODO_DE_PARTIDA = "dualsense"
 GESTO_DO_MODO = "servico.modo"
 SUPOSTA = "suposta"
@@ -544,11 +552,51 @@ def _nos_pares(diz: str, pares: set[tuple[str, str]], coisa: Coisa) -> str:
 
 def corridas_de(recibos: Mapping[tuple[str, str], Mapping[str, str]], somas: Mapping[str, str]) -> dict[str, str]:
     return {nome: VALE if recibo["soma"] == somas[nome] else VELHA for (nome, lado), recibo in recibos.items()
-            if lado == DEPOIS and nome in somas and recibo["estado"] == "passou" and diz_a_maquina(recibo)}
+            if lado == DEPOIS and nome in somas and e_verde(recibo) and diz_a_maquina(recibo)}
+
+
+def soma_do_modelo(raiz: Path = RAIZ) -> str:
+    return hashlib.sha256(b"\0".join((raiz / nome).read_bytes() for nome in MODELO)).hexdigest()[:10]
+
+
+def _o_mais_novo(recibos: Recibos, lado: str, campo: str, nomes: Iterable[str]) -> str:
+    return max(((r["data"], r[campo]) for nome in nomes if (r := recibos.get((nome, lado))) and r[campo]),
+               default=("", ""))[1]
+
+
+def _principal(kernel: str) -> str:
+    return ".".join(kernel.split(".")[:2])
+
+
+def conferencias_de(recibos: Recibos, somas: Mapping[str, str], cenarios: Sequence[Cenario]) -> Conferencias:
+    por_modelo: dict[str, set[str]] = {}
+    for cenario in cenarios:
+        for aparelho in cenario.mesa:
+            por_modelo.setdefault(aparelho.modelo, set()).add(cenario.id)
+    kernel, soma = _principal(_o_mais_novo(recibos, DEPOIS, "kernel", somas)), soma_do_modelo()
+    saida: Conferencias = {}
+    for modelo, nomes in por_modelo.items():
+        hoje = (soma, _o_mais_novo(recibos, APARELHO, "firmware", nomes), kernel)
+        for nome in nomes:
+            if (recibo := recibos.get((nome, APARELHO))) and e_verde(recibo):
+                dito = (recibo["produto"], recibo["firmware"], _principal(recibo["kernel"]))
+                saida[nome, modelo] = (all(hoje) and dito == hoje and recibo["soma"] == somas.get(nome), recibo)
+    return saida
+
+
+def _por_fio(coisa: Coisa, regra: Regra, citam: Iterable[Cenario],
+             conferencias: Conferencias) -> dict[str, tuple[bool, dict[str, str]]]:
+    fios: dict[str, tuple[bool, dict[str, str]]] = {}
+    for cenario in citam:
+        if achada := conferencias.get((cenario.id, regra.modelo)):
+            for fio in {t for _, t in pares_provados(coisa, regra, cenario) if t}:
+                fios[fio] = max(fios.get(fio, achada), achada, key=lambda c: (c[0], c[1]["data"]))
+    return fios
 
 
 def montar(coisas: Sequence[Coisa], cenarios: Sequence[Cenario], tem: Pecas,
-           corridas: Mapping[str, str] | None = None) -> tuple[list[dict[str, str]], int, int]:
+           corridas: Mapping[str, str] | None = None,
+           conferencias: Conferencias | None = None) -> tuple[list[dict[str, str]], int, int]:
     linhas, descoberto, sem_corrida = [], 0, 0
     for coisa in coisas:
         regra = regra_de(coisa) or Regra(coisa.chave, "", "")
@@ -562,12 +610,19 @@ def montar(coisas: Sequence[Coisa], cenarios: Sequence[Cenario], tem: Pecas,
         falta += [_nos_pares(diz, pares, coisa) for diz, pares in
                   (("sem corrida", provados - correu - velhos), (VELHA, velhos)) if pares]
         descoberto += len(pares_de(coisa) - (set() if regra.origem == SUPOSTA else provados))
-        sem_corrida += len(pares_de(coisa) - (set() if regra.origem == SUPOSTA else correu))
+        fios = _por_fio(coisa, regra, citam, conferencias or {})
+        fieis = {fio for fio, (vale, _) in fios.items() if vale}
+        prontos = set() if regra.origem == SUPOSTA else correu
+        pares = Counter(FALTA if par not in prontos else FIEL if par[1] in fieis else PRONTO for par in pares_de(coisa))
+        sem_corrida += pares[FALTA]
         linhas.append({
             "chave": coisa.chave, "classe": coisa.classe, "onde": coisa.onde, "estimulo": regra.estimulo,
             "olho": regra.olho, "nivel": regra.nivel, "transportes": " ".join(coisa.transportes),
             "modos": " ".join(coisa.modos), "cenarios": " ".join(sorted(c.id for c in citam)),
             "origem_da_resposta": regra.origem, "falta": "; ".join(falta),
+            "estado": next(e for e in DO_PIOR_AO_MELHOR if pares[e]),
+            "pares": "; ".join(f"{e} {pares[e]}" for e in DO_PIOR_AO_MELHOR if pares[e]),
+            "conferida": "; ".join(f"{fio}: " + ", ".join(fios[fio][1][c] for c in DA_CONFERENCIA) for fio in sorted(fios)),
         })
     return linhas, descoberto, sem_corrida
 
@@ -725,7 +780,8 @@ def conferir(coisas: Sequence[Coisa]) -> tuple[list[str], int, int]:
     cenarios, ruins = ler_cenarios()
     tem = pecas()
     recibos, somas = ler_recibos(RECIBOS), somas_dos_cenarios()
-    linhas, descoberto, sem_corrida = montar(coisas, cenarios, tem, corridas_de(recibos, somas))
+    linhas, descoberto, sem_corrida = montar(coisas, cenarios, tem, corridas_de(recibos, somas),
+                                             conferencias_de(recibos, somas, cenarios))
     texto = MAPA.read_text(encoding="utf-8") if MAPA.is_file() else ""
     passos = PASSOS.read_text(encoding="utf-8") if PASSOS.is_file() else ""
     diz = [*ruins, *ruins_das_linhas(linhas), *ruins_dos_cenarios(coisas, cenarios),
@@ -828,7 +884,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(json.dumps(esqueleto(coisa, regra, faltam), ensure_ascii=False, indent=2))
         return 0
     recibos, somas = ler_recibos(RECIBOS), somas_dos_cenarios()
-    linhas, descoberto, sem_corrida = montar(coisas, cenarios, pecas(), corridas_de(recibos, somas))
+    linhas, descoberto, sem_corrida = montar(coisas, cenarios, pecas(), corridas_de(recibos, somas),
+                                             conferencias_de(recibos, somas, cenarios))
     if opcoes.ordem == "gerar":
         MAPA.write_text(em_csv(linhas), encoding="utf-8")
         gravar_recibos({chave: recibo for chave, recibo in recibos.items() if chave[0] in somas}, RECIBOS)
@@ -836,7 +893,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         for folga in folga_dos_tetos(descoberto, sem_corrida):
             print(folga)
         return 0
-    for nome in ("classe", "nivel"):
+    for nome in ("classe", "nivel", "estado"):
         for valor, quantos in Counter(x[nome] for x in linhas).most_common():
             print(f"{nome:8} {valor:10} {quantos:5}")
     faltas = Counter(p for x in linhas for p in x["falta"].split("; ") if p.startswith("nenhuma"))
