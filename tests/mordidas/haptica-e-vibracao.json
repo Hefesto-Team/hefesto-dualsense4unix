@@ -560,6 +560,13 @@
    "de": "            levar_ao_som(self.daemon, uniq, eff_weak, eff_strong)\n",
    "para": "            levar_ao_som(self.daemon, None, eff_weak, eff_strong)\n",
    "antigos": []
+  },
+  {
+   "o_que": "todo pedido de vibração do serviço, e o rearme dele, chega ao tocador de som do controle",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/rumble.py",
+   "de": "        return levar(dono, weak, strong) is True\n",
+   "para": "        return False\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [

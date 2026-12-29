@@ -1,0 +1,37 @@
+{
+ "id": "vibracao-forte-pelo-som-nao-passa-do-teto",
+ "prova": ["vibracao.haptics_vcm"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "guarda": [
+  {"ficha": "haptica-e-vibracao", "o_que": "o ganho da vibração do jogo desce só o que passaria do teto do aparelho"}
+ ],
+ "roteiro": [
+  {"canal": "som.saida_padrao", "igual": "computador", "ate_s": 20},
+  {"canal": "unidade.controles", "igual": 2, "ate_s": 40},
+  {"faz": "servico.modo", "valores": {"modo": "dualsense"}},
+  {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 15},
+  {"faz": "haptica.do_jogo", "em": 1, "valores": {"s": 12, "db": -1}, "por_s": 3},
+  {"canal": "sente.vibra", "em": 1, "igual": true, "ate_s": 3},
+  {"faz": "tempo.passa", "por_s": 1},
+  {"canal": "sente.motor.direito", "em": 1, "minimo": 0.92, "ausente": true, "ate_s": 4, "morde": true},
+  {"faz": "som.cala", "por_s": 2},
+  {"faz": "haptica.do_jogo", "em": 2, "valores": {"s": 12, "db": -1}, "por_s": 3},
+  {"canal": "sente.vibra", "em": 2, "igual": true, "ate_s": 3},
+  {"faz": "tempo.passa", "por_s": 1},
+  {"canal": "sente.motor.direito", "em": 2, "minimo": 0.92, "ausente": true, "ate_s": 4, "morde": true},
+  {"faz": "som.cala", "por_s": 2},
+  {"faz": "servico.modo", "valores": {"modo": "xbox"}},
+  {"canal": "ipc.modo", "igual": "xbox", "ate_s": 15},
+  {"faz": "haptica.do_jogo", "em": 1, "valores": {"s": 12, "db": -1}, "por_s": 3},
+  {"canal": "sente.vibra", "em": 1, "igual": true, "ate_s": 3},
+  {"faz": "tempo.passa", "por_s": 1},
+  {"canal": "sente.motor.direito", "em": 1, "minimo": 0.92, "ausente": true, "ate_s": 4, "morde": true},
+  {"faz": "som.cala", "por_s": 2},
+  {"faz": "haptica.do_jogo", "em": 2, "valores": {"s": 12, "db": -1}, "por_s": 3},
+  {"canal": "sente.vibra", "em": 2, "igual": true, "ate_s": 3},
+  {"faz": "tempo.passa", "por_s": 1},
+  {"canal": "sente.motor.direito", "em": 2, "minimo": 0.92, "ausente": true, "ate_s": 4, "morde": true},
+  {"faz": "som.cala", "por_s": 2}
+ ]
+}

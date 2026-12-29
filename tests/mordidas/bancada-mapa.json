@@ -383,6 +383,20 @@
    "de": "        if lado == APARELHO:\n",
    "para": "        if False:\n",
    "antigos": []
+  },
+  {
+   "o_que": "o que o controle sente prova a vibração por som do jogo",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "\"haptica haptica.nivel sente.vibra\"",
+   "para": "\"haptica haptica.nivel\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o que o controle sente prova a vibração do jogo",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "\"jogo.vibra\", \"vibracao sente.vibra\"",
+   "para": "\"jogo.vibra\", \"vibracao\"",
+   "antigos": []
   }
  ]
 }

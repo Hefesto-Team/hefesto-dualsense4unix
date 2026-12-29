@@ -1145,14 +1145,24 @@ def test_m2_a_voz_do_radio_se_cala_antes_do_cabo(na_vm: list[Any], monkeypatch: 
         extra_m2.DoPar().fazer(Passo("voz.sai_do_radio"))
 
 
+def _m2_no(lugar: int) -> str:
+    from hefesto_dualsense4unix.integrations.dualsense_bt_audio import marca_do_aparelho
+
+    return f"alsa_output.x_HEFESTO{marca_do_aparelho(ct.endereco_na_mesa(lugar))}-00.HiFi__Speaker__sink"
+
+
 def test_m2_o_jogo_toca_no_no_da_haptica(na_vm: list[Any], monkeypatch: Any) -> None:
     tocados: list[Any] = []
     monkeypatch.setattr(som, "MESA", SimpleNamespace(toques=[]))
-    monkeypatch.setattr(som, "nos", lambda _: ["alsa_output.usb", "hefesto_haptica_HEFESTOX"])
-    monkeypatch.setattr(som, "Toque", lambda x, no, quem: tocados.append((x.shape[1], no, quem)))
-    extra_m2.DoPar().fazer(Passo("haptica.do_jogo", em=1, valores={"s": 1}))
-    assert tocados == [(4, "hefesto_haptica_HEFESTOX", "jogo")]
-    assert som.MESA.toques[0][0] == 1
+    monkeypatch.setattr(som, "nos", lambda _: ["alsa_output.usb", _m2_no(1), _m2_no(2)])
+    monkeypatch.setattr(som, "Toque", lambda x, no, quem: tocados.append(
+        ([abs(m).max(axis=0).round(2).tolist() for m in np.split(x, 2)], no, quem)))
+    for lugar in (2, 1):
+        extra_m2.DoPar().fazer(Passo("haptica.do_jogo", em=lugar, valores={"s": 2, "db": -1, "motores_s": 1}))
+    assert tocados == [([[0.89] * 4, [0.89, 0.89, 0.0, 0.0]], _m2_no(lugar), "jogo") for lugar in (2, 1)]
+    assert [toque[0] for toque in som.MESA.toques] == [2, 1]
+    with pytest.raises(RuntimeError, match="não tem nó de háptica"):
+        extra_m2.DoPar().fazer(Passo("haptica.do_jogo", em=3, valores={"s": 1}))
 
 
 @pytest.mark.parametrize("gesto", ["tempo.passa", "haptica.do_jogo"])
@@ -1160,9 +1170,9 @@ def test_m2_a_duracao_pedida_e_esperada(gesto: str, na_vm: list[Any], monkeypatc
     dormidos: list[float] = []
     monkeypatch.setattr(extra_m2.time, "sleep", dormidos.append)
     monkeypatch.setattr(som, "MESA", SimpleNamespace(toques=[], no_da_saida=str))
-    monkeypatch.setattr(som, "nos", lambda _: ["hefesto_haptica_HEFESTOX"])
+    monkeypatch.setattr(som, "nos", lambda _: [_m2_no(1)])
     monkeypatch.setattr(som, "Toque", lambda *_: None)
-    extra_m2.DoPar().fazer(Passo(gesto, em=1, valores={"s": 3, "ms": 80}, por_s=4.0))
+    extra_m2.DoPar().fazer(Passo(gesto, em=1, valores={"s": 3}, por_s=4.0))
     assert dormidos == [4.0]
 
 

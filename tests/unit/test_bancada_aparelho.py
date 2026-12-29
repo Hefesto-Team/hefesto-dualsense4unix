@@ -911,8 +911,8 @@ def test_som_nos_cenarios_so_usa_o_que_a_peca_tem() -> None:
         cenario = ler_cenario(caminho)
         assert (cenario.id, cenario.nivel) == (caminho.stem, "kernel")
         for item in cenario.roteiro:
-            assert (item.faz in {*som.Toca.gestos, "controle.sai", "controle.volta"} if isinstance(item, Passo)
-                    else item.canal in som.Ouve.canais)
+            assert (item.faz in {*som.Toca.gestos, "controle.sai", "controle.volta", "servico.modo", "tempo.passa"}
+                    if isinstance(item, Passo) else item.canal in som.Ouve.canais | {"ipc.modo"})
 
 
 def test_som_o_que_se_escreve_no_controle_de_cabo_chega_com_o_tipo_e_os_bytes() -> None:

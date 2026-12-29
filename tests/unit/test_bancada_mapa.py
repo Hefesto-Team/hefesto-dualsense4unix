@@ -229,6 +229,23 @@ def test_mapa_o_coberto_se_conta_por_modo_transporte_e_lugar() -> None:
     assert _mapa_provados(_mapa_aperta(1), _mapa_aperta(2), replace(ve, em=None)) == {("dualsense", "radio")}
 
 
+@pytest.mark.parametrize(("chave", "faz", "valores"), [
+    ("vibracao.haptics_vcm", "haptica.do_jogo", {}),
+    ("vibracao.rumble", "jogo.vibra", {}),
+    ("combinacao.duas_saida", "jogo.vibra", {}),
+    ("ipc.rumble.set", "ipc.pede", {"metodo": "rumble.set"}),
+    ("ipc.haptica.set", "ipc.pede", {"metodo": "haptica.set"}),
+    ("efeito.motor.pulso", "ipc.pede", {"padrao": "pulso"}),
+    ("efeito.haptica.pulso", "ipc.pede", {"forma": "pulso"}),
+])
+def test_mapa_o_que_o_controle_sente_prova_a_vibracao(chave: str, faz: str, valores: dict[str, str]) -> None:
+    coisa = replace(MAPA_CRUZ, chave=chave)
+    regra = mapa.regra_de(coisa)
+    assert regra is not None
+    um = _mapa_cenario(Passo(faz, 2, valores), Espera("sente.vibra", 2, True), prova=(chave,))
+    assert mapa.pares_provados(coisa, regra, um) == {("dualsense", "radio")}
+
+
 @pytest.mark.parametrize("roteiro", [
     (Espera("jogo.botao", 1, "cross"), _mapa_aperta()),
     (_mapa_aperta(botao="circle"), Espera("jogo.botao", 1, "cross")),

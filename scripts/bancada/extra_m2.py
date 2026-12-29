@@ -15,7 +15,6 @@ from bancada.controle import endereco_na_mesa
 PONTE_SAIU = "som_radio_ponte_saiu"
 PAUSA_REPOSTA = "som_radio_pausa_reposta"
 DA_PONTE = {"ponte.repostos": "repostos", "ponte.quadros": "quadros_de_som"}
-NO_DA_HAPTICA = "hefesto_haptica_"
 PERFIS = Path(".config/hefesto-dualsense4unix/profiles")
 MAQUINA = PERFIS.parent / "maquina.json"
 
@@ -35,6 +34,15 @@ def os_fios(pid: str, raiz: Path = Path("/proc")) -> dict[int, str]:
         except FileNotFoundError:
             continue
     return fios
+
+
+def no_da_haptica(nos: Sequence[str], endereco: str) -> str:
+    from hefesto_dualsense4unix.integrations.dualsense_bt_audio import marca_do_aparelho
+
+    marca = f"HEFESTO{marca_do_aparelho(endereco)}"
+    if not (achado := next((n for n in nos if marca in n), "")):
+        raise RuntimeError("o controle do lugar não tem nó de háptica no servidor de som")
+    return achado
 
 
 def orfaos(fios: dict[int, str], pid: str) -> list[str]:
@@ -116,9 +124,10 @@ class DoPar:
         elif passo.em is None:
             raise ValueError(f"{passo.faz} pede o lugar em «em»")
         elif passo.faz == "haptica.do_jogo":
-            no, = [n for n in som.nos("sinks") if n.startswith(NO_DA_HAPTICA)]
-            x = som.sinal("quatro", s=passo.valores["s"])
-            som.MESA.toques.append((passo.em, {"sinal": "quatro"}, x, som.Toque(x, no, "jogo")))
+            x = som.sinal("quatro", **{k: v for k, v in passo.valores.items() if k != "motores_s"})
+            x[round(som.TAXA * passo.valores.get("motores_s", passo.valores["s"])):, 2:] = 0
+            no = no_da_haptica(som.nos("sinks"), endereco_na_mesa(passo.em))
+            som.MESA.toques.append((passo.em, {"sinal": "quatro", **passo.valores}, x, som.Toque(x, no, "jogo")))
             time.sleep(passo.por_s)
         elif (voz := som.MESA.vozes.pop(passo.em, None)) is not None:
             voz.desligar()
