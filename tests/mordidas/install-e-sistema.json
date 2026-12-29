@@ -1005,20 +1005,20 @@
   {
    "o_que": "a extensão que mudou depois da atualização volta com o registro da versão que está no disco",
    "arquivo": "src/hefesto_dualsense4unix/app/actions/versao_ao_abrir.py",
-   "de": "        _as_extensoes_que_mudaram_ficam(preparo.parent, preparo / \"antes\")\n",
+   "de": "        as_extensoes_que_mudaram_ficam(preparo.parent, preparo / \"antes\")\n",
    "para": "",
    "antigos": []
   },
   {
    "o_que": "a extensão que mudou depois da atualização fica com as opções de agora, e a removida não deixa as de antes",
-   "arquivo": "src/hefesto_dualsense4unix/app/actions/versao_ao_abrir.py",
+   "arquivo": "src/hefesto_dualsense4unix/mods/instalador.py",
    "de": "        shutil.rmtree(antes / da_pessoa / mod_id, ignore_errors=True)\n        if (config / da_pessoa / mod_id).is_dir():\n",
    "para": "        if False:\n",
    "antigos": []
   },
   {
    "o_que": "a linha do registro das extensões que esta versão não entende segue no registro depois da volta",
-   "arquivo": "src/hefesto_dualsense4unix/app/actions/versao_ao_abrir.py",
+   "arquivo": "src/hefesto_dualsense4unix/mods/instalador.py",
    "de": "[*linhas, *estranhas]",
    "para": "linhas",
    "antigos": []

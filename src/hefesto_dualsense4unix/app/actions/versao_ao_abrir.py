@@ -510,38 +510,8 @@ def _a_copia_de(commit: str) -> Path | None:
     return max((state_dir() / PASTA_DAS_COPIAS).glob(f"*-{commit[:CURTO]}"), default=None)
 
 
-def _as_extensoes_que_mudaram_ficam(config: Path, antes: Path) -> None:
-    from hefesto_dualsense4unix.mods.instalador import _gravar_firme, _linhas_de, _separar
-    from hefesto_dualsense4unix.utils.xdg_paths import mods_da_pessoa_dir, mods_registro_path
-
-    registro, da_pessoa = mods_registro_path().name, mods_da_pessoa_dir().name
-
-    def _por_id(pasta: Path) -> dict[str, dict[str, Any]]:
-        return {linha["id"]: linha for linha in _linhas_de(pasta / registro)
-                if _separar([linha])[0]}
-
-    try:
-        agora = _por_id(config)
-    except (OSError, ValueError):
-        return
-    velhas: dict[str, dict[str, Any]] = {}
-    estranhas: list[Any] = []
-    with contextlib.suppress(OSError, ValueError):
-        velhas, estranhas = _por_id(antes), _separar(_linhas_de(antes / registro))[1]
-    mudaram = {i for i in agora.keys() | velhas.keys() if i not in agora or i not in velhas
-               or agora[i].get("instalada_em") != velhas[i].get("instalada_em")}
-    if not mudaram:
-        return
-    for mod_id in mudaram:
-        shutil.rmtree(antes / da_pessoa / mod_id, ignore_errors=True)
-        if (config / da_pessoa / mod_id).is_dir():
-            shutil.copytree(config / da_pessoa / mod_id, antes / da_pessoa / mod_id, symlinks=True)
-    linhas = [linha if i in mudaram else velhas[i] for i, linha in agora.items()]
-    _gravar_firme(antes / registro, json.dumps(
-        {"forma": 1, "mods": [*linhas, *estranhas]}, ensure_ascii=False, indent=2).encode("utf-8"))
-
-
 def _preparar_a_volta(copia: Path) -> Path:
+    from hefesto_dualsense4unix.mods.instalador import as_extensoes_que_mudaram_ficam
     from hefesto_dualsense4unix.utils.xdg_paths import config_dir
 
     preparo = config_dir(ensure=True) / PREPARO_DA_VOLTA
@@ -549,7 +519,7 @@ def _preparar_a_volta(copia: Path) -> Path:
     try:
         (preparo / "agora").mkdir(parents=True)
         shutil.copytree(copia, preparo / "antes", symlinks=True)
-        _as_extensoes_que_mudaram_ficam(preparo.parent, preparo / "antes")
+        as_extensoes_que_mudaram_ficam(preparo.parent, preparo / "antes")
     except OSError:
         shutil.rmtree(preparo, ignore_errors=True)
         raise

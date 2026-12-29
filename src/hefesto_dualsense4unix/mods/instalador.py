@@ -616,6 +616,34 @@ def mudar_o_registro(lugares: Lugares, mudanca: Callable[[dict[str, Entrada]], _
     return resultado
 
 
+def as_extensoes_que_mudaram_ficam(config: Path, antes: Path) -> None:
+    registro, da_pessoa = xdg_paths.mods_registro_path().name, xdg_paths.mods_da_pessoa_dir().name
+
+    def _por_id(pasta: Path) -> dict[str, dict[str, Any]]:
+        return {linha["id"]: linha for linha in _linhas_de(pasta / registro)
+                if _separar([linha])[0]}
+
+    try:
+        agora = _por_id(config)
+    except (OSError, ValueError):
+        return
+    velhas: dict[str, dict[str, Any]] = {}
+    estranhas: list[Any] = []
+    with contextlib.suppress(OSError, ValueError):
+        velhas, estranhas = _por_id(antes), _separar(_linhas_de(antes / registro))[1]
+    mudaram = {i for i in agora.keys() | velhas.keys() if i not in agora or i not in velhas
+               or agora[i].get("instalada_em") != velhas[i].get("instalada_em")}
+    if not mudaram:
+        return
+    for mod_id in mudaram:
+        shutil.rmtree(antes / da_pessoa / mod_id, ignore_errors=True)
+        if (config / da_pessoa / mod_id).is_dir():
+            shutil.copytree(config / da_pessoa / mod_id, antes / da_pessoa / mod_id, symlinks=True)
+    linhas = [linha if i in mudaram else velhas[i] for i, linha in agora.items()]
+    _gravar_firme(antes / registro, json.dumps(
+        {"forma": 1, "mods": [*linhas, *estranhas]}, ensure_ascii=False, indent=2).encode("utf-8"))
+
+
 def gravar_registro(caminho: Path, registro: dict[str, Entrada]) -> None:
     with _a_trava_do_registro(caminho):
         try:

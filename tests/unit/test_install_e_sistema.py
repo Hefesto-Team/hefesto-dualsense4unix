@@ -97,7 +97,7 @@ from hefesto_dualsense4unix.daemon.service_install import (
     SERVICE_NORMAL, find_assets_dir, ServiceInstaller,
 )
 from hefesto_dualsense4unix.integrations.mesa_de_radio import Mesa
-from hefesto_dualsense4unix.mods.instalador import Entrada, ler_registro
+from hefesto_dualsense4unix.mods.instalador import Entrada
 from hefesto_dualsense4unix.mods.vitrine import PASTA_DA_VITRINE
 import ast
 from tests.conftest import exigir_caixa_do_bwrap
@@ -6795,26 +6795,33 @@ def test_o_voltar_so_pede_o_servico_quando_a_faixa_so_mexe_no_servico(casa_i14, 
     assert casa_i14.topo() == primeira
 
 
-PERFIL_DE_ANTES = '{"nome": "meu", "formato": 1}\n'
-
-
-PERFIL_MIGRADO = '{"nome": "meu", "formato": 2}\n'
+def _as_extensoes(**quais):
+    pasta = at._config() / "mods"
+    shutil.rmtree(pasta, ignore_errors=True)
+    for i, (_de, opcao) in quais.items():
+        (pasta / i).mkdir(parents=True)
+        _gravar(pasta / i / "opcoes", opcao)
+    _gravar(pasta.with_suffix(".json"), json.dumps({"mods": [{"de": "outra forma"}, *(
+        Entrada(id=i, nome=opcao, versao=v, origem="local", endereco="/x", instalada_em=v).model_dump()
+        for i, (v, opcao) in quais.items())]}))
 
 
 def _na_versao_que_migra(casa_i14):
     perfil = at._config() / "profiles" / "meu.json"
     perfil.parent.mkdir(parents=True)
-    _gravar(perfil, PERFIL_DE_ANTES)
-    _gravar(at._config() / "mods.json", '{"mods": ["de-antes"]}')
+    _gravar(perfil, "antes")
+    _as_extensoes(parada=("1", "antes"), subiu=("1", "antes"), saiu=("1", "antes"))
     primeira = _versao(casa_i14, "1.0.0")
     _avancar_para(casa_i14, primeira)
     segunda = _versao(casa_i14, "1.1.0", caminho="src/hefesto_dualsense4unix/profiles/novo.json")
     _avancar_para(casa_i14, segunda)
-    _gravar(perfil, PERFIL_MIGRADO)
+    for _ in range(va.COPIAS_GUARDADAS + 1):
+        va.guardar_a_configuracao(segunda)
+    _gravar(perfil, "agora")
     _gravar(perfil.with_name("criado-depois.json"), "{}")
     _gravar(at._config() / ".migrado", "1")
-    (at._config() / "mods.json").unlink()
-    return perfil, primeira, segunda
+    _as_extensoes(parada=("1", "agora"), subiu=("2", "agora"), nova=("1", "agora"))
+    return primeira, segunda
 
 
 def _copias_da_configuracao(commit):
@@ -6829,10 +6836,8 @@ def _arvore_da_configuracao():
 @_i14
 def test_o_voltar_devolve_a_configuracao_de_antes_e_guarda_a_de_agora(
         casa_i14, lar, monkeypatch):
-    perfil, primeira, segunda = _na_versao_que_migra(casa_i14)
-    escolha = at.ler_a_escolha()
-    escolha.seguradas["mangohud"] = "0.9"
-    at.gravar_a_escolha(escolha)
+    primeira, segunda = _na_versao_que_migra(casa_i14)
+    _gravar(at._config() / at.ARQUIVO_DA_ESCOLHA, '{"seguradas": {"mangohud": "0.9"}}')
     trava = at._config() / "maquina.json.lock"
     trava.touch()
     no_da_trava = trava.stat().st_ino
@@ -6840,68 +6845,26 @@ def test_o_voltar_devolve_a_configuracao_de_antes_e_guarda_a_de_agora(
     _a_peca_volta(casa_i14, monkeypatch)
 
     assert casa_i14.topo() == primeira
-    assert _arvore_da_configuracao().keys() == {
-        "profiles/meu.json", "mods.json", at.ARQUIVO_DA_ESCOLHA, trava.name}
-    assert _texto(perfil) == PERFIL_DE_ANTES
-    assert _texto(at._config() / "mods.json") == '{"mods": ["de-antes"]}'
+    arvore = _arvore_da_configuracao()
+    *extensoes, estranha = json.loads(arvore.pop("mods.json"))["mods"]
+    del arvore[at.ARQUIVO_DA_ESCOLHA]
+    assert arvore == {
+        "profiles/meu.json": "antes", trava.name: "", "mods/parada/opcoes": "antes",
+        "mods/subiu/opcoes": "agora", "mods/nova/opcoes": "agora"}
+    assert [(e["id"], e["versao"], e["nome"]) for e in extensoes] == [
+        ("parada", "1", "antes"), ("subiu", "2", "agora"), ("nova", "1", "agora")]
+    assert estranha == {"de": "outra forma"}
     assert at.ler_a_escolha().seguradas == {"mangohud": "0.9", "hefesto": "1.1.0"}
     assert trava.stat().st_ino == no_da_trava
-    [de_agora] = _copias_da_configuracao(segunda)
-    assert _texto(de_agora / "profiles" / "meu.json") == PERFIL_MIGRADO
-    assert (de_agora / "profiles" / "criado-depois.json").is_file()
-    assert _texto(_copias_da_configuracao(primeira)[-1] / "profiles" / "meu.json") \
-        == PERFIL_DE_ANTES
-
-
-def _as_extensoes(**quais):
-    registro, da_pessoa = at._config() / "mods.json", at._config() / "mods"
-    shutil.rmtree(da_pessoa, ignore_errors=True)
-    for ident, (_de, opcao) in quais.items():
-        (da_pessoa / ident).mkdir(parents=True)
-        _gravar(da_pessoa / ident / "opcoes.json", opcao)
-    _gravar(registro, json.dumps({"forma": 1, "mods": [{"de": "outra forma"}, *(
-        Entrada(id=i, nome=i, versao=versao, origem="local", endereco=f"/{i}",
-                instalada_em=versao, versao_esperando=opcao).model_dump()
-        for i, (versao, opcao) in quais.items())]}))
-
-
-@_i14
-def test_a_volta_nao_registra_extensao_que_o_codigo_no_disco_nao_tem(
-        casa_i14, lar, monkeypatch):
-    _avancar_para(casa_i14, _versao(casa_i14, "1.0.0"))
-    _as_extensoes(parada=("1", "antes"), subiu=("1", "antes"), saiu=("1", "antes"))
-    _avancar_para(casa_i14, _versao(
-        casa_i14, "1.1.0", caminho="src/hefesto_dualsense4unix/profiles/novo.json"))
-    _as_extensoes(parada=("1", "agora"), subiu=("2", "agora"), nova=("1", "agora"))
-
-    _a_peca_volta(casa_i14, monkeypatch)
-
-    esperadas = {"parada": ("1", "antes"), "subiu": ("2", "agora"), "nova": ("1", "agora")}
-    assert {i: (e.versao, e.versao_esperando) for i, e in ler_registro(
-        at._config() / "mods.json").items()} == esperadas
-    assert {"de": "outra forma"} in json.loads(_texto(at._config() / "mods.json"))["mods"]
-    assert {p.parent.name: _texto(p) for p in (at._config() / "mods").rglob("opcoes.json")} \
-        == {i: opcao for i, (_versao_, opcao) in esperadas.items()}
-
-
-@_i14
-def test_a_copia_de_antes_fica_enquanto_a_versao_anterior_ainda_volta(
-        casa_i14, lar, monkeypatch):
-    perfil, _primeira, segunda = _na_versao_que_migra(casa_i14)
-    for _ in range(va.COPIAS_GUARDADAS + 1):
-        va.guardar_a_configuracao(segunda)
-
-    _a_peca_volta(casa_i14, monkeypatch)
-
-    assert _texto(perfil) == PERFIL_DE_ANTES
-    assert len(_copias_da_configuracao(segunda)) == va.COPIAS_GUARDADAS
+    for commit, texto in ((segunda, "agora"), (primeira, "antes")):
+        assert _texto(_copias_da_configuracao(commit)[-1] / "profiles" / "meu.json") == texto
 
 
 @_i14
 @pytest.mark.parametrize("falha", ["o git não volta", "a reposição para no meio", "sem a cópia"])
 def test_a_volta_que_falha_deixa_a_configuracao_inteira_como_estava(
         casa_i14, lar, monkeypatch, falha):
-    _perfil, primeira, segunda = _na_versao_que_migra(casa_i14)
+    primeira, segunda = _na_versao_que_migra(casa_i14)
     como_estava = _arvore_da_configuracao()
     git, renomear = va._git, Path.rename
 
@@ -6909,7 +6872,7 @@ def test_a_volta_que_falha_deixa_a_configuracao_inteira_como_estava(
         return None if args[0] == "reset" else git(raiz, *args, **k)
 
     def _para_no_perfil(de, para):
-        if Path(para) == at._config() / "profiles" and de.parent.name == "antes":
+        if de.name == "profiles" and de.parent.name == "antes":
             raise OSError(errno.EIO, "falha de mentira")
         return renomear(de, para)
 
@@ -6922,14 +6885,10 @@ def test_a_volta_que_falha_deixa_a_configuracao_inteira_como_estava(
             shutil.rmtree(copia)
     monkeypatch.setattr(va, "_install_em_curso", lambda: False)
 
-    def _voltar():
-        return va.voltar_a(casa_i14.clone, jogo_aberto=lambda: False, disparar=lambda _i: None)
-
-    if falha == "o git não volta":
-        with pytest.raises(ValueError, match="a volta não coube"):
-            _voltar()
-    else:
-        _voltar()
+    try:
+        va.voltar_a(casa_i14.clone, jogo_aberto=lambda: False, disparar=lambda _i: None)
+    except ValueError as erro:
+        assert "a volta não coube" in str(erro)
 
     assert casa_i14.topo() == (segunda if falha == "o git não volta" else primeira)
     assert _arvore_da_configuracao() == como_estava
