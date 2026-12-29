@@ -23,7 +23,7 @@ sys.path.insert(0, str(CASA_RAIZ / "scripts"))
 
 from bancada import comparar, controle as ct, gravador as gr, jogo, olhos, pousado, som
 from bancada.contrato import Aparelho, CENARIOS, Cenario, Espera, Estimulo, Leitura, Observador, Passo, julgar, ler_cenario
-from bancada.rodar import PASSOU, REPROVOU
+from bancada.rodar import PASSOU, REPROVOU, juntar
 
 from hefesto_dualsense4unix.core import ds_output_report as rep
 from hefesto_dualsense4unix.integrations import alto_falante_bt as _som_bt, hidraw_broker_client, pad_usb
@@ -951,13 +951,13 @@ def test_controle_solta_o_aparelho_antes_da_porta(tmp_path):
     assert (vhci / "detach").read_text() == "4"
 
 
-def _relatorio(fio: str, flags0: int, motor: int, flag2: int = 0) -> bytes:
+def _relatorio(fio: str, flags0: int, motor: int, flag2: int = 0) -> Any:
     comum = bytearray(rep.COMMON_LEN)
     comum[0], comum[2], comum[3], comum[38] = flags0, motor, motor, flag2
-    return bytes(rep.build_usb_report(comum) if fio == "cabo" else rep.build_bt_report(comum, seq=1))
+    return olhos.abrir_saida(OLHOS_VIAS[fio](bytes(comum)))
 
 
-@pytest.mark.parametrize("fio", ["cabo", "radio"])
+@pytest.mark.parametrize("fio", OLHOS_VIAS)
 def test_corpo_o_motor_so_obedece_aos_bytes_na_chave_de_modo_medida_no_aparelho(fio: str) -> None:
     from bancada import corpo
 
@@ -973,7 +973,7 @@ def test_corpo_o_motor_so_obedece_aos_bytes_na_chave_de_modo_medida_no_aparelho(
         sentido = c.escrito(float(passo), _relatorio(fio, flags0, motor, flag2))
         assert sentido is not None and sentido.vibra is vibrou, (fio, passo)
         assert c.vibrou_entre(passo + 0.1, passo + 0.9) is vibrou
-    assert c.escrito(99.0, b"") is None and c.escrito(99.0, b"\x05\x00") is None
+    assert c.escrito(99.0, olhos.Saida("radio")) is None
 
 
 def test_corpo_com_o_som_nos_motores_o_pedido_sem_os_bits_so_vibra_se_o_som_chegar() -> None:
@@ -994,3 +994,55 @@ def test_corpo_o_som_acima_do_fundo_de_escala_corta() -> None:
     assert c.som_dos_motores(0.0, 0.9, 0.9).cortou is False
     forte = c.som_dos_motores(0.1, 1.89, 1.89)
     assert forte.cortou and forte.motor_direito == forte.motor_esquerdo == 1.0
+
+
+def _sente(monkeypatch: Any, fila: list[Any], placas: dict[int, Any]) -> Any:
+    from bancada import sente
+
+    monkeypatch.setattr(som, "MESA", SimpleNamespace(controles=lambda: {1: None, 2: None}, placa=placas.get))
+    olho = sente.OlhoDoCorpo(lambda desde: [e for e in fila if e.instante >= desde])
+    olho.comecar(OLHOS_CENA)
+    olho._desde = olho._comeco = 0.0
+    return olho
+
+
+def _sente_lidas(olho: Any, canal: str, em: int = 1, desde: float = 0.0) -> list[Any]:
+    return [(round(x.instante, 2), x.valor) for x in olho.ler(f"sente.{canal}", em, desde)]
+
+
+@pytest.mark.parametrize("via", OLHOS_VIAS)
+def test_sente_o_motor_pelos_bytes_e_a_escrita_recusada_nao_move_o_corpo(via: str, monkeypatch: Any) -> None:
+    bom, um_bit = (bytearray(jogo.do_common(vibra=(255, 51))) for _ in range(2))
+    um_bit[0], um_bit[rep.COMMON_VALID_FLAG2] = rep.VALID_FLAG0_HAPTICS_SELECT, 0
+    vibra, sem_licenca = (OLHOS_VIAS[via](bytes(c)) for c in (bom, um_bit))
+    ruim = vibra[:9] if via == "cabo" else vibra[:-1] + bytes((vibra[-1] ^ 1,))
+    olho = _sente(monkeypatch, [_olhos_e(1, 1.0, "saida", ruim), _olhos_e(1, 2.0, "saida", sem_licenca),
+                                _olhos_e(1, 3.0, "saida", vibra), _olhos_e(1, 4.0, "saiu")], {})
+    assert _sente_lidas(olho, "vibra") == [(2.0, False), (3.0, True), (4.0, False)]
+    assert _sente_lidas(olho, "motor.esquerdo") == [(2.0, 0.0), (3.0, 1.0), (4.0, 0.0)]
+    assert _sente_lidas(olho, "motor.direito", desde=3.5) == [(3.5, 0.2), (4.0, 0.0)]
+    assert _sente_lidas(olho, "vibra", em=2) == []
+
+
+@pytest.mark.parametrize("via", ["cabo", "radio"])
+def test_sente_o_som_dos_motores_o_corte_e_o_silencio_de_quem_parou(via: str, monkeypatch: Any) -> None:
+    calado, meio, cheio = [(0, 0)] * 32, [(64, 0), (0, 32)] * 16, [(0, 127)] * 4 + [(0, 0)] * 28
+    fila, fita = [], som.Fita(som.CANAIS_DA_PLACA)
+    for instante, lados in ((1.0, calado), (1.05, meio), (1.1, cheio), (5.0, meio)):
+        if via == "cabo":
+            fita.anotar(np.array([(9999, 9999, *lado) for lado in np.array(lados) * 32767 // 127], "<i2").tobytes(), instante)
+        else:
+            cru = b"".join(struct.pack("bb", *lado) for lado in lados)
+            corpo = bytes([0x36, 0x10, olhos.BLOCO_PRESENTE | olhos.BLOCO_HAPTICA, 64]) + cru
+            fila.append(_olhos_e(1, instante, "saida", _olhos_crc(0xA2, corpo.ljust(394, b"\0"))))
+    olho = _sente(monkeypatch, fila, {1: SimpleNamespace(viva=True, pedacos=fita.pedacos)} if via == "cabo" else {})
+    assert _sente_lidas(olho, "vibra") == [(1.0, False), (1.05, True), (1.2, False), (5.0, True), (5.1, False)]
+    assert _sente_lidas(olho, "corta") == [(1.0, False), (1.1, True), (1.2, False)]
+    assert _sente_lidas(olho, "motor.direito") == [
+        (1.0, 0.0), (1.05, 0.252), (1.1, 1.0), (1.2, 0.0), (5.0, 0.252), (5.1, 0.0)]
+    assert _sente_lidas(olho, "motor.esquerdo", desde=4.0) == [(4.0, 0.0), (5.0, 0.504), (5.1, 0.0)]
+
+
+def test_sente_entra_nos_cenarios() -> None:
+    donos = [x for x in juntar().observadores if "sente.vibra" in x.canais]
+    assert [type(x).__name__ for x in donos] == ["OlhoDoCorpo"]

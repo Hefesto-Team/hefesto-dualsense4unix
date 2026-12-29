@@ -586,6 +586,48 @@
    "de": "        lugar = SAIDAS[qual]\n",
    "para": "        lugar = OUTRA\n",
    "antigos": []
+  },
+  {
+   "o_que": "o começo do comum no 0x31 do SDL é o do SDL, no olho e no corpo",
+   "arquivo": "scripts/bancada/olhos.py",
+   "de": "        return Saida(\"radio\", dados[2 : 2 + rep.COMMON_LEN])\n",
+   "para": "        return Saida(\"radio\", dados[3 : 3 + rep.COMMON_LEN])\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o corpo sente o som dos canais dos motores, e não o do fone",
+   "arquivo": "scripts/bancada/sente.py",
+   "de": "ESQUERDO, DIREITO, FUNDO_DO_CABO = 4, 2, 3, 32767",
+   "para": "ESQUERDO, DIREITO, FUNDO_DO_CABO = 4, 0, 1, 32767",
+   "antigos": []
+  },
+  {
+   "o_que": "o motor para quando o som deixa de chegar",
+   "arquivo": "scripts/bancada/corpo.py",
+   "de": "        if any(self._som) and ate > self._som_ate:\n",
+   "para": "        if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o motor para quando o controle sai",
+   "arquivo": "scripts/bancada/sente.py",
+   "de": "            corpo.desligar(instante)\n",
+   "para": "            pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o corpo diz quando o som dos motores corta",
+   "arquivo": "scripts/bancada/corpo.py",
+   "de": "max(no_fundo, default=0) >= AMOSTRAS_DO_CORTE\n",
+   "para": "False\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o corpo que reage entra nos cenários",
+   "arquivo": "scripts/bancada/olhos.py",
+   "de": "(_controle, _jogo, _ipc, _corpo)\n",
+   "para": "(_controle, _jogo, _ipc)\n",
+   "antigos": []
   }
  ]
 }

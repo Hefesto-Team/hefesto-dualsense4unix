@@ -198,16 +198,9 @@ def _da_mesa_virtual(desde: float) -> Sequence[Any]:
     return list(mesa.escritos(desde))
 
 
-class OlhoDoControle(_Olho):
-    canais = frozenset({
-        "luz.barra", "luz.jogador", "luz.brilho", "luz.mudo", "vibracao", "vibracao.parada", "vibracao.forte",
-        "vibracao.fraca", "vibracao.reducao", "vibracao.sem_licenca", "haptica", "haptica.esquerda",
-        "haptica.direita", "gatilho", "gatilho.reducao", "saida.recusada",
-        *(f"gatilho.{lado}{fim}" for lado in ("esquerdo", "direito") for fim in ("", ".forca", ".posicao"))})
-
+class OlhoDosEscritos(_Olho):
     def __init__(self, escritos: Callable[[float], Sequence[Any]] | None = None) -> None:
         super().__init__()
-        self.controles: dict[int, OQueOControleSente] = {}
         self._escritos = escritos or _da_mesa_virtual
         self._desde = 0.0
         self._vistos: set[tuple[int, float]] = set()
@@ -215,23 +208,43 @@ class OlhoDoControle(_Olho):
 
     def comecar(self, cenario: Cenario) -> None:
         super().comecar(cenario)
-        self.controles.clear()
         self._desde = time.monotonic()
         self._vistos.clear()
 
+    def _novos(self) -> list[Any]:
+        novos = []
+        for escrito in self._escritos(self._desde):
+            qual = (escrito.em, escrito.instante)
+            if qual not in self._vistos and escrito.tipo in ("saida", "saiu"):
+                self._vistos.add(qual)
+                novos.append(escrito)
+        self._desde = max([self._desde, *(quando - ATRASO_DA_FILA_S for _, quando in self._vistos)])
+        self._vistos = {x for x in self._vistos if x[1] >= self._desde}
+        return novos
+
+
+class OlhoDoControle(OlhoDosEscritos):
+    canais = frozenset({
+        "luz.barra", "luz.jogador", "luz.brilho", "luz.mudo", "vibracao", "vibracao.parada", "vibracao.forte",
+        "vibracao.fraca", "vibracao.reducao", "vibracao.sem_licenca", "haptica", "haptica.esquerda",
+        "haptica.direita", "gatilho", "gatilho.reducao", "saida.recusada",
+        *(f"gatilho.{lado}{fim}" for lado in ("esquerdo", "direito") for fim in ("", ".forca", ".posicao"))})
+
+    def __init__(self, escritos: Callable[[float], Sequence[Any]] | None = None) -> None:
+        super().__init__(escritos)
+        self.controles: dict[int, OQueOControleSente] = {}
+
+    def comecar(self, cenario: Cenario) -> None:
+        super().comecar(cenario)
+        self.controles.clear()
+
     def ler(self, canal: str, em: int | None, desde: float) -> Sequence[Leitura]:
         with self._puxa:
-            for escrito in self._escritos(self._desde):
-                qual = (escrito.em, escrito.instante)
-                if qual in self._vistos or escrito.tipo not in ("saida", "saiu"):
-                    continue
-                self._vistos.add(qual)
+            for escrito in self._novos():
                 if escrito.tipo == "saiu":
                     self.saiu(escrito.em)
                 else:
                     self.recebeu(escrito.em, escrito.dados, escrito.instante)
-            self._desde = max([self._desde, *(quando - ATRASO_DA_FILA_S for _, quando in self._vistos)])
-            self._vistos = {x for x in self._vistos if x[1] >= self._desde}
         return super().ler(canal, em, desde) if canal != "vibracao.parada" else self._parada(em)
 
     def _parada(self, em: int | None) -> list[Leitura]:
@@ -450,4 +463,8 @@ def _ipc() -> OlhoDoIpc:
     return _IPC
 
 
-OBSERVADORES: tuple[Callable[[], Any], ...] = (_controle, _jogo, _ipc)
+def _corpo() -> Any:
+    return importlib.import_module("bancada.sente").OlhoDoCorpo()
+
+
+OBSERVADORES: tuple[Callable[[], Any], ...] = (_controle, _jogo, _ipc, _corpo)

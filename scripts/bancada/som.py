@@ -85,6 +85,10 @@ class Fita:
         with self._trava:
             self._pedacos.append((time.monotonic() if instante is None else instante, dados))
 
+    def pedacos(self, desde: float) -> list[tuple[float, bytes]]:
+        with self._trava:
+            return [p for p in self._pedacos if p[0] > desde]
+
     def trecho(self, desde: float = 0.0) -> tuple[float, np.ndarray]:
         with self._trava:
             servem = [p for p in self._pedacos if p[0] >= desde]
@@ -344,7 +348,7 @@ def servir_a_placa(fd: int) -> None:
             elif ordem == "resposta":
                 perguntas.pop(dados[0])(dados[1])
             else:
-                faz = servidor.falar if ordem == "falar" else servidor.tocado.trecho
+                faz = {"falar": servidor.falar, "pedacos": servidor.tocado.pedacos, "tocou": servidor.tocado.trecho}[ordem]
                 dizer("volta", faz(*dados))
     except Exception as erro:
         dizer("volta", erro)
@@ -422,6 +426,9 @@ class PlacaUsb:
     def tocou(self, desde: float) -> tuple[float, np.ndarray]:
         inicio, x = self._pedir("tocou", desde)
         return inicio, x
+
+    def pedacos(self, desde: float) -> list[tuple[float, bytes]]:
+        return list(self._pedir("pedacos", desde))
 
     def mandar(self, quadro: bytes) -> bool:
         return self._mandar("quadro", quadro)
