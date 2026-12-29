@@ -3562,19 +3562,18 @@ def test_o_tripode_lista_o_catalogo_do_pacote_com_os_recibos(
 
 @_NO_LAR
 @pytest.mark.parametrize("fios", [("usb", "bt"), ("bt", "usb")])
-def test_o_tripode_repete_o_que_o_servico_registrou(fios: Any) -> None:
+def test_o_tripode_repete_o_que_o_servico_registrou_sem_pedir_caminho(fios: Any) -> None:
     rc, dito = _tripode("repetir")
     assert rc == 2 and "estimulos.jsonl" in dito["erro"]
-    ligam = [{**LIGA, "uniq": f"aa:bb:cc:00:00:0{n}", "transport": fio} for n, fio in enumerate(fios, 1)]
-    onde = _o_registro_do_servico(*ligam, DESLIGA)
+    vem = [{**LIGA, "uniq": f"aa:bb:cc:00:00:0{n}", "transport": f} for n, f in enumerate(fios, 1)]
+    onde = _o_registro_do_servico(*vem, DESLIGA)
     rc, dito = _tripode("repetir")
     assert rc == 0 and list(dito) == ["roteiro", "candidatas", "avisos"]
     assert [a["transporte"] for a in dito["roteiro"]["mesa"]] == ["cabo" if f == "usb" else "radio" for f in fios]
     passos = [(p["faz"], p.get("em")) for p in dito["roteiro"]["roteiro"] if p["faz"] != "tempo.passa"]
     assert passos[-3:] == [("controle.volta", 1), ("controle.volta", 2), ("controle.sai", 1)]
-    diario = onde.with_name("d")
-    diario.write_text("2999-01-01T00:00:00 [info     ] luz_apagou\n")
-    assert "luz_apagou (1)" in _tripode("repetir", "--diario", str(diario))[1]["candidatas"][0]
+    (onde.parent / "d").write_text("2999-01-01T00:00:00 [info     ] luz_apagou\n")
+    assert "luz_apagou (1)" in _tripode("repetir", "--diario", str(onde.parent / "d"))[1]["candidatas"][0]
     onde.rename(onde.with_name("estimulos.jsonl.1"))
     assert _tripode("repetir")[1]["roteiro"] == dito["roteiro"]
     for ruim in (("--ate", "ontem"), ("--ate", "0001-01-01"), ("--registro", "nada"), ("--diario", "nada")):
