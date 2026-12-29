@@ -883,7 +883,7 @@ métodos do código saiu da docstring do servidor em 03/11/2026, e o que só a d
 | Método | Parâmetros | Retorno |
 |---|---|---|
 | `profile.reaplicar` | `{name: str, prender?: bool}` | `{active_profile, mode_aplicado: bool, secoes: {seção: estado}}` |
-| `led.player_set` | `{bits: [bool]*5, uniq?: str}` | `{status, bits, aplicado_em, guardado_em}` |
+| `led.player_set` | `{bits: [bool]*5, uniq?: str, camada?: "extensao"}`, ou `{uniq, camada: "extensao", soltar: true}` | `{status, bits, aplicado_em, guardado_em}`; ao soltar, sem `bits` |
 | `rumble.set` | `{weak: 0-255, strong: 0-255, uniq?: str}` | `{status, desfecho, weak, strong}`; recusado, com `motivo` e `passthrough` |
 | `rumble.stop` | `{uniq?: str}` | `{status, desfecho}`; no Modo Nativo, com `motivo` e `passthrough: true` |
 | `rumble.passthrough` | `{enabled: bool, uniq?: str}` | `{status, passthrough}` |

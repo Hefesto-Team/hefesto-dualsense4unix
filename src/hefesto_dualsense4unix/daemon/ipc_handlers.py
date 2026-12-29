@@ -1093,6 +1093,8 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
         }
 
     async def _handle_led_player_set(self, params: dict[str, Any]) -> dict[str, Any]:
+        if params.get("camada") == CAMADA_DA_EXTENSAO and params.get("soltar") is True:
+            return await self._soltar_a_extensao(params, "player_leds")
         bits_raw = params.get("bits")
         if not isinstance(bits_raw, list) or len(bits_raw) != 5:
             raise ValueError("led.player_set: 'bits' precisa ser lista com exatamente 5 booleanos")
@@ -1102,6 +1104,9 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
         bits: tuple[bool, bool, bool, bool, bool] = (
             bits_raw[0], bits_raw[1], bits_raw[2], bits_raw[3], bits_raw[4]
         )
+        if params.get("camada") == CAMADA_DA_EXTENSAO:
+            escrito = await self._escrever_na_extensao(params, player_leds=bits)
+            return {**escrito, "bits": list(bits)}
         resultado = await self._apply_por_uniq(params, player_leds=bits)
         guardado_em: list[str] = []
         if resultado is not None:

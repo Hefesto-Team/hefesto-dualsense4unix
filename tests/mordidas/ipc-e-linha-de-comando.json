@@ -231,6 +231,20 @@
    "de": "resposta[\"guardado\"] and no_disco is ",
    "para": "no_disco is ",
    "antigos": []
+  },
+  {
+   "o_que": "as luzes de jogador da extensão não entram na camada de quem usa",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "        if params.get(\"camada\") == CAMADA_DA_EXTENSAO:\n            escrito = await self._escrever_na_extensao(params, player_leds=bits)\n",
+   "para": "        if False:\n            escrito = await self._escrever_na_extensao(params, player_leds=bits)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "as luzes de jogador voltam ao aparelho quando a extensão as solta",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "for nome in (\"led\", \"player_leds\")\n",
+   "para": "for nome in (\"led\",)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

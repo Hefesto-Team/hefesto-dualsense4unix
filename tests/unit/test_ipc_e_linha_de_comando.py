@@ -1872,6 +1872,24 @@ async def test_o_soltar_da_extensao_espera_a_escrita_sem_parar_o_laco(mesa_i10: 
     assert mesa_i10.nos[MACS[0]].cores[-1] == (9, 9, 9)
 
 
+@pytest.mark.asyncio
+async def test_as_luzes_de_jogador_da_extensao_saem_sem_deixar_resto(mesa_i10: _Mesa) -> None:
+    ctl, handlers = mesa_i10.ctl, _HandlersDaMesa(mesa_i10.ctl)
+    dela, da_partida, pedidas = [[n == q for n in range(5)] for q in (0, 1, 2)]
+    await asyncio.to_thread(ctl.apply_output_for, MACS[0], OutputSpec(player_leds=tuple(dela)))
+    await asyncio.to_thread(ctl.set_coop_outputs, {MACS[2]: OutputSpec(player_leds=tuple(da_partida))})
+    for mac, antes, camada in ((MACS[0], dela, ["player_leds"]), (MACS[2], da_partida, [])):
+        pede = {"uniq": mac, "camada": CAMADA_DA_EXTENSAO}
+        resposta = await handlers._handle_led_player_set({**pede, "bits": pedidas})
+        assert (resposta["aplicado_em"], resposta["bits"]) == ([mac], pedidas)
+        assert list(ctl.resolved_player_leds_for(mac, incluir_coop=True)) == pedidas
+        assert ctl.camada_da_usuaria_de(mac) == camada
+        assert (await handlers._handle_led_player_set({**pede, "soltar": True}))["aplicado_em"] == [mac]
+        await asyncio.to_thread(mesa_i10.esperar_a_luz)
+        assert [list(x) for x in mesa_i10.nos[mac].numeros[-2:]] == [pedidas, antes]
+        assert ctl.camada_da_usuaria_de(mac) == camada
+
+
 A_COR_DO_JOGADOR_NAO_LE_A_EXTENSAO = "D-2112-A-LUZ-DO-DANO-NASCE-NA-COR-DO-JOGADOR-MAIS-FORTE"
 
 

@@ -4550,11 +4550,13 @@ class PyDualSenseController(FilaDaSubida, IController):
             logger.warning("output_handle_failed", op="release_extension_output_for",
                            key=key, err=str(exc))
             return _futuro_pronto("falhou")
-        if "led" not in soltos or desired.led is None:
+        voltam = {nome: valor for nome in ("led", "player_leds")
+                  if nome in soltos and (valor := getattr(desired, nome)) is not None}
+        if not voltam:
             return _futuro_pronto("escreveu")
         return _quando_sair(
             self._write_partial_output_em_futuro(
-                handle, node, _DesiredOutput(led=desired.led),
+                handle, node, _DesiredOutput(**voltam),
                 what="release_extension_output_for",
             ),
             lambda escreveu: "escreveu" if escreveu else "falhou",
