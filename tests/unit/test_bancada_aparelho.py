@@ -21,7 +21,7 @@ import pytest
 CASA_RAIZ = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(CASA_RAIZ / "scripts"))
 
-from bancada import comparar, controle as ct, gravador as gr, jogo, olhos, pousado, som
+from bancada import comparar, controle as ct, gravador as gr, jogo, olhos, operar, pousado, som
 from bancada.contrato import (
     Aparelho, CENARIOS, Cenario, Espera, Estimulo, Leitura, Observador, Passo, a_promover, julgar, ler_cenario, ler_recibos,
     recibos_das_voltas, soma_do_modelo,
@@ -576,17 +576,24 @@ def test_olhos_o_pousado_so_abre_para_ler():
 
 
 class _OlhosServicoDaLuz:
-    def __init__(self, coop=False, mic="ok"):
-        self.pedidos, self.numeros, self.coop, self.mic, self.agora = [], {}, coop, mic, 50.0
+    def __init__(self, jogo=False, mic="ok", mudo=""):
+        self.pedidos, self.numeros, self.jogo, self.mic, self.mudo, self.agora = [], {}, jogo, mic, mudo, 50.0
+        self.extensao = {}
 
     def pedir(self, metodo, **params):
         self.agora += 0.001
         if metodo == "daemon.state_full":
-            return {"controllers": [{"uniq": u, "luzes_do_numero": list(b)} for u, b in self.numeros.items()]}
+            acesas = self.numeros if self.jogo else {**self.numeros, **self.extensao}
+            return {"controllers": [{"uniq": u, "luzes_do_numero": list(b)} for u, b in acesas.items()]}
         self.pedidos.append((metodo, params))
-        if metodo == "led.player_set" and not self.coop:
-            self.numeros[params["uniq"]] = params["bits"]
-        return {"status": self.mic if params.get("aceso") is False else "ok", "aplicado_em": [params["uniq"]]}
+        assert metodo == "mic.led.set" or params["camada"] == "extensao"
+        if metodo == "led.player_set":
+            if params.get("soltar"):
+                del self.extensao[params["uniq"]]
+            else:
+                self.extensao[params["uniq"]] = params["bits"]
+        return {"status": self.mic if params.get("aceso") is False else "ok",
+                "aplicado_em": [] if metodo == self.mudo else [params["uniq"]]}
 
     def dormir(self, segundos):
         self.agora += segundos
@@ -624,18 +631,20 @@ def test_olhos_a_calibracao_pede_as_luzes_na_ordem_com_o_clarao_entre_as_partes(
         assert partes == [("barra", 3), ("jogador", 1), ("microfone", 1)]
         assert min(b[0] - a[0] for a, b in itertools.pairwise(meu[2:])) > 0.3
     assert 330 < filme[-1][0] < 390
-    numeros = {f"02fe0000000{n}": [n == 1, False, True, False, False] for n in lugares}
-    assert servico.numeros == numeros
+    assert not servico.extensao
     assert {(m, p["uniq"]) for m, p in servico.pedidos[-3 * len(vias):]
-            if p.get("soltar") or p.get("aceso", 0) is None} == {(m, u) for m in ("led.set", "mic.led.set") for u in numeros}
+            if p.get("soltar") or p.get("aceso", 0) is None} == {
+                (m, u) for m in ("led.set", "led.player_set", "mic.led.set") for u in servico.numeros}
 
 
-@pytest.mark.parametrize("como, diz", [({"coop": True}, "Navegação"), ({"mic": "microfone_aberto"}, "mudo")])
+@pytest.mark.parametrize("como, diz", [
+    ({"jogo": True}, "jogo aberto"), ({"mic": "microfone_aberto"}, "mudo"), ({"mudo": "led.player_set"}, "não escreveu")])
 def test_olhos_a_luz_que_o_servico_nao_obedece_para_no_comeco_e_volta(monkeypatch, como, diz):
     servico = _OlhosServicoDaLuz(**como)
     _, juizo = servico.filmar(monkeypatch, ("cabo", "radio"))
     assert juizo.estado == NAO_MEDIDO and diz in juizo.porque
-    assert servico.agora < 60 and [p["uniq"] for _, p in servico.pedidos if p.get("soltar")] == ["02fe00000002", "02fe00000001"]
+    assert servico.agora < 60 and not servico.extensao
+    assert [p["uniq"] for m, p in servico.pedidos if m == "led.set" and p.get("soltar")] == ["02fe00000002", "02fe00000001"]
 
 
 SOM_NA_VM = Cenario("x", (), "kernel", (Aparelho(1), Aparelho(2, "radio")), (Passo("som.toca"),))
@@ -1010,19 +1019,20 @@ def ar_conferencia(monkeypatch, tmp_path):
            "mesa": [{"lugar": 1, "transporte": "radio"}, {"lugar": 2, "transporte": "radio"}]}
     (tmp_path / "um.json").write_text(json.dumps(cru))
 
-    def fita(nome, origem="captura real: 2026-12-28", versao=0x0630, sem_a_20=False, **muda):
+    def fita(nome, origem="captura real: 2026-12-28", versao=0x0630, sem_a_20=False, produto="", **muda):
         lado = _ar_lado(**muda)
         respostas = {f"{n:02x}": d for n, d in lado.respostas.items() if not (sem_a_20 and n == 0x20)}
         if "20" in respostas:
             respostas["20"] = respostas["20"][:44] + versao.to_bytes(2, "little") + respostas["20"][46:]
         (tmp_path / nome).write_text(json.dumps({
-            "modelo": lado.modelo, "transporte": lado.transporte, "origem": origem, "descritor": lado.descritor.hex(),
+            "modelo": lado.modelo, "transporte": lado.transporte, "origem": origem, "produto": produto,
+            "descritor": lado.descritor.hex(),
             "respostas": {n: d.hex() for n, d in respostas.items()},
             "trechos": {nome: [[q, m.hex()] for q, m in lado.trechos[0]]}}))
         return str(tmp_path / nome)
 
-    def conferir(*fitas):
-        rc = comparar.main([*fitas, fita("modelo", "controle virtual"), "--partes", "corpo,entrada",
+    def conferir(*fitas, origem="controle virtual pelo fio uhid", produto=""):
+        rc = comparar.main([*fitas, fita("modelo", origem, produto=produto or soma_do_modelo()), "--partes", "corpo,entrada",
                             "--cenario", "um", "--kernel", "7.2.15-x"])
         return rc, ler_recibos(recibos_das_voltas()).get(("um", "aparelho"))
 
@@ -1041,8 +1051,11 @@ def test_ar_a_conferencia_contra_o_aparelho_e_recibo_que_o_contrato_promove(ar_c
     assert conferir(fita("a0"))[1]["voltas"] == "1"
     rc, recibo = conferir(fita("a0"), fita("a1", ly=0), fita("a2"))
     assert rc == 1 and (recibo["estado"], recibo["firmware"]) == ("reprovou", "0x0630")
-    rc, recibo = conferir(fita("a0"), fita("a1", sem_a_20=True))
+    rc, recibo = conferir(fita("a0", sem_a_20=True))
     assert rc == 76 and (recibo["estado"], recibo["firmware"]) == ("não medido", "")
+    assert conferir(fita("a0"), fita("a1", sem_a_20=True))[0] == 76
+    rc, recibo = conferir(fita("a0", ly=0), fita("a1", sem_a_20=True))
+    assert rc == 1 and (recibo["estado"], recibo["firmware"]) == ("reprovou", "0x0630")
 
 
 @pytest.mark.parametrize("ruim", ["virtual", "repetida", "firmwares", "sem commit"])
@@ -1053,6 +1066,18 @@ def test_ar_a_conferencia_que_nao_vale_nao_vira_recibo(ar_conferencia, monkeypat
     fitas = {"virtual": [fita("v", "controle virtual: 2026-12-28")], "repetida": [fita("a"), fita("a")],
              "firmwares": [fita("a"), fita("b", versao=0x0640)], "sem commit": [fita("a")]}[ruim]
     assert ar_conferencia.conferir(*fitas) == (0 if ruim == "sem commit" else comparar.INVALIDO, None)
+
+
+@pytest.mark.parametrize("do_modelo", [{"origem": "captura real: 2026-12-28"}, {"produto": "velha"}])
+def test_ar_a_fita_do_modelo_e_do_controle_virtual_de_agora(ar_conferencia, do_modelo):
+    assert ar_conferencia.conferir(ar_conferencia.fita("a"), **do_modelo) == (comparar.INVALIDO, None)
+
+
+def test_ar_a_fita_do_operar_diz_com_que_modelo_foi_gravada(monkeypatch):
+    monkeypatch.setattr(gr, "AparelhoDeVerdade", lambda no: SimpleNamespace(
+        modelo="dualsense", transporte="radio", descritor=b"", respostas=dict, miolos=lambda: iter(()), fd=os.open(os.devnull, 0)))
+    fita = operar.Leitor(1, "/dev/hidraw9", "controle virtual pelo fio uhid").parar()
+    assert comparar.da_fita(fita).produto == soma_do_modelo()
 
 
 def test_controle_solta_o_aparelho_antes_da_porta(tmp_path):

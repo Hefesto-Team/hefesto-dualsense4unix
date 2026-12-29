@@ -237,31 +237,26 @@ class LuzPousada:
         FILME.append((quando, lugar, luz, valor))
         return resposta
 
+    def _acender(self, lugar: int, luz: str, valor: Any, metodo: str, **params: Any) -> None:
+        self._desfazer[self.uniqs[lugar], luz] = (metodo, {"camada": "extensao", "soltar": True})
+        if not self._pedir(lugar, luz, valor, metodo, camada="extensao", **params).get("aplicado_em"):
+            raise RuntimeError(f"{luz}: o serviço não escreveu o pedido no controle {lugar}")
+
     def _na_barra(self, lugares: Sequence[int], cor: list[int], brilho: float) -> None:
         for lugar in lugares:
-            self._desfazer[self.uniqs[lugar], "barra"] = ("led.set", {"camada": "extensao", "soltar": True})
-            feito = self._pedir(lugar, "barra", [*cor, brilho], "led.set", rgb=cor, brightness=brilho, camada="extensao")
-            if not feito.get("aplicado_em"):
-                raise RuntimeError(f"a barra do controle {lugar} não acendeu: no Modo Nativo o serviço não a escreve")
+            self._acender(lugar, "barra", [*cor, brilho], "led.set", rgb=cor, brightness=brilho)
 
     def _numeros(self) -> dict[str, list[bool] | None]:
         return {norm_mac(c.get("uniq")) or "": c.get("luzes_do_numero")
                 for c in self.pedir("daemon.state_full").get("controllers") or ()}
 
     def _no_jogador(self, lugares: Sequence[int], luzes: list[bool]) -> None:
-        uniqs = [self.uniqs[lugar] for lugar in lugares]
-        if any((uniq, "jogador") not in self._desfazer for uniq in uniqs):
-            havia = self._numeros()
-            for uniq in uniqs:
-                if not (bits := havia.get(uniq)):
-                    raise RuntimeError("o serviço não diz as luzes de jogador de antes, e sem elas não há o que repor")
-                self._desfazer.setdefault((uniq, "jogador"), ("led.player_set", {"bits": list(bits)}))
         for lugar in lugares:
-            self._pedir(lugar, "jogador", luzes, "led.player_set", bits=luzes)
+            self._acender(lugar, "jogador", luzes, "led.player_set", bits=luzes)
         ficou = self._numeros()
-        if any(ficou.get(uniq) != luzes for uniq in uniqs):
-            raise RuntimeError("as luzes de jogador não ficaram como pedidas: com dois controles ou mais, o número da "
-                               "partida manda nelas; ponha o modo Navegação")
+        if fora := [lugar for lugar in lugares if ficou.get(self.uniqs[lugar]) != luzes]:
+            raise RuntimeError(f"as luzes de jogador do controle {fora[0]} não ficaram como pedidas: "
+                               "com um jogo aberto, quem as escreve é ele")
 
     def _no_microfone(self, lugares: Sequence[int], aceso: bool) -> None:
         for lugar in lugares:

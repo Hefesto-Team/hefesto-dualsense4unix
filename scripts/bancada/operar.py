@@ -20,7 +20,7 @@ sys.path.insert(1, str(Path(__file__).resolve().parents[2] / "src"))
 
 from bancada import ar, extra_ar, gravador, rodar
 from bancada import controle as ct
-from bancada.contrato import RAIZ, Cenario, Passo, ler_cenario
+from bancada.contrato import RAIZ, Cenario, Passo, ler_cenario, soma_do_modelo
 from hefesto_dualsense4unix.utils.logging_config import mascarar_a_linha
 
 SAIDA = {rodar.PASSOU: 0, rodar.REPROVOU: 1, rodar.NAO_MEDIDO: 76}
@@ -101,7 +101,7 @@ class Leitor:
         self._pare.set()
         self._fio.join(timeout=6.0)
         os.close(self._aparelho.fd)
-        return {"lugar": self.lugar, "origem": self.origem, "modelo": self._aparelho.modelo,
+        return {"lugar": self.lugar, "origem": self.origem, "produto": soma_do_modelo(), "modelo": self._aparelho.modelo,
                 "transporte": self._aparelho.transporte, "descritor": self._aparelho.descritor.hex(),
                 "respostas": {f"{n:02x}": d.hex() for n, d in self.respostas.items()},
                 "trechos": {"roteiro": self.quadros}}

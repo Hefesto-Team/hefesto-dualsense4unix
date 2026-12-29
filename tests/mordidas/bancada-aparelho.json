@@ -672,10 +672,10 @@
    "antigos": []
   },
   {
-   "o_que": "a calibração diz quando o número da partida manda nas luzes",
+   "o_que": "a calibração diz quando o jogo aberto manda nas luzes de jogador",
    "arquivo": "scripts/bancada/pousado.py",
-   "de": "any(ficou.get(uniq) != luzes for uniq in uniqs)",
-   "para": "False",
+   "de": "if ficou.get(self.uniqs[lugar]) != luzes]",
+   "para": "if False]",
    "antigos": []
   },
   {
@@ -695,8 +695,8 @@
   {
    "o_que": "a fita sem o firmware não vira conferência aprovada",
    "arquivo": "scripts/bancada/comparar.py",
-   "de": "    sem_firmware = None in versoes\n",
-   "para": "    sem_firmware = False\n    versoes = {x or 0 for x in versoes}\n",
+   "de": "        if versao is None:\n",
+   "para": "        if False:\n",
    "antigos": []
   },
   {
@@ -718,6 +718,41 @@
    "arquivo": "scripts/bancada/comparar.py",
    "de": "if len({c.read_bytes() for c in fitas}) < len(fitas):",
    "para": "if not fitas:",
+   "antigos": []
+  },
+  {
+   "o_que": "a fita reprovada não se esconde atrás da que não traz o firmware",
+   "arquivo": "scripts/bancada/comparar.py",
+   "de": "next(x for x in (REPROVOU, NAO_MEDIDO, PASSOU) if x in ditos)",
+   "para": "next(x for x in (NAO_MEDIDO, REPROVOU, PASSOU) if x in ditos)",
+   "antigos": []
+  },
+  {
+   "o_que": "a fita do aparelho não faz o papel do modelo",
+   "arquivo": "scripts/bancada/comparar.py",
+   "de": "if not modelo.origem.startswith(VIRTUAL):",
+   "para": "if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "a fita gravada com outro modelo não confere o de agora",
+   "arquivo": "scripts/bancada/comparar.py",
+   "de": "if modelo.produto != (produto := soma_do_modelo()):",
+   "para": "if not (produto := soma_do_modelo()):",
+   "antigos": []
+  },
+  {
+   "o_que": "a fita do operar diz com que modelo foi gravada",
+   "arquivo": "scripts/bancada/operar.py",
+   "de": "\"produto\": soma_do_modelo(), ",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a luz que o serviço não escreveu para a calibração",
+   "arquivo": "scripts/bancada/pousado.py",
+   "de": "if not self._pedir(lugar, luz, valor, metodo, camada=\"extensao\", **params).get(\"aplicado_em\"):",
+   "para": "if self._pedir(lugar, luz, valor, metodo, camada=\"extensao\", **params) is None:",
    "antigos": []
   }
  ]

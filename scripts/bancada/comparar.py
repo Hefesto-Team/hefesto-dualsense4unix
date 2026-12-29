@@ -35,7 +35,7 @@ PASSOU, REPROVOU, NAO_MEDIDO = "passou", "reprovou", "nao_medido"
 SAIDA = {PASSOU: 0, REPROVOU: 1, NAO_MEDIDO: 76}
 DITO = {PASSOU: "passou", REPROVOU: "reprovou", NAO_MEDIDO: "não medido"}
 INVALIDO = 2
-CAPTURA_REAL = "captura real"
+CAPTURA_REAL, VIRTUAL = "captura real", "controle virtual"
 PARTES = ("corpo", "entrada", "escritos")
 REPOUSO_DO_ANALOGICO = 8
 RESTO = (31, *range(40, 48), *range(52, 55))
@@ -70,12 +70,14 @@ class Lado:
     respostas: dict[int, bytes] = field(default_factory=dict)
     trechos: list[list[tuple[int, bytes]]] = field(default_factory=list)
     escritos: list[dict[str, Any]] | None = None
+    produto: str = ""
 
 
 def da_fita(cru: dict[str, Any]) -> Lado:
     return Lado(cru["origem"], cru["modelo"], cru["transporte"], bytes.fromhex(cru["descritor"]),
                 {int(n, 16): bytes.fromhex(d) for n, d in cru["respostas"].items()},
-                [[(q, bytes.fromhex(m)) for q, m in quadros] for quadros in cru["trechos"].values()])
+                [[(q, bytes.fromhex(m)) for q, m in quadros] for quadros in cru["trechos"].values()],
+                produto=cru.get("produto", ""))
 
 
 def ler_o_lado(caminho: Path, lugar: int) -> Lado:
@@ -232,20 +234,25 @@ def conferir(aparelho: Sequence[Lado], modelo: Lado, partes: Sequence[str], cena
         raise ValueError(f"o recibo do aparelho pede fita de «{CAPTURA_REAL}», e esta é de «{fora[0]}»")
     if {(x.modelo, x.transporte) for x in ler_cenario(caminho).mesa} != {(modelo.modelo, modelo.transporte)}:
         raise ValueError(f"os controles de {cenario} não são todos {modelo.modelo} no {modelo.transporte}")
+    if not modelo.origem.startswith(VIRTUAL):
+        raise ValueError(f"a última fita é a do modelo, e esta é de «{modelo.origem}»")
+    if modelo.produto != (produto := soma_do_modelo()):
+        raise ValueError("a fita do modelo não é do modelo de agora: grave-a de novo pelo operar.py")
     voltas = [comparar(lado, modelo, partes) for lado in aparelho]
-    versoes = {versao_do_firmware(lado.respostas.get(0x20)) for lado in aparelho}
-    if len(versoes - {None}) > 1:
-        raise ValueError("as fitas do aparelho trazem firmwares diferentes")
-    sem_firmware = None in versoes
-    if sem_firmware:
-        for volta in voltas:
+    versoes = [versao_do_firmware(lado.respostas.get(0x20)) for lado in aparelho]
+    for volta, versao in zip(voltas, versoes, strict=True):
+        if versao is None:
+            volta["veredito"] = NAO_MEDIDO
             volta["nao_medido"].append("firmware: a fita do aparelho não traz a resposta 0x20")
+    lidas = {versao for versao in versoes if versao is not None}
+    if len(lidas) > 1:
+        raise ValueError("as fitas do aparelho trazem firmwares diferentes")
     ditos = {volta["veredito"] for volta in voltas}
-    veredito = NAO_MEDIDO if sem_firmware else next(x for x in (REPROVOU, NAO_MEDIDO, PASSOU) if x in ditos)
-    firmware = "" if sem_firmware else f"0x{versoes.pop():04x}"
+    veredito = next(x for x in (REPROVOU, NAO_MEDIDO, PASSOU) if x in ditos)
+    firmware = f"0x{lidas.pop():04x}" if lidas else ""
     return {"veredito": veredito, "voltas": voltas}, {
         "cenario": cenario, "soma": soma_do_cenario(caminho.read_text(encoding="utf-8")), "lado": APARELHO,
-        "produto": soma_do_modelo(), "estado": DITO[veredito], "voltas": len(voltas), "data": date.today().isoformat(),
+        "produto": produto, "estado": DITO[veredito], "voltas": len(voltas), "data": date.today().isoformat(),
         "onde": f"{onde}: {', '.join(partes)}", "kernel": kernel, "firmware": firmware}
 
 
