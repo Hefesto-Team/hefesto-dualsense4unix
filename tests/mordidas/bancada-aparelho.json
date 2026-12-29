@@ -628,6 +628,27 @@
    "de": "(_controle, _jogo, _ipc, _corpo)\n",
    "para": "(_controle, _jogo, _ipc)\n",
    "antigos": []
+  },
+  {
+   "o_que": "o corpo diz o estado do instante pedido, e não o de antes dele",
+   "arquivo": "scripts/bancada/sente.py",
+   "de": "            time.sleep(max(0.0, min(desde + FOLGA_DA_ORDEM_S - time.monotonic(), FOLGA_DA_ORDEM_S)))\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle que sai para o motor dele, e não o do outro",
+   "arquivo": "scripts/bancada/sente.py",
+   "de": "        corpo = self.corpos.setdefault(em, Corpo())\n",
+   "para": "        corpo = self.corpos.setdefault(1, Corpo())\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a placa que já saiu não é ouvida",
+   "arquivo": "scripts/bancada/sente.py",
+   "de": " and placa.viva}\n",
+   "para": "}\n",
+   "antigos": []
   }
  ]
 }

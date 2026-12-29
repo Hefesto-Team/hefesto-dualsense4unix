@@ -41,6 +41,7 @@ class OlhoDoCorpo(OlhoDosEscritos):
 
     def ler(self, canal: str, em: int | None, desde: float) -> Sequence[Leitura]:
         with self._puxa:
+            time.sleep(max(0.0, min(desde + FOLGA_DA_ORDEM_S - time.monotonic(), FOLGA_DA_ORDEM_S)))
             self._puxar(time.monotonic() - FOLGA_DA_ORDEM_S)
         lidas = self.caderno.ler(canal, em, 0.0)
         antes = {x.em: Leitura(canal, x.em, x.valor, desde) for x in lidas if x.instante < desde}

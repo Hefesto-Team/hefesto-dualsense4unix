@@ -1043,6 +1043,16 @@ def test_sente_o_som_dos_motores_o_corte_e_o_silencio_de_quem_parou(via: str, mo
     assert _sente_lidas(olho, "motor.esquerdo", desde=4.0) == [(4.0, 0.0), (5.0, 0.504), (5.1, 0.0)]
 
 
+def test_sente_so_diz_o_estado_do_instante_pedido_depois_de_ele_chegar(monkeypatch: Any) -> None:
+    vibra = OLHOS_VIAS["cabo"](jogo.do_common(vibra=(255, 51)))
+    fila = [_olhos_e(1, 1.0, "saida", vibra), _olhos_e(2, 1.5, "saida", vibra)]
+    olho = _sente(monkeypatch, fila, {2: SimpleNamespace(viva=False)})
+    assert _sente_lidas(olho, "vibra") == [(1.0, True)]
+    parou = time.monotonic()
+    fila.append(_olhos_e(1, parou, "saiu"))
+    assert [[x.valor for x in olho.ler("sente.vibra", em, parou + 1e-6)] for em in (1, 2)] == [[False], [True]]
+
+
 def test_sente_entra_nos_cenarios() -> None:
     donos = [x for x in juntar().observadores if "sente.vibra" in x.canais]
     assert [type(x).__name__ for x in donos] == ["OlhoDoCorpo"]
