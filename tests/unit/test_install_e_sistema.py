@@ -10098,3 +10098,98 @@ def test_a_linha_de_base_sai_da_unidade_e_dos_contadores_do_servico():
     assert (base["de_pe"], base["voltas"], base["minutos"], base["taxas"]) == (True, 2, 60.0, TAXAS)
     fora = prova.linha_de_base(dataclasses.replace(maquina, servico=lambda: None))
     assert (fora["de_pe"], fora["taxas"]) == (False, {})
+
+
+@pytest.fixture
+def na_versao_nova(casa_i14, monkeypatch):
+    primeira = _versao(casa_i14, "1.0.0", caminho="src/um.py")
+    _avancar_para(casa_i14, primeira)
+    _avancar_para(casa_i14, _versao(casa_i14, "1.1.0", caminho="install.sh"))
+    peca = _a_peca(casa_i14, monkeypatch)
+    casa_i14.instalar = lambda _raiz, _como: None
+    monkeypatch.setattr(va, "_instalar", lambda raiz, como: casa_i14.instalar(raiz, como))
+
+    def _voltar(pc, jogo=lambda _t: False):
+        registro = va.ler_a_anterior()
+        registro["prova"] = {"veredito": "", "base": {
+            "de_pe": True, "subida": "100", "minutos": 60.0, "taxas": TAXAS}}
+        _gravar(va._arquivo_da_anterior(), json.dumps(registro))
+        prova.provar(pc.maquina())
+        pedidas = []
+
+        def _uma(ident):
+            pedidas.append(pc.t)
+            return at.voltar(ident, lista=[peca], jogo_aberto=lambda: jogo(pc.t))
+
+        prova.voltar_sozinho(pc.maquina(), voltar=_uma, jogo_aberto=lambda: jogo(pc.t))
+        return pedidas
+
+    casa_i14.primeira, casa_i14.voltar_sozinho = primeira, _voltar
+    return casa_i14
+
+
+QUEDA = {"servico": lambda _t: prova.Servico("failed", "exit-code", 3, "")}
+REINICIO = {"servico": lambda _t: dataclasses.replace(NO_AR, voltas=1)}
+MUDO = {"responde": lambda _t: False}
+
+
+@_i14
+@pytest.mark.parametrize("como", [QUEDA, REINICIO, MUDO])
+def test_o_sinal_forte_volta_a_versao_uma_vez_e_segura_a_que_saiu(na_versao_nova, como):
+    pc = _PcDaProva(**como)
+    assert len(na_versao_nova.voltar_sozinho(pc)) == 1
+    assert na_versao_nova.topo() == na_versao_nova.primeira
+    assert at.ler_a_escolha().seguradas["hefesto"] == "1.1.0"
+    assert va.baixar(na_versao_nova.clone, jogo_aberto=lambda: False, canal=at.CANAL_PUBLICADO) is None
+    assert "hefesto: a versão 1.1.0 saiu sozinha: o " in _texto(at.caminho_do_registro())
+    assert not prova.soltar(abrir=lambda *_a, **_k: pytest.fail("a volta soltou outra prova"))
+
+
+@_i14
+@pytest.mark.parametrize("como", [{"por_min": (36, 3, 0.1)}, {"controle": lambda _t: False}, {}])
+def test_sem_sinal_forte_a_versao_nova_fica(na_versao_nova, como):
+    nova = na_versao_nova.topo()
+    assert na_versao_nova.voltar_sozinho(_PcDaProva(**como)) == []
+    assert na_versao_nova.topo() == nova
+    assert "hefesto" not in at.ler_a_escolha().seguradas
+
+
+@_i14
+def test_com_jogo_aberto_a_volta_espera_o_jogo_fechar(na_versao_nova):
+    pc = _PcDaProva(**REINICIO)
+    [quando] = na_versao_nova.voltar_sozinho(pc, jogo=lambda t: t < 7200)
+    assert 7200 + troca.ESPERA_SEM_JOGO_S <= quando < 7230
+    assert na_versao_nova.topo() == na_versao_nova.primeira
+
+
+@_i14
+def test_a_volta_que_nao_termina_o_install_segura_a_versao_ruim(na_versao_nova, monkeypatch):
+    monkeypatch.setattr(va, "_motivo_da_nota", lambda _linhas: va.SEM_AUTORIZACAO)
+    assert len(na_versao_nova.voltar_sozinho(_PcDaProva(**REINICIO))) == 1
+    assert na_versao_nova.topo() == na_versao_nova.primeira
+    assert at.ler_a_escolha().seguradas["hefesto"] == "1.1.0"
+
+
+def test_a_volta_recusada_nao_se_repete_e_a_passageira_tenta_de_novo(lar):
+    _a_provar()
+    prova.provar(_PcDaProva(**REINICIO).maquina())
+    respostas = [at.ATUALIZACAO_RODANDO, va.INSTALL_EM_CURSO, va.TRABALHO_EM_VOO]
+    pc = _PcDaProva()
+    prova.voltar_sozinho(pc.maquina(), voltar=lambda _i: respostas.pop(0), jogo_aberto=lambda: False)
+    assert (respostas, va.ler_a_anterior()["prova"]["volta"]) == ([], va.TRABALHO_EM_VOO)
+    assert not prova.soltar(abrir=lambda *_a, **_k: pytest.fail("a volta recusada se repetiu"))
+
+
+def test_o_servico_que_ja_nao_estava_de_pe_nao_faz_a_versao_voltar(lar):
+    _a_provar(de_pe=False)
+    prova.provar(_PcDaProva(**REINICIO).maquina())
+    prova.voltar_sozinho(_PcDaProva().maquina(), voltar=lambda _i: pytest.fail("voltou"),
+                         jogo_aberto=lambda: False)
+
+
+def test_o_pc_que_religou_retoma_a_volta_que_esperava(lar):
+    _a_provar()
+    prova.provar(_PcDaProva(**REINICIO).maquina())
+    soltas = []
+    assert prova.soltar(abrir=lambda argv, **_k: soltas.append(argv[-1]))
+    assert soltas == [at.PEDIDO_DE_PROVAR]

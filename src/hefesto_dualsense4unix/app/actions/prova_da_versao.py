@@ -17,6 +17,7 @@ from hefesto_dualsense4unix.app.actions import versao_ao_abrir as va
 from hefesto_dualsense4unix.app.actions.troca_no_fim_do_jogo import (
     PRAZO_DA_VIGIA_S,
     UNIT_DO_DAEMON,
+    esperar,
     troca_pendente,
 )
 from hefesto_dualsense4unix.app.fala_do_mapa import formata_pt_br
@@ -37,6 +38,7 @@ PRAZO_DA_PROVA_S = 2 * 3600.0
 PRAZO_DA_PERGUNTA_S = 3.0
 VEZES_A_BASE = 2.0
 
+PASSAGEIROS = (at.ATUALIZACAO_RODANDO, at.HA_JOGO_ABERTO, va.JOGO_ABERTO, va.INSTALL_EM_CURSO)
 NIVEIS_DE_ERRO = ("error", "critical")
 PROPRIEDADES = ("ActiveState", "Result", "NRestarts", "ActiveEnterTimestampMonotonic")
 CONTADORES = {
@@ -357,11 +359,48 @@ def provar(maquina: Maquina | None = None) -> None:
         os.close(trava)
 
 
+def pede_a_volta(registro: dict[str, Any]) -> bool:
+    prova = registro.get(CAMPO)
+    return isinstance(prova, dict) and prova.get("forte") is True and "volta" not in prova \
+        and bool(prova["base"].get("de_pe"))
+
+
+def _tentar_a_volta(voltar: Callable[[str], str]) -> list[str]:
+    registro = va.ler_a_anterior()
+    if not pede_a_volta(registro):
+        return []
+    motivo = voltar(va.PECA_DO_HEFESTO)
+    if motivo in PASSAGEIROS:
+        return []
+    if motivo:
+        at._anotar(f"hefesto: a volta sozinha parou: {motivo}")
+        if _ainda_e_esta(registro):
+            at._gravar_json(va._arquivo_da_anterior(), {
+                **registro, CAMPO: {**registro[CAMPO], "volta": motivo}})
+        return []
+    at._anotar(f"hefesto: a versão {registro.get('para')} saiu sozinha: "
+               f"{registro[CAMPO]['motivo']}")
+    return [va.PECA_DO_HEFESTO]
+
+
+def voltar_sozinho(maquina: Maquina | None = None, *,
+                   voltar: Callable[[str], str] = at.voltar,
+                   jogo_aberto: Callable[[], bool] = at._jogo_aberto) -> None:
+    maquina = maquina or Maquina()
+    esperar(jogo_aberto=jogo_aberto, aplicar_os=lambda _itens: _tentar_a_volta(voltar),
+            relogio=maquina.relogio, dormir=maquina.dormir, travar=_a_trava,
+            pendente=lambda: pede_a_volta(va.ler_a_anterior()),
+            colher=lambda: (va.PECA_DO_HEFESTO,))
+
+
 def soltar(*, abrir: Callable[..., Any] | None = None) -> bool:
     from hefesto_dualsense4unix.integrations import fora_do_servico
     from hefesto_dualsense4unix.integrations.ambiente_do_jogo import ambiente_limpo
 
-    if not pendente(va.ler_a_anterior()) or (abrir is None and va._a_suite_esta_rodando()):
+    registro = va.ler_a_anterior()
+    if not (pendente(registro) or pede_a_volta(registro)):
+        return False
+    if abrir is None and va._a_suite_esta_rodando():
         return False
     contexto = fora_do_servico.contexto_atual()
     with contextlib.suppress(OSError):
@@ -376,5 +415,6 @@ def soltar(*, abrir: Callable[..., Any] | None = None) -> bool:
 
 def main() -> int:
     provar()
+    voltar_sozinho()
     print(frase(va.ler_a_anterior()))
     return 0

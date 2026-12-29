@@ -194,23 +194,27 @@ def esperar(
     relogio: Callable[[], float] = time.monotonic,
     dormir: Callable[[float], None] = time.sleep,
     prazo_s: float = PRAZO_DA_VIGIA_S,
+    travar: Callable[[], int | None] = _a_trava_da_vigia,
+    pendente: Callable[[], Any] | None = None,
+    colher: Callable[[], Sequence[str]] | None = None,
 ) -> int:
-    trava = _a_trava_da_vigia()
+    pendente, colher = pendente or troca_pendente, colher or colher_a_troca
+    trava = travar()
     if trava is None:
         return 0
     try:
         espera = EsperaSemJogo()
         inicio = relogio()
         while relogio() - inicio < prazo_s:
-            if not troca_pendente():
+            if not pendente():
                 return 0
             if espera.fechou_de_vez(jogo_aberto(), relogio()):
                 espera.zerar()
-                itens = colher_a_troca()
+                itens = colher()
                 if itens:
                     _aplicar_e_contar(itens, aplicar_os)
             dormir(PASSO_DA_VIGIA_S)
-        logger.info("troca_no_fim_do_jogo_vigia_no_prazo", pendente=troca_pendente())
+        logger.info("troca_no_fim_do_jogo_vigia_no_prazo", pendente=pendente())
         return 0
     finally:
         os.close(trava)

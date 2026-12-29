@@ -31,6 +31,8 @@ TRAVA = "atualizador.trava"
 PEDIDO_DE_PARAR = "atualizador.parar"
 PEDIDO_DE_TENTAR = "atualizador.tentar"
 PEDIDO_DE_PROVAR = "--provar"
+ATUALIZACAO_RODANDO = "a atualização está rodando"
+HA_JOGO_ABERTO = "há um jogo aberto"
 PEDIDO_DE_FECHAR_A_STEAM = "atualizador.fechar-a-steam"
 CANAL_PUBLICADO = "publicado"
 CANAL_DEV = "dev"
@@ -1302,6 +1304,12 @@ def _a_fila_caiu(erro: BaseException) -> None:
         _gravar_json(_estado() / ARQUIVO_DO_ANDAMENTO, caido)
 
 
+def _segurar(ident: str, anterior: dict[str, Any]) -> None:
+    escolha = ler_a_escolha()
+    escolha.seguradas[ident] = str(anterior.get("agora", ""))
+    gravar_a_escolha(escolha)
+
+
 def voltar(ident: str, *, lista: Sequence[Peca] | None = None,
            jogo_aberto: Callable[[], bool] = _jogo_aberto) -> str:
     registro = _por_id(pecas() if lista is None else lista)
@@ -1313,20 +1321,20 @@ def voltar(ident: str, *, lista: Sequence[Peca] | None = None,
         return "sem versão anterior"
     trava = _a_trava()
     if trava is None:
-        return "a atualização está rodando"
+        return ATUALIZACAO_RODANDO
     try:
         if jogo_aberto():
-            return "há um jogo aberto"
+            return HA_JOGO_ABERTO
         peca.voltar(anterior)
-        escolha = ler_a_escolha()
-        escolha.seguradas[ident] = str(anterior.get("agora", ""))
-        gravar_a_escolha(escolha)
+        _segurar(ident, anterior)
         anteriores = ler_as_anteriores()
         anteriores.pop(ident, None)
         _gravar_json(_estado() / ARQUIVO_DAS_ANTERIORES, anteriores)
         _anotar(f"{ident}: voltou a {anterior.get('anterior')}")
         return ""
     except (EtapaFalhouError, EsperaError) as erro:
+        if peca.anterior is not None and not peca.anterior():
+            _segurar(ident, anterior)
         return str(erro)
     finally:
         os.close(trava)
