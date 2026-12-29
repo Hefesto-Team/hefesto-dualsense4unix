@@ -381,6 +381,11 @@ CRIADOS_EM_USO: tuple[Baixado, ...] = (
                (f"{_INTEGRACOES}/diario_do_usb.py", "NOME_DOS_VISTOS ="),
                '"${ESTADO_DO_RADIO}/usb-vistos.json"',
                "os 256 últimos, até o --purge-config", _HISTORICO),
+    _do_estado("o registro de estímulos", "estimulos.jsonl",
+               ("src/hefesto_dualsense4unix/utils/estimulos.py", "NOME_DOS_ESTIMULOS ="),
+               '"${ESTADO_DO_RADIO}/estimulos.jsonl.1"',
+               "512 KiB e a geração anterior, por 7 dias; a partida do serviço tira o vencido",
+               _HISTORICO),
     Baixado(
         nome="o registro do Proton pinado",
         baixa=(_PROTON, "LOCK_STATE_BASENAME ="),

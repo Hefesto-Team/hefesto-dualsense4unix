@@ -511,6 +511,9 @@ CLASSIFICACAO: dict[str, tuple[str, str]] = {
     "usb-vistos.json": (
         CASA, "os aparelhos já vistos no barramento: tipo, vid:pid e a porta; nunca o serial",
     ),
+    "estimulos.jsonl": (
+        CASA, "o que aconteceu nos últimos dias: o gesto e o lugar do controle, de 1 a 4; "
+              "não identifica controle"),
     "paused.flag": (CASA, "o daemon pausado"),
     "freestyle_ligado.flag": (CASA, "o Modo Freestyle ligado"),
     "session-antes-da-escolha.json": (

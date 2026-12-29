@@ -2059,7 +2059,8 @@ if [[ "${KEEP_CONFIG}" -eq 0 ]]; then
     for _kw in "${_kernel_log}" "${_kernel_log}.1" "${ESTADO_DO_RADIO}/kernel-watch.boot" \
         "${ESTADO_DO_RADIO}/servico.log" "${ESTADO_DO_RADIO}/servico.log.1" "${ESTADO_DO_RADIO}/servico.log.2" \
         "${ESTADO_DO_RADIO}/usb-diario.jsonl" "${ESTADO_DO_RADIO}/usb-diario.jsonl.1" \
-        "${ESTADO_DO_RADIO}/usb-vistos.json"; do
+        "${ESTADO_DO_RADIO}/usb-vistos.json" \
+        "${ESTADO_DO_RADIO}/estimulos.jsonl" "${ESTADO_DO_RADIO}/estimulos.jsonl.1"; do
         if [[ -f "${_kw}" ]]; then
             log "removendo ${_kw} (--purge-config)"
             rm -f "${_kw}"

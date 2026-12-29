@@ -17,7 +17,7 @@ from hefesto_dualsense4unix.app.actions import (
 )
 from hefesto_dualsense4unix.interface import atualizacoes as tela, conexoes, pacotes
 from hefesto_dualsense4unix.utils import (
-    maquina, maquina as modulo, memoria_dos_controles as memoria, o_que_se_baixa as tabela, repo_files,
+    estimulos, maquina, maquina as modulo, memoria_dos_controles as memoria, o_que_se_baixa as tabela, repo_files,
     systemctl_do_usuario as porta, xdg_paths,
 )
 import structlog
@@ -7351,6 +7351,28 @@ def test_o_catalogo_da_vitrine_sai_sem_ir_ao_backup(tmp_path):
 
 
 DEPOIS_DO_DIARIO_DO_KERNEL = 'rm -f "${_kw}"\n        fi\n    done\nfi\n'
+
+
+@pytest.mark.parametrize("guarda", [0, 1])
+def test_o_registro_de_estimulos_e_o_diario_do_usb_so_saem_com_a_configuracao(guarda, tmp_path):
+    texto = _texto(RAIZ / "uninstall.sh")
+    inicio = texto.index('if [[ "${KEEP_CONFIG}" -eq 0 ]]; then\n    _kernel_log=')
+    bloco = texto[inicio:texto.index(DEPOIS_DO_DIARIO_DO_KERNEL, inicio) + len(DEPOIS_DO_DIARIO_DO_KERNEL)]
+    (estado := tmp_path / "estado").mkdir()
+    arquivos = [*estimulos.geracoes_dos_estimulos(estado / estimulos.NOME_DOS_ESTIMULOS),
+                *(estado / n for n in ("usb-diario.jsonl", "usb-diario.jsonl.1", "usb-vistos.json", "de-outro"))]
+    for arquivo in arquivos:
+        arquivo.touch()
+    subprocess.run(["bash", "-euc", f'{PRELUDIO}KEEP_CONFIG={guarda} ESTADO_DO_RADIO="{estado}"\n{bloco}'],
+                   check=True, timeout=60, env={"HOME": str(tmp_path), "PATH": os.environ["PATH"]})
+    assert sorted(estado.iterdir()) == sorted(arquivos if guarda else arquivos[-1:])
+
+
+def test_o_prazo_escrito_do_registro_de_estimulos_e_o_que_o_registro_cumpre():
+    (linha,) = [b for b in tabela.CRIADOS_EM_USO if b.caminho == estimulos.NOME_DOS_ESTIMULOS]
+    assert re.findall(r"(\d+) (KiB|dias)", linha.prazo) == [
+        (str(estimulos.TETO_DOS_ESTIMULOS >> 10), "KiB"), (str(estimulos.PRAZO_DOS_ESTIMULOS_DIAS), "dias")]
+    assert memoria.CLASSIFICACAO[estimulos.NOME_DOS_ESTIMULOS][0] == memoria.CASA
 
 
 FIM_DO_QUE_O_INSTALL_ESCREVEU = 'rmdir "${ESTADO_DO_RADIO}" 2>/dev/null || true\n'
