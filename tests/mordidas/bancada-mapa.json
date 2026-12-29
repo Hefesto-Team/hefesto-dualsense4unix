@@ -397,6 +397,41 @@
    "de": "\"jogo.vibra\", \"vibracao sente.vibra\"",
    "para": "\"jogo.vibra\", \"vibracao\"",
    "antigos": []
+  },
+  {
+   "o_que": "o que o controle sente prova a saída com vários controles na mesa",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "\"vibracao sente.vibra luz.barra\"",
+   "para": "\"vibracao luz.barra\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o que o controle sente prova o efeito dos motores",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "\"vibracao sente.vibra\", valores={\"padrao\"",
+   "para": "\"vibracao\", valores={\"padrao\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o que o controle sente prova o efeito da háptica",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "\"haptica sente.vibra\", valores={\"forma\"",
+   "para": "\"haptica\", valores={\"forma\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o que o controle sente prova o pedido de vibração",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "\"vibracao sente.vibra\", valores={\"metodo\"",
+   "para": "\"vibracao\", valores={\"metodo\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o que o controle sente prova o pedido de háptica",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "\"haptica sente.vibra\", valores={\"metodo\"",
+   "para": "\"haptica\", valores={\"metodo\"",
+   "antigos": []
   }
  ]
 }
