@@ -9917,8 +9917,7 @@ def test_a_tabela_dos_casos_que_falta_vira_aviso_e_o_para_colar_esconde_a_pasta(
     casa = tmp_path / "casa"
     monkeypatch.setenv("HOME", str(casa))
     monkeypatch.setattr(cmd_doctor._SAIDA, "para_colar", True)
-    ler = cmd_doctor._linhas_dos_casos
-    monkeypatch.setattr(cmd_doctor, "_linhas_dos_casos", lambda diario: ler(diario, casa / "nada.csv"))
+    monkeypatch.setattr(casos, "encontrar_arquivo_do_repo", lambda _nome: casa / "nada.csv")
     assert cmd_doctor._print_bloco_casos() == 1
     escrito = capsys.readouterr().out
     assert "não deu para ler ~/nada.csv" in escrito

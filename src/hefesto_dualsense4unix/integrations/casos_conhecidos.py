@@ -5,10 +5,11 @@ from collections import deque
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from math import isfinite
 from pathlib import Path
 from typing import Any
 
-from hefesto_dualsense4unix.utils.leitura_do_diario import LinhaDoDiario
+from hefesto_dualsense4unix.utils.leitura_do_diario import LinhaDoDiario, ler_o_diario
 from hefesto_dualsense4unix.utils.repo_files import encontrar_arquivo_do_repo
 
 TABELA = "docs/data/casos-conhecidos.csv"
@@ -93,6 +94,38 @@ def responder(
     return [_responder_a_ficha(ficha, vida) for ficha in fichas]
 
 
+def _a_hora(quando: str) -> str:
+    return quando[:16].replace("T", " ")
+
+
+def _o_caso_que_apareceu(resposta: Resposta) -> str:
+    ficha, vezes = resposta.ficha, resposta.vezes
+    janela = f" em {ficha.janela_s / 60:.0f} min" if isfinite(ficha.janela_s) else ""
+    curado = f" Curado na versão {ficha.curado_em}." if ficha.curado_em else ""
+    return (f"{ficha.id}: {ficha.frase} Foram {vezes} {'vez' if vezes == 1 else 'vezes'}{janela}, "
+            f"até {_a_hora(resposta.quando)}.{curado} O que fazer: {ficha.o_que_fazer}")
+
+
+def linhas_do_doctor(diario: Path, tabela: Path | None = None) -> list[tuple[str, ...]]:
+    try:
+        respostas = responder(lambda: ler_o_diario(diario), ler_as_fichas(tabela))
+    except OSError as exc:
+        aviso = f"casos conhecidos: não deu para ler {exc.filename} ({exc.strerror})"
+        return [("[WARN]", aviso)]
+    linhas: list[tuple[str, ...]] = [
+        ("[WARN]", _o_caso_que_apareceu(r), r.ficha.id) for r in respostas if r.estado == APARECEU
+    ]
+    medidas = [r.desde for r in respostas if r.estado != NINGUEM_MEDIU]
+    if medidas and not linhas:
+        desde = _a_hora(min(medidas))
+        linhas.append(("[ OK ]", f"nenhum caso conhecido apareceu; medindo desde {desde}"))
+    for r in respostas:
+        if r.estado == NINGUEM_MEDIU:
+            desde = f"desde {_a_hora(r.desde)}" if r.desde else "ainda"
+            linhas.append(("[INFO]", f"{r.ficha.id}: ninguém mediu {desde}"))
+    return linhas
+
+
 __all__ = [
     "APARECEU",
     "CONDICAO",
@@ -103,5 +136,6 @@ __all__ = [
     "Ficha",
     "Resposta",
     "ler_as_fichas",
+    "linhas_do_doctor",
     "responder",
 ]

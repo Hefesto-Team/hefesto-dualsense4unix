@@ -10,8 +10,6 @@ import tempfile
 import time
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from itertools import zip_longest
-from math import isfinite
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +35,7 @@ console = Console()
 
 _GRAVIDADE_WARN = 1
 _GRAVIDADE_FAIL = 2
+_GRAVIDADE_DA_TAG = {"WARN": _GRAVIDADE_WARN, "FAIL": _GRAVIDADE_FAIL}
 
 
 @dataclass
@@ -87,24 +86,20 @@ def _executar(args: list[str], ambiente: dict[str, str] | None = None) -> int:
         return processo.wait()
 
 
-def _bloco(
-    titulo: str,
-    linhas: Iterable[tuple[str, str]],
-    casos: Iterable[str] = (),
-    **como_imprimir: Any,
-) -> None:
-    linhas = [(tag, _na_mascara(mensagem)) for tag, mensagem in linhas]
+def _bloco(titulo: str, linhas: Iterable[tuple[str, ...]], **como_imprimir: Any) -> None:
+    achados = [(tag, _na_mascara(mensagem), {"id": caso[0]} if caso else {})
+               for tag, mensagem, *caso in linhas]
     if _SAIDA.contando:
-        _SAIDA.falhas += sum(_o_nome_da_tag(tag) == "FAIL" for tag, _m in linhas)
-        _SAIDA.avisos += sum(_o_nome_da_tag(tag) == "WARN" for tag, _m in linhas)
+        _SAIDA.falhas += sum(_o_nome_da_tag(tag) == "FAIL" for tag, *_ in achados)
+        _SAIDA.avisos += sum(_o_nome_da_tag(tag) == "WARN" for tag, *_ in achados)
     if _SAIDA.como_json:
         _SAIDA.achados.extend(
-            {"bloco": titulo, "tag": _o_nome_da_tag(tag), "mensagem": mensagem,
-             **({"id": caso} if caso else {})}
-            for (tag, mensagem), caso in zip_longest(linhas, casos)
+            {"bloco": titulo, "tag": _o_nome_da_tag(tag), "mensagem": mensagem, **caso}
+            for tag, mensagem, caso in achados
         )
         return
-    visiveis = [(t, m) for t, m in linhas if not (_SAIDA.quiet and _o_nome_da_tag(t) == "OK")]
+    visiveis = [(t, m) for t, m, _caso in achados
+                if not (_SAIDA.quiet and _o_nome_da_tag(t) == "OK")]
     if _SAIDA.quiet and not visiveis:
         return
     console.print(f"\n== {titulo} ==")
@@ -116,15 +111,8 @@ def _o_nome_da_tag(tag: str) -> str:
     return tag.strip().strip("[]").strip().upper()
 
 
-def _gravidade_das_linhas(linhas: list[tuple[str, str]]) -> int:
-    pior = 0
-    for tag, _mensagem in linhas:
-        marca = _o_nome_da_tag(tag)
-        if marca == "FAIL":
-            pior = max(pior, _GRAVIDADE_FAIL)
-        elif marca == "WARN":
-            pior = max(pior, _GRAVIDADE_WARN)
-    return pior
+def _gravidade_das_linhas(linhas: Iterable[tuple[str, ...]]) -> int:
+    return max((_GRAVIDADE_DA_TAG.get(_o_nome_da_tag(tag), 0) for tag, *_ in linhas), default=0)
 
 
 def _find_doctor_sh() -> Path | None:
@@ -659,52 +647,12 @@ def _print_bloco_registro() -> int:
     return _gravidade_das_linhas(linhas)
 
 
-def _a_hora_do_registro(quando: str) -> str:
-    return quando[:16].replace("T", " ")
-
-
-def _linhas_dos_casos(diario: Path, tabela: Path | None = None) -> list[tuple[str, str, str]]:
-    from hefesto_dualsense4unix.integrations import casos_conhecidos as casos
-    from hefesto_dualsense4unix.utils.leitura_do_diario import ler_o_diario
-
-    try:
-        respostas = casos.responder(lambda: ler_o_diario(diario), casos.ler_as_fichas(tabela))
-    except OSError as exc:
-        return [("[WARN]", f"casos conhecidos: não deu para ler {exc.filename} ({exc.strerror})",
-                 "")]
-    linhas = []
-    for resposta in respostas:
-        ficha = resposta.ficha
-        if resposta.estado == casos.APARECEU:
-            janela = f" em {ficha.janela_s / 60:.0f} min" if isfinite(ficha.janela_s) else ""
-            curado = f" Curado na versão {ficha.curado_em}." if ficha.curado_em else ""
-            linhas.append((
-                "[WARN]",
-                f"{ficha.id}: {ficha.frase} Foram {resposta.vezes} "
-                f"{'vez' if resposta.vezes == 1 else 'vezes'}{janela}, até "
-                f"{_a_hora_do_registro(resposta.quando)}.{curado} O que fazer: {ficha.o_que_fazer}",
-                ficha.id,
-            ))
-        elif resposta.estado == casos.NINGUEM_MEDIU:
-            desde = f"desde {_a_hora_do_registro(resposta.desde)}" if resposta.desde else "ainda"
-            linhas.append(("[INFO]", f"{ficha.id}: ninguém mediu {desde}", ""))
-    medidas = [r.desde for r in respostas if r.estado != casos.NINGUEM_MEDIU]
-    if medidas and all(r.estado != casos.APARECEU for r in respostas):
-        linhas.insert(0, (
-            "[ OK ]",
-            f"nenhum caso conhecido apareceu; medindo desde {_a_hora_do_registro(min(medidas))}",
-            "",
-        ))
-    return linhas
-
-
 def _print_bloco_casos() -> int:
+    from hefesto_dualsense4unix.integrations.casos_conhecidos import linhas_do_doctor
     from hefesto_dualsense4unix.utils.logging_config import caminho_do_registro
 
-    achados = _linhas_dos_casos(caminho_do_registro())
-    linhas = [(tag, mensagem) for tag, mensagem, _caso in achados]
-    _bloco("casos conhecidos", linhas, [caso for *_linha, caso in achados],
-           soft_wrap=True, highlight=False, markup=False)
+    linhas = linhas_do_doctor(caminho_do_registro())
+    _bloco("casos conhecidos", linhas, soft_wrap=True, highlight=False, markup=False)
     return _gravidade_das_linhas(linhas)
 
 
@@ -997,18 +945,12 @@ def _rodar_o_doctor(
         rc = _GRAVIDADE_FAIL
 
     rc = max(rc, _print_bloco_contratos())
-
     rc = max(rc, _print_bloco_proton_fixado())
     rc = max(rc, _print_bloco_precache())
-
     rc = max(rc, _print_bloco_steam_em_caixa())
-
     rc = max(rc, _print_bloco_janela_nativa())
-
     rc = max(rc, _print_bloco_receitas())
-
     rc = max(rc, _print_bloco_entrada())
-
     rc = max(rc, _print_bloco_registro())
     rc = max(rc, _print_bloco_casos())
     rc = max(rc, _print_bloco_extensoes())
