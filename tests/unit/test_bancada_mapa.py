@@ -89,8 +89,6 @@ def test_mapa_a_catraca_so_desce(
     for nome, faz in {"fonte": lambda: [MAPA_CRUZ], "ler_cenarios": lambda: ([um], []), "pecas": lambda: MAPA_TUDO,
                       "ler_recibos": lambda _: {}, "somas_dos_cenarios": lambda: {"um": "hoje"}}.items():
         monkeypatch.setattr(mapa, nome, faz)
-    monkeypatch.setattr(mapa.ruins_da_catraca, "__defaults__", (3 - passo,))
-    monkeypatch.setattr(mapa.ruins_das_corridas, "__defaults__", (4 - passo,))
     rc, dito = mapa.main([ordem]), capsys.readouterr().out
     assert rc == int(ordem == "conferir" and passo > 0)
     assert ("3 descobertos, o teto é 2" in dito, "4 sem corrida, o teto é 3" in dito) == (passo > 0, passo > 0)

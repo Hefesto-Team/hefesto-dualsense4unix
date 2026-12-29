@@ -635,15 +635,15 @@ def ruins_das_linhas(linhas: Sequence[Mapping[str, str]]) -> list[str]:
     return diz
 
 
-def ruins_da_catraca(descoberto: int, teto: int = TETO_DESCOBERTO) -> list[str]:
-    if descoberto > teto:
-        return [f"{descoberto} descobertos, o teto é {teto}: o que nasceu precisa de cenário, e `mapa.py proximo` dá o esqueleto"]
+def ruins_da_catraca(descoberto: int) -> list[str]:
+    if descoberto > TETO_DESCOBERTO:
+        return [f"{descoberto} descobertos, o teto é {TETO_DESCOBERTO}: o que nasceu precisa de cenário, e `mapa.py proximo` dá o esqueleto"]
     return []
 
 
-def ruins_das_corridas(sem_corrida: int, teto: int = TETO_SEM_CORRIDA) -> list[str]:
-    if sem_corrida > teto:
-        return [f"{sem_corrida} sem corrida, o teto é {teto}: rode com o rodar.py o cenário novo, o que mudou ou o que "
+def ruins_das_corridas(sem_corrida: int) -> list[str]:
+    if sem_corrida > TETO_SEM_CORRIDA:
+        return [f"{sem_corrida} sem corrida, o teto é {TETO_SEM_CORRIDA}: rode com o rodar.py o cenário novo, o que mudou ou o que "
                 "reprovou, e leve o recibo à árvore com --gravar-recibo"]
     return []
 
