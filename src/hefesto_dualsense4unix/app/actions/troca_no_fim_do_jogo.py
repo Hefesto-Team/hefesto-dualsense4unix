@@ -21,7 +21,6 @@ ARQUIVO = "troca-no-fim-do-jogo"
 TROCA_ENV = "HEFESTO_TROCA_NO_FIM_DO_JOGO"
 ITENS = ("broker", "daemon", "recarga")
 UNIT_DO_DAEMON = identidade.atual().unit_daemon
-REINICIAR = ["systemctl", "--user", "restart"]
 MODULO = "hefesto_dualsense4unix.app.actions.troca_no_fim_do_jogo"
 MODULO_DA_RECARGA = "hefesto_dualsense4unix.app.actions.recarga_do_install"
 ESPERA_SEM_JOGO_S = 10.0
@@ -126,7 +125,7 @@ def _pedir_a_troca_ao_broker() -> bool:
 
 
 def _rodar(cmd: Sequence[str]) -> bool:
-    if list(cmd[:3]) == REINICIAR:
+    if list(cmd[2:3]) == ["restart"]:
         _rodar([*cmd[:2], "reset-failed", *cmd[3:]])
     try:
         feito = subprocess.run(
@@ -157,7 +156,7 @@ def aplicar(
             feito = pedir_ao_broker()
         elif item == "daemon":
             pedido_ao_servico.anotar("restart", "troca-do-install", "a troca adiada do install")
-            feito = rodar([*REINICIAR, UNIT_DO_DAEMON])
+            feito = rodar(["systemctl", "--user", "restart", UNIT_DO_DAEMON])
         else:
             feito = rodar([sys.executable, "-m", MODULO_DA_RECARGA])
         if feito:

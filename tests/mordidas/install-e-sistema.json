@@ -1364,7 +1364,7 @@
   {
    "o_que": "o reinício do serviço limpa a falha do laço de quedas, que recusaria a volta",
    "arquivo": "src/hefesto_dualsense4unix/app/actions/troca_no_fim_do_jogo.py",
-   "de": "if list(cmd[:3]) == REINICIAR:",
+   "de": "if list(cmd[2:3]) == [\"restart\"]:",
    "para": "if False:",
    "antigos": []
   }
