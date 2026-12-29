@@ -2448,6 +2448,26 @@ def test_tela_so_num_lar_de_mentira(monkeypatch, tmp_path):
         tela.Robo("x", tmp_path / "x.json")
 
 
+def test_tela_o_lar_de_mentira_inteiro_le_o_sys_do_lar(monkeypatch, tmp_path):
+    from hefesto_dualsense4unix.utils import maquina
+
+    chamadas = []
+
+    def abre(comando, *, env, **_):
+        chamadas.append((comando, env))
+        raise OSError("parou aqui")
+    (tmp_path / "rodar.sh").touch()
+    monkeypatch.setattr(tela, "RODAR", tmp_path / "rodar.sh")
+    monkeypatch.setattr(tela.tempfile, "mkdtemp", lambda **_: str(tmp_path))
+    monkeypatch.setattr(tela.subprocess, "Popen", abre)
+    with pytest.raises(OSError, match="parou aqui"):
+        tela.Janela().abrir(Cenario("x", (), "simulado", (Aparelho(1, "cabo"),), ()))
+    ((comando, ambiente),) = chamadas
+    monkeypatch.setenv(maquina.RAIZ_DO_SYS_ENV, ambiente[maquina.RAIZ_DO_SYS_ENV])
+    (tmp_path / "tela" / f"lar-{comando[-1]}" / "sys/bus/pci/devices/0000:00:14.0").mkdir(parents=True)
+    assert maquina.placa_daqui() is None and maquina.familias_dos_controladores_usb() == {}
+
+
 AR_CORPO = ct.ler_corpo("dualsense", "radio")
 AR_MAC = "02:fe:00:00:00:0a"
 AR_VE = {"canal": "vibracao", "em": 1, "minimo": 1, "ate_s": 0.1}

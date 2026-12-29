@@ -1571,8 +1571,10 @@ class Janela:
                        f"{self._pasta}/foto", f"{self._pasta}/leitura.json"]
             comando = [*self._a_pessoa(ambiente), *comando]
         elif RODAR.exists():
+            rotulo = Path(self._pasta).name[-6:]
+            ambiente["HEFESTO_RAIZ_DO_SYS"] = f"{self._pasta}/tela/lar-{rotulo}/sys"
             comando = ["bash", str(RODAR), "--w", str(RAIZ), "--s", self._pasta, "--estado", a_mesa_em_fichas(cenario.mesa),
-                       "--prova", aqui, Path(self._pasta).name[-6:]]
+                       "--prova", aqui, rotulo]
         else:
             raise RuntimeError("não medido: a bancada de tela em lar de mentira não está nesta árvore")
         self.diario = Path(self._pasta) / "diario.log"
