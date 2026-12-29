@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from bancada.contrato import Cenario, Leitura
+from bancada.corpo import obedece_aos_bytes
 
 from hefesto_dualsense4unix.core import ds_output_report as rep
 from hefesto_dualsense4unix.core import modos
@@ -120,9 +121,7 @@ class OQueOControleSente:
         visto: dict[str, Any] = {}
         f0, f1, f2 = c[0], c[1], c[rep.COMMON_VALID_FLAG2]
         fraca, forte = c[2], c[3]
-        solta, self.licenca = self.licenca, bool(
-            f0 & (rep.VALID_FLAG0_COMPATIBLE_VIBRATION | rep.VALID_FLAG0_HAPTICS_SELECT)
-            or f2 & rep.VALID_FLAG2_COMPATIBLE_VIBRATION2)
+        solta, self.licenca = self.licenca, obedece_aos_bytes(f0, f2)
         if self.licenca:
             visto |= {"vibracao": max(forte, fraca), "vibracao.forte": forte, "vibracao.fraca": fraca}
         else:

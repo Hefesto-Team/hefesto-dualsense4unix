@@ -366,6 +366,16 @@ def test_olhos_leem_a_licenca_e_a_haptica():
     assert [_olhos_um(olho, f"haptica{x}") for x in ("", ".esquerda", ".direita")] == [40, 40, 10]
 
 
+@pytest.mark.parametrize("via", OLHOS_VIAS)
+@pytest.mark.parametrize(("flags0", "flag2", "vibra"), [
+    (0x01, 0, False), (0x02, 0, False), (0, 0x04, False), (0x01, 0x04, False), (0x03, 0, True), (0x02, 0x04, True)])
+def test_olhos_so_dao_vibracao_na_chave_de_modo_medida_no_aparelho(via, flags0, flag2, vibra):
+    olho, c = _olhos_abre(olhos.OlhoDoControle(lambda desde: [])), bytearray(rep.COMMON_LEN)
+    c[0], c[2], c[3], c[rep.COMMON_VALID_FLAG2] = flags0, 80, 200, flag2
+    olho.recebeu(1, OLHOS_VIAS[via](bytes(c)), 1.0)
+    assert [_olhos_um(olho, x) for x in ("vibracao", "vibracao.sem_licenca")] == ([200, None] if vibra else [None, 200])
+
+
 def test_olhos_acusam_troca_preso_dobro_e_atraso():
     olho = _olhos_abre(olhos.OlhoDoJogo())
 

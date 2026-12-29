@@ -23,6 +23,10 @@ class Sentido:
         return self.motor_direito > 0.0 or self.motor_esquerdo > 0.0
 
 
+def obedece_aos_bytes(flags0: int, flag2: int) -> bool:
+    return bool(flags0 & SELECAO_DA_HAPTICA) and bool(flags0 & VIBRACAO_COMPATIVEL or flag2 & VIBRACAO_NOVA)
+
+
 class Corpo:
     def __init__(self) -> None:
         self._modo = PELO_SOM
@@ -37,9 +41,7 @@ class Corpo:
             return None
         flags0, direito, esquerdo = dados[comeco], dados[comeco + 2], dados[comeco + 3]
         flag2 = dados[comeco + ONDE_ESTA_O_FLAG2] if len(dados) > comeco + ONDE_ESTA_O_FLAG2 else 0
-        com_os_bits = bool(flags0 & SELECAO_DA_HAPTICA) and bool(
-            flags0 & VIBRACAO_COMPATIVEL or flag2 & VIBRACAO_NOVA
-        )
+        com_os_bits = obedece_aos_bytes(flags0, flag2)
         self._modo = PELOS_BYTES if com_os_bits else PELO_SOM
         self._bytes = (direito, esquerdo) if com_os_bits else (0, 0)
         return self._anotar(instante)

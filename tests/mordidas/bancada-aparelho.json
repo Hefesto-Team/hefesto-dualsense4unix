@@ -562,8 +562,15 @@
   {
    "o_que": "o corpo que reage só gira o motor pelos bytes na chave de modo medida no aparelho",
    "arquivo": "scripts/bancada/corpo.py",
-   "de": "            flags0 & VIBRACAO_COMPATIVEL or flag2 & VIBRACAO_NOVA\n",
-   "para": "            flags0 & VIBRACAO_COMPATIVEL\n",
+   "de": "    return bool(flags0 & SELECAO_DA_HAPTICA) and bool(flags0 & VIBRACAO_COMPATIVEL or flag2 & VIBRACAO_NOVA)\n",
+   "para": "    return bool(flags0 & SELECAO_DA_HAPTICA) and bool(flags0 & VIBRACAO_COMPATIVEL)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o olho da vibração pergunta ao corpo se o motor obedece aos bytes",
+   "arquivo": "scripts/bancada/olhos.py",
+   "de": "        solta, self.licenca = self.licenca, obedece_aos_bytes(f0, f2)\n",
+   "para": "        solta, self.licenca = self.licenca, bool(f0 & 3 or f2 & 4)\n",
    "antigos": []
   }
  ]
