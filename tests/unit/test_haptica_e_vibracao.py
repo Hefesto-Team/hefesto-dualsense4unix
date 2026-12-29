@@ -6619,43 +6619,64 @@ def test_no_produto_o_tocador_conta_com_o_laco_e_a_forca_nova_acorda_a_volta(
     assert len(dono._avisados) == 1
 
 
-def test_no_cabo_o_motor_so_sai_dos_bytes_com_o_portao_aberto_ha_um_tempo(
-    servidor_h15: _ServidorH15, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("transporte", ["cabo", "radio"])
+def test_o_motor_so_sai_dos_bytes_quando_o_som_da_vibracao_ja_teve_tempo_de_chegar(
+    monkeypatch: pytest.MonkeyPatch, transporte: str
 ) -> None:
     agora = [100.0]
     ditos: list[tuple[str, bool]] = []
-    indice = servidor_h15.nasce(_nome_da_midia())
+    reaplicados: list[tuple[bool, bool]] = []
+    tocam = {"no"}
     sub = af_h15.AltoFalanteSubsystem()
     monkeypatch.setattr(af_h15.time, "monotonic", lambda: agora[0])
-    monkeypatch.setattr(afb, "sinks_que_tocam", lambda nomes: set(nomes))
+    monkeypatch.setattr(afb, "sinks_que_tocam", lambda nomes: set(nomes) & tocam)
+    monkeypatch.setattr(ganho_da_haptica.GANHO, "pct", lambda _u: 80)
     sub._backend = SimpleNamespace(set_haptica_de_audio_for=lambda u, sim: ditos.append((u, sim)))
-    sub._cabo = HapticaDoCabo(_Lacos(), relogio=lambda: agora[0])
+    if transporte == "cabo":
+        sub._cabo = SimpleNamespace(
+            aparelhos=lambda: {_MARCA_H15: _ROTA}, leva_os_motores=lambda _m: True)
+    else:
+        sub._pontes[_DONO] = SimpleNamespace(esta_de_pe=lambda: True, a_haptica_saiu=lambda: True)
+        sub._leva_da_ponte = MappingProxyType({_DONO: True})
+        sub._endpoint_da_ponte = MappingProxyType({_DONO: "no"})
     sub._aparelho_de = MappingProxyType({_DONO: _MARCA_H15})
     sub._endpoints[_MARCA_H15] = SimpleNamespace(module_id=1, nome="no", marca=_MARCA_H15)
+    sub._tocadores = MappingProxyType(
+        {_MARCA_H15: SimpleNamespace(vivo=True, dono=_DONO, nivel=(9, 9))})
 
-    def passada(ganho: float) -> None:
-        sub._cabo.casar({_MARCA_H15: _ROTA}, {_MARCA_H15: ganho})
+    def reaplicar() -> None:
+        reaplicados.append((sub.a_vibracao_vai_pelo_audio_em(_DONO), sub._a_haptica_leva(_DONO)))
+        sub._anotar_o_rumble_vivo(_DONO, reaplicar, vivo=True)
+
+    def passada() -> None:
         sub._dizer_a_haptica_aos_controles([SimpleNamespace(uniq=_DONO)])
+        sub._conferir_o_rumble()
         sub._fim_da_volta = agora[0]
 
-    passada(0.0)
-    assert ditos == [] and sub._o_som_do_cabo_chega_em is None
-    passada(2.0)
-    assert servidor_h15.motores(indice) == [82570, 82570] and ditos == []
-    assert sub._proximo_prazo(None) == pytest.approx(100.0 + hc.PASSAGEM_DO_PORTAO_S)
-    agora[0] += hc.PASSAGEM_DO_PORTAO_S - 0.1
-    passada(1.0)
-    assert ditos == []
-    agora[0] += 0.1
-    passada(1.0)
-    assert ditos == [(_DONO, True)] and sub._o_som_do_cabo_chega_em is None
-    passada(0.0)
+    passada()
+    assert ditos == [(_DONO, True)] and not sub._na_passagem
+    tocam.clear()
+    passada()
     assert ditos[1:] == [(_DONO, False)]
-    passada(2.0)
-    assert len(ditos) == 2 and sub._o_som_do_cabo_chega_em is not None
-    agora[0] += hc.PASSAGEM_DO_PORTAO_S
-    passada(2.0)
-    assert ditos[2:] == [(_DONO, True)]
+    sub._anotar_o_rumble_vivo(_DONO, reaplicar, vivo=True)
+    tocam.add("no")
+    passada()
+    assert len(ditos) == 2 and all(r == (True, False) for r in reaplicados)
+    assert transporte == "radio" or reaplicados
+    chega = agora[0] + af_h15.PASSAGEM_DOS_BYTES_PARA_O_SOM_S
+    assert sub._proximo_prazo(None) == pytest.approx(chega)
+    agora[0] = chega - 0.05
+    passada()
+    assert len(ditos) == 2
+    agora[0] = chega
+    passada()
+    assert ditos[2:] == [(_DONO, True)] and reaplicados[-1] == (True, True)
+    passada()
+    assert not sub._na_passagem and len(ditos) == 3
+    monkeypatch.setattr(afb, "sinks_que_tocam", lambda _nomes: None)
+    sub._na_passagem = MappingProxyType({_DONO: agora[0]})
+    passada()
+    assert not sub._na_passagem
 
 
 def test_fora_da_faixa_o_no_do_cabo_fica_calado() -> None:

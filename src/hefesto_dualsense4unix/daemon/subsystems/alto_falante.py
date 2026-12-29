@@ -66,6 +66,8 @@ RECUO_DO_OUVIDO_SEM_FONTE_S = 5.0
 
 OLHAR_S = 5.0
 
+PASSAGEM_DOS_BYTES_PARA_O_SOM_S = 0.3
+
 PAR_DO_TESTE_DA_HAPTICA: tuple[int, int] = (127, 127)
 
 ENERGIA_DO_TESTE = 1.0
@@ -667,7 +669,6 @@ class AltoFalanteSubsystem:
     _endpoint_da_ponte: Mapping[str, str] = MappingProxyType({})
     _leva_da_ponte: Mapping[str, bool] = MappingProxyType({})
     _cabo: Any = None
-    _o_som_do_cabo_chega_em: float | None = None
     _ouvidos_das_placas: Mapping[str, Any] = MappingProxyType({})
     _ouvidos_do_radio: Mapping[str, Any] = MappingProxyType({})
     _tocadores: Mapping[str, Any] = MappingProxyType({})
@@ -686,6 +687,7 @@ class AltoFalanteSubsystem:
     _teste_no_par: frozenset[str] = frozenset()
     _pedido_da_tela: frozenset[str] = frozenset()
     _com_haptica_de_audio: frozenset[str] = frozenset()
+    _na_passagem: Mapping[str, float] = MappingProxyType({})
     _trava_do_rumble = threading.Lock()
 
     governador: Any = None
@@ -1221,7 +1223,8 @@ class AltoFalanteSubsystem:
 
     def a_vibracao_vai_pelo_audio_em(self, uniq: str) -> bool:
         try:
-            return any(_mesmo_controle(u, uniq) for u in self._com_haptica_de_audio) or any(
+            pelo_som = (*self._com_haptica_de_audio, *self._na_passagem)
+            return any(_mesmo_controle(u, uniq) for u in pelo_som) or any(
                 _mesmo_controle(u, uniq) and bool(getattr(p, "esta_de_pe", lambda: False)())
                 for u, p in list(self._pontes.items())
             )
@@ -2342,7 +2345,6 @@ class AltoFalanteSubsystem:
         definir = getattr(self._backend, "set_haptica_de_audio_for", None)
         from hefesto_dualsense4unix.integrations.alto_falante_bt import sinks_que_tocam
 
-        self._o_som_do_cabo_chega_em = None
         caminhos: dict[str, tuple[str, str, str]] = {}
         for controle in controles:
             uniq = str(getattr(controle, "uniq", "") or "")
@@ -2359,12 +2361,14 @@ class AltoFalanteSubsystem:
             except Exception:
                 tocando = None
         if tocando is None:
+            self._na_passagem = MappingProxyType({})
             return
         ativos = {
             uniq
             for uniq, (chave, marca, nome) in caminhos.items()
             if nome in tocando and self._a_haptica_chega_ao_controle(uniq, chave, marca, nome)
         }
+        ativos -= self._os_que_ainda_passam(ativos)
         saem = self._com_haptica_de_audio - ativos
         entram = ativos - self._com_haptica_de_audio
         self._com_haptica_de_audio = frozenset(ativos)
@@ -2378,6 +2382,16 @@ class AltoFalanteSubsystem:
             except Exception as exc:
                 logger.debug("haptica_de_audio_nao_chegou_ao_controle", err=str(exc))
 
+    def _os_que_ainda_passam(self, ativos: set[str]) -> set[str]:
+        agora, desde = time.monotonic(), self._na_passagem
+        self._na_passagem = MappingProxyType({
+            u: desde.get(u, agora)
+            for u in ativos - self._com_haptica_de_audio
+            if self._chave_do_rumble(u) in self._rumble_vivo
+        })
+        limite = agora - PASSAGEM_DOS_BYTES_PARA_O_SOM_S
+        return {u for u, t in self._na_passagem.items() if t > limite}
+
     def _a_haptica_chega_ao_controle(
         self, uniq: str, chave: str, marca: str, nome: str
     ) -> bool:
@@ -2385,7 +2399,7 @@ class AltoFalanteSubsystem:
         if cabo is not None:
             rota = cabo.aparelhos().get(marca)
             if rota is not None and getattr(rota, "dono", "") == chave:
-                return self._o_som_do_cabo_chegou(cabo.falta_ao_som_chegar(marca))
+                return cabo.leva_os_motores(marca) is True
         dono = uniq if uniq in self._pontes else chave
         ponte = self._pontes.get(dono)
         if ponte is None or not self._a_ponte_leva_a_haptica(dono):
@@ -2398,13 +2412,6 @@ class AltoFalanteSubsystem:
             return callable(de_pe) and callable(saiu) and bool(de_pe()) and bool(saiu())
         except Exception:
             return False
-
-    def _o_som_do_cabo_chegou(self, falta: float | None) -> bool:
-        if falta:
-            chega = time.monotonic() + falta
-            antes = self._o_som_do_cabo_chega_em
-            self._o_som_do_cabo_chega_em = chega if antes is None else min(antes, chega)
-        return falta is not None and falta <= 0.0
 
     def _esquecer_a_espera(self, uniq: str) -> None:
         from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
@@ -2942,11 +2949,13 @@ class AltoFalanteSubsystem:
         if declarado is not None:
             prazos.append(float(declarado))
         futuros = [p for p in prazos if p > self._fim_da_volta]
+        futuros += [
+            t + PASSAGEM_DOS_BYTES_PARA_O_SOM_S
+            for u, t in self._na_passagem.items() if u not in self._com_haptica_de_audio
+        ]
         for uniq in self._esperam_o_gadget:
             _interface, ate = self._a_ancora_ou_ate_quando(uniq)
             futuros.append(time.monotonic() if ate is None else ate)
-        if self._o_som_do_cabo_chega_em is not None:
-            futuros.append(self._o_som_do_cabo_chega_em)
         return min(futuros) if futuros else None
 
     def _ouvir_o_retrato(self) -> None:
