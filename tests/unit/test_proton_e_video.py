@@ -1516,7 +1516,7 @@ def subida(steam: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(pp, "baixar_a_ultima_do_ge", functools.partial(
         pp.baixar_a_ultima_do_ge, ler=ler,
         baixar=lambda url, destino: destino.write_bytes(ler(url))))
-    publicar(NOVA, 10)
+    publicar(NOVA, 15)
     passo("--manter", "--offline")
     return {**steam, "pedidos": pedidos, "publicar": publicar, "passo": passo, "retrato": retrato}
 
@@ -1548,14 +1548,19 @@ def test_com_a_chave_desligada_a_versao_so_sobe_pelo_gesto(
     assert _versoes_do_mapa(subida) == {NOVA}
 
 
+UM_MINUTO = 60 / at.DIA_S
+
+
 @pytest.mark.parametrize("comando", ["--manter", "--atualizar"])
 @pytest.mark.parametrize(("escolha", "perguntada_ha", "publicada_ha", "sobe"), [
-    ({"sozinho": True}, 8, 10, True),
-    ({"sozinho": True}, 6, 10, False),
-    ({"sozinho": True}, 8, 1, False),
-    ({"sozinho": True, "quarentena": 0}, 8, 1, True),
-    ({"sozinho": True, "marcadas": {"proton": False}}, 8, 10, False),
-    ({"sozinho": False}, 8, 10, False)])
+    ({"sozinho": True}, 8, 14 + UM_MINUTO, True),
+    ({"sozinho": True}, 6, 15, False),
+    ({"sozinho": True}, 8, 3 + 5 / 24, False),
+    ({"sozinho": True, "quarentena": 3}, 8, 13, False),
+    ({"sozinho": True, "quarentena": 0}, 8, 13, False),
+    ({"sozinho": True, "quarentena": 20}, 8, 15, False),
+    ({"sozinho": True, "marcadas": {"proton": False}}, 8, 15, False),
+    ({"sozinho": False}, 8, 15, False)])
 def test_o_vigia_da_steam_e_o_do_atualizador_dao_a_mesma_resposta(
         subida: dict[str, Any], monkeypatch: pytest.MonkeyPatch, comando: str,
         escolha: dict[str, Any], perguntada_ha: float, publicada_ha: float, sobe: bool) -> None:
@@ -1583,11 +1588,39 @@ def test_o_vigia_da_steam_e_o_do_atualizador_dao_a_mesma_resposta(
     subida["passo"]("--manter", "--offline")
     assert _versoes_do_mapa(subida) == {NOVA if sobe else VELHA}
     if sobe:
-        subida["publicar"]("GE-Proton11-13-x86_64", 10)
+        subida["publicar"]("GE-Proton11-13-x86_64", 15)
         soltas.clear()
         assert at._conferir_e_soltar(lambda ids: bool(soltas.extend(ids)), time.time)
         assert soltas == []
         assert "espera_o_gesto GE-Proton11-13-x86_64" in subida["passo"]("--atualizar")
+
+
+@pytest.mark.parametrize("quarentena", [0, 3])
+@pytest.mark.parametrize(("publicada_ha", "sobe"), [(13, False), (14 + UM_MINUTO, True)])
+def test_a_fila_sozinha_segura_o_proton_14_dias_e_o_sistema_segue_no_prazo_geral(
+        subida: dict[str, Any], monkeypatch: pytest.MonkeyPatch, quarentena: int,
+        publicada_ha: float, sobe: bool) -> None:
+    subida["publicar"](NOVA, publicada_ha)
+    at.gravar_a_escolha(at.Escolha(sozinho=True, quarentena=quarentena))
+    recebidos: dict[str, Any] = {}
+
+    def baixar(_p: at.Passo, dados: dict[str, Any]) -> None:
+        recebidos.update(dados)
+
+    sistema = at.Peca("sistema", "Sistema", "", "", lambda _rede: at.Versoes(
+        "1", "2", publicada_em=time.time() - (3 + UM_MINUTO) * at.DIA_S), baixar)
+    lista = [*_so_o_proton(), sistema]
+    assert at.novas(at.conferir(lista=lista), sozinha_em=time.time()) \
+        == [*(["proton"] if sobe else []), "sistema"]
+    pedida: dict[str, Any] = {}
+    with monkeypatch.context() as m:
+        m.setattr(at, "rodar", lambda _ids, **k: pedida.update(k) or 0)
+        assert at.main(["--rodar", "--sozinha", "proton", "sistema"]) == 0
+    cortes = {k: v for k, v in pedida.items() if k.startswith("corte")}
+    assert _rodar(lista, ["proton", "sistema"], **cortes) == 0, at.ler_o_andamento()
+    assert _versoes_do_mapa(subida) == {NOVA if sobe else VELHA}
+    assert recebidos.get("corte") == (pytest.approx(time.time() - 3 * at.DIA_S, abs=60)
+                                      if quarentena else None)
 
 
 @pytest.mark.parametrize("a_steam", ["fechada", "aberta no começo"])
@@ -1615,7 +1648,7 @@ def test_a_marcada_pelo_autor_volta_a_que_ja_rodava_com_a_chave_desligada(
     pp._gravar_registro(cache, {**pp._ler_registro(cache), "consultada_em": 0,
                                 "marcadas_pelo_autor": [MAIS_VELHA]})
     mais_nova = "GE-Proton11-13-x86_64"
-    _marcar_a_nova(subida, lista=[_release_do_ge(subida["rede"], tmp_path, mais_nova, 10)])
+    _marcar_a_nova(subida, lista=[_release_do_ge(subida["rede"], tmp_path, mais_nova, 15)])
     dito = subida["passo"]("--manter")
     assert f"espera_o_gesto {mais_nova}" in dito and f"voltou {VELHA}" in dito, dito
     assert _versoes_do_mapa(subida) == {VELHA}
@@ -1647,12 +1680,15 @@ def test_quem_sai_da_marcada_sem_anterior_tambem_espera_a_quarentena(
     _preso_na_marcada_sem_anterior(subida, tmp_path)
     at.mudar_a_escolha(sozinho=sozinho)
     antes, nova = subida["retrato"](), "GE-Proton11-13-x86_64"
-    recente = _release_do_ge(subida["rede"], tmp_path, nova, 1)
+    recente = _release_do_ge(subida["rede"], tmp_path, nova, 13)
     _marcar_a_nova(subida, lista=[recente])
     subida["passo"]("--atualizar")
     assert subida["retrato"]() == antes
     assert nova not in _tarballs(subida["cache"])
-    _marcar_a_nova(subida, lista=[recente, _release_do_ge(subida["rede"], tmp_path, MEIO, 10)])
+    assert pp.baixar_a_ultima_do_ge(subida["cache"], forcar=True).versao == nova
+    subida["passo"]("--atualizar")
+    assert subida["retrato"]() == antes
+    _marcar_a_nova(subida, lista=[recente, _release_do_ge(subida["rede"], tmp_path, MEIO, 15)])
     assert f"voltou {MEIO}" in subida["passo"]("--atualizar")
     assert _versoes_do_mapa(subida) == {MEIO}
 

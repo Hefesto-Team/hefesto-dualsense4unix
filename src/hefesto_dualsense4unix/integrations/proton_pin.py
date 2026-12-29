@@ -2582,7 +2582,7 @@ def _quem_pode_subir(conf: dict[str, str], compat: Path, cache: Path) -> PodeSub
         if qp.ordem_da_versao(nome) <= qp.ordem_da_versao(vale) or registro.get("primeira") == nome:
             return True
         agora = time.time()
-        if not passou_a_quarentena(publicada_em, corte_da_quarentena(agora)):
+        if not passou_a_quarentena(publicada_em, corte_da_quarentena(agora, peca="proton")):
             return False
         outra = {**registro, "name": ""} if registro.get("name") == nome else registro
         return (_preso_na_marcada(outra, vale)
@@ -2591,8 +2591,10 @@ def _quem_pode_subir(conf: dict[str, str], compat: Path, cache: Path) -> PodeSub
     return pode
 
 
-def _preso_na_marcada(registro: dict[str, object], vale: str) -> bool:
-    return vale in marcadas_no_registro(registro) and _para_onde_sair(registro, vale) is None
+def _preso_na_marcada(registro: dict[str, object], vale: str,
+                      pode: PodeSubir | None = None) -> bool:
+    return (vale in marcadas_no_registro(registro)
+            and _para_onde_sair(registro, vale, pode) is None)
 
 
 def _para_onde_sair(registro: dict[str, object], vale: str, pode: PodeSubir | None = None,
@@ -2881,10 +2883,12 @@ def _atualizar_o_proton(conf: dict[str, str], args: argparse.Namespace, prefixo:
     primeira = forcar and sem_nenhum
     feita = Atualizacao("sem_candidata")
     if not args.offline:
-        recuar = primeira or _preso_na_marcada(_ler_registro(cache), pino_que_vale(conf, compat))
+        recuar = primeira or _preso_na_marcada(
+            _ler_registro(cache), pino_que_vale(conf, compat), pode)
         feita = baixar_a_ultima_do_ge(
             cache, forcar=forcar, pode=None if primeira else pode, recuar=recuar,
-            corte=at.corte_da_quarentena(time.time()) if recuar else None)
+            corte=at.corte_da_quarentena(time.time(), peca="" if primeira else "proton")
+            if recuar else None)
         _dizer_a_atualizacao(prefixo, feita, quieto=quieto)
         if primeira and feita.estado in ("baixada", "em_cache"):
             _gravar_registro(cache, {**_ler_registro(cache), "primeira": feita.versao})
