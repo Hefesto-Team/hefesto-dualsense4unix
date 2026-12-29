@@ -337,7 +337,10 @@
    "arquivo": "scripts/bancada/contrato.py",
    "de": "\"scripts/bancada/controle.py\", \"scripts/bancada/gravacoes/corpos.json\")",
    "para": "\"scripts/bancada/gravacoes/corpos.json\")",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_bancada_mapa.py::test_mapa_a_soma_do_modelo_acompanha_cada_arquivo_dele"
+   ]
   },
   {
    "o_que": "só a conferência verde, com as três voltas, faz o par Fiel",
