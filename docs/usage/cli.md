@@ -225,6 +225,9 @@ plástico, pelo transporte e pela carga; com `--json`, sem controle, a lista sai
 e o código é `0`. `doctor --quiet` não imprime o que está certo em nenhum bloco, e
 `doctor --json` imprime os blocos em Python como lista de `bloco`, `tag` e
 `mensagem` (o `doctor.sh` e o `--fix-safe`, que falam em texto, ficam de fora).
+O bloco «casos conhecidos» lê o registro do serviço desde a última subida: o defeito
+reconhecido sai como aviso, com o número (`caso-001`, o `id` no `--json`), a frase e o
+que fazer. Sem nenhum, diz desde quando mede; sem controle ligado, que ninguém mediu.
 A interface de terminal (`tui`) mantém uma conexão com o serviço e mostra os
 valores vivos de cada controle.
 `doctor --perfis` só confere os perfis entre si (um perfil geral vencendo o de
