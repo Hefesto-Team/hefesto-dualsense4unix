@@ -792,6 +792,7 @@ def aplicar(
     disparar: Callable[[Sequence[str]], Any] = _disparar_a_troca,
     instalar: Callable[[Path], Any] = soltar_o_install,
 ) -> bool:
+    from hefesto_dualsense4unix.app.actions import prova_da_versao
     from hefesto_dualsense4unix.utils.marca_do_parar import marca_do_parar
 
     motivo = por_que_nao(raiz, jogo_aberto) or (INSTALL_EM_CURSO if _install_em_curso() else "")
@@ -815,15 +816,16 @@ def aplicar(
         if copia is not None:
             _guardada_no_registro(copia)
     avanco = None
+    pede = o_que_a_faixa_pede((caminhos or "").splitlines())
     if caminhos is not None:
+        prova = prova_da_versao.a_prova_nova(o_canal(), pede)
         avanco = _git(
             raiz, "merge", "--quiet", "--ff-only", "--no-overwrite-ignore", alvo, com_teto=False)
     if caminhos is None or avanco is None:
         _dizer("o avanço não coube: fica como está")
         return False
     _esquecer_a_recusa()
-    _guardar_a_anterior(raiz, antes, alvo)
-    pede = o_que_a_faixa_pede(caminhos.splitlines())
+    _guardar_a_anterior(raiz, antes, alvo, prova)
     if pede == "install":
         _anotar_o_install(antes, alvo)
         instalar(raiz)
@@ -833,6 +835,7 @@ def aplicar(
         _dizer(f"{alvo[:CURTO]} entrou: o serviço reinicia")
     else:
         _dizer(f"{alvo[:CURTO]} entrou")
+    prova_da_versao.soltar()
     return True
 
 
@@ -842,7 +845,7 @@ def _arquivo_da_anterior() -> Path:
     return state_dir(ensure=True) / ARQUIVO_DA_ANTERIOR
 
 
-def _guardar_a_anterior(raiz: Path, antes: str, alvo: str) -> None:
+def _guardar_a_anterior(raiz: Path, antes: str, alvo: str, prova: dict[str, Any]) -> None:
     if antes == alvo:
         return
     de = versao_do_pyproject(_git(raiz, "show", f"{antes}:pyproject.toml") or "")
@@ -851,7 +854,8 @@ def _guardar_a_anterior(raiz: Path, antes: str, alvo: str) -> None:
         temporaria = arquivo.with_name(f".{arquivo.name}.{os.getpid()}")
         temporaria.write_text(json.dumps({
             "antes": antes, "alvo": alvo, "de": de or antes[:CURTO],
-            "para": a_versao_de(raiz, alvo, de), "em": time.time()}), encoding="utf-8")
+            "para": a_versao_de(raiz, alvo, de), "em": time.time(),
+            "prova": prova}, ensure_ascii=False), encoding="utf-8")
         temporaria.replace(arquivo)
 
 
@@ -951,6 +955,9 @@ def _a_configuracao_fica(motivo: str) -> None:
 def baixar_ao_abrir(raiz: Path) -> threading.Thread | None:
     if not (raiz / ".git").exists() or _a_suite_esta_rodando():
         return None
+    from hefesto_dualsense4unix.app.actions import prova_da_versao
+
+    prova_da_versao.soltar()
     baixada: list[str] = []
 
     def _baixar() -> None:

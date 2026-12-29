@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter
+import dataclasses
 import importlib.metadata as metadata
 import json
 import shutil
@@ -12,7 +13,7 @@ from pathlib import Path
 from typing import Any
 import pytest
 from hefesto_dualsense4unix.app.actions import (
-    atualizador as at, daemon_actions, pecas_do_atualizador as pa, recarga_do_install as recarga,
+    atualizador as at, daemon_actions, pecas_do_atualizador as pa, prova_da_versao as prova, recarga_do_install as recarga,
     troca_no_fim_do_jogo as troca, versao_ao_abrir as va,
 )
 from hefesto_dualsense4unix.interface import atualizacoes as tela, conexoes, pacotes
@@ -3593,7 +3594,7 @@ def test_a_janela_que_fecha_sem_baixada_retoma_a_nota(casa, monkeypatch):
 
 
 def test_a_janela_que_avanca_solta_o_install_uma_vez_so(casa, monkeypatch):
-    assert _o_fim_da_janela(casa, monkeypatch, casa.avancar()) == [str(casa.clone)]
+    assert _o_fim_da_janela(casa, monkeypatch, casa.avancar()) == [str(casa.clone), at.PEDIDO_DE_PROVAR]
 
 
 class _Abriu:
@@ -9929,3 +9930,171 @@ def test_a_tabela_dos_casos_que_falta_vira_aviso_e_o_para_colar_esconde_a_pasta(
     escrito = capsys.readouterr().out
     assert "não deu para ler ~/nada.csv" in escrito
     assert str(casa) not in escrito
+
+
+O_CANAL_PUBLICADO_SE_CONFERE = "D-2812-NO-PC-DE-QUEM-USA-A-ATUALIZACAO-SE-CONFERE-SEM-MEXER-E-VOLTA-SOZINHA"
+A_PIORA_E_O_DOBRO = "D-2912-A-PIORA-AOS-POUCOS-E-O-DOBRO-DA-BASE-ACIMA-DO-PISO-DO-DOUTOR"
+NO_AR = prova.Servico("active", "success", 0, "200", 900.0)
+TAXAS = {"estouros": 0.01, "paradas": 0.2, "nascimentos": 0.1}
+
+
+class _PcDaProva:
+    def __init__(self, servico=lambda _t: NO_AR, *, controle=lambda _t: True, por_min=(36, 0.2, 0.1),
+                 responde=lambda _t: True, le=lambda _t: True, trocando=lambda _t: False, parado=False, erros=0):
+        self.t, self.sonos = 0.0, 0
+        self.como, self.controle, self.por_min = servico, controle, por_min
+        self.responde, self.le, self.trocando = responde, le, trocando
+        self.parado, self.erros = parado, erros
+
+    def dormir(self, segundos):
+        self.t += segundos
+        self.sonos += 1
+        assert self.sonos < 10_000
+
+    def estado(self):
+        if not self.responde(self.t):
+            return None
+        estouros, paradas, nascimentos = (round(n * self.t / 60) for n in self.por_min)
+        return {"controllers": [{"connected": False}, {"connected": self.controle(self.t)}],
+                "counters": {"poll.tique.medidos": round(self.t * 60), "poll.tique.estouros": estouros,
+                             "poll.tique.ultimo_ms": round(time.time() - 100 * (not self.le(self.t))) * 1000,
+                             "poll.laco.lentas": paradas, "vpad.nascimentos": nascimentos}}
+
+    def maquina(self):
+        return prova.Maquina(
+            servico=lambda: self.como(self.t), estado=self.estado,
+            erros=lambda ate: 0 if ate else self.erros, trocando=lambda: self.trocando(self.t),
+            parado=lambda: self.parado, relogio=lambda: self.t, dormir=self.dormir)
+
+
+def _a_provar(**base):
+    registro = {"antes": "a", "alvo": "b", "de": "1.0.0", "para": "1.1.0", "em": 1000.0, "prova": {
+        "veredito": "", "base": {"de_pe": True, "subida": "100", "minutos": 60.0, "taxas": TAXAS, **base}}}
+    _gravar(va._arquivo_da_anterior(), json.dumps(registro))
+
+
+def _o_veredito(pc):
+    prova.provar(pc.maquina())
+    julgada = va.ler_a_anterior()["prova"]
+    assert julgada["veredito"] in _texto(at.caminho_do_registro())
+    return julgada
+
+
+@pytest.mark.parametrize("como, veredito, motivo, forte", [
+    ({}, prova.MELHOR_OU_IGUAL, "", None),
+    ({"controle": lambda _t: False}, prova.NAO_MEDIDO, "sem dez minutos de controle ligado", None),
+    ({"controle": lambda t: t < 300}, prova.NAO_MEDIDO, "sem dez minutos de controle ligado", None),
+    ({"servico": lambda t: dataclasses.replace(NO_AR, voltas=int(t > 300))},
+     prova.PIOR, "o serviço reiniciou sozinho", True),
+    ({"servico": lambda t: NO_AR if t < 300 else prova.Servico("failed", "signal", 0, "200")},
+     prova.PIOR, "o serviço caiu e não voltou", True),
+    ({"responde": lambda t: t < 300}, prova.PIOR, "o laço do serviço parou", True),
+    ({"le": lambda t: t < 300}, prova.PIOR, "o laço do serviço parou", True),
+    ({"responde": lambda t: not 300 < t < 340}, prova.MELHOR_OU_IGUAL, "", None),
+    ({"por_min": (36, 3, 0.1)}, prova.PIOR, "piorou aos poucos: paradas", False),
+    ({"por_min": (360, 0.2, 0.1)}, prova.PIOR, "piorou aos poucos: estouros", False),
+    ({"por_min": (36, 0.45, 0.1)}, prova.MELHOR_OU_IGUAL, "", None),
+    ({"erros": 40}, prova.PIOR, "piorou aos poucos: erros", False),
+    ({"servico": lambda _t: prova.Servico("failed", "exit-code", 3, "")},
+     prova.NAO_SUBIU, "o serviço ficou em failed", True),
+    ({"servico": lambda _t: dataclasses.replace(NO_AR, subida="100")},
+     prova.NAO_MEDIDO, "o serviço ainda roda a versão de antes", None),
+    ({"servico": lambda _t: prova.Servico("inactive", "success")},
+     prova.NAO_MEDIDO, "o serviço está parado", None),
+    ({"parado": True}, prova.NAO_MEDIDO, "o serviço está parado a pedido", None),
+])
+def test_a_prova_da_versao_da_um_de_quatro_vereditos(lar, como, veredito, motivo, forte):
+    assert A_PIORA_E_O_DOBRO.startswith("D-2912-")
+    _a_provar()
+    julgada = _o_veredito(_PcDaProva(**como))
+    assert (julgada["veredito"], julgada["motivo"], julgada.get("forte")) == (veredito, motivo, forte)
+    assert julgada["base"]["taxas"] == TAXAS
+
+
+def test_a_prova_conta_so_o_tempo_com_controle_e_espera_a_troca_acabar(lar):
+    _a_provar()
+    pc = _PcDaProva(lambda t: NO_AR if t >= 900 else dataclasses.replace(NO_AR, subida="100"),
+                    trocando=lambda t: t < 900, controle=lambda t: t >= 2000)
+    assert _o_veredito(pc)["com_controle_min"] == 10.0
+    assert 2600 <= pc.t < 2700
+
+
+def test_o_reinicio_pedido_no_meio_da_prova_nao_conta_como_queda(lar):
+    _a_provar()
+    pc = _PcDaProva(lambda t: NO_AR if t < 300 else dataclasses.replace(NO_AR, subida="300"))
+    assert _o_veredito(pc)["veredito"] == prova.MELHOR_OU_IGUAL
+
+
+def test_sem_a_linha_de_base_a_prova_diz_nao_medido(lar):
+    _a_provar(taxas={})
+    assert _o_veredito(_PcDaProva())["veredito"] == prova.NAO_MEDIDO
+
+
+def test_a_versao_que_chega_no_meio_da_prova_toma_o_lugar_da_outra(lar):
+    _a_provar()
+
+    def _servico(t):
+        if t == 300:
+            _a_provar(subida="200")
+            nova = va.ler_a_anterior()
+            _gravar(va._arquivo_da_anterior(), json.dumps({**nova, "alvo": "c", "para": "1.2.0"}))
+        return NO_AR if t < 300 else dataclasses.replace(NO_AR, subida="300")
+
+    assert _o_veredito(_PcDaProva(_servico))["veredito"] == prova.MELHOR_OU_IGUAL
+    assert va.ler_a_anterior()["para"] == "1.2.0"
+    assert "a prova da versão 1.1.0" not in _texto(at.caminho_do_registro())
+
+
+@_i14
+@pytest.mark.parametrize("canal, caminho, espera", [
+    (at.CANAL_PUBLICADO, "src/dois.py", True), (at.CANAL_PUBLICADO, "install.sh", True),
+    (at.CANAL_PUBLICADO, "LEIA.md", False), (at.CANAL_DEV, "src/dois.py", False)])
+def test_o_avanco_guarda_a_linha_de_base_de_antes_da_troca_e_solta_a_prova(
+        casa_i14, monkeypatch, canal, caminho, espera):
+    assert O_CANAL_PUBLICADO_SE_CONFERE.startswith("D-2812-")
+    _avancar_para(casa_i14, _versao(casa_i14, "1.0.0"))
+    at.mudar_a_escolha(canal=canal)
+    alvo = casa_i14.publicar(casa_i14.chave, caminho)
+    topos, soltas = [], []
+
+    def _base():
+        topos.append(casa_i14.topo())
+        return {"de_pe": True, "subida": "100", "taxas": TAXAS}
+
+    a_nova, soltar = prova.a_prova_nova, prova.soltar
+    monkeypatch.setattr(prova, "a_prova_nova", lambda *a: a_nova(*a, base=_base))
+    monkeypatch.setattr(prova, "soltar", lambda: soltar(abrir=lambda argv, **k: soltas.append((argv, k))))
+    antes = casa_i14.topo()
+    _avancar_para(casa_i14, alvo)
+
+    registro = va.ler_a_anterior()
+    assert prova.pendente(registro) is espera
+    if not espera:
+        assert (topos, soltas) == ([], [])
+        assert prova.frase(registro).startswith(prova.NAO_MEDIDO)
+        return
+    assert (topos, registro["prova"]["base"]["taxas"]) == ([antes], TAXAS)
+    [(argv, opcoes)] = soltas
+    assert argv[1:] == ["-m", at.MODULO, at.PEDIDO_DE_PROVAR]
+    assert opcoes["contexto"].herdaria
+
+
+def test_o_comando_da_prova_diz_nao_medido_sem_versao_guardada(lar, capsys):
+    assert at.main([at.PEDIDO_DE_PROVAR]) == 0
+    assert capsys.readouterr().out == "não medido: sem versão anterior guardada\n"
+
+
+def test_a_linha_de_base_sai_da_unidade_e_dos_contadores_do_servico():
+    def _systemctl(args, *, prazo):
+        assert args[0] == "show" and prazo
+        subida = round((time.monotonic() - 3600) * 1e6)
+        return SimpleNamespace(stdout=f"ActiveState=active\nResult=success\nNRestarts=2\n"
+                                      f"ActiveEnterTimestampMonotonic={subida}\n")
+
+    pc = _PcDaProva()
+    pc.t = 3600.0
+    maquina = dataclasses.replace(pc.maquina(), servico=lambda: prova.ler_o_servico(_systemctl))
+    base = prova.linha_de_base(maquina)
+    assert (base["de_pe"], base["voltas"], base["minutos"], base["taxas"]) == (True, 2, 60.0, TAXAS)
+    fora = prova.linha_de_base(dataclasses.replace(maquina, servico=lambda: None))
+    assert (fora["de_pe"], fora["taxas"]) == (False, {})

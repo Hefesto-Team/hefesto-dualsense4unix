@@ -30,6 +30,7 @@ REGISTRO = "atualizador.log"
 TRAVA = "atualizador.trava"
 PEDIDO_DE_PARAR = "atualizador.parar"
 PEDIDO_DE_TENTAR = "atualizador.tentar"
+PEDIDO_DE_PROVAR = "--provar"
 PEDIDO_DE_FECHAR_A_STEAM = "atualizador.fechar-a-steam"
 CANAL_PUBLICADO = "publicado"
 CANAL_DEV = "dev"
@@ -1431,6 +1432,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(motivo, file=sys.stderr)
             return 1
         return 0
+    if args == [PEDIDO_DE_PROVAR]:
+        from hefesto_dualsense4unix.app.actions import prova_da_versao
+
+        return prova_da_versao.main()
     if args[:1] == ["--canal"] and len(args) <= 2:
         if len(args) == 2:
             if args[1] not in CANAIS:
@@ -1443,7 +1448,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         pedir_para_parar()
         return 0
     print("uso: --conferir [--sem-rede] | --rodar <peça>... [--reinstalar <peça>...] | "
-          "--voltar <peça> | "
+          f"--voltar <peça> | {PEDIDO_DE_PROVAR} | "
           "--canal [publicado|dev] | --parar", file=sys.stderr)
     return 2
 
