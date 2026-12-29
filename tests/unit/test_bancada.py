@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 from dataclasses import replace
+from datetime import datetime
 from itertools import pairwise
 from pathlib import Path
 from types import SimpleNamespace
@@ -35,6 +36,7 @@ from bancada.tela import Fatos
 from hefesto_dualsense4unix.app.ipc_bridge import teto_da_linha_de_comando
 from hefesto_dualsense4unix.daemon.lifecycle import TETO_DE_FIOS_EM_REPOUSO
 from hefesto_dualsense4unix.interface.frases_banidas import primeiro_trecho_banido as banida
+from hefesto_dualsense4unix.utils import repetidor
 
 
 def test_casa_a_maquina_morta_e_nao_medida(tmp_path: Path, monkeypatch: Any) -> None:
@@ -1776,6 +1778,41 @@ def test_tripode_o_cenario_alcancado_pede_o_recibo_verde_do_produto_de_hoje(
     (tripode_arvore / "src/x.py").write_text("sem commit")
     for ruim_pede, porque in ((pede, "sem commit"), ((*pede[:-1], str(tmp_path / "nada")), "não existe")):
         rc, dito = _tripode(capsys, *ruim_pede)
+        assert rc == 2 and porque in dito["erro"]
+
+
+def test_tripode_o_repetir_devolve_o_roteiro_do_pacote_e_recusa_o_que_nenhuma_peca_faz(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    registro, diario = tmp_path / "estimulos.jsonl", tmp_path / "servico.log"
+
+    def anotar(*bordas: tuple[float, str, int | None, dict[str, str]]) -> None:
+        linhas = [{"v": 1, "tipo": "borda", "n": n, "quando": f"2026-12-28T10:00:{s:06.3f}+00:00", "estimulo": faz, "em": em,
+                   "valores": valores, "origem": "fora"} for n, (s, faz, em, valores) in enumerate(bordas)]
+        registro.write_text("".join(json.dumps(x) + "\n" for x in linhas))
+
+    def pedir(*mais: str) -> tuple[int, dict[str, Any]]:
+        return _tripode(capsys, "repetir", "--registro", str(registro), "--ate", "2026-12-28T10:00:30+00:00", *mais)
+
+    fio = {"transporte": "radio"}
+    diario.write_text("2026-12-28T10:00:05 [info     ] luz_apagou\n")
+    anotar((0, "servico.sobe", None, {}), (4, "controle.volta", 1, fio), (9, "controle.volta", 1, fio),
+           (12, "controle.sai", None, {}), (12, "controle.sai", 1, {}), (12.1, "controle.volta", 1, fio),
+           (20, "som.saida_some", None, {"tipo": "hdmi"}), (20.5, "som.saida_volta", None, {"tipo": "hdmi"}))
+    do_pacote = repetidor.repetir(registro, datetime.fromisoformat("2026-12-28T10:00:30+00:00"), diario)
+    rc, dito = pedir("--diario", str(diario))
+    assert rc == 0 and dito["roteiro"] == do_pacote.roteiro and dito["candidatas"] == do_pacote.candidatas != []
+    assert dito["avisos"] == [*do_pacote.avisos, "passos mais próximos que a espera do serviço (0.5 s), rode várias voltas: "
+                              "controle.sai 1 e controle.volta 1 (0.1 s)"]
+    anotar((0, "servico.sobe", None, {}), (4, "controle.sai", 2, {}), (4, "controle.sai", 3, {}), (6, "jogo.abre", None, {}))
+    assert pedir()[1]["avisos"][-1].endswith("voltas: controle.sai 2 e controle.sai 3 (0 s)")
+
+    monkeypatch.setattr(repetidor, "ESTIMULOS", repetidor.ESTIMULOS | {"controle.voa"})
+    anotar((0, "servico.sobe", None, {}), (4, "controle.voa", 1, {}))
+    rc, dito = pedir()
+    assert rc == 2 and dito == {"erro": "estímulo que nenhuma peça da bancada faz: controle.voa"}
+    for ruim, porque in ((("--ate", "ontem"), "ontem"), (("--registro", "nada"), "nada"), (("--diario", "nada"), "nada"),
+                         (("--ate", "2025-01-01"), "não tem a mesa")):
+        rc, dito = pedir(*ruim)
         assert rc == 2 and porque in dito["erro"]
 
 

@@ -2108,10 +2108,24 @@
    "de": "rodar.RECIBOS, recibos_das_voltas(), ",
    "para": "rodar.RECIBOS, ",
    "antigos": []
+  },
+  {
+   "o_que": "o estímulo que nenhuma peça faz não vira roteiro",
+   "arquivo": "scripts/bancada/tripode.py",
+   "de": "    if faltam := sem_peca(",
+   "para": "    if faltam := () and sem_peca(",
+   "antigos": []
+  },
+  {
+   "o_que": "os passos mais próximos que a espera do serviço pedem várias voltas",
+   "arquivo": "scripts/bancada/tripode.py",
+   "de": "if andou and intervalo < espera_s and",
+   "para": "if andou and intervalo < 0 and",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 129760,
-  "porque": "em 28/12/2026 a bancada se partiu em três áreas, e o teto desceu de 164766 para o que ficou nesta: o corredor, a porta e as peças do sistema; no mesmo dia, o dublê da conferência do mapa passou a devolver também as duas contas: 106802; no mesmo dia, o recibo da bancada passou a dizer o produto, as voltas e o lado, com três provas novas; com o cenário que nomeia a cura que guarda e corre os dois lados, 5 provas a mais; e com a cura arrancada das regras do som conferida arquivo a arquivo; em 29/12/2026, com o instalador sem o marcador do fim e a guarda junto do install recusados; com a máquina virtual que sobe no próprio PC, duas provas a mais; com o alcance da porta do Trípode, duas provas a mais; com o conferir da porta, uma prova a mais; com a máquina do próprio PC medida num terminal de verdade: 129760"
+  "valor": 132341,
+  "porque": "em 28/12/2026 a bancada se partiu em três áreas, e o teto desceu de 164766 para o que ficou nesta: o corredor, a porta e as peças do sistema; no mesmo dia, o dublê da conferência do mapa passou a devolver também as duas contas: 106802; no mesmo dia, o recibo da bancada passou a dizer o produto, as voltas e o lado, com três provas novas; com o cenário que nomeia a cura que guarda e corre os dois lados, 5 provas a mais; e com a cura arrancada das regras do som conferida arquivo a arquivo; em 29/12/2026, com o instalador sem o marcador do fim e a guarda junto do install recusados; com a máquina virtual que sobe no próprio PC, duas provas a mais; com o alcance da porta do Trípode, duas provas a mais; com o conferir da porta, uma prova a mais; com a máquina do próprio PC medida num terminal de verdade; com o repetir da porta, uma prova a mais: 132341"
  }
 }

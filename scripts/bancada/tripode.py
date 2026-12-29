@@ -7,6 +7,8 @@ import json
 import re
 import sys
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import asdict
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +20,7 @@ from bancada.contrato import (
     CURA_ARRANCADA, FICHAS, FORA_DO_PRODUTO, VOLTAS_DO_VERDE, Cenario, Espera, Passo, Produto, a_cura, decide_o_resultado,
     e_verde, lados_de, ler_cenario, ler_recibos, recibos_das_voltas, soma_do_cenario,
 )
+from hefesto_dualsense4unix.utils import repetidor
 
 VERDE, VERMELHO, INVALIDO, SEM_MEDIDA = 0, 1, 2, 76
 ABERTO, NAO_MEDIDO = rodar.DITO[rodar.ABERTO], rodar.DITO[rodar.NAO_MEDIDO]
@@ -185,9 +188,51 @@ def conferir(base: str, pasta: Path | None) -> tuple[int, dict[str, Any]]:
     return VERMELHO if vermelho else SEM_MEDIDA if listas["nao_medido"] else VERDE, {**listas, **resposta}
 
 
+def sem_peca(roteiro: Iterable[Mapping[str, Any]]) -> list[str]:
+    pecas = rodar.juntar()
+    gestos = {gesto for peca in pecas.estimulos for gesto in peca.gestos}
+    faltam = sorted({passo["faz"] for passo in roteiro} - gestos)
+    return faltam + [f"{nome} não carregou ({porque})" for nome, porque in pecas.faltam.items() if faltam]
+
+
+def coladas(roteiro: Iterable[Mapping[str, Any]], espera_s: float) -> list[str]:
+    achadas, antes, intervalo, andou = [], {}, 0.0, False
+    for passo in roteiro:
+        if passo["faz"] == "tempo.passa":
+            intervalo, andou = passo["valores"]["intervalo_s"], True
+            continue
+        do_repetidor = not intervalo and (antes.get("faz"), passo["faz"]) == ("controle.sai", "controle.volta") \
+            and antes["em"] == passo["em"]
+        if andou and intervalo < espera_s and not do_repetidor:
+            par = " e ".join(" ".join(str(x[c]) for c in ("faz", "em") if c in x) for x in (antes, passo))
+            achadas.append(f"{par} ({intervalo:g} s)")
+        antes, intervalo = passo, 0.0
+    return achadas
+
+
+def repetir(registro: Path, ate: str, diario: Path | None) -> dict[str, Any]:
+    from hefesto_dualsense4unix.daemon.subsystems.ouvido_do_usb import ACOMODAR_S
+
+    if sumido := next((a for a in (registro, diario) if a and not a.is_file()), None):
+        raise PedidoInvalidoError(f"o arquivo não existe: {sumido}")
+    try:
+        instante = datetime.fromisoformat(ate)
+    except ValueError as erro:
+        raise PedidoInvalidoError(f"o instante não se lê: «{ate}»") from erro
+    rascunho = repetidor.repetir(registro, instante, diario)
+    if faltam := sem_peca(rascunho.roteiro["roteiro"]):
+        raise PedidoInvalidoError(f"estímulo que nenhuma peça da bancada faz: {', '.join(faltam)}")
+    if juntas := coladas(rascunho.roteiro["roteiro"], ACOMODAR_S):
+        rascunho.avisos.append(f"passos mais próximos que a espera do serviço ({ACOMODAR_S:g} s), "
+                               f"rode várias voltas: {', '.join(juntas)}")
+    return asdict(rascunho)
+
+
 def responder(pedido: argparse.Namespace) -> tuple[int, dict[str, Any]]:
     if pedido.verbo == "conferir":
         return conferir(pedido.base, pedido.recibos)
+    if pedido.verbo == "repetir":
+        return VERDE, repetir(pedido.registro, pedido.ate, pedido.diario)
     return VERDE, alcance(o_que_mudou(pedido.mudou))
 
 
@@ -199,6 +244,10 @@ def main(argumentos: Sequence[str] | None = None) -> int:
     do_conferir = verbos.add_parser("conferir", help="o recibo verde de cada cenário que a mudança chama e trava")
     do_conferir.add_argument("--base", required=True)
     do_conferir.add_argument("--recibos", type=Path, metavar="PASTA")
+    do_repetir = verbos.add_parser("repetir", help="o roteiro, sem espera, do trecho do registro de estímulos")
+    do_repetir.add_argument("--registro", type=Path, metavar="ARQUIVO", required=True)
+    do_repetir.add_argument("--ate", metavar="INSTANTE", required=True)
+    do_repetir.add_argument("--diario", type=Path, metavar="ARQUIVO", help="traz as esperas candidatas do intervalo")
     try:
         rc, resposta = responder(ap.parse_args(argumentos))
     except ValueError as erro:
