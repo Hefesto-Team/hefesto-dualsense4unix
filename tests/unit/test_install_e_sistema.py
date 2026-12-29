@@ -10338,9 +10338,12 @@ def test_o_catalogo_e_os_recibos_do_tripode_vao_na_roda_e_na_fonte(arquivo: str)
 
 def test_o_catalogo_do_tripode_se_le_igual_na_arvore_e_no_instalado(lar, tmp_path, monkeypatch) -> None:
     da_arvore = catalogo.ler_o_catalogo()
-    esperadas = [(x["chave"], x["estado"], x["pares"], x["modos"].split(), x["transportes"].split())
-                 for x in csv.DictReader(io.StringIO(_texto(RAIZ / catalogo.MAPA)))]
-    assert [(c.chave, c.estado, c.pares, [*c.modos], [*c.transportes]) for c in da_arvore.chaves] == esperadas
+    colunas = [campo.name for campo in dataclasses.fields(catalogo.Chave) if campo.name != "recibos"]
+    esperadas = [[x[c] for c in colunas] for x in csv.DictReader(io.StringIO(_texto(RAIZ / catalogo.MAPA)))]
+    lidas = [[getattr(chave, c) for c in colunas] for chave in da_arvore.chaves]
+    assert [[" ".join(v) if isinstance(v, tuple) else v for v in linha] for linha in lidas] == esperadas
+    do_recibo = {campo.name for campo in dataclasses.fields(catalogo.Recibo)}
+    assert do_recibo <= {*_texto(RAIZ / catalogo.RECIBOS).splitlines()[0].split(",")}
     prefixo = tmp_path / "instalado"
     destinos = _os_alvos_do_pacote()["wheel"]["shared-data"]
     for arquivo in CSVS_DO_TRIPODE:
@@ -10355,7 +10358,7 @@ def test_cada_chave_do_tripode_traz_o_recibo_da_mesma_instalacao(tmp_path: Path)
     pacote, velha = tmp_path / "pacote", tmp_path / "velha"
     assert not catalogo.ler_o_catalogo([pacote, velha]).veio
     _plantar(pacote / catalogo.MAPA, "chave,classe,estado,pares,modos,transportes,cenarios,falta,conferida\n"
-                                    "luz,recurso,Fiel,Fiel 1,xbox,radio,a b,,\nsom,recurso,Falta,Falta 1,xbox,cabo,c,,\n")
+                                    "luz,recurso,Fiel,Fiel 1,xbox,radio,a b,,radio: 2026-12-29\nsom,recurso,Falta,Falta 1,xbox,cabo,c,,\n")
     cabeca = "cenario,soma,lado,estado,voltas,data,onde\n"
     _plantar(velha / catalogo.RECIBOS, f"{cabeca}c,0,depois,passou,3,2026-12-01,velha\n")
 
@@ -10371,3 +10374,6 @@ def test_cada_chave_do_tripode_traz_o_recibo_da_mesma_instalacao(tmp_path: Path)
         assert _recibos() == sem_recibo
     _plantar(pacote / catalogo.RECIBOS, f"{cabeca}b,0,antes,mordeu,3,2026-12-29,pc\nb,0,depois,passou,3,2026-12-29,pc\n")
     assert _recibos() == [("luz", "Fiel", ["b antes mordeu", "b depois passou"]), ("som", "Falta", [])]
+    luz = catalogo.ler_o_catalogo([pacote]).chaves[0]
+    assert luz.conferida == "radio: 2026-12-29"
+    assert luz.recibos[0] == catalogo.Recibo("b", "antes", "mordeu", "3", "2026-12-29", "pc", "", "", "")
