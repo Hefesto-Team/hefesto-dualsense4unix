@@ -51,6 +51,7 @@ from bancada.contrato import (
     soma_do_cenario,
     somas_dos_cenarios,
 )
+from bancada.pecas import as_pecas
 
 PASSOU, REPROVOU, NAO_MEDIDO = ESTADOS
 ABERTO = "defeito_aberto"
@@ -60,8 +61,6 @@ PIOR = (PASSOU, MORDEU, ABERTO, NAO_MEDIDO, NAO_REPRODUZ, REPROVOU)
 DITO = {PASSOU: "passou", MORDEU: "mordeu", ABERTO: "defeito aberto", NAO_MEDIDO: "não medido",
         NAO_REPRODUZ: "não reproduz", REPROVOU: "reprovou"}
 SAIDA = {PASSOU: 0, MORDEU: 0, ABERTO: 0, REPROVOU: 1, NAO_REPRODUZ: 1, NAO_MEDIDO: 3}
-MODULOS = ("casa", "controle", "olhos", "jogo", "som", "tela", "pedidos", "pousado",
-           "extra_m0m6", "extra_m1", "extra_m2", "extra_m3", "extra_m4m5", "extra_ar", "extra_proton")
 OUTRO_CONTRATO = "scripts.bancada.contrato"
 PASSO_DA_LEITURA_S = 0.05
 QUANTAS_LEITURAS = 8
@@ -91,9 +90,9 @@ class Pecas:
     faltam: dict[str, str] = field(default_factory=dict)
 
 
-def juntar(modulos: Iterable[str] = MODULOS) -> Pecas:
+def juntar(modulos: Iterable[str] | None = None) -> Pecas:
     pecas = Pecas()
-    for nome in modulos:
+    for nome in as_pecas() if modulos is None else modulos:
         try:
             modulo = importlib.import_module(f"bancada.{nome}")
             if any(OUTRO_CONTRATO in (getattr(x, "__module__", ""), getattr(x, "__name__", ""))

@@ -26,7 +26,7 @@ from tests.conftest import exigir_gi_real
 CASA_RAIZ = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(CASA_RAIZ / "scripts"))
 
-from bancada import ar, casa, contrato, controle as ct, extra_ar, extra_m0m6 as extra, extra_m1, extra_m2, extra_m3 as m3, extra_m4m5 as m4m5, extra_proton as proton, mapa, operar, pacotes, pedidos, rodar, som, tela, tripode
+from bancada import ar, casa, contrato, controle as ct, extra_ar, extra_m0m6 as extra, extra_m1, extra_m2, extra_m3 as m3, extra_m4m5 as m4m5, extra_proton as proton, mapa, operar, pacotes, pecas, pedidos, rodar, som, tela, tripode
 from bancada.contrato import Aparelho, CENARIOS, Cenario, Espera, Leitura, Passo, Veredito, julgar, ler_cenario
 from bancada.dentro_da_vm import retrato
 from bancada.rodar import ABERTO, NAO_MEDIDO, PASSOU, REPROVOU
@@ -62,8 +62,7 @@ def test_casa_os_cenarios_se_leem_e_a_cura_existe() -> None:
                       if getattr(i, "faz", "") == "casa.arranca"):
             arquivo, de, _ = casa.a_cura(passo.valores)
             assert de in (CASA_RAIZ / arquivo).read_text()
-    aqui = {n for n in rodar.MODULOS if (CASA_RAIZ / f"scripts/bancada/{n}.py").is_file()}
-    assert not aqui & rodar.juntar().faltam.keys()
+    assert not rodar.juntar().faltam
     assert pedidos.manifesto([])["modos_de_aba"]
 
 
@@ -753,6 +752,22 @@ def test_contrato_cada_nome_tem_um_dono_e_o_contrato_e_um_so(monkeypatch: Any) -
     assert "scripts.bancada.contrato" in rodar.juntar("xz").faltam["z"]
     with pytest.raises(ValueError, match=r"canal com dois donos: \['jogo.botao'\]"):
         rodar.juntar("xy")
+
+
+def test_contrato_a_peca_se_acha_pela_pasta_no_corredor_e_no_mapa(tmp_path: Path, monkeypatch: Any) -> None:
+    hoje, no_mapa = rodar.juntar(), mapa.pecas()
+    assert pecas.as_pecas()[0] == "casa" and pecas.as_pecas()[-1].startswith("extra_")
+    assert {g for x in hoje.estimulos for g in x.gestos} == no_mapa.gestos >= {"servico.sobe", "ar.sobe", "controle.botao"}
+    assert {c for x in hoje.observadores for c in x.canais} == no_mapa.canais
+    (tmp_path / "fingida.py").write_text("class E:\n    gestos = canais = frozenset({'a.faz'})\n\n\nESTIMULOS = (E,)\n"
+                                         "OBSERVADORES: tuple = (E,)\n", encoding="utf-8")
+    (tmp_path / "outra.py").write_text("from x import ESTIMULOS\nraise RuntimeError\n", encoding="utf-8")
+    monkeypatch.setattr("bancada.__path__", [str(tmp_path)])
+    monkeypatch.setattr(pecas, "PASTA", tmp_path)
+    achadas = rodar.juntar()
+    monkeypatch.delitem(sys.modules, "bancada.fingida")
+    assert [x.gestos for x in achadas.estimulos] == [x.canais for x in achadas.observadores] == [mapa.pecas(tmp_path).gestos]
+    assert not achadas.faltam
 
 
 PAD = "I: Bus=0003\nN: Name=\"Controle (Hefesto P{jogador})\"\nS: Sysfs=/devices/virtual/input/input{nasceu}\nH: Handlers=event{evento} js{jogador} \n"
