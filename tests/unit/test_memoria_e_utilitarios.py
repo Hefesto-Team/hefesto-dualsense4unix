@@ -1450,7 +1450,19 @@ def test_o_quinto_controle_toma_o_lugar_de_quem_saiu_ha_mais_tempo(do_servico: _
     do_servico.logger.info("controller_disconnected", uniq=ENDERECOS[0])
     do_servico.logger.info("controller_connected", transport="bt", uniq=quinto)
     do_servico.logger.info("controller_connected", transport="usb", uniq="None")
-    assert [em for _gesto, em, _v in do_servico.bordas()] == [1, 2, 3, 4, None, None, 3, 1, 3, None]
+    do_servico.logger.info("controller_connected", transport="usb", uniq=ENDERECOS[2])
+    sexto = "aa:bb:cc:00:00:06"
+    do_servico.logger.info("controller_connected", transport="bt", uniq=sexto)
+    do_servico.logger.info("controller_disconnected", uniq=ENDERECOS[1])
+    do_servico.logger.info("controller_disconnected", uniq=sexto)
+    do_servico.chegou(2, "usb")
+    assert [em for _gesto, em, _v in do_servico.bordas()] == [
+        1, 2, 3, 4, None, None, 3, 1, 3, None, 1, None, 2, None, 2]
+
+
+def test_a_perda_sem_ninguem_visto_diz_que_nao_sabe_quem_saiu(do_servico: _Estimulos) -> None:
+    do_servico.logger.info("controller_disconnected", reason="probe_offline")
+    assert do_servico.bordas() == [("controle.sai", None, {})]
 
 
 def test_o_evento_que_o_diario_corta_ainda_entra_no_registro(

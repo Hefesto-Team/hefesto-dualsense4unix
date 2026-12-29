@@ -240,7 +240,7 @@
     {
       "o_que": "a perda de todos os controles sem dizer qual não dá a saída de quem estava ligado",
       "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
-      "de": "sairam = [chave] if \"uniq\" in evento else list(self._na_mesa)",
+      "de": "sairam = [chave] if \"uniq\" in evento else list(self._na_mesa) or [None]",
       "para": "sairam = [chave]",
       "antigos": [],
       "sairam": []
@@ -248,8 +248,8 @@
     {
       "o_que": "o quinto controle não toma o lugar de quem saiu",
       "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
-      "de": "if not livres and self._ausentes:",
-      "para": "if not livres and not self._ausentes:",
+      "de": "if not livres and self._ausentes and chegou:",
+      "para": "if not livres and not self._ausentes and chegou:",
       "antigos": [],
       "sairam": []
     },
@@ -332,11 +332,27 @@
       "para": "    from hefesto_dualsense4unix.utils import estimulos\n    if _ESTIMULOS is None:\n        return evento if estimulos else evento\n",
       "antigos": [],
       "sairam": []
+    },
+    {
+      "o_que": "o quinto controle, ao sair, toma o lugar de quem saiu antes dele",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": " and chegou:",
+      "para": ":",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "a perda sem ninguém visto não deixa linha, em vez de dizer que não sabe quem saiu",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": " or [None]",
+      "para": "",
+      "antigos": [],
+      "sairam": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 71176,
-    "porque": "28/12/2026: a área estava com 59 764 letras e o registro de estímulos entra com onze testes e catorze mordidas: 71176 letras"
+    "valor": 71813,
+    "porque": "28/12/2026: a área estava com 59 764 letras e o registro de estímulos entra com doze testes e dezesseis mordidas: 71813 letras"
   }
 }

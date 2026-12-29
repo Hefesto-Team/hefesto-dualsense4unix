@@ -163,12 +163,12 @@ class RegistroDeEstimulos:
         self, gesto: str, chave: str | None, evento: MutableMapping[str, Any]
     ) -> list[int | None]:
         if gesto != "controle.sai":
-            em = self._o_lugar(chave)
+            em = self._o_lugar(chave, chegou=gesto == "controle.volta")
             if gesto == "controle.volta":
                 self._na_mesa[chave] = None
                 self._ausentes.pop(chave or "", None)
             return [em]
-        sairam = [chave] if "uniq" in evento else list(self._na_mesa)
+        sairam = [chave] if "uniq" in evento else list(self._na_mesa) or [None]
         lugares = [self._o_lugar(quem) for quem in sairam]
         for quem in sairam:
             self._na_mesa.pop(quem, None)
@@ -177,13 +177,13 @@ class RegistroDeEstimulos:
                 self._ausentes[quem] = None
         return sorted(lugares, key=lambda em: em or APARELHOS + 1)
 
-    def _o_lugar(self, chave: str | None) -> int | None:
+    def _o_lugar(self, chave: str | None, *, chegou: bool = False) -> int | None:
         if chave is None:
             return None
         if chave not in self._lugares:
             tomados = set(self._lugares.values())
             livres = [n for n in range(1, APARELHOS + 1) if n not in tomados]
-            if not livres and self._ausentes:
+            if not livres and self._ausentes and chegou:
                 velho = next(iter(self._ausentes))
                 del self._ausentes[velho]
                 livres = [self._lugares.pop(velho)]
