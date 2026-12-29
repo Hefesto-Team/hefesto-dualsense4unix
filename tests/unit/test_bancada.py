@@ -1866,6 +1866,67 @@ def test_tripode_o_cenario_alcancado_pede_o_recibo_verde_do_produto_de_hoje(
         assert rc == 2 and porque in dito["erro"]
 
 
+def test_tripode_o_rodar_aceita_cenario_e_roteiro_e_devolve_uma_linha_por_passo(
+        recibo_arvore: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]) -> None:
+    class Mao(_ContratoMao):
+        gestos = frozenset({"controle.botao", "casa.arranca"})
+
+        def fazer(self, passo: Passo) -> None:
+            subprocess.run(["echo", "por baixo"], check=True)
+            super().fazer(passo)
+
+    def pecas_que(erro: str = "", valor: str = "x") -> None:
+        def juntar() -> Any:
+            (olho := _ContratoOlho((1e12, valor))).agora = 1e13
+            return rodar.Pecas([Mao(erro)], [olho])
+        monkeypatch.setattr(rodar, "juntar", juntar)
+
+    aperta, chega = {"faz": "controle.botao", "em": 1}, {"canal": "jogo.botao", "em": 1, "igual": "x", "ate_s": 0}
+    solto = {"mesa": [{"lugar": 1}], "roteiro": [aperta, chega]}
+    cenario = {**solto, "id": "um", "prova": ["r"], "nivel": "simulado"}
+    arranca = {"faz": "casa.arranca", "valores": {"ficha": "f", "o_que": "a cura"}}
+    guardados = {"um": cenario, "aberto": {**cenario, "id": "aberto", "reproduz": "A-FICHA-01"},
+                 "arranca": {**cenario, "id": "arranca", "reproduz": "A-FICHA-01", "roteiro": [arranca, chega]}}
+    for nome, cru in guardados.items():
+        (rodar.CENARIOS / f"{nome}.json").write_text(json.dumps(cru))
+    (rodar.CENARIOS.parent / "roteiros").mkdir()
+    (rodar.CENARIOS.parent / "roteiros/solto.json").write_text(json.dumps(solto))
+    chegou = "jogo.botao (controle 1) = 'x'"
+    for (erro, valor), rc_dito, veredito, feito in ((("", "x"), 0, PASSOU, "feito"), (("", "y"), 1, REPROVOU, "feito"),
+                                                    (("não sai", "x"), 76, NAO_MEDIDO, "nao_feito")):
+        pecas_que(erro, valor)
+        for nome in ("um", "solto"):
+            rc, dito = _tripode(capfd, "rodar", nome, "--vezes", "2")
+            assert (rc, dito["veredito"], [(c["lado"], len(c["voltas"])) for c in dito["corridas"]]) == (
+                rc_dito, veredito, [("depois", 2)]), nome
+            linhas = [(x.get("faz") or x["espera"], x["estado"]) for x in dito["corridas"][0]["voltas"][1]["passos"]]
+            assert linhas == [("controle.botao", feito), (chegou, veredito)]
+    pecas_que(valor="y")
+    rc, dito = _tripode(capfd, "rodar", "aberto", "arranca")
+    assert rc == 0 and [(c["cenario"], c["lado"], c["estado"]) for c in dito["corridas"]] == [
+        ("aberto", "depois", ABERTO), ("arranca", "antes", "mordeu")]
+    assert "A-FICHA-01" in dito["corridas"][0]["voltas"][0]["nota"]
+    assert _tripode(capfd, "rodar", "aberto", "--estrito")[0] == 1 and _tripode(capfd, "rodar", "arranca", "--estrito")[0] == 0
+    (torto := rodar.CENARIOS / "torto.json").write_text(json.dumps({**solto, "roteiro": [{"faz": "x"}, chega]}))
+    (rodar.CENARIOS / "sem-nivel.json").write_text(json.dumps({"id": "sem-nivel"}))
+    for pede, porque in ((["nada"], "nem cenário nem roteiro"), ([str(torto)], "ninguém entende x"), (["um", "--vezes", "0"], "começa em 1"),
+                         (["sem-nivel"], "não se lê")):
+        rc, dito = _tripode(capfd, "rodar", *pede)
+        assert rc == 2 and porque in dito["erro"]
+
+
+def test_tripode_o_que_so_le_carrega_sem_o_pacote_do_produto(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    shutil.copytree(CASA_RAIZ / "scripts/bancada", tmp_path / "scripts/bancada", ignore=shutil.ignore_patterns("cenarios", "__pycache__"))
+    monkeypatch.setattr(contrato, "RAIZ", tmp_path)
+    contrato.git("init", "-q")
+    contrato.git("add", ".")
+    _recibo_guarda(tmp_path, "um.txt", "um")
+    for pede in (("alcance", "--mudou"), ("conferir", "--base")):
+        feito = subprocess.run([sys.executable, "-ISB", str(tmp_path / "scripts/bancada/tripode.py"), *pede, "HEAD"],
+                               capture_output=True, text=True, check=False)
+        assert feito.returncode == 0 and json.loads(feito.stdout)["mudados"] == [], feito.stderr
+
+
 def test_tripode_o_repetir_devolve_o_roteiro_do_pacote_e_recusa_o_que_nenhuma_peca_faz(
         tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
     registro, diario = tmp_path / "estimulos.jsonl", tmp_path / "servico.log"

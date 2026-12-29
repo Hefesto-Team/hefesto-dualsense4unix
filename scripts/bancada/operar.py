@@ -203,7 +203,7 @@ def operar(cenario: Cenario, fio: str, saida: Path) -> dict[str, Any]:
         "veredito": relato["estado"], "porque": dizer_por_que(relato), "controles": retrato.controles,
         "leituras": [{"canal": x["canal"], "em": x["em"], "valor": x["valor"], "aos_s": retrato.aos_s(x["instante"])}
                      for e in relato["esperas"] for x in e["visto"]],
-        "escritos": retrato.escritos, "fitas": retrato.fitas}
+        "escritos": retrato.escritos, "fitas": retrato.fitas, "passos": relato["passos"], "esperas": relato["esperas"]}
 
 
 def na_vm(cru: Any, cenario: Cenario, fio: str, saida: Path) -> dict[str, Any]:

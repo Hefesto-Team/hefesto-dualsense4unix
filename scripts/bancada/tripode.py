@@ -4,9 +4,12 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import re
 import sys
-from collections.abc import Iterable, Mapping, Sequence
+import tempfile
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager, redirect_stdout
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
@@ -20,9 +23,10 @@ from bancada.contrato import (
     CURA_ARRANCADA, FICHAS, FORA_DO_PRODUTO, VOLTAS_DO_VERDE, Cenario, Espera, Passo, Produto, a_cura, decide_o_resultado,
     e_verde, lados_de, ler_cenario, ler_recibos, recibos_das_voltas, soma_do_cenario,
 )
-from hefesto_dualsense4unix.utils import repetidor
 
 VERDE, VERMELHO, INVALIDO, SEM_MEDIDA = 0, 1, 2, 76
+SAIDA = {**rodar.SAIDA, rodar.NAO_MEDIDO: SEM_MEDIDA}
+FEITO, NAO_FEITO = "feito", "nao_feito"
 ABERTO, NAO_MEDIDO = rodar.DITO[rodar.ABERTO], rodar.DITO[rodar.NAO_MEDIDO]
 TRAVAM = ("mudou", "guarda", "arranca")
 ACONSELHAM = ("evento", "mapa")
@@ -212,6 +216,7 @@ def coladas(roteiro: Iterable[Mapping[str, Any]], espera_s: float) -> list[str]:
 
 def repetir(registro: Path, ate: str, diario: Path | None) -> dict[str, Any]:
     from hefesto_dualsense4unix.daemon.subsystems.ouvido_do_usb import ACOMODAR_S
+    from hefesto_dualsense4unix.utils import repetidor
 
     if sumido := next((a for a in (registro, diario) if a and not a.is_file()), None):
         raise PedidoInvalidoError(f"o arquivo não existe: {sumido}")
@@ -231,9 +236,98 @@ def repetir(registro: Path, ate: str, diario: Path | None) -> dict[str, Any]:
     return asdict(rascunho)
 
 
+@contextmanager
+def fora_da_resposta() -> Iterator[None]:
+    sys.stdout.flush()
+    resposta = os.dup(1)
+    os.dup2(2, 1)
+    try:
+        with redirect_stdout(sys.stderr):
+            yield
+    finally:
+        os.dup2(resposta, 1)
+        os.close(resposta)
+
+
+def ler_o_pedido(nome: str, fio: str) -> tuple[Path, Cenario, bool]:
+    from bancada import operar
+
+    curto = f"{Path(nome).stem}.json"
+    onde = next((a for a in (Path(nome), rodar.CENARIOS / curto, rodar.CENARIOS.parent / "roteiros" / curto) if a.is_file()), None)
+    if onde is None:
+        raise PedidoInvalidoError(f"nem cenário nem roteiro: {nome}")
+    cru = json.loads(onde.read_text(encoding="utf-8"))
+    solto = isinstance(cru, dict) and cru.keys() <= operar.CHAVES
+    try:
+        return onde.resolve(), operar.ler_o_roteiro(cru, fio) if solto else ler_cenario(onde), solto
+    except (KeyError, TypeError, AttributeError) as erro:
+        raise PedidoInvalidoError(f"o cenário não se lê: {nome} ({type(erro).__name__}: {erro})") from erro
+
+
+def pelo_corredor(caminhos: Sequence[Path], vezes: int, pasta: Path) -> list[dict[str, Any]]:
+    saida = pasta / "corredor.json"
+    try:
+        rodar.main([*map(str, caminhos), "--vezes", str(vezes), "--saida", str(saida)])
+    except SystemExit as erro:
+        raise PedidoInvalidoError(str(erro.code)) from erro
+    relatos: list[dict[str, Any]] = json.loads(saida.read_text(encoding="utf-8"))["relatos"]
+    return relatos
+
+
+def pelo_operar(caminho: Path, fio: str, pasta: Path) -> dict[str, Any]:
+    from bancada import operar
+
+    pasta.mkdir(parents=True, exist_ok=True)
+    rc, feito = operar.pedir(argparse.Namespace(dentro=None, roteiro=caminho, fio=fio), pasta)
+    if rc == INVALIDO:
+        raise PedidoInvalidoError(feito["porque"])
+    relato = {"cenario": str(caminho), "lado": contrato.DEPOIS, "estado": feito["veredito"], "nota": feito["porque"],
+              "passos": feito.get("passos", []), "esperas": feito.get("esperas", [])}
+    limpo: dict[str, Any] = json.loads(rodar.mascarado(relato))
+    return limpo
+
+
+def as_linhas(cenario: Cenario, relato: Mapping[str, Any]) -> list[dict[str, Any]]:
+    feitos, vistos, linhas = iter(relato["passos"]), iter(relato["esperas"]), []
+    for item in cenario.roteiro:
+        if isinstance(item, Passo):
+            erro = next(feitos, {"erro": relato["nota"]}).get("erro", "")
+            linhas.append({"faz": item.faz, "em": item.em, "estado": NAO_FEITO if erro else FEITO, "porque": erro})
+        else:
+            dito = next(vistos, {"estado": rodar.NAO_MEDIDO, "porque": relato["nota"], "visto": []})
+            linhas.append({"espera": rodar.a_condicao(asdict(item)), "em": item.em, "estado": dito["estado"], "porque": dito["porque"],
+                           "visto": dito["visto"][-1]["valor"] if dito["visto"] else None})
+    return linhas + [{"faz": p["faz"], "em": None, "estado": NAO_FEITO, "porque": p["erro"]} for p in feitos]
+
+
+def correr(nomes: Sequence[str], vezes: int, fio: str, estrito: bool, guardar: Path | None) -> tuple[int, dict[str, Any]]:
+    if vezes < 1:
+        raise PedidoInvalidoError("--vezes começa em 1")
+    with fora_da_resposta(), tempfile.TemporaryDirectory(prefix="tripode-") as temporaria:
+        pasta = guardar or Path(temporaria)
+        pasta.mkdir(parents=True, exist_ok=True)
+        pedidos = {onde: (cenario, solto) for onde, cenario, solto in (ler_o_pedido(nome, fio) for nome in nomes)}
+        relatos = [pelo_operar(onde, fio, pasta / f"{n}-{onde.stem}-{volta}")
+                   for n, (onde, (_, solto)) in enumerate(pedidos.items()) if solto for volta in range(1, vezes + 1)]
+        if cenarios := [onde for onde, (_, solto) in pedidos.items() if not solto]:
+            relatos += pelo_corredor(cenarios, vezes, pasta)
+    lidos = {str(onde) if solto else cenario.id: (cenario, solto) for onde, (cenario, solto) in pedidos.items()}
+    corridas = []
+    for corrida in (fechado := rodar.fechar(relatos))["corridas"]:
+        (cenario, solto), lado = lidos[corrida["cenario"]], corrida["lado"]
+        voltas = [r for r in relatos if (r["cenario"], r["lado"]) == (corrida["cenario"], lado)]
+        corridas.append({"roteiro" if solto else "cenario": corrida["cenario"], "lado": lado, "estado": corrida["estado"], "voltas": [
+            {"estado": r["estado"], "nota": r["nota"], "passos": as_linhas(lados_de(cenario)[lado], r)} for r in voltas]})
+    aberto = estrito and any(c["estado"] == rodar.ABERTO for c in corridas)
+    return VERMELHO if aberto else SAIDA[fechado["estado"]], {
+        "veredito": fechado["estado"], "corridas": corridas, "arquivos": str(guardar.resolve()) if guardar else ""}
+
+
 def responder(pedido: argparse.Namespace) -> tuple[int, dict[str, Any]]:
     if pedido.verbo == "conferir":
         return conferir(pedido.base, pedido.recibos)
+    if pedido.verbo == "rodar":
+        return correr(pedido.nomes, pedido.vezes, pedido.fio, pedido.estrito, pedido.saida)
     if pedido.verbo == "repetir":
         return VERDE, repetir(pedido.registro, pedido.ate, pedido.diario)
     return VERDE, alcance(o_que_mudou(pedido.mudou))
@@ -251,6 +345,12 @@ def main(argumentos: Sequence[str] | None = None) -> int:
     do_repetir.add_argument("--registro", type=Path, metavar="ARQUIVO", required=True)
     do_repetir.add_argument("--ate", metavar="INSTANTE", required=True)
     do_repetir.add_argument("--diario", type=Path, metavar="ARQUIVO", help="traz as esperas candidatas do intervalo")
+    do_rodar = verbos.add_parser("rodar", help="roda cenário ou roteiro e devolve o veredito, uma linha por passo")
+    do_rodar.add_argument("nomes", nargs="+", metavar="CENÁRIO|ROTEIRO")
+    do_rodar.add_argument("--vezes", type=int, default=1)
+    do_rodar.add_argument("--fio", choices=("simulado", "uhid", "cabo", "ar"), default="simulado", help="como o roteiro liga os controles")
+    do_rodar.add_argument("--estrito", action="store_true", help="o defeito aberto também sai vermelho")
+    do_rodar.add_argument("--saida", type=Path, metavar="PASTA", help="guarda os arquivos de cada volta")
     try:
         rc, resposta = responder(ap.parse_args(argumentos))
     except ValueError as erro:
