@@ -25,7 +25,7 @@ from tests.conftest import exigir_gi_real
 CASA_RAIZ = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(CASA_RAIZ / "scripts"))
 
-from bancada import ar, casa, contrato, controle as ct, extra_ar, extra_m0m6 as extra, extra_m1, extra_m2, extra_m3 as m3, extra_m4m5 as m4m5, extra_proton as proton, mapa, operar, pacotes, pedidos, rodar, som, tela
+from bancada import ar, casa, contrato, controle as ct, extra_ar, extra_m0m6 as extra, extra_m1, extra_m2, extra_m3 as m3, extra_m4m5 as m4m5, extra_proton as proton, mapa, operar, pacotes, pedidos, rodar, som, tela, tripode
 from bancada.contrato import Aparelho, CENARIOS, Cenario, Espera, Leitura, Passo, Veredito, julgar, ler_cenario
 from bancada.dentro_da_vm import retrato
 from bancada.rodar import ABERTO, NAO_MEDIDO, PASSOU, REPROVOU
@@ -1645,6 +1645,75 @@ def test_mapa_a_corrida_guardada_vira_recibo_do_conteudo_do_commit(recibo_arvore
     recibos = contrato.ler_recibos(contrato.recibos_das_voltas())
     assert {c: (r["soma"], r["produto"], r["commit"], r["data"]) for c, r in recibos.items()} == {
         ("um", "depois"): (contrato.soma_do_cenario(texto), produto, ponto[:10], "2025-12-24")}
+
+
+@pytest.fixture
+def tripode_arvore(recibo_arvore: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setattr(contrato, "MAPA", recibo_arvore / "mapa.csv")
+    pacote = "src/hefesto_dualsense4unix/interface"
+    aba, espera = f"{pacote}/aba10.py", {"canal": "unidade.diario", "igual": "x_saiu"}
+
+    def cenario(nome: str, nivel: str = "kernel", roteiro: tuple[Any, ...] = (), **mais: Any) -> None:
+        cru = {"id": nome, "prova": ["r"], "nivel": nivel, "mesa": [], "roteiro": [*roteiro, {"canal": "x", "igual": 1}], **mais}
+        _recibo_guarda(recibo_arvore, f"scripts/bancada/cenarios/{nome}.json", json.dumps(cru))
+
+    cenario("dois", roteiro=({"canal": "x", "igual": 1, "morde": True},), guarda=[{"ficha": "f", "o_que": "a cura"}])
+    cenario("escrito", roteiro=({"faz": "casa.arranca", "valores": {"arquivo": "assets/y.conf", "de": "1", "para": "2"}},),
+            reproduz="F")
+    cenario("diario", roteiro=(espera,))
+    cenario("da-tela")
+    cenario("so-da-mao", nivel="humano", porque="a mão")
+    _recibo_guarda(recibo_arvore, "mapa.csv", f"onde,cenarios\n{aba} src/z.py,da-tela so-da-mao\n")
+    for nome, texto in ((aba, ""), (f"{pacote}/pacotes/a10_perfis.py", "from .. import nome\n"), (f"{pacote}/nome.py", ""),
+                        ("src/hefesto_dualsense4unix/raiz.py", ""), ("assets/y.conf", "1"), ("src/z.py", "")):
+        _recibo_guarda(recibo_arvore, nome, texto)
+    return recibo_arvore
+
+
+def _tripode(capsys: pytest.CaptureFixture[str], *pede: str) -> tuple[int, dict[str, Any]]:
+    capsys.readouterr()
+    rc = tripode.main(pede)
+    return rc, json.loads(capsys.readouterr().out)
+
+
+def test_tripode_o_alcance_sai_do_que_o_cenario_traz_escrito(
+        tripode_arvore: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    def depois_de(nome: str, texto: str) -> tuple[dict[str, tuple[bool, dict[str, list[str]]]], dict[str, Any]]:
+        _recibo_guarda(tripode_arvore, nome, texto)
+        rc, dito = _tripode(capsys, "alcance", "--mudou", "HEAD~1")
+        assert rc == 0 and dito["mudados"] == [nome]
+        return {c["cenario"]: (c["trava"], c["camadas"]) for c in dito["cenarios"]}, dito
+
+    chamados, dito = depois_de("src/x.py", "1 e mais")
+    assert chamados == {"um": (True, {"arranca": ["src/x.py"]}), "dois": (True, {"guarda": ["src/x.py"]})}
+    assert {c["cenario"]: c["lados"] for c in dito["cenarios"]} == {"um": ["depois"], "dois": ["depois", "antes"]}
+    assert depois_de("assets/y.conf", "1 e mais")[0] == {"escrito": (True, {"arranca": ["assets/y.conf"]})}
+    chamados, dito = depois_de("src/z.py", 'log.info("x_saiu")')
+    assert chamados == {"diario": (False, {"evento": ["src/z.py"]}), "da-tela": (False, {"mapa": ["src/z.py"]})}
+    assert [(c["cenario"], c["trava"]) for c in dito["so_gente"]] == [("so-da-mao", False)] and dito["sem_cenario"] == []
+    da_tela = "scripts/bancada/cenarios/da-tela.json"
+    chamados, dito = depois_de(da_tela, (tripode_arvore / da_tela).read_text() + "\n")
+    assert chamados == {"da-tela": (True, {"mudou": [da_tela]})} and dito["sem_cenario"] == []
+    chamados, dito = depois_de("install.sh", "1")
+    assert chamados == {} and dito["sem_cenario"] == ["install.sh"]
+    assert depois_de("docs/a.md", "1")[1]["sem_cenario"] == []
+
+
+def test_tripode_a_camada_do_mapa_diz_a_tela_que_importa_o_modulo(
+        tripode_arvore: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    pacote = tripode_arvore / "src/hefesto_dualsense4unix/interface"
+    perfis = "src/hefesto_dualsense4unix/interface/pacotes/a10_perfis.py"
+    (pacote / "nome.py").write_text("import hefesto_dualsense4unix.raiz as r\n")
+    (tripode_arvore / "src/hefesto_dualsense4unix/raiz.py").write_text("1")
+    rc, dito = _tripode(capsys, "alcance", "--mudou", "HEAD")
+    assert rc == 0 and dito["cenarios"] == [] and dito["sem_cenario"] == dito["mudados"] == [*dito["importado_por"]]
+    assert [*dito["importado_por"].values()] == [
+        [{"onde": perfis, "saltos": saltos, "cenarios": ["da-tela", "so-da-mao"]}] for saltos in (1, 2)]
+    (pacote / "pacotes/a10_perfis.py").write_text("from .. import nome\nA = 1\n")
+    dito = _tripode(capsys, "alcance", "--mudou", "HEAD")[1]
+    assert [(c["cenario"], c["trava"], c["camadas"]) for c in dito["cenarios"]] == [("da-tela", False, {"mapa": [perfis]})]
+    rc, dito = _tripode(capsys, "alcance", "--mudou", "nada")
+    assert rc == 2 and "nada" in dito["erro"]
 
 
 PEDIDOS_XBOX = (Passo("servico.modo", None, {"modo": "xbox"}), Espera("ipc.modo", None, "xbox"))

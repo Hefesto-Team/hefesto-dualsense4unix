@@ -1954,10 +1954,73 @@
    "de": "!= \"$PPID\" ]",
    "para": "= 1 ]",
    "antigos": []
+  },
+  {
+   "o_que": "o cenário mudado chama a si mesmo no alcance",
+   "arquivo": "scripts/bancada/tripode.py",
+   "de": "\"mudou\": {caminho} & mudados",
+   "para": "\"mudou\": set()",
+   "antigos": []
+  },
+  {
+   "o_que": "a mordida guardada em arquivo mudado chama o cenário",
+   "arquivo": "scripts/bancada/tripode.py",
+   "de": "\"guarda\": {onde_mora(c) for c in cenario.guarda} & mudados",
+   "para": "\"guarda\": set()",
+   "antigos": []
+  },
+  {
+   "o_que": "a cura arrancada de arquivo mudado chama o cenário",
+   "arquivo": "scripts/bancada/tripode.py",
+   "de": "\"arranca\": {onde_mora(c) for c in arrancadas} & mudados",
+   "para": "\"arranca\": set()",
+   "antigos": []
+  },
+  {
+   "o_que": "a camada do mapa só aconselha",
+   "arquivo": "scripts/bancada/tripode.py",
+   "de": "TRAVAM = (\"mudou\", \"guarda\", \"arranca\")",
+   "para": "TRAVAM = (\"mudou\", \"guarda\", \"arranca\", \"mapa\")",
+   "antigos": []
+  },
+  {
+   "o_que": "a camada do evento só aconselha",
+   "arquivo": "scripts/bancada/tripode.py",
+   "de": "any(c in TRAVAM for c in camadas)",
+   "para": "any(c != \"mapa\" for c in camadas)",
+   "antigos": []
+  },
+  {
+   "o_que": "o arquivo do produto sem camada sai em sem_cenario",
+   "arquivo": "scripts/bancada/tripode.py",
+   "de": "sorted(mudados - com_camada) if decide",
+   "para": "sorted(mudados & com_camada) if decide",
+   "antigos": []
+  },
+  {
+   "o_que": "o cenário que pede uma pessoa sai à parte",
+   "arquivo": "scripts/bancada/tripode.py",
+   "de": "SO_GENTE = frozenset({\"humano\", \"pousado\"})",
+   "para": "SO_GENTE = frozenset({\"pousado\"})",
+   "antigos": []
+  },
+  {
+   "o_que": "a tela que importa o módulo a dois saltos é dita",
+   "arquivo": "scripts/bancada/tripode.py",
+   "de": "SALTOS = 2",
+   "para": "SALTOS = 1",
+   "antigos": []
+  },
+  {
+   "o_que": "a base que não se acha é pedido inválido",
+   "arquivo": "scripts/bancada/tripode.py",
+   "de": "    if not comeco:\n",
+   "para": "    if False:\n",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 121380,
-  "porque": "em 28/12/2026 a bancada se partiu em três áreas, e o teto desceu de 164766 para o que ficou nesta: o corredor, a porta e as peças do sistema; no mesmo dia, o dublê da conferência do mapa passou a devolver também as duas contas: 106802; no mesmo dia, o recibo da bancada passou a dizer o produto, as voltas e o lado, com três provas novas; com o cenário que nomeia a cura que guarda e corre os dois lados, 5 provas a mais; e com a cura arrancada das regras do som conferida arquivo a arquivo; em 29/12/2026, com o instalador sem o marcador do fim e a guarda junto do install recusados; com a máquina virtual que sobe no próprio PC, duas provas a mais: 121380"
+  "valor": 125797,
+  "porque": "em 28/12/2026 a bancada se partiu em três áreas, e o teto desceu de 164766 para o que ficou nesta: o corredor, a porta e as peças do sistema; no mesmo dia, o dublê da conferência do mapa passou a devolver também as duas contas: 106802; no mesmo dia, o recibo da bancada passou a dizer o produto, as voltas e o lado, com três provas novas; com o cenário que nomeia a cura que guarda e corre os dois lados, 5 provas a mais; e com a cura arrancada das regras do som conferida arquivo a arquivo; em 29/12/2026, com o instalador sem o marcador do fim e a guarda junto do install recusados; com a máquina virtual que sobe no próprio PC, duas provas a mais; com o alcance da porta do Trípode, duas provas a mais: 125797"
  }
 }
