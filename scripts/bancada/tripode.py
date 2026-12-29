@@ -8,6 +8,7 @@ import os
 import re
 import sys
 import tempfile
+import traceback
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, redirect_stdout
@@ -43,6 +44,10 @@ DA_ABA = re.compile(r"/interface/(?:aba|pacotes/a)(\d\d)(?:_|\.py$)")
 
 
 class PedidoInvalidoError(ValueError):
+    pass
+
+
+class CorridaQuebradaError(RuntimeError):
     pass
 
 
@@ -277,6 +282,9 @@ def pelo_corredor(caminhos: Sequence[Path], vezes: int, pasta: Path) -> list[dic
         rodar.main([*map(str, caminhos), "--vezes", str(vezes), "--saida", str(saida)])
     except SystemExit as erro:
         raise PedidoInvalidoError(str(erro.code)) from erro
+    except Exception as erro:
+        traceback.print_exc()
+        raise CorridaQuebradaError(f"a corrida quebrou: {type(erro).__name__}: {erro}") from erro
     relatos: list[dict[str, Any]] = json.loads(saida.read_text(encoding="utf-8"))["relatos"]
     return relatos
 
@@ -284,14 +292,12 @@ def pelo_corredor(caminhos: Sequence[Path], vezes: int, pasta: Path) -> list[dic
 def pelo_operar(caminho: Path, fio: str, pasta: Path) -> dict[str, Any]:
     from bancada import operar
 
-    pasta.mkdir(parents=True, exist_ok=True)
-    rc, feito = operar.pedir(argparse.Namespace(dentro=None, roteiro=caminho, fio=fio), pasta)
+    rc = operar.main(["--roteiro", str(caminho), "--fio", fio, "--saida", str(pasta)])
+    feito = json.loads((pasta / operar.RESULTADO).read_text(encoding="utf-8"))
     if rc == INVALIDO:
         raise PedidoInvalidoError(feito["porque"])
-    relato = {"cenario": str(caminho), "lado": contrato.DEPOIS, "estado": feito["veredito"], "nota": feito["porque"],
-              "passos": feito.get("passos", []), "esperas": feito.get("esperas", [])}
-    limpo: dict[str, Any] = json.loads(rodar.mascarado(relato))
-    return limpo
+    return {"cenario": str(caminho), "lado": contrato.DEPOIS, "estado": feito["veredito"], "nota": feito["porque"],
+            "passos": feito.get("passos", []), "esperas": feito.get("esperas", [])}
 
 
 def as_linhas(cenario: Cenario, relato: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -339,7 +345,7 @@ def o_mapa() -> tuple[int, dict[str, Any]]:
 def vocabulario() -> tuple[int, dict[str, Any]]:
     from bancada import mapa
 
-    linhas = as_linhas_do_mapa()
+    linhas = o_mapa()[1]["mapa"]
     itens = [(a.stem, item) for a in sorted(rodar.CENARIOS.glob("*.json")) for item in ler_cenario(a).roteiro]
     feitos = {(nome, item.faz) for nome, item in itens if isinstance(item, Passo)}
     vistos = {(nome, item.canal) for nome, item in itens if isinstance(item, Espera)}
@@ -400,6 +406,8 @@ def main(argumentos: Sequence[str] | None = None) -> int:
         rc, resposta = responder(ap.parse_args(argumentos))
     except ValueError as erro:
         rc, resposta = INVALIDO, {"erro": str(erro)}
+    except CorridaQuebradaError as erro:
+        rc, resposta = SEM_MEDIDA, {"erro": str(erro)}
     print(json.dumps(resposta, ensure_ascii=False, indent=1))
     return rc
 

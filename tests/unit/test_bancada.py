@@ -1922,6 +1922,23 @@ def test_tripode_o_rodar_aceita_cenario_e_roteiro_e_devolve_uma_linha_por_passo(
         rc, dito = _tripode(capfd, "rodar", *pede)
         assert rc == 2 and porque in dito["erro"]
 
+    pecas_que()
+    guarda = recibo_arvore / "guarda"
+    assert _tripode(capfd, "rodar", "solto", "--saida", str(guarda))[0] == 0
+    (feito,) = guarda.glob("*/operar.json")
+    assert json.loads(feito.read_text())["veredito"] == PASSOU
+    monkeypatch.setattr(operar, "RAIZ", recibo_arvore / "sem-maquina-virtual")
+    rc, dito = _tripode(capfd, "rodar", "solto", "--fio", "cabo", "--saida", str(guarda))
+    assert (rc, dito["veredito"]) == (76, NAO_MEDIDO), "o resultado da corrida de antes não responde pela de agora"
+
+    def quebra(*_: Any, **__: Any) -> Any:
+        raise OSError("quebrou no meio")
+    monkeypatch.setattr(rodar, "relatar", quebra)
+    monkeypatch.setattr(operar, "operar", quebra)
+    for nome in ("um", "solto"):
+        rc, dito = _tripode(capfd, "rodar", nome)
+        assert rc == 76 and "quebrou no meio" in json.dumps(dito), nome
+
 
 def test_tripode_o_listar_devolve_o_mapa_e_o_vocabulario_inteiro(
         recibo_arvore: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]) -> None:
@@ -1949,7 +1966,9 @@ def test_tripode_o_listar_devolve_o_mapa_e_o_vocabulario_inteiro(
     rc, dito = _tripode(capfd, "listar", "--vocabulario")
     assert rc == 76 and "nao_existe" in dito["faltam"]
     cru.unlink()
-    assert _tripode(capfd, "listar")[0] == 2
+    for pede in ((), ("--vocabulario",)):
+        rc, dito = _tripode(capfd, "listar", *pede)
+        assert rc == 2 and "o mapa não se lê" in dito["erro"]
 
 
 def test_tripode_o_que_so_le_carrega_sem_o_pacote_do_produto(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
