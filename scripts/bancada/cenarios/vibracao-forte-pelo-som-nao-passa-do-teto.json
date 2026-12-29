@@ -23,6 +23,7 @@
   {"faz": "som.cala", "por_s": 2},
   {"faz": "servico.modo", "valores": {"modo": "xbox"}},
   {"canal": "ipc.modo", "igual": "xbox", "ate_s": 15},
+  {"canal": "haptica.nos", "minimo": 1, "ate_s": 30},
   {"faz": "haptica.do_jogo", "em": 1, "valores": {"s": 12, "db": -1}, "por_s": 3},
   {"canal": "sente.vibra", "em": 1, "igual": true, "ate_s": 3},
   {"faz": "tempo.passa", "por_s": 1},
