@@ -1,0 +1,231 @@
+{
+ "mordidas": [
+  {
+   "o_que": "a coisa que nasce sem regra reprova",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "        if not (linha[\"estimulo\"] and linha[\"olho\"]) and not linha[\"falta\"]:",
+   "para": "        if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "a chave que saiu da fonte reprova",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "    if texto == em_csv(novo):",
+   "para": "    if True:",
+   "antigos": []
+  },
+  {
+   "o_que": "o evento da máquina tem âncora no produto",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "        if not caminho.is_file() or trecho not in caminho.read_text(encoding=\"utf-8\"):",
+   "para": "        if not caminho.is_file():",
+   "antigos": []
+  },
+  {
+   "o_que": "a catraca do descoberto só desce",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "    if descoberto > teto:",
+   "para": "    if descoberto > teto + 1:",
+   "antigos": []
+  },
+  {
+   "o_que": "a troca de modo zera o que já se fez",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "                modo, feitos, ultimo = \"\", set(), set()",
+   "para": "                modo = \"\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o modo só vale depois de o serviço o confirmar",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "                modo, feitos, ultimo = \"\", set(), set()",
+   "para": "                modo, feitos, ultimo = pedido, set(), set()",
+   "antigos": []
+  },
+  {
+   "o_que": "pedir o modo que já valia não prova o modo",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "                if antes == pedido:",
+   "para": "                if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "o cenário que cita a chave aciona o estímulo dela com o valor dela",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "pedidos <= {_no_mapa(x) for x in _textos(item.valores)}",
+   "para": "True",
+   "antigos": []
+  },
+  {
+   "o_que": "o gesto seguinte tira a prova do que veio antes",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": " else (feitos - alcanca, ultimo - alcanca)",
+   "para": " else (feitos, ultimo)",
+   "antigos": []
+  },
+  {
+   "o_que": "a espera tem de ser no olho da chave, com valor e presente",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "        elif _ve(item.canal, olhos) and not (item.ausente or item.morde) and _tem_criterio(item) and feitos:",
+   "para": "        elif feitos:",
+   "antigos": []
+  },
+  {
+   "o_que": "a espera que morde não conta como prova",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "        elif _ve(item.canal, olhos) and not (item.ausente or item.morde) and",
+   "para": "        elif _ve(item.canal, olhos) and not item.ausente and",
+   "antigos": []
+  },
+  {
+   "o_que": "a varredura da janela só prova com a leitura do que reprova",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "        elif varreu and (item.canal, item.igual) == FIM_DA_VARREDURA and",
+   "para": "        elif varreu and",
+   "antigos": []
+  },
+  {
+   "o_que": "a leitura sem lugar não cobre os dois controles",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "                vistos = ultimo if len(ultimo - {None}) == 1 or SEM_LUGAR.fullmatch(item.canal) else set()",
+   "para": "                vistos = feitos",
+   "antigos": []
+  },
+  {
+   "o_que": "o cenário de cura arrancada não conta como coberto",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": " or cenario.nivel == \"humano\" or arrancado(cenario):",
+   "para": " or cenario.nivel == \"humano\":",
+   "antigos": []
+  },
+  {
+   "o_que": "o cenário que cita chave inexistente reprova",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "            if coisa is None:\n                diz.append(f\"{cenario.id}: cita {chave}, que não está no mapa\")",
+   "para": "            if coisa is None:\n                pass",
+   "antigos": []
+  },
+  {
+   "o_que": "o defeito aberto não é acusado de não provar",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "arrancado(cenario) or cenario.reproduz or",
+   "para": "arrancado(cenario) or",
+   "antigos": []
+  },
+  {
+   "o_que": "o gesto ou canal que peça nenhuma tem reprova",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "        diz += [f\"{cenario.id}: nenhuma peça vê {canal}\" for canal in sorted(olha)]",
+   "para": "        diz += []",
+   "antigos": []
+  },
+  {
+   "o_que": "a resposta suposta fica dita na falta",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "        if regra.origem == SUPOSTA:",
+   "para": "        if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "a resposta suposta não conta como coberta",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "        descoberto += len(pares_de(coisa) - (set() if regra.origem == SUPOSTA else provados))",
+   "para": "        descoberto += len(pares_de(coisa) - provados)",
+   "antigos": []
+  },
+  {
+   "o_que": "o cenário com o marcador por preencher reprova",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "        if PREENCHER in arquivo.read_text(encoding=\"utf-8\"):",
+   "para": "        if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "o esqueleto espera os pads no jogo antes do primeiro gesto",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "{\"canal\": \"jogo.le\", \"minimo\": quantos, \"ate_s\": 20}]",
+   "para": "]",
+   "antigos": []
+  },
+  {
+   "o_que": "o passo que sobra humano diz o porquê",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "        if (linha[\"nivel\"] == \"humano\" or linha[\"sobra\"]) and not (linha[\"sobra\"] and linha[\"porque\"]):",
+   "para": "        if False:",
+   "antigos": []
+  },
+  {
+   "o_que": "a lista do produto chega inteira ao mapa",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "*_da_bandeja(),\n                  *_da_maquina()):",
+   "para": "*_da_bandeja()):",
+   "antigos": []
+  },
+  {
+   "o_que": "o esqueleto troca o modo antes de cobrir o modo",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "            roteiro += troca_de_modo(modo)",
+   "para": "            pass",
+   "antigos": []
+  },
+  {
+   "o_que": "o passo do roteiro basta para o cenário dizer o que prova",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": " and not any(DO_ROTEIRO.fullmatch(p) for p in cenario.prova)",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o gesto que é da mão não se cobra das peças",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "(c for c in cenarios if c.nivel != \"humano\")",
+   "para": "cenarios",
+   "antigos": []
+  },
+  {
+   "o_que": "o passo da bancada que cita uma chave fora do mapa passa calado",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": " for c in linha[\"chaves\"].split() if c not in conhecidas]",
+   "para": " for c in linha[\"chaves\"].split() if not c]",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_bancada.py::test_mapa_os_64_passos_tem_nivel_medida_e_o_porque"
+   ]
+  },
+  {
+   "o_que": "só a corrida que passou conta no mapa",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "            if nome in somas and recibo[\"estado\"] == \"passou\" and diz_a_maquina(recibo)}\n",
+   "para": "            if nome in somas and diz_a_maquina(recibo)}\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a corrida de outro conteúdo não conta no mapa",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "    return {nome: VALE if recibo[\"soma\"] == somas[nome] else VELHA for nome, recibo in recibos.items()\n",
+   "para": "    return {nome: VALE for nome, recibo in recibos.items()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o par com cenário e sem corrida diz «sem corrida»",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "                  ((\"sem corrida\", provados - correu - velhos), (VELHA, velhos)) if pares]\n",
+   "para": "                  ((VELHA, velhos),) if pares]\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a conta dos sem corrida não sobe",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "    if sem_corrida > teto:\n",
+   "para": "    if sem_corrida > teto + 1:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o recibo de cenário que saiu sai no gerar",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "        gravar_recibos({nome: recibo for nome, recibo in recibos.items() if nome in somas}, RECIBOS)\n",
+   "para": "        gravar_recibos(recibos, RECIBOS)\n",
+   "antigos": []
+  }
+ ]
+}

@@ -8,7 +8,9 @@ tests/unit/test_aba07_lancadores.py,12
 tests/unit/test_aba08_conexoes.py,129
 tests/unit/test_aba09_sistema.py,20
 tests/unit/test_aba10_perfis.py,26
-tests/unit/test_bancada.py,51
+tests/unit/test_bancada.py,42
+tests/unit/test_bancada_aparelho.py,7
+tests/unit/test_bancada_mapa.py,2
 tests/unit/test_broker.py,12
 tests/unit/test_cabo_e_portas.py,47
 tests/unit/test_catraca_da_suite.py,148

@@ -29,7 +29,7 @@ from hefesto_dualsense4unix.utils import i18n
 
 RAIZ = Path(__file__).resolve().parents[2]
 CSV = RAIZ / "docs" / "data" / "mapa-da-suite.csv"
-TETO_DE_ARQUIVOS = 41
+TETO_DE_ARQUIVOS = 43
 
 
 @pytest.fixture(autouse=True)
@@ -606,7 +606,7 @@ def test_a_chamada_sem_arquivo_nao_vira_a_suite(tmp_path):
 
 @pytest.mark.parametrize("pedido", [["--tudo"], []])
 def test_o_pedido_explicito_monta_a_suite_inteira(tmp_path, pedido):
-    ambiente = _da_suite(tmp_path, f"nenhum-{os.getpid()}", LISTAR_A_SUITE="1",
+    ambiente = _da_suite(tmp_path, f"nenhum-{os.getpid()}", LISTAR_A_SUITE="1", LC_ALL="C",
                          **({} if pedido else {"SUITE_INTEIRA": "1"}))
     feito = _run(["bash", str(SCRIPT), *pedido], cwd=RAIZ, env=ambiente, timeout=60)
     assert feito.returncode == 0

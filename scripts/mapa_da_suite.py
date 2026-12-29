@@ -12,7 +12,7 @@ from collections import Counter
 from pathlib import Path
 
 PACOTE = "hefesto_dualsense4unix"
-TETO_DE_AREAS = 41
+TETO_DE_AREAS = 43
 A_DECIDIR = "a-decidir"
 A_MAO = "docs/data/mapa-da-suite-a-mao.csv"
 CABECALHO = ("arquivo", "area", "linhas", "testes", "primeira", "votos", "segunda", "votos_da_segunda", "origem")
@@ -106,6 +106,8 @@ PORTOES = (
     ("portao-processo", r"docs/process|check_colisao_de_sprints|enxuto|scripts/hooks|\.github/|gerar-painel"
      r"|gerar-indice-html|costurar"),
     ("portao-empacotamento", r"check_packaging_parity|build_deb|build_flatpak|build_appimage|flatpak/|pyproject"),
+    ("bancada-mapa", r"scripts/bancada/(?:mapa\.py|cenarios)"),
+    ("bancada-aparelho", r"scripts/bancada/(?:(?:som|corpo|olhos|jogo|controle|comparar|gravador|pousado)\.py|gravacoes)"),
     ("bancada", r"scripts/bancada"),
     ("catraca-da-suite", r"conftest|rodar-a-suite|mapa_da_suite|tests/unit|de_mentira"),
 )

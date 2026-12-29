@@ -1,0 +1,251 @@
+from __future__ import annotations
+
+import json
+import sys
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+CASA_RAIZ = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(CASA_RAIZ / "scripts"))
+
+from bancada import contrato, mapa
+from bancada.contrato import Aparelho, Cenario, Espera, MAPA, Passo, ler_cenario
+
+
+MAPA_CRUZ = mapa.Coisa("botao.cross", "entrada", "x.py", ("cabo", "radio"), ("dualsense", "xbox"))
+MAPA_TUDO = mapa.Pecas(frozenset({"controle.botao", "servico.modo"}), frozenset({"jogo.botao", "ipc.modo"}))
+MAPA_XBOX = (Passo("servico.modo", None, {"modo": "xbox"}), Espera("ipc.modo", None, "xbox"))
+MAPA_MESA = (Aparelho(1), Aparelho(2, "radio"))
+
+
+@pytest.fixture(scope="module")
+def mapa_coisas() -> list[mapa.Coisa]:
+    return mapa.fonte()
+
+
+def _mapa_aperta(em: int | None = 1, botao: str = "cross") -> Passo:
+    return Passo("controle.botao", em, {"botao": botao})
+
+
+def _mapa_cenario(*roteiro: Passo | Espera, nivel: str = "kernel", prova: tuple[str, ...] = ("botao.cross",)) -> Cenario:
+    return Cenario("um", prova, nivel, MAPA_MESA, roteiro)
+
+
+def _mapa_provados(*roteiro: Passo | Espera, **mais: str) -> set[tuple[str, str]]:
+    regra = mapa.regra_de(MAPA_CRUZ)
+    assert regra is not None
+    return mapa.pares_provados(MAPA_CRUZ, regra, _mapa_cenario(*roteiro, **mais))
+
+
+def test_mapa_o_da_arvore_e_o_da_fonte(mapa_coisas: list[mapa.Coisa]) -> None:
+    assert mapa.conferir(mapa_coisas) == []
+
+
+def test_mapa_cada_lista_do_produto_chega_ao_mapa(mapa_coisas: list[mapa.Coisa]) -> None:
+    from hefesto_dualsense4unix.core.evdev_reader import BOTOES_DO_EDGE, BOTOES_DO_LEITOR
+    from hefesto_dualsense4unix.core.modos import MODOS
+    from hefesto_dualsense4unix.core.trigger_effects import PRESET_FACTORIES
+    from hefesto_dualsense4unix.mods.porta import METODOS_DA_PORTA
+
+    chaves = {c.chave for c in mapa_coisas}
+    pedidas = {*(f"botao.{b}" for b in (*BOTOES_DO_LEITOR.values(), *BOTOES_DO_EDGE.values())),
+               *(f"modo.{m.chave}" for m in MODOS), *(f"efeito.gatilho.{g}" for g in PRESET_FACTORIES),
+               *(f"porta.{m}" for m in METODOS_DA_PORTA), "ipc.daemon.state_full", "tela.05-vibracao.parar",
+               "tela.todas.menu-desligar", "bandeja.sair", "cli.daemon.start", "maquina.suspende"}
+    assert pedidas <= chaves
+    assert {c.classe for c in mapa_coisas} == set(mapa.ORDEM)
+
+
+def test_mapa_o_que_nasce_sem_regra_ou_some_da_fonte_reprova() -> None:
+    nova = mapa.Coisa("coisa.nova", "entrada", "x.py")
+    linhas, descoberto, sem_corrida = mapa.montar([MAPA_CRUZ, nova], [], MAPA_TUDO)
+    assert descoberto == sem_corrida == 5
+    assert [r.split(":")[0] for r in mapa.ruins_das_linhas(linhas)] == ["coisa.nova"]
+    velho = mapa.em_csv(linhas)
+    assert mapa.ruins_do_arquivo(linhas, velho) == []
+    assert "botao.cross: está no mapa e saiu da fonte" in mapa.ruins_do_arquivo(linhas[1:], velho)
+    assert "coisa.nova: está na fonte e não no mapa" in mapa.ruins_do_arquivo(linhas, mapa.em_csv(linhas[:1]))
+
+
+def test_mapa_o_evento_sem_a_ancora_para_o_gerador(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(mapa, "EVENTOS_DA_MAQUINA", (("x", "core/events.py", "trecho que nunca existiu"),))
+    with pytest.raises(SystemExit, match="perdeu a âncora"):
+        list(mapa._da_maquina())
+
+
+def test_mapa_a_catraca_so_desce() -> None:
+    assert mapa.ruins_da_catraca(10, 10) == []
+    assert "o teto é 10" in mapa.ruins_da_catraca(11, 10)[0]
+    assert "baixe" in mapa.ruins_da_catraca(9, 10)[0]
+    assert mapa.ruins_das_corridas(10, 10) == []
+    assert "o teto é 10" in mapa.ruins_das_corridas(11, 10)[0]
+    assert "baixe" in mapa.ruins_das_corridas(9, 10)[0]
+
+
+@pytest.mark.parametrize("estado, soma, falta, sem_corrida", [
+    ("", "", "sem corrida em dualsense cabo", 4), ("reprovou", "hoje", "sem corrida em dualsense cabo", 4),
+    ("passou", "ontem", "a corrida é de outro conteúdo em dualsense cabo", 4), ("passou", "hoje", "", 3)])
+def test_mapa_so_a_corrida_que_passou_com_o_conteudo_de_hoje_conta(
+        estado: str, soma: str, falta: str, sem_corrida: int) -> None:
+    um = _mapa_cenario(_mapa_aperta(), Espera("jogo.botao", 1, "cross"))
+    corridas = mapa.corridas_de({"um": {"estado": estado, "soma": soma, "onde": "simulado"}} if estado else {}, {"um": "hoje"})
+    linhas, descoberto, sem = mapa.montar([MAPA_CRUZ], [um], MAPA_TUDO, corridas)
+    assert (descoberto, sem) == (3, sem_corrida)
+    assert linhas[0]["falta"].split("; ")[1:] == ([falta] if falta else [])
+
+
+def test_mapa_o_recibo_sem_cenario_reprova_e_sai_no_gerar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    recibo = {**dict.fromkeys(contrato.COLUNAS_DO_RECIBO, "x"), "cenario": "sumido"}
+    assert "gerar" in mapa.ruins_dos_recibos(["sumido", "um"], ["um"])[0]
+    for nome, vale in (("RECIBOS", tmp_path / "r.csv"), ("MAPA", tmp_path / "m.csv")):
+        monkeypatch.setattr(mapa, nome, vale)
+    contrato.gravar_recibos({"sumido": recibo}, tmp_path / "r.csv")
+    assert contrato.ler_recibos(tmp_path / "r.csv") == {"sumido": recibo}
+    monkeypatch.setattr(mapa, "fonte", lambda: [MAPA_CRUZ])
+    assert mapa.main(["gerar"]) == 0 and contrato.ler_recibos(tmp_path / "r.csv") == {}
+
+
+def test_mapa_o_coberto_se_conta_por_modo_transporte_e_lugar() -> None:
+    ve = Espera("jogo.botao", 1, "cross")
+    assert _mapa_provados(_mapa_aperta(), ve) == {("dualsense", "cabo")}
+    assert _mapa_provados(_mapa_aperta(2), replace(ve, em=2)) == {("dualsense", "radio")}
+    assert _mapa_provados(*MAPA_XBOX, _mapa_aperta(), ve) == {("xbox", "cabo")}
+    assert _mapa_provados(MAPA_XBOX[0], _mapa_aperta(), ve) == set()
+    assert _mapa_provados(_mapa_aperta(), *MAPA_XBOX, ve) == set()
+    assert _mapa_provados(_mapa_aperta(None), replace(ve, em=None)) == set()
+    assert _mapa_provados(_mapa_aperta(1), _mapa_aperta(2), replace(ve, em=None)) == {("dualsense", "radio")}
+
+
+@pytest.mark.parametrize("roteiro", [
+    (Espera("jogo.botao", 1, "cross"), _mapa_aperta()),
+    (_mapa_aperta(botao="circle"), Espera("jogo.botao", 1, "cross")),
+    (_mapa_aperta(), _mapa_aperta(botao="circle"), Espera("jogo.botao", 1, "circle")),
+    (_mapa_aperta(), Espera("luz.barra", 1, "cross")),
+    (_mapa_aperta(), Espera("jogo.botao", 1)),
+    (_mapa_aperta(), Espera("jogo.botao", 1, "cross", ausente=True)),
+    (_mapa_aperta(), Espera("jogo.botao", 2, "cross")),
+], ids=["antes", "outro-botao", "outro-depois", "outro-olho", "sem-valor", "ausente", "outro-lugar"])
+def test_mapa_citar_a_chave_sem_prova_la_reprova(roteiro: tuple[Passo | Espera, ...]) -> None:
+    assert _mapa_provados(*roteiro) == set()
+    assert "e não a prova" in mapa.ruins_dos_cenarios([MAPA_CRUZ], [_mapa_cenario(*roteiro)])[0]
+
+
+def test_mapa_o_cenario_cita_chave_do_mapa_e_o_de_cura_arrancada_nao_cobre() -> None:
+    bom = (_mapa_aperta(), Espera("jogo.botao", 1, "cross"))
+    diz = mapa.ruins_dos_cenarios([MAPA_CRUZ], [_mapa_cenario(*bom, prova=("botao.cross", "UMA-SPRINT-01"))])
+    assert diz == []
+    assert "não está no mapa" in mapa.ruins_dos_cenarios([MAPA_CRUZ], [_mapa_cenario(*bom, prova=("botao.nenhum",))])[0]
+    assert "nenhuma chave" in mapa.ruins_dos_cenarios([MAPA_CRUZ], [_mapa_cenario(*bom, prova=("UMA-SPRINT-01",))])[0]
+    assert mapa.ruins_dos_cenarios([MAPA_CRUZ], [_mapa_cenario(*bom, prova=("roteiro-3",))]) == []
+    arrancado = _mapa_cenario(Passo("casa.arranca"), *bom)
+    assert mapa.ruins_dos_cenarios([MAPA_CRUZ], [arrancado]) == []
+    assert _mapa_provados(Passo("casa.arranca"), *bom) == _mapa_provados(*bom, nivel="simulado") == set()
+
+
+def test_mapa_o_defeito_aberto_nao_cobre_e_o_nome_que_ninguem_tem_reprova() -> None:
+    bom = (_mapa_aperta(), Espera("jogo.botao", 1, "cross", morde=True))
+    aberto = replace(_mapa_cenario(*bom), reproduz="UMA-SPRINT-01")
+    assert _mapa_provados(*bom) == set() and mapa.ruins_dos_cenarios([MAPA_CRUZ], [aberto]) == []
+    falta = mapa.ruins_das_pecas([_mapa_cenario(Passo("servico.pula"), Espera("servico.modo", None, "x"))], MAPA_TUDO)
+    assert falta == ["um: nenhuma peça faz servico.pula", "um: nenhuma peça vê servico.modo"]
+    assert mapa.ruins_das_pecas([_mapa_cenario(Passo("mao.liga"), nivel="humano")], MAPA_TUDO) == []
+
+
+def test_mapa_a_falta_diz_a_peca_a_combinacao_e_o_suposto() -> None:
+    um = _mapa_cenario(_mapa_aperta(), Espera("jogo.botao", 1, "cross"))
+    linhas, descoberto, _ = mapa.montar([MAPA_CRUZ], [um], MAPA_TUDO, {"um": mapa.VALE})
+    assert (descoberto, linhas[0]["cenarios"]) == (3, "um")
+    assert linhas[0]["falta"] == "sem cenário em dualsense radio e xbox cabo e xbox radio"
+    assert "nenhuma peça faz" in mapa.montar([MAPA_CRUZ], [um], mapa.Pecas())[0][0]["falta"]
+    edge = replace(MAPA_CRUZ, chave="botao.fn_direito")
+    dito = replace(um, prova=(edge.chave,), roteiro=(_mapa_aperta(botao="fn_direito"), Espera("jogo.botao", 1, "x")))
+    assert mapa.montar([edge], [dito], MAPA_TUDO)[1] == 4
+    assert "a resposta do aparelho é suposta" in mapa.montar([edge], [], MAPA_TUDO)[0][0]["falta"]
+
+
+def test_mapa_as_pecas_saem_dos_modulos_vizinhos(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "dublada.py").write_text(
+        "class E:\n    gestos = frozenset({'a.faz'})\n\n\nclass O:\n    canais = frozenset({'a.ve'})\n\n\n"
+        "ESTIMULOS = (E,)\nOBSERVADORES: tuple = (O,)\n", encoding="utf-8")
+    (tmp_path / "outra.py").write_text("raise RuntimeError\n", encoding="utf-8")
+    monkeypatch.setattr("bancada.__path__", [str(tmp_path)])
+    assert mapa.pecas(tmp_path) == mapa.Pecas(frozenset({"a.faz"}), frozenset({"a.ve"}))
+
+
+def test_mapa_o_proximo_da_um_esqueleto_que_preenchido_cobre(mapa_coisas: list[mapa.Coisa], tmp_path: Path) -> None:
+    coisa, regra, faltam, _ = mapa.proximos(mapa_coisas, [], MAPA_TUDO)[0]
+    assert coisa.chave == "botao.cross"
+    vazio = tmp_path / "botao-cross.json"
+    vazio.write_text(json.dumps(mapa.esqueleto(coisa, regra, faltam)), encoding="utf-8")
+    assert mapa.ler_cenarios(tmp_path)[1] == [f"botao-cross.json: ainda tem {mapa.PREENCHER}"]
+    vazio.write_text(vazio.read_text(encoding="utf-8").replace(mapa.PREENCHER, "cross"), encoding="utf-8")
+    cheio = ler_cenario(vazio)
+    assert mapa.pares_provados(coisa, regra, cheio) == faltam == mapa.pares_de(coisa)
+    assert mapa.ruins_dos_cenarios(mapa_coisas, [cheio]) == []
+    assert mapa.proximos(mapa_coisas, [cheio], MAPA_TUDO)[0][0].chave != "botao.cross"
+
+
+def test_mapa_o_esqueleto_espera_o_servico_e_os_pads(mapa_coisas: list[mapa.Coisa]) -> None:
+    coisa, regra, faltam, _ = mapa.proximos(mapa_coisas, [], MAPA_TUDO)[0]
+    roteiro = mapa.esqueleto(coisa, regra, faltam)["roteiro"]
+    assert [i.get("faz", i.get("canal")) for i in roteiro[:5]] == [
+        "servico.sobe", "unidade.controles", "jogo.abre", "jogo.le", "controle.botao"]
+    assert (roteiro[1]["igual"], roteiro[3]["minimo"]) == (2, 2)
+
+
+def test_mapa_todo_esqueleto_cobre_o_que_promete(mapa_coisas: list[mapa.Coisa], tmp_path: Path) -> None:
+    um = tmp_path / "um.json"
+    for coisa in mapa_coisas:
+        regra = mapa.regra_de(coisa)
+        assert regra is not None, coisa.chave
+        if regra.nivel == "humano":
+            continue
+        um.write_text(json.dumps(mapa.esqueleto(coisa, regra, mapa.pares_de(coisa))), encoding="utf-8")
+        assert mapa.pares_provados(coisa, regra, ler_cenario(um)) == mapa.pares_de(coisa)
+
+
+def test_mapa_os_passos_tem_nivel_medida_e_o_porque() -> None:
+    texto = mapa.PASSOS.read_text(encoding="utf-8")
+    chaves = [linha.split(",")[0] for linha in MAPA.read_text(encoding="utf-8").splitlines()[1:]]
+    assert mapa.ruins_dos_passos(texto, chaves) == []
+    linhas = texto.splitlines()
+    assert len(linhas) == 74
+    assert "passos: a numeração pulou" in mapa.ruins_dos_passos("\n".join(linhas[:5] + linhas[6:]), chaves)
+    cru = "2,M0,1,mão,humano,botao.nenhum,,,"
+    diz = " ".join(mapa.ruins_dos_passos("\n".join([*linhas[:2], cru]), chaves))
+    assert all(x in diz for x in ("sem a medida", "sem dizer o que e por quê", "botao.nenhum, que não está"))
+
+
+PEDIDOS_XBOX = (Passo("servico.modo", None, {"modo": "xbox"}), Espera("ipc.modo", None, "xbox"))
+
+
+def _pedidos_provam(chave: str, *roteiro: Passo | Espera) -> set[tuple[str, str]]:
+    coisa = mapa.Coisa(chave, chave.split(".")[0], "x.py")
+    regra = mapa.regra_de(coisa)
+    assert regra is not None
+    return mapa.pares_provados(coisa, regra, Cenario("um", (chave,), "kernel", (Aparelho(1),), roteiro))
+
+
+def test_pedidos_o_modo_se_prova_trocando_e_a_janela_pela_varredura_inteira() -> None:
+    assert _pedidos_provam("modo.xbox", *PEDIDOS_XBOX) == {("", "")}
+    assert _pedidos_provam("modo.xbox", *PEDIDOS_XBOX, Passo("servico.modo", None, {"modo": "nintendo"})) == {("", "")}
+    fica = (Passo("servico.modo", None, {"modo": "dualsense"}), Espera("ipc.modo", None, "dualsense"))
+    assert _pedidos_provam("modo.dualsense", *fica) == _pedidos_provam("modo.nintendo", *PEDIDOS_XBOX) == set()
+    rato = (Passo("servico.modo", None, {"modo": "mouse_teclado"}), Espera("ipc.modo", None, "mouse_teclado"))
+    assert _pedidos_provam("modo.navegacao", *rato) == {("", "")}
+    fim = Espera("tela.reprova", None, "nada a reprovar")
+    assert _pedidos_provam("tela.05-vibracao.parar", Passo("tela.tudo"), fim) == {("", "")}
+    assert _pedidos_provam("tela.05-vibracao.parar", fim, Passo("tela.tudo")) == set()
+    assert _pedidos_provam("tela.05-vibracao.parar", Passo("tela.tudo"), Espera("tela.pecas", None, None, 1)) == set()
+
+
+def test_pedidos_a_resposta_suposta_do_aparelho_nao_cobre(monkeypatch: pytest.MonkeyPatch) -> None:
+    coisa = mapa.Coisa("modo.xbox", "modo", "x.py")
+    regra = mapa.regra_de(coisa)
+    assert regra is not None
+    um = Cenario("um", (coisa.chave,), "kernel", (Aparelho(1),), PEDIDOS_XBOX)
+    for origem, sobra in ((regra.origem, 0), (mapa.SUPOSTA, 1)):
+        monkeypatch.setattr(mapa, "regra_de", lambda _, origem=origem: replace(regra, origem=origem))
+        assert mapa.montar([coisa], [um], mapa.Pecas(frozenset(), frozenset()))[1] == sobra
