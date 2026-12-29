@@ -1,0 +1,36 @@
+{
+ "id": "som-a-saida-escolhida-some-e-volta-no-cabo",
+ "prova": ["audio.alto_falante"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "guarda": [
+  {"ficha": "som-saida", "o_que": "a saída do controle só entra na eleição da saída padrão quando é a escolhida agora"},
+  {"ficha": "som-saida", "o_que": "o vigia não aceita a escolha antiga do controle como destino da saída padrão"}
+ ],
+ "roteiro": [
+  {"faz": "som.escolhe", "em": 1},
+  {"canal": "som.saida_padrao", "igual": "controle", "ate_s": 20},
+  {"faz": "tempo.passa", "por_s": 3},
+  {"faz": "servico.modo", "valores": {"modo": "dualsense"}},
+  {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 15},
+  {"faz": "som.escolhe", "valores": {"saida": "outra"}},
+  {"canal": "som.saida_padrao", "igual": "outra", "ate_s": 20},
+  {"faz": "som.toca", "valores": {"sinal": "tom", "s": 12}, "por_s": 3},
+  {"faz": "som.saida_some", "valores": {"saida": "outra"}},
+  {"canal": "som.saida_padrao", "igual": "controle", "ausente": true, "ate_s": 5, "morde": true},
+  {"faz": "som.saida_volta", "valores": {"saida": "outra"}},
+  {"canal": "som.saida_padrao", "igual": "outra", "ate_s": 20},
+  {"faz": "servico.modo", "valores": {"modo": "xbox"}},
+  {"canal": "ipc.modo", "igual": "xbox", "ate_s": 15},
+  {"faz": "som.escolhe", "em": 1},
+  {"canal": "som.saida_padrao", "igual": "controle", "ate_s": 20},
+  {"faz": "tempo.passa", "por_s": 3},
+  {"faz": "som.escolhe", "valores": {"saida": "outra"}},
+  {"canal": "som.saida_padrao", "igual": "outra", "ate_s": 20},
+  {"faz": "som.toca", "valores": {"sinal": "tom", "s": 12}, "por_s": 3},
+  {"faz": "som.saida_some", "valores": {"saida": "outra"}},
+  {"canal": "som.saida_padrao", "igual": "controle", "ausente": true, "ate_s": 5, "morde": true},
+  {"faz": "som.saida_volta", "valores": {"saida": "outra"}},
+  {"canal": "som.saida_padrao", "igual": "outra", "ate_s": 20}
+ ]
+}
