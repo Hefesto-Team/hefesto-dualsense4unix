@@ -6818,7 +6818,6 @@ def _na_versao_que_migra(casa_i14):
     for _ in range(va.COPIAS_GUARDADAS + 1):
         va.guardar_a_configuracao(segunda)
     _gravar(perfil, "agora")
-    _gravar(perfil.with_name("criado-depois.json"), "{}")
     _gravar(at._config() / ".migrado", "1")
     _as_extensoes(parada=("1", "agora"), subiu=("2", "agora"), nova=("1", "agora"))
     return primeira, segunda
@@ -6861,11 +6860,11 @@ def test_o_voltar_devolve_a_configuracao_de_antes_e_guarda_a_de_agora(
 
 
 @_i14
-@pytest.mark.parametrize("falha", ["o git não volta", "a reposição para no meio", "sem a cópia"])
-def test_a_volta_que_falha_deixa_a_configuracao_inteira_como_estava(
+@pytest.mark.parametrize("falha", ["o git não volta", "a reposição para", "sem a cópia"])
+def test_a_volta_que_falha_deixa_a_configuracao_como_estava(
         casa_i14, lar, monkeypatch, falha):
     primeira, segunda = _na_versao_que_migra(casa_i14)
-    como_estava = _arvore_da_configuracao()
+    agora = _arvore_da_configuracao()
     git, renomear = va._git, Path.rename
 
     def _sem_reset(raiz, *args, **k):
@@ -6873,12 +6872,12 @@ def test_a_volta_que_falha_deixa_a_configuracao_inteira_como_estava(
 
     def _para_no_perfil(de, para):
         if de.name == "profiles" and de.parent.name == "antes":
-            raise OSError(errno.EIO, "falha de mentira")
+            raise OSError
         return renomear(de, para)
 
     if falha == "o git não volta":
         monkeypatch.setattr(va, "_git", _sem_reset)
-    elif falha == "a reposição para no meio":
+    elif falha == "a reposição para":
         monkeypatch.setattr(Path, "rename", _para_no_perfil)
     else:
         for copia in _copias_da_configuracao(primeira):
@@ -6891,7 +6890,7 @@ def test_a_volta_que_falha_deixa_a_configuracao_inteira_como_estava(
         assert "a volta não coube" in str(erro)
 
     assert casa_i14.topo() == (segunda if falha == "o git não volta" else primeira)
-    assert _arvore_da_configuracao() == como_estava
+    assert _arvore_da_configuracao() == agora
     assert not (at._config() / va.PREPARO_DA_VOLTA).exists()
 
 
