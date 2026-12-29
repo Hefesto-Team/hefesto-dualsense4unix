@@ -12,7 +12,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, ClassVar
 
-from bancada.contrato import FICHAS, RAIZ, Cenario, Leitura, Passo, a_mordida
+from bancada.contrato import RAIZ, REGRAS_DO_SOM, Cenario, Leitura, Passo, a_cura
 from bancada.dentro_da_vm.retrato import mudou, retrato
 
 QUEM = "bancada"
@@ -22,11 +22,9 @@ CORRIDA = Path(f"/run/user/{NUMERO}")
 UNIDADE = "hefesto-dualsense4unix.service"
 SESSAO = "sessao-da-bancada.service"
 SOQUETE = CORRIDA / "hefesto-dualsense4unix" / "hefesto-dualsense4unix.sock"
-MORDIDAS = RAIZ / FICHAS
 DO_LAR = (".config/hefesto-dualsense4unix", ".local/state/hefesto-dualsense4unix",
           ".local/share/hefesto-dualsense4unix", ".cache/hefesto-dualsense4unix",
           ".local/state/wireplumber")
-REGRAS_DO_SOM = "assets/wireplumber"
 PRAZO_DO_COMANDO_S = 60.0
 PASSO_DA_ESPERA_S = 0.05
 JANELA_DA_CPU_S = 1.0
@@ -127,13 +125,6 @@ def nomes_dos_nos(origem: Path = Path("/proc/bus/input/devices")) -> list[str]:
 
 def nos_virtuais() -> list[str]:
     return [n for n in nomes_dos_nos() if n.startswith(NOME_DA_CASA)]
-
-
-def a_cura(valores: Mapping[str, Any], mordidas: Path = MORDIDAS) -> tuple[str, str, str]:
-    if "ficha" not in valores:
-        return valores["arquivo"], valores["de"], valores["para"]
-    texto = (mordidas / f"{valores['ficha']}.json").read_text(encoding="utf-8")
-    return a_mordida(texto, valores["ficha"], valores["o_que"])
 
 
 def arrancar(raiz: Path, valores: Mapping[str, Any]) -> tuple[Path, bytes]:

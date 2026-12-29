@@ -10,6 +10,7 @@ import subprocess
 import sys
 import threading
 import time
+from dataclasses import replace
 from itertools import pairwise
 from pathlib import Path
 from types import SimpleNamespace
@@ -45,13 +46,17 @@ def test_casa_a_maquina_morta_e_nao_medida(tmp_path: Path, monkeypatch: Any) -> 
     assert "124" in relatos[0]["nota"]
     assert [("BANCADA_NUA=1" in p, sum(x.endswith(".json") for x in p)) for p in pedidos] == [
         (False, 1), (True, 1), (True, 1)]
+    monkeypatch.setattr(rodar, "lados_de", lambda cenario: {"depois": cenario, "antes": cenario})
+    relatos = rodar.rodar_na_vm([rodar.CENARIOS / f"{nomes[0]}.json"], 1, tmp_path)
+    assert [(r["lado"], r["estado"]) for r in relatos] == [("depois", NAO_MEDIDO), ("antes", NAO_MEDIDO)]
 
 
 def test_casa_os_cenarios_se_leem_e_a_cura_existe() -> None:
     for caminho in rodar.CENARIOS.glob("*.json"):
         cenario = ler_cenario(caminho)
         assert cenario.id == caminho.stem
-        for passo in (i for i in cenario.roteiro if getattr(i, "faz", "") == "casa.arranca"):
+        for passo in (i for lado in contrato.lados_de(cenario).values() for i in lado.roteiro
+                      if getattr(i, "faz", "") == "casa.arranca"):
             arquivo, de, _ = casa.a_cura(passo.valores)
             assert de in (CASA_RAIZ / arquivo).read_text()
     aqui = {n for n in rodar.MODULOS if (CASA_RAIZ / f"scripts/bancada/{n}.py").is_file()}
@@ -428,7 +433,8 @@ def test_contrato_o_nivel_que_nao_cabe_aqui_nem_monta(nivel: str, monkeypatch: A
 
 
 @pytest.mark.parametrize(("alvo", "resto", "marca", "arranca", "estado"), [
-    (REPROVOU, PASSOU, True, True, PASSOU), (PASSOU, PASSOU, True, True, REPROVOU),
+    (REPROVOU, PASSOU, True, True, rodar.MORDEU), (PASSOU, PASSOU, True, True, rodar.NAO_REPRODUZ),
+    (PASSOU, REPROVOU, False, True, rodar.MORDEU), (PASSOU, REPROVOU, True, True, REPROVOU),
     (REPROVOU, REPROVOU, True, True, REPROVOU), (NAO_MEDIDO, PASSOU, True, True, NAO_MEDIDO),
     (REPROVOU, PASSOU, True, False, ABERTO), (PASSOU, PASSOU, False, False, REPROVOU),
     (PASSOU, REPROVOU, False, False, ABERTO),
@@ -436,8 +442,85 @@ def test_contrato_o_nivel_que_nao_cabe_aqui_nem_monta(nivel: str, monkeypatch: A
 def test_contrato_o_defeito_aberto_acusa_quando_some(alvo: str, resto: str, marca: bool, arranca: bool, estado: str) -> None:
     juizos = [Veredito(Espera("resto"), resto), Veredito(Espera("alvo", morde=marca), alvo, porque="x")]
     cena = _contrato_cena(*[Passo("casa.arranca")] * arranca, juizos[0].espera, reproduz="O-DEFEITO-01")
-    assert rodar.o_estado(cena, juizos)[0] == estado
-    assert rodar.SAIDA[ABERTO] == 0
+    (lado,) = contrato.lados_de(cena)
+    assert lado == ("antes" if arranca else "depois")
+    assert rodar.o_estado(cena, juizos, lado)[0] == estado
+    assert rodar.PIOR[-1] == REPROVOU and set(rodar.PIOR) == rodar.SAIDA.keys() == rodar.DITO.keys()
+    assert (rodar.SAIDA[ABERTO], rodar.SAIDA[rodar.MORDEU], rodar.SAIDA[rodar.NAO_REPRODUZ]) == (0, 0, 1)
+
+
+CONTRATO_GUARDA = {"ficha": "f", "o_que": "a cura do som"}
+
+
+@pytest.fixture
+def contrato_ficha(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(contrato, "RAIZ", tmp_path)
+    (ficha := tmp_path / contrato.FICHAS / "f.json").parent.mkdir(parents=True)
+    ficha.write_text(json.dumps({"mordidas": [{"o_que": "a cura do som", "arquivo": "src/x.py", "de": "a", "para": "b"}]}))
+
+
+def _contrato_guarda(tmp_path: Path, *esperas: dict[str, Any], **mais: Any) -> Path:
+    cru = {"id": "c", "prova": ["x"], "nivel": "simulado", "mesa": [], "guarda": [CONTRATO_GUARDA],
+           "roteiro": [{"faz": "controle.botao", "em": 1}, *esperas]}
+    (tmp_path / "c.json").write_text(json.dumps(cru | mais), encoding="utf-8")
+    return tmp_path / "c.json"
+
+
+@pytest.mark.parametrize(("marcada", "outra", "antes", "nota"), [
+    ("sem a cura", "x", "mordeu", "a cura do som, em «jogo.botao»"), ("x", "x", "nao_reproduz", "passou em tudo"),
+    ("sem a cura", "sem a cura", "reprovou", "fora da espera"), (None, "x", "nao_medido", "não se mediu")])
+def test_contrato_a_guarda_roda_os_dois_lados_do_mesmo_roteiro(
+        tmp_path: Path, monkeypatch: Any, contrato_ficha: None, marcada: str | None, outra: str, antes: str, nota: str) -> None:
+    maos: list[_ContratoMao] = []
+
+    class Olho(_ContratoOlho):
+        canais = frozenset({"jogo.botao", "jogo.eixo", "unidade.vidas"})
+
+        def ler(self, canal: str, em: int | None, desde: float) -> list[Leitura]:
+            if canal == "unidade.vidas":
+                return [Leitura(canal, em, 2, 0.0)]
+            sem_a_cura = {"jogo.botao": marcada, "jogo.eixo": outra}[canal] if "casa.arranca" in maos[-1].feitos else "x"
+            if sem_a_cura is None:
+                raise OSError("o olho caiu")
+            return [Leitura(canal, em, sem_a_cura, 0.0)]
+
+    def juntar() -> Any:
+        maos.append(_ContratoMao())
+        return rodar.Pecas(maos[-1:], [Olho()])
+
+    monkeypatch.setattr(_ContratoMao, "gestos", frozenset({"controle.botao", "casa.arranca", "servico.reinicia", "tempo.passa"}))
+    monkeypatch.setattr(rodar, "juntar", juntar)
+    caminho = _contrato_guarda(tmp_path, {"canal": "jogo.botao", "igual": "x", "ate_s": 0, "morde": True},
+                               {"canal": "jogo.eixo", "igual": "x", "ate_s": 0})
+    relatos = rodar.rodar_aqui([caminho], 2, tmp_path / "r.jsonl")
+    assert [(r["lado"], r["estado"]) for r in relatos] == [("depois", PASSOU)] * 2 + [("antes", antes)] * 2
+    assert nota in relatos[-1]["nota"]
+    assert {(c["lado"], c["voltas"]) for c in rodar.fechar(relatos)["corridas"]} == {("depois", 2), ("antes", 2)}
+    assert maos[-1].feitos == ["casa.arranca", "servico.reinicia", "tempo.passa", *maos[0].feitos]
+
+
+def test_contrato_a_receita_do_lado_de_antes(tmp_path: Path, contrato_ficha: None) -> None:
+    def antes(cura: str, *roteiro: Passo) -> list[str]:
+        cena = _contrato_cena(*roteiro, Espera("x"))
+        lado = contrato.sem_as_curas(cena, [{"arquivo": cura, "de": "a", "para": "b"}] * 2)
+        assert lado.roteiro[len(lado.roteiro) - len(cena.roteiro):] == cena.roteiro
+        return [i.faz if isinstance(i, Passo) else i.canal for i in lado.roteiro[:-len(cena.roteiro)]]
+
+    reinicia = ["casa.arranca", "casa.arranca", "servico.reinicia", "unidade.vidas"]
+    assert antes("src/x.py") == [*reinicia, "tempo.passa"]
+    for regra in ("54.conf", "quem-ve.lua"):
+        assert antes(f"{contrato.REGRAS_DO_SOM}/{regra}") == [*reinicia, "som.reinicia", "tempo.passa"]
+    assert antes("src/x.py", Passo("servico.sobe")) == ["casa.arranca", "casa.arranca"]
+    so_um = _contrato_guarda(tmp_path, {"canal": "x", "ate_s": 5, "morde": True})
+    cena = ler_cenario(so_um)
+    assert rodar.o_teto_s([cena], 1) > rodar.o_teto_s([replace(cena, guarda=())] * 2, 1)
+
+
+def test_contrato_o_cenario_antigo_que_arranca_a_cura_corre_so_o_lado_de_antes() -> None:
+    lados = {a.stem: [*contrato.lados_de(cena)] for a in rodar.CENARIOS.glob("*.json")
+             if contrato.arranca_a_cura(cena := ler_cenario(a))}
+    assert [nome for nome, corre in lados.items() if corre != ["antes"]] == ["passo-12-subir-a-forca-nao-corta"]
+    assert lados["passo-12-subir-a-forca-nao-corta"] == ["depois"] and len(lados) > 1
 
 
 def test_contrato_o_veredito_que_muda_entre_as_vezes_reprova() -> None:
@@ -473,7 +556,7 @@ def test_contrato_so_o_cenario_que_engasgou_se_repete(monkeypatch: Any) -> None:
         fila = iter(relatos)
         monkeypatch.setattr(rodar, "relatar", lambda *_: dict(zip(
             ("estado", "esperas"), (lambda e, p: (e, [{"porque": p}]))(*next(fila)), strict=True)))
-        feito = rodar.sem_engasgo(_contrato_cena(CONTRATO_APERTA))
+        feito = rodar.sem_engasgo(_contrato_cena(CONTRATO_APERTA), "depois")
         return feito["estado"], feito["tentativas"]
 
     engasgo = (NAO_MEDIDO, f"{rodar.ENGASGOU}: 40%")
@@ -498,9 +581,14 @@ def test_contrato_so_a_falha_guarda_o_diario_e_mascarado(monkeypatch: Any) -> No
     ({"roteiro": [{"canal": "x", "prazo": 1}]}, "no roteiro: prazo"),
     ({"roteiro": [{"canal": "x", "morde": True}]}, "«reproduz»"), ({"nivel": "humano"}, "«porque»"),
     ({"roteiro": [{"faz": "controle.perda", "por_s": 4}]}, "«controle.perda» não usa «por_s»"),
+    ({"guarda": [{"ficha": "nao-ha", "o_que": "x"}]}, "mordida que não existe"),
+    ({"guarda": [{"ficha": "f", "o_que": "não há"}]}, "mordida que não existe"),
+    ({"guarda": [{"ficha": "f"}]}, "«ficha» e «o_que»"), ({"guarda": [CONTRATO_GUARDA]}, "pede «morde»"),
+    ({"guarda": [CONTRATO_GUARDA], "reproduz": "X-01"}, "não anda com «reproduz»"),
+    ({"guarda": [CONTRATO_GUARDA], "roteiro": [{"faz": "casa.arranca"}, {"canal": "x"}]}, "nem com «casa.arranca»"),
 ])
 def test_contrato_o_cenario_com_chave_a_mais_ou_a_menos_e_recusado(
-        tmp_path: Path, mais: dict, motivo: str) -> None:
+        tmp_path: Path, contrato_ficha: None, mais: dict, motivo: str) -> None:
     cru = {"id": "c", "prova": ["x"], "nivel": "simulado", "mesa": [], "roteiro": [{"canal": "x"}]}
     (tmp_path / "c.json").write_text(json.dumps(cru | mais))
     with pytest.raises(ValueError, match=motivo):
@@ -1466,13 +1554,19 @@ def test_mapa_o_produto_e_o_que_a_maquina_recebe_e_decide_o_resultado(recibo_arv
         _recibo_guarda(recibo_arvore, nome, "TETO = 1")
         assert somas() == antes, nome
     _recibo_guarda(recibo_arvore, RECIBO_FICHA, json.dumps(
-        {"mordidas": [{"o_que": "a cura", "arquivo": "src/x.py", "de": "1", "para": "3"}, {"o_que": "outra"}]}))
+        {"mordidas": [{"o_que": "a cura", "arquivo": "src/x.py", "de": "1", "para": "3"}]}))
     mordida = somas()
     assert mordida[0] == antes[0] and mordida[1] != antes[1]
     for nome in ("src/x.py", "assets/a.conf", "scripts/bancada/rodar.py", "install.sh"):
         velha = somas()
         _recibo_guarda(recibo_arvore, nome, "mudou")
         assert all(a != b for a, b in zip(somas(), velha, strict=True)), nome
+    cru = json.loads((recibo_arvore / RECIBO_CENARIO).read_text())
+    velha = somas()
+    _recibo_guarda(recibo_arvore, RECIBO_CENARIO, json.dumps({**cru, "guarda": [{"ficha": "f", "o_que": "outra"}]}))
+    assert somas()[0] == velha[0] and somas()[1] == ""
+    _recibo_guarda(recibo_arvore, RECIBO_CENARIO, json.dumps({**cru, "roteiro": [], "guarda": [{"ficha": "f", "o_que": "a cura"}]}))
+    assert somas() == velha
     _recibo_guarda(recibo_arvore, RECIBO_FICHA, '{"mordidas": []}')
     assert somas()[0] and somas()[1] == ""
 

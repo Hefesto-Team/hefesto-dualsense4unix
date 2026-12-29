@@ -94,7 +94,7 @@
   {
    "o_que": "o cenário de cura arrancada não conta como coberto",
    "arquivo": "scripts/bancada/mapa.py",
-   "de": " or cenario.nivel == \"humano\" or arrancado(cenario):",
+   "de": " or cenario.nivel == \"humano\" or arranca_a_cura(cenario):",
    "para": " or cenario.nivel == \"humano\":",
    "antigos": []
   },
@@ -108,8 +108,8 @@
   {
    "o_que": "o defeito aberto não é acusado de não provar",
    "arquivo": "scripts/bancada/mapa.py",
-   "de": "arrancado(cenario) or cenario.reproduz or",
-   "para": "arrancado(cenario) or",
+   "de": "arranca_a_cura(cenario) or cenario.reproduz or",
+   "para": "arranca_a_cura(cenario) or",
    "antigos": []
   },
   {

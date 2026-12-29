@@ -66,8 +66,8 @@
   {
    "o_que": "o defeito aberto não some no verde",
    "arquivo": "scripts/bancada/rodar.py",
-   "de": "        ABERTO, f\"{cenario.reproduz}, em «{onde}»\")",
-   "para": "        PASSOU, \"\")",
+   "de": "return (MORDEU if lado == ANTES else ABERTO), f\"{defeito}",
+   "para": "return (MORDEU if lado == ANTES else PASSOU), f\"{defeito}",
    "antigos": []
   },
   {
@@ -1786,10 +1786,101 @@
    "de": "        chave = (relato[\"cenario\"], relato.get(\"lado\", DEPOIS))\n",
    "para": "        chave = (relato[\"cenario\"], DEPOIS)\n",
    "antigos": []
+  },
+  {
+   "o_que": "a guarda que cita mordida que não existe é recusada",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "        try:\n            a_cura(cura)\n",
+   "para": "        try:\n            pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a guarda sem espera marcada é recusada",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "    if not any(isinstance(i, Espera) and i.morde for i in cenario.roteiro):\n",
+   "para": "    if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a guarda não anda com o defeito aberto nem com a cura já arrancada",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "    if cenario.reproduz or arranca_a_cura(cenario):\n",
+   "para": "    if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o cenário com guarda corre os dois lados",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "        return {DEPOIS: cenario, ANTES: sem_as_curas(cenario, cenario.guarda)}\n",
+   "para": "        return {DEPOIS: cenario}\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o lado de antes que passa em tudo não reproduz",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "    if lado == ANTES and all(j.passou for j in juizos):\n",
+   "para": "    if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a cura arrancada que morde não sai como defeito aberto",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "return (MORDEU if lado == ANTES else ABERTO), f\"{defeito}",
+   "para": "return ABERTO, f\"{defeito}",
+   "antigos": []
+  },
+  {
+   "o_que": "o cenário antigo de cura arrancada corre só o lado de antes",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "    return {ANTES if cenario.reproduz and arranca_a_cura(cenario) else DEPOIS: cenario}\n",
+   "para": "    return {DEPOIS: cenario}\n",
+   "antigos": []
+  },
+  {
+   "o_que": "arrancar por preparo, sem defeito dito, não é prova vermelha",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "{ANTES if cenario.reproduz and arranca_a_cura(cenario) else",
+   "para": "{ANTES if arranca_a_cura(cenario) else",
+   "antigos": []
+  },
+  {
+   "o_que": "a receita reinicia o serviço que já está de pé",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "    if not sobe:\n        antes += [",
+   "para": "    if False:\n        antes += [",
+   "antigos": []
+  },
+  {
+   "o_que": "a receita reinicia o som quando a cura mora nas regras dele",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "    if any(a_cura(cura)[0].startswith(f\"{REGRAS_DO_SOM}/\") for cura in curas):\n",
+   "para": "    if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o prazo da máquina conta os dois lados",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "for c in cenarios for variante in lados_de(c).values())",
+   "para": "for c in cenarios for variante in [c])",
+   "antigos": []
+  },
+  {
+   "o_que": "a máquina que caiu diz o lado que faltou",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "for c in cenarios for lado in lados_de(c)):\n",
+   "para": "for c in cenarios for lado in [\"depois\"]):\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a guarda entra no produto do lado de antes",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "for c in (*arrancadas, *cru.get(\"guarda\", ()))]\n",
+   "para": "for c in arrancadas]\n",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 111747,
-  "porque": "em 28/12/2026 a bancada se partiu em três áreas, e o teto desceu de 164766 para o que ficou nesta: o corredor, a porta e as peças do sistema; no mesmo dia, o dublê da conferência do mapa passou a devolver também as duas contas: 106802; no mesmo dia, o recibo da bancada passou a dizer o produto, as voltas e o lado, com três provas novas"
+  "valor": 117663,
+  "porque": "em 28/12/2026 a bancada se partiu em três áreas, e o teto desceu de 164766 para o que ficou nesta: o corredor, a porta e as peças do sistema; no mesmo dia, o dublê da conferência do mapa passou a devolver também as duas contas: 106802; no mesmo dia, o recibo da bancada passou a dizer o produto, as voltas e o lado, com três provas novas; com o cenário que nomeia a cura que guarda e corre os dois lados, 5 provas a mais"
  }
 }

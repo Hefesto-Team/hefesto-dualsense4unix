@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(1, str(Path(__file__).resolve().parents[2] / "src"))
 
 from bancada.contrato import (
+    ANTES,
     CENARIOS,
     DEPOIS,
     ESTADOS,
@@ -42,6 +43,7 @@ from bancada.contrato import (
     a_promover,
     guardar_recibos,
     julgar,
+    lados_de,
     ler_cenario,
     ler_recibos,
     recibos_das_voltas,
@@ -51,9 +53,12 @@ from bancada.contrato import (
 
 PASSOU, REPROVOU, NAO_MEDIDO = ESTADOS
 ABERTO = "defeito_aberto"
-PIOR = (PASSOU, ABERTO, NAO_MEDIDO, REPROVOU)
-DITO = {PASSOU: "passou", ABERTO: "defeito aberto", NAO_MEDIDO: "não medido", REPROVOU: "reprovou"}
-SAIDA = {PASSOU: 0, ABERTO: 0, REPROVOU: 1, NAO_MEDIDO: 3}
+MORDEU = "mordeu"
+NAO_REPRODUZ = "nao_reproduz"
+PIOR = (PASSOU, MORDEU, ABERTO, NAO_MEDIDO, NAO_REPRODUZ, REPROVOU)
+DITO = {PASSOU: "passou", MORDEU: "mordeu", ABERTO: "defeito aberto", NAO_MEDIDO: "não medido",
+        NAO_REPRODUZ: "não reproduz", REPROVOU: "reprovou"}
+SAIDA = {PASSOU: 0, MORDEU: 0, ABERTO: 0, REPROVOU: 1, NAO_REPRODUZ: 1, NAO_MEDIDO: 3}
 MODULOS = ("casa", "controle", "olhos", "jogo", "som", "tela", "pedidos", "pousado",
            "extra_m0m6", "extra_m1", "extra_m2", "extra_m3", "extra_m4m5", "extra_ar", "extra_proton")
 OUTRO_CONTRATO = "scripts.bancada.contrato"
@@ -318,24 +323,25 @@ class Ensaio:
             self.juizos[n] = replace(juizo, estado=NAO_MEDIDO, porque=porque)
 
 
-def o_estado(cenario: Cenario, juizos: Sequence[Veredito]) -> tuple[str, str]:
-    if not cenario.reproduz:
+def o_estado(cenario: Cenario, juizos: Sequence[Veredito], lado: str) -> tuple[str, str]:
+    if lado == DEPOIS and not cenario.reproduz:
         return pior(j.estado for j in juizos), cenario.porque
+    defeito = cenario.reproduz or ", ".join(cura["o_que"] for cura in cenario.guarda)
     if any(j.estado == NAO_MEDIDO for j in juizos):
-        return NAO_MEDIDO, f"o defeito {cenario.reproduz} não se mediu"
+        return NAO_MEDIDO, f"o defeito {defeito} não se mediu"
+    if lado == ANTES and all(j.passou for j in juizos):
+        return NAO_REPRODUZ, "a cura saiu e o cenário passou em tudo"
     marcados = [j for j in juizos if j.espera.morde]
     if marcados and not all(j.passou or j.espera.morde for j in juizos):
         return REPROVOU, "reprovou fora da espera em que o defeito aparece"
-    arrancada = any(isinstance(i, Passo) and i.faz == "casa.arranca" for i in cenario.roteiro)
     if any(j.passou for j in marcados) or all(j.passou for j in juizos):
-        return REPROVOU, ("a cura saiu e o cenário não morde" if arrancada else
-                          f"{cenario.reproduz} não aparece mais: tire a marca «reproduz»")
+        return REPROVOU, ("a cura saiu e só parte das esperas marcadas reprovou" if lado == ANTES else
+                          f"{defeito} não aparece mais: tire a marca «reproduz»")
     onde = ", ".join(dict.fromkeys(j.espera.canal for j in juizos if not j.passou))
-    return (PASSOU, f"mordeu em «{onde}»") if arrancada else (
-        ABERTO, f"{cenario.reproduz}, em «{onde}»")
+    return (MORDEU if lado == ANTES else ABERTO), f"{defeito}, em «{onde}»"
 
 
-def relatar(cenario: Cenario, pecas: Pecas) -> dict[str, Any]:
+def relatar(cenario: Cenario, pecas: Pecas, lado: str = DEPOIS) -> dict[str, Any]:
     comecou = time.monotonic()
     ensaio = Ensaio(cenario, pecas)
     diarios: list[str] = []
@@ -360,7 +366,7 @@ def relatar(cenario: Cenario, pecas: Pecas) -> dict[str, Any]:
         vigia.join()
         for olho in pecas.observadores:
             vars(olho).pop("parar", None)
-    estado, nota = o_estado(cenario, juizos)
+    estado, nota = o_estado(cenario, juizos, lado)
     medidos: dict[str, Any] = {}
     if cenario.nivel == "kernel" and not motivo_do_nivel(cenario):
         medidos["modulos"], outro = os_modulos_medidos(saida := Path(os.environ["BANCADA_SAIDA"]))
@@ -368,7 +374,7 @@ def relatar(cenario: Cenario, pecas: Pecas) -> dict[str, Any]:
         if outro and os.environ.get("BANCADA_NUA") != "1":
             estado, nota = NAO_MEDIDO, outro
     relato = {
-        "cenario": cenario.id, "nivel": cenario.nivel, "prova": list(cenario.prova),
+        "cenario": cenario.id, "lado": lado, "nivel": cenario.nivel, "prova": list(cenario.prova),
         "estado": estado, "nota": nota, "levou_s": round(time.monotonic() - comecou, 2),
         "passos": ensaio.passos, "faltam": pecas.faltam,
         **medidos,
@@ -414,12 +420,12 @@ def dizer(relato: dict[str, Any]) -> None:
     nota = f" ({relato['nota']})" if relato["nota"] else ""
     if relato.get("tentativas", 1) > 1:
         nota += f" na {relato['tentativas']}ª tentativa"
-    print(f"{DITO[relato['estado']].upper():<10} {relato['cenario']}{nota} [{relato['levou_s']:g} s]",
+    print(f"{DITO[relato['estado']].upper():<10} {relato['cenario']} ({relato['lado']}){nota} [{relato['levou_s']:g} s]",
           flush=True)
 
 
-def nao_medido(cenario: Cenario, porque: str) -> dict[str, Any]:
-    return {"cenario": cenario.id, "nivel": cenario.nivel, "prova": list(cenario.prova),
+def nao_medido(cenario: Cenario, porque: str, lado: str) -> dict[str, Any]:
+    return {"cenario": cenario.id, "lado": lado, "nivel": cenario.nivel, "prova": list(cenario.prova),
             "estado": NAO_MEDIDO, "nota": porque, "levou_s": 0.0, "passos": [], "faltam": {},
             "esperas": []}
 
@@ -438,7 +444,7 @@ def escolher(nomes: Sequence[str], todos: bool, nivel: str | None, pasta: Path) 
 
 def o_teto_s(cenarios: Iterable[Cenario], vezes: int) -> int:
     soma = sum(FOLGA_POR_CENARIO_S + sum(i.por_s if isinstance(i, Passo) else i.ate_s
-                                         for i in c.roteiro) for c in cenarios)
+                                         for i in variante.roteiro) for c in cenarios for variante in lados_de(c).values())
     return math.ceil(FOLGA_DA_MAQUINA_S + vezes * TENTATIVAS_NO_ENGASGO * soma)
 
 
@@ -447,9 +453,9 @@ def engasgou(relato: dict[str, Any]) -> bool:
         e["porque"].startswith(ENGASGOU) for e in relato.get("esperas", ()))
 
 
-def sem_engasgo(cenario: Cenario) -> dict[str, Any]:
+def sem_engasgo(cenario: Cenario, lado: str) -> dict[str, Any]:
     for tentativa in range(1, TENTATIVAS_NO_ENGASGO + 1):
-        relato = {**relatar(cenario, juntar()), "tentativas": tentativa}
+        relato = {**relatar(cenario, juntar(), lado), "tentativas": tentativa}
         if not engasgou(relato):
             break
     return relato
@@ -459,9 +465,8 @@ def rodar_aqui(caminhos: Sequence[Path], vezes: int, relatorio: Path) -> list[di
     relatos = []
     with relatorio.open("a", encoding="utf-8") as saida:
         for caminho in caminhos:
-            cenario = ler_cenario(caminho)
-            for _ in range(vezes):
-                cru = mascarado(sem_engasgo(cenario))
+            for lado, cenario in (par for par in lados_de(ler_cenario(caminho)).items() for _ in range(vezes)):
+                cru = mascarado(sem_engasgo(cenario, lado))
                 saida.write(cru + "\n")
                 saida.flush()
                 os.fsync(saida.fileno())
@@ -503,12 +508,12 @@ def numa_maquina(caminhos: Sequence[Path], vezes: int, pasta: Path,
     relatos = [json.loads(x) for x in linhas]
     for relato in relatos:
         dizer(relato)
-    for cenario in cenarios:
-        faltam = vezes - sum(1 for r in relatos if r["cenario"] == cenario.id)
+    for cenario, lado in ((c, lado) for c in cenarios for lado in lados_de(c)):
+        faltam = vezes - sum(1 for r in relatos if (r["cenario"], r["lado"]) == (cenario.id, lado))
         for _ in range(faltam):
             relatos.append(json.loads(mascarado(nao_medido(
                 cenario, f"a máquina virtual saiu com {feito.returncode} e {len(linhas)} relatos, sem o "
-                         f"deste cenário: {feito.stdout[-300:]}"))))
+                         f"deste cenário: {feito.stdout[-300:]}", lado))))
             dizer(relatos[-1])
     return relatos
 

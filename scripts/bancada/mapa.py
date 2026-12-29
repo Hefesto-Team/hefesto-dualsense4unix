@@ -24,7 +24,6 @@ if __package__ in (None, ""):
 
 from bancada.contrato import (
     CENARIOS,
-    CURA_ARRANCADA,
     DEPOIS,
     MAPA,
     NIVEIS,
@@ -35,6 +34,7 @@ from bancada.contrato import (
     Passo,
     Produto,
     a_promover,
+    arranca_a_cura,
     diz_a_maquina,
     gravar_recibos,
     ler_cenario,
@@ -471,7 +471,7 @@ def _da_varredura(roteiro: Iterable[Passo | Espera]) -> bool:
 
 
 def pares_provados(coisa: Coisa, regra: Regra, cenario: Cenario) -> set[tuple[str, str]]:
-    if NIVEIS.index(cenario.nivel) < NIVEIS.index(regra.nivel) or cenario.nivel == "humano" or arrancado(cenario):
+    if NIVEIS.index(cenario.nivel) < NIVEIS.index(regra.nivel) or cenario.nivel == "humano" or arranca_a_cura(cenario):
         return set()
     if coisa.classe in DA_VARREDURA and _da_varredura(cenario.roteiro):
         return pares_de(coisa)
@@ -514,10 +514,6 @@ def pares_provados(coisa: Coisa, regra: Regra, cenario: Cenario) -> set[tuple[st
 
 def _no_mapa(modo: str) -> str:
     return next((chave for chave, nome in NO_SERVICO.items() if nome == modo), modo)
-
-
-def arrancado(cenario: Cenario) -> bool:
-    return any(isinstance(i, Passo) and i.faz == CURA_ARRANCADA for i in cenario.roteiro)
 
 
 def _tem_criterio(espera: Espera) -> bool:
@@ -600,7 +596,7 @@ def ruins_dos_cenarios(coisas: Sequence[Coisa], cenarios: Sequence[Cenario]) -> 
     por_chave = {c.chave: c for c in coisas}
     diz = []
     for cenario in cenarios:
-        cobre = not (arrancado(cenario) or cenario.reproduz or cenario.nivel == "humano")
+        cobre = not (arranca_a_cura(cenario) or cenario.reproduz or cenario.nivel == "humano")
         do_mapa = [p for p in cenario.prova if not DE_FORA_DO_MAPA.fullmatch(p)]
         if not do_mapa and not any(DO_ROTEIRO.fullmatch(p) for p in cenario.prova):
             diz.append(f"{cenario.id}: não cita nenhuma chave do mapa nem passo do roteiro em «prova»")

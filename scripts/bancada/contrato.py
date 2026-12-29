@@ -7,7 +7,7 @@ import os
 import re
 import subprocess
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field, fields, replace
 from functools import cached_property
 from pathlib import Path
 from typing import Any, Literal, Protocol, runtime_checkable
@@ -25,6 +25,8 @@ DO_PRODUTO = ("src/", "assets/", "scripts/")
 FORA_DO_PRODUTO = ("scripts/bancada/cenarios/", "scripts/bancada/roteiros/", "scripts/bancada/mapa.py")
 FICHAS = "tests/mordidas"
 CURA_ARRANCADA = "casa.arranca"
+REGRAS_DO_SOM = "assets/wireplumber"
+ASSENTA_S = 20.0
 Chave = tuple[str, str]
 Recibos = dict[Chave, dict[str, str]]
 NA_MAQUINA = "máquina virtual"
@@ -81,6 +83,7 @@ class Cenario:
     jogo: str = ""
     reproduz: str = ""
     porque: str = ""
+    guarda: tuple[Mapping[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -166,6 +169,56 @@ def _solta_o_teto(cenario: str, item: Passo | Espera) -> bool:
             and (cenario, item.canal) not in TETOS_A_TROCAR)
 
 
+def a_mordida(texto_da_ficha: str, ficha: str, o_que: str) -> tuple[str, str, str]:
+    for m in json.loads(texto_da_ficha)["mordidas"]:
+        if m["o_que"] == o_que:
+            return m["arquivo"], m["de"], m["para"]
+    raise LookupError(f"a ficha {ficha} não tem «{o_que}»")
+
+
+def a_cura(valores: Mapping[str, Any]) -> tuple[str, str, str]:
+    if "ficha" not in valores:
+        return valores["arquivo"], valores["de"], valores["para"]
+    texto = (RAIZ / FICHAS / f"{valores['ficha']}.json").read_text(encoding="utf-8")
+    return a_mordida(texto, valores["ficha"], valores["o_que"])
+
+
+def _guarda(cenario: Cenario, onde: str) -> None:
+    for cura in cenario.guarda:
+        if not isinstance(cura, dict) or cura.keys() != {"ficha", "o_que"}:
+            raise ValueError(f"cada cura de «guarda» diz «ficha» e «o_que», e mais nada: {onde}")
+        try:
+            a_cura(cura)
+        except (LookupError, OSError) as erro:
+            raise ValueError(f"«guarda» cita uma mordida que não existe em {onde}: {erro}") from erro
+    if cenario.reproduz or arranca_a_cura(cenario):
+        raise ValueError(f"«guarda» arranca a cura sozinha e não anda com «reproduz» nem com «{CURA_ARRANCADA}»: {onde}")
+    if not any(isinstance(i, Espera) and i.morde for i in cenario.roteiro):
+        raise ValueError(f"«guarda» pede «morde» na espera em que o defeito aparece: {onde}")
+
+
+def arranca_a_cura(cenario: Cenario) -> bool:
+    return any(isinstance(i, Passo) and i.faz == CURA_ARRANCADA for i in cenario.roteiro)
+
+
+def sem_as_curas(cenario: Cenario, curas: Sequence[Mapping[str, Any]]) -> Cenario:
+    antes: list[Passo | Espera] = [Passo(CURA_ARRANCADA, valores=cura) for cura in curas]
+    sobe = any(isinstance(i, Passo) and i.faz == "servico.sobe" for i in cenario.roteiro)
+    if not sobe:
+        antes += [Passo("servico.reinicia"), Espera("unidade.vidas", minimo=2, ate_s=30.0)]
+    if any(a_cura(cura)[0].startswith(f"{REGRAS_DO_SOM}/") for cura in curas):
+        antes.append(Passo("som.reinicia"))
+    if not sobe:
+        antes.append(Passo("tempo.passa", por_s=ASSENTA_S))
+    return replace(cenario, roteiro=(*antes, *cenario.roteiro))
+
+
+def lados_de(cenario: Cenario) -> dict[str, Cenario]:
+    if cenario.guarda:
+        return {DEPOIS: cenario, ANTES: sem_as_curas(cenario, cenario.guarda)}
+    return {ANTES if cenario.reproduz and arranca_a_cura(cenario) else DEPOIS: cenario}
+
+
 def ler_cenario(caminho: Path) -> Cenario:
     onde = caminho.name
     cru = _conhecidas(json.loads(caminho.read_text(encoding="utf-8")), Cenario, onde)
@@ -177,12 +230,16 @@ def ler_cenario(caminho: Path) -> Cenario:
     if solto := next((i.canal for i in roteiro if isinstance(i, Espera) and _solta_o_teto(cru["id"], i)), ""):
         raise ValueError(f"«{solto}» muda enquanto se lê, e o teto sozinho para na primeira leitura; use «ausente» com "
                          f"o piso logo acima do teto: {onde}")
-    if not cru.get("reproduz") and any(isinstance(i, Espera) and i.morde for i in roteiro):
-        raise ValueError(f"«morde» só vale no cenário que diz o defeito em «reproduz»: {onde}")
+    if not (cru.get("reproduz") or cru.get("guarda")) and any(isinstance(i, Espera) and i.morde for i in roteiro):
+        raise ValueError(f"«morde» só vale no cenário que diz o defeito em «reproduz» ou a cura em «guarda»: {onde}")
     if cru["nivel"] == "humano" and not cru.get("porque"):
         raise ValueError(f"o cenário que pede uma pessoa diz por quê em «porque»: {onde}")
     mesa = tuple(Aparelho(**_conhecidas(a, Aparelho, f"{onde}, na mesa")) for a in cru["mesa"])
-    return Cenario(**{**cru, "prova": tuple(cru["prova"]), "mesa": mesa, "roteiro": roteiro})
+    cenario = Cenario(**{**cru, "prova": tuple(cru["prova"]), "mesa": mesa, "roteiro": roteiro,
+                         "guarda": tuple(cru.get("guarda", ()))})
+    if "guarda" in cru:
+        _guarda(cenario, onde)
+    return cenario
 
 
 def soma_do_cenario(texto: str) -> str:
@@ -191,13 +248,6 @@ def soma_do_cenario(texto: str) -> str:
 
 def somas_dos_cenarios(pasta: Path = CENARIOS) -> dict[str, str]:
     return {a.stem: soma_do_cenario(a.read_text(encoding="utf-8")) for a in pasta.glob("**/*.json")}
-
-
-def a_mordida(texto_da_ficha: str, ficha: str, o_que: str) -> tuple[str, str, str]:
-    for m in json.loads(texto_da_ficha)["mordidas"]:
-        if m["o_que"] == o_que:
-            return m["arquivo"], m["de"], m["para"]
-    raise LookupError(f"a ficha {ficha} não tem «{o_que}»")
 
 
 def git(*pede: str) -> str:
@@ -237,8 +287,8 @@ class Produto:
 
     def _mordidas(self, cenario: str) -> list[tuple[str, str, str]]:
         cru = json.loads(self.cenario(cenario))
-        citadas = [i["valores"] for i in cru["roteiro"] if i.get("faz") == CURA_ARRANCADA and "ficha" in i["valores"]]
-        return [a_mordida(self._texto(f"{FICHAS}/{c['ficha']}.json"), **c) for c in citadas]
+        arrancadas = [i["valores"] for i in cru["roteiro"] if i.get("faz") == CURA_ARRANCADA and "ficha" in i["valores"]]
+        return [a_mordida(self._texto(f"{FICHAS}/{c['ficha']}.json"), **c) for c in (*arrancadas, *cru.get("guarda", ()))]
 
     def __call__(self, cenario: str, lado: str) -> str:
         partes = [f"{dito}\t{caminho}" for caminho, dito in sorted(self._arquivos.items()) if decide_o_resultado(caminho)]
