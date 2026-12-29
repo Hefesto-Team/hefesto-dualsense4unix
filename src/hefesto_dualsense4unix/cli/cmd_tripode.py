@@ -65,7 +65,8 @@ def cmd_repetir(
     registro: Annotated[Path | None, typer.Option(
         metavar="ARQUIVO", help="O registro de estímulos; sem isto, o do serviço.")] = None,
     ate: Annotated[str, typer.Option(
-        metavar="INSTANTE", help="O fim do trecho, como 2026-12-28T21:30:00; sem isto, até agora.")] = "",
+        metavar="INSTANTE",
+        help="O fim do trecho, como 2026-12-28T21:30:00; sem isto, até agora.")] = "",
     diario: Annotated[Path | None, typer.Option(
         metavar="ARQUIVO", help="Traz as esperas candidatas do intervalo.")] = None,
 ) -> None:
