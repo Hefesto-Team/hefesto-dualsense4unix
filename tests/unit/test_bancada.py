@@ -1716,6 +1716,65 @@ def test_tripode_a_camada_do_mapa_diz_a_tela_que_importa_o_modulo(
     assert rc == 2 and "nada" in dito["erro"]
 
 
+def test_tripode_o_cenario_alcancado_pede_o_recibo_verde_do_produto_de_hoje(
+        tripode_arvore: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (pasta := tmp_path / "recibos").mkdir()
+    pede = ("conferir", "--base", "HEAD~1", "--recibos", str(pasta))
+
+    def recibo(nome: str, lado: str, **mais: Any) -> dict[str, Any]:
+        produto = contrato.Produto()
+        return {"cenario": nome, "lado": lado, "soma": contrato.soma_do_cenario(produto.cenario(nome)), "commit": produto.commit,
+                "produto": produto(nome, lado), "estado": contrato.VERDE[lado], "voltas": 3, "data": "2026-12-29",
+                "onde": "máquina virtual no PC (sem módulo)", **mais}
+
+    def pares(lista: list[dict[str, str]]) -> list[tuple[str, str]]:
+        return [(x["cenario"], x["lado"]) for x in lista]
+
+    def com(*recibos: dict[str, Any], arquivo: Path = pasta / "a.csv") -> tuple[int, dict[str, Any]]:
+        arquivo.unlink(missing_ok=True)
+        contrato.guardar_recibos(recibos, arquivo)
+        return _tripode(capsys, *pede)
+
+    _recibo_guarda(tripode_arvore, "assets/y.conf", "1 e mais")
+    antigo = recibo("escrito", "antes")
+    assert tripode.main(pede) == 1
+    fora = capsys.readouterr()
+    assert fora.err == "SEM RECIBO: escrito antes (nenhum recibo); rode: python3 scripts/bancada/rodar.py escrito --vezes 3\n"
+    assert pares(json.loads(fora.out)["sem_recibo"]) == [("escrito", "antes")]
+    rc, dito = com(antigo)
+    assert rc == 0 and pares(dito["verdes"]) == [("escrito", "antes")] and dito["sem_recibo"] == []
+    for ruim in ({"produto": "outro"}, {"soma": "outra"}, {"voltas": 2}, {"estado": "passou"}, {"estado": "não reproduz"}):
+        rc, dito = com({**antigo, **ruim})
+        assert rc == 1 and pares(dito["sem_recibo"]) == [("escrito", "antes")] and dito["verdes"] == [], ruim
+    rc, dito = com({**antigo, "estado": "não medido"})
+    assert rc == 76 and pares(dito["nao_medido"]) == [("escrito", "antes")] and "2026-12-29" in dito["nao_medido"][0]["porque"]
+    assert com({**antigo, "estado": "reprovou"}, arquivo=contrato.recibos_das_voltas())[0] == 1
+    assert com(antigo)[0] == 1 and com(antigo, arquivo=contrato.recibos_das_voltas())[0] == 0
+    (pasta / "a.csv").unlink()
+    assert _tripode(capsys, *pede[:3])[0] == 0
+
+    _recibo_guarda(tripode_arvore, "src/x.py", "1 e mais")
+    um, depois, antes = recibo("um", "depois"), recibo("dois", "depois"), recibo("dois", "antes")
+    assert com(um, depois, antes)[0] == 0
+    rc, dito = com(um, depois)
+    assert rc == 1 and pares(dito["sem_recibo"]) == [("dois", "antes")] and pares(dito["verdes"]) == [("dois", "depois"), ("um", "depois")]
+    rc, dito = com({**um, "estado": "não medido"}, depois)
+    assert rc == 1 and pares(dito["nao_medido"]) == [("um", "depois")]
+
+    aberto = json.loads((tripode_arvore / RECIBO_CENARIO).read_text())
+    aberto = {**aberto, "reproduz": "A-FICHA-01", "roteiro": [{"canal": "x", "igual": 1}]}
+    _recibo_guarda(tripode_arvore, RECIBO_CENARIO, json.dumps(aberto))
+    rc, dito = com(recibo("um", "depois", estado="defeito aberto"))
+    assert rc == 1 and dito["verdes"] == dito["sem_recibo"] == []
+    assert dito["defeito_aberto"] == [{"cenario": "um", "lado": "depois", "reproduz": "A-FICHA-01"}]
+    _recibo_guarda(tripode_arvore, "src/z.py", "x = 'x_saiu'")
+    assert _tripode(capsys, *pede)[0] == 0
+    (tripode_arvore / "src/x.py").write_text("sem commit")
+    for ruim_pede, porque in ((pede, "sem commit"), ((*pede[:-1], str(tmp_path / "nada")), "não existe")):
+        rc, dito = _tripode(capsys, *ruim_pede)
+        assert rc == 2 and porque in dito["erro"]
+
+
 PEDIDOS_XBOX = (Passo("servico.modo", None, {"modo": "xbox"}), Espera("ipc.modo", None, "xbox"))
 
 

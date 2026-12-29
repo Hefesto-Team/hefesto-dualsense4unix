@@ -2017,10 +2017,80 @@
    "de": "    if not comeco:\n",
    "para": "    if False:\n",
    "antigos": []
+  },
+  {
+   "o_que": "o recibo de outro produto não vale",
+   "arquivo": "scripts/bancada/tripode.py",
+   "de": "(r[\"soma\"], r[\"produto\"]) == (soma, produto)",
+   "para": "r[\"soma\"] == soma",
+   "antigos": []
+  },
+  {
+   "o_que": "o recibo de outro roteiro não vale",
+   "arquivo": "scripts/bancada/tripode.py",
+   "de": "(r[\"soma\"], r[\"produto\"]) == (soma, produto)",
+   "para": "r[\"produto\"] == produto",
+   "antigos": []
+  },
+  {
+   "o_que": "o recibo com menos voltas não é verde",
+   "arquivo": "scripts/bancada/tripode.py",
+   "de": "if any(e_verde(r) for r in de_hoje):",
+   "para": "if any(r[\"estado\"] == contrato.VERDE[r[\"lado\"]] for r in de_hoje):",
+   "antigos": []
+  },
+  {
+   "o_que": "os dois lados da cura guardada pedem recibo",
+   "arquivo": "scripts/bancada/tripode.py",
+   "de": "for lado in chamado[\"lados\"]:",
+   "para": "for lado in chamado[\"lados\"][:1]:",
+   "antigos": []
+  },
+  {
+   "o_que": "o recibo não medido sai não medido",
+   "arquivo": "scripts/bancada/tripode.py",
+   "de": "SEM_MEDIDA if listas[\"nao_medido\"] else VERDE",
+   "para": "VERDE if listas[\"nao_medido\"] else VERDE",
+   "antigos": []
+  },
+  {
+   "o_que": "o defeito aberto nunca é verde",
+   "arquivo": "scripts/bancada/tripode.py",
+   "de": "listas[\"sem_recibo\"] or listas[\"defeito_aberto\"]",
+   "para": "listas[\"sem_recibo\"]",
+   "antigos": []
+  },
+  {
+   "o_que": "a corrida ruim do mesmo produto vence a verde",
+   "arquivo": "scripts/bancada/tripode.py",
+   "de": "r not in sem_medida and r[\"estado\"]",
+   "para": "r not in sem_medida and not any(map(e_verde, de_hoje)) and r[\"estado\"]",
+   "antigos": []
+  },
+  {
+   "o_que": "o cenário que só aconselha não pede recibo",
+   "arquivo": "scripts/bancada/tripode.py",
+   "de": "if c[\"trava\"]):",
+   "para": "if c[\"lados\"]):",
+   "antigos": []
+  },
+  {
+   "o_que": "a árvore com mudança sem commit não se confere",
+   "arquivo": "scripts/bancada/tripode.py",
+   "de": "    if not produto.commit:\n",
+   "para": "    if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o recibo da volta avulsa vale na conferência",
+   "arquivo": "scripts/bancada/tripode.py",
+   "de": "rodar.RECIBOS, recibos_das_voltas(), ",
+   "para": "rodar.RECIBOS, ",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 125797,
-  "porque": "em 28/12/2026 a bancada se partiu em três áreas, e o teto desceu de 164766 para o que ficou nesta: o corredor, a porta e as peças do sistema; no mesmo dia, o dublê da conferência do mapa passou a devolver também as duas contas: 106802; no mesmo dia, o recibo da bancada passou a dizer o produto, as voltas e o lado, com três provas novas; com o cenário que nomeia a cura que guarda e corre os dois lados, 5 provas a mais; e com a cura arrancada das regras do som conferida arquivo a arquivo; em 29/12/2026, com o instalador sem o marcador do fim e a guarda junto do install recusados; com a máquina virtual que sobe no próprio PC, duas provas a mais; com o alcance da porta do Trípode, duas provas a mais: 125797"
+  "valor": 129435,
+  "porque": "em 28/12/2026 a bancada se partiu em três áreas, e o teto desceu de 164766 para o que ficou nesta: o corredor, a porta e as peças do sistema; no mesmo dia, o dublê da conferência do mapa passou a devolver também as duas contas: 106802; no mesmo dia, o recibo da bancada passou a dizer o produto, as voltas e o lado, com três provas novas; com o cenário que nomeia a cura que guarda e corre os dois lados, 5 provas a mais; e com a cura arrancada das regras do som conferida arquivo a arquivo; em 29/12/2026, com o instalador sem o marcador do fim e a guarda junto do install recusados; com a máquina virtual que sobe no próprio PC, duas provas a mais; com o alcance da porta do Trípode, duas provas a mais; com o conferir da porta, uma prova a mais: 129435"
  }
 }

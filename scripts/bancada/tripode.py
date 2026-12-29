@@ -13,10 +13,14 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(1, str(Path(__file__).resolve().parents[2] / "src"))
 
-from bancada import contrato
-from bancada.contrato import CURA_ARRANCADA, FICHAS, FORA_DO_PRODUTO, Cenario, Espera, Passo, a_cura, decide_o_resultado, lados_de, ler_cenario
+from bancada import contrato, rodar
+from bancada.contrato import (
+    CURA_ARRANCADA, FICHAS, FORA_DO_PRODUTO, VOLTAS_DO_VERDE, Cenario, Espera, Passo, Produto, a_cura, decide_o_resultado,
+    e_verde, lados_de, ler_cenario, ler_recibos, recibos_das_voltas, soma_do_cenario,
+)
 
-VERDE, INVALIDO = 0, 2
+VERDE, VERMELHO, INVALIDO, SEM_MEDIDA = 0, 1, 2, 76
+ABERTO, NAO_MEDIDO = rodar.DITO[rodar.ABERTO], rodar.DITO[rodar.NAO_MEDIDO]
 TRAVAM = ("mudou", "guarda", "arranca")
 ACONSELHAM = ("evento", "mapa")
 SO_GENTE = frozenset({"humano", "pousado"})
@@ -121,7 +125,8 @@ def alcance(arquivos: Iterable[str]) -> dict[str, Any]:
         cenario = ler_cenario(arquivo)
         if camadas := camadas_de(cenario, arquivo.relative_to(contrato.RAIZ).as_posix(), mudados, escritos, mapa):
             chamados.append({"cenario": cenario.id, "nivel": cenario.nivel, "trava": any(c in TRAVAM for c in camadas),
-                             "lados": [*lados_de(cenario)], "camadas": camadas})
+                             "lados": [*lados_de(cenario)], "camadas": camadas, "reproduz": cenario.reproduz,
+                             "soma": soma_do_cenario(arquivo.read_text(encoding="utf-8"))})
     com_camada = {a for c in chamados for da_camada in c["camadas"].values() for a in da_camada}
     fora_do_mapa = [a for a in sorted(mudados) if a.startswith(FONTE) and a.endswith(".py") and not mapa.get(no_mapa(a))]
     chegam = quem_importa() if fora_do_mapa else {}
@@ -134,7 +139,55 @@ def alcance(arquivos: Iterable[str]) -> dict[str, Any]:
     }
 
 
+def candidatos(pasta: Path | None) -> list[dict[str, str]]:
+    if pasta and not pasta.is_dir():
+        raise PedidoInvalidoError(f"a pasta de recibos não existe: {pasta}")
+    arquivos = [rodar.RECIBOS, recibos_das_voltas(), *(sorted(pasta.glob("*.csv")) if pasta else ())]
+    return [recibo for arquivo in arquivos for recibo in ler_recibos(arquivo).values()]
+
+
+def o_que_diz(recibos: Sequence[Mapping[str, str]], soma: str, produto: str) -> tuple[str, str]:
+    de_hoje = [r for r in recibos if produto and (r["soma"], r["produto"]) == (soma, produto)]
+    if not de_hoje:
+        return "", "o recibo é de outro produto ou de outro roteiro" if recibos else "nenhum recibo"
+    sem_medida = [r for r in de_hoje if r["estado"] == NAO_MEDIDO]
+    if ruim := next((r for r in de_hoje if r not in sem_medida and r["estado"] != contrato.VERDE[r["lado"]]), None):
+        return ruim["estado"], f"a corrida de {ruim['data']} deu «{ruim['estado']}»"
+    if any(e_verde(r) for r in de_hoje):
+        return "verde", ""
+    if sem_medida:
+        return NAO_MEDIDO, f"a corrida de {sem_medida[0]['data']} não mediu ({sem_medida[0]['onde']})"
+    return "", f"o recibo tem menos de {VOLTAS_DO_VERDE} voltas"
+
+
+def conferir(base: str, pasta: Path | None) -> tuple[int, dict[str, Any]]:
+    recibos, produto, resposta = candidatos(pasta), Produto(), alcance(o_que_mudou(base))
+    if not produto.commit:
+        raise PedidoInvalidoError(rodar.SEM_COMMIT)
+    listas: dict[str, list[dict[str, str]]] = {"verdes": [], "defeito_aberto": [], "nao_medido": [], "sem_recibo": []}
+    for chamado in (c for c in resposta["cenarios"] if c["trava"]):
+        nome = chamado["cenario"]
+        for lado in chamado["lados"]:
+            do_lado = [r for r in recibos if (r["cenario"], r["lado"]) == (nome, lado)]
+            estado, porque = o_que_diz(do_lado, chamado["soma"], produto(nome, lado))
+            dito = {"cenario": nome, "lado": lado}
+            if estado == "verde":
+                listas["verdes"].append(dito)
+            elif estado == ABERTO:
+                listas["defeito_aberto"].append({**dito, "reproduz": chamado["reproduz"]})
+            elif estado == NAO_MEDIDO:
+                listas["nao_medido"].append({**dito, "porque": porque})
+            else:
+                rode = f"python3 scripts/bancada/rodar.py {nome} --vezes {VOLTAS_DO_VERDE}"
+                listas["sem_recibo"].append({**dito, "porque": porque, "rodar": rode})
+                print(f"SEM RECIBO: {nome} {lado} ({porque}); rode: {rode}", file=sys.stderr)
+    vermelho = listas["sem_recibo"] or listas["defeito_aberto"]
+    return VERMELHO if vermelho else SEM_MEDIDA if listas["nao_medido"] else VERDE, {**listas, **resposta}
+
+
 def responder(pedido: argparse.Namespace) -> tuple[int, dict[str, Any]]:
+    if pedido.verbo == "conferir":
+        return conferir(pedido.base, pedido.recibos)
     return VERDE, alcance(o_que_mudou(pedido.mudou))
 
 
@@ -143,6 +196,9 @@ def main(argumentos: Sequence[str] | None = None) -> int:
     verbos = ap.add_subparsers(dest="verbo", required=True)
     do_alcance = verbos.add_parser("alcance", help="os cenários que uma mudança chama, por camada")
     do_alcance.add_argument("--mudou", metavar="BASE", required=True)
+    do_conferir = verbos.add_parser("conferir", help="o recibo verde de cada cenário que a mudança chama e trava")
+    do_conferir.add_argument("--base", required=True)
+    do_conferir.add_argument("--recibos", type=Path, metavar="PASTA")
     try:
         rc, resposta = responder(ap.parse_args(argumentos))
     except ValueError as erro:
