@@ -1573,8 +1573,8 @@
   {
    "o_que": "o recibo diz o notebook",
    "arquivo": "scripts/bancada/rodar.py",
-   "de": "        medidos[\"notebook\"] = o_notebook(saida)\n",
-   "para": "",
+   "de": "= o_dito(saida, NOTEBOOK), o_dito(saida, KERNEL)\n",
+   "para": "= \"\", o_dito(saida, KERNEL)\n",
    "antigos": []
   },
   {
