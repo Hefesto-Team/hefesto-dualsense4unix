@@ -289,7 +289,10 @@
    "arquivo": "src/hefesto_dualsense4unix/cli/cmd_tripode.py",
    "de": ".with_name(NOME_DOS_ESTIMULOS)",
    "para": "",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_ipc_e_linha_de_comando.py::test_o_tripode_repete_o_que_o_servico_registrou"
+   ]
   },
   {
    "o_que": "o Trípode repete com o registro recém-girado",
