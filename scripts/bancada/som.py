@@ -828,6 +828,7 @@ MODULOS = ("vhci-hcd", "snd-usb-audio", "hid_playstation")
 COMPUTADOR, OUTRA = 0, 9
 DO_COMPUTADOR = {COMPUTADOR: (7, ("Bancada", "Som do Computador")), OUTRA: (6, ("Bancada", OUTRO_NOME))}
 SAIDAS = {"outra": OUTRA, "computador": COMPUTADOR}
+DO_REGISTRO = {**dict.fromkeys(("bluetooth", "hdmi", "outra", "usb"), "outra"), "computador": "computador"}
 QUADRO_DA_VOZ_S = 0.01
 OUVIDO_PRONTO_S = 0.3
 RABO_DO_SOM_S = 0.5
@@ -1043,7 +1044,7 @@ class Toca:
             for porta in [n for n in MESA.placas if n not in MESA.controles()]:
                 MESA.placas.pop(porta).desligar()
         elif passo.faz in ("som.saida_some", "som.saida_volta"):
-            self._mudar_a_saida(passo.faz == "som.saida_volta", v.get("saida"))
+            self._mudar_a_saida(passo.faz == "som.saida_volta", v.get("saida", DO_REGISTRO.get(v.get("tipo", ""))))
         elif passo.faz == "som.toca":
             self._tocar(passo.em, v)
         elif passo.faz == "som.escolhe":

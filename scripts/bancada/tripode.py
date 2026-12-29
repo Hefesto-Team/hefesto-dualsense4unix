@@ -225,6 +225,9 @@ def repetir(registro: Path, ate: str, diario: Path | None) -> dict[str, Any]:
     if juntas := coladas(rascunho.roteiro["roteiro"], ACOMODAR_S):
         rascunho.avisos.append(f"passos mais próximos que a espera do serviço ({ACOMODAR_S:g} s), "
                                f"rode várias voltas: {', '.join(juntas)}")
+    tipos = {p["valores"]["tipo"] for p in rascunho.roteiro["roteiro"] if "tipo" in p.get("valores", {})}
+    if sem_igual := sorted(tipos - {"computador", "usb"}):
+        rascunho.avisos.append(f"na bancada, a saída {' e '.join(sem_igual)} vira outra placa USB")
     return asdict(rascunho)
 
 

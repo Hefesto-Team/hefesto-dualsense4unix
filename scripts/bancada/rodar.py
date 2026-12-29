@@ -170,7 +170,7 @@ class Ensaio:
         self.amostras: list[tuple[float, list[tuple[int, int]]]] = []
         self.juizos: list[Veredito] = []
         self.passos: list[dict[str, Any]] = []
-        self.vistos: set[tuple[str, int | None]] = set()
+        self.vistos: set[tuple[str, int | None, str]] = set()
         self.quebrou = ""
         self.quebradas: dict[int, str] = {}
 
@@ -297,26 +297,29 @@ class Ensaio:
             except Exception as erro:
                 return Veredito(espera, NAO_MEDIDO, tuple(visto),
                                 f"{type(erro).__name__}: {erro}")
-            self.vistos.update((espera.canal, x.em) for x in visto)
+            self.vistos.update((espera.canal, x.em, campo) for x in visto for campo in ("", *x.campos))
             self._anotar_o_roubo()
             levou = self.relogio() - comecou
             if levou >= espera.ate_s or veredito.passou != espera.ausente:
                 return self._com_o_engasgo(peca, replace(veredito, levou_s=round(levou, 3)), desde)
             self.dormir(PASSO_DA_LEITURA_S)
 
-    def _enxergou(self, canal: str, em: int | None) -> bool:
-        return any(visto == canal and em in (None, lugar) for visto, lugar in self.vistos)
+    def _enxergou(self, espera: Espera) -> bool:
+        achados = {campo for canal, lugar, campo in self.vistos if canal == espera.canal and espera.em in (None, lugar)}
+        return achados >= {"", *espera.campos}
 
     def _controle_positivo(self) -> None:
         for n, juizo in enumerate(self.juizos):
-            canal, em = juizo.espera.canal, juizo.espera.em
-            if not juizo.espera.ausente or not juizo.passou or self._enxergou(canal, em):
+            espera, canal, em = juizo.espera, juizo.espera.canal, juizo.espera.em
+            if not espera.ausente or not juizo.passou or self._enxergou(espera):
                 continue
             porque = "o canal nunca viu nada neste cenário" + (f" no lugar {em}" if em is not None else "")
+            porque += f" com {', '.join(espera.campos)}" if espera.campos else ""
             peca, _ = self._dono(self.pecas.observadores, "canais", canal)
             try:
-                if peca.ler(canal, em, self.inicio):
-                    self.vistos.add((canal, em))
+                lidas = peca.ler(canal, em, self.inicio)
+                self.vistos.update((canal, em, campo) for x in lidas for campo in ("", *x.campos))
+                if self._enxergou(espera):
                     continue
             except Exception as erro:
                 porque = f"{type(erro).__name__}: {erro}"

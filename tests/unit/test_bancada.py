@@ -496,7 +496,7 @@ def test_contrato_a_espera_para_quando_chega_e_a_ausencia_espera_tudo() -> None:
 def test_contrato_a_ausencia_so_vale_no_lugar_que_o_olho_ja_viu() -> None:
     class SoOLugarUm(_ContratoOlho):
         def ler(self, canal: str, em: int | None, desde: float) -> list[Leitura]:
-            return [Leitura(canal, 1, "x", desde)] if em in (None, 1) else []
+            return [Leitura(canal, 1, "x", desde, {"fio": "usb"})] if em in (None, 1) else []
 
     def juizos(*esperas: Espera) -> list[str]:
         olho = SoOLugarUm()
@@ -506,6 +506,9 @@ def test_contrato_a_ausencia_so_vale_no_lugar_que_o_olho_ja_viu() -> None:
     assert juizos(vi, nao_veio) == [PASSOU, NAO_MEDIDO]
     assert juizos(nao_veio, vi) == [NAO_MEDIDO, PASSOU]
     assert juizos(vi, em_nenhum) == [PASSOU, PASSOU]
+    for quem in (1, None):
+        outro_fio, sem_o_campo = (Espera("jogo.botao", quem, ausente=True, campos={c: "bt"}) for c in ("fio", "foi"))
+        assert juizos(outro_fio, sem_o_campo) == [PASSOU, NAO_MEDIDO]
 
 
 @pytest.mark.parametrize(("roteiro", "mao", "motivo"), [
@@ -1859,7 +1862,14 @@ def test_tripode_o_repetir_devolve_o_roteiro_do_pacote_e_recusa_o_que_nenhuma_pe
     rc, dito = pedir("--diario", str(diario))
     assert rc == 0 and dito["roteiro"] == do_pacote.roteiro and dito["candidatas"] == do_pacote.candidatas != []
     assert dito["avisos"] == [*do_pacote.avisos, "passos mais próximos que a espera do serviço (0.5 s), rode várias voltas: "
-                              "controle.sai 1 e controle.volta 1 (0.1 s)"]
+                              "controle.sai 1 e controle.volta 1 (0.1 s)", "na bancada, a saída hdmi vira outra placa USB"]
+    mudas: list[tuple[bool, str]] = []
+    monkeypatch.setattr(som, "exigir_a_vm", lambda: None)
+    monkeypatch.setattr(som.Toca, "_mudar_a_saida", lambda _, *pede: mudas.append(pede))
+    do_som = [Passo(**x) for x in dito["roteiro"]["roteiro"] if x["faz"].startswith("som.")]
+    for passo in (*do_som, Passo("som.saida_some", valores={"tipo": "computador"}), Passo("som.saida_some")):
+        som.Toca().fazer(passo)
+    assert mudas == [(False, "outra"), (True, "outra"), (False, "computador"), (False, None)]
     anotar((0, "servico.sobe", None, {}), (4, "controle.sai", 2, {}), (4, "controle.sai", 3, {}), (6, "jogo.abre", None, {}))
     assert pedir()[1]["avisos"][-1].endswith("voltas: controle.sai 2 e controle.sai 3 (0 s)")
 
