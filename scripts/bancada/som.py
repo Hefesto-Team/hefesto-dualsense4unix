@@ -992,7 +992,8 @@ class Toca:
                     raise RuntimeError(f"o controle de cabo {lugar} nasceu sem placa de som")
                 voz = MESA.vozes[lugar] = VozDoRadio(controle._mandar)
                 self._nossos.append(voz)
-        self._esperar_os_nos(MESA.lugares())
+        sobe_depois = any(isinstance(i, Passo) and i.faz == "servico.sobe" for i in cenario.roteiro)
+        self._esperar_os_nos([*MESA.placas] if sobe_depois else MESA.lugares())
 
     def _ligar_a_saida(self, lugar: int) -> None:
         porta, nomes = DO_COMPUTADOR[lugar]

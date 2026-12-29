@@ -1870,6 +1870,16 @@ def test_tripode_o_repetir_devolve_o_roteiro_do_pacote_e_recusa_o_que_nenhuma_pe
     for passo in (*do_som, Passo("som.saida_some", valores={"tipo": "computador"}), Passo("som.saida_some")):
         som.Toca().fazer(passo)
     assert mudas == [(False, "outra"), (True, "outra"), (False, "computador"), (False, None)]
+    esperados: list[list[int]] = []
+    todos = tuple(Passo(**x) for x in dito["roteiro"]["roteiro"])
+    with monkeypatch.context() as preso:
+        preso.setattr(som, "MESA", SimpleNamespace(placas={0: None, 9: None}, controles=dict, lugares=lambda: [0, 1, 9]))
+        preso.setattr(som, "DO_COMPUTADOR", {})
+        preso.setattr(som.subprocess, "run", lambda *_a, **_k: None)
+        preso.setattr(som.Toca, "_esperar_os_nos", lambda _, quais: esperados.append(quais))
+        for roteiro in (todos, [x for x in todos if x.faz != "servico.sobe"]):
+            som.Toca().montar(Cenario("x", (), "kernel", (), roteiro))
+    assert esperados == [[0, 9], [0, 1, 9]]
     anotar((0, "servico.sobe", None, {}), (4, "controle.sai", 2, {}), (4, "controle.sai", 3, {}), (6, "jogo.abre", None, {}))
     assert pedir()[1]["avisos"][-1].endswith("voltas: controle.sai 2 e controle.sai 3 (0 s)")
 
