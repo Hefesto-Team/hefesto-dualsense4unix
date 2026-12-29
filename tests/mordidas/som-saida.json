@@ -288,8 +288,8 @@
   {
    "o_que": "a ponte dá o uniq à bomba",
    "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
-   "de": "            uniq=self.uniq,\n        )\n        self._thread = threading.Thread(",
-   "para": "        )\n        self._thread = threading.Thread(",
+   "de": "            uniq=self.uniq,\n            ao_sair_a_haptica=self.ao_sair_a_haptica,\n",
+   "para": "            ao_sair_a_haptica=self.ao_sair_a_haptica,\n",
    "antigos": []
   },
   {

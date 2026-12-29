@@ -7,10 +7,16 @@
   {"ficha": "haptica-e-vibracao", "o_que": "o pad refeito não derruba o nó da háptica: a porta que saiu espera a volta"}
  ],
  "roteiro": [
+  {"canal": "som.saida_padrao", "igual": "computador", "ate_s": 20},
   {"canal": "unidade.controles", "igual": 2, "ate_s": 40},
   {"faz": "servico.modo", "valores": {"modo": "dualsense"}},
   {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 15},
-  {"faz": "tempo.passa", "por_s": 8},
+  {"faz": "haptica.do_jogo", "em": 1, "valores": {"s": 6}, "por_s": 3},
+  {"canal": "sente.vibra", "em": 1, "igual": true, "ate_s": 3},
+  {"faz": "som.cala", "por_s": 2},
+  {"faz": "haptica.do_jogo", "em": 2, "valores": {"s": 6}, "por_s": 3},
+  {"canal": "sente.vibra", "em": 2, "igual": true, "ate_s": 3},
+  {"faz": "som.cala", "por_s": 3},
   {"faz": "jogo.abre", "valores": {"le": "hidraw"}},
   {"canal": "jogo.le", "minimo": 1, "ate_s": 10},
   {"faz": "tempo.passa", "por_s": 3},
