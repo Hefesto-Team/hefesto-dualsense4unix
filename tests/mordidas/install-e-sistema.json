@@ -962,7 +962,10 @@
    "arquivo": "src/hefesto_dualsense4unix/app/actions/versao_ao_abrir.py",
    "de": "            _repor_a_configuracao(preparo)\n",
    "para": "            pass\n",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_install_e_sistema.py::test_o_voltar_guarda_a_configuracao_quando_a_faixa_mexe_em_perfis"
+   ]
   },
   {
    "o_que": "a poda das cópias não leva a de antes enquanto a versão anterior ainda volta",
