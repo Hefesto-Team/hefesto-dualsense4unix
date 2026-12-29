@@ -89,6 +89,7 @@ from hefesto_dualsense4unix.cli.cmd_native import app as native_app  # noqa: E40
 from hefesto_dualsense4unix.cli.cmd_profile import app as profile_app  # noqa: E402
 from hefesto_dualsense4unix.cli.cmd_rumble import app as rumble_app  # noqa: E402
 from hefesto_dualsense4unix.cli.cmd_test import app as test_app  # noqa: E402
+from hefesto_dualsense4unix.cli.cmd_tripode import app as tripode_app  # noqa: E402
 
 app.add_typer(profile_app, name="profile")
 app.add_typer(test_app, name="test")
@@ -101,6 +102,7 @@ app.add_typer(mod_app, name="mod")
 app.add_typer(metrics_app, name="metrics")
 app.add_typer(freestyle_app, name="freestyle")
 app.add_typer(rumble_app, name="rumble")
+app.add_typer(tripode_app, name="tripode")
 
 
 @app.command()

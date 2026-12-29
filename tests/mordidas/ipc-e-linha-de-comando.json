@@ -255,11 +255,67 @@
    "sairam": [
     "tests/unit/test_ipc_e_linha_de_comando.py::test_a_cor_de_todos_nao_para_o_laco_e_chega_aos_quatro"
    ]
+  },
+  {
+   "o_que": "o Trípode instalado recusa rodar cenário",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_tripode.py",
+   "de": "    _responder({\"erro\": SEM_BANCADA}, SEM_MEDIDA)\n",
+   "para": "    _responder({\"roteiro\": []})\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o Trípode sem o catálogo diz que ele não veio",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_tripode.py",
+   "de": "    if not chaves:\n        _responder({\"erro\": SEM_CATALOGO}, INVALIDO)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o Trípode lista os modos e os transportes como o arquivo os escreve",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_tripode.py",
+   "de": ", \"modos\": \" \".join(c.modos), \"transportes\": \" \".join(c.transportes)",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o Trípode lista sem falar com o serviço",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_tripode.py",
+   "de": "    chaves = ler_o_catalogo().chaves\n",
+   "para": "    from hefesto_dualsense4unix.app import ipc_bridge\n    ipc_bridge._safe_call(\"daemon.status\")\n    chaves = ler_o_catalogo().chaves\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o Trípode acha sozinho o registro que o serviço grava",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_tripode.py",
+   "de": ".with_name(NOME_DOS_ESTIMULOS)",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o Trípode repete com o registro recém-girado",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_tripode.py",
+   "de": "any(geracao.is_file() for geracao in geracoes_dos_estimulos(registro))",
+   "para": "registro.is_file()",
+   "antigos": []
+  },
+  {
+   "o_que": "o instante que não se lê vira resposta, não quebra",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_tripode.py",
+   "de": "except (ValueError, OverflowError) as erro:\n        raise",
+   "para": "except ZeroDivisionError as erro:\n        raise",
+   "antigos": []
+  },
+  {
+   "o_que": "o Trípode diz que o diário pedido não existe",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_tripode.py",
+   "de": "    if diario and not diario.is_file():\n        raise ValueError(f\"o arquivo não existe: {diario}\")\n",
+   "para": "    diario = diario if diario and diario.is_file() else None\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 129000,
-  "porque": "os 18 antigos somam 134 975 letras; a junção já cortou os recados e o que se repetia"
+  "valor": 133200,
+  "porque": "os 18 antigos somam 134 975 letras; a junção já cortou os recados e o que se repetia; em 29/12 o comando do Trípode somou 4 061, no piso medido de 132 950"
  }
 }

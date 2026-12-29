@@ -35,6 +35,7 @@ instala o completar pelo Tab no bash e no zsh.
 | `mod novo/validar/diario/desenhar/ensaio` | o kit de quem faz extensão: `novo <id>` cria a pasta de uma extensão que já abre, `validar [pasta]` confere a pasta como o instalador a confere, `diario <id>` mostra o que a extensão registrou, `desenhar [pasta] --saida <arquivo>` escreve a janela que ela ganha na tela, e `ensaio [pasta] --socket <caminho>` abre a porta com controles de mentira, sem o serviço ([o guia](criar-extensao.md)) |
 | `mod de-fabrica --de-novo <id>` | traz de novo a extensão de fábrica que foi removida; o boot não a traz sozinho |
 | `metrics ligar/desligar` | as métricas Prometheus (desligadas por padrão, valem na próxima subida do serviço) |
+| `tripode listar/repetir/rodar` | o que o produto prova e com que recibo, e o roteiro para repetir um defeito, em JSON; o `rodar` recusa e sai com `76` |
 | `tui` / `tray` | a interface de terminal / o ícone da bandeja |
 
 Os instrumentos `test`, `lightbar-reset` e `player-leds` estão no fim da página.
@@ -234,6 +235,21 @@ valores vivos de cada controle.
 um jogo, prioridades empatadas) e sai com `1` quando acha algo grave. Ele avisa e
 não reescreve arquivo nenhum.
 
+## `tripode`
+
+```bash
+hefesto-dualsense4unix tripode listar
+hefesto-dualsense4unix tripode repetir                               # do último começo do serviço até agora
+hefesto-dualsense4unix tripode repetir --ate 2026-12-28T21:30:00     # até o instante do defeito
+```
+
+Responde em JSON e só lê o que o Hefesto já guardou: não fala com o serviço, não cria
+controle e não grava arquivo. `listar` traz cada chave do produto com o estado e os
+recibos das provas. `repetir` tira do registro de estímulos o roteiro do que aconteceu
+com os controles; `--registro` lê outro arquivo, e `--diario` traz também os eventos do
+diário naquele trecho. Quando não há o que ler, a resposta traz `erro` e o comando sai
+com `2`. `rodar` recusa e sai com `76`: rodar cenário pede a árvore de quem desenvolve.
+
 ## Códigos de saída
 
 | Código | Quando |
@@ -242,6 +258,7 @@ não reescreve arquivo nenhum.
 | `1` | o serviço não respondeu a tempo, ou nenhum controle recebeu o pedido |
 | `2` | o serviço recusou o pedido, ou o comando recebeu argumento que não serve |
 | `3` | o serviço está parado |
+| `76` | o produto instalado não faz isso (`tripode rodar`) |
 
 Com o serviço parado, todo comando que precisa dele diz a mesma frase, «O serviço do
 Hefesto está parado. Suba com `hefesto-dualsense4unix daemon start`.», e sai com `3`.

@@ -67,6 +67,10 @@ from hefesto_dualsense4unix.tui.widgets import BatteryMeter, StickPreview, Trigg
 from hefesto_dualsense4unix.core import backend_pydualsense
 from hefesto_dualsense4unix.utils import escrita_inteira
 import re
+import csv
+from hefesto_dualsense4unix.utils import estimulos, repo_files
+from hefesto_dualsense4unix.utils.catalogo_do_tripode import MAPA, RECIBOS, ler_o_catalogo
+from hefesto_dualsense4unix.utils.logging_config import caminho_do_registro
 
 
 runner = CliRunner()
@@ -3515,3 +3519,78 @@ def test_o_resumo_da_linha_de_comando_traz_cada_comando_que_existe():
     assert not instrumento & resumo
     for nome in INSTRUMENTOS_DA_LINHA_DE_COMANDO:
         assert f"`{nome}`" in pagina
+
+
+def _tripode(*pede: str) -> tuple[int, dict[str, Any]]:
+    resposta = runner.invoke(app, ["tripode", *pede])
+    return resposta.exit_code, json.loads(resposta.stdout)
+
+
+def _o_registro_do_servico(*eventos: dict[str, Any]) -> Path:
+    onde = caminho_do_registro().with_name("estimulos.jsonl")
+    onde.parent.mkdir(parents=True, exist_ok=True)
+    registro = estimulos.RegistroDeEstimulos()
+    registro.abrir(onde)
+    for evento in ({"event": "daemon_starting"}, *eventos):
+        registro.anotar(evento)
+    assert registro.arquivo.escoar(5)
+    return onde
+
+
+LIGA = {"event": "controller_connected", "uniq": "aa:bb:cc:00:00:01"}
+DESLIGA = {"event": "controller_disconnected", "uniq": "aa:bb:cc:00:00:01"}
+
+
+def test_o_tripode_lista_o_catalogo_do_pacote_com_os_recibos(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    rc, dito = _tripode("listar")
+    assert rc == 0 and len(dito["mapa"]) == len(ler_o_catalogo().chaves) == sum(dito["estados"].values()) > 0
+    with (Path(__file__).resolve().parents[2] / MAPA).open(encoding="utf-8", newline="") as aberto:
+        for linha, cru in zip(dito["mapa"], csv.DictReader(aberto), strict=True):
+            assert linha.pop("recibos") is not None and linha == {campo: cru[campo] for campo in linha}
+
+    monkeypatch.setattr(repo_files, "bases_de_instalacao", lambda: (tmp_path,))
+    assert _tripode("listar") == (2, {"erro": "o catálogo do Trípode não veio nesta instalação"})
+    (tmp_path / MAPA).parent.mkdir(parents=True)
+    (tmp_path / MAPA).write_text(
+        "chave,classe,estado,pares,modos,transportes,falta,conferida,cenarios\nluz,recurso,Provado,,xbox,cabo radio,,,um\n")
+    (tmp_path / RECIBOS).write_text("cenario,lado,estado\num,depois,verde\n")
+    rc, dito = _tripode("listar")
+    assert rc == 0 and dito["estados"] == {"Provado": 1} and dito["mapa"][0]["transportes"] == "cabo radio"
+    assert [(r["cenario"], r["lado"], r["estado"]) for r in dito["mapa"][0]["recibos"]] == [("um", "depois", "verde")]
+
+
+@_NO_LAR
+@pytest.mark.parametrize(("fio", "transporte"), [("usb", "cabo"), ("bt", "radio")])
+def test_o_tripode_repete_o_que_o_servico_registrou_sem_pedir_caminho(fio: str, transporte: str) -> None:
+    rc, dito = _tripode("repetir")
+    assert rc == 2 and "estimulos.jsonl" in dito["erro"]
+    onde = _o_registro_do_servico({**LIGA, "transport": fio}, DESLIGA)
+    rc, dito = _tripode("repetir")
+    assert rc == 0 and list(dito) == ["roteiro", "candidatas", "avisos"]
+    assert [a["transporte"] for a in dito["roteiro"]["mesa"]] == [transporte]
+    passos = [(p["faz"], p.get("em")) for p in dito["roteiro"]["roteiro"] if p["faz"] != "tempo.passa"]
+    assert passos[-2:] == [("controle.volta", 1), ("controle.sai", 1)]
+    onde.rename(onde.with_name("estimulos.jsonl.1"))
+    assert _tripode("repetir")[1]["roteiro"] == dito["roteiro"]
+    for ruim in (("--ate", "ontem"), ("--ate", "0001-01-01"), ("--registro", "nada"), ("--diario", "nada")):
+        rc, dito = _tripode("repetir", *ruim)
+        assert rc == 2 and ruim[1] in dito["erro"], ruim
+    rc, dito = _tripode("repetir", "--ate", "2000-01-01T00:00:00")
+    assert rc == 2 and "antes do instante" in dito["erro"]
+
+
+@_NO_LAR
+def test_o_tripode_recusa_rodar_e_so_le(cena: dict[str, Any], lar: Path) -> None:
+    _o_registro_do_servico({**LIGA, "transport": "usb"})
+    cena["subir"]("")
+
+    def tudo() -> dict[Path, bytes]:
+        return {a: a.read_bytes() for a in lar.rglob("*") if a.is_file()}
+
+    antes = tudo()
+    for pede in (("rodar",), ("rodar", "um-cenario", "--vezes", "3")):
+        rc, dito = _tripode(*pede)
+        assert rc == 76 and "a árvore de quem desenvolve" in dito["erro"], pede
+    assert _tripode("listar")[0] == _tripode("repetir")[0] == 0
+    assert tudo() == antes and cena["servidor"].conexoes == _Backend.construidos == 0
