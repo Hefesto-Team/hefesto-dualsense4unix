@@ -820,6 +820,7 @@ def esperar(pronto: Callable[[], Any], prazo: float, queixa: str) -> Any:
 MODULOS = ("vhci-hcd", "snd-usb-audio", "hid_playstation")
 COMPUTADOR, OUTRA = 0, 9
 DO_COMPUTADOR = {COMPUTADOR: (7, ("Bancada", "Som do Computador")), OUTRA: (6, ("Bancada", OUTRO_NOME))}
+SAIDAS = {"outra": OUTRA, "computador": COMPUTADOR}
 QUADRO_DA_VOZ_S = 0.01
 OUVIDO_PRONTO_S = 0.3
 RABO_DO_SOM_S = 0.5
@@ -963,7 +964,7 @@ def _tem_som(cenario: Cenario) -> bool:
 
 class Toca:
     gestos = frozenset({"som.toca", "som.fala", "som.escuta", "som.cala", "som.escolhe",
-                        "som.reinicia", "mesa.sem_som_do_computador"})
+                        "som.reinicia", "som.saida_some", "som.saida_volta", "mesa.sem_som_do_computador"})
 
     def __init__(self) -> None:
         self._nossos: list[Any] = []
@@ -974,11 +975,9 @@ class Toca:
         exigir_a_vm()
         subprocess.run(["modprobe", "-a", *MODULOS], check=True)
         ocupadas = {c.porta for c in MESA.controles().values() if c.aparelho.transporte == "cabo"}
-        for lugar, (porta, nomes) in DO_COMPUTADOR.items():
+        for lugar, (porta, _nomes) in DO_COMPUTADOR.items():
             if porta not in ocupadas:
-                placa = MESA.placas[lugar] = PlacaUsb(nomes=nomes, id_usb=ID_DO_COMPUTADOR)
-                self._nossos.append(placa)
-                placa.ligar(porta)
+                self._ligar_a_saida(lugar)
         for lugar, controle in MESA.controles().items():
             if not MESA.placa(lugar):
                 if controle.aparelho.transporte == "cabo":
@@ -987,12 +986,34 @@ class Toca:
                 self._nossos.append(voz)
         self._esperar_os_nos(MESA.lugares())
 
+    def _ligar_a_saida(self, lugar: int) -> None:
+        porta, nomes = DO_COMPUTADOR[lugar]
+        placa = MESA.placas[lugar] = PlacaUsb(nomes=nomes, id_usb=ID_DO_COMPUTADOR)
+        self._nossos.append(placa)
+        placa.ligar(porta)
+
+    def _mudar_a_saida(self, volta: bool, qual: Any) -> None:
+        if qual not in SAIDAS:
+            raise ValueError(f"a saída é uma de {[*SAIDAS]}, veio {qual!r}")
+        lugar = SAIDAS[qual]
+        if (lugar in MESA.placas) is volta:
+            raise RuntimeError(f"a saída «{qual}» já {'está de pé' if volta else 'sumiu'}")
+        if volta:
+            self._ligar_a_saida(lugar)
+            self._esperar_o_no(lugar)
+            return
+        MESA.placas[lugar].desligar()
+        esperar(lambda: not MESA.no_da_saida(lugar), PRAZO_DOS_NOS_S, f"a saída «{qual}» não sumiu do servidor de som")
+        del MESA.placas[lugar]
+
+    def _esperar_o_no(self, lugar: int) -> None:
+        esperar(lambda: lugar in MESA.com_som(), PRAZO_DOS_NOS_S, f"o lugar {lugar} não apareceu com som e microfone")
+        pactl("set-sink-volume", MESA.no_da_saida(lugar), "100%")
+        pactl("set-source-volume", MESA.no("sources", lugar), "100%")
+
     def _esperar_os_nos(self, lugares: Sequence[int]) -> None:
         for lugar in lugares:
-            esperar(lambda n=lugar: n in MESA.com_som(), PRAZO_DOS_NOS_S,
-                    f"o lugar {lugar} não apareceu com som e microfone")
-            pactl("set-sink-volume", MESA.no_da_saida(lugar), "100%")
-            pactl("set-source-volume", MESA.no("sources", lugar), "100%")
+            self._esperar_o_no(lugar)
         self._assentar()
 
     def _assentar(self) -> None:
@@ -1014,6 +1035,8 @@ class Toca:
         elif passo.faz == "mesa.sem_som_do_computador":
             for porta in [n for n in MESA.placas if n not in MESA.controles()]:
                 MESA.placas.pop(porta).desligar()
+        elif passo.faz in ("som.saida_some", "som.saida_volta"):
+            self._mudar_a_saida(passo.faz == "som.saida_volta", v.get("saida"))
         elif passo.faz == "som.toca":
             self._tocar(passo.em, v)
         elif passo.faz == "som.escolhe":

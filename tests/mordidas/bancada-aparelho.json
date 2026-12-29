@@ -572,6 +572,20 @@
    "de": "        solta, self.licenca = self.licenca, obedece_aos_bytes(f0, f2)\n",
    "para": "        solta, self.licenca = self.licenca, bool(f0 & 3 or f2 & 4)\n",
    "antigos": []
+  },
+  {
+   "o_que": "a saída do computador que some volta quando o cenário pede",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "            self._ligar_a_saida(lugar)\n            self._esperar_o_no(lugar)\n            return\n",
+   "para": "            return\n",
+   "antigos": []
+  },
+  {
+   "o_que": "some a saída que o cenário pediu, e só ela",
+   "arquivo": "scripts/bancada/som.py",
+   "de": "        lugar = SAIDAS[qual]\n",
+   "para": "        lugar = OUTRA\n",
+   "antigos": []
   }
  ]
 }

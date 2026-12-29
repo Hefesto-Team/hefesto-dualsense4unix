@@ -868,6 +868,37 @@ def test_som_a_mesa_sem_o_som_do_computador_guarda_o_do_controle(monkeypatch):
     assert (fora, list(placas)) == ([0, 9], [1])
 
 
+@pytest.mark.parametrize(("saida", "lugar"), [("outra", 9), ("computador", 0)])
+def test_som_a_saida_do_computador_some_e_volta_e_so_ela(saida: str, lugar: int, som_mesa: Any, monkeypatch: Any) -> None:
+    de_pe, ajustes = {0: 7, 1: 5, 9: 6}, []
+
+    def placa(porta: int = -1, **_k: Any) -> Any:
+        nova = SimpleNamespace(porta=porta, desligar=lambda: de_pe.pop(next(n for n, p in de_pe.items() if p == nova.porta)))
+        nova.ligar = lambda porta: (setattr(nova, "porta", porta), de_pe.update({lugar: porta}))
+        return nova
+
+    som_mesa.placas = {n: placa(porta) for n, porta in de_pe.items()}
+    antes, toca = dict(som_mesa.placas), som.Toca()
+    monkeypatch.setattr(som, "exigir_a_vm", lambda: None)
+    monkeypatch.setattr(som, "PlacaUsb", placa)
+    monkeypatch.setattr(som, "pactl", lambda *a: ajustes.append(a))
+    monkeypatch.setattr(som_mesa, "no", lambda tipo, n, _qual="": f"{tipo}-{n}" if n in de_pe else "")
+    with pytest.raises(ValueError, match="a saída é uma de"):
+        toca.fazer(Passo("som.saida_some", valores={"saida": "tv"}))
+    with pytest.raises(RuntimeError, match="já está de pé"):
+        toca.fazer(Passo("som.saida_volta", valores={"saida": saida}))
+    toca.fazer(Passo("som.saida_some", valores={"saida": saida}))
+    assert (sorted(de_pe), sorted(som_mesa.placas)) == (sorted({0, 1, 9} - {lugar}),) * 2
+    with pytest.raises(RuntimeError, match="já sumiu"):
+        toca.fazer(Passo("som.saida_some", valores={"saida": saida}))
+    toca.fazer(Passo("som.saida_volta", valores={"saida": saida}))
+    assert de_pe == {0: 7, 1: 5, 9: 6}
+    assert {n for n, x in som_mesa.placas.items() if x is not antes[n]} == {lugar}
+    assert ajustes == [("set-sink-volume", f"sinks-{lugar}", "100%"), ("set-source-volume", f"sources-{lugar}", "100%")]
+    toca.desmontar()
+    assert sorted(de_pe) == sorted({0, 1, 9} - {lugar})
+
+
 AR_CORPO = ct.ler_corpo("dualsense", "radio")
 AR_MAC = "02:fe:00:00:00:0a"
 
