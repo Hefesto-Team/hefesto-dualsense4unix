@@ -4,6 +4,7 @@ import fcntl
 import hashlib
 import json
 import os
+import shutil
 import socket
 import struct
 import subprocess
@@ -79,18 +80,30 @@ def test_casa_so_mexe_na_vm_e_a_cura_volta(tmp_path: Path, monkeypatch: Any) -> 
     for nome, valor in {"RAIZ": tmp_path, "LAR": tmp_path / "lar", "exigir_a_vm": lambda: None,
                         "rodar": lambda *_, **__: "", "nomes_dos_nos": lambda: nos.pop(0)}.items():
         monkeypatch.setattr(casa, nome, valor)
-    regra, no_lar = tmp_path / casa.REGRAS_DO_SOM / "54.conf", tmp_path / "lar/.config/wireplumber/wireplumber.conf.d/54.conf"
-    for copia in (regra, no_lar):
-        copia.parent.mkdir(parents=True)
+    (tmp_path / "scripts").mkdir()
+    shutil.copy(CASA_RAIZ / casa.INSTALADOR_DO_SOM, tmp_path / casa.INSTALADOR_DO_SOM)
+    monkeypatch.setenv("HEFESTO_WIREPLUMBER_SISTEMA", str(tmp_path / "sem-wireplumber"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "outro"))
+    roteiro = "hefesto-quem-ve-o-que.lua"
+    regras = {f"{n}.conf": f".config/wireplumber/wireplumber.conf.d/{n}.conf" for n in (
+        "51-hefesto-dualsense-no-default-source", "54-hefesto-dualsense-alto-falante-nunca-dorme", "55-hefesto-quem-ve-o-que")}
+    regras[roteiro] = f".local/share/wireplumber/scripts/{roteiro}"
+    fora = "53-hefesto-dualsense-disable-output.conf"
+    for copia in (tmp_path / casa.REGRAS_DO_SOM / fora, *(tmp_path / casa.REGRAS_DO_SOM / n for n in regras),
+                  *(tmp_path / "lar" / n for n in regras.values())):
+        copia.parent.mkdir(parents=True, exist_ok=True)
         copia.write_text("prioridade = 50")
     peca = casa.Casa()
     peca._montada = True
     peca.fazer(Passo("casa.arranca", valores={"arquivo": "a.py", "de": "cura()", "para": "pass"}))
-    peca.fazer(Passo("casa.arranca", valores={"arquivo": f"{casa.REGRAS_DO_SOM}/54.conf", "de": " = 50", "para": ""}))
-    assert (alvo.read_text(), no_lar.read_text()) == ("pass\ncura()\n", "prioridade")
+    for nome in (fora, *regras):
+        peca.fazer(Passo("casa.arranca", valores={"arquivo": f"{casa.REGRAS_DO_SOM}/{nome}", "de": " = 50", "para": ""}))
+    assert alvo.read_text() == "pass\ncura()\n"
+    assert {n: (tmp_path / "lar" / onde).read_text() for n, onde in regras.items()} == dict.fromkeys(regras, "prioridade")
+    assert len([x for x in (tmp_path / "lar").rglob("*") if x.is_file()]) == len(regras) and not (tmp_path / "outro").exists()
     peca.desmontar()
     assert (alvo.read_text(), nos) == ("cura()\ncura()\n", [])
-    assert regra.read_text() == no_lar.read_text() == "prioridade = 50"
+    assert {x.read_text() for pasta in ("assets", "lar") for x in (tmp_path / pasta).rglob("*") if x.is_file()} == {"prioridade = 50"}
     assert ("stop", *casa.DO_SOM) in feitos
     with pytest.raises(ValueError, match="fora da árvore"):
         casa.arrancar(tmp_path, {"arquivo": "../fora.py", "de": "a", "para": "b"})

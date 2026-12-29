@@ -17,6 +17,13 @@ from bancada.dentro_da_vm.retrato import mudou, retrato
 
 QUEM = "bancada"
 NUMERO = 1500
+INSTALADOR_DO_SOM = "scripts/fix_wireplumber_default_source.sh"
+DESTINOS_DO_SOM = """
+eval "$(sed -n '/^_wp_forma() {/,/^readonly ROTEIRO_QUEM_VE_DST=/p' "$1")"
+for nome in "${!DROPIN_@}" "${!ROTEIRO_@}"; do
+    [[ $nome != *_DST ]] || printf '%s\\n' "${!nome}"
+done
+"""
 LAR = Path("/home/bancada")
 CORRIDA = Path(f"/run/user/{NUMERO}")
 UNIDADE = "hefesto-dualsense4unix.service"
@@ -139,10 +146,19 @@ def arrancar(raiz: Path, valores: Mapping[str, Any]) -> tuple[Path, bytes]:
     return alvo, inteiro
 
 
+def onde_o_instalador_poe(raiz: Path) -> dict[str, Path]:
+    ambiente = {n: v for n, v in os.environ.items() if not n.startswith("XDG_")}
+    feito = subprocess.run(["bash", "-euc", DESTINOS_DO_SOM, "bash", str(raiz / INSTALADOR_DO_SOM)],
+                           env={**ambiente, "HOME": str(LAR), "ROOT_DIR": str(raiz)}, capture_output=True, text=True, check=True)
+    return {Path(destino).name: Path(destino) for destino in feito.stdout.splitlines()}
+
+
 def por_no_lugar(raiz: Path, alvo: Path, conteudo: bytes) -> None:
     alvo.write_bytes(conteudo)
-    if alvo.parent == (raiz / REGRAS_DO_SOM).resolve() and alvo.suffix == ".conf":
-        (LAR / ".config/wireplumber/wireplumber.conf.d" / alvo.name).write_bytes(conteudo)
+    if alvo.parent == (raiz / REGRAS_DO_SOM).resolve():
+        no_lar = onde_o_instalador_poe(raiz).get(alvo.name)
+        if no_lar and no_lar.is_file():
+            no_lar.write_bytes(conteudo)
 
 
 class Casa:
