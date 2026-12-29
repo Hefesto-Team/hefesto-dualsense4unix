@@ -3594,7 +3594,9 @@ def test_a_janela_que_fecha_sem_baixada_retoma_a_nota(casa, monkeypatch):
 
 
 def test_a_janela_que_avanca_solta_o_install_uma_vez_so(casa, monkeypatch):
-    assert _o_fim_da_janela(casa, monkeypatch, casa.avancar()) == [str(casa.clone), at.PEDIDO_DE_PROVAR]
+    monkeypatch.setattr(prova, "ESPERA_DA_CARGA_S", 0)
+    alvo = casa.avancar()
+    assert _o_fim_da_janela(casa, monkeypatch, alvo) == [alvo, str(casa.clone)]
 
 
 class _Abriu:
@@ -10028,6 +10030,8 @@ def test_o_reinicio_pedido_no_meio_da_prova_nao_conta_como_queda(lar):
 def test_sem_a_linha_de_base_a_prova_diz_nao_medido(lar):
     _a_provar(taxas={})
     assert _o_veredito(_PcDaProva())["veredito"] == prova.NAO_MEDIDO
+    _a_provar(taxas={**TAXAS, "paradas": 0.4})
+    assert _o_veredito(_PcDaProva(por_min=(36, 0.7, 0.1)))["veredito"] == prova.MELHOR_OU_IGUAL
 
 
 def test_a_versao_que_chega_no_meio_da_prova_toma_o_lugar_da_outra(lar):
@@ -10063,7 +10067,17 @@ def test_o_avanco_guarda_a_linha_de_base_de_antes_da_troca_e_solta_a_prova(
 
     a_nova, soltar = prova.a_prova_nova, prova.soltar
     monkeypatch.setattr(prova, "a_prova_nova", lambda *a: a_nova(*a, base=_base))
-    monkeypatch.setattr(prova, "soltar", lambda: soltar(abrir=lambda argv, **k: soltas.append((argv, k))))
+    carga = []
+
+    def _abrir(argv, **k):
+        soltas.append((casa_i14.topo(), argv, k))
+
+    def _carregar(_s):
+        carga.append(casa_i14.topo())
+        if len(carga) == 3:
+            carga.append(prova._a_trava())
+
+    monkeypatch.setattr(prova, "soltar", lambda alvo: soltar(alvo, abrir=_abrir, dormir=_carregar))
     antes = casa_i14.topo()
     _avancar_para(casa_i14, alvo)
 
@@ -10074,9 +10088,11 @@ def test_o_avanco_guarda_a_linha_de_base_de_antes_da_troca_e_solta_a_prova(
         assert prova.frase(registro).startswith(prova.NAO_MEDIDO)
         return
     assert (topos, registro["prova"]["base"]["taxas"]) == ([antes], TAXAS)
-    [(argv, opcoes)] = soltas
-    assert argv[1:] == ["-m", at.MODULO, at.PEDIDO_DE_PROVAR]
+    [(topo, argv, opcoes)] = soltas
+    assert (topo, argv[1:]) == (antes, ["-m", at.MODULO, at.PEDIDO_DE_PROVAR, alvo])
     assert opcoes["contexto"].herdaria
+    assert carga[:3] == [antes] * 3 and len(carga) == 4
+    os.close(carga[3])
 
 
 def test_o_comando_da_prova_diz_nao_medido_sem_versao_guardada(lar, capsys):
@@ -10087,7 +10103,7 @@ def test_o_comando_da_prova_diz_nao_medido_sem_versao_guardada(lar, capsys):
 def test_a_linha_de_base_sai_da_unidade_e_dos_contadores_do_servico():
     def _systemctl(args, *, prazo):
         assert args[0] == "show" and prazo
-        subida = round((time.monotonic() - 3600) * 1e6)
+        subida = round((time.monotonic() - 36000) * 1e6)
         return SimpleNamespace(stdout=f"ActiveState=active\nResult=success\nNRestarts=2\n"
                                       f"ActiveEnterTimestampMonotonic={subida}\n")
 
@@ -10095,7 +10111,9 @@ def test_a_linha_de_base_sai_da_unidade_e_dos_contadores_do_servico():
     pc.t = 3600.0
     maquina = dataclasses.replace(pc.maquina(), servico=lambda: prova.ler_o_servico(_systemctl))
     base = prova.linha_de_base(maquina)
-    assert (base["de_pe"], base["voltas"], base["minutos"], base["taxas"]) == (True, 2, 60.0, TAXAS)
+    assert (base["de_pe"], base["voltas"], base["minutos"], base["taxas"]) == (True, 2, 600.0, TAXAS)
+    pc.t = 240.0
+    assert prova.linha_de_base(maquina)["taxas"] == {}
     fora = prova.linha_de_base(dataclasses.replace(maquina, servico=lambda: None))
     assert (fora["de_pe"], fora["taxas"]) == (False, {})
 
@@ -10193,3 +10211,106 @@ def test_o_pc_que_religou_retoma_a_volta_que_esperava(lar):
     soltas = []
     assert prova.soltar(abrir=lambda argv, **_k: soltas.append(argv[-1]))
     assert soltas == [at.PEDIDO_DE_PROVAR]
+
+
+O_CODIGO_DE_ANTES = """
+import json, sys, time
+from types import SimpleNamespace
+from hefesto_dualsense4unix.app.actions import atualizador as at, prova_da_versao as prova
+prova.carregar()
+antes = set(sys.modules)
+from hefesto_dualsense4unix.app.actions import pecas_do_atualizador as pa
+from hefesto_dualsense4unix.app.actions import troca_no_fim_do_jogo as troca, versao_ao_abrir as va
+from hefesto_dualsense4unix.utils import xdg_paths
+from pathlib import Path
+xdg_paths.state_dir = lambda ensure=False: Path(sys.argv[2])
+pa.RAIZ_DO_REPOSITORIO, t = Path(sys.argv[1]), [0.0]
+perguntar = troca._jogo_aberto
+troca._jogo_aberto = lambda *_a: bool(perguntar()) and False
+troca.aplicar.__kwdefaults__.update(
+    rodar=lambda _c: True, pedir_ao_broker=lambda: True, jogo_aberto=lambda: False)
+unidade = "ActiveState=active\\nNRestarts=1\\nActiveEnterTimestampMonotonic=200\\n"
+maquina = prova.Maquina(
+    servico=lambda: prova.ler_o_servico(lambda *_a, **_k: SimpleNamespace(stdout=unidade)),
+    relogio=lambda: t[0], dormir=lambda s: t.__setitem__(0, t[0] + s))
+prova.linha_de_base(maquina)
+conta = prova._Conta(dict.fromkeys(prova.CONTADORES, 36000), prova.JANELA_S)
+prova._comparar(va.ler_a_anterior(), conta, maquina, 600.0)
+prova.provar(maquina, alvo=va.ler_a_anterior()["alvo"])
+prova.voltar_sozinho(maquina, voltar=at.voltar, jogo_aberto=at._jogo_aberto)
+at._reiniciar_o_servico()
+casa = "hefesto_dualsense4unix"
+print(json.dumps(sorted(m for m in set(sys.modules) - antes if m.startswith(casa))))
+"""
+
+
+@_i14
+def test_a_prova_carrega_o_codigo_de_antes_e_nao_le_o_da_versao_nova(na_versao_nova):
+    registro = va.ler_a_anterior()
+    registro["prova"] = {"veredito": "", "base": {"de_pe": True, "subida": "100", "minutos": 60.0, "taxas": TAXAS}}
+    _gravar(va._arquivo_da_anterior(), json.dumps(registro))
+    va._nota_do_install().unlink()
+    feito = subprocess.run([sys.executable, "-c", O_CODIGO_DE_ANTES, str(na_versao_nova.clone),
+                            str(va._arquivo_da_anterior().parent)],
+                           capture_output=True, text=True, timeout=120)
+    assert feito.returncode == 0, feito.stderr
+    assert na_versao_nova.topo() == na_versao_nova.primeira
+    assert " ".join(json.loads(feito.stdout.splitlines()[-1])) == ""
+    assert "integrations.hidraw_broker_client" in " ".join(prova.O_QUE_A_PROVA_USA)
+
+
+def test_a_prova_solta_antes_do_avanco_espera_o_registro_dele(lar):
+    pc = _PcDaProva()
+
+    def _dormir(segundos):
+        pc.dormir(segundos)
+        if pc.t >= 30 and not va.ler_a_anterior():
+            _a_provar()
+
+    maquina = dataclasses.replace(pc.maquina(), dormir=_dormir)
+    assert prova.provar(maquina, alvo="b")
+    assert va.ler_a_anterior()["prova"]["veredito"] == prova.MELHOR_OU_IGUAL
+    pc.t = 0.0
+    assert prova.provar(maquina, alvo="que não entrou") and 120 <= pc.t < 130
+
+
+def test_a_versao_que_chega_com_a_volta_esperando_e_provada_no_mesmo_processo(lar, monkeypatch):
+    voltas = []
+
+    def _volta():
+        voltas.append(1)
+        if len(voltas) == 1:
+            _a_provar()
+
+    maquina = _PcDaProva().maquina()
+    monkeypatch.setattr(prova, "Maquina", lambda: maquina)
+    monkeypatch.setattr(prova, "voltar_sozinho", _volta)
+    assert prova.main() == 0
+    assert (len(voltas), va.ler_a_anterior()["prova"]["veredito"]) == (2, prova.MELHOR_OU_IGUAL)
+
+
+def test_o_install_que_espera_a_vez_segura_a_prova(lar, monkeypatch):
+    monkeypatch.setattr(prova, "troca_pendente", lambda: False)
+    assert not prova.troca_em_curso()
+    va._anotar_o_install("a" * 40, "b" * 40)
+    assert prova.troca_em_curso()
+    va._gravar_a_nota("a..b", f"{va.PREFIXO_DO_MOTIVO}o install saiu com o código 1")
+    assert not prova.troca_em_curso()
+
+
+def test_o_registro_de_antes_da_prova_diz_por_que_nao_mediu():
+    assert prova.frase({"antes": "a", "alvo": "b"}) == \
+        "não medido: a versão de antes não guardava a linha de base"
+
+
+def test_o_reinicio_do_servico_limpa_a_falha_que_o_laco_de_quedas_deixou(monkeypatch):
+    rodados = []
+
+    def _rodar(cmd, **_k):
+        rodados.append(cmd)
+        return SimpleNamespace(returncode=int("reset-failed" in cmd))
+
+    monkeypatch.setattr(troca.subprocess, "run", _rodar)
+    assert troca.aplicar(["daemon"], jogo_aberto=lambda: False) == ["daemon"]
+    assert rodados == [["systemctl", "--user", verbo, troca.UNIT_DO_DAEMON]
+                       for verbo in ("reset-failed", "restart")]

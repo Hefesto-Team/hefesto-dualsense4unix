@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import fcntl
+import importlib
 import os
 import subprocess
 import sys
@@ -21,6 +22,7 @@ from hefesto_dualsense4unix.app.actions.troca_no_fim_do_jogo import (
     troca_pendente,
 )
 from hefesto_dualsense4unix.app.fala_do_mapa import formata_pt_br
+from hefesto_dualsense4unix.core.taxa_do_laco import DEFAULT_POLL_HZ
 from hefesto_dualsense4unix.utils.marca_do_parar import marca_do_parar
 
 CAMPO = "prova"
@@ -37,6 +39,17 @@ MUDO_S = 60.0
 PRAZO_DA_PROVA_S = 2 * 3600.0
 PRAZO_DA_PERGUNTA_S = 3.0
 VEZES_A_BASE = 2.0
+TIQUES_POR_MINUTO = 60 * DEFAULT_POLL_HZ
+TIQUES_DA_BASE = 5 * TIQUES_POR_MINUTO
+ESPERA_DA_CARGA_S = 10.0
+ESPERA_DO_AVANCO_S = 120.0
+PASSO_DA_CARGA_S = 0.2
+_PACOTE = "hefesto_dualsense4unix"
+O_QUE_A_PROVA_USA = tuple(f"{_PACOTE}.{nome}" for nome in (
+    "app.actions.pecas_do_atualizador", "app.actions.recarga_do_install", "app.ipc_bridge",
+    "cli.cmd_doctor", "integrations.ambiente_do_jogo", "integrations.fora_do_servico",
+    "integrations.hidraw_broker_client", "integrations.uhid_gamepad", "mods.instalador",
+    "utils.leitura_do_diario", "utils.session", "utils.systemctl_do_usuario"))
 
 PASSAGEIROS = (at.ATUALIZACAO_RODANDO, at.HA_JOGO_ABERTO, va.JOGO_ABERTO, va.INSTALL_EM_CURSO)
 NIVEIS_DE_ERRO = ("error", "critical")
@@ -112,8 +125,13 @@ def contar_os_erros(ate: str = "") -> int | None:
     return sum(linha.vezes for linha in linhas if linha.nivel in NIVEIS_DE_ERRO)
 
 
+def _install_a_caminho() -> bool:
+    linhas = va._linhas_da_nota()
+    return bool(linhas) and not va._motivo_da_nota(linhas or [])
+
+
 def troca_em_curso() -> bool:
-    return at.em_curso() or va._install_em_curso() or troca_pendente()
+    return at.em_curso() or va._install_em_curso() or _install_a_caminho() or troca_pendente()
 
 
 @dataclass(frozen=True)
@@ -140,13 +158,12 @@ def _por_minuto(vezes: int, minutos: float) -> float:
     return round(vezes / max(minutos, _VIDA_MINIMA_DA_TAXA_MIN), 4)
 
 
-def _taxas(somas: dict[str, int], minutos: float) -> dict[str, float]:
-    from hefesto_dualsense4unix.cli.cmd_doctor import _TIQUES_PARA_JULGAR
-
-    if somas["tiques"] < _TIQUES_PARA_JULGAR:
+def _taxas(somas: dict[str, int], minimo: int) -> dict[str, float]:
+    if somas["tiques"] < minimo:
         return {}
+    minutos = somas["tiques"] / TIQUES_POR_MINUTO
     return {"estouros": round(somas["estouros"] / somas["tiques"], 4),
-            **{nome: _por_minuto(somas[nome], minutos) for nome in POR_MINUTO}}
+            **{nome: round(somas[nome] / minutos, 4) for nome in POR_MINUTO}}
 
 
 def linha_de_base(maquina: Maquina | None = None) -> dict[str, Any]:
@@ -156,7 +173,7 @@ def linha_de_base(maquina: Maquina | None = None) -> dict[str, Any]:
         return {"de_pe": False, "subida": servico.subida if servico else "", "taxas": {}}
     minutos = servico.vida_s / 60
     return {"de_pe": True, "subida": servico.subida, "voltas": servico.voltas,
-            "minutos": round(minutos, 1), "taxas": _taxas(_somas(maquina.estado()), minutos)}
+            "minutos": round(minutos, 1), "taxas": _taxas(_somas(maquina.estado()), TIQUES_DA_BASE)}
 
 
 def _julgada(veredito: str, motivo: str = "", **mais: Any) -> dict[str, Any]:
@@ -292,7 +309,7 @@ def _comparar(registro: dict[str, Any], conta: _Conta, maquina: Maquina,
         return _julgada(NAO_MEDIDO, "sem dez minutos de controle ligado", **com_controle)
     base = registro[CAMPO]["base"]
     antes = dict(base.get("taxas") or {})
-    agora = _taxas(conta.somas, minutos)
+    agora = _taxas(conta.somas, cmd_doctor._TIQUES_PARA_JULGAR)
     if not antes or not agora:
         return _julgada(NAO_MEDIDO, "sem os contadores do serviço", taxas=agora, **com_controle)
     ate = datetime.fromtimestamp(float(registro.get("em") or 0)).isoformat()
@@ -315,7 +332,8 @@ def frase(registro: dict[str, Any]) -> str:
         return "a prova da versão está em curso"
     prova = registro.get(CAMPO)
     if not isinstance(prova, dict):
-        return f"{NAO_MEDIDO}: sem versão anterior guardada"
+        return f"{NAO_MEDIDO}: " + ("a versão de antes não guardava a linha de base"
+                                    if registro else "sem versão anterior guardada")
     minutos = prova.get("com_controle_min")
     return "".join((
         str(prova.get("veredito")),
@@ -346,15 +364,24 @@ def _a_trava() -> int | None:
     return fd
 
 
-def provar(maquina: Maquina | None = None) -> None:
+def _esperar_o_avanco(alvo: str, maquina: Maquina) -> None:
+    inicio = maquina.relogio()
+    while alvo and va.ler_a_anterior().get("alvo") != alvo \
+            and maquina.relogio() - inicio < ESPERA_DO_AVANCO_S:
+        maquina.dormir(PASSO_DA_CARGA_S)
+
+
+def provar(maquina: Maquina | None = None, *, alvo: str = "") -> bool:
     trava = _a_trava()
     if trava is None:
-        return
+        return False
     try:
+        _esperar_o_avanco(alvo, maquina or Maquina())
         while pendente(registro := va.ler_a_anterior()):
             prova = _esperar_a_subida(registro, maquina or Maquina())
             if prova is not None:
                 _gravar(registro, prova)
+        return True
     finally:
         os.close(trava)
 
@@ -393,28 +420,49 @@ def voltar_sozinho(maquina: Maquina | None = None, *,
             colher=lambda: (va.PECA_DO_HEFESTO,))
 
 
-def soltar(*, abrir: Callable[..., Any] | None = None) -> bool:
+def _esperar_a_carga(dormir: Callable[[float], None]) -> None:
+    for _ in range(round(ESPERA_DA_CARGA_S / PASSO_DA_CARGA_S)):
+        if at.em_curso(trava=TRAVA):
+            return
+        dormir(PASSO_DA_CARGA_S)
+
+
+def soltar(alvo: str = "", *, abrir: Callable[..., Any] | None = None,
+           dormir: Callable[[float], None] = time.sleep) -> bool:
     from hefesto_dualsense4unix.integrations import fora_do_servico
     from hefesto_dualsense4unix.integrations.ambiente_do_jogo import ambiente_limpo
 
     registro = va.ler_a_anterior()
-    if not (pendente(registro) or pede_a_volta(registro)):
+    if not (alvo or pendente(registro) or pede_a_volta(registro)):
         return False
     if abrir is None and va._a_suite_esta_rodando():
         return False
     contexto = fora_do_servico.contexto_atual()
     with contextlib.suppress(OSError):
         (abrir or fora_do_servico.abrir)(
-            [sys.executable, "-m", at.MODULO, at.PEDIDO_DE_PROVAR],
+            [sys.executable, "-m", at.MODULO, at.PEDIDO_DE_PROVAR, *([alvo] if alvo else [])],
             env=ambiente_limpo(os.environ), aplicativo="prova-da-versao",
             contexto=dataclasses.replace(
                 contexto, herdaria=contexto.herdaria or "a prova vive depois de quem a abriu"))
+        if alvo:
+            _esperar_a_carga(dormir)
         return True
     return False
 
 
-def main() -> int:
-    provar()
-    voltar_sozinho()
+def carregar() -> None:
+    for modulo in O_QUE_A_PROVA_USA:
+        importlib.import_module(modulo)
+    at._jogo_aberto()
+    at.anteriores_a_mostrar()
+
+
+def main(alvo: str = "") -> int:
+    carregar()
+    while provar(alvo=alvo):
+        voltar_sozinho()
+        alvo = ""
+        if not pendente(va.ler_a_anterior()):
+            break
     print(frase(va.ler_a_anterior()))
     return 0

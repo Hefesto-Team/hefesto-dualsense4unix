@@ -819,6 +819,8 @@ def aplicar(
     pede = o_que_a_faixa_pede((caminhos or "").splitlines())
     if caminhos is not None:
         prova = prova_da_versao.a_prova_nova(o_canal(), pede)
+        if not prova["veredito"]:
+            prova_da_versao.soltar(alvo)
         avanco = _git(
             raiz, "merge", "--quiet", "--ff-only", "--no-overwrite-ignore", alvo, com_teto=False)
     if caminhos is None or avanco is None:
@@ -835,7 +837,6 @@ def aplicar(
         _dizer(f"{alvo[:CURTO]} entrou: o serviço reinicia")
     else:
         _dizer(f"{alvo[:CURTO]} entrou")
-    prova_da_versao.soltar()
     return True
 
 

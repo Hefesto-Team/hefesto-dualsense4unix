@@ -755,9 +755,9 @@ def _a_trava() -> int | None:
     return fd
 
 
-def em_curso(locks: Path = Path("/proc/locks")) -> bool:
+def em_curso(locks: Path = Path("/proc/locks"), *, trava: str = TRAVA) -> bool:
     try:
-        caminho = _runtime() / TRAVA
+        caminho = _runtime() / trava
         dado = os.stat(caminho)
         if not os.access(caminho, os.R_OK | os.W_OK):
             raise PermissionError(f"sem permissão em {caminho}")
@@ -1440,10 +1440,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(motivo, file=sys.stderr)
             return 1
         return 0
-    if args == [PEDIDO_DE_PROVAR]:
+    if args[:1] == [PEDIDO_DE_PROVAR] and len(args) <= 2:
         from hefesto_dualsense4unix.app.actions import prova_da_versao
 
-        return prova_da_versao.main()
+        return prova_da_versao.main(*args[1:])
     if args[:1] == ["--canal"] and len(args) <= 2:
         if len(args) == 2:
             if args[1] not in CANAIS:
