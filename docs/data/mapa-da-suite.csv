@@ -25,7 +25,7 @@
 "tests/unit/test_laco_do_servico.py","laco-do-servico",9286,335,"memoria-e-utilitarios",15,"laco-do-servico",10,"area"
 "tests/unit/test_lancamento_do_jogo.py","lancamento-do-jogo",6854,330,"extensoes",17,"lancamento-do-jogo",16,"area"
 "tests/unit/test_linguas.py","linguas",496,18,"portao-processo",7,"janela-e-bandeja",3,"area"
-"tests/unit/test_memoria_e_utilitarios.py","memoria-e-utilitarios",1774,73,"memoria-e-utilitarios",9,"laco-do-servico",4,"area"
+"tests/unit/test_memoria_e_utilitarios.py","memoria-e-utilitarios",1886,76,"memoria-e-utilitarios",10,"laco-do-servico",4,"area"
 "tests/unit/test_mouse_e_teclado.py","mouse-e-teclado",7614,334,"mouse-e-teclado",16,"entrada-do-controle",8,"area"
 "tests/unit/test_movimento_e_dsu.py","movimento-e-dsu",4070,168,"movimento-e-dsu",8,"entrada-do-controle",6,"area"
 "tests/unit/test_pads_virtuais.py","pads-virtuais",20862,818,"pads-virtuais",16,"memoria-e-utilitarios",15,"area"

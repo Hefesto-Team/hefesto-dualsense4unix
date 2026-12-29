@@ -484,11 +484,83 @@
       "para": "        del estimulos\n",
       "antigos": [],
       "sairam": []
+    },
+    {
+      "o_que": "a borda que o serviço causou vira passo do roteiro",
+      "arquivo": "src/hefesto_dualsense4unix/utils/repetidor.py",
+      "de": "if b[\"origem\"] == FORA and _tem_lugar",
+      "para": "if _tem_lugar",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "a espera entre dois estímulos vai sem teto",
+      "arquivo": "src/hefesto_dualsense4unix/utils/repetidor.py",
+      "de": "\"por_s\": min(intervalo, TETO_DA_ESPERA_S)",
+      "para": "\"por_s\": intervalo",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o que a foto já contou vira passo outra vez",
+      "arquivo": "src/hefesto_dualsense4unix/utils/repetidor.py",
+      "de": " and x[\"n\"] > corte[\"n\"]]",
+      "para": "]",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o estímulo fora da tabela entra no roteiro",
+      "arquivo": "src/hefesto_dualsense4unix/utils/repetidor.py",
+      "de": "if borda[\"estimulo\"] not in ESTIMULOS:",
+      "para": "if False:",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o trecho sem a mesa vira roteiro mesmo assim",
+      "arquivo": "src/hefesto_dualsense4unix/utils/repetidor.py",
+      "de": "        raise SemRoteiro(SEM_A_MESA)\n",
+      "para": "        onde = 0\n        linhas = linhas or [{\"tipo\": \"foto\", \"n\": 0, \"quando\": datetime.now().astimezone()}]\n",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "a geração de antes fica fora da leitura",
+      "arquivo": "src/hefesto_dualsense4unix/utils/repetidor.py",
+      "de": "reversed(geracoes_dos_estimulos(registro))",
+      "para": "[registro]",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "quem já está na mesa volta sem ter saído",
+      "arquivo": "src/hefesto_dualsense4unix/utils/repetidor.py",
+      "de": "            if em in presentes:\n                yield {\"faz\": \"controle.sai\", \"em\": em}\n",
+      "para": "",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "quem chega depois já está na mesa quando o serviço sobe",
+      "arquivo": "src/hefesto_dualsense4unix/utils/repetidor.py",
+      "de": "for em in sorted(chegam.keys() - presentes)]",
+      "para": "for em in ()]",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o gesto que o serviço dita some da tabela",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": "{\"som.saida_some\", \"som.saida_volta\"}",
+      "para": "{\"som.saida_some\"}",
+      "antigos": [],
+      "sairam": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 81122,
-    "porque": "28/12/2026: a área estava com 59 764 letras e o registro de estímulos entra com doze testes e dezesseis mordidas: 71813 letras; o leitor do diário entra com dois testes e nove mordidas: 74731 letras; a foto da mesa entra com quatro testes e oito mordidas: 81122 letras"
+    "valor": 87249,
+    "porque": "28/12/2026: a área estava com 59 764 letras e o registro de estímulos entra com doze testes e dezesseis mordidas: 71813 letras; o leitor do diário entra com dois testes e nove mordidas: 74731 letras; a foto da mesa entra com quatro testes e oito mordidas: 81122 letras; o repetidor do Trípode entra com três testes e nove mordidas: 87249 letras"
   }
 }

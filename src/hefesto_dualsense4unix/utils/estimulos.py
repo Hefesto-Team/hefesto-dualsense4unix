@@ -43,6 +43,9 @@ ESTIMULOS_DO_EVENTO: dict[str, tuple[str, ...]] = {
     "native_mode_changed": ("servico.modo",),
     "arranjo_do_desktop_aplicado": ("servico.modo",),
 }
+ESTIMULOS = frozenset(
+    gesto for gestos in ESTIMULOS_DO_EVENTO.values() for gesto in gestos
+) | {"som.saida_some", "som.saida_volta"}
 _FIO_NO_ROTEIRO = {"usb": "cabo", "bt": "radio", "cabo": "cabo", "radio": "radio"}
 _GESTO = re.compile(r"[a-z]+\.[a-z_]{1,40}")
 _EVENTO = re.compile(r"[a-z][a-z0-9_]{0,79}")

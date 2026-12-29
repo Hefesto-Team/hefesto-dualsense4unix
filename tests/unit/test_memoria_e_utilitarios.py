@@ -6,13 +6,14 @@ import io
 import json
 import logging
 import os
+import re
 import secrets
 import subprocess
 import sys
 import tempfile
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -33,7 +34,14 @@ from hefesto_dualsense4unix.integrations import vigia_do_jogo_novo as vigia
 from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.profiles.schema import MatchAny, Profile
 from hefesto_dualsense4unix.testing import FakeController
-from hefesto_dualsense4unix.utils import escrita_inteira, estimulos, maquina, nome_do_fio, xdg_paths
+from hefesto_dualsense4unix.utils import (
+    escrita_inteira,
+    estimulos,
+    maquina,
+    nome_do_fio,
+    repetidor,
+    xdg_paths,
+)
 from hefesto_dualsense4unix.utils import leitura_do_diario as leitura
 from hefesto_dualsense4unix.utils import logging_config as lc
 from hefesto_dualsense4unix.utils import o_que_se_baixa as tabela
@@ -1656,6 +1664,110 @@ def test_so_o_servico_de_producao_entrega_quem_tira_a_foto(
     assert (fotografo is not None) == (instancia == "daemon")
     if fotografo is not None:
         assert fotografo.func is daemon_main.o_que_a_foto_ve and fotografo.args[0].controller
+
+
+O_PREPARO_DO_ROTEIRO = "D-2812-O-REPETIDOR-DESFAZ-A-MESA-ANTES-DE-O-SERVICO-SUBIR"
+
+
+def _registro_de_mentira(arquivo: Path, *linhas: tuple[float, str, dict[str, Any]]) -> Path:
+    partida = datetime.fromisoformat("2026-12-28T10:00:00+00:00")
+    arquivo.write_text("".join(json.dumps({
+        "v": 1, "tipo": "foto" if gesto == "foto" else "borda", "n": n, "mono": s,
+        "quando": (partida + timedelta(seconds=s)).isoformat(), "estimulo": gesto, "em": None,
+        "valores": {}, "origem": "fora", "evento": "evento_da_borda", **mais}) + "\n"
+        for n, (s, gesto, mais) in enumerate(linhas, 1)))
+    return arquivo
+
+
+def _ate(s: float) -> datetime:
+    return datetime.fromisoformat("2026-12-28T10:00:00+00:00") + timedelta(seconds=s)
+
+
+A_FOTO_DE_MENTIRA: dict[str, Any] = {
+    "aparelhos": [{"em": 1, "transporte": "cabo", "modelo": "edge", "jogador": 1},
+                  {"em": 3, "transporte": "radio", "modelo": "nao_lido", "jogador": 2},
+                  {"em": None, "transporte": "nao_lido", "modelo": "nao_lido", "jogador": None}],
+    "jogo": True, "modo": "xbox", "perfil": ENDERECOS[0], "de_fora": 1, "versao": "1.2.3",
+    "som": {"saida": "hdmi", "fonte": "usb", "escolhas": "nao_lido"}}
+
+
+def test_o_trecho_do_registro_vira_roteiro_sem_espera(tmp_path: Path) -> None:
+    assert O_PREPARO_DO_ROTEIRO
+    arquivo = _registro_de_mentira(
+        tmp_path / estimulos.NOME_DOS_ESTIMULOS,
+        (0, "foto", {"aparelhos": [], "modo": "dualsense"}),
+        (1, "controle.volta", {"em": 4, "valores": {"transporte": "cabo"}}),
+        (9, "controle.volta", {"n": 9, "em": 1, "valores": {"transporte": "radio"}}),
+        (10, "foto", {**A_FOTO_DE_MENTIRA, "n": 10}),
+        (10.5, "controle.sai", {"n": 8, "em": 3}),
+        (12, "controle.volta", {"n": 11, "em": 2, "valores": {"transporte": "radio", "uniq": ENDERECOS[1]}}),
+        (13, "servico.modo", {"n": 12, "origem": "servico", "valores": {"modo": "nativo"}}),
+        (3612, "controle.volta", {"n": 13, "em": 1, "valores": {"transporte": "radio"}}),
+        (3612, "controle.sai", {"n": 14, "passaram": 7}),
+        (3614, "som.saida_some", {"n": 15, "em": "x", "valores": {"tipo": "hdmi"}}),
+        (3700, "jogo.fecha", {"n": 16}))
+    with arquivo.open("a") as aberto:
+        aberto.write("{quebrada\n")
+    diario = tmp_path / lc.NOME_DO_REGISTRO
+    diario.write_text("".join(f"{_ate(s).isoformat()} [info     ] {evento}\n" for s, evento in (
+        (5, "antes"), (11, f"luz_apagou uniq={ENDERECOS[0]}"), (12, "controller_connected"),
+        (13, "luz_apagou"), (14, "evento_da_borda"), (3650, "depois"))))
+    rascunho = repetidor.repetir(arquivo, _ate(3616), diario)
+    assert rascunho.roteiro == {
+        "mesa": [{"lugar": 1, "transporte": "cabo", "modelo": "edge"},
+                 {"lugar": 2, "transporte": "radio"}, {"lugar": 3, "transporte": "radio"}],
+        "roteiro": [
+            {"faz": "controle.sai", "em": 2}, {"faz": "servico.sobe"},
+            {"faz": "servico.modo", "valores": {"modo": "xbox"}}, {"faz": "jogo.abre"},
+            {"faz": "tempo.passa", "por_s": 2.0, "valores": {"intervalo_s": 2.0}},
+            {"faz": "controle.volta", "em": 2, "valores": {"transporte": "radio"}},
+            {"faz": "tempo.passa", "por_s": 10.0, "valores": {"intervalo_s": 3600.0}},
+            {"faz": "controle.sai", "em": 1},
+            {"faz": "controle.volta", "em": 1, "valores": {"transporte": "radio"}},
+            {"faz": "tempo.passa", "por_s": 2.0, "valores": {"intervalo_s": 2.0}},
+            {"faz": "som.saida_some", "valores": {"tipo": "hdmi"}},
+            {"faz": "tempo.passa", "por_s": 2.0, "valores": {"intervalo_s": 2.0}}]}
+    (candidata,) = rascunho.candidatas
+    assert candidata.endswith(" luz_apagou (2)") and datetime.fromisoformat(candidata.split()[0]) == _ate(11)
+    assert rascunho.avisos == [
+        "1 linhas do registro não se leem", "controle.sai sem lugar conhecido ficou de fora",
+        "controle da foto sem lugar conhecido ficou de fora",
+        *(f"o modelo do controle {n} não está no registro" for n in (2, 3)),
+        "o roteiro não põe: perfil nao_lido, saída hdmi, fonte usb, escolhas antigas de saída nao_lido, "
+        "controles de outra marca 1, versão 1.2.3",
+        "7 bordas de controle.sai passaram do teto e não estão no registro"]
+    dito = str(rascunho)
+    assert lc.mascarar_a_linha(dito) == dito and "bb" not in dito.lower()
+
+
+def test_sem_foto_o_trecho_comeca_na_subida_e_sem_as_duas_recusa(tmp_path: Path) -> None:
+    arquivo = tmp_path / estimulos.NOME_DOS_ESTIMULOS
+    with pytest.raises(repetidor.SemRoteiro, match="não tem a mesa"):
+        repetidor.repetir(arquivo)
+    _registro_de_mentira(arquivo.with_name(f"{arquivo.name}.1"),
+                         (0, "foto", A_FOTO_DE_MENTIRA), (5, "servico.sobe", {}))
+    _registro_de_mentira(arquivo, (6, "controle.sai", {"n": 6, "em": 2}), (6, "jogo.fecha", {"n": 7}))
+    rascunho = repetidor.repetir(arquivo)
+    assert rascunho.roteiro == {"mesa": [{"lugar": 2}], "roteiro": [
+        {"faz": "servico.sobe"}, {"faz": "jogo.abre"},
+        {"faz": "tempo.passa", "por_s": 1.0, "valores": {"intervalo_s": 1.0}},
+        {"faz": "controle.sai", "em": 2}, {"faz": "jogo.fecha"}]}
+    assert "o modo da partida não está no registro" in rascunho.avisos
+    with pytest.raises(repetidor.SemRoteiro, match="não tem a mesa"):
+        repetidor.repetir(arquivo, _ate(-1))
+    _registro_de_mentira(arquivo, (6, "controle.voa", {"n": 6}))
+    with pytest.raises(repetidor.SemRoteiro, match=r"controle\.voa"):
+        repetidor.repetir(arquivo)
+    _registro_de_mentira(arquivo, (6, "jogo.abre", {"v": 2}))
+    with pytest.raises(repetidor.SemRoteiro, match="outra versão"):
+        repetidor.repetir(arquivo)
+
+
+def test_a_tabela_dos_estimulos_tem_todo_gesto_que_o_servico_dita() -> None:
+    pacote = Path(estimulos.__file__).parents[1]
+    ditados = {gesto for fonte in pacote.rglob("*.py")
+               for gesto in re.findall(r"estimulo=\"([^\"]+)\"", fonte.read_text())}
+    assert ditados and ditados <= estimulos.ESTIMULOS
 
 
 def test_a_linha_de_oito_dias_sai_na_partida_e_a_de_seis_fica(
