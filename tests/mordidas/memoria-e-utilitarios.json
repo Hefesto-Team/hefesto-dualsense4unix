@@ -348,11 +348,67 @@
       "para": "",
       "antigos": [],
       "sairam": []
+    },
+    {
+      "o_que": "o leitor do diário conta a linha no lugar das vezes",
+      "arquivo": "src/hefesto_dualsense4unix/utils/leitura_do_diario.py",
+      "de": "        return vezes if type(vezes) is int else 1\n",
+      "para": "        return 1 if type(vezes) is int else 1\n",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o leitor do diário devolve a linha das vidas de antes do serviço",
+      "arquivo": "src/hefesto_dualsense4unix/utils/leitura_do_diario.py",
+      "de": "            if linha.evento == A_SUBIDA:\n                return vida[::-1]\n",
+      "para": "",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o leitor do diário só olha a geração de agora e perde a subida que girou",
+      "arquivo": "src/hefesto_dualsense4unix/utils/leitura_do_diario.py",
+      "de": "for c in geracoes_do_registro(caminho) if",
+      "para": "for c in [caminho] if",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o leitor do diário não entende o formato JSON",
+      "arquivo": "src/hefesto_dualsense4unix/utils/leitura_do_diario.py",
+      "de": " if resto.startswith(\"{\") else None",
+      "para": " if resto.startswith(\"{{\") else None",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o endereço só de algarismos vira número no texto e segue texto no JSON",
+      "arquivo": "src/hefesto_dualsense4unix/utils/leitura_do_diario.py",
+      "de": "    if _ENDERECO_SO_DE_ALGARISMOS.fullmatch(texto):\n        return texto\n",
+      "para": "",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o código em hexadecimal vira número no texto e segue texto no JSON",
+      "arquivo": "src/hefesto_dualsense4unix/utils/leitura_do_diario.py",
+      "de": " if repr(valor) == texto else texto",
+      "para": "",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o valor com espaço dentro se parte em dois campos",
+      "arquivo": "src/hefesto_dualsense4unix/utils/leitura_do_diario.py",
+      "de": " and fundo <= 0:",
+      "para": ":",
+      "antigos": [],
+      "sairam": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 71813,
-    "porque": "28/12/2026: a área estava com 59 764 letras e o registro de estímulos entra com doze testes e dezesseis mordidas: 71813 letras"
+    "valor": 74541,
+    "porque": "28/12/2026: a área estava com 59 764 letras e o registro de estímulos entra com doze testes e dezesseis mordidas: 71813 letras; o leitor do diário entra com dois testes e sete mordidas: 74541 letras"
   }
 }

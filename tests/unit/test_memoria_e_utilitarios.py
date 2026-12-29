@@ -4,6 +4,7 @@ import asyncio
 import errno
 import io
 import json
+import logging
 import os
 import secrets
 import subprocess
@@ -31,6 +32,7 @@ from hefesto_dualsense4unix.integrations import vigia_do_jogo_novo as vigia
 from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.profiles.schema import MatchAny, Profile
 from hefesto_dualsense4unix.utils import escrita_inteira, estimulos, maquina, nome_do_fio, xdg_paths
+from hefesto_dualsense4unix.utils import leitura_do_diario as leitura
 from hefesto_dualsense4unix.utils import logging_config as lc
 from hefesto_dualsense4unix.utils import o_que_se_baixa as tabela
 from hefesto_dualsense4unix.utils import session as session_mod
@@ -1603,3 +1605,57 @@ def test_so_o_servico_carrega_o_registro_de_estimulos() -> None:
              "print('CARREGOU', 'hefesto_dualsense4unix.utils.estimulos' in sys.modules)")
     dito = subprocess.run([sys.executable, "-c", prova], capture_output=True, text=True, timeout=60, check=True)
     assert "CARREGOU False" in dito.stdout
+
+
+@pytest.mark.parametrize("formato", ["console", "json"])
+def test_o_diario_lido_da_os_campos_e_conta_pelas_vezes(tmp_path: Path, formato: str) -> None:
+    arquivo = tmp_path / lc.NOME_DO_REGISTRO
+    lc.reset_for_tests()
+    lc.configure_logging(level="INFO", fmt=formato, stream=io.StringIO())
+    lc.guardar_o_registro_do_servico(arquivo)
+    try:
+        logger = lc.get_logger("t")
+        logger.info("daemon_starting", poll_hz=30)
+        logger.info("daemon_starting", poll_hz=60)
+        logger.warning("evento_novo", uniq="1" * 12, relatorio="0x36", path=b"/dev/x", par=("a b=2", 1.5),
+                       dica="o 'ar' [x", objeto=SimpleNamespace(a=1, b=2), nada=None, ligado=True)
+        lc._AGREGADO._escrever(_janela_com({"event": "trabalho_lento", "trabalho": "x"}))
+        logging.getLogger("t").warning("canal_do_mic_rotulo_envelheceu")
+        assert lc._REGISTRO.escoar(5.0)
+    finally:
+        lc.reset_for_tests()
+
+    vida = leitura.ler_o_diario(arquivo)
+    assert all(datetime.fromisoformat(x.quando) for x in vida)
+    assert [(x.nivel, x.evento, x.campos, x.vezes) for x in vida] == [
+        ("info", "daemon_starting", {"poll_hz": 60}, 1),
+        ("warning", "evento_novo", {
+            "uniq": lc.mascarar_a_linha("1" * 12), "relatorio": "0x36", "path": "b'/dev/x'",
+            "par": ["a b=2", 1.5], "dica": "o 'ar' [x", "objeto": "namespace(a=1, b=2)", "nada": None,
+            "ligado": True}, 1),
+        ("info", "trabalho_lento", {"trabalho": "x", "vezes": 3, "janela_s": 60.0}, 3),
+        (None, "canal_do_mic_rotulo_envelheceu", {}, 1),
+    ]
+
+
+A_SUBIDA_NAS_GERACOES = "D-2812-O-LEITOR-DO-DIARIO-PROCURA-A-ULTIMA-SUBIDA-NAS-GERACOES"
+
+
+def test_o_diario_lido_e_so_o_da_ultima_vida_do_servico(tmp_path: Path) -> None:
+    assert A_SUBIDA_NAS_GERACOES
+    arquivo = tmp_path / lc.NOME_DO_REGISTRO
+    with pytest.raises(FileNotFoundError):
+        leitura.ler_o_diario(arquivo)
+
+    def gravar(caminho: Path, *eventos: str) -> None:
+        caminho.write_text("".join(f"2026-12-28T10:00:00 [info     ] {e}\n" for e in eventos))
+
+    def lidos() -> list[str]:
+        return [x.evento for x in leitura.ler_o_diario(arquivo)]
+
+    gravar(arquivo, "c", "d de=daemon_starting\n  File daemon_starting")
+    assert lidos() == ["c", "d"], "sem a subida guardada, tudo é da vida que segue"
+    gravar(arquivo.with_name(f"{arquivo.name}.1"), "daemon_starting", "a", "daemon_starting", "b")
+    assert lidos() == ["daemon_starting", "b", "c", "d"], "a subida ficou na geração de antes"
+    gravar(arquivo, "c", "daemon_starting", "d", "daemon_starting", "e")
+    assert lidos() == ["daemon_starting", "e"]
