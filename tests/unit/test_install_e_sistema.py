@@ -25,7 +25,7 @@ from hefesto_dualsense4unix.profiles import loader, schema
 from hefesto_dualsense4unix.profiles.schema import Profile
 from datetime import datetime, timezone
 from hefesto_dualsense4unix.integrations import (
-    alto_falante_bt as afb, canal_do_microfone, contratos_de_fora as cf,
+    alto_falante_bt as afb, canal_do_microfone, casos_conhecidos as casos, contratos_de_fora as cf,
     dicas_da_conexao as dicas, dualsense_bt_audio as bt_audio, eleicao_de_microfone as ele,
     fora_do_servico as fora, hidraw_broker_client as hbc, kernel_cmdline as kc,
     o_cabo_em_espera as oce, pad_usb, proton_pin as pp, receitas_de_ambiente as receitas,
@@ -68,6 +68,8 @@ from hefesto_dualsense4unix.daemon.subsystems import (
 from hefesto_dualsense4unix.integrations.hidraw_broker_client import HidrawBrokerClient
 import signal
 import typer
+from hefesto_dualsense4unix.utils.leitura_do_diario import ler_o_diario
+from hefesto_dualsense4unix.utils.logging_config import EVENTOS_DE_ESTADO_NORMAL
 from hefesto_dualsense4unix.utils.marca_do_parar import lembrar_o_parar
 from hefesto_dualsense4unix.utils.xdg_paths import state_dir
 from tests.unit.apoio_o_avanco_do_dev_so_com_commit_assinado import (
@@ -9801,3 +9803,75 @@ def test_o_aparelho_preso_no_kernel_nao_prende_o_install(tmp_path: Path) -> None
     assert time.monotonic() - comeco < 12
     assert ordem == ["authorized", "UDC"]
     assert "AVISO o kernel não soltou o aparelho do hefesto-pad-0" in saida
+
+
+LIGOU_O_CONTROLE = "controller_connected transport=bt uniq=aa:bb:cc:00:00:01"
+SUBIU_O_SERVICO = "daemon_starting version=1.0"
+
+
+def _buraco(vezes: int, transporte: str = "bt") -> str:
+    return f"entrada_buraco_minuto janela_s=60 pior_ms=180 transporte={transporte} vezes={vezes}"
+
+
+def _diario_de_casos(arquivo: Path, *eventos: tuple[int, str]) -> Path:
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
+    arquivo.write_text("".join(
+        f"2026-12-28T10:{minuto:02}:00.000001 [info     ] {evento}\n" for minuto, evento in eventos))
+    return arquivo
+
+
+@pytest.mark.parametrize(("eventos", "estado", "vezes"), [
+    ([(0, SUBIU_O_SERVICO), (1, LIGOU_O_CONTROLE), (2, _buraco(10))], casos.APARECEU, 10),
+    ([(0, SUBIU_O_SERVICO), (1, LIGOU_O_CONTROLE), (2, _buraco(6, "usb")), (6, _buraco(5, "usb"))],
+     casos.APARECEU, 11),
+    ([(5, _buraco(12))], casos.APARECEU, 12),
+    ([(0, SUBIU_O_SERVICO), (1, LIGOU_O_CONTROLE), (2, _buraco(9))], casos.NAO_ACONTECEU, 9),
+    ([(0, SUBIU_O_SERVICO), (1, LIGOU_O_CONTROLE), (2, _buraco(5)), (7, _buraco(5))],
+     casos.NAO_ACONTECEU, 5),
+    ([(0, SUBIU_O_SERVICO), (1, LIGOU_O_CONTROLE)], casos.NAO_ACONTECEU, 0),
+    ([(0, LIGOU_O_CONTROLE), (1, _buraco(40)), (2, SUBIU_O_SERVICO)], casos.NINGUEM_MEDIU, 0),
+    ([], casos.NINGUEM_MEDIU, 0),
+])
+def test_o_caso_do_buraco_conta_as_vezes_na_janela_e_separa_quem_nao_mediu(
+    tmp_path: Path, eventos: list[tuple[int, str]], estado: str, vezes: int,
+) -> None:
+    diario = _diario_de_casos(tmp_path / "servico.log", *eventos)
+    ficha = next(f for f in casos.ler_as_fichas() if f.evento == "entrada_buraco_minuto")
+    [resposta] = casos.responder(lambda: ler_o_diario(diario), [ficha])
+    assert (resposta.estado, resposta.vezes) == (estado, vezes)
+
+
+def test_sem_diario_ninguem_mediu_e_a_ficha_sem_limiar_dispara_na_primeira_vez(tmp_path: Path) -> None:
+    tabela = tmp_path / "casos.csv"
+    tabela.write_text("id,tipo,evento,com,limiar,janela_s,cenario,curado_em,frase,o_que_fazer\n"
+                      "caso-900,condicao,um_evento,,,,x,,F.,O.\n")
+    fichas = casos.ler_as_fichas(tabela)
+    arquivo = tmp_path / "servico.log"
+    assert casos.responder(lambda: ler_o_diario(arquivo), fichas)[0].estado == casos.NINGUEM_MEDIU
+    _diario_de_casos(arquivo, (0, SUBIU_O_SERVICO))
+    assert casos.responder(lambda: ler_o_diario(arquivo), fichas)[0].estado == casos.NAO_ACONTECEU
+    _diario_de_casos(arquivo, (0, SUBIU_O_SERVICO), (1, "um_evento"))
+    assert casos.responder(lambda: ler_o_diario(arquivo), fichas)[0].estado == casos.APARECEU
+
+
+def _o_diario_leva(evento: str) -> bool:
+    emite = re.compile(rf"""\.(?:info|warning|error|critical|exception)\(\s*["']{re.escape(evento)}["']""")
+    return evento not in EVENTOS_DE_ESTADO_NORMAL and any(
+        emite.search(_texto(fonte)) for fonte in sorted(RAIZ_I23.rglob("*.py")))
+
+
+def test_toda_ficha_de_caso_tem_numero_evento_que_o_diario_leva_e_roteiro_na_bancada() -> None:
+    fichas = casos.ler_as_fichas()
+    numeros = [ficha.id for ficha in fichas]
+    assert numeros and len(set(numeros)) == len(numeros)
+    for ficha in fichas:
+        assert re.fullmatch(r"caso-\d{3}", ficha.id)
+        assert ficha.tipo in (casos.CONDICAO, casos.CURADO)
+        assert ficha.frase and ficha.o_que_fazer
+        assert _o_diario_leva(ficha.evento), f"{ficha.id}: o diário não leva {ficha.evento}"
+        assert not ficha.com or _o_diario_leva(ficha.com), f"{ficha.id}: o diário não leva {ficha.com}"
+        roteiro = RAIZ / "scripts/bancada/cenarios" / f"{ficha.cenario}.json"
+        assert roteiro.is_file(), f"{ficha.id}: a bancada não tem {ficha.cenario}"
+        if ficha.tipo == casos.CURADO:
+            assert ficha.curado_em, f"{ficha.id}: curado sem dizer em que versão"
+            assert "guarda" in json.loads(_texto(roteiro)), f"{ficha.id}: o roteiro não guarda a cura"

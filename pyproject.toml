@@ -109,6 +109,7 @@ include = [
 "docs/data/receitas-de-ambiente.csv" = "share/hefesto-dualsense4unix/docs/data/receitas-de-ambiente.csv"
 "docs/data/correcoes-de-video.csv" = "share/hefesto-dualsense4unix/docs/data/correcoes-de-video.csv"
 "docs/data/placas-que-forcam-o-angle.csv" = "share/hefesto-dualsense4unix/docs/data/placas-que-forcam-o-angle.csv"
+"docs/data/casos-conhecidos.csv" = "share/hefesto-dualsense4unix/docs/data/casos-conhecidos.csv"
 "assets/gdk-runtime/pino.txt" = "share/hefesto-dualsense4unix/assets/gdk-runtime/pino.txt"
 "assets/gdk-runtime/LICENCA-DA-ORIGEM.txt" = "share/hefesto-dualsense4unix/assets/gdk-runtime/LICENCA-DA-ORIGEM.txt"
 "assets/bluez-backport/BASELINE" = "share/hefesto-dualsense4unix/assets/bluez-backport/BASELINE"
@@ -122,7 +123,7 @@ include = [
 [tool.hatch.build.targets.sdist]
 only-include = ["src", "scripts/gerar_as_paginas.py", "assets/profiles_default/freestyle.json", "assets/estilos_de_jogo/acao.json", "assets/estilos_de_jogo/aventura.json", "assets/estilos_de_jogo/corrida.json", "assets/estilos_de_jogo/esportes.json", "assets/estilos_de_jogo/fallback.json", "assets/estilos_de_jogo/fps.json", "assets/estilos_de_jogo/navegacao.json", "assets/estilos_de_jogo/point_and_click.json", "assets/hefesto-dualsense4unix.service", "assets/hefesto-dualsense4unix-gui-hotplug.service", "assets/hefesto-dualsense4unix-presenca.service", "assets/proton-pin.conf", "docs/data/proton-qualificacao.csv", "docs/data/cores-do-dualsense.csv", "docs/data/mapa-controles.csv", "docs/data/pecas-do-dualsense.csv", "docs/data/receitas-de-ambiente.csv", "assets/gdk-runtime/pino.txt", "assets/gdk-runtime/LICENCA-DA-ORIGEM.txt", "assets/bluez-backport/BASELINE", "assets/pipewire-backport/BASELINE", "assets/pipewire-backport/SOMAS-REVISADAS", "assets/portal-cosmic-backport/BASELINE", "assets/appimage/Hefesto-Dualsense4Unix.png",
     "assets/glyphs", "assets/wireplumber",
-    "assets/assinaturas/quem-assina", "pyproject.toml", "README.md", "LICENSE", "LICENSES", "NOTICE", "CHANGELOG.md", "docs/data/correcoes-de-video.csv", "docs/data/placas-que-forcam-o-angle.csv"]
+    "assets/assinaturas/quem-assina", "pyproject.toml", "README.md", "LICENSE", "LICENSES", "NOTICE", "CHANGELOG.md", "docs/data/correcoes-de-video.csv", "docs/data/placas-que-forcam-o-angle.csv", "docs/data/casos-conhecidos.csv"]
 
 [tool.ruff]
 line-length = 100

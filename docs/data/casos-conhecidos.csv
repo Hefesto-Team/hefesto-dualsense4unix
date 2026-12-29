@@ -1,0 +1,2 @@
+id,tipo,evento,com,limiar,janela_s,cenario,curado_em,frase,o_que_fazer
+caso-001,condicao,entrada_buraco_minuto,controller_connected,10,300,passo-45-buraco-da-entrada-no-radio,,"A leitura do controle parou por instantes, várias vezes seguidas: um botão pode chegar atrasado ou se perder no jogo.","Por Bluetooth, aproxime o controle do adaptador e afaste o adaptador de aparelhos USB 3.0. Pelo cabo, troque o cabo ou a porta USB."
