@@ -1,5 +1,54 @@
 #!/usr/bin/env bash
 set -uo pipefail
+SEM_PROCESSO="NÃO MEDIDO: o lote morreu por falta de processo na máquina"
+MARCAS_DA_FALTA="fork: retry|fork: .*(temporariamente indisponível|temporarily unavailable)|unable to start watchdog thread|can't start new thread"
+BATIDAS_NO_TETO="${HEFESTO_BATIDAS_NO_TETO:-/sys/fs/cgroup/user.slice/user-$UID.slice/pids.events}"
+LOTE_NO_AR=""; [ "${1:-}" != --lote ] || LOTE_NO_AR="${2:-}"
+
+ler_a_queda() {
+  local LC_ALL=C arquivo linha pontos
+  CAIRAM=() MARCA="" REPROVADOS=0
+  for arquivo in "$1.erros" "$1.log"; do
+    [ -f "$arquivo" ] || continue
+    while IFS= read -r linha || [ -n "$linha" ]; do
+      case "$linha" in "FAILED "* | "ERROR "*) CAIRAM+=("$linha") ;; esac
+      if [ -z "$MARCA" ] && [[ $linha =~ $MARCAS_DA_FALTA ]]; then MARCA=${BASH_REMATCH[0]}; fi
+      if [[ $linha =~ ^[.sxFE]+ ]]; then pontos=${BASH_REMATCH[0]//[!FE]/}; REPROVADOS=$((REPROVADOS + ${#pontos})); fi
+    done < "$arquivo"
+  done
+}
+
+contar_as_batidas() {
+  local chave valor
+  BATIDAS=0
+  [ -r "$BATIDAS_NO_TETO" ] || return 0
+  while read -r chave valor; do [ "$chave" != max ] || BATIDAS=$valor; done < "$BATIDAS_NO_TETO"
+}
+
+dizer_a_falta() {
+  local dito="$SEM_PROCESSO ($MARCA); $REPROVADOS teste(s) reprovado(s) até ali"
+  if [ -n "$LOTE_NO_AR" ] && [ -n "${O_PAI_SOMA:-}" ]; then echo "$dito" > "$LOTE_NO_AR.sem-processo"; return 0; fi
+  echo "$dito"; return 75
+}
+
+ao_sair() {
+  local saiu=$? erros=()
+  if [ -n "${ERROS_DO_LOTE:-}" ]; then
+    exec 2>&3
+    mapfile -t erros < "$ERROS_DO_LOTE"; [ "${#erros[@]}" = 0 ] || printf '%s\n' "${erros[@]}" >&2
+  fi
+  if [ "$saiu" = 254 ]; then
+    [ "${RC_DOS_LOTES:-0}" = 0 ] || exit "$RC_DOS_LOTES"
+    ler_a_queda "${LOTE_NO_AR:-/dev/null}"
+    [ "${#CAIRAM[@]}" = 0 ] || { printf '%s\n' "FALHA $LOTE_NO_AR.log (código 254)" "${CAIRAM[@]}"; exit 1; }
+    MARCA=${MARCA:-o fork do rodador}
+    dizer_a_falta; exit $?
+  fi
+  [ -z "${ERROS_DO_LOTE:-}" ] || rm -f "$ERROS_DO_LOTE"
+  [ -z "${TMP_DO_LOTE:-}" ] || rm -rf --one-file-system "$TMP_DO_LOTE"
+}
+trap ao_sair EXIT
+
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$RAIZ" || exit 2
 PY="${HEFESTO_PY:-$RAIZ/.venv/bin/python}"; [ -x "$PY" ] || PY="$(command -v python3)"
@@ -114,9 +163,9 @@ pytest_vigiado() {
   mkdir -p "$tmp/.marca" && printf '%s\n' "$PLUGIN_DO_LOTE" > "$tmp/.marca/hefesto_marca_do_lote.py"
   os_argumentos "$1"
   TMPDIR="$tmp" MARCA_DO_LOTE="$lote.marca" CONTA_DO_LOTE="$lote" PYTHONPATH="$tmp/.marca${PYTHONPATH:+:$PYTHONPATH}" \
-    setsid -w "$PY" -m pytest -q -p no:cacheprovider -p hefesto_marca_do_lote "${@:3}" ${ARGUMENTOS[@]+"${ARGUMENTOS[@]}"} > "$2" 2>&1 &
+    setsid -w "$PY" -m pytest -q -p no:cacheprovider -p hefesto_marca_do_lote "${@:3}" ${ARGUMENTOS[@]+"${ARGUMENTOS[@]}"} > "$2" 2>&1 3>&- &
   PYTEST_DO_LOTE=$!
-  vigiar "$PYTEST_DO_LOTE" "$lote.corte" > /dev/null 2>&1 &
+  vigiar "$PYTEST_DO_LOTE" "$lote.corte" > /dev/null 2>&1 3>&- &
   vigia=$!
   wait "$PYTEST_DO_LOTE"; rc=$?
   if [ -s "$lote.corte" ]; then wait "$vigia"; rc=124; else kill "$vigia" 2> /dev/null; wait "$vigia" 2> /dev/null; fi
@@ -180,14 +229,25 @@ os_que_cairam_passam() {
   sed 's/^/INSTÁVEL, passou na segunda vez: /' "$lote.outra-vez"
 }
 
+sem_processo() {
+  ler_a_queda "$lote"
+  [ "${#CAIRAM[@]}" = 0 ] || return 1
+  contar_as_batidas
+  if [ -z "$MARCA" ] && [ "$rc" -gt 128 ] && [ "$BATIDAS" -gt "$batidas" ]; then
+    MARCA="morto por sinal, código $rc, com o teto de tarefas do usuário batido durante o lote"
+  fi
+  [ -n "$MARCA" ]
+}
+
 rodar_um() {
-  local lote="$1" rc tmp="${1/lote-/t}" teto="${HEFESTO_TETO_DO_LOTE_S:-600}" relogio
+  local lote="$1" rc batidas tmp="${1/lote-/t}" teto="${HEFESTO_TETO_DO_LOTE_S:-600}" relogio
   relogio="${HEFESTO_RELOGIO_DO_LOTE_S:-$((teto * 4))}"
   if [ "${#tmp}" -le 20 ]; then mkdir -p "$tmp"; else tmp=$(mktemp -d /tmp/l.XXXXXX) || return 2; fi
   TMP_DO_LOTE=$tmp
-  trap 'rm -rf --one-file-system "$TMP_DO_LOTE"' EXIT
+  ERROS_DO_LOTE="$lote.erros"; exec 3>&2 2> "$ERROS_DO_LOTE"
   trap '[ -z "${PYTEST_DO_LOTE:-}" ] || cortar_o_grupo "$PYTEST_DO_LOTE"; exit 143' TERM INT
-  rm -f "$lote.pulados.tsv" "$lote.rodados"
+  rm -f "$lote.pulados.tsv" "$lote.rodados" "$lote.sem-processo"
+  contar_as_batidas; batidas=$BATIDAS
   pytest_vigiado "$lote" "$lote.log"
   rc=$?
   if [ "$rc" = 1 ] && os_que_cairam_passam; then
@@ -207,6 +267,10 @@ rodar_um() {
     return 1
   fi
   rm -rf --one-file-system "$tmp"; rm -f "$lote.corte" "$lote.marca"
+  if [ "$rc" != 0 ] && [ "$rc" != 5 ] && sem_processo; then
+    rm -f "$lote.pulados.tsv" "$lote.rodados"
+    dizer_a_falta; return
+  fi
   entregar_a_ilha "$lote"
   guardar_a_conta
   [ "$rc" = 0 ] || [ "$rc" = 5 ] || { echo "FALHA $lote.log (código $rc)"; grep -am40 '^E ' "$lote.log" | cut -c1-300; grep -aE '^(FAILED|ERROR) ' "$lote.log" || grep -am1 -B6 -A14 'Fatal Python error' "$lote.log" || tail -n 15 "$lote.log"; [ -n "${PULADOS_EM:-}${O_PAI_SOMA:-}" ] || nao_medidos "$lote.pulados.tsv"; return 1; }
@@ -254,6 +318,13 @@ find "$PASTA" -name 'lote-*' | sort | XDG_DATA_HOME="$PASTA/dados" XDG_RUNTIME_D
   dbus-run-session -- env -u XDG_DATA_HOME -u WAYLAND_DISPLAY GDK_BACKEND=x11 GIO_USE_VFS=local NO_AT_BRIDGE=1 xvfb-run -a -s "-screen 0 1280x1024x24" \
   env O_PAI_SOMA=1 xargs -P "$FAIXAS" -I{} bash "$RAIZ/scripts/rodar-a-suite.sh" --lote {} 2> "$PASTA/dbus.log"
 rc=$?
+RC_DOS_LOTES=$rc
+if cat "$PASTA"/lote-*.sem-processo 2> /dev/null && [ "$rc" = 0 ]; then rc=75; fi
+case "$rc" in 0 | 75 | 123) ;; *)
+  if LC_ALL=C grep -aqE "Cannot fork|$MARCAS_DA_FALTA" "$PASTA/dbus.log" && ! cat "$PASTA"/lote-*.log 2> /dev/null | grep -aqE '^(FAILED|ERROR) '; then
+    echo "$SEM_PROCESSO (o fork de quem abre a tela dos lotes)"; rc=75
+  fi ;;
+esac
 times > "$PASTA/tempo"
 passaram=$(cat "$PASTA"/lote-*.log | grep -aoE '[0-9]+ passed' | awk '{s += $1} END {print s + 0}')
 sem_medida=0

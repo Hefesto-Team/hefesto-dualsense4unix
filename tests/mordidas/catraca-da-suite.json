@@ -408,6 +408,62 @@
    "de": "passaram=$(cat \"$PASTA\"/lote-*.log | grep -aoE '[0-9]+ passed' | awk '{s += $1} END {print s + 0}')\n",
    "para": "passaram=$(cat \"$PASTA\"/lote-*.log | grep -oE '[0-9]+ passed' | awk '{s += $1} END {print s + 0}')\n",
    "antigos": []
+  },
+  {
+   "o_que": "o lote que morre por falta de processo volta a sair como teste reprovado",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "  if [ \"$rc\" != 0 ] && [ \"$rc\" != 5 ] && sem_processo; then\n",
+   "para": "  if false; then\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a marca da falta de processo esconde o teste que reprovou",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "  [ \"${#CAIRAM[@]}\" = 0 ] || return 1\n",
+   "para": "  :\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a morte por sinal com o teto de tarefas batido volta a sair como teste reprovado",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "[ \"$rc\" -gt 128 ] && [ \"$BATIDAS\" -gt \"$batidas\" ]",
+   "para": "false",
+   "antigos": []
+  },
+  {
+   "o_que": "o erro sem a marca vira falta de processo só porque o teto de tarefas foi batido",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "[ \"$rc\" -gt 128 ] && [ \"$BATIDAS\" -gt \"$batidas\" ]",
+   "para": "[ \"$BATIDAS\" -gt \"$batidas\" ]",
+   "antigos": []
+  },
+  {
+   "o_que": "a suíte por cima sai verde com um lote que morreu por falta de processo",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "if cat \"$PASTA\"/lote-*.sem-processo 2> /dev/null && [ \"$rc\" = 0 ]; then rc=75; fi\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o rodador que não abre processo volta a sair com o código do fork",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "  if [ \"$saiu\" = 254 ]; then\n",
+   "para": "  if false; then\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a tela dos lotes que não abre processo volta a sair como teste reprovado",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "grep -aqE \"Cannot fork|$MARCAS_DA_FALTA\" \"$PASTA/dbus.log\"",
+   "para": "false",
+   "antigos": []
+  },
+  {
+   "o_que": "a tela que não abre processo esconde o teste que reprovou",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": " && ! cat \"$PASTA\"/lote-*.log 2> /dev/null | grep -aqE '^(FAILED|ERROR) '; then\n",
+   "para": "; then\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -417,7 +473,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 79689,
-  "porque": "a prova de mordida que diz o teste que caiu e o detector de jogo somam na mesma régua; em 25/12/2026, o guia que cala o gesto da tela somou 941 letras; no mesmo dia, o caso passou a medir os dois guias que citam o gesto: 65128; ainda no mesmo dia, a partilha dos lotes por peso ganhou a régua dela (quatro testes e a árvore com pesos de mentira) e somou 4210 letras: 69338; em 25/12/2026, a saída cortada no meio do acento ganhou a régua dela: 69729; no mesmo dia, o jogo de fora da Steam ganhou a régua dela: 70408; em 26/12/2026, o teste pulado pela máquina deixou de contar como rodado, com cinco testes e nove mordidas: 75521; no mesmo dia, o instável com o -x que não esconde o resto do lote ganhou a régua dele: 76366; ainda no mesmo dia, o pulado da suíte inteira e o de dentro da prova de mordida passaram a ser ditos: 76487; em 26/12/2026, a árvore de mentira que não se monta com a .venv de outro Python somou 1226 letras; em 27/12/2026, o lote que herda o locale C e ainda nomeia o teste ganhou a régua dele: 78249; em 28/12/2026, a lista da suíte inteira se compara na ordem do C, com as áreas `bancada` e `bancada-*` lado a lado: 78261; no mesmo dia, o rodador passou a ordenar no C sozinho, e o teste o chama num locale que ordena de outro jeito: 78730; ainda no mesmo dia, o byte nulo na saída ganhou a régua dele, e o PC que só tem o C volta a conferir a lista: 79689"
+  "valor": 84209,
+  "porque": "a prova de mordida que diz o teste que caiu e o detector de jogo somam na mesma régua; em 25/12/2026, o guia que cala o gesto da tela somou 941 letras; no mesmo dia, o caso passou a medir os dois guias que citam o gesto: 65128; ainda no mesmo dia, a partilha dos lotes por peso ganhou a régua dela (quatro testes e a árvore com pesos de mentira) e somou 4210 letras: 69338; em 25/12/2026, a saída cortada no meio do acento ganhou a régua dela: 69729; no mesmo dia, o jogo de fora da Steam ganhou a régua dela: 70408; em 26/12/2026, o teste pulado pela máquina deixou de contar como rodado, com cinco testes e nove mordidas: 75521; no mesmo dia, o instável com o -x que não esconde o resto do lote ganhou a régua dele: 76366; ainda no mesmo dia, o pulado da suíte inteira e o de dentro da prova de mordida passaram a ser ditos: 76487; em 26/12/2026, a árvore de mentira que não se monta com a .venv de outro Python somou 1226 letras; em 27/12/2026, o lote que herda o locale C e ainda nomeia o teste ganhou a régua dele: 78249; em 28/12/2026, a lista da suíte inteira se compara na ordem do C, com as áreas `bancada` e `bancada-*` lado a lado: 78261; no mesmo dia, o rodador passou a ordenar no C sozinho, e o teste o chama num locale que ordena de outro jeito: 78730; ainda no mesmo dia, o byte nulo na saída ganhou a régua dele, e o PC que só tem o C volta a conferir a lista: 79689; em 29/12/2026, o lote que morre por falta de processo ganhou a régua dele: 84209"
  }
 }

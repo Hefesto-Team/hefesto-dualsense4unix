@@ -724,6 +724,82 @@ def test_o_byte_nulo_na_saida_nao_esconde_quem_caiu(tmp_path, fim, rc, dito):
     assert re.search(dito, feito.stdout, re.M), feito.stdout
 
 
+SEM_PROCESSO = "NÃO MEDIDO: o lote morreu por falta de processo na máquina"
+O_TETO_BATIDO_CONTA = "D-2912-O-LOTE-MORTO-POR-SINAL-COM-O-TETO-DE-TAREFAS-BATIDO-SAI-NAO-MEDIDO"
+PYTEST_DE_MENTIRA = """#!/bin/bash
+case "$*" in *test_sadio*) echo '.  [100%]'; echo '1 passed in 0.01s'; exit 0 ;; esac
+[ -z "${BATE:-}" ] || echo "max $BATE" > "$HEFESTO_BATIDAS_NO_TETO"
+printf '%s\\n' '..F.  [ 50%]' "$FALA"
+exit "$SAI"
+"""
+
+
+def _sem_processo(tmp_path, fala, sai, *pedido, **mais):
+    script, ambiente = _com_lote_de_verdade(tmp_path, test_doente=UM, test_sadio="WebKit = 1\n")
+    lote, batidas = tmp_path / "lote.txt", tmp_path / "pids.events"
+    lote.write_text("tests/test_doente.py\n")
+    batidas.write_text("max 7\n")
+    python = _programa(tmp_path / "bin", "python-de-mentira", PYTEST_DE_MENTIRA)
+    python.chmod(0o755)
+    if "DBUS" in mais:
+        shutil.copy2(tmp_path / "bin" / mais["DBUS"], tmp_path / "bin/dbus-run-session")
+    ambiente |= {"HEFESTO_PY": str(python), "HEFESTO_BATIDAS_NO_TETO": str(batidas), "FALA": fala, "SAI": str(sai), **mais}
+    comando = " ".join(["exec bash", str(script), *(pedido or ("--lote", str(lote)))])
+    return _run(["bash", "-c", comando], cwd=RAIZ, env=ambiente, timeout=120)
+
+
+@pytest.mark.parametrize("fala, sai, bate, dito", [
+    ("INTERNALERROR> RuntimeError: unable to start watchdog thread", 3, "", "unable to start watchdog thread"),
+    ("RuntimeError: can't start new thread", 132, "", "can't start new thread"),
+    ("setsid: fork: Resource temporarily unavailable", 1, "", "fork: Resource temporarily unavailable"),
+    ("x.sh: fork: retry: Recurso temporariamente indisponível", 3, "", "fork: retry"),
+    ("", 133, "9", "morto por sinal, código 133, com o teto de tarefas do usuário batido durante o lote"),
+])
+def test_o_lote_que_morre_por_falta_de_processo_sai_nao_medido(tmp_path, fala, sai, bate, dito):
+    assert O_TETO_BATIDO_CONTA
+    feito = _sem_processo(tmp_path, fala, sai, BATE=bate)
+    assert feito.returncode == 75, feito.stdout + feito.stderr
+    assert feito.stdout.startswith(f"{SEM_PROCESSO} ({dito}"), feito.stdout
+    assert feito.stdout.endswith("); 1 teste(s) reprovado(s) até ali\n"), feito.stdout
+    assert {p.suffix for p in tmp_path.glob("lote.txt.*")} <= {".log", ".outra-vez"}
+
+
+@pytest.mark.parametrize("fala, sai, bate", [
+    ("unable to start watchdog thread\nFAILED tests/x.py::test_y - assert", 1, "9"),
+    ("can't start new thread\nERROR tests/x.py::test_y", 3, ""),
+    ("Fatal Python error: Segmentation fault", 139, ""),
+    ("INTERNALERROR> KeyError", 3, "9"),
+])
+def test_o_teste_reprovado_e_a_queda_sem_a_marca_seguem_vermelhos(tmp_path, fala, sai, bate):
+    feito = _sem_processo(tmp_path, fala, sai, BATE=bate)
+    assert feito.returncode == 1 and f"(código {sai})" in feito.stdout, feito.stdout + feito.stderr
+    assert SEM_PROCESSO not in feito.stdout and fala.splitlines()[-1] in feito.stdout, feito.stdout
+
+
+@pytest.mark.parametrize("fala, codigo", [("can't start new thread", 75), ("FAILED tests/x.py::test_y", 123)])
+def test_a_suite_por_cima_soma_o_lote_que_morreu_por_falta_de_processo(tmp_path, fala, codigo):
+    feito = _sem_processo(tmp_path, fala, 3, "tests/test_doente.py", "tests/test_sadio.py")
+    assert feito.returncode == codigo, feito.stdout + feito.stderr
+    assert feito.stdout.count(f"{SEM_PROCESSO} (can't start new thread); 1 teste(s)") == (codigo == 75), feito.stdout
+    assert "\n2 arquivos, 1 testes verdes, " in feito.stdout, feito.stdout
+
+
+@pytest.mark.parametrize("fala, codigo", [("", 75), ("FAILED tests/x.py::test_y", 2)])
+def test_a_tela_dos_lotes_que_nao_abre_processo_sai_nao_medida(tmp_path, fala, codigo):
+    abre = _programa(tmp_path / "bin", "abre", "#!/bin/bash\necho '/usr/bin/xvfb-run: 24: Cannot fork' >&2\n"
+                     "while read -r lote; do [ -z \"$FALA\" ] || echo \"$FALA\" > \"$lote.log\"; done\nexit 2\n")
+    abre.chmod(0o755)
+    feito = _sem_processo(tmp_path, fala, 3, "tests/test_doente.py", DBUS="abre")
+    assert feito.returncode == codigo, feito.stdout + feito.stderr
+    assert (f"{SEM_PROCESSO} (o fork de quem abre a tela dos lotes)" in feito.stdout) == (codigo == 75), feito.stdout
+
+
+def test_o_rodador_que_nao_abre_processo_sai_nao_medido(tmp_path):
+    feito = _run(["bash", "-c", f"ulimit -u 1; exec bash {SCRIPT} --lote {tmp_path / 'lote-1'}"], timeout=120)
+    assert feito.returncode == 75, feito.stdout + feito.stderr
+    assert feito.stdout == f"{SEM_PROCESSO} (o fork do rodador); 0 teste(s) reprovado(s) até ali\n"
+
+
 def test_a_passada_em_que_nenhum_teste_rodou_nao_sai_verde(tmp_path):
     script, ambiente = _com_lote_de_verdade(tmp_path, test_vazio="A = 1\n")
     feito = _run(["bash", str(script), "tests/test_vazio.py"], cwd=RAIZ, env=ambiente, timeout=120)
