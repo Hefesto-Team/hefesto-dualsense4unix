@@ -265,8 +265,8 @@
   {
    "o_que": "o nome do estímulo que o serviço escreve à mão é gesto de peça",
    "arquivo": "scripts/bancada/mapa.py",
-   "de": "for k in no.keywords if k.arg == \"estimulo\" and",
-   "para": "for k in no.keywords if False and",
+   "de": "for k in no.keywords if k.arg == \"estimulo\"\n",
+   "para": "for k in no.keywords if False\n",
    "antigos": []
   },
   {
@@ -286,8 +286,8 @@
   {
    "o_que": "ler o evento não é escrevê-lo",
    "arquivo": "scripts/bancada/mapa.py",
-   "de": " and no.func.attr in ESCREVEM and no.args:",
-   "para": " and no.args:",
+   "de": "            if no_diario and no.args:",
+   "para": "            if no.args:",
    "antigos": []
   },
   {
@@ -334,7 +334,7 @@
   },
   {
    "o_que": "a soma do modelo lê os três arquivos dele",
-   "arquivo": "scripts/bancada/mapa.py",
+   "arquivo": "scripts/bancada/contrato.py",
    "de": "\"scripts/bancada/controle.py\", \"scripts/bancada/gravacoes/corpos.json\")",
    "para": "\"scripts/bancada/gravacoes/corpos.json\")",
    "antigos": []
@@ -344,6 +344,41 @@
    "arquivo": "scripts/bancada/mapa.py",
    "de": "(recibo := recibos.get((nome, APARELHO))) and e_verde(recibo):",
    "para": "(recibo := recibos.get((nome, APARELHO))):",
+   "antigos": []
+  },
+  {
+   "o_que": "o nome do estímulo calculado na hora não passa calado",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": " or SEM_NOME_ESCRITO * no_diario)]",
+   "para": ")]",
+   "antigos": []
+  },
+  {
+   "o_que": "o conferir cobra o nome de todo estímulo do serviço",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": ", *ruins_dos_estimulos(tem.gestos)]",
+   "para": "]",
+   "antigos": []
+  },
+  {
+   "o_que": "o gerar conta a conferência contra o aparelho",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "    linhas, descoberto, sem_corrida = montar(coisas, cenarios, pecas(), corridas_de(recibos, somas),\n                                             conferencias_de(recibos, somas, cenarios))\n",
+   "para": "    linhas, descoberto, sem_corrida = montar(coisas, cenarios, pecas(), corridas_de(recibos, somas))\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o conferir conta a conferência contra o aparelho",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "    linhas, descoberto, sem_corrida = montar(coisas, cenarios, tem, corridas_de(recibos, somas),\n                                             conferencias_de(recibos, somas, cenarios))\n",
+   "para": "    linhas, descoberto, sem_corrida = montar(coisas, cenarios, tem, corridas_de(recibos, somas))\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o recibo do aparelho sobe à árvore pela soma do modelo, e não pela do produto inteiro",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "        if lado == APARELHO:\n",
+   "para": "        if False:\n",
    "antigos": []
   }
  ]

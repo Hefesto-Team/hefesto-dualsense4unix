@@ -23,6 +23,7 @@ VERDE = {DEPOIS: "passou", ANTES: "mordeu", APARELHO: "passou"}
 VOLTAS_DO_VERDE = 3
 DO_PRODUTO = ("src/", "assets/", "scripts/")
 FORA_DO_PRODUTO = ("scripts/bancada/cenarios/", "scripts/bancada/roteiros/", "scripts/bancada/mapa.py")
+MODELO = ("scripts/bancada/corpo.py", "scripts/bancada/controle.py", "scripts/bancada/gravacoes/corpos.json")
 FICHAS = "tests/mordidas"
 CURA_ARRANCADA = "casa.arranca"
 DA_MAQUINA_NUA = ("maquina.instala", "maquina.desinstala")
@@ -272,6 +273,14 @@ def decide_o_resultado(caminho: str) -> bool:
     return (da_raiz or caminho.startswith(DO_PRODUTO)) and not caminho.startswith(FORA_DO_PRODUTO)
 
 
+def da_arvore_de_agora(caminho: str) -> str:
+    return (RAIZ / caminho).read_text(encoding="utf-8")
+
+
+def soma_do_modelo(ler: Callable[[str], str] = da_arvore_de_agora) -> str:
+    return hashlib.sha256("\0".join(map(ler, MODELO)).encode()).hexdigest()[:10]
+
+
 class Produto:
     def __init__(self, ponto: str = "") -> None:
         self._ponto = ponto
@@ -298,6 +307,8 @@ class Produto:
         return [a_mordida(self._texto(f"{FICHAS}/{c['ficha']}.json"), **c) for c in (*arrancadas, *cru.get("guarda", ()))]
 
     def __call__(self, cenario: str, lado: str) -> str:
+        if lado == APARELHO:
+            return soma_do_modelo(self._texto) if self.commit else ""
         partes = [f"{dito}\t{caminho}" for caminho, dito in sorted(self._arquivos.items()) if decide_o_resultado(caminho)]
         if not partes:
             return ""

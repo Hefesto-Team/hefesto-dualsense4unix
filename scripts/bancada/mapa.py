@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import ast
 import csv
-import hashlib
 import importlib
 import io
 import json
@@ -45,6 +44,7 @@ from bancada.contrato import (
     ler_recibos,
     recibos_das_voltas,
     sem_modulo_dito,
+    soma_do_modelo,
     somas_dos_cenarios,
 )
 
@@ -54,6 +54,7 @@ CONTROLES = "docs/data/mapa-controles.csv"
 TRADUCAO = f"{PRODUTO}/utils/estimulos.py"
 TABELA = "ESTIMULOS_DO_EVENTO"
 ESCREVEM = frozenset({"debug", "info", "warning", "error", "exception", "critical"})
+SEM_NOME_ESCRITO = "calculado na hora"
 COLUNAS = ("chave", "classe", "onde", "estimulo", "olho", "nivel", "transportes", "modos", "cenarios",
            "origem_da_resposta", "falta", "estado", "pares", "conferida")
 COLUNAS_DOS_PASSOS = ("passo", "montagem", "minutos", "hoje", "nivel", "chaves", "medida", "sobra", "porque")
@@ -61,7 +62,6 @@ TETO_DESCOBERTO = 1924
 TETO_SEM_CORRIDA = 2055
 VALE, VELHA = "vale", "a corrida é de outro conteúdo"
 FALTA, PRONTO, FIEL = DO_PIOR_AO_MELHOR = ("Falta", "Pronto", "Fiel")
-MODELO = ("scripts/bancada/corpo.py", "scripts/bancada/controle.py", "scripts/bancada/gravacoes/corpos.json")
 DA_CONFERENCIA = ("data", "onde", "firmware", "kernel")
 Conferencias = dict[tuple[str, str], tuple[bool, dict[str, str]]]
 MODO_DE_PARTIDA = "dualsense"
@@ -555,10 +555,6 @@ def corridas_de(recibos: Mapping[tuple[str, str], Mapping[str, str]], somas: Map
             if lado == DEPOIS and nome in somas and recibo["estado"] == "passou" and diz_a_maquina(recibo)}
 
 
-def soma_do_modelo(raiz: Path = RAIZ) -> str:
-    return hashlib.sha256(b"\0".join((raiz / nome).read_bytes() for nome in MODELO)).hexdigest()[:10]
-
-
 def _o_mais_novo(recibos: Recibos, lado: str, campo: str, nomes: Iterable[str]) -> str:
     return max(((r["data"], r[campo]) for nome in nomes if (r := recibos.get((nome, lado))) and r[campo]),
                default=("", ""))[1]
@@ -704,8 +700,10 @@ def ruins_dos_estimulos(gestos: frozenset[str], raiz: Path = RAIZ) -> list[str]:
             continue
         for no in (n for n in ast.walk(ast.parse(texto)) if isinstance(n, ast.Call)):
             onde = f"{arquivo.relative_to(raiz).as_posix()}:{no.lineno}"
-            ditos += [(dito, onde) for k in no.keywords if k.arg == "estimulo" and (dito := _texto_dito(k.value))]
-            if isinstance(no.func, ast.Attribute) and no.func.attr in ESCREVEM and no.args:
+            no_diario = isinstance(no.func, ast.Attribute) and no.func.attr in ESCREVEM
+            ditos += [(dito, onde) for k in no.keywords if k.arg == "estimulo"
+                      and (dito := _texto_dito(k.value) or SEM_NOME_ESCRITO * no_diario)]
+            if no_diario and no.args:
                 escritos.add(_texto_dito(no.args[0]))
     return [*(f"{onde}: o estímulo {gesto} não é gesto de nenhuma peça da bancada"
               for gesto, onde in ditos if gesto not in gestos),

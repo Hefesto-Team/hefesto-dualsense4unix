@@ -115,6 +115,11 @@ MAPA_APARELHO = {**MAPA_DEPOIS, "produto": "modelo", "data": "2026-12-20", "onde
                  "kernel": "7.2.9-b"}
 
 
+def _mapa_feitos(*recibos: tuple[str, str, dict[str, str]]) -> contrato.Recibos:
+    return {(nome, lado): {**dict.fromkeys(contrato.COLUNAS_DO_RECIBO, ""), **recibo, "cenario": nome, "lado": lado}
+            for nome, lado, recibo in recibos}
+
+
 def _mapa_estados(monkeypatch: pytest.MonkeyPatch, *recibos: tuple[str, str, dict[str, str]],
                   coisa: mapa.Coisa = MAPA_CRUZ) -> tuple[str, str, str]:
     monkeypatch.setattr(mapa, "soma_do_modelo", lambda: "modelo")
@@ -122,8 +127,7 @@ def _mapa_estados(monkeypatch: pytest.MonkeyPatch, *recibos: tuple[str, str, dic
     um = _mapa_cenario(_mapa_aperta(), ve, *MAPA_XBOX, _mapa_aperta(), ve)
     todos = [um, replace(um, id="dois", prova=("X-01",)),
              replace(um, id="edge", prova=("X-01",), mesa=(Aparelho(1, modelo="edge"),))]
-    feitos = {(nome, lado): {**dict.fromkeys(contrato.COLUNAS_DO_RECIBO, ""), **recibo, "cenario": nome, "lado": lado}
-              for nome, lado, recibo in recibos}
+    feitos = _mapa_feitos(*recibos)
     somas = dict.fromkeys(("um", "dois", "edge"), "hoje")
     linhas, _, sem = mapa.montar([coisa], todos, MAPA_TUDO, mapa.corridas_de(feitos, somas),
                                  mapa.conferencias_de(feitos, somas, todos))
@@ -165,16 +169,39 @@ def test_mapa_o_fiel_volta_a_pronto_quando_a_referencia_muda(
     assert visto[0] == estado
 
 
-def test_mapa_a_soma_do_modelo_acompanha_cada_arquivo_dele(tmp_path: Path) -> None:
-    for nome in mapa.MODELO:
-        (tmp_path / nome).parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / nome).write_bytes((mapa.RAIZ / nome).read_bytes())
-    somas = {mapa.soma_do_modelo(), mapa.soma_do_modelo(tmp_path)}
-    assert len(somas) == 1
+def test_mapa_o_gerar_e_o_conferir_usam_os_recibos_e_o_conferir_cobra_os_estimulos(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    um = _mapa_cenario(_mapa_aperta(), Espera("jogo.botao", 1, "cross"))
+    feitos = _mapa_feitos(("um", "depois", MAPA_DEPOIS), ("um", "aparelho", MAPA_APARELHO))
+    for nome in ("MAPA", "PASSOS", "RECIBOS"):
+        monkeypatch.setattr(mapa, nome, tmp_path / nome)
+    for nome, faz in {"fonte": lambda: [replace(MAPA_CRUZ, transportes=("cabo",), modos=("dualsense",))],
+                      "ler_cenarios": lambda: ([um], []), "pecas": lambda: MAPA_TUDO, "ler_recibos": lambda _: feitos,
+                      "somas_dos_cenarios": lambda: {"um": "hoje"}, "soma_do_modelo": lambda: "modelo",
+                      "ruins_dos_estimulos": lambda gestos: [f"o nome solto, de {len(gestos)} gestos"]}.items():
+        monkeypatch.setattr(mapa, nome, faz)
+    assert mapa.main(["gerar"]) == 0
+    assert ",Fiel,Fiel 1," in (tmp_path / "MAPA").read_text(encoding="utf-8")
+    capsys.readouterr()
+    assert mapa.main(["conferir"]) == 1
+    assert [x for x in capsys.readouterr().out.splitlines() if "pode descer" not in x] == ["o nome solto, de 2 gestos"]
+
+
+def test_mapa_o_recibo_do_aparelho_sobe_a_arvore_pela_soma_do_modelo(monkeypatch: pytest.MonkeyPatch) -> None:
+    mudou: set[str] = set()
+
+    def git(*pede: str) -> str:
+        nome = pede[-1].removeprefix("abc:")
+        if pede[0] != "show":
+            return "abc" if pede[0] == "rev-parse" else ""
+        return "outro" if nome in mudou else contrato.da_arvore_de_agora(nome)
+
+    monkeypatch.setattr(contrato, "git", git)
+    conferido = _mapa_feitos(("um", "aparelho", {**MAPA_APARELHO, "produto": mapa.soma_do_modelo(), "commit": "abc"}))
+    assert contrato.a_promover(conferido, {}, {"um": "hoje"}, contrato.Produto()) == conferido
     for nome in ("corpo.py", "controle.py", "gravacoes/corpos.json"):
-        (tmp_path / "scripts" / "bancada" / nome).write_text("outro", encoding="utf-8")
-        somas.add(mapa.soma_do_modelo(tmp_path))
-    assert len(somas) == 4
+        mudou = {f"scripts/bancada/{nome}"}
+        assert contrato.a_promover(conferido, {}, {"um": "hoje"}, contrato.Produto()) == {}, nome
 
 
 def test_mapa_o_recibo_sem_cenario_reprova_e_sai_no_gerar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -250,6 +277,9 @@ def test_mapa_o_estimulo_do_servico_e_gesto_da_bancada_e_o_evento_da_tabela_se_e
     fala.write_text(escreve % "inventado", encoding="utf-8")
     assert mapa.ruins_dos_estimulos(gestos, tmp_path) == [
         f"{mapa.PRODUTO}/utils/fala.py:2: o estímulo som.inventado não é gesto de nenhuma peça da bancada"]
+    fala.write_text(escreve % "toca" + 'log.info("tocou", estimulo=qual)\n', encoding="utf-8")
+    assert mapa.ruins_dos_estimulos(gestos, tmp_path) == [
+        f"{mapa.PRODUTO}/utils/fala.py:5: o estímulo calculado na hora não é gesto de nenhuma peça da bancada"]
     utils.write_text(tabela % "some", encoding="utf-8")
     fala.write_text('log.info("chegou")\nle.le("saiu")\n', encoding="utf-8")
     assert mapa.ruins_dos_estimulos(gestos, tmp_path) == [
