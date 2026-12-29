@@ -69,7 +69,9 @@ from hefesto_dualsense4unix.integrations.hidraw_broker_client import HidrawBroke
 import signal
 import typer
 from hefesto_dualsense4unix.utils.leitura_do_diario import ler_o_diario
-from hefesto_dualsense4unix.utils.logging_config import EVENTOS_DE_ESTADO_NORMAL
+from hefesto_dualsense4unix.utils.logging_config import (
+    EVENTOS_DE_ESTADO_NORMAL, caminho_do_registro,
+)
 from hefesto_dualsense4unix.utils.marca_do_parar import lembrar_o_parar
 from hefesto_dualsense4unix.utils.xdg_paths import state_dir
 from tests.unit.apoio_o_avanco_do_dev_so_com_commit_assinado import (
@@ -8310,7 +8312,8 @@ def test_o_json_segue_so_a_lista_dos_blocos(monkeypatch, tmp_path):
     r = _o_doctor_com(
         monkeypatch, tmp_path, do_script=(0, 0, 0), do_daemon=[("[WARN]", "x")], args=("--json",)
     )
-    assert json.loads(r.stdout)[0]["mensagem"] == "x"
+    do_daemon = [a["mensagem"] for a in json.loads(r.stdout) if a["bloco"] == "daemon (via IPC)"]
+    assert do_daemon == ["x"]
 
 
 def test_o_script_so_imprime_o_veredito_dele_rodado_sozinho():
@@ -9875,3 +9878,48 @@ def test_toda_ficha_de_caso_tem_numero_evento_que_o_diario_leva_e_roteiro_na_ban
         if ficha.tipo == casos.CURADO:
             assert ficha.curado_em, f"{ficha.id}: curado sem dizer em que versão"
             assert "guarda" in json.loads(_texto(roteiro)), f"{ficha.id}: o roteiro não guarda a cura"
+
+
+def _os_casos_no_doctor(monkeypatch, pasta: Path, *eventos: tuple[int, str]) -> list[dict[str, str]]:
+    _diario_de_casos(caminho_do_registro(), *eventos)
+    r = _o_doctor_com(monkeypatch, pasta, do_script=(0, 0, 0), do_daemon=[], args=("--json",))
+    assert r.exit_code == int(any(achado["tag"] == "WARN" for achado in json.loads(r.stdout)))
+    return [achado for achado in json.loads(r.stdout) if achado["bloco"] == "casos conhecidos"]
+
+
+def test_o_doctor_diz_o_numero_do_caso_a_frase_e_o_que_fazer(monkeypatch, tmp_path: Path) -> None:
+    ficha = casos.ler_as_fichas()[0]
+    [achado] = _os_casos_no_doctor(
+        monkeypatch, tmp_path, (0, SUBIU_O_SERVICO), (1, LIGOU_O_CONTROLE), (2, _buraco(44)))
+    assert (achado["tag"], achado["id"]) == ("WARN", ficha.id)
+    assert achado["mensagem"] == (
+        f"{ficha.id}: {ficha.frase} Foram 44 vezes em 5 min, até 2026-12-28 10:02. "
+        f"O que fazer: {ficha.o_que_fazer}")
+    escrito = _o_doctor_com(monkeypatch, tmp_path, do_script=(0, 0, 0), do_daemon=[])
+    assert f"[WARN] {achado['mensagem']}" in escrito.output
+
+
+def test_sem_caso_o_doctor_diz_desde_quando_mede_e_sem_controle_que_ninguem_mediu(
+    monkeypatch, tmp_path: Path,
+) -> None:
+    [sadio] = _os_casos_no_doctor(
+        monkeypatch, tmp_path, (0, SUBIU_O_SERVICO), (3, LIGOU_O_CONTROLE), (4, _buraco(1)))
+    assert sadio == {"bloco": "casos conhecidos", "tag": "OK",
+                     "mensagem": "nenhum caso conhecido apareceu; medindo desde 2026-12-28 10:03"}
+    [sem_medida] = _os_casos_no_doctor(monkeypatch, tmp_path, (0, SUBIU_O_SERVICO))
+    assert sem_medida == {"bloco": "casos conhecidos", "tag": "INFO",
+                          "mensagem": "caso-001: ninguém mediu desde 2026-12-28 10:00"}
+
+
+def test_a_tabela_dos_casos_que_falta_vira_aviso_e_o_para_colar_esconde_a_pasta(
+    monkeypatch, tmp_path: Path, capsys,
+) -> None:
+    casa = tmp_path / "casa"
+    monkeypatch.setenv("HOME", str(casa))
+    monkeypatch.setattr(cmd_doctor._SAIDA, "para_colar", True)
+    ler = cmd_doctor._linhas_dos_casos
+    monkeypatch.setattr(cmd_doctor, "_linhas_dos_casos", lambda diario: ler(diario, casa / "nada.csv"))
+    assert cmd_doctor._print_bloco_casos() == 1
+    escrito = capsys.readouterr().out
+    assert "não deu para ler ~/nada.csv" in escrito
+    assert str(casa) not in escrito
