@@ -1643,7 +1643,7 @@
   {
    "o_que": "a saída de outra corrida não vem",
    "arquivo": "scripts/bancada/vm.sh",
-   "de": "if ssh \"$ONDE\" \"grep -qsx $$ $LA.saida/de-quem\"; then",
+   "de": "if (la \"grep -qsx $$ $LA.saida/de-quem\"); then",
    "para": "if true; then",
    "antigos": []
   },
@@ -1912,10 +1912,52 @@
    "de": "    if quer_a_maquina_nua(cenario):\n",
    "para": "    if False:\n",
    "antigos": []
+  },
+  {
+   "o_que": "sem notebook no ar a máquina sobe no próprio PC",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "ONDE=${ONDE:-aqui}\n",
+   "para": "ONDE=${ONDE:-portatil}\n",
+   "antigos": []
+  },
+  {
+   "o_que": "no próprio PC nada passa pelo ssh",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "    [ \"$ONDE\" = aqui ] || exec ssh",
+   "para": "    exec ssh",
+   "antigos": []
+  },
+  {
+   "o_que": "no próprio PC a árvore chega à pasta de cache",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "    LONGE=$HOME/\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "com jogo aberto a máquina fica nos núcleos da casa",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "        PRESA=(taskset -c \"${NUCLEOS_COM_JOGO:-}\")\n",
+   "para": "        PRESA=(env)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o ambiente de quem pede não entra na máquina do próprio PC",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "exec env -i HOME",
+   "para": "exec env HOME",
+   "antigos": []
+  },
+  {
+   "o_que": "a máquina do próprio PC sai quando quem a pediu some",
+   "arquivo": "scripts/bancada/vm.sh",
+   "de": "!= \"$PPID\" ]",
+   "para": "= 1 ]",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 119214,
-  "porque": "em 28/12/2026 a bancada se partiu em três áreas, e o teto desceu de 164766 para o que ficou nesta: o corredor, a porta e as peças do sistema; no mesmo dia, o dublê da conferência do mapa passou a devolver também as duas contas: 106802; no mesmo dia, o recibo da bancada passou a dizer o produto, as voltas e o lado, com três provas novas; com o cenário que nomeia a cura que guarda e corre os dois lados, 5 provas a mais; e com a cura arrancada das regras do som conferida arquivo a arquivo; em 29/12/2026, com o instalador sem o marcador do fim e a guarda junto do install recusados: 119214"
+  "valor": 121380,
+  "porque": "em 28/12/2026 a bancada se partiu em três áreas, e o teto desceu de 164766 para o que ficou nesta: o corredor, a porta e as peças do sistema; no mesmo dia, o dublê da conferência do mapa passou a devolver também as duas contas: 106802; no mesmo dia, o recibo da bancada passou a dizer o produto, as voltas e o lado, com três provas novas; com o cenário que nomeia a cura que guarda e corre os dois lados, 5 provas a mais; e com a cura arrancada das regras do som conferida arquivo a arquivo; em 29/12/2026, com o instalador sem o marcador do fim e a guarda junto do install recusados; com a máquina virtual que sobe no próprio PC, duas provas a mais: 121380"
  }
 }

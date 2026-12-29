@@ -9,15 +9,31 @@ TETO=${BANCADA_TETO_S:-300}
 NUCLEOS=${BANCADA_NUCLEOS:-4}
 MEMORIA=${BANCADA_MEMORIA:-3G}
 MIB=$(($(numfmt --from=iec "$MEMORIA") / 1048576))
-FILA_PY=${BANCADA_FILA:-$(dirname "$(readlink -f "$0")")/../../docs/process/ferramentas-da-leva/fila.py}
+DAQUI=$(dirname "$(readlink -f "$0")")
+FILA_PY=${BANCADA_FILA:-$DAQUI/../../docs/process/ferramentas-da-leva/fila.py}
+QUATRO=$(dirname "$FILA_PY")/quatro-nucleos.sh
 [ -f "$FILA_PY" ] || FILA_PY=/dev/null
 ONDE=${BANCADA_ONDE:-}
 [ -n "$ONDE" ] || [ "$FILA_PY" = /dev/null ] || ONDE=$(python3 "$FILA_PY" escolher --nucleos "$NUCLEOS" --mib "$MIB") || ONDE=
-ONDE=${ONDE:-portatil}
+ONDE=${ONDE:-aqui}
+LONGE=$ONDE: PRESA=()
+if [ "$ONDE" = aqui ]; then
+    LONGE=$HOME/
+    if [ -f "$QUATRO" ] && bash "$DAQUI/../jogo-aberto.sh"; then
+        eval "$(grep -m1 '^NUCLEOS_COM_JOGO=' "$QUATRO")"
+        PRESA=(taskset -c "${NUCLEOS_COM_JOGO:-}")
+        "${PRESA[@]}" true || { echo "vm.sh: com jogo aberto, a máquina só sobe presa aos núcleos do quatro-nucleos.sh" >&2; exit 75; }
+    fi
+fi
+la() {
+    [ "$ONDE" = aqui ] || exec ssh "$ONDE" "$1"
+    cd || exit
+    exec env -i HOME="$HOME" PATH="$PATH" USER="$(id -un)" LANG="${LANG:-C.UTF-8}" "${PRESA[@]}" bash -c "$1"
+}
 LA=.cache/hefesto-bancada/$NOME
 RAIZ=${BANCADA_RAIZ:-}
 [ -z "$RAIZ" ] || [ -d "$RAIZ/usr" ] || { echo "vm.sh: BANCADA_RAIZ não é a raiz de um sistema" >&2; exit 2; }
-RODAS=$(dirname "$(readlink -f "$0")")/pacotes.txt
+RODAS=$DAQUI/pacotes.txt
 EM_FONTE=(
     "442fb3f4c8dfc9e61e901133c356220c02d663eca8f34722e0cecdd637eba504 2e/07/eb30593524303d1367f0dc00c1c66582c994dba412a47751e34bad9fa29b/evdev-2.0.0.tar.gz"
     "853697344b64df5537d4ae32ba6fbcf0515d51a9010910f5d5019959038b6eba 1d/58/f0ac92b19b3a9eda6a1d88d48bd17993d8a749600d981715b9be372ded5d/python-uinput-1.0.1.tar.gz"
@@ -41,24 +57,24 @@ if [ ! -d "$PACOTES" ]; then
     chmod 755 "$NOVO"
     mv -T "$NOVO" "$PACOTES" 2>/dev/null || rm -rf "$NOVO"
 fi
-coproc VEZ { exec ssh "$ONDE" "mkdir -p $LA && exec 9> $LA.vez && flock -w ${BANCADA_VEZ_S:-900} 9 && echo minha && cat"; }
+coproc VEZ { la "mkdir -p $LA && exec 9> $LA.vez && flock -w ${BANCADA_VEZ_S:-900} 9 && echo minha && cat"; }
 read -r _ <&"${VEZ[0]}" || { echo "vm.sh: outra corrida desta pasta não saiu" >&2; exit 75; }
-ssh "$ONDE" "[ ! -L $LA ] && [ -z \"\$(find $LA -maxdepth 1 -type l)\" ]" \
+(la "[ ! -L $LA ] && [ -z \"\$(find $LA -maxdepth 1 -type l)\" ]") \
     || { echo "vm.sh: há um atalho simbólico na pasta do bloco em $ONDE; nada rodou" >&2; exit 78; }
-rsync -a --delete --exclude .git --exclude __pycache__ --exclude .venv --exclude /saida-da-vm "$PASTA/" "$ONDE:$LA/arvore/"
-rsync -a --delete --exclude __pycache__ "$PACOTES/" "$ONDE:$LA/pacotes/"
-[ -z "$RAIZ" ] || rsync -a --delete "$RAIZ/" "$ONDE:$LA/raiz/"
-ssh "$ONDE" "cat > $LA/fila.py" < "$FILA_PY"
-ssh "$ONDE" "cat > $LA/comando-$$.sh" <<<"$(printf '%q ' "$@")"
-ssh "$ONDE" "cat > $LA/modulos.sh" < "$(dirname "$(readlink -f "$0")")/modulos.sh"
+rsync -a --delete --exclude .git --exclude __pycache__ --exclude .venv --exclude /saida-da-vm "$PASTA/" "$LONGE$LA/arvore/"
+rsync -a --delete --exclude __pycache__ "$PACOTES/" "$LONGE$LA/pacotes/"
+[ -z "$RAIZ" ] || rsync -a --delete "$RAIZ/" "$LONGE$LA/raiz/"
+(la "cat > $LA/fila.py") < "$FILA_PY"
+(la "cat > $LA/comando-$$.sh") <<<"$(printf '%q ' "$@")"
+(la "cat > $LA/modulos.sh") < "$DAQUI/modulos.sh"
 for emprestado in ${BANCADA_LER:-}; do
-    [[ $emprestado =~ ^[a-z0-9-]+=[A-Za-z0-9._%/-]+$ ]] || { echo "vm.sh: BANCADA_LER é nome=caminho no notebook (espaço vira %20)" >&2; exit 2; }
+    [[ $emprestado =~ ^[a-z0-9-]+=[A-Za-z0-9._%/-]+$ ]] || { echo "vm.sh: BANCADA_LER é nome=caminho no PC que roda a máquina (espaço vira %20)" >&2; exit 2; }
 done
-ssh "$ONDE" "cat > $LA/emprestados.txt" < <(tr ' ' '\n' <<<"${BANCADA_LER:-}")
+(la "cat > $LA/emprestados.txt") < <(tr ' ' '\n' <<<"${BANCADA_LER:-}")
 RC=0
 PONTA=
 trap '[ -z "$PONTA" ] || kill "$PONTA" 2>/dev/null; exit 143' TERM INT HUP
-ssh "$ONDE" "bash -s -- $LA $TETO $NUCLEOS $MEMORIA $NOME $$ ${BANCADA_FILA_S:-3600} $MIB ${BANCADA_VEZ_S:-900} ${BANCADA_SOZINHA:-0} ${RAIZ:+raiz}" <<'LA_FORA' &
+la "bash -s -- $LA $TETO $NUCLEOS $MEMORIA $NOME $$ ${BANCADA_FILA_S:-3600} $MIB ${BANCADA_VEZ_S:-900} ${BANCADA_SOZINHA:-0} ${RAIZ:+raiz}" <<'LA_FORA' &
 set -u
 LA=$HOME/$1; TETO=$2; NUCLEOS=$3; MEMORIA=$4; NOME=$5; MEU=$LA/comando-$6.sh; SAI=$LA.saida; FILA=$7
 MIB=$8; SOZINHA=${10}
@@ -81,7 +97,7 @@ matar_a_maquina() {
 trap matar_a_maquina EXIT
 rm -rf "$SAI"; mkdir -p "$SAI"
 echo "$6" > "$SAI/de-quem"; : > "$LA/kernel.txt"
-quem_pediu_saiu() { [ "$(cut -d' ' -f4 "/proc/$$/stat")" = 1 ]; }
+quem_pediu_saiu() { [ "$(cut -d' ' -f4 "/proc/$$/stat")" != "$PPID" ]; }
 NA_VEZ=()
 [ ! -s "$LA/fila.py" ] || NA_VEZ=(python3 "$LA/fila.py" segurar --tipo vm --nucleos "$NUCLEOS" --mib "$MIB" --nome "bancada-$NOME" --teto-s "$FILA")
 [ ${#NA_VEZ[@]} -eq 0 ] || { [ "$SOZINHA" = 0 ] || NA_VEZ+=(--sozinha); NA_VEZ+=(--); }
@@ -161,8 +177,8 @@ PONTA=$!
 wait "$PONTA" || RC=$?
 if [ -n "${BANCADA_TRAZER:-}" ]; then
     mkdir -p "$BANCADA_TRAZER"
-    if ssh "$ONDE" "grep -qsx $$ $LA.saida/de-quem"; then
-        rsync -rt --no-links "$ONDE:$LA.saida/" "$ONDE:$LA/kernel.txt" "$BANCADA_TRAZER/" || echo "vm.sh: a saída não veio de $ONDE" >&2
+    if (la "grep -qsx $$ $LA.saida/de-quem"); then
+        rsync -rt --no-links "$LONGE$LA.saida/" "$LONGE$LA/kernel.txt" "$BANCADA_TRAZER/" || echo "vm.sh: a saída não veio de $ONDE" >&2
     else echo "vm.sh: a saída que está em $ONDE é de outra corrida; não veio" >&2; fi
 fi
 exit "$RC"

@@ -327,6 +327,37 @@ def test_casa_quem_pede_a_maquina_e_morre_a_leva_junto(tmp_path: Path) -> None:
     casa.esperar(lambda: not Path("/proc", (lar / "pid").read_text().strip()).exists(), 5, "a máquina sair com quem pediu")
 
 
+@pytest.mark.parametrize(("onde", "jogo"), [("aqui", "0"), ("", "1")])
+def test_casa_sem_notebook_a_maquina_sobe_no_proprio_pc(tmp_path: Path, onde: str, jogo: str) -> None:
+    lar, bloco, corrida = _casa_a_corrida(tmp_path, f"env > ambiente; taskset -cp $$ > presa; {CASA_SETE}")
+    (tmp_path / "bin/ssh").write_text('#!/bin/bash\necho "$@" >> "$HOME/ssh"\nexit 255\n')
+    (tmp_path / "bin/rsync").write_text('#!/bin/bash\nexec /usr/bin/rsync "$@"\n')
+    (Path(corrida["args"][2]) / "fonte").write_text("a árvore")
+    (tmp_path / "fila.py").write_text(
+        "import subprocess, sys\nsys.exit(213 if sys.argv[1] == 'escolher' else subprocess.call(sys.argv[sys.argv.index('--') + 1:]))")
+    nucleo = str(max(os.sched_getaffinity(0)))
+    (tmp_path / "quatro-nucleos.sh").write_text(f'NUCLEOS_COM_JOGO="${{NUCLEOS_COM_JOGO:-{nucleo}}}"\nexit 9\n')
+    corrida["env"] |= {"BANCADA_ONDE": onde, "JOGO_ABERTO": jogo, "BANCADA_TRAZER": str(tmp_path / "trazido"), "PYTHONPATH": "de-quem-pede"}
+    feito = subprocess.run(**corrida, check=False, timeout=20)
+    assert feito.returncode == 7 and not (lar / "ssh").exists(), feito.stderr
+    assert (bloco / "arvore/fonte").read_text() == "a árvore"
+    assert (tmp_path / "trazido/rc").read_text() == "7\n"
+    assert ((lar / "presa").read_text().split()[-1] == nucleo) is (jogo == "1")
+    assert "de-quem-pede" not in (lar / "ambiente").read_text()
+
+
+def test_casa_a_maquina_do_proprio_pc_sai_quando_quem_pediu_some(tmp_path: Path) -> None:
+    lar, _, corrida = _casa_a_corrida(tmp_path, 'echo $$ > pid; exec sleep 30', teto="25")
+    adota = ("import ctypes, os, subprocess, sys\nctypes.CDLL(None).prctl(36, 1)\n"
+             "print(subprocess.Popen(sys.argv[1:], stdout=2).pid, flush=True)\nwhile True: os.wait()")
+    corrida["args"] = [sys.executable, "-c", adota, *corrida["args"]]
+    with subprocess.Popen(**corrida) as familia:
+        pedido = int(familia.stdout.readline())
+        casa.esperar(lambda: (lar / "pid").is_file() and (lar / "pid").read_text().strip() != "", 15, "a máquina de mentira")
+        os.kill(pedido, 9)
+        assert "ChildProcessError" in familia.communicate(timeout=10)[1]
+
+
 def test_casa_a_versao_do_pacote_e_a_da_maquina_e_nao_a_de_quem_roda(monkeypatch):
     daqui = {**packaging.markers.default_environment(), "python_version": "3.10", "python_full_version": "3.10.0"}
     monkeypatch.setattr(packaging.markers, "default_environment", lambda: daqui)
