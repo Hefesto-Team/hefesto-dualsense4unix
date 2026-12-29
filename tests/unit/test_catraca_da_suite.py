@@ -608,22 +608,22 @@ def _sem_o_locale(ambiente, lingua):
     return {**{k: v for k, v in ambiente.items() if not k.startswith("LC_")}, "LANG": lingua}
 
 
-def _a_lingua_que_ordena_fora_do_c():
-    for lingua in _run(["locale", "-a"]).stdout.split():
-        if _run(["sort"], input="a.py\na_b.py\n", env=_sem_o_locale(os.environ, lingua)).stdout.startswith("a_b"):
-            return lingua
-    pytest.skip("o sistema só tem o locale C")
+def _ordena_fora_do_c(lingua):
+    return _run(["sort"], input="a.py\na_b.py\n", env=_sem_o_locale(os.environ, lingua)).stdout.startswith("a_b")
 
 
 @pytest.mark.parametrize("pedido", [["--tudo"], []])
 def test_o_pedido_explicito_monta_a_suite_inteira(tmp_path, pedido):
+    lingua = next(filter(_ordena_fora_do_c, _run(["locale", "-a"]).stdout.split()), None)
     ambiente = _sem_o_locale(_da_suite(tmp_path, f"nenhum-{os.getpid()}", LISTAR_A_SUITE="1",
-                                       **({} if pedido else {"SUITE_INTEIRA": "1"})), _a_lingua_que_ordena_fora_do_c())
+                                       **({} if pedido else {"SUITE_INTEIRA": "1"})), lingua or "C")
     feito = _run(["bash", str(SCRIPT), *pedido], cwd=RAIZ, env=ambiente, timeout=60)
     assert feito.returncode == 0
     esperado = sorted(str(p.relative_to(RAIZ)) for p in (RAIZ / "tests").rglob("test_*.py"))
     assert feito.stdout.split() == esperado
     assert len(esperado) > 20
+    if not lingua:
+        pytest.skip("o sistema só tem o locale C")
 
 
 def _partilha(script, *args, **ambiente):
@@ -707,6 +707,21 @@ def test_o_teste_que_pulou_pela_maquina_nao_conta_como_rodado(tmp_path, razao, c
         nomeados = [x for x in feito.stdout.splitlines() if x.startswith("NÃO MEDIDO ")]
         assert nomeados == ([f"NÃO MEDIDO tests/test_pulo.py::test_pula ({razao})"] if codigo else []), feito.stdout
     assert ("1 testes verdes, 1 não medidos, " in feito.stdout) == bool(codigo), feito.stdout
+
+
+@pytest.mark.parametrize("fim, rc, dito", [
+    ("assert antes", 0, r"^INSTÁVEL, passou na segunda vez: tests/test_nulo\.py::test_nulo\n2 arquivos, 1 testes verdes"),
+    ("assert False", 1, r"^FAILED tests/test_nulo\.py::test_nulo"),
+    ("os.write(1, b'Fatal Python error: x\\n'); os._exit(3)", 1, r"^Fatal Python error: x$"),
+])
+def test_o_byte_nulo_na_saida_nao_esconde_quem_caiu(tmp_path, fim, rc, dito):
+    script, ambiente = _com_lote_de_verdade(tmp_path, test_um=UM, test_nulo=(
+        "import os\n\n\ndef test_nulo():\n    os.write(1, b'\\0\\n')\n    antes = os.path.exists('volta')\n"
+        f"    open('volta', 'a').close()\n    {fim}\n"))
+    feito = _run(["bash", str(script), "tests/test_nulo.py", "tests/test_um.py"], cwd=RAIZ,
+                 env={**ambiente, "PYTEST_ADDOPTS": "-s"}, timeout=120)
+    assert bool(feito.returncode) == bool(rc), feito.stdout + feito.stderr
+    assert re.search(dito, feito.stdout, re.M), feito.stdout
 
 
 def test_a_passada_em_que_nenhum_teste_rodou_nao_sai_verde(tmp_path):

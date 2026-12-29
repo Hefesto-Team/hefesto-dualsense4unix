@@ -175,7 +175,7 @@ gravar_os_pesos() {
 }
 
 os_que_cairam_passam() {
-  grep -oE '^(FAILED|ERROR) [^ []+' "$lote.log" | cut -d' ' -f2 | awk '!visto[$0]++' > "$lote.outra-vez"
+  grep -aoE '^(FAILED|ERROR) [^ []+' "$lote.log" | cut -d' ' -f2 | awk '!visto[$0]++' > "$lote.outra-vez"
   [ -s "$lote.outra-vez" ] && pytest_vigiado "$lote.outra-vez" "$lote.segunda.txt" || return 1
   sed 's/^/INSTÁVEL, passou na segunda vez: /' "$lote.outra-vez"
 }
@@ -209,7 +209,7 @@ rodar_um() {
   rm -rf --one-file-system "$tmp"; rm -f "$lote.corte" "$lote.marca"
   entregar_a_ilha "$lote"
   guardar_a_conta
-  [ "$rc" = 0 ] || [ "$rc" = 5 ] || { echo "FALHA $lote.log (código $rc)"; grep -am40 '^E ' "$lote.log" | cut -c1-300; grep -E '^(FAILED|ERROR) ' "$lote.log" || grep -m1 -B6 -A14 'Fatal Python error' "$lote.log" || tail -n 15 "$lote.log"; [ -n "${PULADOS_EM:-}${O_PAI_SOMA:-}" ] || nao_medidos "$lote.pulados.tsv"; return 1; }
+  [ "$rc" = 0 ] || [ "$rc" = 5 ] || { echo "FALHA $lote.log (código $rc)"; grep -am40 '^E ' "$lote.log" | cut -c1-300; grep -aE '^(FAILED|ERROR) ' "$lote.log" || grep -am1 -B6 -A14 'Fatal Python error' "$lote.log" || tail -n 15 "$lote.log"; [ -n "${PULADOS_EM:-}${O_PAI_SOMA:-}" ] || nao_medidos "$lote.pulados.tsv"; return 1; }
   [ -z "${PULADOS_EM:-}${O_PAI_SOMA:-}" ] || return 0
   ! nao_medidos "$lote.pulados.tsv" | grep . || return 75
 }
@@ -255,7 +255,7 @@ find "$PASTA" -name 'lote-*' | sort | XDG_DATA_HOME="$PASTA/dados" XDG_RUNTIME_D
   env O_PAI_SOMA=1 xargs -P "$FAIXAS" -I{} bash "$RAIZ/scripts/rodar-a-suite.sh" --lote {} 2> "$PASTA/dbus.log"
 rc=$?
 times > "$PASTA/tempo"
-passaram=$(cat "$PASTA"/lote-*.log | grep -oE '[0-9]+ passed' | awk '{s += $1} END {print s + 0}')
+passaram=$(cat "$PASTA"/lote-*.log | grep -aoE '[0-9]+ passed' | awk '{s += $1} END {print s + 0}')
 sem_medida=0
 if [ -z "${PULADOS_EM:-}" ]; then
   nao_medidos "$PASTA"/lote-*.pulados.tsv > "$PASTA/nao-medidos"
