@@ -552,7 +552,7 @@ def _nos_pares(diz: str, pares: set[tuple[str, str]], coisa: Coisa) -> str:
 
 def corridas_de(recibos: Mapping[tuple[str, str], Mapping[str, str]], somas: Mapping[str, str]) -> dict[str, str]:
     return {nome: VALE if recibo["soma"] == somas[nome] else VELHA for (nome, lado), recibo in recibos.items()
-            if lado == DEPOIS and nome in somas and e_verde(recibo) and diz_a_maquina(recibo)}
+            if lado == DEPOIS and nome in somas and recibo["estado"] == "passou" and diz_a_maquina(recibo)}
 
 
 def soma_do_modelo(raiz: Path = RAIZ) -> str:

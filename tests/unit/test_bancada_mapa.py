@@ -102,9 +102,8 @@ def test_mapa_a_catraca_so_desce(
 def test_mapa_so_a_corrida_que_passou_com_o_conteudo_de_hoje_conta(
         estado: str, soma: str, falta: str, sem_corrida: int) -> None:
     um = _mapa_cenario(_mapa_aperta(), Espera("jogo.botao", 1, "cross"))
-    recibo = {"estado": estado, "soma": soma, "onde": "simulado", "voltas": "3", "lado": "depois"}
-    recibos = {("um", "depois"): recibo,
-               ("um", "antes"): {**recibo, "estado": "passou", "soma": "hoje", "lado": "antes"}} if estado else {}
+    recibo = {"estado": estado, "soma": soma, "onde": "simulado"}
+    recibos = {("um", "depois"): recibo, ("um", "antes"): {**recibo, "estado": "passou", "soma": "hoje"}} if estado else {}
     corridas = mapa.corridas_de(recibos, {"um": "hoje"})
     linhas, descoberto, sem = mapa.montar([MAPA_CRUZ], [um], MAPA_TUDO, corridas)
     assert (descoberto, sem) == (3, sem_corrida)
@@ -137,7 +136,6 @@ def test_mapa_o_par_e_falta_pronto_ou_fiel(monkeypatch: pytest.MonkeyPatch) -> N
     so_no_cabo, sem_fio = replace(MAPA_CRUZ, transportes=("cabo",)), replace(MAPA_CRUZ, transportes=())
     dita = "cabo: 2026-12-20, gravador, 0x0630, 7.2.9-b"
     assert _mapa_estados(monkeypatch) == ("Falta", "Falta 4", "")
-    assert _mapa_estados(monkeypatch, ("um", "depois", {**MAPA_DEPOIS, "voltas": "1"})) == ("Falta", "Falta 4", "")
     assert _mapa_estados(monkeypatch, pronto) == ("Falta", "Falta 2; Pronto 2", "")
     assert _mapa_estados(monkeypatch, fiel) == ("Falta", "Falta 4", dita)
     assert _mapa_estados(monkeypatch, pronto, fiel) == ("Falta", "Falta 2; Fiel 2", dita)
@@ -148,6 +146,7 @@ def test_mapa_o_par_e_falta_pronto_ou_fiel(monkeypatch: pytest.MonkeyPatch) -> N
 
 @pytest.mark.parametrize("nome, lado, muda, estado", [
     ("um", "aparelho", {"estado": "reprovou"}, "Pronto"), ("um", "aparelho", {"produto": "outro"}, "Pronto"),
+    ("um", "aparelho", {"voltas": "2"}, "Pronto"),
     ("um", "aparelho", {"soma": "ontem"}, "Pronto"), ("um", "aparelho", {"kernel": "7.1.15-a"}, "Pronto"),
     ("um", "aparelho", {"firmware": ""}, "Pronto"), ("um", "depois", {"kernel": ""}, "Pronto"),
     ("dois", "aparelho", {"data": "2026-12-21", "firmware": "0x0640", "estado": "reprovou"}, "Pronto"),
@@ -155,7 +154,7 @@ def test_mapa_o_par_e_falta_pronto_ou_fiel(monkeypatch: pytest.MonkeyPatch) -> N
     ("edge", "aparelho", {"data": "2026-12-21", "firmware": "0x0640"}, "Fiel"),
     ("dois", "depois", {"data": "2026-12-30", "kernel": "7.3.0-a"}, "Pronto"),
     ("dois", "depois", {"data": "2026-12-28", "kernel": "7.3.0-a"}, "Fiel"),
-], ids=["reprovou", "modelo", "conteudo", "kernel", "sem-firmware", "sem-kernel", "firmware-novo", "firmware-velho",
+], ids=["reprovou", "modelo", "voltas", "conteudo", "kernel", "sem-firmware", "sem-kernel", "firmware-novo", "firmware-velho",
         "outro-modelo", "kernel-novo", "kernel-velho"])
 def test_mapa_o_fiel_volta_a_pronto_quando_a_referencia_muda(
         nome: str, lado: str, muda: dict[str, str], estado: str, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -195,7 +195,7 @@
   {
    "o_que": "só a corrida que passou conta no mapa",
    "arquivo": "scripts/bancada/mapa.py",
-   "de": " and nome in somas and e_verde(recibo) and diz_a_maquina(recibo)}\n",
+   "de": " and nome in somas and recibo[\"estado\"] == \"passou\" and diz_a_maquina(recibo)}\n",
    "para": " and nome in somas and diz_a_maquina(recibo)}\n",
    "antigos": []
   },
