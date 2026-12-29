@@ -9,6 +9,7 @@ import statistics
 import sys
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -16,11 +17,25 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(1, str(Path(__file__).resolve().parents[2] / "src"))
 
 from bancada import controle as ct
+from bancada.contrato import (
+    APARELHO,
+    CENARIOS,
+    guardar_recibos,
+    ler_cenario,
+    o_commit,
+    recibos_das_voltas,
+    soma_do_cenario,
+    soma_do_modelo,
+)
 from bancada.olhos import OQueOControleSente, SaidaRecusadaError
+
+from hefesto_dualsense4unix.core.backend_pydualsense import versao_do_firmware
 
 PASSOU, REPROVOU, NAO_MEDIDO = "passou", "reprovou", "nao_medido"
 SAIDA = {PASSOU: 0, REPROVOU: 1, NAO_MEDIDO: 76}
+DITO = {PASSOU: "passou", REPROVOU: "reprovou", NAO_MEDIDO: "não medido"}
 INVALIDO = 2
+CAPTURA_REAL = "captura real"
 PARTES = ("corpo", "entrada", "escritos")
 REPOUSO_DO_ANALOGICO = 8
 RESTO = (31, *range(40, 48), *range(52, 55))
@@ -208,18 +223,65 @@ def comparar(a: Lado, b: Lado, partes: Sequence[str] = PARTES) -> dict[str, Any]
             "distribuicoes": {"a": distribuicoes(a), "b": distribuicoes(b)}, "origens": {"a": a.origem, "b": b.origem}}
 
 
+def conferir(aparelho: Sequence[Lado], modelo: Lado, partes: Sequence[str], cenario: str, onde: str,
+             kernel: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    caminho = next(CENARIOS.glob(f"**/{cenario}.json"), None)
+    if caminho is None:
+        raise ValueError(f"cenário que não existe: {cenario}")
+    if fora := [lado.origem for lado in aparelho if not lado.origem.startswith(CAPTURA_REAL)]:
+        raise ValueError(f"o recibo do aparelho pede fita de «{CAPTURA_REAL}», e esta é de «{fora[0]}»")
+    if {(x.modelo, x.transporte) for x in ler_cenario(caminho).mesa} != {(modelo.modelo, modelo.transporte)}:
+        raise ValueError(f"os controles de {cenario} não são todos {modelo.modelo} no {modelo.transporte}")
+    voltas = [comparar(lado, modelo, partes) for lado in aparelho]
+    versoes = {versao_do_firmware(lado.respostas.get(0x20)) for lado in aparelho}
+    if len(versoes - {None}) > 1:
+        raise ValueError("as fitas do aparelho trazem firmwares diferentes")
+    sem_firmware = None in versoes
+    if sem_firmware:
+        for volta in voltas:
+            volta["nao_medido"].append("firmware: a fita do aparelho não traz a resposta 0x20")
+    ditos = {volta["veredito"] for volta in voltas}
+    veredito = NAO_MEDIDO if sem_firmware else next(x for x in (REPROVOU, NAO_MEDIDO, PASSOU) if x in ditos)
+    firmware = "" if sem_firmware else f"0x{versoes.pop():04x}"
+    return {"veredito": veredito, "voltas": voltas}, {
+        "cenario": cenario, "soma": soma_do_cenario(caminho.read_text(encoding="utf-8")), "lado": APARELHO,
+        "produto": soma_do_modelo(), "estado": DITO[veredito], "voltas": len(voltas), "data": date.today().isoformat(),
+        "onde": f"{onde}: {', '.join(partes)}", "kernel": kernel, "firmware": firmware}
+
+
+def guardar(recibo: dict[str, Any]) -> str:
+    if not (commit := o_commit()):
+        return "sem recibo: há mudança sem commit, e o recibo só vale para um commit"
+    guardar_recibos([{**recibo, "commit": commit}], recibos_das_voltas())
+    return f"recibo de {recibo['cenario']} do lado {APARELHO}: {recibo['estado']}, {recibo['voltas']} volta(s)"
+
+
 def main(argumentos: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="põe dois controles lado a lado: a fita do gravador.py ou o operar.json")
-    ap.add_argument("lados", nargs=2, type=Path)
+    ap.add_argument("lados", nargs="+", type=Path, help="as fitas do aparelho e, por último, a do modelo")
     ap.add_argument("--lugares", nargs=2, type=int, default=(1, 1))
     ap.add_argument("--partes", default=",".join(PARTES))
+    ap.add_argument("--cenario", help="grava o recibo do aparelho para este cenário")
+    ap.add_argument("--instrumento", default="gravador", help="com que o aparelho foi lido")
+    ap.add_argument("--kernel", help="o kernel de onde o aparelho foi lido (uname -r); a fita não o traz")
     pedido = ap.parse_args(argumentos)
+    if len(pedido.lados) < 2 or (len(pedido.lados) > 2 and not pedido.cenario):
+        ap.error("são dois lados; mais de uma fita do aparelho só com --cenario")
+    if pedido.cenario and not pedido.kernel:
+        ap.error("--cenario pede --kernel")
     try:
         partes = pedido.partes.split(",")
         if fora := sorted({*partes} - {*PARTES}):
             raise ValueError(f"parte que não existe: {', '.join(fora)}")
-        a, b = (ler_o_lado(c, n) for c, n in zip(pedido.lados, pedido.lugares, strict=True))
-        resultado = comparar(a, b, partes)
+        fitas = pedido.lados[:-1]
+        if len({c.read_bytes() for c in fitas}) < len(fitas):
+            raise ValueError("a mesma fita do aparelho veio duas vezes")
+        aparelho, modelo = [ler_o_lado(c, pedido.lugares[0]) for c in fitas], ler_o_lado(pedido.lados[-1], pedido.lugares[1])
+        if pedido.cenario:
+            resultado, recibo = conferir(aparelho, modelo, partes, pedido.cenario, pedido.instrumento, pedido.kernel)
+            print(guardar(recibo), file=sys.stderr)
+        else:
+            resultado = comparar(aparelho[0], modelo, partes)
     except (OSError, ValueError, KeyError) as erro:
         print(json.dumps({"veredito": "invalido", "porque": f"{type(erro).__name__}: {erro}"}, ensure_ascii=False))
         return INVALIDO

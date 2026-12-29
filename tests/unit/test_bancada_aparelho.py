@@ -22,7 +22,10 @@ CASA_RAIZ = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(CASA_RAIZ / "scripts"))
 
 from bancada import comparar, controle as ct, gravador as gr, jogo, olhos, pousado, som
-from bancada.contrato import Aparelho, CENARIOS, Cenario, Espera, Estimulo, Leitura, Observador, Passo, julgar, ler_cenario
+from bancada.contrato import (
+    Aparelho, CENARIOS, Cenario, Espera, Estimulo, Leitura, Observador, Passo, a_promover, julgar, ler_cenario, ler_recibos,
+    recibos_das_voltas, soma_do_modelo,
+)
 from bancada.rodar import Ensaio, NAO_MEDIDO, PASSOU, Pecas, REPROVOU, juntar
 
 from hefesto_dualsense4unix.core import ds_output_report as rep
@@ -996,6 +999,60 @@ def test_ar_comparar_reprova_o_resto():
                         ({"crc": "errado"}, "escritos"), ({"luz": 2}, "escritos")):
         visto = comparar.comparar(a, _ar_lado(**muda))
         assert visto["veredito"] == "reprovou" and [*visto["diferencas"]] == [parte]
+
+
+@pytest.fixture
+def ar_conferencia(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "estado"))
+    monkeypatch.setattr(comparar, "CENARIOS", tmp_path)
+    monkeypatch.setattr(comparar, "o_commit", lambda: "0123456789")
+    cru = {"id": "um", "prova": ["roteiro-1"], "nivel": "kernel", "roteiro": [{"canal": "x", "igual": 1}],
+           "mesa": [{"lugar": 1, "transporte": "radio"}, {"lugar": 2, "transporte": "radio"}]}
+    (tmp_path / "um.json").write_text(json.dumps(cru))
+
+    def fita(nome, origem="captura real: 2026-12-28", versao=0x0630, sem_a_20=False, **muda):
+        lado = _ar_lado(**muda)
+        respostas = {f"{n:02x}": d for n, d in lado.respostas.items() if not (sem_a_20 and n == 0x20)}
+        if "20" in respostas:
+            respostas["20"] = respostas["20"][:44] + versao.to_bytes(2, "little") + respostas["20"][46:]
+        (tmp_path / nome).write_text(json.dumps({
+            "modelo": lado.modelo, "transporte": lado.transporte, "origem": origem, "descritor": lado.descritor.hex(),
+            "respostas": {n: d.hex() for n, d in respostas.items()},
+            "trechos": {nome: [[q, m.hex()] for q, m in lado.trechos[0]]}}))
+        return str(tmp_path / nome)
+
+    def conferir(*fitas):
+        rc = comparar.main([*fitas, fita("modelo", "controle virtual"), "--partes", "corpo,entrada",
+                            "--cenario", "um", "--kernel", "7.2.15-x"])
+        return rc, ler_recibos(recibos_das_voltas()).get(("um", "aparelho"))
+
+    return SimpleNamespace(fita=fita, conferir=conferir)
+
+
+def test_ar_a_conferencia_contra_o_aparelho_e_recibo_que_o_contrato_promove(ar_conferencia):
+    fita, conferir = ar_conferencia.fita, ar_conferencia.conferir
+    rc, recibo = conferir(*(fita(f"a{n}") for n in range(3)))
+    somas = {"um": recibo["soma"]}
+    assert rc == 0 and {**recibo, "data": ""} == {
+        "cenario": "um", "soma": recibo["soma"], "lado": "aparelho", "produto": soma_do_modelo(), "estado": "passou",
+        "voltas": "3", "data": "", "onde": "gravador: corpo, entrada", "commit": "0123456789", "kernel": "7.2.15-x",
+        "firmware": "0x0630"}
+    assert a_promover({("um", "aparelho"): recibo}, {}, somas, lambda *_: soma_do_modelo())
+    assert conferir(fita("a0"))[1]["voltas"] == "1"
+    rc, recibo = conferir(fita("a0"), fita("a1", ly=0), fita("a2"))
+    assert rc == 1 and (recibo["estado"], recibo["firmware"]) == ("reprovou", "0x0630")
+    rc, recibo = conferir(fita("a0"), fita("a1", sem_a_20=True))
+    assert rc == 76 and (recibo["estado"], recibo["firmware"]) == ("não medido", "")
+
+
+@pytest.mark.parametrize("ruim", ["virtual", "repetida", "firmwares", "sem commit"])
+def test_ar_a_conferencia_que_nao_vale_nao_vira_recibo(ar_conferencia, monkeypatch, ruim):
+    fita = ar_conferencia.fita
+    if ruim == "sem commit":
+        monkeypatch.setattr(comparar, "o_commit", lambda: "")
+    fitas = {"virtual": [fita("v", "controle virtual: 2026-12-28")], "repetida": [fita("a"), fita("a")],
+             "firmwares": [fita("a"), fita("b", versao=0x0640)], "sem commit": [fita("a")]}[ruim]
+    assert ar_conferencia.conferir(*fitas) == (0 if ruim == "sem commit" else comparar.INVALIDO, None)
 
 
 def test_controle_solta_o_aparelho_antes_da_porta(tmp_path):

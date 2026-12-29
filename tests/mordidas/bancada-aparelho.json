@@ -684,6 +684,41 @@
    "de": "        while self._desfazer:\n",
    "para": "        while False:\n",
    "antigos": []
+  },
+  {
+   "o_que": "a conferência grava o firmware do aparelho",
+   "arquivo": "scripts/bancada/comparar.py",
+   "de": "\"kernel\": kernel, \"firmware\": firmware}",
+   "para": "\"kernel\": kernel}",
+   "antigos": []
+  },
+  {
+   "o_que": "a fita sem o firmware não vira conferência aprovada",
+   "arquivo": "scripts/bancada/comparar.py",
+   "de": "    sem_firmware = None in versoes\n",
+   "para": "    sem_firmware = False\n    versoes = {x or 0 for x in versoes}\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a conferência conta uma volta por fita do aparelho",
+   "arquivo": "scripts/bancada/comparar.py",
+   "de": "\"voltas\": len(voltas), \"data\"",
+   "para": "\"voltas\": 3, \"data\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle virtual não confere o modelo dele mesmo",
+   "arquivo": "scripts/bancada/comparar.py",
+   "de": "if not lado.origem.startswith(CAPTURA_REAL)]",
+   "para": "if not lado]",
+   "antigos": []
+  },
+  {
+   "o_que": "a mesma fita não conta como duas voltas",
+   "arquivo": "scripts/bancada/comparar.py",
+   "de": "if len({c.read_bytes() for c in fitas}) < len(fitas):",
+   "para": "if not fitas:",
+   "antigos": []
   }
  ]
 }
