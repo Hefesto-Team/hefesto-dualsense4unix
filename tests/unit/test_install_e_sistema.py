@@ -475,7 +475,7 @@ def test_a_linha_mostra_a_idade_e_a_dica_a_data_de_subir_sozinha():
                               "para": "11-12", "publicada_em": publicada}]}
     vista = gestos._com_a_escolha(conferencia, at.Escolha(sozinho=True, quarentena=3), agora=agora)
     html = tela.html_do_mapa(vista)
-    dica = "Publicada em 18/11 · Sobe sozinha em 21/11"
+    dica = "Publicada em 18/11 · Sobe sozinha em 02/12"
     assert (f'<span style="color:var(--texto-mudo);margin-right:12px" data-dica="{dica}">'
             f'1 dia</span>11-7') in html
     assert f'data-dica="Os jogos da Steam e do Heroic · 11-7 → 11-12 · {dica}"' in html
@@ -485,9 +485,9 @@ def test_a_linha_mostra_a_idade_e_a_dica_a_data_de_subir_sozinha():
     em_dia = {"pecas": [{**vista["pecas"][0], "estado": at.EM_DIA}]}
     assert "1 dia" not in tela.html_do_mapa(em_dia)
     passou = gestos._com_a_escolha(conferencia, at.Escolha(sozinho=True, quarentena=3),
-                                   agora=agora + 3 * at.DIA_S)
+                                   agora=agora + 14 * at.DIA_S)
     assert "Sobe sozinha" not in tela.html_do_mapa(passou)
-    assert ">4 dias</span>" in tela.html_do_mapa(passou)
+    assert ">15 dias<" in tela.html_do_mapa(passou)
 
 
 def _release_de_fora(dias, tag):

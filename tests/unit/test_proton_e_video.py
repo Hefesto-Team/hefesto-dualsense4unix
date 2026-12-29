@@ -61,7 +61,7 @@ import subprocess
 from hefesto_dualsense4unix.integrations import contratos_de_fora as cf
 from tests.conftest import exigir_gi_real
 from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
-from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
+from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07, atualizacoes as gestos
 import argparse
 
 
@@ -1354,7 +1354,6 @@ def _peca(ident: str, feito: list[str], *, espera: list[bool] | None = None,
 @pytest.mark.usefixtures("trava_da_rede_p2")
 def test_o_clique_no_atualizar_termina_cada_peca_num_dos_tres_estados(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    from hefesto_dualsense4unix.interface.pacotes import atualizacoes as gestos
 
     feito: list[str] = []
     livre = [False]
@@ -1612,6 +1611,9 @@ def test_a_fila_sozinha_segura_o_proton_14_dias_e_o_sistema_segue_no_prazo_geral
     lista = [*_so_o_proton(), sistema]
     assert at.novas(at.conferir(lista=lista), sozinha_em=time.time()) \
         == [*(["proton"] if sobe else []), "sistema"]
+    na_tela = {p["id"]: p["sobe_em"] for p in gestos.conferencia_vista()["pecas"]}
+    assert na_tela == {"sistema": 0.0, "proton": 0.0 if sobe else pytest.approx(
+        time.time() + at.DIA_S, abs=60)}
     pedida: dict[str, Any] = {}
     with monkeypatch.context() as m:
         m.setattr(at, "rodar", lambda _ids, **k: pedida.update(k) or 0)
