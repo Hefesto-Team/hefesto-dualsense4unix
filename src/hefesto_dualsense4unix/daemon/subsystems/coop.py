@@ -1973,7 +1973,7 @@ class CoopManager:
                         continue
                     snap = player.reader.snapshot()
                     botoes = crus = snap.buttons_pressed
-                    do_edge = self._botoes_do_edge(player)
+                    do_edge, tocados_do_edge = self._pecas_do_edge(player)
                     if do_edge:
                         botoes = botoes | do_edge
                     botoes = com_os_acionadores(self._daemon, player.identity, botoes, player.vpad)
@@ -1985,7 +1985,7 @@ class CoopManager:
                         pronto_em=getattr(self._daemon, "_input_ready_at", None),
                         apertos=getattr(snap, "apertos", None),
                         apertados=botoes,
-                    )
+                    ) | tocados_do_edge
                     com_o_ps = botoes
                     botoes = sem_o_gesto_do_ps(self._daemon, player.identity, botoes)
                     l2, r2 = sem_o_eixo_do_gesto(
@@ -2702,23 +2702,25 @@ class CoopManager:
         return self._publicar_camada_coop(padroes, escrever=escrever)
 
 
-    _apertos_vistos: dict[str, Any] | None = None
+    _apertos_vistos: dict[str, ApertosVistos] | None = None
 
-    def _botoes_do_edge(self, player: _SecondaryPlayer) -> frozenset[str]:
+    def _pecas_do_edge(self, player: _SecondaryPlayer) -> tuple[frozenset[str], frozenset[str]]:
+        nada = frozenset[str](), frozenset[str]()
         identidade = getattr(player, "identity", None)
         if getattr(player, "externo", False) or not isinstance(identidade, str):
-            return frozenset()
+            return nada
         if identidade.startswith("path:"):
-            return frozenset()
-        ler = getattr(getattr(self._daemon, "controller", None), "botoes_do_edge", None)
+            return nada
+        ler = getattr(getattr(self._daemon, "controller", None), "pecas_do_edge_agora", None)
         if not callable(ler):
-            return frozenset()
+            return nada
         try:
-            return frozenset(ler(identidade))
+            return self._apertos_vistos_de(f"edge:{identidade}").das_pecas(
+                ler(identidade), player.vpad, getattr(self._daemon, "_input_ready_at", None))
         except Exception:
-            return frozenset()
+            return nada
 
-    def _apertos_vistos_de(self, identity: str) -> Any:
+    def _apertos_vistos_de(self, identity: str) -> ApertosVistos:
         if self._apertos_vistos is None:
             self._apertos_vistos = {}
         vistos = self._apertos_vistos.get(identity)

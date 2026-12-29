@@ -12145,6 +12145,18 @@ def test_o_edge_do_p2_ao_p4_nao_poe_bit_do_edge_no_pad_comum(mascara, radio, faz
     assert _bits_do_pad(reports) == 0, O_PAD_VESTE_SO_O_COMUM
 
 
+def _gerente_dos_outros(daemon, uniqs, pads) -> co.CoopManager:
+    gerente = co.CoopManager.__new__(co.CoopManager)
+    gerente._daemon = daemon
+    gerente._players = {
+        uniqs[n]: co._SecondaryPlayer(
+            identity=uniqs[n], evdev_path=f"/dev/input/event-do-p{n}",
+            reader=EvdevReader(device_path=Path(f"/nao/existe/event-do-p{n}")),
+            player_index=n, vpad=cast(Any, pads[n]))
+        for n in (2, 3, 4)}
+    return gerente
+
+
 @pytest.mark.usefixtures("_so_o_caminho_do_botao")
 @pytest.mark.parametrize("radio", [False, True], ids=["cabo", "radio"])
 @pytest.mark.parametrize("modo", ["dualsense", "xbox", "nintendo"])
@@ -12172,14 +12184,7 @@ def test_a_peca_do_edge_sai_pelo_pad_no_destino_escolhido_e_so_no_dono(dono, mod
                 bit if dono == n else 0, radio=radio is (n != 3), edge=dono == n)
         daemon = _daemon_do_p1_v23(pads[1], backend)
         remap.definir_ativo(daemon.store, remap.resolver(dict.fromkeys(NOMES.values(), "cross")))
-        gerente = co.CoopManager.__new__(co.CoopManager)
-        gerente._daemon = daemon
-        gerente._players = {
-            uniqs[n]: co._SecondaryPlayer(
-                identity=uniqs[n], evdev_path=f"/dev/input/event-do-p{n}",
-                reader=EvdevReader(device_path=Path(f"/nao/existe/event-do-p{n}")),
-                player_index=n, vpad=cast(Any, pads[n]))
-            for n in (2, 3, 4)}
+        gerente = _gerente_dos_outros(daemon, uniqs, pads)
         gp.dispatch_gamepad(cast(Any, daemon), backend.read_state(), frozenset())
         gerente.forward_all()
         assert [n for n in range(1, 5) if cruz(n)] == [dono], (peca, modo)
@@ -12191,6 +12196,71 @@ def test_a_peca_do_edge_sai_pelo_pad_no_destino_escolhido_e_so_no_dono(dono, mod
 
 
 @pytest.mark.usefixtures("_so_o_caminho_do_botao")
+@pytest.mark.parametrize("radio", [False, True], ids=["cabo", "radio"])
+@pytest.mark.parametrize("modo", ["dualsense", "xbox", "nintendo"])
+@pytest.mark.parametrize("dono", [1, 2, 3, 4])
+def test_o_toque_do_edge_solto_na_parada_do_servico_chega_uma_vez(
+        dono, modo, radio, fazer_uhid, monkeypatch):
+    from hefesto_dualsense4unix.core import remapeamento_de_botao as remap
+    from hefesto_dualsense4unix.core import volta_do_leitor as vl
+
+    pads = {n: fazer_uhid(n)[0] if modo == "dualsense" else _pad_v4(modo)[0] for n in range(1, 5)}
+    escritos: list[tuple[int, frozenset[str]]] = []
+    for n, pad in pads.items():
+        monkeypatch.setattr(pad, "forward_buttons", lambda b, n=n: escritos.append((n, b)))
+    uniqs = {n: f"aabbcc00000{n}" for n in range(1, 5)}
+    backend = _backend(_edge(0, radio=radio, edge=dono == 1), evdev=False)
+    backend._handles.update({uniqs[n]: _edge(0, radio=radio is (n != 3), edge=dono == n)
+                             for n in (2, 3, 4)})
+    daemon = _daemon_do_p1_v23(pads[1], backend)
+    if modo == "dualsense":
+        remap.definir_ativo(daemon.store, remap.resolver(dict.fromkeys(NOMES.values(), "cross")))
+    gerente = _gerente_dos_outros(daemon, uniqs, pads)
+    de_antes = backend.read_state()
+    acordou: list[int] = []
+    monkeypatch.setattr(vl, "_acordar_quem_entrega_ao_jogo", lambda: acordou.append(1))
+
+    def entrega() -> list[tuple[int, frozenset[str]]]:
+        escritos.clear()
+        gp.dispatch_gamepad(cast(Any, daemon), de_antes, frozenset(), manter=False)
+        gerente.forward_all(manter=False)
+        return [(n, b) for n, b in escritos if n == dono or b]
+
+    na_mao = backend._ds if dono == 1 else backend._handles[uniqs[dono]]
+    for evento in (na_mao.l4_changed, na_mao.r4_changed, na_mao.l5_changed, na_mao.r5_changed):
+        evento.available = True
+    base = 1 if na_mao.conType == ConnectionType.BT else 0
+
+    def relatos(*mascaras: int) -> None:
+        lote = []
+        for mascara in mascaras:
+            cru = [0] * (78 if base else 64)
+            cru[base + 1:base + 5], cru[base + 8], cru[base + 10] = [0x80] * 4, 0x08, mascara
+            lote.append((cru, bytes(cru)))
+        vl.ler_o_lote(na_mao, lote)
+
+    solto = frozenset[str]()
+    agora = [100.0]
+    monkeypatch.setattr(vl, "monotonic", lambda: agora[0])
+    relatos(0)
+    assert entrega() == [(dono, solto)]
+    for bit, peca in NOMES.items():
+        chega = frozenset({"cross" if modo == "dualsense" else peca})
+        relatos(0, bit, 0)
+        agora[0] += vl.PRAZO_DO_APERTO_S * 4
+        assert entrega() == [(dono, chega), (dono, solto)], (peca, "solto na parada")
+        assert entrega() == [(dono, solto)], (peca, "tocou de novo")
+        relatos(bit)
+        assert entrega() == [(dono, chega)], (peca, "o laço parado segurou o aperto")
+        relatos(0)
+        assert entrega() == [(dono, solto)], (peca, "o laço parado segurou a soltura")
+    assert len(acordou) == 4 * len(NOMES)
+    relatos(FN_ESQUERDO, 0)
+    daemon._input_ready_at = 1.0
+    assert entrega() == [(dono, solto)], "o toque de antes do assentamento virou fantasma"
+
+
+@pytest.mark.usefixtures("_so_o_caminho_do_botao")
 def test_o_controle_de_fora_nao_pergunta_pelo_edge():
     perguntas: list[str | None] = []
 
@@ -12199,7 +12269,7 @@ def test_o_controle_de_fora_nao_pergunta_pelo_edge():
         return {"fn_esquerdo"}
 
     gerente = co.CoopManager.__new__(co.CoopManager)
-    gerente._daemon = SimpleNamespace(controller=SimpleNamespace(botoes_do_edge=ler))
+    gerente._daemon = SimpleNamespace(controller=SimpleNamespace(pecas_do_edge_agora=ler))
     de_fora = co._SecondaryPlayer(
         identity="aabbcc0000fe",
         evdev_path="/dev/input/event-do-pro",
@@ -12207,7 +12277,7 @@ def test_o_controle_de_fora_nao_pergunta_pelo_edge():
         player_index=2,
         externo=True,
     )
-    assert gerente._botoes_do_edge(de_fora) == frozenset()
+    assert gerente._pecas_do_edge(de_fora) == (frozenset(), frozenset())
     assert perguntas == []
 
 

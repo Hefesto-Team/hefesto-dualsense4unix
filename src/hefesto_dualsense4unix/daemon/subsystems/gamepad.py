@@ -2168,8 +2168,9 @@ def dispatch_gamepad(
             return
         buttons_pressed, soltos = _apertos_do_primario(daemon, device, buttons_pressed)
         crus = buttons_pressed
-        do_edge = botoes_do_edge_no_estado(state)
+        do_edge, tocados_do_edge = _pecas_do_edge_do_primario(daemon, device, state)
         buttons_pressed = buttons_pressed | do_edge if do_edge else buttons_pressed
+        soltos = soltos | tocados_do_edge
         buttons_pressed = com_os_acionadores(
             daemon, primary_identity(daemon), buttons_pressed, device)
         com_o_ps = buttons_pressed
@@ -2521,8 +2522,16 @@ class ApertosVistos:
             if vezes > antes.get(nome, 0) and nome not in apertados
         )
 
+    def das_pecas(
+        self, pecas: Any, pad: Any, pronto_em: Any
+    ) -> tuple[frozenset[str], frozenset[str]]:
+        return pecas.apertados, self.soltos(
+            leitor=pecas.leitor, pad=pad, pronto_em=pronto_em,
+            apertos=pecas.apertos, apertados=pecas.apertados)
+
 
 _ATRIBUTO_DOS_APERTOS_DO_P1 = "_apertos_vistos_do_p1"
+_ATRIBUTO_DAS_PECAS_DO_P1 = "_pecas_do_edge_vistas_do_p1"
 _OS_DO_EDGE = frozenset(BOTOES_DO_EDGE.values())
 
 
@@ -2531,6 +2540,19 @@ def botoes_do_edge_no_estado(state: Any) -> frozenset[str]:
     if not isinstance(apertados, frozenset):
         return frozenset()
     return apertados & _OS_DO_EDGE
+
+
+def _pecas_do_edge_do_primario(
+    daemon: Any, device: Any, state: Any
+) -> tuple[frozenset[str], frozenset[str]]:
+    ler = getattr(getattr(daemon, "controller", None), "pecas_do_edge_agora", None)
+    if not callable(ler):
+        return botoes_do_edge_no_estado(state), frozenset()
+    vistos = getattr(daemon, _ATRIBUTO_DAS_PECAS_DO_P1, None)
+    if not isinstance(vistos, ApertosVistos):
+        vistos = ApertosVistos()
+        setattr(daemon, _ATRIBUTO_DAS_PECAS_DO_P1, vistos)
+    return vistos.das_pecas(ler(), device, getattr(daemon, "_input_ready_at", None))
 
 
 def _apertos_do_primario(

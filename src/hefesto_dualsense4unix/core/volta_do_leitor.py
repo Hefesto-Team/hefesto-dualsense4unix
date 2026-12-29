@@ -7,6 +7,8 @@ from typing import Any
 from pydualsense.enums import ConnectionType
 from pydualsense.pydualsense import DSState
 
+from hefesto_dualsense4unix.core.evdev_reader import _acordar_quem_entrega_ao_jogo
+
 CAMPOS_QUE_SE_GUARDAM = ("L4", "R4", "L5", "R5", "micBtn")
 PRAZO_DO_APERTO_S = 0.25
 
@@ -79,12 +81,27 @@ def _apertados(estado: Any) -> frozenset[str]:
 
 
 def _contar_os_apertos(estado: Any, antes: frozenset[str]) -> None:
-    novos = _apertados(estado) - antes
-    if novos:
-        contados = getattr(estado, "_apertos_contados", None) or {}
-        agora = monotonic()
-        estado._apertos_contados = {
-            **contados, **{c: (contados.get(c, (0, agora))[0] + 1, agora) for c in novos}}
+    depois = _apertados(estado)
+    if depois == antes:
+        return
+    contados = getattr(estado, "_apertos_contados", None) or {}
+    agora = monotonic()
+    contados = {
+        **contados, **{c: (contados.get(c, (0, agora))[0] + 1, agora) for c in depois - antes}}
+    estado._apertos_contados = contados
+    estado._apertos_no_relato = depois, contados
+    _acordar_quem_entrega_ao_jogo()
+
+
+def apertados_e_contagem(
+    handle: Any, nomes: dict[str, str]
+) -> tuple[frozenset[str], dict[str, int]]:
+    estado = getattr(handle, "state", None)
+    no_relato: tuple[frozenset[str], dict[str, tuple[int, float]]] = (
+        getattr(estado, "_apertos_no_relato", None) or (_apertados(estado), {}))
+    apertados, contados = no_relato
+    return (frozenset(n for c, n in nomes.items() if c in apertados),
+            {n: contados[c][0] for c, n in nomes.items() if c in contados})
 
 
 def apertados_desde_a_leitura(handle: Any, nomes: dict[str, str]) -> frozenset[str]:
@@ -102,5 +119,6 @@ def apertados_desde_a_leitura(handle: Any, nomes: dict[str, str]) -> frozenset[s
 
 __all__ = [
     "CAMPOS_QUE_SE_GUARDAM", "PRAZO_DO_APERTO_S", "EstadoDoControle", "apertados_desde_a_leitura",
-    "bordas_do_relato", "chave_da_saida", "ler_o_lote", "ler_o_toque_do_radio",
+    "apertados_e_contagem", "bordas_do_relato", "chave_da_saida", "ler_o_lote",
+    "ler_o_toque_do_radio",
 ]

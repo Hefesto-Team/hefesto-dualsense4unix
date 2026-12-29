@@ -1742,6 +1742,12 @@ class PyDualSenseController(FilaDaSubida, IController):
             handle = self._handles.get(key) if key is not None else None
         return pecas_do_edge.do_controle(handle, colher=colher)
 
+    def pecas_do_edge_agora(self, uniq: str | None = None) -> pecas_do_edge.PecasAgora:
+        with self._io_lock:
+            key = self._primary_key if uniq is None else self._key_for_uniq(uniq)
+            handle = self._handles.get(key) if key is not None else None
+        return pecas_do_edge.agora_no_controle(handle)
+
     def mudos_pelo_radio(self) -> dict[str, float]:
         agora = time.monotonic()
         with self._io_lock:
