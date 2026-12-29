@@ -23,7 +23,7 @@ sys.path.insert(0, str(CASA_RAIZ / "scripts"))
 
 from bancada import comparar, controle as ct, gravador as gr, jogo, olhos, pousado, som
 from bancada.contrato import Aparelho, CENARIOS, Cenario, Espera, Estimulo, Leitura, Observador, Passo, julgar, ler_cenario
-from bancada.rodar import PASSOU, REPROVOU, juntar
+from bancada.rodar import Ensaio, NAO_MEDIDO, PASSOU, Pecas, REPROVOU, juntar
 
 from hefesto_dualsense4unix.core import ds_output_report as rep
 from hefesto_dualsense4unix.integrations import alto_falante_bt as _som_bt, hidraw_broker_client, pad_usb
@@ -570,6 +570,69 @@ def test_olhos_o_pousado_so_abre_para_ler():
     for em in (None, 1, 2):
         with pytest.raises(RuntimeError):
             olho.ler("entrada.taxa", em, 0.0)
+
+
+class _OlhosServicoDaLuz:
+    def __init__(self, coop=False, mic="ok"):
+        self.pedidos, self.numeros, self.coop, self.mic, self.agora = [], {}, coop, mic, 50.0
+
+    def pedir(self, metodo, **params):
+        self.agora += 0.001
+        if metodo == "daemon.state_full":
+            return {"controllers": [{"uniq": u, "luzes_do_numero": list(b)} for u, b in self.numeros.items()]}
+        self.pedidos.append((metodo, params))
+        if metodo == "led.player_set" and not self.coop:
+            self.numeros[params["uniq"]] = params["bits"]
+        return {"status": self.mic if params.get("aceso") is False else "ok", "aplicado_em": [params["uniq"]]}
+
+    def dormir(self, segundos):
+        self.agora += segundos
+
+    def filmar(self, monkeypatch, vias):
+        monkeypatch.setenv("BANCADA_POUSADO", "1")
+        mesa = [SimpleNamespace(mac=f"02:fe:00:00:00:0{n}", transporte=via) for n, via in enumerate(vias, 1)]
+        self.numeros = {f"02fe0000000{n}": [n == 1, False, True, False, False] for n in range(1, len(vias) + 1)}
+        luz = pousado.LuzPousada(self.pedir, lambda: mesa, self.dormir, lambda: self.agora)
+        cena = ler_cenario(CENARIOS / "calibracao-das-luzes-com-marca-de-sincronia.json")
+        ensaio = Ensaio(cena, Pecas([luz], [pousado.OlhoDoFilme()]), lambda: self.agora, self.dormir)
+        return cena, ensaio.rodar()[0]
+
+
+@pytest.mark.parametrize("vias", [("cabo",), ("radio",), ("cabo", "radio", "radio", "cabo")])
+def test_olhos_a_calibracao_pede_as_luzes_na_ordem_com_o_clarao_entre_as_partes(monkeypatch, vias):
+    servico, lugares = _OlhosServicoDaLuz(), range(1, len(vias) + 1)
+    cena, juizo = servico.filmar(monkeypatch, vias)
+    assert juizo.passou, juizo.porque
+    filme = juizo.visto[-1].valor
+    assert [x[1:] for x in filme] == [
+        [n, luz, [*p.valores[luz], p.valores.get("brilho", 1.0)] if luz == "barra" else p.valores[luz]]
+        for p in cena.roteiro if isinstance(p, Passo) for luz in ("barra", "jogador", "microfone") if luz in p.valores
+        for n in lugares]
+    for lugar in lugares:
+        meu, partes, claroes = [x for x in filme if x[1] == lugar], [], 0
+        for (quando, _, luz, valor), (depois, _, _, seguinte) in itertools.pairwise(meu):
+            assert depois > quando
+            if valor == [255, 255, 255, 1.0] and depois - quando < 1:
+                assert seguinte == [0, 0, 0, 1.0]
+                claroes += 1
+            elif claroes and valor != [0, 0, 0, 1.0]:
+                partes.append((luz, claroes))
+                claroes = 0
+        assert partes == [("barra", 3), ("jogador", 1), ("microfone", 1)]
+        assert min(b[0] - a[0] for a, b in itertools.pairwise(meu[2:])) > 0.3
+    assert 330 < filme[-1][0] < 390
+    numeros = {f"02fe0000000{n}": [n == 1, False, True, False, False] for n in lugares}
+    assert servico.numeros == numeros
+    assert {(m, p["uniq"]) for m, p in servico.pedidos[-3 * len(vias):]
+            if p.get("soltar") or p.get("aceso", 0) is None} == {(m, u) for m in ("led.set", "mic.led.set") for u in numeros}
+
+
+@pytest.mark.parametrize("como, diz", [({"coop": True}, "Navegação"), ({"mic": "microfone_aberto"}, "mudo")])
+def test_olhos_a_luz_que_o_servico_nao_obedece_para_no_comeco_e_volta(monkeypatch, como, diz):
+    servico = _OlhosServicoDaLuz(**como)
+    _, juizo = servico.filmar(monkeypatch, ("cabo", "radio"))
+    assert juizo.estado == NAO_MEDIDO and diz in juizo.porque
+    assert servico.agora < 60 and [p["uniq"] for _, p in servico.pedidos if p.get("soltar")] == ["02fe00000002", "02fe00000001"]
 
 
 SOM_NA_VM = Cenario("x", (), "kernel", (Aparelho(1), Aparelho(2, "radio")), (Passo("som.toca"),))

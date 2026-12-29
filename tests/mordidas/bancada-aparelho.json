@@ -649,6 +649,41 @@
    "de": " and placa.viva}\n",
    "para": "}\n",
    "antigos": []
+  },
+  {
+   "o_que": "o clarão separa a barra das luzes de jogador no filme",
+   "arquivo": "scripts/bancada/cenarios/calibracao-das-luzes-com-marca-de-sincronia.json",
+   "de": "  {\"faz\": \"pousado.luz\", \"valores\": {\"barra\": [255, 255, 255]}, \"por_s\": 0.4},\n  {\"faz\": \"pousado.luz\", \"valores\": {\"barra\": [0, 0, 0]}, \"por_s\": 0.6},\n  {\"faz\": \"pousado.luz\", \"valores\": {\"jogador\": [1, 0, 0, 0, 0]}, \"por_s\": 8},\n",
+   "para": "  {\"faz\": \"pousado.luz\", \"valores\": {\"jogador\": [1, 0, 0, 0, 0]}, \"por_s\": 8},\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pedido leva o instante em que saiu",
+   "arquivo": "scripts/bancada/pousado.py",
+   "de": "        quando = self.relogio()\n",
+   "para": "        quando = 0.0\n",
+   "antigos": []
+  },
+  {
+   "o_que": "sem lugar, a luz é pedida aos quatro",
+   "arquivo": "scripts/bancada/pousado.py",
+   "de": "sorted(self.uniqs) if passo.em is None else [passo.em]",
+   "para": "[passo.em or 1]",
+   "antigos": []
+  },
+  {
+   "o_que": "a calibração diz quando o número da partida manda nas luzes",
+   "arquivo": "scripts/bancada/pousado.py",
+   "de": "any(ficou.get(uniq) != luzes for uniq in uniqs)",
+   "para": "False",
+   "antigos": []
+  },
+  {
+   "o_que": "a luz de antes volta quando a calibração acaba",
+   "arquivo": "scripts/bancada/pousado.py",
+   "de": "        while self._desfazer:\n",
+   "para": "        while False:\n",
+   "antigos": []
   }
  ]
 }

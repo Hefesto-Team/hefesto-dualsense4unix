@@ -11,7 +11,7 @@ import struct
 import sys
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -21,12 +21,13 @@ for _pasta in (_SCRIPTS / "ensaios", _SCRIPTS, _SCRIPTS.parent / "src"):
         sys.path.insert(0, str(_pasta))
 
 import comum
-from bancada.contrato import Cenario, Leitura
-from bancada.olhos import Caderno
+from bancada.contrato import Cenario, Leitura, Passo
+from bancada.olhos import Caderno, norm_mac, perguntar_ao_servico
 from imu_no_cabo import DS_ACC_RES_PER_G, OFFSET_ACEL_NO_CORPO, PERFIL_DO_TRANSPORTE
 from taxa_no_hidraw import apelido_mascarado
 
 from hefesto_dualsense4unix.core.physical_report_reader import extract_estado_do_gatilho
+from hefesto_dualsense4unix.utils.xdg_paths import ipc_socket_path
 
 DESCANSO_S = 2.0
 JANELA_S = 0.25
@@ -195,6 +196,109 @@ class OlhoPousado:
             self._fio = None
 
 
+FILME: list[tuple[float, int, str, Any]] = []
+
+
+def pedir_ao_servico_de_pe(metodo: str, **params: Any) -> dict[str, Any]:
+    return perguntar_ao_servico(str(ipc_socket_path()), metodo, **params)
+
+
+class LuzPousada:
+    gestos = frozenset({"pousado.luz"})
+
+    def __init__(self, pedir: Callable[..., Mapping[str, Any]] = pedir_ao_servico_de_pe,
+                 descobrir: Callable[[], Sequence[Any]] = lambda: comum.fisicos(comum.descobrir_aparelhos()),
+                 dormir: Callable[[float], None] = time.sleep, relogio: Callable[[], float] = time.monotonic) -> None:
+        self.pedir, self.descobrir, self.dormir, self.relogio = pedir, descobrir, dormir, relogio
+        self.uniqs: dict[int, str] = {}
+        self._desfazer: dict[tuple[str, str], tuple[str, dict[str, Any]]] = {}
+
+    def montar(self, cenario: Cenario) -> None:
+        FILME.clear()
+        self.uniqs = {lugar: norm_mac(aparelho.mac) or "" for lugar, aparelho in enumerate(self.descobrir(), 1)}
+
+    def fazer(self, passo: Passo) -> None:
+        lugares = sorted(self.uniqs) if passo.em is None else [passo.em]
+        if not lugares or not set(lugares) <= set(self.uniqs):
+            raise RuntimeError(f"nenhum DualSense no lugar {passo.em or 1}")
+        if not passo.valores or not set(passo.valores) <= {"barra", "brilho", "jogador", "microfone"}:
+            raise ValueError(f"pousado.luz não entende {passo.valores}")
+        if "barra" in passo.valores:
+            self._na_barra(lugares, list(passo.valores["barra"]), float(passo.valores.get("brilho", 1.0)))
+        if "jogador" in passo.valores:
+            self._no_jogador(lugares, [bool(x) for x in passo.valores["jogador"]])
+        if "microfone" in passo.valores:
+            self._no_microfone(lugares, bool(passo.valores["microfone"]))
+        self.dormir(passo.por_s)
+
+    def _pedir(self, lugar: int, luz: str, valor: Any, metodo: str, **params: Any) -> Mapping[str, Any]:
+        quando = self.relogio()
+        resposta = self.pedir(metodo, uniq=self.uniqs[lugar], **params)
+        FILME.append((quando, lugar, luz, valor))
+        return resposta
+
+    def _na_barra(self, lugares: Sequence[int], cor: list[int], brilho: float) -> None:
+        for lugar in lugares:
+            self._desfazer[self.uniqs[lugar], "barra"] = ("led.set", {"camada": "extensao", "soltar": True})
+            feito = self._pedir(lugar, "barra", [*cor, brilho], "led.set", rgb=cor, brightness=brilho, camada="extensao")
+            if not feito.get("aplicado_em"):
+                raise RuntimeError(f"a barra do controle {lugar} não acendeu: no Modo Nativo o serviço não a escreve")
+
+    def _numeros(self) -> dict[str, list[bool] | None]:
+        return {norm_mac(c.get("uniq")) or "": c.get("luzes_do_numero")
+                for c in self.pedir("daemon.state_full").get("controllers") or ()}
+
+    def _no_jogador(self, lugares: Sequence[int], luzes: list[bool]) -> None:
+        uniqs = [self.uniqs[lugar] for lugar in lugares]
+        if any((uniq, "jogador") not in self._desfazer for uniq in uniqs):
+            havia = self._numeros()
+            for uniq in uniqs:
+                if not (bits := havia.get(uniq)):
+                    raise RuntimeError("o serviço não diz as luzes de jogador de antes, e sem elas não há o que repor")
+                self._desfazer.setdefault((uniq, "jogador"), ("led.player_set", {"bits": list(bits)}))
+        for lugar in lugares:
+            self._pedir(lugar, "jogador", luzes, "led.player_set", bits=luzes)
+        ficou = self._numeros()
+        if any(ficou.get(uniq) != luzes for uniq in uniqs):
+            raise RuntimeError("as luzes de jogador não ficaram como pedidas: com dois controles ou mais, o número da "
+                               "partida manda nelas; ponha o modo Navegação")
+
+    def _no_microfone(self, lugares: Sequence[int], aceso: bool) -> None:
+        for lugar in lugares:
+            self._desfazer[self.uniqs[lugar], "microfone"] = ("mic.led.set", {"aceso": None, "de_fora": True})
+            feito = self._pedir(lugar, "microfone", aceso, "mic.led.set", aceso=aceso, de_fora=True)
+            if feito.get("status") != "ok":
+                raise RuntimeError(f"a luz do microfone do controle {lugar} não obedeceu ({feito.get('status')}): "
+                                   "com o microfone aberto ela não se apaga; deixe-o mudo")
+
+    def desmontar(self) -> None:
+        erros = []
+        while self._desfazer:
+            (uniq, luz), (metodo, params) = self._desfazer.popitem()
+            try:
+                self.pedir(metodo, uniq=uniq, **params)
+            except (OSError, ValueError) as erro:
+                erros.append(f"{luz}: {erro}")
+        if erros:
+            raise RuntimeError(f"a luz de antes não voltou inteira: {'; '.join(erros)}")
+
+
+class OlhoDoFilme:
+    canais = frozenset({"pousado.luz.filme"})
+
+    def comecar(self, cenario: Cenario) -> None:
+        return None
+
+    def ler(self, canal: str, em: int | None, desde: float) -> Sequence[Leitura]:
+        meus = [x for x in FILME if em in (None, x[1])]
+        if not meus:
+            return []
+        return [Leitura(canal, em, [[round(quando - FILME[0][0], 4), *resto] for quando, *resto in meus], meus[-1][0])]
+
+    def parar(self) -> None:
+        return None
+
+
 def _valores(olho: OlhoPousado, canal: str, lugar: int) -> list[Any]:
     return [x.valor for x in olho.ler(canal, lugar, 0.0)]
 
@@ -274,7 +378,8 @@ def main(argumentos: Sequence[str] | None = None) -> int:
     return max(SAIDA[str(x["veredito"])] for x in linhas)
 
 
-OBSERVADORES: tuple[Callable[[], Any], ...] = (OlhoPousado,)
+ESTIMULOS: tuple[Callable[[], Any], ...] = (LuzPousada,)
+OBSERVADORES: tuple[Callable[[], Any], ...] = (OlhoPousado, OlhoDoFilme)
 
 if __name__ == "__main__":
     raise SystemExit(main())
