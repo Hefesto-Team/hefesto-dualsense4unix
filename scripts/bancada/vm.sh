@@ -154,7 +154,7 @@ python3 -I -m pip install -q --disable-pip-version-check --root-user-action igno
 bash /tmp/comando.sh > /tmp/saida/saida.txt 2>&1
 echo \$? > /tmp/saida/rc
 ENTRADA
-"${NA_VEZ[@]}" bash -c 'exec "$@" 2>/dev/null' maquina script -qec "timeout -k 5 $TETO vng --run $HOME/.local/share/hefesto-bancada/vmlinuz-$(uname -r) --disable-microvm --name bancada-$NOME --user root --cpus $NUCLEOS --memory $MEMORIA $DE_FORA --rwdir $SAI=$SAI --verbose -- bash $LA/entrada.sh" "$LA/kernel.txt" </dev/null >/dev/null 8>&- 9>&- &
+"${NA_VEZ[@]}" bash -c 'exec "$@" 2>/dev/null' maquina script -qec "exec timeout -k 5 $TETO vng --run $HOME/.local/share/hefesto-bancada/vmlinuz-$(uname -r) --disable-microvm --name bancada-$NOME --user root --cpus $NUCLEOS --memory $MEMORIA $DE_FORA --rwdir $SAI=$SAI --verbose -- bash $LA/entrada.sh" "$LA/kernel.txt" </dev/null >/dev/null 8>&- 9>&- &
 VNG=$!
 while kill -0 "$VNG" 2>/dev/null; do
     ! quem_pediu_saiu || { echo "vm.sh: quem pediu saiu" >&2; exit 129; }

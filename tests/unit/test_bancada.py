@@ -329,7 +329,8 @@ def test_casa_quem_pede_a_maquina_e_morre_a_leva_junto(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(("onde", "jogo"), [("aqui", "0"), ("", "1")])
 def test_casa_sem_notebook_a_maquina_sobe_no_proprio_pc(tmp_path: Path, onde: str, jogo: str) -> None:
-    lar, bloco, corrida = _casa_a_corrida(tmp_path, f"env > ambiente; taskset -cp $$ > presa; {CASA_SETE}")
+    lar, bloco, corrida = _casa_a_corrida(tmp_path, f"stty -echo && env > ambiente && taskset -cp $$ > presa && {CASA_SETE}")
+    (tmp_path / "bin/script").unlink()
     (tmp_path / "bin/ssh").write_text('#!/bin/bash\necho "$@" >> "$HOME/ssh"\nexit 255\n')
     (tmp_path / "bin/rsync").write_text('#!/bin/bash\nexec /usr/bin/rsync "$@"\n')
     (Path(corrida["args"][2]) / "fonte").write_text("a árvore")
@@ -344,6 +345,9 @@ def test_casa_sem_notebook_a_maquina_sobe_no_proprio_pc(tmp_path: Path, onde: st
     assert (tmp_path / "trazido/rc").read_text() == "7\n"
     assert ((lar / "presa").read_text().split()[-1] == nucleo) is (jogo == "1")
     assert "de-quem-pede" not in (lar / "ambiente").read_text()
+    (tmp_path / "quatro-nucleos.sh").write_text("NUCLEOS_COM_JOGO=nenhum\n")
+    feito = subprocess.run(**corrida, check=False, timeout=20)
+    assert (feito.returncode, "presa aos núcleos" in feito.stderr) == ((75, True) if jogo == "1" else (7, False)), feito.stderr
 
 
 def test_casa_a_maquina_do_proprio_pc_sai_quando_quem_pediu_some(tmp_path: Path) -> None:
