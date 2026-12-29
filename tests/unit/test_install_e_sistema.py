@@ -9812,8 +9812,9 @@ LIGOU_O_CONTROLE = "controller_connected transport=bt uniq=aa:bb:cc:00:00:01"
 SUBIU_O_SERVICO = "daemon_starting version=1.0"
 
 
-def _buraco(vezes: int, transporte: str = "bt") -> str:
-    return f"entrada_buraco_minuto janela_s=60 pior_ms=180 transporte={transporte} vezes={vezes}"
+def _buraco(vezes: int, transporte: str = "bt", no: int = 0) -> str:
+    return (f"entrada_buraco_minuto janela_s=60 path=b'/dev/hidraw{no}' pior_ms=180 "
+            f"transporte={transporte} vezes={vezes}")
 
 
 def _diario_de_casos(arquivo: Path, *eventos: tuple[int, str]) -> Path:
@@ -9831,6 +9832,10 @@ def _diario_de_casos(arquivo: Path, *eventos: tuple[int, str]) -> Path:
     ([(0, SUBIU_O_SERVICO), (1, LIGOU_O_CONTROLE), (2, _buraco(9))], casos.NAO_ACONTECEU, 9),
     ([(0, SUBIU_O_SERVICO), (1, LIGOU_O_CONTROLE), (2, _buraco(5)), (7, _buraco(5))],
      casos.NAO_ACONTECEU, 5),
+    ([(1, LIGOU_O_CONTROLE), *((2, _buraco(6, meio, no)) for no, meio in enumerate(("bt", "usb") * 2))],
+     casos.NAO_ACONTECEU, 6),
+    ([(1, LIGOU_O_CONTROLE), (2, _buraco(3)), (3, _buraco(7, no=3)), (4, _buraco(4, no=3))],
+     casos.APARECEU, 11),
     ([(0, SUBIU_O_SERVICO), (1, LIGOU_O_CONTROLE)], casos.NAO_ACONTECEU, 0),
     ([(0, LIGOU_O_CONTROLE), (1, _buraco(40)), (2, SUBIU_O_SERVICO)], casos.NINGUEM_MEDIU, 0),
     ([], casos.NINGUEM_MEDIU, 0),
@@ -9847,14 +9852,16 @@ def test_o_caso_do_buraco_conta_as_vezes_na_janela_e_separa_quem_nao_mediu(
 def test_sem_diario_ninguem_mediu_e_a_ficha_sem_limiar_dispara_na_primeira_vez(tmp_path: Path) -> None:
     tabela = tmp_path / "casos.csv"
     tabela.write_text("id,tipo,evento,com,limiar,janela_s,cenario,curado_em,frase,o_que_fazer\n"
-                      "caso-900,condicao,um_evento,,,,x,,F.,O.\n")
+                      "caso-900,curado,um_evento,,,,x,9.9,F.,O.\n")
     fichas = casos.ler_as_fichas(tabela)
     arquivo = tmp_path / "servico.log"
     assert casos.responder(lambda: ler_o_diario(arquivo), fichas)[0].estado == casos.NINGUEM_MEDIU
     _diario_de_casos(arquivo, (0, SUBIU_O_SERVICO))
     assert casos.responder(lambda: ler_o_diario(arquivo), fichas)[0].estado == casos.NAO_ACONTECEU
     _diario_de_casos(arquivo, (0, SUBIU_O_SERVICO), (1, "um_evento"))
-    assert casos.responder(lambda: ler_o_diario(arquivo), fichas)[0].estado == casos.APARECEU
+    assert casos.linhas_do_doctor(arquivo, tabela) == [(
+        "[WARN]", "caso-900: F. Foi 1 vez, até 2026-12-28 10:01. Curado na versão 9.9. O que fazer: O.",
+        "caso-900")]
 
 
 def _o_diario_leva(evento: str) -> bool:

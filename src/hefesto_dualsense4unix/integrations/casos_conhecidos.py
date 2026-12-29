@@ -73,13 +73,22 @@ def _o_pico(linhas: Iterable[LinhaDoDiario], janela_s: float) -> tuple[int, str]
     return pico, quando
 
 
+def _o_pico_de_um_aparelho(
+    linhas: Iterable[LinhaDoDiario], janela_s: float
+) -> tuple[int, str]:
+    por_aparelho: dict[str, list[LinhaDoDiario]] = {}
+    for linha in linhas:
+        por_aparelho.setdefault(str(linha.campos.get("path")), []).append(linha)
+    return max((_o_pico(dele, janela_s) for dele in por_aparelho.values()), default=(0, ""))
+
+
 def _responder_a_ficha(ficha: Ficha, vida: Sequence[LinhaDoDiario]) -> Resposta:
     achadas = [linha for linha in vida if linha.evento == ficha.evento]
     comeco = next((linha.quando for linha in vida if linha.evento == ficha.com), "")
     desde = comeco or (vida[0].quando if vida else "")
     if not (achadas or comeco or (vida and not ficha.com)):
         return Resposta(ficha, NINGUEM_MEDIU, desde=desde)
-    vezes, quando = _o_pico(achadas, ficha.janela_s)
+    vezes, quando = _o_pico_de_um_aparelho(achadas, ficha.janela_s)
     estado = APARECEU if vezes >= ficha.limiar else NAO_ACONTECEU
     return Resposta(ficha, estado, vezes, quando, desde)
 
@@ -102,7 +111,8 @@ def _o_caso_que_apareceu(resposta: Resposta) -> str:
     ficha, vezes = resposta.ficha, resposta.vezes
     janela = f" em {ficha.janela_s / 60:.0f} min" if isfinite(ficha.janela_s) else ""
     curado = f" Curado na versão {ficha.curado_em}." if ficha.curado_em else ""
-    return (f"{ficha.id}: {ficha.frase} Foram {vezes} {'vez' if vezes == 1 else 'vezes'}{janela}, "
+    contagem = "Foi 1 vez" if vezes == 1 else f"Foram {vezes} vezes"
+    return (f"{ficha.id}: {ficha.frase} {contagem}{janela}, "
             f"até {_a_hora(resposta.quando)}.{curado} O que fazer: {ficha.o_que_fazer}")
 
 
