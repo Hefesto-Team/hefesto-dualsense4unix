@@ -11,6 +11,7 @@
   {"faz": "jogo.abre", "valores": {"le": "hidraw"}},
   {"canal": "jogo.le", "minimo": 1, "ate_s": 10},
   {"faz": "jogo.vibra", "em": 1, "valores": {"forte": 200, "fraca": 200}},
+  {"canal": "vibracao", "em": 1, "minimo": 1},
   {"canal": "haptica", "em": 1, "minimo": 1, "ate_s": 10},
   {"canal": "sente.vibra", "em": 1, "igual": true},
   {"faz": "jogo.some"},
