@@ -67,6 +67,7 @@ from hefesto_dualsense4unix.core.physical_report_reader import (
     FIRMWARE_FEATURE_SIZE,
     FonteDoLote,
 )
+from hefesto_dualsense4unix.core.posto_do_p1 import o_posto_mudou_de_dono, passar_o_posto_no_pedido
 from hefesto_dualsense4unix.core.relogio_da_conexao import ABERTO, RELOGIO, TENTATIVA_FALHOU
 from hefesto_dualsense4unix.core.ritmo_do_fio import (
     PISO_DA_VOLTA_S,
@@ -2899,16 +2900,7 @@ class PyDualSenseController(FilaDaSubida, IController):
             self._primary_key = self._quem_senta_no_posto(sentado=self._primary_key)
         if self._primary_key is None or self._primary_key == prev:
             return
-        self._avisar_troca_de_primario(
-            self._key_to_uniq(prev) if prev else None, self.primary_uniq
-        )
-        if prev is not None and prev in self._handles:
-            self.force_rumble_stop(prev)
-        self._transport = self._detect_transport(self._handles[self._primary_key])
-        self._evdev_por_ligar = True
-        if self._motion_reader is not None:
-            with contextlib.suppress(Exception):
-                self._motion_reader.request_reopen("primary_changed")
+        o_posto_mudou_de_dono(self, prev)
 
     def disconnect(self) -> None:
         with contextlib.suppress(Exception):
@@ -5831,7 +5823,8 @@ class PyDualSenseController(FilaDaSubida, IController):
             if self._carta_menor_esperando in chaves:
                 self._carta_menor_esperando = None
             antes = self._primary_key
-            self._recompute_primary()
+            if not passar_o_posto_no_pedido(self, pedidos):
+                self._recompute_primary()
             mudou = self._primary_key != antes
         ligar_ao_primario(self)
         return mudou

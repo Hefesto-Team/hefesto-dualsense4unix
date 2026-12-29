@@ -133,7 +133,7 @@ from tests.unit.apoio_uhid_replica import (
 )
 from tests.unit.apoio_uhid_replica import fake_uhid  # noqa: F401
 from tests.unit.apoio_o_jogo_espera_a_carta_do_lugar_guardado import (
-    MATRIZ, MesaDoJogo, Relogio, UNIQS,
+    MATRIZ, MesaDoJogo, Relogio, TRANSPORTES as VIAS_DO_JOGO, UNIQS, montar as montar_o_jogo,
 )
 import structlog
 import shutil
@@ -20860,3 +20860,72 @@ def test_a_recusa_da_sessao_nao_alonga_a_espera_do_pad(
         kernel.close()
         escuta.close()
         fio.join(timeout=6)
+
+
+def _dar_o_numero_pela_tela(ensaio: MesaDoJogo, uniq, numero) -> None:
+    ponte = _Handlers(ensaio.daemon)
+    ponte._despachar_repintura = lambda _motivo: None
+    pedido = {"uniq": uniq, "number": numero}
+    assert asyncio.run(ponte._handle_identity_number_set(pedido))["ok"] is True
+
+
+@pytest.mark.usefixtures("config_isolado")
+@pytest.mark.parametrize("mascara", ["dualsense", "xbox"])
+@pytest.mark.parametrize("transporte", ["mista", "radio-primeiro", "usb", "bt"])
+@pytest.mark.parametrize(
+    ("quantos", "fora", "quem", "numero"),
+    [(2, 1, 2, 1), (3, 1, 3, 1), (4, 1, 4, 1), (3, 2, 1, 2), (3, 2, 3, 2), (4, 3, 4, 3)],
+)
+def test_o_numero_dado_com_o_controle_fora_vale_na_hora_e_a_volta_nao_mexe_em_ninguem(
+    monkeypatch, quantos, fora, quem, numero, transporte, mascara
+):
+    monkeypatch.setitem(VIAS_DO_JOGO, "radio-primeiro", ("bt", "usb", "bt", "usb"))
+    ensaio = montar_o_jogo(monkeypatch, quantos, transporte)
+    ensaio.daemon.config.gamepad_flavor = mascara
+    ensaio.reg.liberar_as_lampadas()
+    ausente = UNIQS[fora - 1]
+    ensaio.mesa.levantar(ausente)
+    for _ in range(3):
+        ensaio.tique()
+
+    with structlog.testing.capture_logs() as diario:
+        _dar_o_numero_pela_tela(ensaio, UNIQS[quem - 1], numero)
+        for _ in range(3):
+            ensaio.tique()
+        ensaio.o_jogo_segue_a_tela()
+        antes = {n: u for n, u in ensaio.o_jogo_ve().items() if u not in (None, ausente)}
+        pads = {u: ensaio.vpad_de(u) for u in antes.values()}
+
+        ensaio.mesa.sentar(ausente, transporte=VIAS_DO_JOGO[transporte][fora - 1])
+        for _ in range(4):
+            ensaio.tique()
+
+    assert ensaio.a_tela()[UNIQS[quem - 1]] == numero and ensaio.a_tela()[ausente] == quem
+    ensaio.o_jogo_segue_a_tela()
+    assert ensaio.o_jogo_ve() == {**antes, quem: ausente}
+    assert all(ensaio.vpad_de(u) is pad for u, pad in pads.items())
+    assert "primario_segue_a_carta" not in {r["event"] for r in diario}
+
+
+@pytest.mark.usefixtures("config_isolado")
+@pytest.mark.parametrize("transporte", list(VIAS_DO_JOGO))
+def test_o_pedido_que_nao_mexe_no_um_deixa_a_reserva_do_posto_como_estava(monkeypatch, transporte):
+    ensaio = montar_o_jogo(monkeypatch, 4, transporte)
+    um, dois, tres, quatro = UNIQS[:4]
+    ensaio.mesa.levantar(um)
+    for _ in range(3):
+        ensaio.tique()
+    reserva = ensaio.inst._primario_deposto
+    assert reserva is not None and ensaio.inst.primary_uniq == um
+
+    _dar_o_numero_pela_tela(ensaio, tres, 4)
+    assert ensaio.inst._primario_deposto == reserva
+    for _ in range(3):
+        ensaio.tique()
+    assert ensaio.o_jogo_ve() == {1: None, 2: dois, 3: quatro, 4: tres}
+
+    ensaio.mesa.sentar(um, transporte=VIAS_DO_JOGO[transporte][0])
+    for _ in range(4):
+        ensaio.tique()
+    assert ensaio.o_jogo_ve() == {1: um, 2: dois, 3: quatro, 4: tres}
+    ensaio.o_jogo_segue_a_tela()

@@ -534,7 +534,12 @@ class CoopManager:
             self._retry_spawn = True
 
     def o_numero_pedido_pela_tela(self, chaves: Iterable[str]) -> None:
-        self._o_posto_segue_o_pedido(frozenset(h for h in (_so_hex(str(c)) for c in chaves) if h))
+        pedidas = frozenset(h for h in (_so_hex(str(c)) for c in chaves) if h)
+        self._o_posto_segue_o_pedido(pedidas)
+        for identity in sorted(self.quem_espera_no_lugar()):
+            if _so_hex(identity) in pedidas:
+                logger.info("coop_lugar_passa_no_pedido", identity=identity)
+                self._isolar("pedido", identity, functools.partial(self._teardown_player, identity))
 
     def _o_posto_segue_o_pedido(self, chaves: frozenset[str]) -> None:
         seguir = getattr(getattr(self._daemon, "controller", None), "seguir_o_numero_pedido", None)
