@@ -2,6 +2,7 @@
 set -uo pipefail
 SEM_PROCESSO="NÃO MEDIDO: o lote morreu por falta de processo na máquina"
 MARCAS_DA_FALTA="fork: retry|fork: .*(temporariamente indisponível|temporarily unavailable)|unable to start watchdog thread|can't start new thread"
+LINHA_DE_PONTOS='^([.sxXFE]+)( *\[ *[0-9]+%\]|Fatal Python error.*)?$'
 BATIDAS_NO_TETO="${HEFESTO_BATIDAS_NO_TETO:-/sys/fs/cgroup/user.slice/user-$UID.slice/pids.events}"
 LOTE_NO_AR=""; [ "${1:-}" != --lote ] || LOTE_NO_AR="${2:-}"
 
@@ -13,7 +14,7 @@ ler_a_queda() {
     while IFS= read -r linha || [ -n "$linha" ]; do
       case "$linha" in "FAILED "* | "ERROR "*) CAIRAM+=("$linha") ;; esac
       if [ -z "$MARCA" ] && [[ $linha =~ $MARCAS_DA_FALTA ]]; then MARCA=${BASH_REMATCH[0]}; fi
-      if [[ $linha =~ ^[.sxFE]+ ]]; then pontos=${BASH_REMATCH[0]//[!FE]/}; REPROVADOS=$((REPROVADOS + ${#pontos})); fi
+      if [[ $linha =~ $LINHA_DE_PONTOS ]]; then pontos=${BASH_REMATCH[1]//[!FE]/}; REPROVADOS=$((REPROVADOS + ${#pontos})); fi
     done < "$arquivo"
   done
 }
@@ -29,6 +30,16 @@ dizer_a_falta() {
   local dito="$SEM_PROCESSO ($MARCA); $REPROVADOS teste(s) reprovado(s) até ali"
   if [ -n "$LOTE_NO_AR" ] && [ -n "${O_PAI_SOMA:-}" ]; then echo "$dito" > "$LOTE_NO_AR.sem-processo"; return 0; fi
   echo "$dito"; return 75
+}
+
+nomear_os_lotes_mortos() {
+  local dito linhas
+  for dito in "$PASTA"/lote-*.sem-processo; do
+    [ -f "$dito" ] || continue
+    MORTOS=$((MORTOS + 1))
+    mapfile -t linhas < "$dito"; printf '%s\n' "${linhas[@]}"
+    mapfile -t linhas < "${dito%.sem-processo}"; printf '  sem medida: %s\n' "${linhas[@]}"
+  done
 }
 
 ao_sair() {
@@ -319,10 +330,11 @@ find "$PASTA" -name 'lote-*' | sort | XDG_DATA_HOME="$PASTA/dados" XDG_RUNTIME_D
   env O_PAI_SOMA=1 xargs -P "$FAIXAS" -I{} bash "$RAIZ/scripts/rodar-a-suite.sh" --lote {} 2> "$PASTA/dbus.log"
 rc=$?
 RC_DOS_LOTES=$rc
-if cat "$PASTA"/lote-*.sem-processo 2> /dev/null && [ "$rc" = 0 ]; then rc=75; fi
+MORTOS=0; nomear_os_lotes_mortos
+[ "$MORTOS" = 0 ] || [ "$rc" != 0 ] || rc=75
 case "$rc" in 0 | 75 | 123) ;; *)
   if LC_ALL=C grep -aqE "Cannot fork|$MARCAS_DA_FALTA" "$PASTA/dbus.log" && ! cat "$PASTA"/lote-*.log 2> /dev/null | grep -aqE '^(FAILED|ERROR) '; then
-    echo "$SEM_PROCESSO (o fork de quem abre a tela dos lotes)"; rc=75
+    echo "$SEM_PROCESSO (o fork de quem abre a tela dos lotes)"; sed 's/^/  sem medida: /' "$PASTA/todos"; rc=75
   fi ;;
 esac
 times > "$PASTA/tempo"

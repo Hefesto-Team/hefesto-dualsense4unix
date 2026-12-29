@@ -750,7 +750,7 @@ def _sem_processo(tmp_path, fala, sai, *pedido, **mais):
 
 @pytest.mark.parametrize("fala, sai, bate, dito", [
     ("INTERNALERROR> RuntimeError: unable to start watchdog thread", 3, "", "unable to start watchdog thread"),
-    ("RuntimeError: can't start new thread", 132, "", "can't start new thread"),
+    ("Exception in thread Thread-1 (f):\nRuntimeError: can't start new thread", 132, "", "can't start new thread"),
     ("setsid: fork: Resource temporarily unavailable", 1, "", "fork: Resource temporarily unavailable"),
     ("x.sh: fork: retry: Recurso temporariamente indisponível", 3, "", "fork: retry"),
     ("", 133, "9", "morto por sinal, código 133, com o teto de tarefas do usuário batido durante o lote"),
@@ -781,6 +781,7 @@ def test_a_suite_por_cima_soma_o_lote_que_morreu_por_falta_de_processo(tmp_path,
     feito = _sem_processo(tmp_path, fala, 3, "tests/test_doente.py", "tests/test_sadio.py")
     assert feito.returncode == codigo, feito.stdout + feito.stderr
     assert feito.stdout.count(f"{SEM_PROCESSO} (can't start new thread); 1 teste(s)") == (codigo == 75), feito.stdout
+    assert re.findall("^  sem medida: (.*)$", feito.stdout, re.M) == ["tests/test_doente.py"] * (codigo == 75), feito.stdout
     assert "\n2 arquivos, 1 testes verdes, " in feito.stdout, feito.stdout
 
 
@@ -791,7 +792,8 @@ def test_a_tela_dos_lotes_que_nao_abre_processo_sai_nao_medida(tmp_path, fala, c
     abre.chmod(0o755)
     feito = _sem_processo(tmp_path, fala, 3, "tests/test_doente.py", DBUS="abre")
     assert feito.returncode == codigo, feito.stdout + feito.stderr
-    assert (f"{SEM_PROCESSO} (o fork de quem abre a tela dos lotes)" in feito.stdout) == (codigo == 75), feito.stdout
+    dito = f"{SEM_PROCESSO} (o fork de quem abre a tela dos lotes)\n  sem medida: tests/test_doente.py\n"
+    assert (dito in feito.stdout) == (codigo == 75), feito.stdout
 
 
 def test_o_rodador_que_nao_abre_processo_sai_nao_medido(tmp_path):
