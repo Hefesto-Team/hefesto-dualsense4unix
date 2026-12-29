@@ -245,6 +245,16 @@
    "de": "for nome in (\"led\", \"player_leds\")\n",
    "para": "for nome in (\"led\",)\n",
    "antigos": []
+  },
+  {
+   "o_que": "a escrita da luz espera no fio dela e não trava o laço do serviço",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+   "de": "            if isinstance(futuro, Future):\n                return await asyncio.wrap_future(futuro)\n",
+   "para": "            if isinstance(futuro, Future):\n                return futuro.result(5)\n",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_ipc_e_linha_de_comando.py::test_a_cor_de_todos_nao_para_o_laco_e_chega_aos_quatro"
+   ]
   }
  ],
  "nao_mordem": [],
