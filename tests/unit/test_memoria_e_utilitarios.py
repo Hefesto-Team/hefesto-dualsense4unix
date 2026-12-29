@@ -1580,6 +1580,8 @@ def test_a_foto_abre_a_partida_e_cada_giro_sem_endereco_nem_nome(
     do_servico.logger.info("game_signal_transition", de="unknown", para="game")
     do_servico.logger.info("daemon_starting")
     assert [x["tipo"] for x in do_servico.linhas()] == ["borda", "borda", "foto"]
+    do_servico.logger.info("last_profile_restored", name="Zelda")
+    assert [x["tipo"] for x in do_servico.linhas()] == ["borda", "borda", "foto", "foto"]
     do_servico.chegou(1, "usb")
     do_servico.logger.info("controller_connected", transport="unknown", uniq=ENDERECOS[1])
     do_servico.chegou(3, "bt")
@@ -1763,11 +1765,16 @@ def test_sem_foto_o_trecho_comeca_na_subida_e_sem_as_duas_recusa(tmp_path: Path)
         repetidor.repetir(arquivo)
 
 
+A_SEGUNDA_FOTO = "D-2812-A-FOTO-DA-MESA-SE-REPETE-QUANDO-O-PERFIL-DA-PARTIDA-SE-RESOLVE"
+
+
 def test_a_tabela_dos_estimulos_tem_todo_gesto_que_o_servico_dita() -> None:
     pacote = Path(estimulos.__file__).parents[1]
     ditados = {gesto for fonte in pacote.rglob("*.py")
                for gesto in re.findall(r"estimulo=\"([^\"]+)\"", fonte.read_text())}
     assert ditados and ditados <= estimulos.ESTIMULOS
+    da_partida = "".join((pacote / "daemon" / x).read_text() for x in ("lifecycle.py", "connection.py"))
+    assert [x for x in estimulos.PEDEM_A_FOTO if f'"{x}"' not in da_partida] == [], A_SEGUNDA_FOTO
 
 
 def test_a_linha_de_oito_dias_sai_na_partida_e_a_de_seis_fica(

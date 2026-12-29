@@ -43,6 +43,13 @@ ESTIMULOS_DO_EVENTO: dict[str, tuple[str, ...]] = {
     "native_mode_changed": ("servico.modo",),
     "arranjo_do_desktop_aplicado": ("servico.modo",),
 }
+PEDEM_A_FOTO = (
+    "daemon_starting",
+    "last_profile_restored",
+    "last_profile_restore_failed",
+    "last_profile_restore_skipped_native_mode",
+    "boot_sem_escolha",
+)
 ESTIMULOS = frozenset(
     gesto for gestos in ESTIMULOS_DO_EVENTO.values() for gesto in gestos
 ) | {"som.saida_some", "som.saida_volta"}
@@ -51,7 +58,6 @@ _GESTO = re.compile(r"[a-z]+\.[a-z_]{1,40}")
 _EVENTO = re.compile(r"[a-z][a-z0-9_]{0,79}")
 _TIPO = re.compile(r"[a-z]{1,16}")
 _VERSAO = re.compile(r"\d{1,4}(\.[0-9a-z+-]{1,12}){1,4}")
-_A_SUBIDA = b'"estimulo": "servico.sobe"'
 
 
 class _ArquivoDosEstimulos(RegistroDoServico):
@@ -79,8 +85,10 @@ class _ArquivoDosEstimulos(RegistroDoServico):
             self._gravar(foto)
 
     def _gravar_contando(self, dados: bytes) -> None:
-        super()._gravar_contando(dados)
-        if _A_SUBIDA in dados and (foto := self._a_foto()):
+        bordas = b"".join(x for x in dados.splitlines(keepends=True) if x != b"\n")
+        if bordas:
+            super()._gravar_contando(bordas)
+        if bordas != dados and (foto := self._a_foto()):
             super()._gravar_contando(foto)
 
 
@@ -172,6 +180,11 @@ class RegistroDeEstimulos:
     def anotar(self, evento: MutableMapping[str, Any]) -> None:
         if not self.arquivo.aberto or evento.get(_MARCA_DO_AGREGADO):
             return
+        self._a_borda(evento)
+        if self.fotografo is not None and evento.get("event") in PEDEM_A_FOTO:
+            self.arquivo.enfileirar(b"")
+
+    def _a_borda(self, evento: MutableMapping[str, Any]) -> None:
         nome, dito = evento.get("event"), evento.get("estimulo")
         if not isinstance(nome, str) or not _EVENTO.fullmatch(nome):
             return

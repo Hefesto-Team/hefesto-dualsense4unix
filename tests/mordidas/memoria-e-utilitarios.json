@@ -432,7 +432,7 @@
     {
       "o_que": "a subida do serviço não tira a foto da partida",
       "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
-      "de": "        if _A_SUBIDA in dados and (foto := self._a_foto()):\n            super()._gravar_contando(foto)\n",
+      "de": "        if self.fotografo is not None and evento.get(\"event\") in PEDEM_A_FOTO:\n            self.arquivo.enfileirar(b\"\")\n",
       "para": "",
       "antigos": [],
       "sairam": []
@@ -556,11 +556,19 @@
       "para": "{\"som.saida_some\"}",
       "antigos": [],
       "sairam": []
+    },
+    {
+      "o_que": "a foto não se repete quando o perfil da partida se resolve",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": "    \"last_profile_restored\",\n",
+      "para": "",
+      "antigos": [],
+      "sairam": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 87249,
-    "porque": "28/12/2026: a área estava com 59 764 letras e o registro de estímulos entra com doze testes e dezesseis mordidas: 71813 letras; o leitor do diário entra com dois testes e nove mordidas: 74731 letras; a foto da mesa entra com quatro testes e oito mordidas: 81122 letras; o repetidor do Trípode entra com três testes e nove mordidas: 87249 letras"
+    "valor": 87700,
+    "porque": "28/12/2026: a área estava com 59 764 letras e o registro de estímulos entra com doze testes e dezesseis mordidas: 71813 letras; o leitor do diário entra com dois testes e nove mordidas: 74731 letras; a foto da mesa entra com quatro testes e oito mordidas: 81122 letras; o repetidor do Trípode entra com três testes e nove mordidas: 87249 letras; a segunda foto da partida: 87700 letras"
   }
 }
