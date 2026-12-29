@@ -286,11 +286,11 @@ class Ensaio:
             return Veredito(espera, NAO_MEDIDO, porque=motivo)
         comecou = self.relogio()
         visto: list[Leitura] = []
-        chaves: set[tuple[float, str]] = set()
+        chaves: set[str] = set()
         while True:
             try:
                 for leitura in peca.ler(espera.canal, espera.em, desde):
-                    if (chave := (leitura.instante, repr(leitura.valor))) not in chaves:
+                    if (chave := repr(leitura)) not in chaves:
                         chaves.add(chave)
                         visto.append(leitura)
                 veredito = julgar(espera, visto)
@@ -398,6 +398,7 @@ def mascarado(relato: dict[str, Any]) -> str:
 def a_condicao(espera: dict[str, Any]) -> str:
     partes = [f"{sinal} {espera[chave]!r}" for chave, sinal in
               (("igual", "="), ("minimo", ">="), ("maximo", "<=")) if espera[chave] is not None]
+    partes += [f"{campo}={valor!r}" for campo, valor in espera.get("campos", {}).items()]
     lugar = f" (controle {espera['em']})" if espera["em"] is not None else ""
     return f"{'sem ' if espera['ausente'] else ''}{espera['canal']}{lugar} {' '.join(partes)}".strip()
 
@@ -411,6 +412,8 @@ def os_modulos_ditos(relato: Mapping[str, Any]) -> str:
 def dizer(relato: dict[str, Any]) -> None:
     for espera in relato["esperas"]:
         ultimo = espera["visto"][-1]["valor"] if espera["visto"] else "nada"
+        if espera.get("campos") and espera["visto"]:
+            ultimo = (ultimo, espera["visto"][-1]["campos"])
         porque = f": {espera['porque']}; por último, {ultimo!r}" if espera["porque"] else ""
         print(f"  {DITO[espera['estado']]:<10} {a_condicao(espera)} [{espera['levou_s']:g} s]{porque}")
     if modulos := os_modulos_ditos(relato):

@@ -1,0 +1,30 @@
+{
+ "id": "o-gesto-feito-na-bancada-volta-no-registro-com-o-mesmo-nome",
+ "prova": ["evento.controller.connected", "evento.controller.disconnected", "A-BANCADA-LE-O-REGISTRO-DE-ESTIMULOS-E-OS-CAMPOS-DO-DIARIO-01"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "roteiro": [
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 90},
+  {"faz": "controle.chega", "em": 2, "valores": {"transporte": "radio"}},
+  {"canal": "servico.estimulo", "em": 2, "igual": "controle.volta", "campos": {"transporte": "radio"}, "ate_s": 40},
+  {"canal": "unidade.diario", "em": 2, "igual": "controller_connected", "campos": {"transport": "bt"}, "ate_s": 5},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 10},
+  {"faz": "tempo.passa", "por_s": 5},
+  {"faz": "controle.sai", "em": 1},
+  {"canal": "servico.estimulo", "em": 1, "igual": "controle.sai", "campos": {"origem": "fora"}, "ate_s": 20},
+  {"canal": "unidade.diario", "em": 1, "igual": "controller_disconnected", "ate_s": 5},
+  {"canal": "servico.estimulo", "em": 2, "igual": "controle.sai", "ausente": true, "ate_s": 3},
+  {"faz": "controle.volta", "em": 1},
+  {"canal": "servico.estimulo", "em": 1, "igual": "controle.volta", "campos": {"transporte": "cabo"}, "ate_s": 40},
+  {"canal": "unidade.diario", "em": 1, "igual": "controller_connected", "campos": {"transport": "usb"}, "ate_s": 5},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 10},
+  {"faz": "tempo.passa", "por_s": 5},
+  {"faz": "controle.sai", "em": 2},
+  {"canal": "servico.estimulo", "em": 2, "igual": "controle.sai", "campos": {"origem": "fora"}, "ate_s": 20},
+  {"canal": "servico.estimulo", "em": 1, "igual": "controle.sai", "ausente": true, "ate_s": 3},
+  {"faz": "controle.volta", "em": 2},
+  {"canal": "servico.estimulo", "em": 2, "igual": "controle.volta", "campos": {"transporte": "radio"}, "ate_s": 40},
+  {"faz": "som.saida_some", "valores": {"saida": "outra"}},
+  {"canal": "servico.estimulo", "igual": "som.saida_some", "campos": {"tipo": "usb", "origem": "fora"}, "ate_s": 15}
+ ]
+}

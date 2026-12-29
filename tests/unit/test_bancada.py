@@ -11,7 +11,7 @@ import subprocess
 import sys
 import threading
 import time
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import datetime
 from itertools import pairwise
 from pathlib import Path
@@ -386,6 +386,49 @@ def test_casa_nenhum_pacote_se_constroi_fora_da_maquina_e_todos_conferem(tmp_pat
 
 
 
+def test_casa_a_espera_separa_o_controle_e_o_campo_no_diario_e_no_registro(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def linha(s: float, texto: str) -> str:
+        return json.dumps({"__CURSOR": str(s), "__MONOTONIC_TIMESTAMP": str(int(s * 1e6)), "MESSAGE": texto})
+
+    def borda(mono: float, estimulo: str, em: int | None, **valores: str) -> str:
+        return json.dumps({"v": 1, "tipo": "borda", "mono": mono, "estimulo": estimulo, "em": em, "valores": valores,
+                           "origem": "fora"}) + "\n"
+
+    hora, um, dois = "2026-12-28T10:00:00 [info     ] ", *map(ct.endereco_do_lugar, (1, 2))
+    diario = [linha(5, f"{hora}controller_connected transport=usb uniq={dois}"),
+              linha(11, f"{hora}controller_connected transport=usb uniq={um}"),
+              linha(12, f"{hora}controller_connected transport=bt uniq={dois.upper()} vezes=2"), linha(13, "Traceback solto")]
+    registro = tmp_path / "estimulos.jsonl"
+    registro.with_name("estimulos.jsonl.1").write_text(borda(5, "controle.sai", 2) + borda(11, "controle.sai", 1))
+    registro.write_text(json.dumps({"tipo": "foto", "mono": 11}) + "\n" + borda(12, "controle.volta", 2, transporte="radio")
+                        + borda(12, "controle.volta", 1, transporte="cabo") + borda(13, "controle.sai", None) + '{"tipo": "bo')
+    monkeypatch.setattr(casa, "exigir_a_vm", lambda: None)
+    monkeypatch.setattr(casa, "rodar", lambda *pede, **_: "\n".join(diario) if "--after-cursor" not in pede else "")
+    monkeypatch.setattr(casa, "REGISTRO", registro)
+    olho, agora = casa.OlhoDaCasa(), [10.0]
+    ensaio = rodar.Ensaio(_contrato_cena(), rodar.Pecas([], [olho]), lambda: agora[0],
+                          lambda quanto: agora.__setitem__(0, agora[0] + quanto), lambda: [])
+
+    def estado(canal: str, em: int | None, igual: str, **campos: Any) -> str:
+        return ensaio._esperar(Espera(canal, em, igual, ate_s=0.1, campos=campos), 10.0).estado
+
+    for canal, volta, fio, do_um, do_dois in (("unidade.diario", "controller_connected", "transport", "usb", "bt"),
+                                              ("servico.estimulo", "controle.volta", "transporte", "cabo", "radio")):
+        assert estado(canal, 1, volta, **{fio: do_um}) == estado(canal, 2, volta, **{fio: do_dois}) == PASSOU
+        assert estado(canal, 1, volta, **{fio: do_dois}) == estado(canal, 2, volta, **{fio: do_um}) == REPROVOU
+        assert estado(canal, None, volta, **{fio: do_um}) == estado(canal, None, volta, **{fio: do_dois}) == PASSOU
+        assert estado(canal, 3, volta) == estado(canal, None, volta, nada=1) == REPROVOU
+    assert estado("unidade.diario", 2, "controller_connected", vezes=2) == estado("unidade.nivel", 2, "info") == PASSOU
+    assert estado("servico.estimulo", 1, "controle.sai", origem="fora") == PASSOU == estado("servico.estimulo", None, "controle.sai")
+    assert estado("servico.estimulo", 2, "controle.sai") == REPROVOU
+    assert [x.valor for x in olho.ler("unidade.diario", None, 0.0)] == ["controller_connected"] * 3
+    olho.parar()
+    assert olho._lidas == []
+    dita = asdict(Espera("servico.estimulo", 2, "controle.volta", campos={"transporte": "radio"}))
+    assert rodar.a_condicao(dita) == "servico.estimulo (controle 2) = 'controle.volta' transporte='radio'"
+
+
 class _ContratoMao:
     gestos = frozenset({"controle.botao"})
 
@@ -648,6 +691,20 @@ def test_contrato_o_cenario_com_chave_a_mais_ou_a_menos_e_recusado(
     (tmp_path / "c.json").write_text(json.dumps(cru | mais))
     with pytest.raises(ValueError, match=motivo):
         ler_cenario(tmp_path / "c.json")
+
+
+@pytest.mark.parametrize(("espera", "motivo"), [
+    ({"canal": "ipc.modo", "campos": {"a": 1}}, "«ipc.modo» não devolve «campos»"),
+    ({"canal": "unidade.diario", "campos": {}}, "ao menos um campo"), ({"canal": "servico.estimulo", "campos": "a"}, "ao menos um campo")])
+def test_contrato_os_campos_so_se_pedem_ao_canal_que_os_devolve(tmp_path: Path, espera: dict[str, Any], motivo: str) -> None:
+    def le(espera: dict[str, Any]) -> Any:
+        (tmp_path / "c.json").write_text(json.dumps({"id": "c", "prova": ["x"], "nivel": "simulado", "mesa": [], "roteiro": [espera]}))
+        return ler_cenario(tmp_path / "c.json").roteiro[0]
+
+    with pytest.raises(ValueError, match=motivo):
+        le(espera)
+    assert all(le({"canal": canal, "campos": {"a": 1}}).campos == {"a": 1} for canal in contrato.COM_CAMPOS)
+    assert casa.OlhoDaCasa.canais >= contrato.COM_CAMPOS
 
 
 @pytest.mark.parametrize(("lidas", "estado", "na_faixa", "descendo"), [

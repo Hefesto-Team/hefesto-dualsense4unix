@@ -73,6 +73,7 @@ class Espera:
     ausente: bool = False
     ate_s: float = 2.0
     morde: bool = False
+    campos: Mapping[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -94,6 +95,7 @@ class Leitura:
     em: int | None
     valor: Any
     instante: float
+    campos: Mapping[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -152,9 +154,15 @@ def _item(cru: Mapping[str, Any], onde: str) -> Passo | Espera:
         peca, _, gesto = item.faz.partition(".")
         if gesto not in DURAM.get(peca, {gesto}):
             raise ValueError(f"o gesto «{item.faz}» não usa «por_s», no roteiro de {onde}")
+    if isinstance(item, Espera) and "campos" in cru:
+        if item.canal not in COM_CAMPOS:
+            raise ValueError(f"o canal «{item.canal}» não devolve «campos», no roteiro de {onde}")
+        if not isinstance(item.campos, dict) or not item.campos:
+            raise ValueError(f"«campos» diz ao menos um campo e o valor dele, no roteiro de {onde}")
     return item
 
 
+COM_CAMPOS = frozenset({"servico.estimulo", "unidade.diario"})
 CANAIS_DE_ESTADO = frozenset({
     "fio.fundo", "jogo.cursor.x", "mira.andou.x", "partida.entrada", "partida.pausa", "partida.quadros", "unidade.fios"})
 DESCEM_ATE_O_TETO = frozenset({"motores.nivel"})
@@ -383,6 +391,8 @@ def julgar(espera: Espera, visto: Sequence[Leitura]) -> Veredito:
     def serve(leitura: Leitura) -> bool:
         v = leitura.valor
         if espera.igual is not None and v != espera.igual:
+            return False
+        if not espera.campos.items() <= leitura.campos.items():
             return False
         try:
             return ((espera.minimo is None or bool(v >= espera.minimo))

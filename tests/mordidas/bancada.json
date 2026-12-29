@@ -2122,10 +2122,45 @@
    "de": "if andou and intervalo < espera_s and",
    "para": "if andou and intervalo < 0 and",
    "antigos": []
+  },
+  {
+   "o_que": "a espera casa também o campo, e não só o nome",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "        if not espera.campos.items() <= leitura.campos.items():\n",
+   "para": "        if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o canal que não devolve campos recusa a espera por campo",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "        if item.canal not in COM_CAMPOS:\n",
+   "para": "        if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o em da espera separa o controle no diário",
+   "arquivo": "scripts/bancada/casa.py",
+   "de": "if quando >= desde and do_lugar(x.campos, em)]",
+   "para": "if quando >= desde]",
+   "antigos": []
+  },
+  {
+   "o_que": "o em da espera separa o controle no registro de estímulos",
+   "arquivo": "scripts/bancada/casa.py",
+   "de": "if x[\"mono\"] >= desde and em in (None, x[\"em\"])]",
+   "para": "if x[\"mono\"] >= desde]",
+   "antigos": []
+  },
+  {
+   "o_que": "duas bordas do mesmo instante e do mesmo nome não se fundem numa leitura só",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "(chave := repr(leitura))",
+   "para": "(chave := repr((leitura.instante, leitura.valor)))",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 132341,
-  "porque": "em 28/12/2026 a bancada se partiu em três áreas, e o teto desceu de 164766 para o que ficou nesta: o corredor, a porta e as peças do sistema; no mesmo dia, o dublê da conferência do mapa passou a devolver também as duas contas: 106802; no mesmo dia, o recibo da bancada passou a dizer o produto, as voltas e o lado, com três provas novas; com o cenário que nomeia a cura que guarda e corre os dois lados, 5 provas a mais; e com a cura arrancada das regras do som conferida arquivo a arquivo; em 29/12/2026, com o instalador sem o marcador do fim e a guarda junto do install recusados; com a máquina virtual que sobe no próprio PC, duas provas a mais; com o alcance da porta do Trípode, duas provas a mais; com o conferir da porta, uma prova a mais; com a máquina do próprio PC medida num terminal de verdade; com o repetir da porta, uma prova a mais: 132341"
+  "valor": 136534,
+  "porque": "em 28/12/2026 a bancada se partiu em três áreas, e o teto desceu de 164766 para o que ficou nesta: o corredor, a porta e as peças do sistema; no mesmo dia, o dublê da conferência do mapa passou a devolver também as duas contas: 106802; no mesmo dia, o recibo da bancada passou a dizer o produto, as voltas e o lado, com três provas novas; com o cenário que nomeia a cura que guarda e corre os dois lados, 5 provas a mais; e com a cura arrancada das regras do som conferida arquivo a arquivo; em 29/12/2026, com o instalador sem o marcador do fim e a guarda junto do install recusados; com a máquina virtual que sobe no próprio PC, duas provas a mais; com o alcance da porta do Trípode, duas provas a mais; com o conferir da porta, uma prova a mais; com a máquina do próprio PC medida num terminal de verdade; com o repetir da porta, uma prova a mais; com o registro de estímulos e os campos do diário lidos pela bancada, duas provas a mais: 136534"
  }
 }

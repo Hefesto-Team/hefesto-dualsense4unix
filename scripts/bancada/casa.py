@@ -8,12 +8,14 @@ import shutil
 import socket
 import subprocess
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any, ClassVar
 
 from bancada.contrato import RAIZ, REGRAS_DO_SOM, Cenario, Leitura, Passo, a_cura
 from bancada.dentro_da_vm.retrato import mudou, retrato
+from hefesto_dualsense4unix.utils.estimulos import NOME_DOS_ESTIMULOS, geracoes_dos_estimulos
+from hefesto_dualsense4unix.utils.leitura_do_diario import LinhaDoDiario, ler_a_linha
 
 QUEM = "bancada"
 NUMERO = 1500
@@ -55,7 +57,7 @@ RUIDO = (r"^/etc/(passwd|group|shadow|gshadow|subuid|subgid)-$", r"^/etc/ld\.so\
          r"^/etc/\.pwd\.lock$", r"^(?!.*hefesto).*/$")
 GUARDADO = (r"^/etc/bluetooth/main\.conf\.bak\.hefesto-",
             r"^/home/bancada/\.config/hefesto-dualsense4unix\.backup-")
-LINHA = re.compile(r"\[(\w+)\s*\]\s+(\S+)")
+REGISTRO = LAR / DO_LAR[1] / NOME_DOS_ESTIMULOS
 
 
 def na_vm(cmdline: Path = Path("/proc/cmdline")) -> bool:
@@ -156,6 +158,22 @@ def onde_o_instalador_poe(raiz: Path) -> dict[str, Path]:
     return {Path(destino).name: Path(destino) for destino in feito.stdout.splitlines()}
 
 
+def bordas(registro: Path) -> Iterator[dict[str, Any]]:
+    for geracao in reversed(geracoes_dos_estimulos(registro)):
+        if geracao.is_file():
+            inteiras = geracao.read_text(encoding="utf-8").rpartition("\n")[0]
+            yield from (x for x in map(json.loads, inteiras.splitlines()) if x["tipo"] == "borda")
+
+
+def do_lugar(campos: Mapping[str, Any], em: int | None) -> bool:
+    from bancada.controle import endereco_na_mesa
+
+    if em is None:
+        return True
+    endereco = endereco_na_mesa(em).replace(":", "")
+    return any(isinstance(x, str) and x.lower().replace(":", "") == endereco for x in campos.values())
+
+
 def por_no_lugar(raiz: Path, alvo: Path, conteudo: bytes) -> None:
     regra = alvo.parent == (raiz / REGRAS_DO_SOM).resolve()
     no_lar = onde_o_instalador_poe(raiz).get(alvo.name) if regra else None
@@ -249,7 +267,7 @@ class Casa:
 
 
 class OlhoDaCasa:
-    canais = frozenset({"unidade.estado", "unidade.reinicios", "unidade.vidas", "unidade.diario",
+    canais = frozenset({"servico.estimulo", "unidade.estado", "unidade.reinicios", "unidade.vidas", "unidade.diario",
                         "unidade.nivel", "unidade.controles", "unidade.fios", "unidade.cpu",
                         "no.virtual", "no.virtuais", "maquina.arquivos", "maquina.sobra",
                         "maquina.guardado"})
@@ -257,6 +275,7 @@ class OlhoDaCasa:
     def __init__(self) -> None:
         self._cursor = ""
         self._linhas: list[tuple[float, str]] = []
+        self._lidas: list[tuple[float, LinhaDoDiario]] = []
         self._vidas: set[str] = set()
         self._gasto: tuple[str, float, float] | None = None
 
@@ -271,10 +290,12 @@ class OlhoDaCasa:
     def ler(self, canal: str, em: int | None, desde: float) -> Sequence[Leitura]:
         exigir_a_vm()
         if canal in ("unidade.diario", "unidade.nivel"):
-            grupo = 2 if canal == "unidade.diario" else 1
             self._andar()
-            return [Leitura(canal, em, achou.group(grupo), quando) for quando, texto in self._linhas
-                    if quando >= desde and (achou := LINHA.search(texto))]
+            return [Leitura(canal, em, x.evento if canal == "unidade.diario" else x.nivel, quando, x.campos)
+                    for quando, x in self._lidas if quando >= desde and do_lugar(x.campos, em)]
+        if canal == "servico.estimulo":
+            return [Leitura(canal, x["em"], x["estimulo"], x["mono"], {**x["valores"], "origem": x["origem"]})
+                    for x in bordas(REGISTRO) if x["mono"] >= desde and em in (None, x["em"])]
         if canal == "maquina.arquivos":
             return [Leitura(canal, em, len(Disco.mudou), Disco.quando)]
         if canal in ("maquina.sobra", "maquina.guardado"):
@@ -285,6 +306,7 @@ class OlhoDaCasa:
 
     def parar(self) -> None:
         self._linhas.clear()
+        self._lidas.clear()
 
     def diario(self) -> str:
         self._andar()
@@ -358,7 +380,10 @@ class OlhoDaCasa:
             texto = item.get("MESSAGE") or ""
             if isinstance(texto, list):
                 texto = bytes(texto).decode("utf-8", "replace")
-            self._linhas.append((int(item["__MONOTONIC_TIMESTAMP"]) / 1e6, str(texto)))
+            quando = int(item["__MONOTONIC_TIMESTAMP"]) / 1e6
+            self._linhas.append((quando, str(texto)))
+            if (lida := ler_a_linha(str(texto))) and lida.nivel:
+                self._lidas.append((quando, lida))
 
 
 ESTIMULOS = (Casa,)
