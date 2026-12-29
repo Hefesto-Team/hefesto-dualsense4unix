@@ -23,14 +23,16 @@ import structlog
 from hefesto_dualsense4unix.app.actions import atos_da_bandeja as bandeja
 from hefesto_dualsense4unix.cli import cmd_limpar
 from hefesto_dualsense4unix.daemon import lifecycle
+from hefesto_dualsense4unix.daemon import main as daemon_main
 from hefesto_dualsense4unix.daemon.subsystems import external_mask as em
 from hefesto_dualsense4unix.daemon.subsystems import vigia_do_laco as vl
 from hefesto_dualsense4unix.integrations import curas_da_casa as curas
 from hefesto_dualsense4unix.integrations import dualsense_bt_audio as bt
-from hefesto_dualsense4unix.integrations import tela_do_jogo
+from hefesto_dualsense4unix.integrations import retrato_do_som, tela_do_jogo
 from hefesto_dualsense4unix.integrations import vigia_do_jogo_novo as vigia
 from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.profiles.schema import MatchAny, Profile
+from hefesto_dualsense4unix.testing import FakeController
 from hefesto_dualsense4unix.utils import escrita_inteira, estimulos, maquina, nome_do_fio, xdg_paths
 from hefesto_dualsense4unix.utils import leitura_do_diario as leitura
 from hefesto_dualsense4unix.utils import logging_config as lc
@@ -1545,6 +1547,115 @@ def test_o_registro_de_estimulos_gira_no_teto_e_o_que_se_perde_nao_suja_o_arquiv
         [lc.NOME_DO_REGISTRO, *(g.name for g in geracoes)])
     numeros = [json.loads(x)["n"] for g in reversed(geracoes) for x in g.read_text().splitlines()]
     assert numeros == list(range(numeros[0], 42))
+
+
+A_FOTO_DO_SOM = "D-2812-A-FOTO-DA-MESA-DIZ-O-SOM-POR-TIPO-E-O-PERFIL-POR-ROTULO"
+
+
+def _visto() -> dict[str, Any]:
+    return {
+        "controles": [
+            {"uniq": ENDERECOS[1].replace(":", ""), "transporte": "usb", "modelo": "edge", "jogador": 2},
+            {"uniq": ENDERECOS[0], "transporte": "bt", "modelo": "Zelda", "jogador": "Zelda"},
+            {"uniq": ENDERECOS[3], "transporte": "usb", "modelo": "dualsense", "jogador": 4}],
+        "de_fora": 1, "modo": "xbox", "perfil": "Zelda", "saida": "hdmi", "fonte": ENDERECOS[0],
+        "escolhas": ["usb", ENDERECOS[0], "hdmi"], "versao": "1.2.3",
+    }
+
+
+def test_a_foto_abre_a_partida_e_cada_giro_sem_endereco_nem_nome(
+    do_servico: _Estimulos, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert A_FOTO_DO_SOM
+    monkeypatch.setattr(estimulos, "TETO_DOS_ESTIMULOS", 2048)
+    monkeypatch.setattr(estimulos.REGISTRO, "fotografo", _visto)
+    do_servico.logger.info("game_signal_transition", de="unknown", para="game")
+    do_servico.logger.info("daemon_starting")
+    assert [x["tipo"] for x in do_servico.linhas()] == ["borda", "borda", "foto"]
+    do_servico.chegou(1, "usb")
+    do_servico.logger.info("controller_connected", transport="unknown", uniq=ENDERECOS[1])
+    do_servico.chegou(3, "bt")
+    do_servico.logger.info("controller_disconnected", uniq=ENDERECOS[2])
+    do_servico.logger.info("controller_connected", transport="unknown", uniq=None)
+    for _ in range(30):
+        do_servico.mono += 60.0
+        do_servico.chegou(1, "usb")
+        assert estimulos.REGISTRO.arquivo.escoar(5.0)
+    for geracao in estimulos.geracoes_dos_estimulos(do_servico.arquivo):
+        texto = geracao.read_text()
+        foto, *bordas = [json.loads(x) for x in texto.splitlines()]
+        assert len(texto) <= 2048 and {x["tipo"] for x in bordas} == {"borda"}
+        assert {k: v for k, v in foto.items() if k not in ("n", "mono", "quando")} == {
+            "v": 1, "tipo": "foto", "aparelhos": [
+                {"em": 1, "transporte": "cabo", "modelo": "nao_lido", "jogador": None},
+                {"em": 2, "transporte": "cabo", "modelo": "edge", "jogador": 2},
+                {"em": None, "transporte": "nao_lido", "modelo": "nao_lido", "jogador": None}],
+            "jogo": True, "de_fora": 1, "modo": "xbox", "perfil": "nao_lido",
+            "som": {"saida": "hdmi", "fonte": "nao_lido", "escolhas": ["usb", "nao_lido", "hdmi"]},
+            "versao": "1.2.3"}
+        assert "Zelda" not in texto and lc.mascarar_a_linha(texto) == texto and "bb" not in texto
+
+
+def test_a_foto_que_o_servico_nao_consegue_tirar_diz_que_nao_leu(
+    do_servico: _Estimulos, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(estimulos.REGISTRO, "fotografo", lambda: {}["nada"])
+    do_servico.logger.info("daemon_starting")
+    foto = do_servico.linhas()[1]
+    assert (foto["modo"], foto["perfil"], foto["versao"], foto["de_fora"]) == ("nao_lido",) * 4
+    assert foto["som"] == {"saida": "nao_lido", "fonte": "nao_lido", "escolhas": "nao_lido"}
+
+
+@pytest.mark.parametrize(("pad", "ligado", "nativo", "modo"), [
+    (None, False, False, "mouse_teclado"), (None, True, False, "xbox"),
+    (SimpleNamespace(flavor="dualsense"), True, False, "dualsense"), (None, True, True, "nativo")])
+def test_o_servico_diz_a_foto_a_mesa_o_modo_e_as_escolhas_antigas_do_som(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, pad: Any, ligado: bool, nativo: bool, modo: str
+) -> None:
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    (tmp_path / "wireplumber").mkdir()
+    (tmp_path / "wireplumber/default-nodes").write_text(
+        "[default-nodes]\ndefault.configured.audio.sink=x\n" + "".join(
+            f"default.configured.audio.sink.{n}={nome}\n" for n, nome in (
+                (0, "alsa_output.pci-1.hdmi-stereo"), (10, "bluez_output.x"), (2, "alsa_output.usb-Sony-00"))))
+    monkeypatch.setattr(retrato_do_som.RETRATO, "padrao", lambda _de: None)
+    monkeypatch.setattr(retrato_do_som, "ler_do_servidor", lambda _argv: (
+        "Default Sink: hefesto_x\nDefault Source: alsa_input.usb-Sony-00.mono"))
+    monkeypatch.setattr(loader, "load_profile", lambda nome: Profile(name=nome, match=MatchAny()))
+    escolhido = getattr(pad, "flavor", "xbox")
+    servico = SimpleNamespace(
+        controller=SimpleNamespace(describe_controllers=lambda: [
+            {"connected": True, "uniq": "x", "transport": "bt", "edge": True}]),
+        store=SimpleNamespace(active_profile="Zelda", native_mode_active=nativo), _gamepad_device=pad,
+        config=SimpleNamespace(gamepad_emulation_enabled=ligado, gamepad_caminho=escolhido,
+                               gamepad_flavor="dualsense", coop_enabled=False))
+    visto = daemon_main.o_que_a_foto_ve(servico)
+    assert visto.pop("versao")
+    assert visto == {
+        "controles": [{"uniq": "x", "transporte": "bt", "jogador": 1 if pad else None, "modelo": "edge"}],
+        "modo": modo, "perfil": "geral", "saida": "hefesto", "fonte": "usb",
+        "escolhas": ["hdmi", "usb", "bluetooth"]}
+
+
+@pytest.mark.parametrize("instancia", ["daemon", "daemon-de-teste"])
+def test_so_o_servico_de_producao_entrega_quem_tira_a_foto(
+    monkeypatch: pytest.MonkeyPatch, instancia: str
+) -> None:
+    monkeypatch.setattr(estimulos.REGISTRO, "fotografo", None)
+    monkeypatch.setattr("hefesto_dualsense4unix.utils.single_instance.acquire_or_takeover", lambda _nome: None)
+    monkeypatch.setattr("hefesto_dualsense4unix.daemon.laco_do_servico.rodar_no_laco_do_servico",
+                        lambda coro: coro.close())
+    monkeypatch.setattr(vl, "vigiado", lambda coro: coro)
+    monkeypatch.setattr(nome_do_fio, "instalar", lambda: None)
+    monkeypatch.setattr(daemon_main, "ajustar_a_vez_do_gil", lambda: None)
+    monkeypatch.setattr(daemon_main, "single_instance_name", lambda: instancia)
+    monkeypatch.setattr(daemon_main, "guardar_o_registro_do_servico", lambda: None)
+    monkeypatch.setattr(daemon_main, "build_controller", FakeController)
+    assert daemon_main.run_daemon() == 0
+    fotografo = estimulos.REGISTRO.fotografo
+    assert (fotografo is not None) == (instancia == "daemon")
+    if fotografo is not None:
+        assert fotografo.func is daemon_main.o_que_a_foto_ve and fotografo.args[0].controller
 
 
 def test_a_linha_de_oito_dias_sai_na_partida_e_a_de_seis_fica(

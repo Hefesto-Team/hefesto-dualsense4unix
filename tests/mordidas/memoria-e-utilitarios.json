@@ -420,11 +420,75 @@
       "para": "\\n",
       "antigos": [],
       "sairam": []
+    },
+    {
+      "o_que": "o arquivo que gira começa sem a foto da mesa",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": "        super()._girar(caminho)\n        if foto := self._a_foto():\n            self._gravar(foto)\n",
+      "para": "        super()._girar(caminho)\n",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "a subida do serviço não tira a foto da partida",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": "        if _A_SUBIDA in dados and (foto := self._a_foto()):\n            super()._gravar_contando(foto)\n",
+      "para": "",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "a foto leva o texto que o serviço entregou, sem conferir",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": "    return valor if isinstance(valor, str) and valor in aceitos else NAO_LIDO\n",
+      "para": "    return str(valor)\n",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o endereço passa pelo tipo do som da foto",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": " and mascarar_endereco(tipo) is None\n    return str(tipo)",
+      "para": "\n    return str(tipo)",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "a queda de quem tira a foto derruba o fio do registro",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": "        with contextlib.suppress(Exception):\n            visto = self.fotografo()\n",
+      "para": "        visto = self.fotografo()\n",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "a foto da partida diz mouse e teclado com o pad ainda por nascer",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/main.py",
+      "de": " and daemon.config.gamepad_emulation_enabled:",
+      "para": " and False:",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "as escolhas antigas do som saem na ordem do arquivo",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/main.py",
+      "de": "    escolhas = sorted((int(n), nome) for n, nome in _ESCOLHA.findall(gravadas))",
+      "para": "    escolhas = _ESCOLHA.findall(gravadas)",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o serviço não entrega ao registro quem tira a foto",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/main.py",
+      "de": "        estimulos.REGISTRO.fotografo = partial(o_que_a_foto_ve, daemon)\n",
+      "para": "        del estimulos\n",
+      "antigos": [],
+      "sairam": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 74731,
-    "porque": "28/12/2026: a área estava com 59 764 letras e o registro de estímulos entra com doze testes e dezesseis mordidas: 71813 letras; o leitor do diário entra com dois testes e nove mordidas: 74731 letras"
+    "valor": 81122,
+    "porque": "28/12/2026: a área estava com 59 764 letras e o registro de estímulos entra com doze testes e dezesseis mordidas: 71813 letras; o leitor do diário entra com dois testes e nove mordidas: 74731 letras; a foto da mesa entra com quatro testes e oito mordidas: 81122 letras"
   }
 }

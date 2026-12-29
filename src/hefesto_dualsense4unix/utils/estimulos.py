@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import atexit
+import contextlib
 import datetime
 import json
 import re
 import threading
 import time
-from collections.abc import Callable, MutableMapping
+from collections.abc import Callable, Collection, Mapping, MutableMapping
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,10 @@ PRAZO_DOS_ESTIMULOS_DIAS = 7
 TETO_POR_MINUTO = 30
 APARELHOS = 4
 FORA, SERVICO = "fora", "servico"
+NAO_LIDO = "nao_lido"
+MODELOS = ("dualsense", "edge")
+PERFIS = ("nenhum", "padrao", "geral", "jogo")
+TETO_DAS_ESCOLHAS = 32
 
 ESTIMULOS_DO_EVENTO: dict[str, tuple[str, ...]] = {
     "daemon_starting": ("servico.sobe",),
@@ -42,11 +47,17 @@ _FIO_NO_ROTEIRO = {"usb": "cabo", "bt": "radio", "cabo": "cabo", "radio": "radio
 _GESTO = re.compile(r"[a-z]+\.[a-z_]{1,40}")
 _EVENTO = re.compile(r"[a-z][a-z0-9_]{0,79}")
 _TIPO = re.compile(r"[a-z]{1,16}")
+_VERSAO = re.compile(r"\d{1,4}(\.[0-9a-z+-]{1,12}){1,4}")
+_A_SUBIDA = b'"estimulo": "servico.sobe"'
 
 
 class _ArquivoDosEstimulos(RegistroDoServico):
     NOME_DO_FIO = "registro-de-estimulos"
     NASCE_AO_ABRIR = False
+
+    def __init__(self, a_foto: Callable[[], bytes]) -> None:
+        super().__init__()
+        self._a_foto = a_foto
 
     @property
     def teto(self) -> int:
@@ -58,6 +69,16 @@ class _ArquivoDosEstimulos(RegistroDoServico):
 
     def _aviso_das_perdidas(self, _perdidas: int) -> bytes:
         return b""
+
+    def _girar(self, caminho: Path) -> None:
+        super()._girar(caminho)
+        if foto := self._a_foto():
+            self._gravar(foto)
+
+    def _gravar_contando(self, dados: bytes) -> None:
+        super()._gravar_contando(dados)
+        if _A_SUBIDA in dados and (foto := self._a_foto()):
+            super()._gravar_contando(foto)
 
 
 def _o_modo(nome: str, evento: MutableMapping[str, Any]) -> str | None:
@@ -80,13 +101,37 @@ def _os_valores(evento: MutableMapping[str, Any]) -> dict[str, str]:
     modo = _o_modo("", evento)
     if modo is not None:
         valores["modo"] = modo
-    tipo = evento.get("tipo")
-    if isinstance(tipo, str) and _TIPO.fullmatch(tipo) and mascarar_endereco(tipo) is None:
+    if (tipo := _o_tipo(evento.get("tipo"))) != NAO_LIDO:
         valores["tipo"] = tipo
     return valores
 
 
-def _qual_controle(evento: MutableMapping[str, Any]) -> str | None:
+def _o_tipo(tipo: object) -> str:
+    serve = isinstance(tipo, str) and _TIPO.fullmatch(tipo) and mascarar_endereco(tipo) is None
+    return str(tipo) if serve else NAO_LIDO
+
+
+def _um_de(valor: object, aceitos: Collection[str]) -> str:
+    return valor if isinstance(valor, str) and valor in aceitos else NAO_LIDO
+
+
+def _o_que_se_viu(visto: Mapping[str, Any]) -> dict[str, Any]:
+    escolhas, de_fora, versao = visto.get("escolhas"), visto.get("de_fora"), visto.get("versao")
+    return {
+        "de_fora": de_fora if type(de_fora) is int else NAO_LIDO,
+        "modo": _um_de(visto.get("modo"), POR_SERVICO),
+        "perfil": _um_de(visto.get("perfil"), PERFIS),
+        "som": {
+            "saida": _o_tipo(visto.get("saida")),
+            "fonte": _o_tipo(visto.get("fonte")),
+            "escolhas": ([_o_tipo(x) for x in escolhas[:TETO_DAS_ESCOLHAS]]
+                         if isinstance(escolhas, list) else NAO_LIDO),
+        },
+        "versao": versao if isinstance(versao, str) and _VERSAO.fullmatch(versao) else NAO_LIDO,
+    }
+
+
+def _qual_controle(evento: Mapping[str, Any]) -> str | None:
     uniq = evento.get("uniq")
     if not isinstance(uniq, str) or uniq in ("", "None"):
         return None
@@ -101,18 +146,19 @@ class RegistroDeEstimulos:
     ) -> None:
         self.relogio = relogio
         self.mono = mono
-        self.arquivo = _ArquivoDosEstimulos()
+        self.arquivo = _ArquivoDosEstimulos(self._a_foto)
         self._trava = threading.Lock()
         self._comecar_a_vida()
 
     def _comecar_a_vida(self) -> None:
         self._n = 0
         self._lugares: dict[str, int] = {}
-        self._na_mesa: dict[str | None, None] = {}
+        self._na_mesa: dict[str | None, str | None] = {}
         self._ausentes: dict[str, None] = {}
         self._jogo_aberto = False
         self._minutos: dict[str, tuple[float, int]] = {}
         self._passaram: dict[str, int] = {}
+        self.fotografo: Callable[[], Mapping[str, Any]] | None = None
 
     def abrir(self, caminho: Path) -> None:
         tirar_o_vencido(caminho, self.relogio())
@@ -165,7 +211,7 @@ class RegistroDeEstimulos:
         if gesto != "controle.sai":
             em = self._o_lugar(chave, chegou=gesto == "controle.volta")
             if gesto == "controle.volta":
-                self._na_mesa[chave] = None
+                self._na_mesa[chave] = _os_valores(evento).get("transporte")
                 self._ausentes.pop(chave or "", None)
             return [em]
         sairam = [chave] if "uniq" in evento else list(self._na_mesa) or [None]
@@ -205,13 +251,8 @@ class RegistroDeEstimulos:
             self._passaram[gesto] = self._passaram.get(gesto, 0) + 1
             return
         self._minutos[gesto] = (inicio, conta + 1)
-        quando = datetime.datetime.fromtimestamp(self.relogio()).astimezone()
         linha: dict[str, Any] = {
-            "v": VERSAO_DO_FORMATO,
-            "tipo": "borda",
-            "n": self._n,
-            "mono": round(mono, 3),
-            "quando": quando.isoformat(timespec="milliseconds"),
+            **self._carimbo("borda", mono),
             "estimulo": gesto,
             "em": em,
             "jogador": jogador if type(jogador) is int else None,
@@ -222,6 +263,41 @@ class RegistroDeEstimulos:
         if passaram := self._passaram.pop(gesto, 0):
             linha["passaram"] = passaram
         self.arquivo.enfileirar(json.dumps(linha, ensure_ascii=False).encode())
+
+    def _carimbo(self, tipo: str, mono: float) -> dict[str, Any]:
+        quando = datetime.datetime.fromtimestamp(self.relogio()).astimezone()
+        return {"v": VERSAO_DO_FORMATO, "tipo": tipo, "n": self._n, "mono": round(mono, 3),
+                "quando": quando.isoformat(timespec="milliseconds")}
+
+    def _a_foto(self) -> bytes:
+        if self.fotografo is None:
+            return b""
+        visto: Mapping[str, Any] = {}
+        with contextlib.suppress(Exception):
+            visto = self.fotografo()
+        vistos = {_qual_controle(c): c for c in visto.get("controles") or ()}
+        with self._trava:
+            self._n += 1
+            aparelhos = [self._o_aparelho(chave, fio, vistos.get(chave, {}))
+                         for chave, fio in self._na_mesa.items()]
+            linha = {
+                **self._carimbo("foto", self.mono()),
+                "aparelhos": sorted(aparelhos, key=lambda a: a["em"] or APARELHOS + 1),
+                "jogo": self._jogo_aberto,
+                **_o_que_se_viu(visto),
+            }
+        return json.dumps(linha, ensure_ascii=False).encode() + b"\n"
+
+    def _o_aparelho(
+        self, chave: str | None, fio: str | None, visto: Mapping[str, Any]
+    ) -> dict[str, Any]:
+        jogador = visto.get("jogador")
+        return {
+            "em": self._o_lugar(chave),
+            "transporte": fio or _FIO_NO_ROTEIRO.get(str(visto.get("transporte")), NAO_LIDO),
+            "modelo": _um_de(visto.get("modelo"), MODELOS),
+            "jogador": jogador if type(jogador) is int else None,
+        }
 
 
 def geracoes_dos_estimulos(atual: Path) -> list[Path]:
