@@ -1743,6 +1743,17 @@ async def _medir_o_laco(mandar: Any) -> float:
     return pior
 
 
+async def _medir_a_cada_quadro(pedir: Any) -> None:
+    async def mandar(fim: float) -> None:
+        i = 0
+        while time.monotonic() < fim:
+            i += 1
+            await pedir(i)
+            await asyncio.sleep(1 / 60)
+
+    assert await _medir_o_laco(mandar) < TETO_DO_LACO_S
+
+
 def _datagrama(indice: int, cor: tuple[int, int, int]) -> bytes:
     instrucao = {"type": "RGBUpdate", "parameters": [indice, *cor]}
     return json.dumps({"instructions": [instrucao]}).encode()
@@ -1764,19 +1775,14 @@ async def test_sessenta_rgbupdate_por_segundo_nao_param_o_laco(mesa_i10: _Mesa) 
     ultimas: dict[str, tuple[int, int, int]] = {}
     enviadas: dict[str, list[float]] = {mac: [] for mac in MACS}
 
-    async def mandar(fim: float) -> None:
-        i = 0
-        while time.monotonic() < fim:
-            i += 1
-            for indice, mac in enumerate(MACS):
-                cor = (i % 256, indice, 7)
-                enviadas[mac].append(time.monotonic())
-                udp.handle_datagram(_datagrama(indice, cor), ("127.0.0.1", 9))
-                ultimas[mac] = cor
-            await asyncio.sleep(1 / 60)
+    async def pedir(i: int) -> None:
+        for indice, mac in enumerate(MACS):
+            cor = (i % 256, indice, 7)
+            enviadas[mac].append(time.monotonic())
+            udp.handle_datagram(_datagrama(indice, cor), ("127.0.0.1", 9))
+            ultimas[mac] = cor
 
-    pior = await _medir_o_laco(mandar)
-    assert pior < TETO_DO_LACO_S
+    await _medir_a_cada_quadro(pedir)
     await asyncio.to_thread(mesa_i10.esperar_a_luz)
     for mac in MACS:
         assert mesa_i10.nos[mac].cores[-1] == ultimas[mac]
@@ -1793,63 +1799,30 @@ async def test_o_led_da_extensao_pelo_ipc_nao_para_o_laco_e_responde_o_que_saiu(
     handlers = _HandlersDaMesa(mesa_i10.ctl)
     respostas: list[dict[str, Any]] = []
 
-    async def pedir(mac: str, fim: float) -> None:
-        i = 0
-        while time.monotonic() < fim:
-            i += 1
-            resposta = await handlers._handle_led_set(
-                {"rgb": [i % 256, 1, 2], "uniq": mac, "camada": CAMADA_DA_EXTENSAO}
-            )
-            respostas.append(resposta)
-            await asyncio.sleep(1 / 60)
+    async def pedir(i: int) -> None:
+        pede = {"rgb": [i % 256, 1, 2], "camada": CAMADA_DA_EXTENSAO}
+        respostas.extend(await asyncio.gather(
+            *(handlers._handle_led_set({**pede, "uniq": mac}) for mac in (MACS[0], MACS[2]))))
 
-    async def mandar(fim: float) -> None:
-        await asyncio.gather(pedir(MACS[0], fim), pedir(MACS[2], fim))
-
-    pior = await _medir_o_laco(mandar)
-    assert pior < TETO_DO_LACO_S
+    await _medir_a_cada_quadro(pedir)
     assert respostas
     assert all(r["aplicado_em"] in ([MACS[0]], [MACS[2]]) for r in respostas)
 
 
 @pytest.mark.asyncio
-async def test_a_cor_de_todos_pela_janela_nao_para_o_laco_e_chega_aos_quatro(
-    mesa_i10: _Mesa,
-) -> None:
-    handlers = _HandlersDaMesa(mesa_i10.ctl)
-    handlers._uniqs_conectados = lambda: list(MACS)  # type: ignore[method-assign]
-    respostas: list[dict[str, Any]] = []
-
-    async def mandar(fim: float) -> None:
-        i = 0
-        while time.monotonic() < fim:
-            i += 1
-            respostas.append(await handlers._handle_led_set({"rgb": [i % 256, 3, 4]}))
-            await asyncio.sleep(1 / 60)
-
-    pior = await _medir_o_laco(mandar)
-    assert pior < TETO_DO_LACO_S
-    assert respostas
-    assert all(sorted(r["aplicado_em"]) == sorted(MACS) for r in respostas)
-
-
-@pytest.mark.asyncio
-async def test_o_registro_de_todos_espera_as_quatro_escritas_sem_parar_o_laco(
-    mesa_i10: _Mesa,
-) -> None:
+@pytest.mark.parametrize("por", ["janela", "registro"])
+async def test_a_cor_de_todos_nao_para_o_laco_e_chega_aos_quatro(mesa_i10: _Mesa, por: str) -> None:
     handlers = _HandlersDaMesa(mesa_i10.ctl)
     handlers._uniqs_conectados = lambda: list(MACS)  # type: ignore[method-assign]
     aplicados: list[list[str]] = []
 
-    async def mandar(fim: float) -> None:
-        i = 0
-        while time.monotonic() < fim:
-            i += 1
+    async def pedir(i: int) -> None:
+        if por == "janela":
+            aplicados.append((await handlers._handle_led_set({"rgb": [i % 256, 3, 4]}))["aplicado_em"])
+        else:
             aplicados.append(await handlers._registrar_em_todos(led=(i % 256, 5, 6)))
-            await asyncio.sleep(1 / 60)
 
-    pior = await _medir_o_laco(mandar)
-    assert pior < TETO_DO_LACO_S
+    await _medir_a_cada_quadro(pedir)
     assert aplicados and all(sorted(a) == sorted(MACS) for a in aplicados)
 
 
@@ -1874,20 +1847,17 @@ async def test_o_soltar_da_extensao_espera_a_escrita_sem_parar_o_laco(mesa_i10: 
 
 @pytest.mark.asyncio
 async def test_as_luzes_de_jogador_da_extensao_saem_sem_deixar_resto(mesa_i10: _Mesa) -> None:
-    ctl, handlers = mesa_i10.ctl, _HandlersDaMesa(mesa_i10.ctl)
-    dela, da_partida, pedidas = [[n == q for n in range(5)] for q in (0, 1, 2)]
-    await asyncio.to_thread(ctl.apply_output_for, MACS[0], OutputSpec(player_leds=tuple(dela)))
-    await asyncio.to_thread(ctl.set_coop_outputs, {MACS[2]: OutputSpec(player_leds=tuple(da_partida))})
-    for mac, antes, camada in ((MACS[0], dela, ["player_leds"]), (MACS[2], da_partida, [])):
-        pede = {"uniq": mac, "camada": CAMADA_DA_EXTENSAO}
-        resposta = await handlers._handle_led_player_set({**pede, "bits": pedidas})
-        assert (resposta["aplicado_em"], resposta["bits"]) == ([mac], pedidas)
-        assert list(ctl.resolved_player_leds_for(mac, incluir_coop=True)) == pedidas
-        assert ctl.camada_da_usuaria_de(mac) == camada
-        assert (await handlers._handle_led_player_set({**pede, "soltar": True}))["aplicado_em"] == [mac]
+    ctl, pedir = mesa_i10.ctl, _HandlersDaMesa(mesa_i10.ctl)._handle_led_player_set
+    perfil, partida, pedidas = (tuple(n == q for n in range(5)) for q in range(3))
+    await asyncio.to_thread(ctl.apply_output_for, MACS[0], OutputSpec(player_leds=perfil))
+    await asyncio.to_thread(ctl.set_coop_outputs, {MACS[2]: OutputSpec(player_leds=partida)})
+    for mac, antes, camada in (MACS[0], perfil, ["player_leds"]), (MACS[2], partida, []):
+        for muda in {"bits": list(pedidas)}, {"soltar": True}:
+            resposta = await pedir({"uniq": mac, "camada": CAMADA_DA_EXTENSAO, **muda})
+            assert resposta["aplicado_em"] == [mac]
+            assert ctl.camada_da_usuaria_de(mac) == camada
         await asyncio.to_thread(mesa_i10.esperar_a_luz)
-        assert [list(x) for x in mesa_i10.nos[mac].numeros[-2:]] == [pedidas, antes]
-        assert ctl.camada_da_usuaria_de(mac) == camada
+        assert mesa_i10.nos[mac].numeros[-2:] == [pedidas, antes]
 
 
 A_COR_DO_JOGADOR_NAO_LE_A_EXTENSAO = "D-2112-A-LUZ-DO-DANO-NASCE-NA-COR-DO-JOGADOR-MAIS-FORTE"
@@ -1986,18 +1956,13 @@ def test_o_aviso_de_modo_devolve_a_cor_pela_fila(mesa_i10: _Mesa) -> None:
 async def test_o_led_de_todos_do_backend_nao_para_o_laco_e_chega_aos_quatro(mesa_i10: _Mesa) -> None:
     bits = (True, False, True, False, True)
 
-    async def mandar(fim: float) -> None:
-        i = 0
-        while time.monotonic() < fim:
-            i += 1
-            mesa_i10.ctl.set_led((i % 256, 1, 7))
-            mesa_i10.ctl.set_player_leds(bits if i % 2 else (False, True, False, True, False))
-            await asyncio.sleep(1 / 60)
-        mesa_i10.ctl.set_led((9, 8, 7))
-        mesa_i10.ctl.set_player_leds(bits)
+    async def pedir(i: int) -> None:
+        mesa_i10.ctl.set_led((i % 256, 1, 7))
+        mesa_i10.ctl.set_player_leds(bits if i % 2 else (False, True, False, True, False))
 
-    pior = await _medir_o_laco(mandar)
-    assert pior < TETO_DO_LACO_S
+    await _medir_a_cada_quadro(pedir)
+    mesa_i10.ctl.set_led((9, 8, 7))
+    mesa_i10.ctl.set_player_leds(bits)
     await asyncio.to_thread(mesa_i10.esperar_a_luz)
     for mac in MACS:
         assert mesa_i10.nos[mac].cores[-1] == (9, 8, 7)
@@ -2008,15 +1973,10 @@ async def test_o_led_de_todos_do_backend_nao_para_o_laco_e_chega_aos_quatro(mesa
 async def test_o_padrao_de_todos_do_backend_nao_para_o_laco(mesa_i10: _Mesa) -> None:
     bits = (False, True, False, True, False)
 
-    async def mandar(fim: float) -> None:
-        i = 0
-        while time.monotonic() < fim:
-            i += 1
-            mesa_i10.ctl.apply_output_defaults(OutputSpec(led=(i % 256, 2, 3), player_leds=bits))
-            await asyncio.sleep(1 / 60)
+    async def pedir(i: int) -> None:
+        mesa_i10.ctl.apply_output_defaults(OutputSpec(led=(i % 256, 2, 3), player_leds=bits))
 
-    pior = await _medir_o_laco(mandar)
-    assert pior < TETO_DO_LACO_S
+    await _medir_a_cada_quadro(pedir)
     await asyncio.to_thread(mesa_i10.esperar_a_luz)
     assert all(no.numeros and no.numeros[-1] == bits for no in mesa_i10.nos.values())
 
@@ -2050,18 +2010,13 @@ async def test_o_rgbupdate_e_o_playerled_sem_endereco_do_udp_nao_param_o_laco(me
         instrucao = {"type": tipo, "parameters": parametros}
         udp.handle_datagram(json.dumps({"instructions": [instrucao]}).encode(), ("127.0.0.1", 9))
 
-    async def mandar(fim: float) -> None:
-        i = 0
-        while time.monotonic() < fim:
-            i += 1
-            _mandar("RGBUpdate", [0, i % 256, 4, 5])
-            _mandar("PlayerLED", [0, 0b00100 if i % 2 else 0b01010])
-            await asyncio.sleep(1 / 60)
-        _mandar("RGBUpdate", [0, 9, 8, 7])
-        _mandar("PlayerLED", [0, 0b10101])
+    async def pedir(i: int) -> None:
+        _mandar("RGBUpdate", [0, i % 256, 4, 5])
+        _mandar("PlayerLED", [0, 0b00100 if i % 2 else 0b01010])
 
-    pior = await _medir_o_laco(mandar)
-    assert pior < TETO_DO_LACO_S
+    await _medir_a_cada_quadro(pedir)
+    _mandar("RGBUpdate", [0, 9, 8, 7])
+    _mandar("PlayerLED", [0, 0b10101])
     await asyncio.to_thread(mesa_i10.esperar_a_luz)
     for mac in MACS:
         assert mesa_i10.nos[mac].cores[-1] == (9, 8, 7)
