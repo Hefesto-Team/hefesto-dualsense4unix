@@ -47,6 +47,9 @@ from bancada.contrato import (
 PRODUTO = "src/hefesto_dualsense4unix"
 PASSOS = RAIZ / "docs" / "data" / "passos-da-bancada.csv"
 CONTROLES = "docs/data/mapa-controles.csv"
+TRADUCAO = f"{PRODUTO}/utils/estimulos.py"
+TABELA = "ESTIMULOS_DO_EVENTO"
+ESCREVEM = frozenset({"debug", "info", "warning", "error", "exception", "critical"})
 COLUNAS = ("chave", "classe", "onde", "estimulo", "olho", "nivel", "transportes", "modos", "cenarios",
            "origem_da_resposta", "falta")
 COLUNAS_DOS_PASSOS = ("passo", "montagem", "minutos", "hoje", "nivel", "chaves", "medida", "sobra", "porque")
@@ -622,6 +625,39 @@ def ruins_das_pecas(cenarios: Sequence[Cenario], tem: Pecas) -> list[str]:
     return diz
 
 
+def _a_tabela(texto: str) -> dict[str, tuple[str, ...]] | None:
+    for no in ast.parse(texto).body:
+        alvos = no.targets if isinstance(no, ast.Assign) else [no.target] if isinstance(no, ast.AnnAssign) else []
+        if TABELA in {getattr(a, "id", "") for a in alvos}:
+            return ast.literal_eval(no.value)
+    return None
+
+
+def _texto_dito(no: ast.AST | None) -> str:
+    return no.value if isinstance(no, ast.Constant) and isinstance(no.value, str) else ""
+
+
+def ruins_dos_estimulos(gestos: frozenset[str], raiz: Path = RAIZ) -> list[str]:
+    tabela = _a_tabela((raiz / TRADUCAO).read_text(encoding="utf-8"))
+    if tabela is None:
+        return [f"{TRADUCAO}: a tabela {TABELA} saiu; o mapa não sabe mais o nome que o serviço escreve"]
+    ditos = [(gesto, f"{TRADUCAO}, em {evento}") for evento, seus in tabela.items() for gesto in seus]
+    escritos: set[str] = set()
+    for arquivo in sorted((raiz / "src").rglob("*.py")):
+        texto = arquivo.read_text(encoding="utf-8")
+        if "estimulo" not in texto and not any(evento in texto for evento in tabela):
+            continue
+        for no in (n for n in ast.walk(ast.parse(texto)) if isinstance(n, ast.Call)):
+            onde = f"{arquivo.relative_to(raiz).as_posix()}:{no.lineno}"
+            ditos += [(dito, onde) for k in no.keywords if k.arg == "estimulo" and (dito := _texto_dito(k.value))]
+            if isinstance(no.func, ast.Attribute) and no.func.attr in ESCREVEM and no.args:
+                escritos.add(_texto_dito(no.args[0]))
+    return [*(f"{onde}: o estímulo {gesto} não é gesto de nenhuma peça da bancada"
+              for gesto, onde in ditos if gesto not in gestos),
+            *(f"{TRADUCAO}: o evento {evento} está na tabela e ninguém o escreve em src/"
+              for evento in tabela if evento not in escritos)]
+
+
 def ruins_das_linhas(linhas: Sequence[Mapping[str, str]]) -> list[str]:
     diz = []
     for linha in linhas:
@@ -693,7 +729,7 @@ def conferir(coisas: Sequence[Coisa]) -> tuple[list[str], int, int]:
     texto = MAPA.read_text(encoding="utf-8") if MAPA.is_file() else ""
     passos = PASSOS.read_text(encoding="utf-8") if PASSOS.is_file() else ""
     diz = [*ruins, *ruins_das_linhas(linhas), *ruins_dos_cenarios(coisas, cenarios),
-           *(ruins_das_pecas(cenarios, tem) if not pecas_de_fora() else []),
+           *([*ruins_das_pecas(cenarios, tem), *ruins_dos_estimulos(tem.gestos)] if not pecas_de_fora() else []),
            *ruins_do_arquivo(linhas, texto), *ruins_da_catraca(descoberto),
            *ruins_das_corridas(sem_corrida), *ruins_dos_recibos((nome for nome, _ in recibos), somas),
            *ruins_dos_passos(passos, (c.chave for c in coisas))]

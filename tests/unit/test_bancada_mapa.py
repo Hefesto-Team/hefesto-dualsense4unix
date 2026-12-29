@@ -87,7 +87,7 @@ def test_mapa_a_catraca_so_desce(
                        "TETO_DESCOBERTO": 3 - passo, "TETO_SEM_CORRIDA": 4 - passo}.items():
         monkeypatch.setattr(mapa, nome, vale)
     for nome, faz in {"fonte": lambda: [MAPA_CRUZ], "ler_cenarios": lambda: ([um], []), "pecas": lambda: MAPA_TUDO,
-                      "ler_recibos": lambda _: {}, "somas_dos_cenarios": lambda: {"um": "hoje"}}.items():
+                      "ler_recibos": lambda _: {}, "somas_dos_cenarios": lambda: {"um": "hoje"}, "ruins_dos_estimulos": lambda _: []}.items():
         monkeypatch.setattr(mapa, nome, faz)
     rc, dito = mapa.main([ordem]), capsys.readouterr().out
     assert rc == int(ordem == "conferir" and passo > 0)
@@ -168,6 +168,28 @@ def test_mapa_o_defeito_aberto_nao_cobre_e_o_nome_que_ninguem_tem_reprova() -> N
     falta = mapa.ruins_das_pecas([_mapa_cenario(Passo("servico.pula"), Espera("servico.modo", None, "x"))], MAPA_TUDO)
     assert falta == ["um: nenhuma peça faz servico.pula", "um: nenhuma peça vê servico.modo"]
     assert mapa.ruins_das_pecas([_mapa_cenario(Passo("mao.liga"), nivel="humano")], MAPA_TUDO) == []
+
+
+def test_mapa_o_estimulo_do_servico_e_gesto_da_bancada_e_o_evento_da_tabela_se_escreve(tmp_path: Path) -> None:
+    utils = tmp_path / mapa.TRADUCAO
+    utils.parent.mkdir(parents=True)
+    tabela = 'ESTIMULOS_DO_EVENTO: dict = {"chegou": ("controle.volta",), "saiu": ("controle.%s", "jogo.abre")}\n'
+    utils.write_text(tabela % "sai", encoding="utf-8")
+    fala = utils.with_name("fala.py")
+    escreve = 'log.info("chegou", uniq=1)\nlog.warning(\n    "saiu", estimulo="som.%s")\nx(estimulo=str(y["som.z"]))\n'
+    fala.write_text(escreve % "toca", encoding="utf-8")
+    gestos = frozenset({"controle.volta", "controle.sai", "jogo.abre", "som.toca"})
+    assert mapa.ruins_dos_estimulos(gestos, tmp_path) == []
+    fala.write_text(escreve % "inventado", encoding="utf-8")
+    assert mapa.ruins_dos_estimulos(gestos, tmp_path) == [
+        f"{mapa.PRODUTO}/utils/fala.py:2: o estímulo som.inventado não é gesto de nenhuma peça da bancada"]
+    utils.write_text(tabela % "some", encoding="utf-8")
+    fala.write_text('log.info("chegou")\nle.le("saiu")\n', encoding="utf-8")
+    assert mapa.ruins_dos_estimulos(gestos, tmp_path) == [
+        f"{mapa.TRADUCAO}, em saiu: o estímulo controle.some não é gesto de nenhuma peça da bancada",
+        f"{mapa.TRADUCAO}: o evento saiu está na tabela e ninguém o escreve em src/"]
+    utils.write_text("OUTRA = 1\n", encoding="utf-8")
+    assert "a tabela ESTIMULOS_DO_EVENTO saiu" in mapa.ruins_dos_estimulos(gestos, tmp_path)[0]
 
 
 def test_mapa_a_falta_diz_a_peca_a_combinacao_e_o_suposto() -> None:

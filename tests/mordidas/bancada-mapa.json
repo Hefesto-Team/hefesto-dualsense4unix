@@ -261,6 +261,34 @@
    "de": "if chave[0] in somas}, RECIBOS)\n",
    "para": "if chave[0] in somas and chave[1] == \"depois\"}, RECIBOS)\n",
    "antigos": []
+  },
+  {
+   "o_que": "o nome do estímulo que o serviço escreve à mão é gesto de peça",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "for k in no.keywords if k.arg == \"estimulo\" and",
+   "para": "for k in no.keywords if False and",
+   "antigos": []
+  },
+  {
+   "o_que": "o gesto da tabela de tradução do serviço é gesto de peça",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "for evento, seus in tabela.items() for gesto in seus]",
+   "para": "for evento, seus in tabela.items() for gesto in seus if not seus]",
+   "antigos": []
+  },
+  {
+   "o_que": "o evento da tabela de tradução ainda se escreve no produto",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "for evento in tabela if evento not in escritos)]",
+   "para": "for evento in tabela if False)]",
+   "antigos": []
+  },
+  {
+   "o_que": "ler o evento não é escrevê-lo",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": " and no.func.attr in ESCREVEM and no.args:",
+   "para": " and no.args:",
+   "antigos": []
   }
  ]
 }
