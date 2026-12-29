@@ -1325,8 +1325,8 @@
   {
    "o_que": "a ausência só vale no lugar que o olho já viu",
    "arquivo": "scripts/bancada/rodar.py",
-   "de": "        return any(visto == canal and em in (None, lugar) for visto, lugar in self.vistos)\n",
-   "para": "        return any(visto == canal for visto, lugar in self.vistos)\n",
+   "de": " if canal == espera.canal and espera.em in (None, lugar)}",
+   "para": " if canal == espera.canal}",
    "antigos": []
   },
   {
