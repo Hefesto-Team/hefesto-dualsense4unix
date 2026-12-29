@@ -8,6 +8,7 @@ import os
 import re
 import sys
 import tempfile
+from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, redirect_stdout
 from dataclasses import asdict
@@ -18,7 +19,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(1, str(Path(__file__).resolve().parents[2] / "src"))
 
-from bancada import contrato, rodar
+from bancada import contrato, pecas, rodar
 from bancada.contrato import (
     CURA_ARRANCADA, FICHAS, FORA_DO_PRODUTO, VOLTAS_DO_VERDE, Cenario, Espera, Passo, Produto, a_cura, decide_o_resultado,
     e_verde, lados_de, ler_cenario, ler_recibos, recibos_das_voltas, soma_do_cenario,
@@ -28,6 +29,7 @@ VERDE, VERMELHO, INVALIDO, SEM_MEDIDA = 0, 1, 2, 76
 SAIDA = {**rodar.SAIDA, rodar.NAO_MEDIDO: SEM_MEDIDA}
 FEITO, NAO_FEITO = "feito", "nao_feito"
 ABERTO, NAO_MEDIDO = rodar.DITO[rodar.ABERTO], rodar.DITO[rodar.NAO_MEDIDO]
+SEM_CHAVE, NUNCA_USADO = "sem chave", "nunca usado"
 TRAVAM = ("mudou", "guarda", "arranca")
 ACONSELHAM = ("evento", "mapa")
 SO_GENTE = frozenset({"humano", "pousado"})
@@ -65,13 +67,18 @@ def no_mapa(arquivo: str) -> str:
     return f"aba {aba[1]}" if aba else arquivo
 
 
+def as_linhas_do_mapa() -> list[dict[str, str]]:
+    if not contrato.MAPA.is_file():
+        return []
+    with contrato.MAPA.open(encoding="utf-8", newline="") as aberto:
+        return [*csv.DictReader(aberto)]
+
+
 def do_mapa() -> dict[str, set[str]]:
     achados: dict[str, set[str]] = {}
-    if contrato.MAPA.is_file():
-        with contrato.MAPA.open(encoding="utf-8", newline="") as aberto:
-            for linha in csv.DictReader(aberto):
-                for onde in linha["onde"].split():
-                    achados.setdefault(no_mapa(onde), set()).update(linha["cenarios"].split())
+    for linha in as_linhas_do_mapa():
+        for onde in linha["onde"].split():
+            achados.setdefault(no_mapa(onde), set()).update(linha["cenarios"].split())
     return achados
 
 
@@ -323,9 +330,45 @@ def correr(nomes: Sequence[str], vezes: int, fio: str, estrito: bool, guardar: P
         "veredito": fechado["estado"], "corridas": corridas, "arquivos": str(guardar.resolve()) if guardar else ""}
 
 
+def o_mapa() -> tuple[int, dict[str, Any]]:
+    if not (linhas := as_linhas_do_mapa()):
+        raise PedidoInvalidoError(f"o mapa não se lê: {contrato.MAPA.name}")
+    return VERDE, {"estados": dict(Counter(linha["estado"] for linha in linhas)), "mapa": linhas}
+
+
+def vocabulario() -> tuple[int, dict[str, Any]]:
+    from bancada import mapa
+
+    linhas = as_linhas_do_mapa()
+    itens = [(a.stem, item) for a in sorted(rodar.CENARIOS.glob("*.json")) for item in ler_cenario(a).roteiro]
+    feitos = {(nome, item.faz) for nome, item in itens if isinstance(item, Passo)}
+    vistos = {(nome, item.canal) for nome, item in itens if isinstance(item, Espera)}
+
+    def dito(nome: str, chaves: int, usos: set[tuple[str, str]]) -> dict[str, Any]:
+        cenarios = sum(usado == nome for _, usado in usos)
+        marcas = [marca for marca, falta in ((SEM_CHAVE, not chaves), (NUNCA_USADO, not cenarios)) if falta]
+        return {"nome": nome, "chaves": chaves, "cenarios": cenarios, "marcas": marcas}
+
+    achadas, faltam = [], {}
+    with fora_da_resposta():
+        for peca in pecas.as_pecas():
+            montada = rodar.juntar([peca])
+            faltam |= montada.faltam
+            achadas.append({
+                "peca": peca,
+                "gestos": [dito(g, sum(g in x["estimulo"].split() for x in linhas), feitos)
+                           for g in sorted({g for mao in montada.estimulos for g in mao.gestos})],
+                "canais": [dito(c, sum(mapa._ve(c, x["olho"].split()) for x in linhas), vistos)
+                           for c in sorted({c for olho in montada.observadores for c in olho.canais})],
+            })
+    return SEM_MEDIDA if faltam else VERDE, {"pecas": achadas, "faltam": faltam}
+
+
 def responder(pedido: argparse.Namespace) -> tuple[int, dict[str, Any]]:
     if pedido.verbo == "conferir":
         return conferir(pedido.base, pedido.recibos)
+    if pedido.verbo == "listar":
+        return vocabulario() if pedido.vocabulario else o_mapa()
     if pedido.verbo == "rodar":
         return correr(pedido.nomes, pedido.vezes, pedido.fio, pedido.estrito, pedido.saida)
     if pedido.verbo == "repetir":
@@ -345,6 +388,8 @@ def main(argumentos: Sequence[str] | None = None) -> int:
     do_repetir.add_argument("--registro", type=Path, metavar="ARQUIVO", required=True)
     do_repetir.add_argument("--ate", metavar="INSTANTE", required=True)
     do_repetir.add_argument("--diario", type=Path, metavar="ARQUIVO", help="traz as esperas candidatas do intervalo")
+    do_listar = verbos.add_parser("listar", help="devolve o mapa do que o Trípode prova, ou as peças e o que cada uma faz e vê")
+    do_listar.add_argument("--vocabulario", action="store_true", help="os gestos e os canais de cada peça")
     do_rodar = verbos.add_parser("rodar", help="roda cenário ou roteiro e devolve o veredito, uma linha por passo")
     do_rodar.add_argument("nomes", nargs="+", metavar="CENÁRIO|ROTEIRO")
     do_rodar.add_argument("--vezes", type=int, default=1)

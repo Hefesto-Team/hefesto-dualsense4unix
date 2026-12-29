@@ -1923,6 +1923,35 @@ def test_tripode_o_rodar_aceita_cenario_e_roteiro_e_devolve_uma_linha_por_passo(
         assert rc == 2 and porque in dito["erro"]
 
 
+def test_tripode_o_listar_devolve_o_mapa_e_o_vocabulario_inteiro(
+        recibo_arvore: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]) -> None:
+    rc, dito = _tripode(capfd, "listar")
+    assert rc == 0 and mapa.em_csv(dito["mapa"]) == contrato.MAPA.read_text(encoding="utf-8")
+    assert sum(dito["estados"].values()) == len(dito["mapa"]) and {"estado", "pares", "conferida"} <= dito["mapa"][0].keys()
+
+    linha = dict.fromkeys(mapa.COLUNAS, "") | {"estimulo": "controle.botao", "olho": "jogo"}
+    (cru := recibo_arvore / "mapa.csv").write_text(mapa.em_csv([linha]))
+    monkeypatch.setattr(contrato, "MAPA", cru)
+    usa = {"id": "um", "prova": ["r"], "nivel": "simulado", "mesa": [],
+           "roteiro": [{"faz": "controle.crc_ruim", "em": 1}, {"canal": "jogo.botao", "igual": 1}]}
+    (recibo_arvore / RECIBO_CENARIO).write_text(json.dumps(usa))
+    rc, dito = _tripode(capfd, "listar", "--vocabulario")
+    assert rc == 0 and [x["peca"] for x in dito["pecas"]] == pecas.as_pecas()
+    todas = rodar.juntar()
+    for tipo, donos in (("gestos", [x.gestos for x in todas.estimulos]), ("canais", [x.canais for x in todas.observadores])):
+        assert sorted(x["nome"] for p in dito["pecas"] for x in p[tipo]) == sorted({n for nomes in donos for n in nomes})
+    gestos, canais = ({x["nome"]: x for p in dito["pecas"] for x in p[tipo]} for tipo in ("gestos", "canais"))
+    assert gestos["controle.botao"] == {"nome": "controle.botao", "chaves": 1, "cenarios": 0, "marcas": ["nunca usado"]}
+    assert gestos["controle.crc_ruim"] == {"nome": "controle.crc_ruim", "chaves": 0, "cenarios": 1, "marcas": ["sem chave"]}
+    assert gestos["controle.perda"]["marcas"] == ["sem chave", "nunca usado"] and canais["jogo.botao"]["marcas"] == []
+
+    monkeypatch.setattr(pecas, "as_pecas", lambda: ["nao_existe"])
+    rc, dito = _tripode(capfd, "listar", "--vocabulario")
+    assert rc == 76 and "nao_existe" in dito["faltam"]
+    cru.unlink()
+    assert _tripode(capfd, "listar")[0] == 2
+
+
 def test_tripode_o_que_so_le_carrega_sem_o_pacote_do_produto(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     shutil.copytree(CASA_RAIZ / "scripts/bancada", tmp_path / "scripts/bancada", ignore=shutil.ignore_patterns("cenarios", "__pycache__"))
     monkeypatch.setattr(contrato, "RAIZ", tmp_path)
