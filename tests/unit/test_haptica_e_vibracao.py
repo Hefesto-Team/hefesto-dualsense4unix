@@ -6619,6 +6619,45 @@ def test_no_produto_o_tocador_conta_com_o_laco_e_a_forca_nova_acorda_a_volta(
     assert len(dono._avisados) == 1
 
 
+def test_no_cabo_o_motor_so_sai_dos_bytes_com_o_portao_aberto_ha_um_tempo(
+    servidor_h15: _ServidorH15, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    agora = [100.0]
+    ditos: list[tuple[str, bool]] = []
+    indice = servidor_h15.nasce(_nome_da_midia())
+    sub = af_h15.AltoFalanteSubsystem()
+    monkeypatch.setattr(af_h15.time, "monotonic", lambda: agora[0])
+    monkeypatch.setattr(afb, "sinks_que_tocam", lambda nomes: set(nomes))
+    sub._backend = SimpleNamespace(set_haptica_de_audio_for=lambda u, sim: ditos.append((u, sim)))
+    sub._cabo = HapticaDoCabo(_Lacos(), relogio=lambda: agora[0])
+    sub._aparelho_de = MappingProxyType({_DONO: _MARCA_H15})
+    sub._endpoints[_MARCA_H15] = SimpleNamespace(module_id=1, nome="no", marca=_MARCA_H15)
+
+    def passada(ganho: float) -> None:
+        sub._cabo.casar({_MARCA_H15: _ROTA}, {_MARCA_H15: ganho})
+        sub._dizer_a_haptica_aos_controles([SimpleNamespace(uniq=_DONO)])
+        sub._fim_da_volta = agora[0]
+
+    passada(0.0)
+    assert ditos == [] and sub._o_som_do_cabo_chega_em is None
+    passada(2.0)
+    assert servidor_h15.motores(indice) == [82570, 82570] and ditos == []
+    assert sub._proximo_prazo(None) == pytest.approx(100.0 + hc.PASSAGEM_DO_PORTAO_S)
+    agora[0] += hc.PASSAGEM_DO_PORTAO_S - 0.1
+    passada(1.0)
+    assert ditos == []
+    agora[0] += 0.1
+    passada(1.0)
+    assert ditos == [(_DONO, True)] and sub._o_som_do_cabo_chega_em is None
+    passada(0.0)
+    assert ditos[1:] == [(_DONO, False)]
+    passada(2.0)
+    assert len(ditos) == 2 and sub._o_som_do_cabo_chega_em is not None
+    agora[0] += hc.PASSAGEM_DO_PORTAO_S
+    passada(2.0)
+    assert ditos[2:] == [(_DONO, True)]
+
+
 def test_fora_da_faixa_o_no_do_cabo_fica_calado() -> None:
     assert hc.volume_dos_motores(-3) == "0.0000"
     assert hc.bruto_do_fator(0) == 0

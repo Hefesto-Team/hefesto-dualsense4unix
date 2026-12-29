@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -24,6 +25,8 @@ CANAIS_DOS_MOTORES = ("rear-left", "rear-right")
 VOLUME_NORMAL = 65536
 
 FOLGA_DO_VOLUME = 64
+
+PASSAGEM_DO_PORTAO_S = 0.5
 
 _LACOS = Lacos(FAMILIA_DO_LACO_DO_CABO)
 
@@ -117,6 +120,7 @@ class HapticaDoCabo:
         pactl: Callable[[list[str]], str | None] | None = None,
         conferir: Callable[[str], str | None] | None = None,
         ler_o_fluxo: Callable[[str], FluxoDoLaco | None] | None = None,
+        relogio: Callable[[], float] = time.monotonic,
     ) -> None:
         self._lacos: Any = lacos if lacos is not None else _LACOS
         self._indice_do_fluxo = indice_do_fluxo
@@ -129,6 +133,8 @@ class HapticaDoCabo:
         self._recusadas: dict[str, RotaDoCabo] = {}
         self._falhas: dict[str, tuple[str, str]] = {}
         self._ganho_dito: set[str] = set()
+        self._relogio = relogio
+        self._abertos_em: dict[str, float] = {}
 
     def aparelhos(self) -> dict[str, RotaDoCabo]:
         return dict(self._rotas)
@@ -138,6 +144,12 @@ class HapticaDoCabo:
             return float(self._motores.get(marca, "0")) > 0
         except ValueError:
             return False
+
+    def falta_ao_som_chegar(self, marca: str) -> float | None:
+        aberto = self._abertos_em.get(marca)
+        if aberto is None or not self.leva_os_motores(marca):
+            return None
+        return max(0.0, aberto + PASSAGEM_DO_PORTAO_S - self._relogio())
 
     def ganho_no_fluxo(self, marca: str, sem_confirmar: float) -> float | None:
         if marca not in self._rotas:
@@ -187,6 +199,10 @@ class HapticaDoCabo:
             self._motores.pop(marca, None)
             if self._aplicar_o_volume(marca, motores, dono=rota.dono, recem_ligado=not ja_estava):
                 self._motores[marca] = motores
+                if self.leva_os_motores(marca):
+                    self._abertos_em.setdefault(marca, self._relogio())
+                    continue
+            self._abertos_em.pop(marca, None)
 
     def _no_do_laco(self, marca: str) -> str:
         return MARCA_DO_LACO_DO_CABO + chave_do_aparelho(marca)
@@ -290,6 +306,7 @@ class HapticaDoCabo:
         if self._rotas.pop(marca, None) is not None:
             logger.info("haptica_do_cabo_laco_solto", controle=marca)
         self._motores.pop(marca, None)
+        self._abertos_em.pop(marca, None)
         self._conferidos.discard(marca)
         self._ganho_dito.discard(marca)
 

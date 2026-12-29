@@ -299,6 +299,7 @@ class _Mesa:
 
 @pytest.fixture
 def mesa(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> _Mesa:
+    from hefesto_dualsense4unix.integrations import haptica_do_cabo
     from hefesto_dualsense4unix.integrations import hidraw_broker_client as broker
 
     _PonteDeMentira.criadas = []
@@ -309,6 +310,7 @@ def mesa(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> _Mesa:
     sub._cabo = HapticaDoCabo(lacos=lacos, conferir=lambda _no: None)
     m = _Mesa(sub=sub, servidor=servidor, lacos=lacos, sysfs=sysfs)
     monkeypatch.setattr(af, "_rodar", servidor)
+    monkeypatch.setattr(haptica_do_cabo, "PASSAGEM_DO_PORTAO_S", 0.0)
     (sysfs / "class" / "hidraw").mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(usb_pai, "RAIZ_HIDRAW", str(sysfs / "class" / "hidraw"))
     porta.todo_pad_tem_porta(monkeypatch)

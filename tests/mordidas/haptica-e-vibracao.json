@@ -637,6 +637,20 @@
    "de": "        return all(self._trocar_a_haptica_da_ponte(u, no, \"\") for u in leem)\n",
    "para": "        return not leem\n",
    "antigos": []
+  },
+  {
+   "o_que": "no cabo, o motor só sai dos bytes com o portão do som aberto há um tempo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/haptica_do_cabo.py",
+   "de": "        return max(0.0, aberto + PASSAGEM_DO_PORTAO_S - self._relogio())\n",
+   "para": "        return 0.0\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a passagem do cabo tem hora marcada: a volta do som acorda quando o som já chegou",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "            futuros.append(self._o_som_do_cabo_chega_em)\n",
+   "para": "            pass\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -646,7 +660,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 377013,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. Em 26/12 entraram os três testes da escuta dos motores, que dizem quando o jogo manda a háptica, e as conferências do piso, da vibração tirada do som e da releitura. Em 27/12, os três testes do destino que a saída diz ao Proton e do fluxo que volta ou se encerra com ela.; Em 26/12/2026, o caso do efeito guardado no computador que só toca no jogo em que foi escolhido: 358590 letras. Em 27/12, o kernel de mentira que recusa o cano maior somou 570. Em 28/12, o teste do ganho que não passa do teto do aparelho quando o jogo manda a vibração forte. Em 28/12, também o teste do pedido de vibração da tela que vai pelo som quando o som do jogo ocupa os motores. Em 29/12, os quatro testes do motor que só sai dos bytes quando a vibração já saiu pela ponte, e que volta a eles quando a ponte cede a vez. Também em 29/12, os três testes do nó da háptica que segue a porta que sai, com o pad refeito e com a ponte calada."
+  "valor": 378690,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. Em 26/12 entraram os três testes da escuta dos motores, que dizem quando o jogo manda a háptica, e as conferências do piso, da vibração tirada do som e da releitura. Em 27/12, os três testes do destino que a saída diz ao Proton e do fluxo que volta ou se encerra com ela.; Em 26/12/2026, o caso do efeito guardado no computador que só toca no jogo em que foi escolhido: 358590 letras. Em 27/12, o kernel de mentira que recusa o cano maior somou 570. Em 28/12, o teste do ganho que não passa do teto do aparelho quando o jogo manda a vibração forte. Em 28/12, também o teste do pedido de vibração da tela que vai pelo som quando o som do jogo ocupa os motores. Em 29/12, os quatro testes do motor que só sai dos bytes quando a vibração já saiu pela ponte, e que volta a eles quando a ponte cede a vez. Também em 29/12, os três testes do nó da háptica que segue a porta que sai, com o pad refeito e com a ponte calada, e o do portão do cabo, que só tira o motor dos bytes meio segundo depois de abrir."
  }
 }

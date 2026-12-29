@@ -667,6 +667,7 @@ class AltoFalanteSubsystem:
     _endpoint_da_ponte: Mapping[str, str] = MappingProxyType({})
     _leva_da_ponte: Mapping[str, bool] = MappingProxyType({})
     _cabo: Any = None
+    _o_som_do_cabo_chega_em: float | None = None
     _ouvidos_das_placas: Mapping[str, Any] = MappingProxyType({})
     _ouvidos_do_radio: Mapping[str, Any] = MappingProxyType({})
     _tocadores: Mapping[str, Any] = MappingProxyType({})
@@ -2341,6 +2342,7 @@ class AltoFalanteSubsystem:
         definir = getattr(self._backend, "set_haptica_de_audio_for", None)
         from hefesto_dualsense4unix.integrations.alto_falante_bt import sinks_que_tocam
 
+        self._o_som_do_cabo_chega_em = None
         caminhos: dict[str, tuple[str, str, str]] = {}
         for controle in controles:
             uniq = str(getattr(controle, "uniq", "") or "")
@@ -2383,7 +2385,7 @@ class AltoFalanteSubsystem:
         if cabo is not None:
             rota = cabo.aparelhos().get(marca)
             if rota is not None and getattr(rota, "dono", "") == chave:
-                return cabo.leva_os_motores(marca) is True
+                return self._o_som_do_cabo_chegou(cabo.falta_ao_som_chegar(marca))
         dono = uniq if uniq in self._pontes else chave
         ponte = self._pontes.get(dono)
         if ponte is None or not self._a_ponte_leva_a_haptica(dono):
@@ -2396,6 +2398,13 @@ class AltoFalanteSubsystem:
             return callable(de_pe) and callable(saiu) and bool(de_pe()) and bool(saiu())
         except Exception:
             return False
+
+    def _o_som_do_cabo_chegou(self, falta: float | None) -> bool:
+        if falta:
+            chega = time.monotonic() + falta
+            antes = self._o_som_do_cabo_chega_em
+            self._o_som_do_cabo_chega_em = chega if antes is None else min(antes, chega)
+        return falta is not None and falta <= 0.0
 
     def _esquecer_a_espera(self, uniq: str) -> None:
         from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
@@ -2936,6 +2945,8 @@ class AltoFalanteSubsystem:
         for uniq in self._esperam_o_gadget:
             _interface, ate = self._a_ancora_ou_ate_quando(uniq)
             futuros.append(time.monotonic() if ate is None else ate)
+        if self._o_som_do_cabo_chega_em is not None:
+            futuros.append(self._o_som_do_cabo_chega_em)
         return min(futuros) if futuros else None
 
     def _ouvir_o_retrato(self) -> None:
