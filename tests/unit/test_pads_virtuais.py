@@ -21009,3 +21009,43 @@ def test_o_lugar_pedido_se_abre_com_o_pad_na_mao_do_jogo_e_a_autoridade_com_o_se
     for _ in range(4):
         ensaio.tique()
     assert ensaio.o_jogo_ve() == {1: UNIQS[0], 2: UNIQS[2], 3: UNIQS[1]}
+
+
+@pytest.mark.usefixtures("config_isolado")
+@pytest.mark.parametrize("transporte", list(VIAS_DO_JOGO))
+def test_a_repintura_de_outro_fio_nao_entra_no_meio_da_troca_pedida(monkeypatch, transporte):
+    ensaio = montar_o_jogo(monkeypatch, 4, transporte)
+    coop, ausente, pediu = ensaio.coop, UNIQS[2], UNIQS[1]
+    ensaio.mesa.levantar(ausente)
+    for _ in range(3):
+        ensaio.tique()
+    nascidos = []
+    descer, promover = coop._derrubar_para_renascer, coop._promote_player
+
+    def repintar_de_fora() -> None:
+        fio = threading.Thread(target=lambda: coop.sync(force=True))
+        fio.start()
+        fio.join(10)
+        assert not fio.is_alive()
+
+    def descer_com_a_repintura_ao_lado(chave, **resto) -> None:
+        descer(chave, **resto)
+        repintar_de_fora()
+
+    def anotar(player) -> None:
+        nascidos.append(player.identity)
+        promover(player)
+
+    monkeypatch.setattr(coop, "_derrubar_para_renascer", descer_com_a_repintura_ao_lado)
+    monkeypatch.setattr(coop, "_promote_player", anotar)
+    _dar_o_numero_pela_tela(ensaio, pediu, 3)
+    repintar_de_fora()
+    assert not nascidos
+    for _ in range(3):
+        ensaio.tique()
+
+    assert nascidos == [ausente, pediu] and coop.quem_espera_no_lugar() == {ausente}
+    ensaio.mesa.sentar(ausente, transporte=VIAS_DO_JOGO[transporte][2])
+    for _ in range(4):
+        ensaio.tique()
+    assert ensaio.o_jogo_ve() == {1: UNIQS[0], 2: ausente, 3: pediu, 4: UNIQS[3]}

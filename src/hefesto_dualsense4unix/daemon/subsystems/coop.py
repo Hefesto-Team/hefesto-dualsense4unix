@@ -318,9 +318,13 @@ class CoopManager:
             self._was_active = False
             self._nos_vistos = None
             self._reler_em = None
+            self._renascem_no_pedido = frozenset()
             self._publicar_a_mesa(None, ativa=False)
             if self._players or self._leds_overridden:
                 self.disable()
+            return
+        if self._renascem_no_pedido and not self._no_fio_do_laco():
+            self._retry_spawn = True
             return
 
         from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
@@ -552,8 +556,9 @@ class CoopManager:
         return self._jogo_com_a_autoridade() and pedidas <= com_pad
 
     def _renascer_no_lugar_pedido(self) -> None:
-        pedidas, self._renascem_no_pedido = self._renascem_no_pedido, frozenset()
+        pedidas = self._renascem_no_pedido
         if not pedidas or not self._trocam_so_entre_secundarios(pedidas):
+            self._renascem_no_pedido = frozenset()
             return
         trocados = [c for c in self._os_pads_proprios() if _so_hex(c) in pedidas]
         trocados.sort(key=lambda c: self._assento_guardado(c) or 0)
@@ -564,6 +569,7 @@ class CoopManager:
         ):
             for chave in trocados:
                 self._isolar(passo, chave, functools.partial(fazer, chave))
+        self._renascem_no_pedido = frozenset()
 
     def _o_posto_segue_o_pedido(self, chaves: frozenset[str]) -> None:
         seguir = getattr(getattr(self._daemon, "controller", None), "seguir_o_numero_pedido", None)
