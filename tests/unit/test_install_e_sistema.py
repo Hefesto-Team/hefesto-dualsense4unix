@@ -17,7 +17,7 @@ from hefesto_dualsense4unix.app.actions import (
 )
 from hefesto_dualsense4unix.interface import atualizacoes as tela, conexoes, pacotes
 from hefesto_dualsense4unix.utils import (
-    maquina, maquina as modulo, o_que_se_baixa as tabela, repo_files,
+    maquina, maquina as modulo, memoria_dos_controles as memoria, o_que_se_baixa as tabela, repo_files,
     systemctl_do_usuario as porta, xdg_paths,
 )
 import structlog
@@ -8768,6 +8768,40 @@ def test_nada_baixado_fica_sem_dono_e_sem_prazo():
         assert b.prazo.strip()
         assert b.apaga or b.fica_porque.strip()
         assert not (b.sobra and b.apaga is None)
+
+
+SEM_LINHA_PROPRIA = {
+    "mora na pasta de configuração, que o --purge-config leva inteira ao backup": """
+        controllers.json controller_masks.json maquina.json zeros-dos-sensores.json session.json active_profile.txt
+        ultimo_jogo.json paused.flag freestyle_ligado.flag session-antes-da-escolha.json autoswitch_locked.flag
+        native_mode.flag mouse_emulation.flag keyboard_emulation.flag navegacao_interna.flag arranjo_do_desktop.json
+        big_picture.flag plugins.flag metrics.flag gamepad_emulation.flag gamepad_disabled.flag gamepad_caminho.flag
+        coop_disabled.flag coop_enabled.flag DESLIGADO-pela-chave.flag gui_preferences.json
+        launch_dialog_dismissed.json jogos_fora_do_pino.txt jogos_sem_wrapper.txt lista_de_exclusao.json
+        camadas_da_steam_fora.env opcoes_por_jogo.txt steam_input_apps.txt mods.json mods-de-fabrica.json opcoes.json
+        por-jogo.json opcoes-de-agora.json atalhos-dos-lancadores.json atualizador.json memoria_dos_jogos.json
+        peso_da_mira_dos_jogos.json""",
+    "mora na pasta de execução, que some no fim da sessão": """
+        dono-do-p1 teclado-na-tela.json daemon.pid radio.lock cosmic_tray_warned.flag bandeja.vez abrir-do-lancador
+        runtime mods.sock mods-estado.json vigia-do-laco.json""",
+    "mora dentro de uma pasta que tem linha": """
+        freestyle.json meu_perfil.json personalizado.json vitrine.json desfazer.log diario.log preparo.log
+        python-sem-roda.json python-provado.txt LICENCA-DA-ORIGEM.txt caminhos.conf ritmo.conf
+        .hefesto-proton-pin.json""",
+    "é peça do install, que o recibo e o desinstalar tiram": """
+        51-hefesto-dualsense-no-default-source.conf 54-hefesto-dualsense-alto-falante-nunca-dorme.conf
+        55-hefesto-quem-ve-o-que.conf hefesto-btusb-no-autosuspend.conf DualSense-HiFi.conf""",
+    "o produto não o grava no PC de quem usa": """
+        indice.json hefesto-mod.json winevulkan.json PROVA-DA-FOTO.txt DualSense-PS5-HiFi.conf""",
+}
+
+
+def test_todo_arquivo_que_a_memoria_conhece_tem_linha_com_dono_ou_motivo():
+    linhas = [b.caminho for b in (*tabela.BAIXADOS, *tabela.CRIADOS_EM_USO)]
+    conhecidos = {Path(nome).name for nome in memoria.CLASSIFICACAO}
+    isentos = [nome for nomes in SEM_LINHA_PROPRIA.values() for nome in nomes.split()]
+    com_linha = {n for n in conhecidos if any(fnmatch.fnmatch(n, c) or n in c.split("/") for c in linhas)}
+    assert conhecidos - com_linha == set(isentos) and len(isentos) == len(set(isentos))
 
 
 def test_os_nomes_nao_se_repetem():

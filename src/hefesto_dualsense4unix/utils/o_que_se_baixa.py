@@ -291,6 +291,10 @@ BAIXADOS: tuple[Baixado, ...] = (
 _O_LAR = "scripts/lib/o_lar_do_install.sh"
 _INTEGRACOES = "src/hefesto_dualsense4unix/integrations"
 _VIGIA = f"{_INTEGRACOES}/vigia_do_jogo_novo.py"
+_SHADERS = f"{_INTEGRACOES}/shaders_da_steam.py"
+_ATUALIZACOES = "src/hefesto_dualsense4unix/app/actions/atualizador.py"
+_VERSAO = "src/hefesto_dualsense4unix/app/actions/versao_ao_abrir.py"
+_EXTENSOES = "src/hefesto_dualsense4unix/mods/instalador.py"
 _ENQUANTO_INSTALADO = "enquanto o produto estiver instalado"
 _HISTORICO = "é o histórico de quem usa; sai no --purge-config"
 
@@ -305,6 +309,11 @@ def _do_estado(
 ) -> Baixado:
     quem = ("uninstall.sh", apaga)
     return Baixado(nome, baixa, "estado", caminho, quem, prazo, fica_porque=fica_porque)
+
+
+def _vai_ao_backup(nome: str, caminho: str, baixa: tuple[str, str]) -> Baixado:
+    return _do_estado(nome, caminho, baixa, 'log "guardando ${_sobra} no backup',
+                      "até o --purge-config, que o leva ao backup")
 
 
 CRIADOS_EM_USO: tuple[Baixado, ...] = (
@@ -364,6 +373,59 @@ CRIADOS_EM_USO: tuple[Baixado, ...] = (
     _do_estado("o diário do rádio", "radio-diario.jsonl",
                (f"{_INTEGRACOES}/diario_do_radio.py", "NOME_DO_DIARIO ="),
                'rm -f "${_diario_sessao}"', fica_porque=_HISTORICO),
+    _do_estado("o diário do USB", "usb-diario.jsonl",
+               (f"{_INTEGRACOES}/diario_do_usb.py", "NOME_DO_DIARIO ="),
+               '"${ESTADO_DO_RADIO}/usb-diario.jsonl.1"',
+               "512 KiB e a geração anterior, até o --purge-config", _HISTORICO),
+    _do_estado("os aparelhos já vistos no USB", "usb-vistos.json",
+               (f"{_INTEGRACOES}/diario_do_usb.py", "NOME_DOS_VISTOS ="),
+               '"${ESTADO_DO_RADIO}/usb-vistos.json"',
+               "os 256 últimos, até o --purge-config", _HISTORICO),
+    Baixado(
+        nome="o registro do Proton pinado",
+        baixa=(_PROTON, "LOCK_STATE_BASENAME ="),
+        raiz="estado",
+        caminho="proton-pin-lock.json",
+        apaga=(_PROTON, "state.unlink(missing_ok=True)"),
+        prazo="até o Proton pinado se destravar",
+    ),
+    Baixado(
+        nome="o registro do pré-cache de shaders",
+        baixa=(_SHADERS, "ESTADO_BASENAME ="),
+        raiz="estado",
+        caminho="shaders-da-steam.json",
+        apaga=(_SHADERS, "estado_path(home).unlink(missing_ok=True)"),
+        prazo="até o pré-cache voltar",
+    ),
+    _vai_ao_backup("a conferência do atualizador", "atualizador-conferencia.json",
+                   (_ATUALIZACOES, "ARQUIVO_DA_CONFERENCIA =")),
+    _vai_ao_backup("o andamento do atualizador", "atualizador-andamento.json",
+                   (_ATUALIZACOES, "ARQUIVO_DO_ANDAMENTO =")),
+    _vai_ao_backup("as versões anteriores das peças", "atualizador-anteriores.json",
+                   (_ATUALIZACOES, "ARQUIVO_DAS_ANTERIORES =")),
+    _vai_ao_backup("as peças que já estão na versão nova", "atualizador-ja-esta.json",
+                   (_ATUALIZACOES, "ARQUIVO_DO_QUE_JA_ESTA =")),
+    _vai_ao_backup("o registro das atualizações", "atualizador.log",
+                   (_ATUALIZACOES, "def _girar_o_registro")),
+    _vai_ao_backup("a conferência da última baixada", "versao-baixada.json",
+                   (_VERSAO, "ARQUIVO_DA_BAIXA =")),
+    _vai_ao_backup("a versão de antes do último avanço", "versao-anterior.json",
+                   (_VERSAO, "ARQUIVO_DA_ANTERIOR =")),
+    _vai_ao_backup("o aviso da cura desfeita", "curas-avisadas.json",
+                   (f"{_INTEGRACOES}/curas_da_casa.py", "ARQUIVO_DO_AVISO =")),
+    _vai_ao_backup("a ficha da captura da tela", "tela-do-portal.ficha",
+                   (f"{_INTEGRACOES}/tela_do_jogo.py", '"tela-do-portal.ficha"')),
+    _vai_ao_backup("as pilhas das paradas do serviço", "pilhas",
+                   ("src/hefesto_dualsense4unix/daemon/subsystems/vigia_do_laco.py",
+                    "TETO_DAS_PILHAS_BYTES =")),
+    _vai_ao_backup("o diário dos gestos das extensões", "gestos-das-extensoes.log",
+                   (_EXTENSOES, "TETO_DO_DIARIO_DOS_GESTOS_BYTES =")),
+    _vai_ao_backup("a sonda do pasta", "sonda-do-pasta.json",
+                   ("src/hefesto_dualsense4unix/mods/supervisor.py", "SONDA_DO_PASTA =")),
+    _do_estado("os dados e os diários das extensões", "mods",
+               ("src/hefesto_dualsense4unix/utils/xdg_paths.py", "def mods_dados_dir"),
+               "guardando os dados das extensões ${_sobra} no backup",
+               "até o --purge-config, que os leva ao backup"),
     Baixado(
         nome="o registro das versões de antes de cada peça",
         baixa=("install.sh", "VERSOES-ANTERIORES.txt"),
@@ -372,6 +434,14 @@ CRIADOS_EM_USO: tuple[Baixado, ...] = (
         apaga=_PURGA_DO_CACHE,
         prazo="até o --purge-config, que o leva ao backup",
         fica_porque="é por ele que os --restore-* acham a versão de antes de cada pacote",
+    ),
+    Baixado(
+        nome="os sinais de cada arquivo de jogo",
+        baixa=(f"{_INTEGRACOES}/ficha_declarada.py", "_NOME_DOS_SINAIS ="),
+        raiz="cache",
+        caminho="sinais-dos-arquivos.json",
+        apaga=_PURGA_DO_CACHE,
+        prazo="até o --purge-config",
     ),
     Baixado(
         nome="os ajustes do vigia do jogo novo",
