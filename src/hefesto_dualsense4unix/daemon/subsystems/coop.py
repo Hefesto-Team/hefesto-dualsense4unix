@@ -91,6 +91,7 @@ def calibration_cache(daemon: Any) -> dict[str, bytes]:
 
 
 _RELOGIO_DO_DE_FORA_TENTA_S = 10.0
+_O_PEDIDO_ESPERA_OS_PADS_S = 10.0
 
 
 @dataclass
@@ -124,7 +125,7 @@ class CoopManager:
     _fio_do_laco: int | None = None
     _ordem_pendente: bool = False
     _fila_do_nascimento: tuple[str, ...] = ()
-    _renascem_no_pedido: frozenset[str] = frozenset()
+    _renascem_ate: float | None = None
     a_foto_espera_os_pads: bool = False
     _enumerando: Any = None
     _nascendo: tuple[str, _SecondaryPlayer | None, Any] | None = None
@@ -318,12 +319,12 @@ class CoopManager:
             self._was_active = False
             self._nos_vistos = None
             self._reler_em = None
-            self._renascem_no_pedido = frozenset()
+            self._renascem_ate = None
             self._publicar_a_mesa(None, ativa=False)
             if self._players or self._leds_overridden:
                 self.disable()
             return
-        if self._renascem_no_pedido and not self._no_fio_do_laco():
+        if self._renascem_ate is not None and not self._no_fio_do_laco():
             self._retry_spawn = True
             return
 
@@ -337,7 +338,8 @@ class CoopManager:
         self._arrumar_a_mesa_antes_da_ordem()
         self._renascer_no_lugar_pedido()
         self._promote_pending()
-        self._corrigir_a_ordem()
+        if self._renascem_ate is None:
+            self._corrigir_a_ordem()
         retry_needed = self._retry_spawn
         self._retry_spawn = False
         grab_degraded = any(
@@ -541,35 +543,89 @@ class CoopManager:
 
     def o_numero_pedido_pela_tela(self, chaves: Iterable[str]) -> None:
         pedidas = frozenset(h for h in (_so_hex(str(c)) for c in chaves) if h)
+        self._lembrar_a_calibracao_do_p1()
         self._o_posto_segue_o_pedido(pedidas)
-        esperam = sorted(i for i in self.quem_espera_no_lugar() if _so_hex(i) in pedidas)
-        if esperam and self._trocam_so_entre_secundarios(pedidas):
-            self._renascem_no_pedido = pedidas
-            self._adiantar_a_passada()
-            return
-        for identity in esperam:
+        no_jogo = self._jogo_com_a_autoridade()
+        for identity in sorted(self.quem_espera_no_lugar()):
+            if _so_hex(identity) not in pedidas or (
+                no_jogo and (self._assento_guardado(identity) or 0) > 1
+            ):
+                continue
             logger.info("coop_lugar_passa_no_pedido", identity=identity)
             self._isolar("pedido", identity, functools.partial(self._teardown_player, identity))
+        if no_jogo and (self.quem_espera_no_lugar() or self._ausentes_por_assento()):
+            self._renascem_ate = time.monotonic() + _O_PEDIDO_ESPERA_OS_PADS_S
+            self._adiantar_a_passada()
 
-    def _trocam_so_entre_secundarios(self, pedidas: frozenset[str]) -> bool:
-        com_pad = {_so_hex(chave) for chave in self._os_pads_proprios()}
-        return self._jogo_com_a_autoridade() and pedidas <= com_pad
+    def _ausentes_por_assento(self) -> dict[int, str]:
+        guardados = getattr(getattr(self._daemon, "identity_registry", None), "guardados", None)
+        fora = guardados() if callable(guardados) else ()
+        return {
+            assento: chave for chave in fora
+            if chave not in self._players and len(_so_hex(chave)) == 12
+            and (assento := self._assento_guardado(chave)) is not None
+        }
+
+    def _falta_um_pad(self) -> bool:
+        vistos = set(self._nos_vistos.dualsenses) if self._nos_vistos is not None else set()
+        return (
+            self._nascendo is not None
+            or bool(self._fila_do_nascimento)
+            or any(p.vpad is None or p.cedido_ao_primario for p in self._players.values())
+            or bool(vistos - {self._primary_identity()} - set(self._players))
+        )
+
+    def _lembrar_a_calibracao_do_p1(self) -> None:
+        dono = self._primary_identity()
+        calib = getattr(getattr(self._daemon, "_gamepad_device", None), "calibration_0x05", None)
+        if dono is not None and isinstance(calib, bytes) and calib:
+            calibration_cache(self._daemon).setdefault(dono, calib)
 
     def _renascer_no_lugar_pedido(self) -> None:
-        pedidas = self._renascem_no_pedido
-        if not pedidas or not self._trocam_so_entre_secundarios(pedidas):
-            self._renascem_no_pedido = frozenset()
+        if self._renascem_ate is None or not self._no_fio_do_laco():
             return
-        trocados = [c for c in self._os_pads_proprios() if _so_hex(c) in pedidas]
-        trocados.sort(key=lambda c: self._assento_guardado(c) or 0)
-        logger.info("coop_lugares_trocam_no_pedido", ordem=trocados)
-        for passo, fazer in (
-            ("descer", self._derrubar_para_renascer),
-            ("renascer", lambda c: self._promote_player(self._players[c])),
-        ):
-            for chave in trocados:
-                self._isolar(passo, chave, functools.partial(fazer, chave))
-        self._renascem_no_pedido = frozenset()
+        if not self._jogo_com_a_autoridade() or time.monotonic() > self._renascem_ate:
+            self._renascem_ate = None
+            return
+        if self._falta_um_pad() or not self._trocar_os_pads_de_lugar():
+            self._retry_spawn = True
+            return
+        self._renascem_ate = None
+
+    def _trocar_os_pads_de_lugar(self) -> bool:
+        trocam = {
+            chave: assento for lugar, chave in self._mesa_do_jogo.items()
+            if chave != _CHAVE_DO_P1
+            and (assento := self._assento_guardado(chave)) not in (None, lugar + 1)
+        }
+        if 1 in trocam.values():
+            return False
+        ficam = {n + 1 for n, chave in self._mesa_do_jogo.items() if chave not in trocam}
+        ausentes = self._ausentes_por_assento()
+        vagos = set(range(1, max(trocam.values(), default=0))) - ficam - set(trocam.values())
+        if not trocam or ficam & set(trocam.values()) or not vagos <= set(ausentes):
+            return True
+        guardam = {ausentes[n]: n for n in vagos}
+        if not all([self._calibration_pronta(chave)[0] for chave in guardam]):
+            return False
+        for chave in trocam:
+            self._isolar("descer", chave, functools.partial(self._derrubar_para_renascer, chave))
+        for chave in guardam:
+            self._players[chave] = self._jogador_de_fora_da_mesa(chave)
+        ordem = sorted([*trocam, *guardam], key={**trocam, **guardam}.__getitem__)
+        logger.info("coop_lugares_trocam_no_pedido", ordem=ordem, guardam=sorted(guardam))
+        for chave in ordem:
+            self._isolar("renascer", chave, functools.partial(
+                self._promote_player, self._players[chave]))
+        return True
+
+    def _jogador_de_fora_da_mesa(self, identity: str) -> _SecondaryPlayer:
+        from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
+
+        return _SecondaryPlayer(
+            identity=identity, evdev_path="", reader=EvdevReader(target_uniq=identity),
+            player_index=self._next_player_index(), a_espera=True,
+        )
 
     def _o_posto_segue_o_pedido(self, chaves: frozenset[str]) -> None:
         seguir = getattr(getattr(self._daemon, "controller", None), "seguir_o_numero_pedido", None)
@@ -2377,10 +2433,13 @@ class CoopManager:
         )
 
     def _reabrir_no_lugar(self, player: _SecondaryPlayer, no: str) -> None:
-        if _so_tem_o_caminho(player):
+        if _so_tem_o_caminho(player) or not player.evdev_path:
             from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
 
-            player.reader = EvdevReader(device_path=Path(no), target_uniq=None)
+            player.reader = EvdevReader(
+                device_path=Path(no),
+                target_uniq=None if _so_tem_o_caminho(player) else player.identity,
+            )
             if not player.reader.start():
                 self._tentar_de_novo("coop_player_reader_unavailable", player.identity, no)
                 return
@@ -2388,7 +2447,7 @@ class CoopManager:
             player.reader.o_no_voltou(Path(no))
         if not player.reader.set_grab(True):
             self._tentar_de_novo("coop_player_grab_refused", player.identity, no)
-            if _so_tem_o_caminho(player):
+            if _so_tem_o_caminho(player) or not player.evdev_path:
                 player.reader.stop()
             return
         self._recusas_ditas = frozenset(r for r in self._recusas_ditas if r[1] != player.identity)

@@ -132,6 +132,9 @@ from tests.unit.apoio_uhid_replica import (
     _BLOCO_L, _BLOCO_R, _Sinks, _edge_report, _output_event, _pad_em_sessao,
 )
 from tests.unit.apoio_uhid_replica import fake_uhid  # noqa: F401
+from tests.unit.apoio_coop_ensaio_de_queda_do_primario import (
+    _LeitorDeSecundario as _LeitorDeSecundarioDoEnsaio,
+)
 from tests.unit.apoio_o_jogo_espera_a_carta_do_lugar_guardado import (
     MATRIZ, MesaDoJogo, Relogio, TRANSPORTES as VIAS_DO_JOGO, UNIQS, montar as montar_o_jogo,
 )
@@ -21034,6 +21037,7 @@ def test_a_repintura_de_outro_fio_nao_entra_no_meio_da_troca_pedida(monkeypatch,
 
     def anotar(player) -> None:
         nascidos.append(player.identity)
+        repintar_de_fora()
         promover(player)
 
     monkeypatch.setattr(coop, "_derrubar_para_renascer", descer_com_a_repintura_ao_lado)
@@ -21049,3 +21053,108 @@ def test_a_repintura_de_outro_fio_nao_entra_no_meio_da_troca_pedida(monkeypatch,
     for _ in range(4):
         ensaio.tique()
     assert ensaio.o_jogo_ve() == {1: UNIQS[0], 2: ausente, 3: pediu, 4: UNIQS[3]}
+
+
+@pytest.mark.usefixtures("config_isolado")
+@pytest.mark.parametrize("ritmo", ["juntos", "no-meio-do-nascimento", "um-de-cada-vez", "o-posto-atrasa"])
+@pytest.mark.parametrize("transporte", list(VIAS_DO_JOGO))
+@pytest.mark.parametrize(
+    ("quantos", "fora", "pedidos"),
+    [
+        (3, 1, [(2, 1), (3, 1)]), (4, 1, [(2, 1), (3, 4)]), (4, 1, [(3, 4), (4, 2)]),
+        (4, 2, [(3, 2), (3, 4)]), (4, 2, [(1, 3), (4, 2)]), (4, 3, [(4, 3), (1, 2)]),
+        (4, 1, [(3, 1), (4, 1)]),
+    ],
+)
+def test_dois_numeros_trocados_em_seguida_com_um_controle_fora_valem_no_jogo(
+    monkeypatch, quantos, fora, pedidos, transporte, ritmo
+):
+    ensaio = montar_o_jogo(monkeypatch, quantos, transporte)
+    ausente = UNIQS[fora - 1]
+    ensaio.mesa.levantar(ausente)
+    for _ in range(3):
+        ensaio.tique()
+    fio = ensaio.daemon._fio_de_nascimento = _FioNaMao()
+    if ritmo == "o-posto-atrasa" and fora != 1:
+        ensaio.inst.seguir_o_numero_pedido = lambda _uniqs: False
+
+    def nascem_todos() -> None:
+        for _ in range(12):
+            ensaio.tique()
+            if fio.espera:
+                fio.nasce_um()
+        assert not fio.espera
+
+    for quem, numero in pedidos:
+        _dar_o_numero_pela_tela(ensaio, UNIQS[quem - 1], numero)
+        if ritmo == "um-de-cada-vez":
+            nascem_todos()
+        elif ritmo == "no-meio-do-nascimento":
+            ensaio.tique()
+        elif ritmo == "o-posto-atrasa":
+            ensaio.coop.sync(force=True)
+    nascem_todos()
+    ensaio.o_jogo_segue_a_tela()
+    antes = {n: u for n, u in ensaio.o_jogo_ve().items() if u not in (None, ausente)}
+    pads = {u: ensaio.vpad_de(u) for u in antes.values()}
+
+    ensaio.mesa.sentar(ausente, transporte=VIAS_DO_JOGO[transporte][fora - 1])
+    nascem_todos()
+    ensaio.o_jogo_segue_a_tela()
+    assert len(ensaio.o_jogo_ve()) == quantos
+    assert {n: u for n, u in ensaio.o_jogo_ve().items() if u != ausente} == antes
+    assert all(ensaio.vpad_de(u) is pad for u, pad in pads.items())
+
+
+@pytest.mark.usefixtures("config_isolado")
+@pytest.mark.parametrize("transporte", list(VIAS_DO_JOGO))
+def test_o_um_que_saiu_e_perdeu_o_posto_guarda_o_lugar_com_a_calibracao_dele(
+    monkeypatch, transporte
+):
+    ensaio = montar_o_jogo(monkeypatch, 3, transporte)
+    um, dois, tres = UNIQS[:3]
+    ensaio.vpad_do_p1.calibration_0x05 = b"a-do-um"
+    ensaio.mesa.levantar(um)
+    for _ in range(3):
+        ensaio.tique()
+    fio = ensaio.daemon._fio_de_nascimento = _FioNaMao()
+    _dar_o_numero_pela_tela(ensaio, dois, 1)
+    ensaio.tique()
+    _dar_o_numero_pela_tela(ensaio, tres, 1)
+    calibracoes = {}
+    for _ in range(8):
+        ensaio.tique()
+        if fio.espera:
+            kwargs = fio.espera[0][2]
+            calibracoes[kwargs["identity"]] = kwargs["calibration_0x05"]
+            fio.nasce_um()
+    assert calibracoes[um] == b"a-do-um"
+    assert ensaio.coop.quem_espera_no_lugar() == {um}
+
+    ligados = []
+    ligar = _LeitorDeSecundarioDoEnsaio.start
+    monkeypatch.setattr(
+        _LeitorDeSecundarioDoEnsaio, "start", lambda eu: ligados.append(eu.node) or ligar(eu))
+    no = ensaio.mesa.sentar(um, transporte=VIAS_DO_JOGO[transporte][0])
+    for _ in range(4):
+        ensaio.tique()
+    assert ligados == [no] and not ensaio.coop.quem_espera_no_lugar()
+    assert ensaio.o_jogo_ve() == {1: tres, 2: um, 3: dois}
+
+
+@pytest.mark.usefixtures("config_isolado")
+def test_o_pad_que_nao_nasce_nao_segura_a_troca_de_lugares_para_sempre(monkeypatch):
+    monkeypatch.setattr(coop_mod, "_O_PEDIDO_ESPERA_OS_PADS_S", 0.05)
+    ensaio = montar_o_jogo(monkeypatch, 4)
+    ensaio.mesa.levantar(UNIQS[2])
+    for _ in range(3):
+        ensaio.tique()
+    fio = ensaio.daemon._fio_de_nascimento = _FioNaMao()
+    _dar_o_numero_pela_tela(ensaio, UNIQS[1], 3)
+    ensaio.tique()
+    _dar_o_numero_pela_tela(ensaio, UNIQS[1], 4)
+    ensaio.tique()
+    assert fio.espera and ensaio.coop._renascem_ate is not None
+    time.sleep(0.06)
+    ensaio.tique()
+    assert ensaio.coop._renascem_ate is None

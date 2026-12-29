@@ -225,6 +225,10 @@ class MesaDoJogo:
             self._nascer_vpad,
         )
         monkeypatch.setattr("hefesto_dualsense4unix.core.sysfs_leds.discover", lambda: {})
+        monkeypatch.setattr(
+            "hefesto_dualsense4unix.core.physical_report_reader.PhysicalReportReader.start",
+            lambda _self: None,
+        )
 
     def _nascer_vpad(
         self, _flavor: Any, *, player: int = 1, identity: str | None = None, **_kw: Any
