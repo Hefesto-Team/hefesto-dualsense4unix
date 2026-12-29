@@ -384,8 +384,8 @@
   {
    "o_que": "o byte nulo na saída esconde da segunda volta o teste que caiu",
    "arquivo": "scripts/rodar-a-suite.sh",
-   "de": "grep -aoE '^(FAILED|ERROR) [^ []+'",
-   "para": "grep -oE '^(FAILED|ERROR) [^ []+'",
+   "de": "  grep -aoE '^(FAILED|ERROR) [^ []+' \"$lote.log\" | cut -d' ' -f2 | awk '!visto[$0]++' > \"$lote.outra-vez\"\n",
+   "para": "  grep -oE '^(FAILED|ERROR) [^ []+' \"$lote.log\" | cut -d' ' -f2 | awk '!visto[$0]++' > \"$lote.outra-vez\"\n",
    "antigos": []
   },
   {
@@ -405,8 +405,8 @@
   {
    "o_que": "o byte nulo na saída zera a conta de testes verdes",
    "arquivo": "scripts/rodar-a-suite.sh",
-   "de": "grep -aoE '[0-9]+ passed'",
-   "para": "grep -oE '[0-9]+ passed'",
+   "de": "passaram=$(cat \"$PASTA\"/lote-*.log | grep -aoE '[0-9]+ passed' | awk '{s += $1} END {print s + 0}')\n",
+   "para": "passaram=$(cat \"$PASTA\"/lote-*.log | grep -oE '[0-9]+ passed' | awk '{s += $1} END {print s + 0}')\n",
    "antigos": []
   }
  ],
