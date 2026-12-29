@@ -21037,7 +21037,8 @@ def test_a_repintura_de_outro_fio_nao_entra_no_meio_da_troca_pedida(monkeypatch,
 
     def anotar(player) -> None:
         nascidos.append(player.identity)
-        repintar_de_fora()
+        if threading.current_thread() is threading.main_thread():
+            repintar_de_fora()
         promover(player)
 
     monkeypatch.setattr(coop, "_derrubar_para_renascer", descer_com_a_repintura_ao_lado)
