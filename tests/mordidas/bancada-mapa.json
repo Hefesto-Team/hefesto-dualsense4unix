@@ -338,6 +338,13 @@
    "de": "\"scripts/bancada/controle.py\", \"scripts/bancada/gravacoes/corpos.json\")",
    "para": "\"scripts/bancada/gravacoes/corpos.json\")",
    "antigos": []
+  },
+  {
+   "o_que": "só a conferência verde, com as três voltas, faz o par Fiel",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "(recibo := recibos.get((nome, APARELHO))) and e_verde(recibo):",
+   "para": "(recibo := recibos.get((nome, APARELHO))):",
+   "antigos": []
   }
  ]
 }
