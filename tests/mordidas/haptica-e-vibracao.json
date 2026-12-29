@@ -567,6 +567,41 @@
    "de": "        return levar(dono, weak, strong) is True\n",
    "para": "        return False\n",
    "antigos": []
+  },
+  {
+   "o_que": "o motor só sai dos bytes quando a vibração já saiu pela ponte do rádio",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "            return callable(de_pe) and callable(saiu) and bool(de_pe()) and bool(saiu())\n",
+   "para": "            return callable(de_pe) and bool(de_pe())\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a ponte que cede a vez ao governador do rádio devolve o motor aos bytes",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
+   "de": "                self.contagem.quadros_cedidos_ao_governador += 1\n                self._anotar_a_haptica(report, saiu=False)\n",
+   "para": "                self.contagem.quadros_cedidos_ao_governador += 1\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o soluço do nó da háptica não manda silêncio ao motor enquanto o jogo pede vibração",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
+   "de": "        if self.pede_vibracao is not None and self.pede_vibracao():\n",
+   "para": "        if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a parada do motor que já vibra pelo som não volta aos bytes",
+   "arquivo": "src/hefesto_dualsense4unix/core/backend_pydualsense.py",
+   "de": "        if not rumble_asserted or self._haptica_de_audio:\n",
+   "para": "        if not rumble_asserted:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o motor volta aos bytes com o nível do jogo já reposto",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "        if saem and controles:\n            self._conferir_o_rumble()\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -576,7 +611,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 368404,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. Em 26/12 entraram os três testes da escuta dos motores, que dizem quando o jogo manda a háptica, e as conferências do piso, da vibração tirada do som e da releitura. Em 27/12, os três testes do destino que a saída diz ao Proton e do fluxo que volta ou se encerra com ela.; Em 26/12/2026, o caso do efeito guardado no computador que só toca no jogo em que foi escolhido: 358590 letras. Em 27/12, o kernel de mentira que recusa o cano maior somou 570. Em 28/12, o teste do ganho que não passa do teto do aparelho quando o jogo manda a vibração forte. Em 28/12, também o teste do pedido de vibração da tela que vai pelo som quando o som do jogo ocupa os motores."
+  "valor": 372719,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. Em 26/12 entraram os três testes da escuta dos motores, que dizem quando o jogo manda a háptica, e as conferências do piso, da vibração tirada do som e da releitura. Em 27/12, os três testes do destino que a saída diz ao Proton e do fluxo que volta ou se encerra com ela.; Em 26/12/2026, o caso do efeito guardado no computador que só toca no jogo em que foi escolhido: 358590 letras. Em 27/12, o kernel de mentira que recusa o cano maior somou 570. Em 28/12, o teste do ganho que não passa do teto do aparelho quando o jogo manda a vibração forte. Em 28/12, também o teste do pedido de vibração da tela que vai pelo som quando o som do jogo ocupa os motores. Em 29/12, os quatro testes do motor que só sai dos bytes quando a vibração já saiu pela ponte, e que volta a eles quando a ponte cede a vez."
  }
 }

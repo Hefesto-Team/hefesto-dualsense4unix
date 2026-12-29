@@ -1519,10 +1519,7 @@ class _PinnedPyDualSense(LuzComOMotor, pydualsense):  # type: ignore[misc]
             flag1 &= ~rep.VALID_FLAG1_POWER_SAVE_CONTROL_ENABLE
         if mic_led is None:
             flag1 &= ~rep.VALID_FLAG1_MIC_MUTE_LED_CONTROL_ENABLE
-        vibra_pelo_audio = bool(
-            self._haptica_de_audio and (self.leftMotor or self.rightMotor)
-        )
-        if not rumble_asserted or vibra_pelo_audio:
+        if not rumble_asserted or self._haptica_de_audio:
             flag0 &= ~(
                 rep.VALID_FLAG0_COMPATIBLE_VIBRATION | rep.VALID_FLAG0_HAPTICS_SELECT
             )

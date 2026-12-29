@@ -450,6 +450,7 @@ QUADROS_GUARDADOS_PELO_CONTROLE = 17
 TETO_ANTES_DO_CODIFICADOR = round(32767 * 10 ** (-1 / 20))
 PICO_QUE_NAO_SE_SENTE = 1
 BLOCOS_DA_CAUDA_DA_HAPTICA = 8
+CEDIDOS_QUE_CALAM_A_HAPTICA = 4
 
 
 def degrau_que_cabe(bytes_dos_blocos: int, *, com_som: bool) -> int:
@@ -1347,6 +1348,8 @@ class BombaDeSomPeloRadio:
         ganho_da_haptica: float | Callable[[], float] = 1.0,
         separador_do_som: Any = None,
         uniq: str = "",
+        ao_sair_a_haptica: Callable[[], object] | None = None,
+        pede_vibracao: Callable[[], bool] | None = None,
     ) -> None:
         if common is not None and len(common) != COMMON_LEN:
             raise ValueError(
@@ -1388,6 +1391,11 @@ class BombaDeSomPeloRadio:
         self.contagem = ContagemDaBomba()
         self.separador_do_som = separador_do_som
         self._trocas_da_haptica: deque[PedidoDeTrocaDaHaptica] = deque()
+        self.ao_sair_a_haptica = ao_sair_a_haptica
+        self.pede_vibracao = pede_vibracao
+        self.a_haptica_saiu = False
+        self._com_vibracao: bytes | None = None
+        self._cedidos_da_haptica = 0
 
     def pedir_a_troca_da_haptica(
         self, fonte: Callable[[int], bytes] | None
@@ -1413,6 +1421,8 @@ class BombaDeSomPeloRadio:
             self._blocos.clear()
             self._frentes.clear()
             self._frente_do_quadro = b""
+            self.a_haptica_saiu = False
+            self._com_vibracao = None
             aplicada.set()
 
     def quer_o_microfone(self) -> bool:
@@ -1505,6 +1515,8 @@ class BombaDeSomPeloRadio:
             tag_som=self.tag_audio,
         )
         self.contagem.reports_montados += 1
+        vibra = bloco is not None and pico_do_bloco(bloco) > PICO_QUE_NAO_SE_SENTE
+        self._com_vibracao = report if vibra else None
         if self._a_repor:
             self._a_repor.append(report)
             return self._a_repor.popleft()
@@ -1614,6 +1626,8 @@ class BombaDeSomPeloRadio:
             self._cauda_da_haptica -= 1
             self._haptica_com_sinal = True
             return haptico
+        if self.pede_vibracao is not None and self.pede_vibracao():
+            return None
         if self._haptica_com_sinal or not self.so_com_sinal:
             self._haptica_com_sinal = False
             return bloco_de_silencio()
@@ -1654,6 +1668,17 @@ class BombaDeSomPeloRadio:
     def intervalo_de_envio_s(self) -> float:
         return INTERVALO_DE_ENVIO_035
 
+    def _anotar_a_haptica(self, report: bytes, *, saiu: bool) -> None:
+        if report is not self._com_vibracao:
+            return
+        self._cedidos_da_haptica = 0 if saiu else self._cedidos_da_haptica + 1
+        espera = 0 < self._cedidos_da_haptica < CEDIDOS_QUE_CALAM_A_HAPTICA
+        if espera or saiu == self.a_haptica_saiu:
+            return
+        self.a_haptica_saiu = saiu
+        if self.ao_sair_a_haptica is not None:
+            self.ao_sair_a_haptica()
+
     def escrever(self, report: bytes) -> bool:
         if self.seco or self.escritor is None:
             return True
@@ -1664,6 +1689,7 @@ class BombaDeSomPeloRadio:
                 return False
             if vaga.cedendo:
                 self.contagem.quadros_cedidos_ao_governador += 1
+                self._anotar_a_haptica(report, saiu=False)
                 return True
         calado_desde, self._calado_desde = self._calado_desde, None
         if calado_desde is not None and self._cedendo_desde is not None:
@@ -1673,6 +1699,7 @@ class BombaDeSomPeloRadio:
         except OSError as erro:
             if erro.errno in FILA_CHEIA_DO_KERNEL:
                 self.contagem.quadros_cedidos_por_fila_cheia += 1
+                self._anotar_a_haptica(report, saiu=False)
                 agora = self._relogio()
                 if not self._cedendo or self._cedendo_desde is None:
                     self._cedendo = True
@@ -1702,6 +1729,7 @@ class BombaDeSomPeloRadio:
             )
         self.contagem.escritas_aceitas_pelo_kernel += 1
         self.contagem.bytes_escritos += escritos
+        self._anotar_a_haptica(report, saiu=True)
         if vaga is not None:
             vaga.contar_escrita()
         return True
@@ -2748,8 +2776,12 @@ class PonteDeSomPorRadio:
         no_da_haptica: str = "",
         ganho_da_haptica: float | Callable[[], float] = 1.0,
         so_efeitos: bool | Callable[[], bool] = False,
+        ao_sair_a_haptica: Callable[[], object] | None = None,
+        pede_vibracao: Callable[[], bool] | None = None,
     ) -> None:
         self.uniq = uniq
+        self.ao_sair_a_haptica = ao_sair_a_haptica
+        self.pede_vibracao = pede_vibracao
         self.ganho_da_haptica = ganho_da_haptica
         self.so_efeitos = so_efeitos
         self._no_do_som = no_do_som
@@ -2780,6 +2812,10 @@ class PonteDeSomPorRadio:
     def esta_de_pe(self) -> bool:
         parar = self._parar
         return self._corrida_viva() and (parar is None or not parar.is_set())
+
+    def a_haptica_saiu(self) -> bool:
+        bomba = self._bomba
+        return bomba is not None and bomba.a_haptica_saiu
 
     def trocar_a_haptica(
         self,
@@ -2861,6 +2897,8 @@ class PonteDeSomPorRadio:
             ganho_da_haptica=self.ganho_da_haptica,
             separador_do_som=separador_da_caixa(TAXA_DA_FONTE_DO_SOM, self.so_efeitos),
             uniq=self.uniq,
+            ao_sair_a_haptica=self.ao_sair_a_haptica,
+            pede_vibracao=self.pede_vibracao,
         )
         self._thread = threading.Thread(
             target=self._laco,

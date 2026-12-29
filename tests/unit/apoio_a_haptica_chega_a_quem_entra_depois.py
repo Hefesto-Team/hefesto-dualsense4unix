@@ -247,6 +247,7 @@ class _PonteDeMentira:
         self.kw = kw
         self.motivo = ""
         self.desceu = False
+        self.saiu = False
         _PonteDeMentira.criadas.append(self)
 
     def subir(self) -> bool:
@@ -258,6 +259,12 @@ class _PonteDeMentira:
 
     def esta_de_pe(self) -> bool:
         return not self.desceu
+
+    def a_haptica_saiu(self) -> bool:
+        self.saiu = self.esta_de_pe() and (
+            self.saiu or (self.leva and self.kw["pede_vibracao"]())
+        )
+        return self.saiu
 
     @property
     def leva(self) -> bool:

@@ -9544,3 +9544,110 @@ class TestReassertRumble:
         daemon = self._make_daemon(rumble_active=(100, 200), policy="max")
         daemon.controller.set_rumble.side_effect = RuntimeError("falha HID")
         reassert_rumble(daemon, 1.0)
+
+
+class _BackendDasDuasVias:
+    def __init__(self) -> None:
+        self.pelo_som: dict[str, bool] = {}
+
+    def set_haptica_de_audio_for(self, uniq: str, ligada: bool) -> None:
+        self.pelo_som[uniq] = ligada
+
+
+def _o_motor_passa(sala: Mesa, uniq: str, *, pelo_som: bool, prazo_s: float = 5.0) -> None:
+    portas = sala.sub._backend.pelo_som
+    fim = time.monotonic() + prazo_s
+    while portas.get(uniq) is not pelo_som and time.monotonic() < fim:
+        if sala.sub._volta_pedida:
+            sala.sub._volta_pedida = False
+            sala.volta()
+        time.sleep(0.005)
+    assert portas == {uniq: pelo_som}
+
+
+@pytest.mark.parametrize("nativo", [False, True], ids=["xbox", "nativo"])
+def test_o_motor_so_sai_dos_bytes_enquanto_o_som_dele_sai_pela_ponte(
+    sala: Mesa, nativo: bool
+) -> None:
+    uniq, vizinho = MESA[1], MESA[2]
+    sala.sub._daemon = _daemon_h11(nativo=nativo)
+    sala.sub._backend = backend = _BackendDasDuasVias()
+    _o_som_toca_e_a_ponte_sobe(sala, vizinho)
+    ponte = _o_som_toca_e_a_ponte_sobe(sala, uniq)
+    sala.servidor.tocar(no_do(uniq), FORJA)
+    sala.volta()
+    sala.volta()
+    assert ponte.le_a_haptica and sala.leva(uniq)
+    assert backend.pelo_som == {}
+
+    sala.sub._volta_pedida = False
+    sala.fonte(no_do(uniq)).quadro = MOTOR
+    _o_motor_passa(sala, uniq, pelo_som=True)
+
+    vaga = SimpleNamespace(derrubar=False, cedendo=True, contar_escrita=lambda: None)
+    ponte._bomba.vaga = vaga
+    _o_motor_passa(sala, uniq, pelo_som=False)
+    vaga.cedendo = False
+    _o_motor_passa(sala, uniq, pelo_som=True)
+
+    sala.servidor.fluxos = [(s, c) for s, c in sala.servidor.fluxos if s != no_do(uniq)]
+    sala.fonte(no_do(uniq)).quadro = None
+    sala.volta()
+    assert backend.pelo_som == {uniq: False} and ponte.a_haptica_saiu() is False
+
+
+@pytest.mark.parametrize("pede", [True, False], ids=["pedindo", "parado"])
+def test_o_soluco_do_no_nao_cala_o_motor_enquanto_o_jogo_pede_vibracao(pede: bool) -> None:
+    cheio, vazio = struct.pack("<4h", 0, 0, 20000, -20000), bytes(8)
+    quadros = [cheio] * 2 + [vazio] * 12 + [cheio]
+    fila = iter([q * af.QUADROS_POR_BLOCO_HAPTICO * 16 for q in quadros])
+    bomba = af.BombaDeSomPeloRadio(
+        fonte=lambda n: bytes(n), fonte_haptica=lambda _n: next(fila, b""),
+        leva_a_haptica=True, so_com_sinal=True, pede_vibracao=lambda: pede,
+    )
+    picos = []
+    while (report := bomba.um_report()) is not None:
+        if report:
+            picos.append(bomba._com_vibracao is not None)
+    assert picos and all(picos) is pede
+
+
+def test_a_parada_do_motor_que_ja_vibra_pelo_som_nao_volta_aos_bytes() -> None:
+    handle = _handle_com_as_duas_vias()
+    marca = rep.VALID_FLAG0_COMPATIBLE_VIBRATION | rep.VALID_FLAG0_HAPTICS_SELECT
+    assert handle._build_common(rumble_asserted=True)[0] & marca
+    handle._haptica_de_audio = True
+    for nivel in (200, 0):
+        handle.leftMotor = handle.rightMotor = nivel
+        comum = handle._build_common(rumble_asserted=True)
+        assert not comum[0] & marca
+        assert not comum[rep.COMMON_VALID_FLAG2] & rep.VALID_FLAG2_COMPATIBLE_VIBRATION2
+
+
+def _handle_com_as_duas_vias() -> Any:
+    from pydualsense.pydualsense import DSAudio, DSLight, DSTrigger
+
+    handle = bp._PinnedPyDualSense.__new__(bp._PinnedPyDualSense)
+    handle.audio, handle.light = DSAudio(), DSLight()
+    handle.triggerL, handle.triggerR = DSTrigger(), DSTrigger()
+    handle.leftMotor = handle.rightMotor = 0
+    handle._raw_trigger_left = handle._raw_trigger_right = None
+    return handle
+
+
+def test_o_motor_volta_aos_bytes_com_o_nivel_ja_reposto(mundo: _Mundo) -> None:
+    uniq, eventos = _QUATRO[1], []
+    backend = mundo.sub._backend = mundo.backend
+    escrever = backend.set_rumble_for
+    backend.set_rumble_for = lambda u, w, s: eventos.append((u, w, s)) or escrever(u, w, s)
+    backend.set_haptica_de_audio_for = lambda u, ligada: eventos.append((u, ligada))
+    controles = _no_radio_os_quatro(mundo)
+    mundo.mesa.volta(*controles)
+    mundo.rumble(uniq, 200, 200)
+    mundo.mesa.volta(*controles)
+    assert eventos[-2:] == [(uniq, True), (uniq, 0, 0)]
+    eventos.clear()
+    mundo.tocador(uniq).sair()
+    mundo.mesa.volta(*controles)
+    assert len(eventos) == 2 and eventos[1] == (uniq, False)
+    assert eventos[0][0] == uniq and all(eventos[0][1:])

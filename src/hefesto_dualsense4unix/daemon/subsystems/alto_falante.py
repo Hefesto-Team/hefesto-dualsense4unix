@@ -1651,8 +1651,19 @@ class AltoFalanteSubsystem:
         tocador = self._tocadores.get(marca) if marca is not None else None
         return bool(tocador is not None and tocador.vivo and tocador.dono == chave)
 
+    def _o_tocador_vibra(self, uniq: str) -> bool:
+        chave = self._chave_do_rumble(uniq)
+        tocador = self._tocadores.get(self._aparelho_de.get(chave or "", ""))
+        return bool(
+            tocador is not None and tocador.vivo and tocador.dono == chave and any(tocador.nivel)
+        )
+
     def _a_haptica_leva(self, chave: str) -> bool:
-        return self._recebe_o_rumble(chave) and self._o_caminho_do_audio_esta_de_pe(chave)
+        return (
+            self._recebe_o_rumble(chave)
+            and self._o_caminho_do_audio_esta_de_pe(chave)
+            and any(_mesmo_controle(u, chave) for u in self._com_haptica_de_audio)
+        )
 
     def _o_caminho_do_audio_esta_de_pe(self, chave: str) -> bool:
         marca = self._aparelho_de.get(chave)
@@ -2282,6 +2293,8 @@ class AltoFalanteSubsystem:
                 no_da_haptica=lendo,
                 ganho_da_haptica=functools.partial(GANHO.fator, uniq),
                 so_efeitos=functools.partial(self.so_efeitos, uniq),
+                ao_sair_a_haptica=functools.partial(self._acordar_a_volta, "vibracao"),
+                pede_vibracao=functools.partial(self._o_tocador_vibra, uniq),
             )
             if ponte.subir():
                 if not self._guardar_se_no_ar(
@@ -2350,15 +2363,18 @@ class AltoFalanteSubsystem:
             for uniq, (chave, marca, nome) in caminhos.items()
             if nome in tocando and self._a_haptica_chega_ao_controle(uniq, chave, marca, nome)
         }
-        antes = self._com_haptica_de_audio
-        for uniq in sorted({*antes, *ativos}):
-            if (uniq in ativos) == (uniq in antes) or not callable(definir):
-                continue
+        saem = self._com_haptica_de_audio - ativos
+        entram = ativos - self._com_haptica_de_audio
+        self._com_haptica_de_audio = frozenset(ativos)
+        if saem and controles:
+            self._conferir_o_rumble()
+        for uniq in (*sorted(entram), *sorted(saem)):
+            if not callable(definir):
+                break
             try:
                 definir(uniq, uniq in ativos)
             except Exception as exc:
                 logger.debug("haptica_de_audio_nao_chegou_ao_controle", err=str(exc))
-        self._com_haptica_de_audio = frozenset(ativos)
 
     def _a_haptica_chega_ao_controle(
         self, uniq: str, chave: str, marca: str, nome: str
@@ -2375,8 +2391,9 @@ class AltoFalanteSubsystem:
         if self._endpoint_da_ponte.get(dono) != nome:
             return False
         de_pe = getattr(ponte, "esta_de_pe", None)
+        saiu = getattr(ponte, "a_haptica_saiu", None)
         try:
-            return bool(de_pe()) if callable(de_pe) else False
+            return callable(de_pe) and callable(saiu) and bool(de_pe()) and bool(saiu())
         except Exception:
             return False
 
