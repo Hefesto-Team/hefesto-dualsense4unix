@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter
+import csv
 import dataclasses
 import importlib.metadata as metadata
 import json
@@ -18,7 +19,7 @@ from hefesto_dualsense4unix.app.actions import (
 )
 from hefesto_dualsense4unix.interface import atualizacoes as tela, conexoes, pacotes
 from hefesto_dualsense4unix.utils import (
-    estimulos, maquina, maquina as modulo, memoria_dos_controles as memoria, o_que_se_baixa as tabela, repo_files,
+    catalogo_do_tripode as catalogo, estimulos, maquina, maquina as modulo, memoria_dos_controles as memoria, o_que_se_baixa as tabela, repo_files,
     systemctl_do_usuario as porta, xdg_paths,
 )
 import structlog
@@ -10314,3 +10315,59 @@ def test_o_reinicio_do_servico_limpa_a_falha_que_o_laco_de_quedas_deixou(monkeyp
     assert troca.aplicar(["daemon"], jogo_aberto=lambda: False) == ["daemon"]
     assert rodados == [["systemctl", "--user", verbo, troca.UNIT_DO_DAEMON]
                        for verbo in ("reset-failed", "restart")]
+
+
+CSVS_DO_TRIPODE = (catalogo.MAPA, catalogo.RECIBOS)
+
+
+def _plantar(caminho: Path, texto: str) -> None:
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    _gravar(caminho, texto)
+
+
+def _os_alvos_do_pacote() -> dict[str, Any]:
+    return tomllib.loads(_texto(RAIZ / "pyproject.toml"))["tool"]["hatch"]["build"]["targets"]
+
+
+@pytest.mark.parametrize("arquivo", CSVS_DO_TRIPODE)
+def test_o_catalogo_e_os_recibos_do_tripode_vao_na_roda_e_na_fonte(arquivo: str) -> None:
+    alvos = _os_alvos_do_pacote()
+    assert alvos["wheel"]["shared-data"].get(arquivo) == f"share/hefesto-dualsense4unix/{arquivo}"
+    assert arquivo in alvos["sdist"]["only-include"]
+
+
+def test_o_catalogo_do_tripode_se_le_igual_na_arvore_e_no_instalado(lar, tmp_path, monkeypatch) -> None:
+    da_arvore = catalogo.ler_o_catalogo()
+    esperadas = [(x["chave"], x["estado"], x["pares"], x["modos"].split(), x["transportes"].split())
+                 for x in csv.DictReader(io.StringIO(_texto(RAIZ / catalogo.MAPA)))]
+    assert [(c.chave, c.estado, c.pares, [*c.modos], [*c.transportes]) for c in da_arvore.chaves] == esperadas
+    prefixo = tmp_path / "instalado"
+    destinos = _os_alvos_do_pacote()["wheel"]["shared-data"]
+    for arquivo in CSVS_DO_TRIPODE:
+        _plantar(prefixo / destinos[arquivo], _texto(RAIZ / arquivo))
+    monkeypatch.setattr(repo_files, "__file__", str(prefixo / "lib/python3/site-packages/h/utils/repo_files.py"))
+    monkeypatch.setattr(sys, "prefix", str(prefixo))
+    assert repo_files.encontrar_arquivo_do_repo(catalogo.MAPA) == prefixo / destinos[catalogo.MAPA]
+    assert catalogo.ler_o_catalogo() == da_arvore and da_arvore.veio
+
+
+def test_cada_chave_do_tripode_traz_o_recibo_da_mesma_instalacao(tmp_path: Path) -> None:
+    pacote, velha = tmp_path / "pacote", tmp_path / "velha"
+    assert not catalogo.ler_o_catalogo([pacote, velha]).veio
+    _plantar(pacote / catalogo.MAPA, "chave,classe,estado,pares,modos,transportes,cenarios,falta,conferida\n"
+                                    "luz,recurso,Fiel,Fiel 1,xbox,radio,a b,,\nsom,recurso,Falta,Falta 1,xbox,cabo,c,,\n")
+    cabeca = "cenario,soma,lado,estado,voltas,data,onde\n"
+    _plantar(velha / catalogo.RECIBOS, f"{cabeca}c,0,depois,passou,3,2026-12-01,velha\n")
+
+    def _recibos() -> list[tuple[str, str, list[str]]]:
+        lido = catalogo.ler_o_catalogo([pacote, velha])
+        assert lido.veio
+        return [(c.chave, c.estado, [f"{r.cenario} {r.lado} {r.estado}" for r in c.recibos]) for c in lido.chaves]
+
+    sem_recibo = [("luz", "Fiel", []), ("som", "Falta", [])]
+    assert _recibos() == sem_recibo
+    for vazio in ("", cabeca):
+        _plantar(pacote / catalogo.RECIBOS, vazio)
+        assert _recibos() == sem_recibo
+    _plantar(pacote / catalogo.RECIBOS, f"{cabeca}b,0,antes,mordeu,3,2026-12-29,pc\nb,0,depois,passou,3,2026-12-29,pc\n")
+    assert _recibos() == [("luz", "Fiel", ["b antes mordeu", "b depois passou"]), ("som", "Falta", [])]
