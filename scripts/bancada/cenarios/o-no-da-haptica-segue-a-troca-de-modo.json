@@ -1,0 +1,35 @@
+{
+ "id": "o-no-da-haptica-segue-a-troca-de-modo",
+ "prova": ["vibracao.haptics_vcm"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "guarda": [
+  {"ficha": "haptica-e-vibracao", "o_que": "a porta que sai avisa quem espera por ela, e o nó da háptica não fica preso nela"},
+  {"ficha": "haptica-e-vibracao", "o_que": "o pad decidido sem porta encerra a espera e troca o nó na hora"},
+  {"ficha": "haptica-e-vibracao", "o_que": "a ponte calada solta o nó da háptica da porta que saiu"}
+ ],
+ "roteiro": [
+  {"canal": "som.saida_padrao", "igual": "computador", "ate_s": 20},
+  {"canal": "unidade.controles", "igual": 2, "ate_s": 40},
+  {"faz": "servico.modo", "valores": {"modo": "dualsense"}},
+  {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 15},
+  {"faz": "haptica.do_jogo", "em": 1, "valores": {"s": 6}, "por_s": 3},
+  {"canal": "sente.vibra", "em": 1, "igual": true, "ate_s": 3},
+  {"faz": "som.cala", "por_s": 2},
+  {"faz": "haptica.do_jogo", "em": 2, "valores": {"s": 6}, "por_s": 3},
+  {"canal": "sente.vibra", "em": 2, "igual": true, "ate_s": 3},
+  {"faz": "som.cala", "por_s": 2},
+  {"faz": "servico.modo", "valores": {"modo": "xbox"}},
+  {"canal": "ipc.modo", "igual": "xbox", "ate_s": 15},
+  {"canal": "haptica.nos", "minimo": 2, "ate_s": 6, "morde": true},
+  {"faz": "haptica.do_jogo", "em": 1, "valores": {"s": 6}, "por_s": 3},
+  {"canal": "sente.vibra", "em": 1, "igual": true, "ate_s": 3},
+  {"faz": "som.cala", "por_s": 2},
+  {"faz": "haptica.do_jogo", "em": 2, "valores": {"s": 6}, "por_s": 3},
+  {"canal": "sente.vibra", "em": 2, "igual": true, "ate_s": 3},
+  {"faz": "som.cala", "por_s": 2},
+  {"faz": "servico.modo", "valores": {"modo": "dualsense"}},
+  {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 15},
+  {"canal": "haptica.nos", "igual": 0, "ate_s": 15}
+ ]
+}

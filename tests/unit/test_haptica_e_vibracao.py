@@ -1564,6 +1564,108 @@ def test_o_gadget_que_nao_volta_solta_o_no_quando_a_espera_vence(
     assert endpoint.ancora.declarado == _O_CABO_DE.get(uniq, "")
 
 
+def _o_pad_sem_porta_se_decide(monkeypatch: pytest.MonkeyPatch, uniq: str) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems import gamepad
+
+    if uniq != _P1:
+        pad_usb.pad_decidido(uniq)
+        return
+    monkeypatch.setattr(gamepad, "_materialize_launch_env", lambda _d: None)
+    gamepad._instalar_o_p1(SimpleNamespace(), None, gamepad.OP1QueNasce(
+        key="xbox", flavor="xbox", identity=uniq, mascara_do_p1="xbox", caminho=None,
+        caminho_pedido=None, caminho_e_escolha=False, origin="manual", carta=1), None)
+
+
+def _onde_ancora(mesa: _Mesa, uniq: str) -> str:
+    return str(mesa.sub._endpoints[eh.marca_do_aparelho(uniq)].ancora.declarado)
+
+
+def _o_laco_que_ouve_a_porta(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch, uniq: str
+) -> _OLaco:
+    laco = _o_laco_de_verdade(mesa, monkeypatch, (uniq,), ate=155.0)
+    monkeypatch.setattr(pad_usb, "_OUVEM_A_PORTA", [])
+    porta.dar_porta(uniq, 2)
+    _parte_ate_ouvir_as_portas(mesa.sub)
+    return laco
+
+
+@pytest.mark.parametrize("decide", [True, False])
+@pytest.mark.parametrize("uniq", [_P1, _P2])
+def test_a_porta_que_sai_sem_pad_a_caminho_troca_o_no_sem_esperar_a_rede(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch, uniq: str, decide: bool
+) -> None:
+    laco = _o_laco_que_ouve_a_porta(mesa, monkeypatch, uniq)
+    laco.relogio.agenda.append((110.0, lambda: pad_usb.esquecer_gadget(uniq)))
+    if decide:
+        laco.relogio.agenda.append(
+            (110.3, lambda: _o_pad_sem_porta_se_decide(monkeypatch, uniq)))
+    laco.roda()
+    assert laco.voltas == [100.0, 110.0, 110.3 if decide else 110.0 + pad_usb.PORTA_QUE_SAIU_S]
+    assert _onde_ancora(mesa, uniq) == _O_CABO_DE.get(uniq, "")
+
+
+@pytest.mark.parametrize("n", [2, 4])
+@pytest.mark.parametrize("uniq", [_P1, _P2])
+def test_o_pad_refeito_nao_derruba_o_no_e_a_porta_nova_troca_uma_vez_so(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch, uniq: str, n: int
+) -> None:
+    laco = _o_laco_que_ouve_a_porta(mesa, monkeypatch, uniq)
+
+    def _volta() -> None:
+        porta.dar_porta(uniq, n)
+        pad_usb.pad_decidido(uniq)
+
+    laco.relogio.agenda += [
+        (110.0, lambda: pad_usb.esquecer_gadget(uniq)), (114.0, _volta)]
+    laco.roda()
+    assert laco.voltas == [100.0, 110.0, 114.0]
+    assert mesa.servidor.cargas.count(eh.nome_do_endpoint(uniq)) == (1 if n == 2 else 2)
+    assert _onde_ancora(mesa, uniq) == porta.interface_da_porta(n)
+
+
+def test_a_ponte_calada_solta_o_no_da_porta_que_saiu_e_a_que_toca_fica(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    trocas: list[tuple[str, str]] = []
+
+    class _PonteQueFica(_PonteDeMentira):
+        def levou_algo(self) -> bool:
+            return True
+
+        def trocar_a_haptica(self, *, fonte: Any, gravador: Any, no: str) -> bool:
+            trocas.append((self.uniq, no))
+            return True
+
+    monkeypatch.setattr(af, "PonteDeSomPorRadio", _PonteQueFica)
+    controles = _a_mesa_que_o_jogo_le(mesa, monkeypatch, [False])
+    presentes = [_P2, _P4]
+    portas = porta.dar_portas(presentes)
+    for uniq in presentes:
+        mesa.servidor.placa(af.nome_do_sink(uniq), "")
+    tocam = {no(u) for u in presentes for no in (eh.nome_do_endpoint, af.nome_do_sink)}
+    mesa.servidor.jogo_em.update(tocam)
+    _o_que_caiu_e_nasceu(mesa, controles, presentes)
+    assert set(mesa.sub._pontes) == set(presentes)
+    mesa.servidor.jogo_em.difference_update({eh.nome_do_endpoint(_P2), af.nome_do_sink(_P2)})
+    for uniq in presentes:
+        pad_usb.esquecer_gadget(uniq)
+        pad_usb.pad_decidido(uniq)
+    _o_que_caiu_e_nasceu(mesa, controles, presentes)
+    assert (_onde_ancora(mesa, _P2), _onde_ancora(mesa, _P4)) == ("", portas[_P4])
+    assert trocas == [(_P2, "")]
+
+    sem_porta = mesa.sub._endpoints[eh.marca_do_aparelho(_P2)].nome
+    mesa.servidor.jogo_em.add(sem_porta)
+    _o_que_caiu_e_nasceu(mesa, controles, presentes)
+    mesa.servidor.jogo_em.discard(sem_porta)
+    nova = porta.dar_porta(_P2, 4)
+    _o_que_caiu_e_nasceu(mesa, controles, presentes)
+    assert _onde_ancora(mesa, _P2) == nova
+    assert trocas == [(_P2, ""), (_P2, sem_porta), (_P2, "")]
+    assert not any(ponte.desceu for ponte in mesa.sub._pontes.values())
+
+
 @pytest.mark.asyncio
 async def test_a_partida_do_servico_marca_a_hora_da_espera(mesa: _Mesa) -> None:
     class _BastaError(Exception):
@@ -2436,6 +2538,8 @@ def test_o_no_do_cabo_acompanha_o_pad_que_cai_volta_e_troca_de_porta(
     assert _o_no(mesa, _P1)["props"]["sysfs.path"] == primeira
 
     pad_usb.esquecer_gadget(_P1, primeira)
+    assert _o_que_caiu_e_nasceu(mesa, controles, presentes) == (set(), set())
+    pad_usb.pad_decidido(_P1)
     caidos, _ = _o_que_caiu_e_nasceu(mesa, controles, presentes)
     assert _o_no(mesa, _P1)["props"]["sysfs.path"] == _O_CABO_DE[_P1]
     assert eh.marca_do_aparelho(_P2) not in caidos

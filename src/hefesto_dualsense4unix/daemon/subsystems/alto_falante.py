@@ -2068,12 +2068,12 @@ class AltoFalanteSubsystem:
                         self._dizer_sem_porta_propria(marca, uniq)
                     self._renovar_o_rotulo_da_haptica(atual)
                     continue
-                lido = {self._endpoint_da_ponte.get(u) for u in self._pontes}
                 if not sem_porta_atual and (
-                    atual.nome in lido
-                    or sink_esta_tocando(atual.nome, na_duvida=True)
+                    sink_esta_tocando(atual.nome, na_duvida=True)
                     or sink_esta_tocando(nome_do_sink(uniq), na_duvida=True)
                 ):
+                    continue
+                if not self._as_pontes_soltam(atual.nome) and not sem_porta_atual:
                     continue
                 self._rotulo_velho_desde.pop(marca, None)
                 self._o_cabo().soltar(marca)
@@ -2488,6 +2488,10 @@ class AltoFalanteSubsystem:
 
     def _a_ponte_leva_a_haptica(self, uniq: str) -> bool:
         return self._leva_da_ponte.get(uniq) is True
+
+    def _as_pontes_soltam(self, no: str) -> bool:
+        leem = [u for u in self._pontes if self._endpoint_da_ponte.get(u) == no]
+        return all(self._trocar_a_haptica_da_ponte(u, no, "") for u in leem)
 
     def _trocar_a_haptica_da_ponte(self, uniq: str, lia: str, lendo: str) -> bool:
         from hefesto_dualsense4unix.integrations.alto_falante_bt import (

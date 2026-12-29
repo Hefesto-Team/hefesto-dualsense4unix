@@ -1,0 +1,21 @@
+{
+ "id": "o-pad-refeito-nao-derruba-o-no-da-haptica",
+ "prova": ["vibracao.haptics_vcm"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "guarda": [
+  {"ficha": "haptica-e-vibracao", "o_que": "o pad refeito não derruba o nó da háptica: a porta que saiu espera a volta"}
+ ],
+ "roteiro": [
+  {"canal": "unidade.controles", "igual": 2, "ate_s": 40},
+  {"faz": "servico.modo", "valores": {"modo": "dualsense"}},
+  {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 15},
+  {"faz": "tempo.passa", "por_s": 8},
+  {"faz": "jogo.abre", "valores": {"le": "hidraw"}},
+  {"canal": "jogo.le", "minimo": 1, "ate_s": 10},
+  {"faz": "tempo.passa", "por_s": 3},
+  {"faz": "ipc.pede", "valores": {"metodo": "coop.sync", "params": {"reconectar": true}}},
+  {"canal": "unidade.diario", "igual": "haptica_endpoint_desce_sem_a_porta", "ausente": true, "ate_s": 14, "morde": true},
+  {"faz": "jogo.fecha", "por_s": 3}
+ ]
+}

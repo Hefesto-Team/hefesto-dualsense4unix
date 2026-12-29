@@ -271,11 +271,13 @@ _CONTRATO_QUE_FALTOU: list[str] = []
 _MARCAS_QUE_FALTAM: list[tuple[str, ...] | None] = [None]
 _A_CAMINHO: dict[str, tuple[str, float]] = {}
 _CHAVE_DO_APARELHO = "aparelho:"
+_CHAVE_DA_PORTA_QUE_SAIU = "saiu:"
 _OUVEM_A_PORTA: list[Callable[[], None]] = []
 _A_MESA_VIU: tuple[frozenset[str], float] | None = None
 _PRIMEIRA_PERGUNTA: dict[str, float] = {}
 _POR_DECIDIR_S = 5.0
 ESPERA_DA_PARTIDA_S = _POR_DECIDIR_S
+PORTA_QUE_SAIU_S = 8.0
 
 
 def avisar_da_porta(ouvinte: Callable[[], None]) -> Callable[[], None]:
@@ -297,6 +299,7 @@ def registrar_gadget(identidade: str, interface: str) -> None:
         nova = _INTERFACE_DO_APARELHO.get(chave) != interface
         _INTERFACE_DO_APARELHO[chave] = interface
         _SEM_PORTA.pop(chave, None)
+        _A_CAMINHO.pop(_CHAVE_DA_PORTA_QUE_SAIU + chave, None)
         ouvintes = tuple(_OUVEM_A_PORTA) if nova else ()
     for ouvinte in ouvintes:
         ouvinte()
@@ -305,8 +308,16 @@ def registrar_gadget(identidade: str, interface: str) -> None:
 def esquecer_gadget(identidade: str, interface: str | None = None) -> None:
     chave = _so_hex(identidade)
     with _TRAVA:
-        if interface is None or _INTERFACE_DO_APARELHO.get(chave) == interface:
-            _INTERFACE_DO_APARELHO.pop(chave, None)
+        tinha = _INTERFACE_DO_APARELHO.get(chave)
+        if tinha is None or interface not in (None, tinha):
+            return
+        _INTERFACE_DO_APARELHO.pop(chave, None)
+        _A_CAMINHO[_CHAVE_DA_PORTA_QUE_SAIU + chave] = (
+            chave, time.monotonic() + PORTA_QUE_SAIU_S
+        )
+        ouvintes = tuple(_OUVEM_A_PORTA)
+    for ouvinte in ouvintes:
+        ouvinte()
 
 
 def anotar_gadget_a_caminho(serial: str, identidade: str, prazo_s: float) -> None:
@@ -339,8 +350,18 @@ def anotar_pad_a_caminho(identidade: str, prazo_s: float) -> None:
 
 
 def pad_decidido(identidade: str) -> None:
+    chave = _so_hex(identidade)
     with _TRAVA:
-        _A_CAMINHO.pop(_CHAVE_DO_APARELHO + _so_hex(identidade), None)
+        esperavam = [
+            _A_CAMINHO.pop(prefixo + chave, None)
+            for prefixo in (_CHAVE_DO_APARELHO, _CHAVE_DA_PORTA_QUE_SAIU)
+        ]
+        segue = chave in _INTERFACE_DO_APARELHO or any(
+            dono in ("", chave) for dono, _prazo in _A_CAMINHO.values()
+        )
+        ouvintes = tuple(_OUVEM_A_PORTA) if any(esperavam) and not segue else ()
+    for ouvinte in ouvintes:
+        ouvinte()
 
 
 def a_mesa_viu(identidades: Iterable[str] | None, validade_s: float) -> None:

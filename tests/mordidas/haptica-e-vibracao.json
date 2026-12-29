@@ -602,6 +602,41 @@
    "de": "        if saem and controles:\n            self._conferir_o_rumble()\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "a porta que sai avisa quem espera por ela, e o nó da háptica não fica preso nela",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/pad_usb.py",
+   "de": "        )\n        ouvintes = tuple(_OUVEM_A_PORTA)\n",
+   "para": "        )\n        ouvintes = ()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pad refeito não derruba o nó da háptica: a porta que saiu espera a volta",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/pad_usb.py",
+   "de": "            chave, time.monotonic() + PORTA_QUE_SAIU_S\n",
+   "para": "            chave, time.monotonic()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pad decidido sem porta encerra a espera e troca o nó na hora",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/pad_usb.py",
+   "de": "        ouvintes = tuple(_OUVEM_A_PORTA) if any(esperavam) and not segue else ()\n",
+   "para": "        ouvintes = ()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pad do primeiro jogador também encerra a espera pela porta",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "    if identity:\n        pad_usb.pad_decidido(identity)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a ponte calada solta o nó da háptica da porta que saiu",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "        return all(self._trocar_a_haptica_da_ponte(u, no, \"\") for u in leem)\n",
+   "para": "        return not leem\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -611,7 +646,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 372719,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. Em 26/12 entraram os três testes da escuta dos motores, que dizem quando o jogo manda a háptica, e as conferências do piso, da vibração tirada do som e da releitura. Em 27/12, os três testes do destino que a saída diz ao Proton e do fluxo que volta ou se encerra com ela.; Em 26/12/2026, o caso do efeito guardado no computador que só toca no jogo em que foi escolhido: 358590 letras. Em 27/12, o kernel de mentira que recusa o cano maior somou 570. Em 28/12, o teste do ganho que não passa do teto do aparelho quando o jogo manda a vibração forte. Em 28/12, também o teste do pedido de vibração da tela que vai pelo som quando o som do jogo ocupa os motores. Em 29/12, os quatro testes do motor que só sai dos bytes quando a vibração já saiu pela ponte, e que volta a eles quando a ponte cede a vez."
+  "valor": 377013,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. Em 26/12 entraram os três testes da escuta dos motores, que dizem quando o jogo manda a háptica, e as conferências do piso, da vibração tirada do som e da releitura. Em 27/12, os três testes do destino que a saída diz ao Proton e do fluxo que volta ou se encerra com ela.; Em 26/12/2026, o caso do efeito guardado no computador que só toca no jogo em que foi escolhido: 358590 letras. Em 27/12, o kernel de mentira que recusa o cano maior somou 570. Em 28/12, o teste do ganho que não passa do teto do aparelho quando o jogo manda a vibração forte. Em 28/12, também o teste do pedido de vibração da tela que vai pelo som quando o som do jogo ocupa os motores. Em 29/12, os quatro testes do motor que só sai dos bytes quando a vibração já saiu pela ponte, e que volta a eles quando a ponte cede a vez. Também em 29/12, os três testes do nó da háptica que segue a porta que sai, com o pad refeito e com a ponte calada."
  }
 }

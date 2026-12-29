@@ -1516,6 +1516,7 @@ def _instalar_o_p1(
     daemon: DaemonProtocol, device: VirtualPad | None, contexto: OP1QueNasce, ms: float | None
 ) -> str:
     from hefesto_dualsense4unix.daemon.subsystems.coop import anotar_o_nascimento
+    from hefesto_dualsense4unix.integrations import pad_usb
     from hefesto_dualsense4unix.integrations.virtual_pad import (
         caminho_resolvido,
         motivo_da_degradacao,
@@ -1525,6 +1526,8 @@ def _instalar_o_p1(
     key, origin, carta = contexto.key, contexto.origin, contexto.carta
     caminho, caminho_pedido = contexto.caminho, contexto.caminho_pedido
     mascara_do_p1, identity = contexto.mascara_do_p1, contexto.identity
+    if identity:
+        pad_usb.pad_decidido(identity)
     if device is None:
         from hefesto_dualsense4unix.integrations.uinput_gamepad import a_conta_que_espera_o_login
 
