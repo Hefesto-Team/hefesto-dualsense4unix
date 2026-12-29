@@ -40,7 +40,7 @@ def _mapa_provados(*roteiro: Passo | Espera, **mais: str) -> set[tuple[str, str]
 
 
 def test_mapa_o_da_arvore_e_o_da_fonte(mapa_coisas: list[mapa.Coisa]) -> None:
-    assert mapa.conferir(mapa_coisas) == []
+    assert mapa.conferir(mapa_coisas)[0] == []
 
 
 def test_mapa_cada_lista_do_produto_chega_ao_mapa(mapa_coisas: list[mapa.Coisa]) -> None:
@@ -75,13 +75,27 @@ def test_mapa_o_evento_sem_a_ancora_para_o_gerador(monkeypatch: pytest.MonkeyPat
         list(mapa._da_maquina())
 
 
-def test_mapa_a_catraca_so_desce() -> None:
-    assert mapa.ruins_da_catraca(10, 10) == []
-    assert "o teto é 10" in mapa.ruins_da_catraca(11, 10)[0]
-    assert "baixe" in mapa.ruins_da_catraca(9, 10)[0]
-    assert mapa.ruins_das_corridas(10, 10) == []
-    assert "o teto é 10" in mapa.ruins_das_corridas(11, 10)[0]
-    assert "baixe" in mapa.ruins_das_corridas(9, 10)[0]
+@pytest.mark.parametrize("ordem", ["conferir", "gerar"])
+@pytest.mark.parametrize("passo", [-1, 0, 1])
+def test_mapa_a_catraca_so_desce(
+        ordem: str, passo: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    um = _mapa_cenario(_mapa_aperta(), Espera("jogo.botao", 1, "cross"))
+    linhas, descoberto, sem_corrida = mapa.montar([MAPA_CRUZ], [um], MAPA_TUDO, {})
+    assert (descoberto, sem_corrida) == (3, 4)
+    (tmp_path / "mapa.csv").write_text(mapa.em_csv(linhas), encoding="utf-8")
+    for nome, vale in {"MAPA": tmp_path / "mapa.csv", "PASSOS": tmp_path / "sem-passos.csv", "RECIBOS": tmp_path / "recibos",
+                       "TETO_DESCOBERTO": 3 - passo, "TETO_SEM_CORRIDA": 4 - passo}.items():
+        monkeypatch.setattr(mapa, nome, vale)
+    for nome, faz in {"fonte": lambda: [MAPA_CRUZ], "ler_cenarios": lambda: ([um], []), "pecas": lambda: MAPA_TUDO,
+                      "ler_recibos": lambda _: {}, "somas_dos_cenarios": lambda: {"um": "hoje"}}.items():
+        monkeypatch.setattr(mapa, nome, faz)
+    monkeypatch.setattr(mapa.ruins_da_catraca, "__defaults__", (3 - passo,))
+    monkeypatch.setattr(mapa.ruins_das_corridas, "__defaults__", (4 - passo,))
+    rc, dito = mapa.main([ordem]), capsys.readouterr().out
+    assert rc == int(ordem == "conferir" and passo > 0)
+    assert ("3 descobertos, o teto é 2" in dito, "4 sem corrida, o teto é 3" in dito) == (passo > 0, passo > 0)
+    folgas = ["o TETO_DESCOBERTO pode descer de 4 para 3", "o TETO_SEM_CORRIDA pode descer de 5 para 4"]
+    assert [linha for linha in dito.splitlines() if "pode descer" in linha] == (folgas if passo < 0 else [])
 
 
 @pytest.mark.parametrize("estado, soma, falta, sem_corrida", [

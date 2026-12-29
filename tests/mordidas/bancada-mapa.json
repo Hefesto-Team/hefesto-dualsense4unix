@@ -226,6 +226,27 @@
    "de": "        gravar_recibos({nome: recibo for nome, recibo in recibos.items() if nome in somas}, RECIBOS)\n",
    "para": "        gravar_recibos(recibos, RECIBOS)\n",
    "antigos": []
+  },
+  {
+   "o_que": "a conta abaixo do teto dos descobertos volta a reprovar o mapa da bancada",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "    return []\n\n\ndef ruins_das_corridas(",
+   "para": "    return [f\"{descoberto} descobertos\"] if descoberto < teto else []\n\n\ndef ruins_das_corridas(",
+   "antigos": []
+  },
+  {
+   "o_que": "a conta abaixo do teto das corridas volta a reprovar o mapa da bancada",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "    return []\n\n\ndef folga_dos_tetos(",
+   "para": "    return [f\"{sem_corrida} sem corrida\"] if sem_corrida < teto else []\n\n\ndef folga_dos_tetos(",
+   "antigos": []
+  },
+  {
+   "o_que": "a folga dos tetos da bancada não diz o número a que o teto pode descer",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "if conta < teto]",
+   "para": "if conta < 0]",
+   "antigos": []
   }
  ]
 }

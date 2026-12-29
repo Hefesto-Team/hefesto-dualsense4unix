@@ -1350,7 +1350,7 @@ def test_mapa_a_volta_comum_guarda_o_recibo_fora_da_arvore(
     (arvore / "um.json").write_text(json.dumps(cru), encoding="utf-8")
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "estado"))
     for onde, nome, vale in ((rodar, "CENARIOS", arvore), (rodar, "RECIBOS", arvore / "r.csv"), (mapa, "fonte", list),
-                             (mapa, "RECIBOS", arvore / "r.csv"), (mapa, "conferir", lambda _: []),
+                             (mapa, "RECIBOS", arvore / "r.csv"), (mapa, "conferir", lambda _: ([], 0, 0)),
                              (mapa, "somas_dos_cenarios", lambda: contrato.somas_dos_cenarios(arvore))):
         monkeypatch.setattr(onde, nome, vale)
     git = {"rev-parse": "0b41257745120b4125774512", "status": " M scripts/x.py"}

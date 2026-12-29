@@ -638,8 +638,6 @@ def ruins_das_linhas(linhas: Sequence[Mapping[str, str]]) -> list[str]:
 def ruins_da_catraca(descoberto: int, teto: int = TETO_DESCOBERTO) -> list[str]:
     if descoberto > teto:
         return [f"{descoberto} descobertos, o teto é {teto}: o que nasceu precisa de cenário, e `mapa.py proximo` dá o esqueleto"]
-    if descoberto < teto:
-        return [f"{descoberto} descobertos: baixe o TETO_DESCOBERTO de {teto} para {descoberto}"]
     return []
 
 
@@ -647,9 +645,12 @@ def ruins_das_corridas(sem_corrida: int, teto: int = TETO_SEM_CORRIDA) -> list[s
     if sem_corrida > teto:
         return [f"{sem_corrida} sem corrida, o teto é {teto}: rode com o rodar.py o cenário novo, o que mudou ou o que "
                 "reprovou, e leve o recibo à árvore com --gravar-recibo"]
-    if sem_corrida < teto:
-        return [f"{sem_corrida} sem corrida: baixe o TETO_SEM_CORRIDA de {teto} para {sem_corrida}"]
     return []
+
+
+def folga_dos_tetos(descoberto: int, sem_corrida: int) -> list[str]:
+    contas = (("TETO_DESCOBERTO", TETO_DESCOBERTO, descoberto), ("TETO_SEM_CORRIDA", TETO_SEM_CORRIDA, sem_corrida))
+    return [f"o {nome} pode descer de {teto} para {conta}" for nome, teto, conta in contas if conta < teto]
 
 
 def ruins_dos_recibos(recibos: Iterable[str], cenarios: Iterable[str]) -> list[str]:
@@ -686,18 +687,19 @@ def ruins_dos_passos(texto: str, chaves: Iterable[str]) -> list[str]:
     return diz
 
 
-def conferir(coisas: Sequence[Coisa]) -> list[str]:
+def conferir(coisas: Sequence[Coisa]) -> tuple[list[str], int, int]:
     cenarios, ruins = ler_cenarios()
     tem = pecas()
     recibos, somas = ler_recibos(RECIBOS), somas_dos_cenarios()
     linhas, descoberto, sem_corrida = montar(coisas, cenarios, tem, corridas_de(recibos, somas))
     texto = MAPA.read_text(encoding="utf-8") if MAPA.is_file() else ""
     passos = PASSOS.read_text(encoding="utf-8") if PASSOS.is_file() else ""
-    return [*ruins, *ruins_das_linhas(linhas), *ruins_dos_cenarios(coisas, cenarios),
-            *(ruins_das_pecas(cenarios, tem) if not pecas_de_fora() else []),
-            *ruins_do_arquivo(linhas, texto), *ruins_da_catraca(descoberto),
-            *ruins_das_corridas(sem_corrida), *ruins_dos_recibos(recibos, somas),
-            *ruins_dos_passos(passos, (c.chave for c in coisas))]
+    diz = [*ruins, *ruins_das_linhas(linhas), *ruins_dos_cenarios(coisas, cenarios),
+           *(ruins_das_pecas(cenarios, tem) if not pecas_de_fora() else []),
+           *ruins_do_arquivo(linhas, texto), *ruins_da_catraca(descoberto),
+           *ruins_das_corridas(sem_corrida), *ruins_dos_recibos(recibos, somas),
+           *ruins_dos_passos(passos, (c.chave for c in coisas))]
+    return diz, descoberto, sem_corrida
 
 
 def partida(coisa: Coisa, regra: Regra, estimulo: str, quantos: int) -> list[dict[str, Any]]:
@@ -770,9 +772,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     coisas = fonte()
     if opcoes.ordem == "conferir":
-        ruins = conferir(coisas)
-        print("\n".join(ruins) or f"mapa: {len(coisas)} chaves, {TETO_DESCOBERTO} descobertos, "
-                                  f"{TETO_SEM_CORRIDA} sem corrida")
+        ruins, descoberto, sem_corrida = conferir(coisas)
+        print("\n".join(ruins) or f"mapa: {len(coisas)} chaves, {descoberto} descobertos, {sem_corrida} sem corrida")
+        for folga in folga_dos_tetos(descoberto, sem_corrida):
+            print(folga)
         if fora := pecas_de_fora():
             print(f"sem {', '.join(fora)} na árvore, o nome de gesto e de canal dos cenários não se conferiu")
         if velhos := sem_modulo_dito(ler_recibos(RECIBOS)):
@@ -796,6 +799,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         MAPA.write_text(em_csv(linhas), encoding="utf-8")
         gravar_recibos({nome: recibo for nome, recibo in recibos.items() if nome in somas}, RECIBOS)
         print("\n".join([*ruins, *ruins_da_catraca(descoberto), *ruins_das_corridas(sem_corrida)]) or "mapa: gerado")
+        for folga in folga_dos_tetos(descoberto, sem_corrida):
+            print(folga)
         return 0
     for nome in ("classe", "nivel"):
         for valor, quantos in Counter(x[nome] for x in linhas).most_common():
