@@ -27,6 +27,8 @@ from hefesto_dualsense4unix.core import formas_do_endereco as _formas
 
 if TYPE_CHECKING:
     from structlog.typing import Processor
+
+    from hefesto_dualsense4unix.utils.estimulos import RegistroDeEstimulos
 else:
     try:
         from structlog.typing import Processor
@@ -586,13 +588,16 @@ _AGREGADO = AgregadoDoDiario()
 atexit.register(_AGREGADO.fechar_tudo)
 
 
+_ESTIMULOS: RegistroDeEstimulos | None = None
+
+
 def guardar_o_estimulo(
     _logger: Any, _nivel: str, evento: MutableMapping[str, Any]
 ) -> MutableMapping[str, Any]:
-    from hefesto_dualsense4unix.utils import estimulos
-
+    if _ESTIMULOS is None:
+        return evento
     try:
-        estimulos.REGISTRO.anotar(evento)
+        _ESTIMULOS.anotar(evento)
     except Exception:
         with contextlib.suppress(OSError, ValueError):
             _escrever_no_stderr(traceback.format_exc())
@@ -685,6 +690,7 @@ def geracoes_do_registro(atual: Path) -> list[Path]:
 def guardar_o_registro_do_servico(caminho: Path | None = None) -> None:
     if _REGISTRO.aberto:
         return
+    global _ESTIMULOS
     from hefesto_dualsense4unix.utils import estimulos
 
     caminho = caminho or caminho_do_registro()
@@ -698,6 +704,8 @@ def guardar_o_registro_do_servico(caminho: Path | None = None) -> None:
         estimulos.REGISTRO.abrir(caminho.with_name(estimulos.NOME_DOS_ESTIMULOS))
     except OSError as erro:
         get_logger(__name__).warning("registro_de_estimulos_sem_arquivo", err=str(erro))
+        return
+    _ESTIMULOS = estimulos.REGISTRO
 
 
 def get_logger(name: str | None = None) -> Any:
@@ -709,11 +717,11 @@ def get_logger(name: str | None = None) -> Any:
 
 
 def reset_for_tests() -> None:
-    global _configured, _nivel_minimo, _o_padrao_do_reset
-    from hefesto_dualsense4unix.utils import estimulos
-
+    global _ESTIMULOS, _configured, _nivel_minimo, _o_padrao_do_reset
     _REGISTRO.fechar()
-    estimulos.REGISTRO.arquivo.fechar()
+    if _ESTIMULOS is not None:
+        _ESTIMULOS.arquivo.fechar()
+        _ESTIMULOS = None
     raiz = logging.getLogger()
     for manipulador in list(raiz.handlers):
         if isinstance(manipulador, _ManipuladorDoRegistro):

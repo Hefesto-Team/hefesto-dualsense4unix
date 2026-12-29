@@ -6,6 +6,8 @@ import io
 import json
 import os
 import secrets
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -1517,6 +1519,8 @@ def test_o_registro_de_estimulos_gira_no_teto_e_o_que_se_perde_nao_suja_o_arquiv
 ) -> None:
     monkeypatch.setattr(estimulos, "TETO_DOS_ESTIMULOS", 2048)
     estimulos.REGISTRO.arquivo._perdidas = 3
+    do_servico.chegou(1, "usb")
+    assert [x["n"] for x in do_servico.linhas()] == [1]
     for _ in range(40):
         do_servico.mono += 60.0
         do_servico.chegou(1, "usb")
@@ -1526,7 +1530,7 @@ def test_o_registro_de_estimulos_gira_no_teto_e_o_que_se_perde_nao_suja_o_arquiv
     assert sorted(p.name for p in do_servico.arquivo.parent.iterdir()) == sorted(
         [lc.NOME_DO_REGISTRO, *(g.name for g in geracoes)])
     numeros = [json.loads(x)["n"] for g in reversed(geracoes) for x in g.read_text().splitlines()]
-    assert numeros == list(range(numeros[0], 41))
+    assert numeros == list(range(numeros[0], 42))
 
 
 def test_a_linha_de_oito_dias_sai_na_partida_e_a_de_seis_fica(
@@ -1556,7 +1560,7 @@ def test_quem_nao_e_o_servico_nao_guarda_estimulo(tmp_path: Path, monkeypatch: p
     registro = _Estimulos(tmp_path, monkeypatch)
     registro.logger.info("daemon_starting")
     assert estimulos.REGISTRO.arquivo._linhas == type(estimulos.REGISTRO.arquivo._linhas)()
-    assert not registro.arquivo.parent.exists()
+    assert not registro.arquivo.parent.exists() and lc._ESTIMULOS is None
     lc.reset_for_tests()
 
 
@@ -1579,3 +1583,11 @@ def test_o_estimulo_escrito_sob_trava_nao_espera_o_disco(
     solto.set()
     assert len(do_servico.linhas()) == 4 and gasto < 5.0
     assert escreveram and threading.get_ident() not in escreveram
+
+
+def test_so_o_servico_carrega_o_registro_de_estimulos() -> None:
+    prova = ("import sys; from hefesto_dualsense4unix.utils import logging_config as lc;"
+             "lc.get_logger('t').info('daemon_starting');"
+             "print('CARREGOU', 'hefesto_dualsense4unix.utils.estimulos' in sys.modules)")
+    dito = subprocess.run([sys.executable, "-c", prova], capture_output=True, text=True, timeout=60, check=True)
+    assert "CARREGOU False" in dito.stdout

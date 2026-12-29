@@ -324,11 +324,19 @@
       "para": "",
       "antigos": [],
       "sairam": []
+    },
+    {
+      "o_que": "a primeira linha de log de qualquer processo, até da janela, carrega o registro de estímulos",
+      "arquivo": "src/hefesto_dualsense4unix/utils/logging_config.py",
+      "de": "    if _ESTIMULOS is None:\n        return evento\n",
+      "para": "    from hefesto_dualsense4unix.utils import estimulos\n    if _ESTIMULOS is None:\n        return evento if estimulos else evento\n",
+      "antigos": [],
+      "sairam": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 70570,
-    "porque": "28/12/2026: a área estava com 59 764 letras e o registro de estímulos entra com dez testes e treze mordidas: 70570 letras"
+    "valor": 71176,
+    "porque": "28/12/2026: a área estava com 59 764 letras e o registro de estímulos entra com onze testes e catorze mordidas: 71176 letras"
   }
 }
