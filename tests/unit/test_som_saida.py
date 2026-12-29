@@ -4633,12 +4633,13 @@ class _SomQueSomeEVolta:
             15: ("alsa_output.pci-0000_0b_00.4.analog-stereo", {}),
             16: ("alsa_output.pci-0000_01_00.1.pro-output-3", {"alsa.id": "HDMI 0"}),
             17: ("easyeffects_sink", {})}
-        self.padrao, self.mudo, self.lidas = 10, False, 0
+        self.padrao, self.mudo, self.lidas, self.infos = 10, False, 0, 0
 
     def ler(self, argv: Sequence[str]) -> str | None:
         if tuple(argv) == rs._SONDA_DO_JSON:
             return "{}"
         if tuple(argv) == ("pactl", "info"):
+            self.infos += 1
             return f"Default Sink: {self.nos[self.padrao][0]}\nDefault Source: x\n"
         if tuple(argv) != tuple(pj.argv_json("sinks")):
             return "[]"
@@ -4646,15 +4647,22 @@ class _SomQueSomeEVolta:
         return None if self.mudo else pj.texto(*(
             pj.no(i, nome, descricao="TV da Sala", props=props) for i, (nome, props) in self.nos.items()))
 
-    def ouvir(self, monkeypatch: pytest.MonkeyPatch, *passos: Callable[[], object]) -> list[list[dict[str, Any]]]:
+    def ouvir(self, monkeypatch: pytest.MonkeyPatch, *passos: Callable[[], object],
+            o_padrao_antes: bool = False) -> list[list[dict[str, Any]]]:
         partes: list[list[dict[str, Any]]] = []
 
         async def linhas() -> Any:
             for passo in passos:
                 antes = len(diario)
                 passo()
+                lidos = self.infos
+                if o_padrao_antes:
+                    yield b"Event 'change' on server #0"
+                    while self.infos == lidos:
+                        await asyncio.sleep(0)
                 yield b"Event 'remove' on sink #10"
-                yield b"Event 'change' on server #0"
+                if not o_padrao_antes:
+                    yield b"Event 'change' on server #0"
                 await asyncio.sleep(0.15)
                 partes.append([{k: v for k, v in linha.items() if k != "log_level"}
                     for linha in diario[antes:] if linha["event"].startswith("som_saida_")])
@@ -4701,6 +4709,30 @@ def test_a_tv_que_some_por_uns_segundos_deixa_linha_sem_o_nome(monkeypatch: pyte
     assert som.lidas == 1 + len(passos)
     for linha in (some, volta):
         assert logging_config.desce_o_estado_normal(None, "info", dict(linha)) == linha
+
+
+@pytest.mark.parametrize("o_padrao_antes", [False, True])
+@pytest.mark.parametrize("a_lista_falha", [False, True])
+def test_a_padrao_que_some_sai_como_padrao_em_qualquer_ordem_dos_avisos(
+        o_padrao_antes: bool, a_lista_falha: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    som = _SomQueSomeEVolta()
+    tv = som.nos[10]
+
+    def some() -> None:
+        som.nos.pop(10)
+        som.padrao, som.mudo = 15, a_lista_falha
+
+    passos = som.ouvir(monkeypatch, some, lambda: setattr(som, "mudo", False),
+        lambda: som.nos.update({20: tv}), lambda: som.nos.pop(20), o_padrao_antes=o_padrao_antes)
+    sumiu, voltou = (_linha_da_saida(que, "hdmi", padrao=True) for que in ("sumiu", "voltou"))
+    na_hora = [[], [sumiu]] if a_lista_falha else [[sumiu], []]
+    assert passos == [*na_hora, [voltou], [_linha_da_saida("sumiu", "hdmi")]]
+
+
+def test_a_saida_trocada_antes_de_sumir_nao_sai_como_padrao(monkeypatch: pytest.MonkeyPatch) -> None:
+    som = _SomQueSomeEVolta()
+    passos = som.ouvir(monkeypatch, lambda: setattr(som, "padrao", 15), lambda: som.nos.pop(10))
+    assert passos == [[], [_linha_da_saida("sumiu", "hdmi")]]
 
 
 def _sem_retrato(monkeypatch: pytest.MonkeyPatch) -> None:

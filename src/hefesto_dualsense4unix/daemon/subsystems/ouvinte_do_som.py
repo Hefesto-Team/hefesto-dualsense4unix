@@ -76,13 +76,13 @@ def _saidas_do_retrato() -> dict[int, tuple[str, str]] | None:
 
 def _dizer_quem_sumiu_e_quem_voltou(
     antes: dict[int, tuple[str, str]], agora: dict[int, tuple[str, str]],
-    padrao: str, eram_padrao: set[str],
+    padroes: set[str], eram_padrao: set[str],
 ) -> None:
     for nome, tipo in (antes[i] for i in antes if i not in agora):
-        if nome == padrao:
+        if nome in padroes:
             eram_padrao.add(nome)
         logger.info("som_saida_sumiu", estimulo="som.saida_some", tipo=tipo,
-                    era_padrao=nome == padrao, origem=_origem(tipo))
+                    era_padrao=nome in padroes, origem=_origem(tipo))
     for nome, tipo in (agora[i] for i in agora if i not in antes):
         logger.info("som_saida_voltou", estimulo="som.saida_volta", tipo=tipo,
                     era_padrao=nome in eram_padrao, origem=_origem(tipo))
@@ -180,7 +180,8 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
         await _carregar_o_retrato(retrato)
         anterior = await ler_o_padrao()
         saidas = await asyncio.to_thread(_saidas_do_retrato)
-        eram_padrao: set[str] = set()
+        lista_em_dia = True
+        padroes, eram_padrao = {anterior.saida}, set[str]()
         _guardar(daemon, anterior)
         _contar_o_aviso(daemon)
         await _publicar(daemon, anterior)
@@ -188,7 +189,7 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
             anunciar(anterior)
 
         async def aplicar() -> None:
-            nonlocal anterior, saidas
+            nonlocal anterior, saidas, lista_em_dia
             tipos = set(pendentes)
             pendentes.clear()
             tipos.update(retrato.faltando())
@@ -200,11 +201,12 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
             _contar_o_aviso(daemon)
             agora = await ler_o_padrao()
             de_pe = await asyncio.to_thread(_saidas_do_retrato)
+            lista_em_dia = de_pe is not None
             if de_pe is not None:
                 if saidas is not None:
-                    _dizer_quem_sumiu_e_quem_voltou(
-                        saidas, de_pe, anterior.saida, eram_padrao)
+                    _dizer_quem_sumiu_e_quem_voltou(saidas, de_pe, padroes, eram_padrao)
                 saidas = de_pe
+            padroes.add(agora.saida)
             if agora == anterior:
                 return
             anterior = agora
@@ -214,6 +216,8 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
                         entrada=agora.entrada)
 
         async def descarregar() -> None:
+            if lista_em_dia and anterior.saida:
+                padroes.intersection_update({anterior.saida})
             if "server" not in pendentes:
                 await asyncio.sleep(RAJADA_S)
             while pendentes:
