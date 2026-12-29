@@ -20874,7 +20874,7 @@ def _dar_o_numero_pela_tela(ensaio: MesaDoJogo, uniq, numero) -> None:
 @pytest.mark.parametrize("transporte", ["mista", "radio-primeiro", "usb", "bt"])
 @pytest.mark.parametrize(
     ("quantos", "fora", "quem", "numero"),
-    [(2, 1, 2, 1), (3, 1, 3, 1), (4, 1, 4, 1), (3, 2, 1, 2), (3, 2, 3, 2), (4, 3, 4, 3)],
+    [(2, 1, 2, 1), (3, 1, 3, 1), (4, 1, 4, 1), (3, 2, 1, 2), (3, 2, 3, 2), (4, 3, 4, 3), (4, 3, 2, 3)],
 )
 def test_o_numero_dado_com_o_controle_fora_vale_na_hora_e_a_volta_nao_mexe_em_ninguem(
     monkeypatch, quantos, fora, quem, numero, transporte, mascara
@@ -20929,3 +20929,83 @@ def test_o_pedido_que_nao_mexe_no_um_deixa_a_reserva_do_posto_como_estava(monkey
         ensaio.tique()
     assert ensaio.o_jogo_ve() == {1: um, 2: dois, 3: quatro, 4: tres}
     ensaio.o_jogo_segue_a_tela()
+
+
+class _FioNaMao(vp.FioDeNascimento):
+    def __init__(self) -> None:
+        super().__init__()
+        self.espera, self.nascidos = [], []
+
+    def pedir(self, flavor, **kwargs):
+        pedido = vp.PedidoDePad(self)
+        self.espera.append((pedido, flavor, kwargs))
+        return pedido
+
+    def nasce_um(self) -> None:
+        pedido, flavor, kwargs = self.espera.pop(0)
+        if not pedido.descartado:
+            self.nascidos.append(kwargs["identity"])
+            pedido._entregar(vp.make_virtual_pad(flavor, **kwargs), 1.0)
+
+
+@pytest.mark.usefixtures("config_isolado")
+@pytest.mark.parametrize("volta_no_meio", [False, True])
+@pytest.mark.parametrize("transporte", list(VIAS_DO_JOGO))
+@pytest.mark.parametrize(("quem", "fora"), [(2, 3), (3, 2), (4, 2)])
+def test_o_lugar_trocado_com_quem_saiu_espera_o_pad_que_ainda_nasce(
+    monkeypatch, quem, fora, transporte, volta_no_meio
+):
+    ensaio = montar_o_jogo(monkeypatch, 4, transporte)
+    ausente, pediu = UNIQS[fora - 1], UNIQS[quem - 1]
+    outros = {u: ensaio.vpad_de(u) for u in UNIQS[1:4] if u not in (ausente, pediu)}
+    via = VIAS_DO_JOGO[transporte][fora - 1]
+    ensaio.mesa.levantar(ausente)
+    for _ in range(3):
+        ensaio.tique()
+    fio = ensaio.daemon._fio_de_nascimento = _FioNaMao()
+
+    _dar_o_numero_pela_tela(ensaio, pediu, fora)
+    for _ in range(3):
+        ensaio.tique()
+    if volta_no_meio:
+        ensaio.mesa.sentar(ausente, transporte=via)
+        ensaio.tique()
+    while fio.espera:
+        fio.nasce_um()
+        for _ in range(2):
+            ensaio.tique()
+    ensaio.o_jogo_segue_a_tela()
+    if not volta_no_meio:
+        assert ensaio.coop._players[ausente].motion_reader is None
+        ensaio.mesa.sentar(ausente, transporte=via)
+    for _ in range(4):
+        ensaio.tique()
+
+    assert ensaio.o_jogo_ve() == {
+        **{n: u for n, u in enumerate(UNIQS[:4], start=1)}, fora: pediu, quem: ausente}
+    assert sorted(fio.nascidos) == sorted([ausente, pediu]) and not fio.espera
+    assert all(ensaio.vpad_de(u) is pad for u, pad in outros.items())
+    assert not ensaio.coop.quem_espera_no_lugar()
+
+
+@pytest.mark.usefixtures("config_isolado")
+@pytest.mark.parametrize("transporte", list(VIAS_DO_JOGO))
+def test_o_lugar_pedido_se_abre_com_o_pad_na_mao_do_jogo_e_a_autoridade_com_o_servico(
+    monkeypatch, transporte
+):
+    ensaio = montar_o_jogo(monkeypatch, 3, transporte, jogo=False)
+    monkeypatch.setattr(ensaio.coop._quem_joga, "segura_ou_nao_se_sabe", lambda _pad: True)
+    ensaio.mesa.levantar(UNIQS[1])
+    for _ in range(3):
+        ensaio.tique()
+    assert ensaio.coop.quem_espera_no_lugar() == {UNIQS[1]}
+
+    _dar_o_numero_pela_tela(ensaio, UNIQS[2], 2)
+    for _ in range(3):
+        ensaio.tique()
+    assert ensaio.o_jogo_ve() == {1: UNIQS[0], 2: UNIQS[2]}
+
+    ensaio.mesa.sentar(UNIQS[1], transporte=VIAS_DO_JOGO[transporte][1])
+    for _ in range(4):
+        ensaio.tique()
+    assert ensaio.o_jogo_ve() == {1: UNIQS[0], 2: UNIQS[2], 3: UNIQS[1]}

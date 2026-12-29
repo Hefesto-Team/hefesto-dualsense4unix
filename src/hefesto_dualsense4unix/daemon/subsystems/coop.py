@@ -124,6 +124,7 @@ class CoopManager:
     _fio_do_laco: int | None = None
     _ordem_pendente: bool = False
     _fila_do_nascimento: tuple[str, ...] = ()
+    _renascem_no_pedido: frozenset[str] = frozenset()
     a_foto_espera_os_pads: bool = False
     _enumerando: Any = None
     _nascendo: tuple[str, _SecondaryPlayer | None, Any] | None = None
@@ -330,6 +331,7 @@ class CoopManager:
         activated = not self._was_active
         self._was_active = True
         self._arrumar_a_mesa_antes_da_ordem()
+        self._renascer_no_lugar_pedido()
         self._promote_pending()
         self._corrigir_a_ordem()
         retry_needed = self._retry_spawn
@@ -536,10 +538,32 @@ class CoopManager:
     def o_numero_pedido_pela_tela(self, chaves: Iterable[str]) -> None:
         pedidas = frozenset(h for h in (_so_hex(str(c)) for c in chaves) if h)
         self._o_posto_segue_o_pedido(pedidas)
-        for identity in sorted(self.quem_espera_no_lugar()):
-            if _so_hex(identity) in pedidas:
-                logger.info("coop_lugar_passa_no_pedido", identity=identity)
-                self._isolar("pedido", identity, functools.partial(self._teardown_player, identity))
+        esperam = sorted(i for i in self.quem_espera_no_lugar() if _so_hex(i) in pedidas)
+        if esperam and self._trocam_so_entre_secundarios(pedidas):
+            self._renascem_no_pedido = pedidas
+            self._adiantar_a_passada()
+            return
+        for identity in esperam:
+            logger.info("coop_lugar_passa_no_pedido", identity=identity)
+            self._isolar("pedido", identity, functools.partial(self._teardown_player, identity))
+
+    def _trocam_so_entre_secundarios(self, pedidas: frozenset[str]) -> bool:
+        com_pad = {_so_hex(chave) for chave in self._os_pads_proprios()}
+        return self._jogo_com_a_autoridade() and pedidas <= com_pad
+
+    def _renascer_no_lugar_pedido(self) -> None:
+        pedidas, self._renascem_no_pedido = self._renascem_no_pedido, frozenset()
+        if not pedidas or not self._trocam_so_entre_secundarios(pedidas):
+            return
+        trocados = [c for c in self._os_pads_proprios() if _so_hex(c) in pedidas]
+        trocados.sort(key=lambda c: self._assento_guardado(c) or 0)
+        logger.info("coop_lugares_trocam_no_pedido", ordem=trocados)
+        for passo, fazer in (
+            ("descer", self._derrubar_para_renascer),
+            ("renascer", lambda c: self._promote_player(self._players[c])),
+        ):
+            for chave in trocados:
+                self._isolar(passo, chave, functools.partial(fazer, chave))
 
     def _o_posto_segue_o_pedido(self, chaves: frozenset[str]) -> None:
         seguir = getattr(getattr(self._daemon, "controller", None), "seguir_o_numero_pedido", None)
@@ -1284,7 +1308,8 @@ class CoopManager:
             return
         player.vpad = vpad
         self._assentar(player.identity)
-        self._start_player_motion_reader(player)
+        if not player.a_espera:
+            self._start_player_motion_reader(player)
         logger.info(
             "coop_player_added",
             identity=player.identity,
@@ -2291,6 +2316,9 @@ class CoopManager:
     def _o_lugar_espera_no_vpad(
         self, player: _SecondaryPlayer, no_de_agora: str | None
     ) -> bool:
+        if player.a_espera and self._na_fila(player.identity):
+            self._retry_spawn = True
+            return True
         if player.vpad is None or player.cedido_ao_primario:
             return False
         if no_de_agora is not None and no_de_agora == player.evdev_path and not player.a_espera:

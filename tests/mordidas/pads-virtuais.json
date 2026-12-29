@@ -1629,8 +1629,29 @@
   {
    "o_que": "o lugar guardado de quem teve o número trocado se abre na hora do pedido",
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
-   "de": "            if _so_hex(identity) in pedidas:\n",
-   "para": "            if _so_hex(identity) in pedidas and not pedidas:\n",
+   "de": "        for identity in esperam:\n            logger.info(\"coop_lugar_passa_no_pedido\"",
+   "para": "        for identity in ():\n            logger.info(\"coop_lugar_passa_no_pedido\"",
+   "antigos": []
+  },
+  {
+   "o_que": "o lugar trocado entre dois secundários renasce no pedido, com o de fora guardando o dele",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "        self._renascer_no_lugar_pedido()\n        self._promote_pending()\n",
+   "para": "        self._promote_pending()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "quem está fora não perde o lugar enquanto o pad dele ainda nasce",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "        if player.a_espera and self._na_fila(player.identity):\n            self._retry_spawn = True\n            return True\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o pad que nasce para quem está fora não abre o leitor de movimento",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "        if not player.a_espera:\n            self._start_player_motion_reader(player)\n",
+   "para": "        self._start_player_motion_reader(player)\n",
    "antigos": []
   }
  ],
@@ -1645,7 +1666,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 784402,
-  "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras). Ainda em 26/12, o comando de rádio no desenho que o SDL escreve (728 127 letras) e a régua do apoio do broker que não lê a função HID da máquina. E o teste do diário que guarda o começo do comando estranho do jogo.; 26/12/2026: os testes do modo pedido, que se publica a caminho e só se avisa quando chega, e os cliques e o Freestyle dados no meio do nascimento; 26/12/2026: os testes de quem conta na volta do modo, do ambiente que não esconde o pad de outra máscara, do físico sem esconderijo e do retrato da trava que não lê o disco 26/12/2026: a sobra da ligação anterior, o módulo que não responde e o pad que cai ao nascer (743 804 letras).; 26/12/2026: os testes do nó trocado, do atalho e da permissão que o broker dá ao hidraw do pad e do físico à vista com o broker parado; 26/12/2026: os testes da ordem dos quatro pads quando um é largado ao nascer e da descida dele com o jogo aberto Em 27/12/2026, os testes da saída que o Proton cria para o físico.; Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (772304 letras). Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (773110 letras).; 26/12/2026: os testes da ordem dos quatro pads quando um é largado ao nascer e da descida dele com o jogo aberto Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (772304 letras). Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (774353 letras). Em 27/12/2026, a régua da passada atrasada que não cala quem já ouve o nó novo (775813 letras). Ainda em 27/12/2026, as réguas da queda vista tarde (776905 letras). Ainda em 27/12/2026, a régua de quem já voltou e não se estaciona (778018 letras).; 26/12/2026: os testes da ordem dos quatro pads quando um é largado ao nascer e da descida dele com o jogo aberto Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (772304 letras). Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (774353 letras). Em 27/12/2026, a régua da espera do pad recusado por falta de sessão. Em 28/12/2026, as réguas do número dado com o controle fora e o jogo aberto (784402 letras)."
+  "valor": 787399,
+  "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras). Ainda em 26/12, o comando de rádio no desenho que o SDL escreve (728 127 letras) e a régua do apoio do broker que não lê a função HID da máquina. E o teste do diário que guarda o começo do comando estranho do jogo.; 26/12/2026: os testes do modo pedido, que se publica a caminho e só se avisa quando chega, e os cliques e o Freestyle dados no meio do nascimento; 26/12/2026: os testes de quem conta na volta do modo, do ambiente que não esconde o pad de outra máscara, do físico sem esconderijo e do retrato da trava que não lê o disco 26/12/2026: a sobra da ligação anterior, o módulo que não responde e o pad que cai ao nascer (743 804 letras).; 26/12/2026: os testes do nó trocado, do atalho e da permissão que o broker dá ao hidraw do pad e do físico à vista com o broker parado; 26/12/2026: os testes da ordem dos quatro pads quando um é largado ao nascer e da descida dele com o jogo aberto Em 27/12/2026, os testes da saída que o Proton cria para o físico.; Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (772304 letras). Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (773110 letras).; 26/12/2026: os testes da ordem dos quatro pads quando um é largado ao nascer e da descida dele com o jogo aberto Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (772304 letras). Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (774353 letras). Em 27/12/2026, a régua da passada atrasada que não cala quem já ouve o nó novo (775813 letras). Ainda em 27/12/2026, as réguas da queda vista tarde (776905 letras). Ainda em 27/12/2026, a régua de quem já voltou e não se estaciona (778018 letras).; 26/12/2026: os testes da ordem dos quatro pads quando um é largado ao nascer e da descida dele com o jogo aberto Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (772304 letras). Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (774353 letras). Em 27/12/2026, a régua da espera do pad recusado por falta de sessão. Em 28/12/2026, as réguas do número dado com o controle fora e o jogo aberto, e a do lugar trocado que espera o pad nascer (787399 letras)."
  }
 }
