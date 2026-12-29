@@ -373,6 +373,13 @@
    "de": "TETO_DE_AREAS = 43\n",
    "para": "TETO_DE_AREAS = 41\n",
    "antigos": []
+  },
+  {
+   "o_que": "a lista da suíte volta a sair na ordem do locale de quem chama",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "fi | LC_ALL=C sort > \"$PASTA/todos\"\n",
+   "para": "fi | sort > \"$PASTA/todos\"\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -382,7 +389,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 78261,
-  "porque": "a prova de mordida que diz o teste que caiu e o detector de jogo somam na mesma régua; em 25/12/2026, o guia que cala o gesto da tela somou 941 letras; no mesmo dia, o caso passou a medir os dois guias que citam o gesto: 65128; ainda no mesmo dia, a partilha dos lotes por peso ganhou a régua dela (quatro testes e a árvore com pesos de mentira) e somou 4210 letras: 69338; em 25/12/2026, a saída cortada no meio do acento ganhou a régua dela: 69729; no mesmo dia, o jogo de fora da Steam ganhou a régua dela: 70408; em 26/12/2026, o teste pulado pela máquina deixou de contar como rodado, com cinco testes e nove mordidas: 75521; no mesmo dia, o instável com o -x que não esconde o resto do lote ganhou a régua dele: 76366; ainda no mesmo dia, o pulado da suíte inteira e o de dentro da prova de mordida passaram a ser ditos: 76487; em 26/12/2026, a árvore de mentira que não se monta com a .venv de outro Python somou 1226 letras; em 27/12/2026, o lote que herda o locale C e ainda nomeia o teste ganhou a régua dele: 78249; em 28/12/2026, a lista da suíte inteira se compara na ordem do C, com as áreas `bancada` e `bancada-*` lado a lado: 78261"
+  "valor": 78730,
+  "porque": "a prova de mordida que diz o teste que caiu e o detector de jogo somam na mesma régua; em 25/12/2026, o guia que cala o gesto da tela somou 941 letras; no mesmo dia, o caso passou a medir os dois guias que citam o gesto: 65128; ainda no mesmo dia, a partilha dos lotes por peso ganhou a régua dela (quatro testes e a árvore com pesos de mentira) e somou 4210 letras: 69338; em 25/12/2026, a saída cortada no meio do acento ganhou a régua dela: 69729; no mesmo dia, o jogo de fora da Steam ganhou a régua dela: 70408; em 26/12/2026, o teste pulado pela máquina deixou de contar como rodado, com cinco testes e nove mordidas: 75521; no mesmo dia, o instável com o -x que não esconde o resto do lote ganhou a régua dele: 76366; ainda no mesmo dia, o pulado da suíte inteira e o de dentro da prova de mordida passaram a ser ditos: 76487; em 26/12/2026, a árvore de mentira que não se monta com a .venv de outro Python somou 1226 letras; em 27/12/2026, o lote que herda o locale C e ainda nomeia o teste ganhou a régua dele: 78249; em 28/12/2026, a lista da suíte inteira se compara na ordem do C, com as áreas `bancada` e `bancada-*` lado a lado: 78261; no mesmo dia, o rodador passou a ordenar no C sozinho, e o teste o chama num locale que ordena de outro jeito: 78730"
  }
 }

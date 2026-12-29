@@ -604,10 +604,21 @@ def test_a_chamada_sem_arquivo_nao_vira_a_suite(tmp_path):
     assert list(tmp_path.glob("suite-*")) == []
 
 
+def _sem_o_locale(ambiente, lingua):
+    return {**{k: v for k, v in ambiente.items() if not k.startswith("LC_")}, "LANG": lingua}
+
+
+def _a_lingua_que_ordena_fora_do_c():
+    for lingua in _run(["locale", "-a"]).stdout.split():
+        if _run(["sort"], input="a.py\na_b.py\n", env=_sem_o_locale(os.environ, lingua)).stdout.startswith("a_b"):
+            return lingua
+    pytest.skip("o sistema só tem o locale C")
+
+
 @pytest.mark.parametrize("pedido", [["--tudo"], []])
 def test_o_pedido_explicito_monta_a_suite_inteira(tmp_path, pedido):
-    ambiente = _da_suite(tmp_path, f"nenhum-{os.getpid()}", LISTAR_A_SUITE="1", LC_ALL="C",
-                         **({} if pedido else {"SUITE_INTEIRA": "1"}))
+    ambiente = _sem_o_locale(_da_suite(tmp_path, f"nenhum-{os.getpid()}", LISTAR_A_SUITE="1",
+                                       **({} if pedido else {"SUITE_INTEIRA": "1"})), _a_lingua_que_ordena_fora_do_c())
     feito = _run(["bash", str(SCRIPT), *pedido], cwd=RAIZ, env=ambiente, timeout=60)
     assert feito.returncode == 0
     esperado = sorted(str(p.relative_to(RAIZ)) for p in (RAIZ / "tests").rglob("test_*.py"))

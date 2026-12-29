@@ -241,7 +241,7 @@ calar_os_portais() {
   done
 }
 
-if [ "$#" -gt 0 ]; then printf '%s\n' "$@"; else find tests -name 'test_*.py'; fi | sort > "$PASTA/todos"
+if [ "$#" -gt 0 ]; then printf '%s\n' "$@"; else find tests -name 'test_*.py'; fi | LC_ALL=C sort > "$PASTA/todos"
 xargs -d '\n' grep -lE 'WebKit|hefesto_vivo|webview' < "$PASTA/todos" > "$PASTA/janela" 2> /dev/null
 grep '::' "$PASTA/todos" | while IFS= read -r no; do ! grep -qE 'WebKit|hefesto_vivo|webview' "${no%%::*}" || printf '%s\n' "$no"; done >> "$PASTA/janela"
 [ -z "${LISTAR_A_SUITE:-}" ] || { cat "$PASTA/todos"; rm -rf --one-file-system "$PASTA"; exit 0; }
