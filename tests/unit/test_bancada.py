@@ -229,6 +229,7 @@ def test_casa_o_modulo_da_arvore_entra_no_lugar_do_instalado(tmp_path: Path) -> 
     assert "a árvore não traz o módulo" in (bloco / "modulos/lista.txt").read_text()
     modelo = Path("/sys/class/dmi/id/product_name")
     assert (bloco.parent / f"{bloco.name}.saida" / rodar.NOTEBOOK).read_text() == (modelo.read_text() if modelo.is_file() else "")
+    assert (bloco.parent / f"{bloco.name}.saida" / rodar.KERNEL).read_text() == f"{os.uname().release}\n"
     entrada = (bloco / "entrada.sh").read_text()
     poe, resto = entrada[entrada.index("{\n    DA_CASA"):].split("} >", 1)
     assert "bash /tmp/comando.sh" in resto and entrada.count("lar /home") == resto.count("lar /home") == 1
@@ -259,6 +260,7 @@ def test_casa_o_modulo_carregado_que_nao_e_o_da_arvore_nao_mede(
     if lista is not None:
         (tmp_path / rodar.MODULOS_DA_ARVORE).write_text(lista)
         (tmp_path / rodar.NOTEBOOK).write_text("Modelo (X)/15-52\n")
+        (tmp_path / rodar.KERNEL).write_text("7.2.15-1+x\n")
     for nome, valor in {"BANCADA_NA_VM": "1", "BANCADA_SAIDA": str(tmp_path), "BANCADA_NUA": nua}.items():
         monkeypatch.setenv(nome, valor)
     monkeypatch.setattr(rodar, "MODULOS_DO_KERNEL", tmp_path / "sys")
@@ -267,7 +269,13 @@ def test_casa_o_modulo_carregado_que_nao_e_o_da_arvore_nao_mede(
     relato = rodar.relatar(_contrato_cena(Espera("jogo.botao", 1, "cross"), nivel="kernel"), rodar.Pecas([], [olho]))
     assert (relato["estado"], relato["nota"]) == ((NAO_MEDIDO, motivo) if motivo else (PASSOU, ""))
     rodar.dizer(relato)
-    onde = rodar.recibos_de([relato], {relato["cenario"]: "s"}, _ReciboProduto(), "2026-12-26")[0]["onde"]
+    somas = {relato["cenario"]: "s"}
+    (recibo,) = rodar.recibos_de([relato], somas, _ReciboProduto(), "2026-12-26")
+    onde, deste = recibo["onde"], replace(_contrato_cena(), mesa=(Aparelho(1, "cabo"),))
+    conferido = {**recibo, "lado": contrato.APARELHO, "estado": "passou", "voltas": "3", "produto": contrato.soma_do_modelo(), "firmware": "1", "kernel": "7.2.15-1+x"}
+    recibos = {(relato["cenario"], lado): dito for lado, dito in (("depois", recibo), (contrato.APARELHO, conferido))}
+    assert recibo["kernel"] == ("" if lista is None else "7.2.15-1+x")
+    assert [fiel for fiel, _ in mapa.conferencias_de(recibos, somas, [deste]).values()] == [lista is not None]
     if lista is not None:
         assert "usb_f_hid AAA" in (dito := capsys.readouterr().out) and "Modelo X 15-52" in dito
         de_fora = "" if lista.startswith("usb_f_hid\tAAA") else rodar.DE_FORA

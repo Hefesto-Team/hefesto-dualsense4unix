@@ -110,6 +110,7 @@ done
 timeout -k 5 300 nice -n 10 bash "$LA/modulos.sh" "$LA/arvore" "$HOME/.cache/hefesto-bancada/modulos" "$LA/modulos" </dev/null >&2 8>&- 9>&- \
     || echo "vm.sh: os módulos da árvore não saíram" >&2
 cat /sys/class/dmi/id/product_name > "$SAI/notebook.txt" 2>/dev/null || true
+uname -r > "$SAI/versao-do-kernel.txt"
 if [ -n "$DE_FORA" ]; then
     ponto=$LA/raiz
     while read -r -d / parte; do

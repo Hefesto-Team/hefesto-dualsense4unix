@@ -75,6 +75,7 @@ ENGASGOU = "a máquina virtual engasgou"
 RELATORIOS = "relatorios.jsonl"
 MODULOS_DA_ARVORE = "modulos.txt"
 NOTEBOOK = "notebook.txt"
+KERNEL = "versao-do-kernel.txt"
 MODULOS_DO_KERNEL = Path("/sys/module")
 DA_CASA = ("hid_nintendo", "hid_playstation", "usb_f_hid")
 DE_FORA = " de fora da árvore"
@@ -132,9 +133,9 @@ def o_roubo() -> list[tuple[int, int]]:
     return [(contas[7], sum(contas)) for contas in nucleos]
 
 
-def o_notebook(saida: Path) -> str:
-    dito = saida / NOTEBOOK
-    return " ".join(re.sub(r"[^\w .-]", " ", dito.read_text(encoding="utf-8")).split()) if dito.is_file() else ""
+def o_dito(saida: Path, arquivo: str) -> str:
+    dito = saida / arquivo
+    return " ".join(re.sub(r"[^\w .+-]", " ", dito.read_text(encoding="utf-8")).split()) if dito.is_file() else ""
 
 
 def os_modulos_medidos(saida: Path) -> tuple[dict[str, str], str]:
@@ -372,7 +373,7 @@ def relatar(cenario: Cenario, pecas: Pecas, lado: str = DEPOIS) -> dict[str, Any
     medidos: dict[str, Any] = {}
     if cenario.nivel == "kernel" and not motivo_do_nivel(cenario):
         medidos["modulos"], outro = os_modulos_medidos(saida := Path(os.environ["BANCADA_SAIDA"]))
-        medidos["notebook"] = o_notebook(saida)
+        medidos["notebook"], medidos["kernel"] = o_dito(saida, NOTEBOOK), o_dito(saida, KERNEL)
         if outro and os.environ.get("BANCADA_NUA") != "1":
             estado, nota = NAO_MEDIDO, outro
     relato = {
@@ -422,6 +423,8 @@ def dizer(relato: dict[str, Any]) -> None:
         print(f"  módulos    {modulos}")
     if notebook := relato.get("notebook"):
         print(f"  notebook   {notebook}")
+    if kernel := relato.get("kernel"):
+        print(f"  kernel     {kernel}")
     nota = f" ({relato['nota']})" if relato["nota"] else ""
     if relato.get("tentativas", 1) > 1:
         nota += f" na {relato['tentativas']}ª tentativa"
@@ -547,10 +550,10 @@ def o_lugar(relato: Mapping[str, Any]) -> str:
 def recibos_de(relatos: Sequence[dict[str, Any]], somas: Mapping[str, str], produto: Produto,
                dia: str) -> list[dict[str, Any]]:
     valem = [r for r in relatos if rodou(r) and r["cenario"] in somas]
-    onde = {(r["cenario"], r.get("lado", DEPOIS)): o_lugar(r) for r in valem}
+    onde = {(r["cenario"], r.get("lado", DEPOIS)): (o_lugar(r), r.get("kernel", "")) for r in valem}
     return [{**c, "estado": DITO[c["estado"]], "soma": somas[c["cenario"]], "produto": produto(c["cenario"], c["lado"]),
-             "data": dia, "onde": onde[c["cenario"], c["lado"]], "commit": produto.commit}
-            for c in fechar(valem)["corridas"]]
+             "data": dia, "onde": lugar, "kernel": kernel, "commit": produto.commit}
+            for c in fechar(valem)["corridas"] for lugar, kernel in [onde[c["cenario"], c["lado"]]]]
 
 
 def promover(voltas: Recibos, arquivo: Path) -> None:
