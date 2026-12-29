@@ -1,0 +1,26 @@
+{
+ "id": "tripode-responde-no-produto",
+ "prova": ["cli.tripode.listar", "cli.tripode.repetir", "cli.tripode.rodar"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "guarda": [{"ficha": "ipc-e-linha-de-comando", "o_que": "o Trípode instalado recusa rodar cenário"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 30},
+  {"faz": "controle.sai", "em": 2},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 30},
+  {"faz": "controle.volta", "em": 2},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 30},
+  {"faz": "controle.sai", "em": 1},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 30},
+  {"faz": "tempo.passa", "por_s": 3},
+  {"faz": "cli.roda", "valores": {"comando": "tripode.listar", "acha": "\"chave\": \"(cli.tripode.listar)\""}},
+  {"canal": "cli.saida", "igual": "cli.tripode.listar"},
+  {"faz": "cli.roda", "valores": {"comando": "tripode.repetir", "acha": "\"controle.volta\",\\s+\"em\": 2[\\s\\S]+\"(controle.sai)\",\\s+\"em\": 1"}},
+  {"canal": "cli.saida", "igual": "controle.sai"},
+  {"faz": "cli.roda", "valores": {"comando": "tripode.rodar", "mais": ["um-cenario", "--vezes", "3"], "acha": "^\\{"}},
+  {"canal": "cli.saida", "igual": "{"},
+  {"faz": "cli.roda", "valores": {"comando": "tripode.rodar", "mais": ["um-cenario", "--vezes", "3"]}},
+  {"canal": "cli.saida", "igual": "saiu 76", "morde": true}
+ ]
+}
