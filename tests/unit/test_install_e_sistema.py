@@ -97,6 +97,7 @@ from hefesto_dualsense4unix.daemon.service_install import (
     SERVICE_NORMAL, find_assets_dir, ServiceInstaller,
 )
 from hefesto_dualsense4unix.integrations.mesa_de_radio import Mesa
+from hefesto_dualsense4unix.mods.instalador import Entrada, ler_registro
 from hefesto_dualsense4unix.mods.vitrine import PASTA_DA_VITRINE
 import ast
 from tests.conftest import exigir_caixa_do_bwrap
@@ -6850,6 +6851,37 @@ def test_o_voltar_devolve_a_configuracao_de_antes_e_guarda_a_de_agora(
     assert (de_agora / "profiles" / "criado-depois.json").is_file()
     assert _texto(_copias_da_configuracao(primeira)[-1] / "profiles" / "meu.json") \
         == PERFIL_DE_ANTES
+
+
+def _as_extensoes(**quais):
+    registro, da_pessoa = at._config() / "mods.json", at._config() / "mods"
+    shutil.rmtree(da_pessoa, ignore_errors=True)
+    for ident, (_de, opcao) in quais.items():
+        (da_pessoa / ident).mkdir(parents=True)
+        _gravar(da_pessoa / ident / "opcoes.json", opcao)
+    _gravar(registro, json.dumps({"forma": 1, "mods": [{"de": "outra forma"}, *(
+        Entrada(id=i, nome=i, versao=versao, origem="local", endereco=f"/{i}",
+                instalada_em=versao, versao_esperando=opcao).model_dump()
+        for i, (versao, opcao) in quais.items())]}))
+
+
+@_i14
+def test_a_volta_nao_registra_extensao_que_o_codigo_no_disco_nao_tem(
+        casa_i14, lar, monkeypatch):
+    _avancar_para(casa_i14, _versao(casa_i14, "1.0.0"))
+    _as_extensoes(parada=("1", "antes"), subiu=("1", "antes"), saiu=("1", "antes"))
+    _avancar_para(casa_i14, _versao(
+        casa_i14, "1.1.0", caminho="src/hefesto_dualsense4unix/profiles/novo.json"))
+    _as_extensoes(parada=("1", "agora"), subiu=("2", "agora"), nova=("1", "agora"))
+
+    _a_peca_volta(casa_i14, monkeypatch)
+
+    esperadas = {"parada": ("1", "antes"), "subiu": ("2", "agora"), "nova": ("1", "agora")}
+    assert {i: (e.versao, e.versao_esperando) for i, e in ler_registro(
+        at._config() / "mods.json").items()} == esperadas
+    assert {"de": "outra forma"} in json.loads(_texto(at._config() / "mods.json"))["mods"]
+    assert {p.parent.name: _texto(p) for p in (at._config() / "mods").rglob("opcoes.json")} \
+        == {i: opcao for i, (_versao_, opcao) in esperadas.items()}
 
 
 @_i14
