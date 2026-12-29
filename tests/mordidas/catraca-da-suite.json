@@ -419,8 +419,8 @@
   {
    "o_que": "a marca da falta de processo esconde o teste que reprovou",
    "arquivo": "scripts/rodar-a-suite.sh",
-   "de": "  [ \"${#CAIRAM[@]}\" = 0 ] || return 1\n",
-   "para": "  :\n",
+   "de": "\"FAILED \"* | \"ERROR \"*) CAIRAM+=",
+   "para": "\"FAILED tests/unit/\"* | \"ERROR \"*) CAIRAM+=",
    "antigos": []
   },
   {
