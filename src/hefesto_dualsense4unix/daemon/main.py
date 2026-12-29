@@ -120,8 +120,11 @@ def _o_rotulo_do_perfil(nome: str | None) -> str:
 def _o_tipo_do_no(nome: str) -> str:
     from hefesto_dualsense4unix.daemon.subsystems.ouvinte_do_som import _tipo_da_saida
     from hefesto_dualsense4unix.integrations.porta_do_som import NoDeSom
+    from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
 
-    return _tipo_da_saida(NoDeSom(0, nome.replace("alsa_input.", "alsa_output.", 1)))
+    na_maquina = {no.nome: no for no in RETRATO.nos("sinks") or ()}
+    de_nome = NoDeSom(0, nome.replace("alsa_input.", "alsa_output.", 1))
+    return _tipo_da_saida(na_maquina.get(nome, de_nome))
 
 
 def _o_tipo_do_padrao(de: str) -> str | None:

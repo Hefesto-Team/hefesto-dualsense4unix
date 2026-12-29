@@ -23,7 +23,7 @@ import structlog
 
 from hefesto_dualsense4unix.app.actions import atos_da_bandeja as bandeja
 from hefesto_dualsense4unix.cli import cmd_limpar
-from hefesto_dualsense4unix.daemon import lifecycle
+from hefesto_dualsense4unix.daemon import connection, lifecycle
 from hefesto_dualsense4unix.daemon import main as daemon_main
 from hefesto_dualsense4unix.daemon.subsystems import external_mask as em
 from hefesto_dualsense4unix.daemon.subsystems import vigia_do_laco as vl
@@ -31,6 +31,7 @@ from hefesto_dualsense4unix.integrations import curas_da_casa as curas
 from hefesto_dualsense4unix.integrations import dualsense_bt_audio as bt
 from hefesto_dualsense4unix.integrations import retrato_do_som, tela_do_jogo
 from hefesto_dualsense4unix.integrations import vigia_do_jogo_novo as vigia
+from hefesto_dualsense4unix.integrations.porta_do_som import NoDeSom
 from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.profiles.schema import MatchAny, Profile
 from hefesto_dualsense4unix.testing import FakeController
@@ -1606,6 +1607,18 @@ def test_a_foto_abre_a_partida_e_cada_giro_sem_endereco_nem_nome(
         assert "Zelda" not in texto and lc.mascarar_a_linha(texto) == texto and "bb" not in texto
 
 
+def test_a_partida_com_o_perfil_do_jogo_ja_posto_tambem_tira_a_foto(
+    do_servico: _Estimulos, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(estimulos.REGISTRO, "fotografo", _visto)
+    monkeypatch.setattr(connection, "logger", do_servico.logger)
+    monkeypatch.setattr(connection, "_o_nome_que_o_boot_restaura", lambda _store, **_mais: "Freestyle")
+    monkeypatch.setattr("hefesto_dualsense4unix.profiles.manager.o_freestyle_manda", lambda _store: False)
+    asyncio.run(connection.restore_last_profile(
+        SimpleNamespace(store=SimpleNamespace(active_profile="Zelda"), appid_em_cena=620)))
+    assert [x["tipo"] for x in do_servico.linhas()] == ["foto"]
+
+
 def test_a_foto_que_o_servico_nao_consegue_tirar_diz_que_nao_leu(
     do_servico: _Estimulos, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1630,7 +1643,9 @@ def test_o_servico_diz_a_foto_a_mesa_o_modo_e_as_escolhas_antigas_do_som(
                 (0, "alsa_output.pci-1.hdmi-stereo"), (10, "bluez_output.x"), (2, "alsa_output.usb-Sony-00"))))
     monkeypatch.setattr(retrato_do_som.RETRATO, "padrao", lambda _de: None)
     monkeypatch.setattr(retrato_do_som, "ler_do_servidor", lambda _argv: (
-        "Default Sink: hefesto_x\nDefault Source: alsa_input.usb-Sony-00.mono"))
+        "Default Sink: alsa_output.pci-1.pro-output-3\nDefault Source: alsa_input.usb-Sony-00.mono"))
+    monkeypatch.setattr(retrato_do_som.RETRATO, "nos", lambda _tipo: (
+        NoDeSom(1, "alsa_output.pci-1.pro-output-3", propriedades={"alsa.id": "HDMI 0"}),))
     monkeypatch.setattr(loader, "load_profile", lambda nome: Profile(name=nome, match=MatchAny()))
     escolhido = getattr(pad, "flavor", "xbox")
     servico = SimpleNamespace(
@@ -1643,7 +1658,7 @@ def test_o_servico_diz_a_foto_a_mesa_o_modo_e_as_escolhas_antigas_do_som(
     assert visto.pop("versao")
     assert visto == {
         "controles": [{"uniq": "x", "transporte": "bt", "jogador": 1 if pad else None, "modelo": "edge"}],
-        "modo": modo, "perfil": "geral", "saida": "hefesto", "fonte": "usb",
+        "modo": modo, "perfil": "geral", "saida": "hdmi", "fonte": "usb",
         "escolhas": ["hdmi", "usb", "bluetooth"]}
 
 
@@ -1671,18 +1686,20 @@ def test_so_o_servico_de_producao_entrega_quem_tira_a_foto(
 O_PREPARO_DO_ROTEIRO = "D-2812-O-REPETIDOR-DESFAZ-A-MESA-ANTES-DE-O-SERVICO-SUBIR"
 
 
+A_PARTIDA = datetime.fromisoformat("2026-12-28T10:00:00+05:30")
+
+
 def _registro_de_mentira(arquivo: Path, *linhas: tuple[float, str, dict[str, Any]]) -> Path:
-    partida = datetime.fromisoformat("2026-12-28T10:00:00+00:00")
     arquivo.write_text("".join(json.dumps({
         "v": 1, "tipo": "foto" if gesto == "foto" else "borda", "n": n, "mono": s,
-        "quando": (partida + timedelta(seconds=s)).isoformat(), "estimulo": gesto, "em": None,
+        "quando": _ate(s).isoformat(), "estimulo": gesto, "em": None,
         "valores": {}, "origem": "fora", "evento": "evento_da_borda", **mais}) + "\n"
         for n, (s, gesto, mais) in enumerate(linhas, 1)))
     return arquivo
 
 
 def _ate(s: float) -> datetime:
-    return datetime.fromisoformat("2026-12-28T10:00:00+00:00") + timedelta(seconds=s)
+    return A_PARTIDA + timedelta(seconds=s)
 
 
 A_FOTO_DE_MENTIRA: dict[str, Any] = {
@@ -1711,9 +1728,10 @@ def test_o_trecho_do_registro_vira_roteiro_sem_espera(tmp_path: Path) -> None:
     with arquivo.open("a") as aberto:
         aberto.write("{quebrada\n")
     diario = tmp_path / lc.NOME_DO_REGISTRO
-    diario.write_text("".join(f"{_ate(s).isoformat()} [info     ] {evento}\n" for s, evento in (
+    diario.write_text("2026-12-28T10:00:11: solta\n" + "".join(
+        f"{_ate(s).replace(tzinfo=None).isoformat()} [info     ] {evento}\n" for s, evento in (
         (5, "antes"), (11, f"luz_apagou uniq={ENDERECOS[0]}"), (12, "controller_connected"),
-        (13, "luz_apagou"), (14, "evento_da_borda"), (3650, "depois"))))
+        (13, "luz_apagou"), (14, "evento_da_borda"), (3650, "depois"), (3700, "daemon_starting"), (3701, "outra_vida"))))
     rascunho = repetidor.repetir(arquivo, _ate(3616), diario)
     assert rascunho.roteiro == {
         "mesa": [{"lugar": 1, "transporte": "cabo", "modelo": "edge"},
@@ -1732,12 +1750,12 @@ def test_o_trecho_do_registro_vira_roteiro_sem_espera(tmp_path: Path) -> None:
     (candidata,) = rascunho.candidatas
     assert candidata.endswith(" luz_apagou (2)") and datetime.fromisoformat(candidata.split()[0]) == _ate(11)
     assert rascunho.avisos == [
-        "1 linhas do registro não se leem", "controle.sai sem lugar conhecido ficou de fora",
+        "linhas do registro que não se leem: 1", "controle.sai sem lugar conhecido ficou de fora",
         "controle da foto sem lugar conhecido ficou de fora",
         *(f"o modelo do controle {n} não está no registro" for n in (2, 3)),
-        "o roteiro não põe: perfil nao_lido, saída hdmi, fonte usb, escolhas antigas de saída nao_lido, "
-        "controles de outra marca 1, versão 1.2.3",
-        "7 bordas de controle.sai passaram do teto e não estão no registro"]
+        "o roteiro não põe: jogador 1 no controle 1, 2 no controle 3, perfil não lido, saída hdmi, fonte usb, "
+        "escolhas antigas de saída não lido, controles de outra marca 1, versão 1.2.3",
+        "bordas de controle.sai que passaram do teto, fora do registro: 7"]
     dito = str(rascunho)
     assert lc.mascarar_a_linha(dito) == dito and "bb" not in dito.lower()
 

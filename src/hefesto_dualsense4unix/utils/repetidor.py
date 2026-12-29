@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import json
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -38,6 +39,7 @@ class Rascunho:
 
 
 def repetir(registro: Path, ate: datetime | None = None, diario: Path | None = None) -> Rascunho:
+    ate = ate.astimezone() if ate else None
     linhas, quebradas = _ler(registro, ate)
     onde = max((i for i, x in enumerate(linhas) if _abre_o_trecho(x)), default=None)
     if onde is None:
@@ -47,7 +49,7 @@ def repetir(registro: Path, ate: datetime | None = None, diario: Path | None = N
     for borda in bordas:
         if borda["estimulo"] not in ESTIMULOS:
             raise SemRoteiro(mascarar_a_linha(f"estímulo fora da tabela: {borda['estimulo']}"))
-    avisos = [f"{quebradas} linhas do registro não se leem"] if quebradas else []
+    avisos = [f"linhas do registro que não se leem: {quebradas}"] if quebradas else []
     passos = [b for b in bordas if b["origem"] == FORA and _tem_lugar(b, avisos)]
     foto = corte if corte["tipo"] == "foto" else {}
     aparelhos = {a["em"]: a for a in foto.get("aparelhos", ()) if _tem_lugar(a, avisos)}
@@ -65,14 +67,15 @@ def repetir(registro: Path, ate: datetime | None = None, diario: Path | None = N
     roteiro += [{"faz": "servico.sobe"}, *_o_preparo(foto, passos, avisos)]
     fim = {"quando": ate, "tipo": "fim"} if ate else None
     roteiro += _os_passos(corte, passos, presentes, fim)
-    avisos += [f"{b['passaram']} bordas de {b['estimulo']} passaram do teto e não estão no registro"
+    avisos += [f"bordas de {b['estimulo']} que passaram do teto, fora do registro: {b['passaram']}"
                for b in bordas if type(b.get("passaram")) is int]
     return Rascunho({"mesa": mesa, "roteiro": roteiro},
                     _as_candidatas(diario, corte, bordas, ate, avisos), avisos)
 
 
 def _hora(texto: str) -> datetime:
-    return datetime.fromisoformat(texto).astimezone()
+    quando = datetime.fromisoformat(texto)
+    return quando if quando.tzinfo else quando.astimezone()
 
 
 def _ler(registro: Path, ate: datetime | None) -> tuple[list[dict[str, Any]], int]:
@@ -98,7 +101,7 @@ def _ler(registro: Path, ate: datetime | None) -> tuple[list[dict[str, Any]], in
             except (ValueError, KeyError, TypeError, OverflowError):
                 quebradas += 1
                 continue
-            if ate is None or linha["quando"] <= ate.astimezone():
+            if ate is None or linha["quando"] <= ate:
                 linhas.append(linha)
     return linhas, quebradas
 
@@ -143,9 +146,12 @@ def _o_preparo(
     som = visto["som"]
     escolhas = som["escolhas"]
     dito = escolhas if escolhas == NAO_LIDO else ", ".join(escolhas) or "nenhuma"
-    avisos.append(f"o roteiro não põe: perfil {visto['perfil']}, saída {som['saida']}, "
-                  f"fonte {som['fonte']}, escolhas antigas de saída {dito}, "
-                  f"controles de outra marca {visto['de_fora']}, versão {visto['versao']}")
+    numeros = ", ".join(f"{a['jogador']} no controle {a['em']}" for a in foto.get("aparelhos", ())
+                        if type(a.get("jogador")) is int and type(a.get("em")) is int)
+    avisos.append(f"o roteiro não põe: jogador {numeros or NAO_LIDO}, perfil {visto['perfil']}, "
+                  f"saída {som['saida']}, fonte {som['fonte']}, escolhas antigas de saída {dito}, "
+                  f"controles de outra marca {visto['de_fora']}, versão {visto['versao']}"
+                  .replace(NAO_LIDO, "não lido"))
 
 
 def _os_passos(
@@ -154,7 +160,7 @@ def _os_passos(
 ) -> Iterator[dict[str, Any]]:
     antes = corte["quando"]
     for borda in (*passos, *([fim] if fim else [])):
-        quando = borda["quando"].astimezone()
+        quando = borda["quando"]
         intervalo = round((quando - antes).total_seconds(), 3)
         antes = quando
         if intervalo > 0:
@@ -180,10 +186,15 @@ def _as_candidatas(
     if diario is None:
         return []
     fora = ESTIMULOS_DO_EVENTO.keys() | {b.get("evento") for b in bordas}
+    fuso = corte["quando"].tzinfo
+    limite = ate.astimezone(fuso).replace(tzinfo=None) if ate else datetime.max
     vistos: dict[str, list[Any]] = {}
-    for linha in ler_o_diario(diario):
-        quando = _hora(linha.quando)
-        if quando < corte["quando"] or (ate and quando > ate.astimezone()):
+    for linha in ler_o_diario(diario, limite.isoformat(timespec="microseconds")):
+        quando = datetime.min
+        with contextlib.suppress(ValueError):
+            quando = datetime.fromisoformat(linha.quando)
+        quando = quando.replace(tzinfo=quando.tzinfo or fuso)
+        if quando < corte["quando"]:
             continue
         if linha.evento not in fora and _EVENTO.fullmatch(linha.evento):
             visto = vistos.setdefault(linha.evento, [quando, 0])

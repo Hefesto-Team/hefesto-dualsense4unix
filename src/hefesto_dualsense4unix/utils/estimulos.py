@@ -49,6 +49,7 @@ PEDEM_A_FOTO = (
     "last_profile_restore_failed",
     "last_profile_restore_skipped_native_mode",
     "boot_sem_escolha",
+    "a_escolha_nao_entra_por_cima",
 )
 ESTIMULOS = frozenset(
     gesto for gestos in ESTIMULOS_DO_EVENTO.values() for gesto in gestos

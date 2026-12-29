@@ -564,11 +564,59 @@
       "para": "",
       "antigos": [],
       "sairam": []
+    },
+    {
+      "o_que": "a partida com o perfil do jogo já posto fica sem a foto",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": "    \"a_escolha_nao_entra_por_cima\",\n",
+      "para": "",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "a saída HDMI sem HDMI no nome sai na foto como do computador",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/main.py",
+      "de": "na_maquina.get(nome, de_nome)",
+      "para": "de_nome",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "a hora do diário se lê no fuso de quem investiga",
+      "arquivo": "src/hefesto_dualsense4unix/utils/repetidor.py",
+      "de": "quando.replace(tzinfo=quando.tzinfo or fuso)",
+      "para": "quando.astimezone()",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o diário da vida seguinte do serviço esconde o trecho pedido",
+      "arquivo": "src/hefesto_dualsense4unix/utils/leitura_do_diario.py",
+      "de": "linha is None or (ate and linha.quando > ate)",
+      "para": "linha is None",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "a linha do diário com a hora quebrada derruba o repetidor",
+      "arquivo": "src/hefesto_dualsense4unix/utils/repetidor.py",
+      "de": "        with contextlib.suppress(ValueError):\n            quando = datetime.fromisoformat(linha.quando)\n",
+      "para": "        quando = datetime.fromisoformat(linha.quando)\n",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o número de jogador da foto some sem aviso",
+      "arquivo": "src/hefesto_dualsense4unix/utils/repetidor.py",
+      "de": "jogador {numeros or NAO_LIDO}, ",
+      "para": "",
+      "antigos": [],
+      "sairam": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 87700,
-    "porque": "28/12/2026: a área estava com 59 764 letras e o registro de estímulos entra com doze testes e dezesseis mordidas: 71813 letras; o leitor do diário entra com dois testes e nove mordidas: 74731 letras; a foto da mesa entra com quatro testes e oito mordidas: 81122 letras; o repetidor do Trípode entra com três testes e nove mordidas: 87249 letras; a segunda foto da partida: 87700 letras"
+    "valor": 88741,
+    "porque": "28/12/2026: a área estava com 59 764 letras e o registro de estímulos entra com doze testes e dezesseis mordidas: 71813 letras; o leitor do diário entra com dois testes e nove mordidas: 74731 letras; a foto da mesa entra com quatro testes e oito mordidas: 81122 letras; o repetidor do Trípode entra com três testes e nove mordidas: 87249 letras; a segunda foto da partida: 87700 letras; a partida com o jogo já posto e o diário de outro fuso e de outra vida: 88741 letras"
   }
 }

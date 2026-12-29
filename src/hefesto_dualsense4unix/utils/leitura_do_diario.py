@@ -96,7 +96,7 @@ def ler_a_linha(texto: str) -> LinhaDoDiario | None:
     return lida
 
 
-def ler_o_diario(caminho: Path) -> list[LinhaDoDiario]:
+def ler_o_diario(caminho: Path, ate: str = "") -> list[LinhaDoDiario]:
     geracoes = [c for c in geracoes_do_registro(caminho) if c.is_file()]
     if not geracoes:
         raise FileNotFoundError(caminho)
@@ -105,7 +105,7 @@ def ler_o_diario(caminho: Path) -> list[LinhaDoDiario]:
         gravado = geracao.read_text(encoding="utf-8", errors="replace")
         for texto in reversed(_FIM_DA_LINHA.split(gravado)):
             linha = ler_a_linha(texto)
-            if linha is None:
+            if linha is None or (ate and linha.quando > ate):
                 continue
             vida.append(linha)
             if linha.evento == A_SUBIDA:
