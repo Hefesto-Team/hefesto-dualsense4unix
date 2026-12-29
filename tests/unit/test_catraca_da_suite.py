@@ -754,7 +754,7 @@ def _sem_processo(tmp_path, fala, sai, *pedido, **mais):
     ("setsid: fork: Resource temporarily unavailable", 1, "", "fork: Resource temporarily unavailable"),
     ("x.sh: fork: retry: Recurso temporariamente indisponível", 3, "", "fork: retry"),
     ("", 133, "9", "morto por sinal, código 133, com o teto de tarefas do usuário batido durante o lote"),
-])
+], ids=["vigia", "fio", "setsid", "bash", "sinal"])
 def test_o_lote_que_morre_por_falta_de_processo_sai_nao_medido(tmp_path, fala, sai, bate, dito):
     assert O_TETO_BATIDO_CONTA
     feito = _sem_processo(tmp_path, fala, sai, BATE=bate)
@@ -769,14 +769,14 @@ def test_o_lote_que_morre_por_falta_de_processo_sai_nao_medido(tmp_path, fala, s
     ("can't start new thread\nERROR tests/x.py::test_y", 3, ""),
     ("Fatal Python error: Segmentation fault", 139, ""),
     ("INTERNALERROR> KeyError", 3, "9"),
-])
+], ids=["reprovado", "erro", "sinal", "interno"])
 def test_o_teste_reprovado_e_a_queda_sem_a_marca_seguem_vermelhos(tmp_path, fala, sai, bate):
     feito = _sem_processo(tmp_path, fala, sai, BATE=bate)
     assert feito.returncode == 1 and f"(código {sai})" in feito.stdout, feito.stdout + feito.stderr
     assert SEM_PROCESSO not in feito.stdout and fala.splitlines()[-1] in feito.stdout, feito.stdout
 
 
-@pytest.mark.parametrize("fala, codigo", [("can't start new thread", 75), ("FAILED tests/x.py::test_y", 123)])
+@pytest.mark.parametrize("fala, codigo", [("can't start new thread", 75), ("FAILED tests/x.py::test_y", 123)], ids=["falta", "reprovado"])
 def test_a_suite_por_cima_soma_o_lote_que_morreu_por_falta_de_processo(tmp_path, fala, codigo):
     feito = _sem_processo(tmp_path, fala, 3, "tests/test_doente.py", "tests/test_sadio.py")
     assert feito.returncode == codigo, feito.stdout + feito.stderr
@@ -784,7 +784,7 @@ def test_a_suite_por_cima_soma_o_lote_que_morreu_por_falta_de_processo(tmp_path,
     assert "\n2 arquivos, 1 testes verdes, " in feito.stdout, feito.stdout
 
 
-@pytest.mark.parametrize("fala, codigo", [("", 75), ("FAILED tests/x.py::test_y", 2)])
+@pytest.mark.parametrize("fala, codigo", [("", 75), ("FAILED tests/x.py::test_y", 2)], ids=["falta", "reprovado"])
 def test_a_tela_dos_lotes_que_nao_abre_processo_sai_nao_medida(tmp_path, fala, codigo):
     abre = _programa(tmp_path / "bin", "abre", "#!/bin/bash\necho '/usr/bin/xvfb-run: 24: Cannot fork' >&2\n"
                      "while read -r lote; do [ -z \"$FALA\" ] || echo \"$FALA\" > \"$lote.log\"; done\nexit 2\n")
