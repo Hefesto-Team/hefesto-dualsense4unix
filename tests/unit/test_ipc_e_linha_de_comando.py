@@ -1809,21 +1809,29 @@ async def test_o_led_da_extensao_pelo_ipc_nao_para_o_laco_e_responde_o_que_saiu(
     assert all(r["aplicado_em"] in ([MACS[0]], [MACS[2]]) for r in respostas)
 
 
-@pytest.mark.asyncio
-@pytest.mark.parametrize("por", ["janela", "registro"])
-async def test_a_cor_de_todos_nao_para_o_laco_e_chega_aos_quatro(mesa_i10: _Mesa, por: str) -> None:
-    handlers = _HandlersDaMesa(mesa_i10.ctl)
+async def _medir_a_cor_de_todos(mesa: _Mesa, pintar: Any) -> None:
+    handlers = _HandlersDaMesa(mesa.ctl)
     handlers._uniqs_conectados = lambda: list(MACS)  # type: ignore[method-assign]
     aplicados: list[list[str]] = []
 
     async def pedir(i: int) -> None:
-        if por == "janela":
-            aplicados.append((await handlers._handle_led_set({"rgb": [i % 256, 3, 4]}))["aplicado_em"])
-        else:
-            aplicados.append(await handlers._registrar_em_todos(led=(i % 256, 5, 6)))
+        aplicados.append(await pintar(handlers, (i % 256, 3, 4)))
 
     await _medir_a_cada_quadro(pedir)
     assert aplicados and all(sorted(a) == sorted(MACS) for a in aplicados)
+
+
+@pytest.mark.asyncio
+async def test_a_cor_de_todos_pela_janela_nao_para_o_laco_e_chega_aos_quatro(mesa_i10: _Mesa) -> None:
+    async def pintar(handlers: Any, cor: Any) -> Any:
+        return (await handlers._handle_led_set({"rgb": list(cor)}))["aplicado_em"]
+
+    await _medir_a_cor_de_todos(mesa_i10, pintar)
+
+
+@pytest.mark.asyncio
+async def test_o_registro_de_todos_espera_as_quatro_escritas_sem_parar_o_laco(mesa_i10: _Mesa) -> None:
+    await _medir_a_cor_de_todos(mesa_i10, lambda handlers, cor: handlers._registrar_em_todos(led=cor))
 
 
 @pytest.mark.asyncio
