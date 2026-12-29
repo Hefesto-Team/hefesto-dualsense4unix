@@ -1614,6 +1614,9 @@ def test_a_fila_sozinha_segura_o_proton_14_dias_e_o_sistema_segue_no_prazo_geral
     na_tela = {p["id"]: p["sobe_em"] for p in gestos.conferencia_vista()["pecas"]}
     assert na_tela == {"sistema": 0.0, "proton": 0.0 if sobe else pytest.approx(
         time.time() + at.DIA_S, abs=60)}
+    desmarcada = gestos._com_a_escolha(
+        at.ler_a_conferencia(), at.Escolha(sozinho=True, marcadas={"proton": False}))
+    assert not any(p["sobe_em"] for p in desmarcada["pecas"])
     pedida: dict[str, Any] = {}
     with monkeypatch.context() as m:
         m.setattr(at, "rodar", lambda _ids, **k: pedida.update(k) or 0)
