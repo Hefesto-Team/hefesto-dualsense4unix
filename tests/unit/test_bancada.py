@@ -1917,8 +1917,9 @@ def test_tripode_o_rodar_aceita_cenario_e_roteiro_e_devolve_uma_linha_por_passo(
     assert _tripode(capfd, "rodar", "aberto", "--estrito")[0] == 1 and _tripode(capfd, "rodar", "arranca", "--estrito")[0] == 0
     (torto := rodar.CENARIOS / "torto.json").write_text(json.dumps({**solto, "roteiro": [{"faz": "x"}, chega]}))
     (rodar.CENARIOS / "sem-nivel.json").write_text(json.dumps({"id": "sem-nivel"}))
+    (copia := recibo_arvore / "copia.json").write_text(json.dumps(cenario))
     for pede, porque in ((["nada"], "nem cenário nem roteiro"), ([str(torto)], "ninguém entende x"), (["um", "--vezes", "0"], "começa em 1"),
-                         (["sem-nivel"], "não se lê")):
+                         (["sem-nivel"], "não se lê"), (["um", str(copia)], "mesmo id: um")):
         rc, dito = _tripode(capfd, "rodar", *pede)
         assert rc == 2 and porque in dito["erro"]
 

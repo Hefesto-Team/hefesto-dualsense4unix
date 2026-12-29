@@ -447,6 +447,9 @@ def escolher(nomes: Sequence[str], todos: bool, nivel: str | None, pasta: Path) 
     if sumidos := [str(a) for a in achados if not a.is_file()]:
         raise SystemExit(f"rodar.py: cenário que não existe: {', '.join(sumidos)}")
     unicos = list(dict.fromkeys(a.resolve() for a in achados))
+    de_quem: dict[str, Path] = {}
+    if repetido := next((c.id for a in unicos if de_quem.setdefault((c := ler_cenario(a)).id, a) != a), ""):
+        raise SystemExit(f"rodar.py: dois arquivos com o mesmo id: {repetido}")
     return [a for a in unicos if nivel is None or ler_cenario(a).nivel == nivel]
 
 
