@@ -245,10 +245,12 @@ hefesto-dualsense4unix tripode repetir --ate 2026-12-28T21:30:00     # até o in
 
 Responde em JSON e só lê o que o Hefesto já guardou: não fala com o serviço, não cria
 controle e não grava arquivo. `listar` traz cada chave do produto com o estado e os
-recibos das provas. `repetir` tira do registro de estímulos o roteiro do que aconteceu
-com os controles; `--registro` lê outro arquivo, e `--diario` traz também os eventos do
-diário naquele trecho. Quando não há o que ler, a resposta traz `erro` e o comando sai
-com `2`. `rodar` recusa e sai com `76`: rodar cenário pede a árvore de quem desenvolve.
+recibos das provas: `Falta` é sem prova, `Pronto` é provado com o controle de teste e
+`Fiel` é provado também com o controle de verdade. `repetir` tira do registro de
+estímulos o roteiro do que aconteceu com os controles; `--registro` lê outro arquivo, e
+`--diario` traz também os eventos do diário naquele trecho. Quando não há o que ler, a
+resposta traz `erro` e o comando sai com `2`. `rodar` recusa e sai com `76`: rodar
+cenário pede a árvore de quem desenvolve.
 
 ## Códigos de saída
 

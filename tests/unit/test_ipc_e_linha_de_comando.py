@@ -3538,7 +3538,7 @@ def _o_registro_do_servico(*eventos: dict[str, Any]) -> Path:
 
 
 LIGA = {"event": "controller_connected", "uniq": "aa:bb:cc:00:00:01"}
-DESLIGA = {"event": "controller_disconnected", "uniq": "aa:bb:cc:00:00:01"}
+DESLIGA = {**LIGA, "event": "controller_disconnected"}
 
 
 def test_o_tripode_lista_o_catalogo_do_pacote_com_os_recibos(
@@ -3561,22 +3561,26 @@ def test_o_tripode_lista_o_catalogo_do_pacote_com_os_recibos(
 
 
 @_NO_LAR
-@pytest.mark.parametrize(("fio", "transporte"), [("usb", "cabo"), ("bt", "radio")])
-def test_o_tripode_repete_o_que_o_servico_registrou_sem_pedir_caminho(fio: str, transporte: str) -> None:
+@pytest.mark.parametrize("fios", [("usb", "bt"), ("bt", "usb")])
+def test_o_tripode_repete_o_que_o_servico_registrou(fios: Any) -> None:
     rc, dito = _tripode("repetir")
     assert rc == 2 and "estimulos.jsonl" in dito["erro"]
-    onde = _o_registro_do_servico({**LIGA, "transport": fio}, DESLIGA)
+    ligam = [{**LIGA, "uniq": f"aa:bb:cc:00:00:0{n}", "transport": fio} for n, fio in enumerate(fios, 1)]
+    onde = _o_registro_do_servico(*ligam, DESLIGA)
     rc, dito = _tripode("repetir")
     assert rc == 0 and list(dito) == ["roteiro", "candidatas", "avisos"]
-    assert [a["transporte"] for a in dito["roteiro"]["mesa"]] == [transporte]
+    assert [a["transporte"] for a in dito["roteiro"]["mesa"]] == ["cabo" if f == "usb" else "radio" for f in fios]
     passos = [(p["faz"], p.get("em")) for p in dito["roteiro"]["roteiro"] if p["faz"] != "tempo.passa"]
-    assert passos[-2:] == [("controle.volta", 1), ("controle.sai", 1)]
+    assert passos[-3:] == [("controle.volta", 1), ("controle.volta", 2), ("controle.sai", 1)]
+    diario = onde.with_name("d")
+    diario.write_text("2999-01-01T00:00:00 [info     ] luz_apagou\n")
+    assert "luz_apagou (1)" in _tripode("repetir", "--diario", str(diario))[1]["candidatas"][0]
     onde.rename(onde.with_name("estimulos.jsonl.1"))
     assert _tripode("repetir")[1]["roteiro"] == dito["roteiro"]
     for ruim in (("--ate", "ontem"), ("--ate", "0001-01-01"), ("--registro", "nada"), ("--diario", "nada")):
         rc, dito = _tripode("repetir", *ruim)
         assert rc == 2 and ruim[1] in dito["erro"], ruim
-    rc, dito = _tripode("repetir", "--ate", "2000-01-01T00:00:00")
+    rc, dito = _tripode("repetir", "--ate", "2000-01-01")
     assert rc == 2 and "antes do instante" in dito["erro"]
 
 
@@ -3585,7 +3589,7 @@ def test_o_tripode_recusa_rodar_e_so_le(cena: dict[str, Any], lar: Path) -> None
     _o_registro_do_servico({**LIGA, "transport": "usb"})
     cena["subir"]("")
 
-    def tudo() -> dict[Path, bytes]:
+    def tudo() -> Any:
         return {a: a.read_bytes() for a in lar.rglob("*") if a.is_file()}
 
     antes = tudo()

@@ -50,7 +50,7 @@ def _o_roteiro(registro: Path, ate: str, diario: Path | None) -> dict[str, Any]:
     from hefesto_dualsense4unix.utils.repetidor import repetir
 
     if not any(geracao.is_file() for geracao in geracoes_dos_estimulos(registro)):
-        raise ValueError(f"o arquivo não existe: {registro}")
+        raise ValueError(f"nenhum registro guardado em {registro}")
     if diario and not diario.is_file():
         raise ValueError(f"o arquivo não existe: {diario}")
     try:
@@ -65,7 +65,7 @@ def cmd_repetir(
     registro: Annotated[Path | None, typer.Option(
         metavar="ARQUIVO", help="O registro de estímulos; sem isto, o do serviço.")] = None,
     ate: Annotated[str, typer.Option(
-        metavar="INSTANTE", help="O fim do trecho; sem isto, até agora.")] = "",
+        metavar="INSTANTE", help="O fim do trecho, como 2026-12-28T21:30:00; sem isto, até agora.")] = "",
     diario: Annotated[Path | None, typer.Option(
         metavar="ARQUIVO", help="Traz as esperas candidatas do intervalo.")] = None,
 ) -> None:

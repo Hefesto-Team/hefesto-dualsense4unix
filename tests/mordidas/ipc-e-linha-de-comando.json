@@ -311,6 +311,20 @@
    "de": "    if diario and not diario.is_file():\n        raise ValueError(f\"o arquivo não existe: {diario}\")\n",
    "para": "    diario = diario if diario and diario.is_file() else None\n",
    "antigos": []
+  },
+  {
+   "o_que": "o Trípode traz os eventos do diário pedido",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_tripode.py",
+   "de": "repetir(registro, instante, diario)",
+   "para": "repetir(registro, instante)",
+   "antigos": []
+  },
+  {
+   "o_que": "o Trípode repete sem gravar arquivo",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_tripode.py",
+   "de": "        resposta = _o_roteiro(registro, ate, diario)\n",
+   "para": "        resposta = _o_roteiro(registro, ate, diario)\n        registro.with_name(\"roteiro.json\").write_text(json.dumps(resposta))\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
