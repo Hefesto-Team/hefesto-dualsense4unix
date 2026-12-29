@@ -18,6 +18,7 @@ _PEDACO = re.compile(
     r"""'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|\s+|[^\s'"()\[\]{}]+|.""", re.DOTALL
 )
 _ENDERECO_SO_DE_ALGARISMOS = re.compile(r"\d{12}")
+_FIM_DA_LINHA = re.compile(r"[\n\0]+")
 _CAMPO = re.compile(r"([^\s=]+)=(.*)", re.DOTALL)
 
 
@@ -44,16 +45,20 @@ def _valor(texto: str) -> Any:
         return texto
 
 
-def _palavras(texto: str) -> Iterator[str]:
+def _palavras(texto: str, junta: bool = True) -> Iterator[str]:
     palavra, fundo = "", 0
     for pedaco in _PEDACO.findall(texto):
-        if pedaco.isspace() and fundo <= 0:
+        if pedaco.isspace() and not fundo:
             yield palavra
             palavra = ""
             continue
-        fundo += (pedaco in "([{") - (pedaco in ")]}")
+        if junta:
+            fundo = max(0, fundo + (pedaco in "([{") - (pedaco in ")]}"))
         palavra += pedaco
-    yield palavra
+    if fundo:
+        yield from _palavras(palavra, junta=False)
+    else:
+        yield palavra
 
 
 def _do_texto(quando: str, resto: str) -> LinhaDoDiario:
@@ -97,7 +102,8 @@ def ler_o_diario(caminho: Path) -> list[LinhaDoDiario]:
         raise FileNotFoundError(caminho)
     vida: list[LinhaDoDiario] = []
     for geracao in geracoes:
-        for texto in reversed(geracao.read_text(encoding="utf-8", errors="replace").split("\n")):
+        gravado = geracao.read_text(encoding="utf-8", errors="replace")
+        for texto in reversed(_FIM_DA_LINHA.split(gravado)):
             linha = ler_a_linha(texto)
             if linha is None:
                 continue

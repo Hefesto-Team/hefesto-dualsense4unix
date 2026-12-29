@@ -1619,7 +1619,7 @@ def test_o_diario_lido_da_os_campos_e_conta_pelas_vezes(tmp_path: Path, formato:
         logger.info("daemon_starting", poll_hz=60)
         logger.warning("evento_novo", uniq="1" * 12, relatorio="0x36", path=b"/dev/x", par=("a b=2", 1.5),
                        dica="o 'ar' [x", objeto=SimpleNamespace(a=1, b=2), nada=None, ligado=True)
-        lc._AGREGADO._escrever(_janela_com({"event": "trabalho_lento", "trabalho": "x"}))
+        lc._AGREGADO._escrever(_janela_com({"event": "trabalho_lento", "trabalho": "x("}))
         logging.getLogger("t").warning("canal_do_mic_rotulo_envelheceu")
         assert lc._REGISTRO.escoar(5.0)
     finally:
@@ -1633,7 +1633,7 @@ def test_o_diario_lido_da_os_campos_e_conta_pelas_vezes(tmp_path: Path, formato:
             "uniq": lc.mascarar_a_linha("1" * 12), "relatorio": "0x36", "path": "b'/dev/x'",
             "par": ["a b=2", 1.5], "dica": "o 'ar' [x", "objeto": "namespace(a=1, b=2)", "nada": None,
             "ligado": True}, 1),
-        ("info", "trabalho_lento", {"trabalho": "x", "vezes": 3, "janela_s": 60.0}, 3),
+        ("info", "trabalho_lento", {"trabalho": "x(", "vezes": 3, "janela_s": 60.0}, 3),
         (None, "canal_do_mic_rotulo_envelheceu", {}, 1),
     ]
 
@@ -1659,3 +1659,5 @@ def test_o_diario_lido_e_so_o_da_ultima_vida_do_servico(tmp_path: Path) -> None:
     assert lidos() == ["daemon_starting", "b", "c", "d"], "a subida ficou na geração de antes"
     gravar(arquivo, "c", "daemon_starting", "d", "daemon_starting", "e")
     assert lidos() == ["daemon_starting", "e"]
+    arquivo.write_text(arquivo.read_text().replace("\n2026", "\n\x00\x002026"))
+    assert lidos() == ["daemon_starting", "e"], "a queda de energia deixa zeros colados na linha de depois"

@@ -400,15 +400,31 @@
     {
       "o_que": "o valor com espaço dentro se parte em dois campos",
       "arquivo": "src/hefesto_dualsense4unix/utils/leitura_do_diario.py",
-      "de": " and fundo <= 0:",
+      "de": " and not fundo:",
       "para": ":",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "o colchete sem par engole os campos seguintes e as vezes",
+      "arquivo": "src/hefesto_dualsense4unix/utils/leitura_do_diario.py",
+      "de": "    if fundo:\n",
+      "para": "    if fundo < 0:\n",
+      "antigos": [],
+      "sairam": []
+    },
+    {
+      "o_que": "a linha colada nos zeros da queda de energia some, e a subida com ela",
+      "arquivo": "src/hefesto_dualsense4unix/utils/leitura_do_diario.py",
+      "de": "[\\n\\0]+",
+      "para": "\\n",
       "antigos": [],
       "sairam": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 74541,
-    "porque": "28/12/2026: a área estava com 59 764 letras e o registro de estímulos entra com doze testes e dezesseis mordidas: 71813 letras; o leitor do diário entra com dois testes e sete mordidas: 74541 letras"
+    "valor": 74731,
+    "porque": "28/12/2026: a área estava com 59 764 letras e o registro de estímulos entra com doze testes e dezesseis mordidas: 71813 letras; o leitor do diário entra com dois testes e nove mordidas: 74731 letras"
   }
 }
