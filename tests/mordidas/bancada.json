@@ -1249,8 +1249,8 @@
   {
    "o_que": "a regra do WirePlumber arrancada chega ao lar que o servidor de som lê",
    "arquivo": "scripts/bancada/casa.py",
-   "de": "            no_lar.write_bytes(conteudo)\n",
-   "para": "            pass\n",
+   "de": "        no_lar.write_bytes(conteudo)\n",
+   "para": "        pass\n",
    "antigos": []
   },
   {
@@ -1881,20 +1881,41 @@
   {
    "o_que": "a cura arrancada do roteiro do som chega à cópia que o som carrega",
    "arquivo": "scripts/bancada/casa.py",
-   "de": "    if alvo.parent == (raiz / REGRAS_DO_SOM).resolve():\n",
-   "para": "    if alvo.parent == (raiz / REGRAS_DO_SOM).resolve() and alvo.suffix == \".conf\":\n",
+   "de": "    regra = alvo.parent == (raiz / REGRAS_DO_SOM).resolve()\n",
+   "para": "    regra = alvo.parent == (raiz / REGRAS_DO_SOM).resolve() and alvo.suffix == \".conf\"\n",
    "antigos": []
   },
   {
    "o_que": "a cura arrancada não instala a regra que o instalador não pôs",
    "arquivo": "scripts/bancada/casa.py",
-   "de": "        if no_lar and no_lar.is_file():\n",
-   "para": "        if no_lar:\n",
+   "de": "    if no_lar and no_lar.is_file():\n",
+   "para": "    if no_lar:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o instalador que não diz mais os destinos não roda inteiro",
+   "arquivo": "scripts/bancada/casa.py",
+   "de": "texto.index(ONDE_ELE_DIZ[1], comeca)",
+   "para": "texto.find(ONDE_ELE_DIZ[1], comeca)",
+   "antigos": []
+  },
+  {
+   "o_que": "a cura só sai da árvore depois de se saber onde está a cópia",
+   "arquivo": "scripts/bancada/casa.py",
+   "de": "    no_lar = onde_o_instalador_poe(raiz)",
+   "para": "    alvo.write_bytes(conteudo)\n    no_lar = onde_o_instalador_poe(raiz)",
+   "antigos": []
+  },
+  {
+   "o_que": "a guarda não divide a máquina que o install mudou",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "    if quer_a_maquina_nua(cenario):\n",
+   "para": "    if False:\n",
    "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 118678,
-  "porque": "em 28/12/2026 a bancada se partiu em três áreas, e o teto desceu de 164766 para o que ficou nesta: o corredor, a porta e as peças do sistema; no mesmo dia, o dublê da conferência do mapa passou a devolver também as duas contas: 106802; no mesmo dia, o recibo da bancada passou a dizer o produto, as voltas e o lado, com três provas novas; com o cenário que nomeia a cura que guarda e corre os dois lados, 5 provas a mais; e com a cura arrancada das regras do som conferida arquivo a arquivo"
+  "valor": 119214,
+  "porque": "em 28/12/2026 a bancada se partiu em três áreas, e o teto desceu de 164766 para o que ficou nesta: o corredor, a porta e as peças do sistema; no mesmo dia, o dublê da conferência do mapa passou a devolver também as duas contas: 106802; no mesmo dia, o recibo da bancada passou a dizer o produto, as voltas e o lado, com três provas novas; com o cenário que nomeia a cura que guarda e corre os dois lados, 5 provas a mais; e com a cura arrancada das regras do som conferida arquivo a arquivo; em 29/12/2026, com o instalador sem o marcador do fim e a guarda junto do install recusados: 119214"
  }
 }

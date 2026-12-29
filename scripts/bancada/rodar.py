@@ -46,6 +46,7 @@ from bancada.contrato import (
     lados_de,
     ler_cenario,
     ler_recibos,
+    quer_a_maquina_nua,
     recibos_das_voltas,
     soma_do_cenario,
     somas_dos_cenarios,
@@ -80,7 +81,6 @@ DA_CASA = ("hid_nintendo", "hid_playstation", "usb_f_hid")
 DE_FORA = " de fora da árvore"
 SEM_MODULO = "nenhum módulo da casa"
 SEM_COMMIT = "há mudança sem commit no que a máquina virtual recebe, e o recibo só vale para um commit"
-DA_MAQUINA_NUA = ("maquina.instala", "maquina.desinstala")
 ONDE = {"kernel": NA_MAQUINA, "pousado": "pousado", "simulado": "simulado"}
 
 
@@ -473,10 +473,6 @@ def rodar_aqui(caminhos: Sequence[Path], vezes: int, relatorio: Path) -> list[di
                 relatos.append(json.loads(cru))
                 dizer(relatos[-1])
     return relatos
-
-
-def quer_a_maquina_nua(cenario: Cenario) -> bool:
-    return any(isinstance(i, Passo) and i.faz in DA_MAQUINA_NUA for i in cenario.roteiro)
 
 
 def rodar_na_vm(caminhos: Sequence[Path], vezes: int, pasta: Path) -> list[dict[str, Any]]:

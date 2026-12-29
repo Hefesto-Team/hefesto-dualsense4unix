@@ -107,6 +107,10 @@ def test_casa_so_mexe_na_vm_e_a_cura_volta(tmp_path: Path, monkeypatch: Any) -> 
     assert ("stop", *casa.DO_SOM) in feitos
     with pytest.raises(ValueError, match="fora da árvore"):
         casa.arrancar(tmp_path, {"arquivo": "../fora.py", "de": "a", "para": "b"})
+    (tmp_path / casa.INSTALADOR_DO_SOM).write_text(f"#!/bin/bash\n_wp_forma() {{ :; }}\ntouch {tmp_path}/rodou\n")
+    with pytest.raises(ValueError, match="substring"):
+        casa.arrancar(tmp_path, {"arquivo": f"{casa.REGRAS_DO_SOM}/{roteiro}", "de": " = 50", "para": ""})
+    assert (tmp_path / casa.REGRAS_DO_SOM / roteiro).read_text() == "prioridade = 50" and not (tmp_path / "rodou").exists()
 
 
 def test_casa_o_comando_da_pessoa_leva_o_prazo_de_quem_pede(monkeypatch: Any) -> None:
@@ -599,6 +603,7 @@ def test_contrato_so_a_falha_guarda_o_diario_e_mascarado(monkeypatch: Any) -> No
     ({"guarda": [{"ficha": "f"}]}, "«ficha» e «o_que»"), ({"guarda": [CONTRATO_GUARDA]}, "pede «morde»"),
     ({"guarda": [CONTRATO_GUARDA], "reproduz": "X-01"}, "não anda com «reproduz»"),
     ({"guarda": [CONTRATO_GUARDA], "roteiro": [{"faz": "casa.arranca"}, {"canal": "x"}]}, "nem com «casa.arranca»"),
+    ({"guarda": [CONTRATO_GUARDA], "roteiro": [{"faz": "maquina.instala"}, {"canal": "x", "morde": True}]}, "não anda com o install"),
 ])
 def test_contrato_o_cenario_com_chave_a_mais_ou_a_menos_e_recusado(
         tmp_path: Path, contrato_ficha: None, mais: dict, motivo: str) -> None:

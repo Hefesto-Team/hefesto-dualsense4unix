@@ -25,6 +25,7 @@ DO_PRODUTO = ("src/", "assets/", "scripts/")
 FORA_DO_PRODUTO = ("scripts/bancada/cenarios/", "scripts/bancada/roteiros/", "scripts/bancada/mapa.py")
 FICHAS = "tests/mordidas"
 CURA_ARRANCADA = "casa.arranca"
+DA_MAQUINA_NUA = ("maquina.instala", "maquina.desinstala")
 REGRAS_DO_SOM = "assets/wireplumber"
 ASSENTA_S = 20.0
 Chave = tuple[str, str]
@@ -193,12 +194,18 @@ def _guarda(cenario: Cenario, onde: str) -> None:
             raise ValueError(f"«guarda» cita uma mordida que não existe em {onde}: {erro}") from erro
     if cenario.reproduz or arranca_a_cura(cenario):
         raise ValueError(f"«guarda» arranca a cura sozinha e não anda com «reproduz» nem com «{CURA_ARRANCADA}»: {onde}")
+    if quer_a_maquina_nua(cenario):
+        raise ValueError(f"«guarda» não anda com o install: os dois lados dividiriam a máquina que ele já mudou: {onde}")
     if not any(isinstance(i, Espera) and i.morde for i in cenario.roteiro):
         raise ValueError(f"«guarda» pede «morde» na espera em que o defeito aparece: {onde}")
 
 
 def arranca_a_cura(cenario: Cenario) -> bool:
     return any(isinstance(i, Passo) and i.faz == CURA_ARRANCADA for i in cenario.roteiro)
+
+
+def quer_a_maquina_nua(cenario: Cenario) -> bool:
+    return any(isinstance(i, Passo) and i.faz in DA_MAQUINA_NUA for i in cenario.roteiro)
 
 
 def sem_as_curas(cenario: Cenario, curas: Sequence[Mapping[str, Any]]) -> Cenario:
