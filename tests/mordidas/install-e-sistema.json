@@ -972,7 +972,10 @@
    "arquivo": "src/hefesto_dualsense4unix/app/actions/versao_ao_abrir.py",
    "de": "        if velha != poupada:\n",
    "para": "        if True:\n",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_install_e_sistema.py::test_a_copia_de_antes_fica_enquanto_a_versao_anterior_ainda_volta"
+   ]
   },
   {
    "o_que": "a volta não solta as peças seguradas nem troca a escolha do atualizador",
@@ -993,7 +996,10 @@
    "arquivo": "src/hefesto_dualsense4unix/app/actions/versao_ao_abrir.py",
    "de": "                para.rename(de)\n",
    "para": "                pass\n",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_install_e_sistema.py::test_a_volta_que_falha_deixa_a_configuracao_inteira_como_estava"
+   ]
   },
   {
    "o_que": "o git que não volta deixa a configuração sem o preparo",
@@ -1007,7 +1013,10 @@
    "arquivo": "src/hefesto_dualsense4unix/app/actions/versao_ao_abrir.py",
    "de": "        as_extensoes_que_mudaram_ficam(preparo.parent, preparo / \"antes\")\n",
    "para": "",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_install_e_sistema.py::test_a_volta_nao_registra_extensao_que_o_codigo_no_disco_nao_tem"
+   ]
   },
   {
    "o_que": "a extensão que mudou depois da atualização fica com as opções de agora, e a removida não deixa as de antes",
