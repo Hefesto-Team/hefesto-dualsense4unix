@@ -12,7 +12,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, ClassVar
 
-from bancada.contrato import RAIZ, Cenario, Leitura, Passo
+from bancada.contrato import FICHAS, RAIZ, Cenario, Leitura, Passo, a_mordida
 from bancada.dentro_da_vm.retrato import mudou, retrato
 
 QUEM = "bancada"
@@ -22,7 +22,7 @@ CORRIDA = Path(f"/run/user/{NUMERO}")
 UNIDADE = "hefesto-dualsense4unix.service"
 SESSAO = "sessao-da-bancada.service"
 SOQUETE = CORRIDA / "hefesto-dualsense4unix" / "hefesto-dualsense4unix.sock"
-MORDIDAS = RAIZ / "tests" / "mordidas"
+MORDIDAS = RAIZ / FICHAS
 DO_LAR = (".config/hefesto-dualsense4unix", ".local/state/hefesto-dualsense4unix",
           ".local/share/hefesto-dualsense4unix", ".cache/hefesto-dualsense4unix",
           ".local/state/wireplumber")
@@ -132,11 +132,8 @@ def nos_virtuais() -> list[str]:
 def a_cura(valores: Mapping[str, Any], mordidas: Path = MORDIDAS) -> tuple[str, str, str]:
     if "ficha" not in valores:
         return valores["arquivo"], valores["de"], valores["para"]
-    ficha = json.loads((mordidas / f"{valores['ficha']}.json").read_text(encoding="utf-8"))
-    for m in ficha["mordidas"]:
-        if m["o_que"] == valores["o_que"]:
-            return m["arquivo"], m["de"], m["para"]
-    raise LookupError(f"a ficha {valores['ficha']} não tem «{valores['o_que']}»")
+    texto = (mordidas / f"{valores['ficha']}.json").read_text(encoding="utf-8")
+    return a_mordida(texto, valores["ficha"], valores["o_que"])
 
 
 def arrancar(raiz: Path, valores: Mapping[str, Any]) -> tuple[Path, bytes]:

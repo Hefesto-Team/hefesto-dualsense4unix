@@ -23,20 +23,24 @@ sys.path.insert(1, str(Path(__file__).resolve().parents[2] / "src"))
 
 from bancada.contrato import (
     CENARIOS,
+    DEPOIS,
     ESTADOS,
     NA_MAQUINA,
     NIVEIS,
     RAIZ,
     RECIBOS,
+    VOLTAS_DO_VERDE,
     Cenario,
     Espera,
     Estimulo,
     Leitura,
     Observador,
     Passo,
+    Produto,
+    Recibos,
     Veredito,
     a_promover,
-    gravar_recibos,
+    guardar_recibos,
     julgar,
     ler_cenario,
     ler_recibos,
@@ -70,7 +74,7 @@ MODULOS_DO_KERNEL = Path("/sys/module")
 DA_CASA = ("hid_nintendo", "hid_playstation", "usb_f_hid")
 DE_FORA = " de fora da árvore"
 SEM_MODULO = "nenhum módulo da casa"
-SEM_COMMIT = "há mudança sem commit em src, scripts ou assets, e o recibo só vale para um commit"
+SEM_COMMIT = "há mudança sem commit no que a máquina virtual recebe, e o recibo só vale para um commit"
 DA_MAQUINA_NUA = ("maquina.instala", "maquina.desinstala")
 ONDE = {"kernel": NA_MAQUINA, "pousado": "pousado", "simulado": "simulado"}
 
@@ -510,26 +514,18 @@ def numa_maquina(caminhos: Sequence[Path], vezes: int, pasta: Path,
 
 
 def fechar(relatos: Sequence[dict[str, Any]]) -> dict[str, Any]:
-    por_cenario: dict[str, list[str]] = {}
-    medidos: dict[str, set[str]] = {}
+    voltas: dict[tuple[str, str], list[str]] = {}
+    medidos: dict[tuple[str, str], set[str]] = {}
     for relato in relatos:
-        por_cenario.setdefault(relato["cenario"], []).append(relato["estado"])
+        chave = (relato["cenario"], relato.get("lado", DEPOIS))
+        voltas.setdefault(chave, []).append(relato["estado"])
         if not engasgou(relato):
-            medidos.setdefault(relato["cenario"], set()).add(relato["estado"])
+            medidos.setdefault(chave, set()).add(relato["estado"])
     instaveis = sorted(c for c, vistos in medidos.items() if len(vistos) > 1)
-    estados = {c: REPROVOU if c in instaveis else pior(e) for c, e in por_cenario.items()}
-    return {"estado": pior(estados.values()), "cenarios": estados, "instaveis": instaveis,
+    corridas = [{"cenario": c[0], "lado": c[1], "estado": REPROVOU if c in instaveis else pior(e), "voltas": len(e)}
+                for c, e in voltas.items()]
+    return {"estado": pior(c["estado"] for c in corridas), "corridas": corridas, "instaveis": instaveis,
             "relatos": list(relatos)}
-
-
-def _git(*pede: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["git", *pede], cwd=RAIZ, capture_output=True, text=True, check=False)
-
-
-def o_commit(ponto: str = "") -> str:
-    commit = _git("rev-parse", "--short=10", ponto or "HEAD").stdout.strip()
-    mudado = not ponto and _git("status", "--porcelain", "--", "src", "scripts", "assets").stdout.strip()
-    return "" if mudado else commit
 
 
 def rodou(relato: dict[str, Any]) -> bool:
@@ -542,36 +538,29 @@ def o_lugar(relato: Mapping[str, Any]) -> str:
     return ONDE[relato["nivel"]] + no + (f" ({ditos})" if ditos else "")
 
 
-def recibos_de(relatos: Sequence[dict[str, Any]], somas: Mapping[str, str], commit: str,
-               dia: str) -> dict[str, dict[str, str]]:
+def recibos_de(relatos: Sequence[dict[str, Any]], somas: Mapping[str, str], produto: Produto,
+               dia: str) -> list[dict[str, Any]]:
     valem = [r for r in relatos if rodou(r) and r["cenario"] in somas]
-    onde = {r["cenario"]: o_lugar(r) for r in valem}
-    return {nome: {"cenario": nome, "soma": somas[nome], "commit": commit, "estado": DITO[estado], "data": dia,
-                   "onde": onde[nome]} for nome, estado in fechar(valem)["cenarios"].items()}
+    onde = {(r["cenario"], r.get("lado", DEPOIS)): o_lugar(r) for r in valem}
+    return [{**c, "estado": DITO[c["estado"]], "soma": somas[c["cenario"]], "produto": produto(c["cenario"], c["lado"]),
+             "data": dia, "onde": onde[c["cenario"], c["lado"]], "commit": produto.commit}
+            for c in fechar(valem)["corridas"]]
 
 
-def guardar_recibos(novos: Mapping[str, dict[str, str]], arquivo: Path) -> None:
-    recibos = ler_recibos(arquivo)
-    recibos |= {nome: novo for nome, novo in novos.items() if novo["data"] >= recibos.get(nome, novo)["data"]}
-    if novos:
-        gravar_recibos(recibos, arquivo)
-
-
-def promover(arquivo: Path) -> int:
-    novos = a_promover(ler_recibos(recibos_das_voltas()), ler_recibos(arquivo), somas_dos_cenarios(CENARIOS))
-    guardar_recibos(novos, arquivo)
-    print(f"recibos levados à árvore: {', '.join(sorted(novos)) or 'nenhum'}")
-    return 0
+def promover(voltas: Recibos, arquivo: Path) -> None:
+    novos = a_promover(voltas, ler_recibos(arquivo), somas_dos_cenarios(CENARIOS), Produto())
+    guardar_recibos(novos.values(), arquivo)
+    print(f"recibos levados à árvore: {', '.join(' '.join(chave) for chave in sorted(novos)) or 'nenhum'}")
 
 
 def converter(saidas: Iterable[Path], ponto: str, arquivo: Path) -> int:
+    produto = Produto(ponto)
     for saida in saidas:
         relatos = json.loads(saida.read_text(encoding="utf-8"))["relatos"]
-        pasta = CENARIOS.relative_to(RAIZ).as_posix()
-        textos = {n: _git("show", f"{ponto}:{pasta}/{n}.json").stdout for n in {r["cenario"] for r in relatos}}
+        textos = {nome: produto.cenario(nome) for nome in {r["cenario"] for r in relatos}}
         somas = {nome: soma_do_cenario(texto) for nome, texto in textos.items() if texto}
-        novos = recibos_de(relatos, somas, o_commit(ponto), date.fromtimestamp(saida.stat().st_mtime).isoformat())
-        guardar_recibos(novos, arquivo)
+        novos = guardar_recibos(recibos_de(relatos, somas, produto,
+                                           date.fromtimestamp(saida.stat().st_mtime).isoformat()), arquivo)
         print(f"{saida.name}: {', '.join(r['estado'] for r in novos.values()) or 'sem recibo'}")
     return 0
 
@@ -585,24 +574,27 @@ def main(argumentos: Sequence[str] | None = None) -> int:
     ap.add_argument("--saida", type=Path)
     ap.add_argument("--dentro", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--recibos-de", metavar="COMMIT",
-                    help="converte em recibos as saídas do --saida, dadas no lugar dos cenários")
+                    help="converte em recibos das voltas as saídas do --saida, dadas no lugar dos cenários")
     ap.add_argument("--gravar-recibo", action="store_true",
-                    help="grava na árvore o recibo da volta; sem cenário, leva à árvore os das voltas já feitas")
+                    help="leva à árvore o recibo verde da volta; sem cenário, os das voltas já feitas")
     pedido = ap.parse_args(argumentos)
     if pedido.recibos_de:
-        return converter(map(Path, pedido.cenarios), pedido.recibos_de, RECIBOS)
+        return converter(map(Path, pedido.cenarios), pedido.recibos_de, recibos_das_voltas())
     if pedido.gravar_recibo and not (pedido.cenarios or pedido.todos or pedido.nivel):
-        return promover(RECIBOS)
+        promover(ler_recibos(recibos_das_voltas()), RECIBOS)
+        return 0
     if pedido.vezes < 1:
         ap.error("--vezes começa em 1")
+    if pedido.gravar_recibo and pedido.vezes < VOLTAS_DO_VERDE:
+        ap.error(f"--gravar-recibo pede --vezes {VOLTAS_DO_VERDE} ou mais: com menos, o instável não aparece")
     caminhos = escolher(pedido.cenarios, pedido.todos, pedido.nivel, CENARIOS)
     if not caminhos:
         raise SystemExit("rodar.py: nenhum cenário neste nível")
     if pedido.dentro:
         relatos = rodar_aqui(caminhos, pedido.vezes, Path(os.environ["BANCADA_SAIDA"]) / RELATORIOS)
         return SAIDA[fechar(relatos)["estado"]]
-    commit = o_commit()
-    if pedido.gravar_recibo and not commit:
+    produto = Produto()
+    if not produto.commit and pedido.gravar_recibo:
         raise SystemExit(f"rodar.py: {SEM_COMMIT}")
     somas = {c.stem: soma_do_cenario(c.read_text(encoding="utf-8")) for c in caminhos if c.is_relative_to(CENARIOS)}
     with tempfile.TemporaryDirectory(prefix="bancada-") as temporaria:
@@ -613,17 +605,19 @@ def main(argumentos: Sequence[str] | None = None) -> int:
         if do_kernel:
             relatos += rodar_na_vm(do_kernel, pedido.vezes, pasta)
     inteiro = fechar(relatos)
-    guardar_recibos(recibos_de(relatos, somas, commit, date.today().isoformat()) if commit else {},
-                    RECIBOS if pedido.gravar_recibo else recibos_das_voltas())
-    if not commit:
+    novos = guardar_recibos(recibos_de(relatos, somas, produto, date.today().isoformat()) if produto.commit else [],
+                            recibos_das_voltas())
+    if pedido.gravar_recibo:
+        promover(novos, RECIBOS)
+    if not produto.commit:
         print(f"sem recibo: {SEM_COMMIT}")
     if pedido.saida:
         pedido.saida.write_text(json.dumps(inteiro, ensure_ascii=False, indent=1) + "\n",
                                 encoding="utf-8")
-    for nome in inteiro["instaveis"]:
-        print(f"INSTÁVEL   {nome}: o veredito mudou entre as {pedido.vezes} vezes")
-    contas = [f"{sum(1 for e in inteiro['cenarios'].values() if e == x)} {DITO[x]}" for x in PIOR]
-    print(f"---- {len(inteiro['cenarios'])} cenários: {', '.join(contas)}")
+    for nome, lado in inteiro["instaveis"]:
+        print(f"INSTÁVEL   {nome} ({lado}): o veredito mudou entre as {pedido.vezes} vezes")
+    contas = [f"{sum(1 for c in inteiro['corridas'] if c['estado'] == x)} {DITO[x]}" for x in PIOR]
+    print(f"---- {len(caminhos)} cenários: {', '.join(contas)}")
     return SAIDA[inteiro["estado"]]
 
 

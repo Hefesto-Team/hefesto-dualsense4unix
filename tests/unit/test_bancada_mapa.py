@@ -102,21 +102,26 @@ def test_mapa_a_catraca_so_desce(
 def test_mapa_so_a_corrida_que_passou_com_o_conteudo_de_hoje_conta(
         estado: str, soma: str, falta: str, sem_corrida: int) -> None:
     um = _mapa_cenario(_mapa_aperta(), Espera("jogo.botao", 1, "cross"))
-    corridas = mapa.corridas_de({"um": {"estado": estado, "soma": soma, "onde": "simulado"}} if estado else {}, {"um": "hoje"})
+    recibo = {"estado": estado, "soma": soma, "onde": "simulado"}
+    recibos = {("um", "depois"): recibo, ("um", "antes"): {**recibo, "estado": "passou", "soma": "hoje"}} if estado else {}
+    corridas = mapa.corridas_de(recibos, {"um": "hoje"})
     linhas, descoberto, sem = mapa.montar([MAPA_CRUZ], [um], MAPA_TUDO, corridas)
     assert (descoberto, sem) == (3, sem_corrida)
     assert linhas[0]["falta"].split("; ")[1:] == ([falta] if falta else [])
 
 
 def test_mapa_o_recibo_sem_cenario_reprova_e_sai_no_gerar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    recibo = {**dict.fromkeys(contrato.COLUNAS_DO_RECIBO, "x"), "cenario": "sumido"}
+    vivo = min(contrato.somas_dos_cenarios())
+    recibos = {(nome, lado): {**dict.fromkeys(contrato.COLUNAS_DO_RECIBO, "x"), "cenario": nome, "lado": lado}
+               for nome in ("sumido", vivo) for lado in contrato.LADOS}
     assert "gerar" in mapa.ruins_dos_recibos(["sumido", "um"], ["um"])[0]
     for nome, vale in (("RECIBOS", tmp_path / "r.csv"), ("MAPA", tmp_path / "m.csv")):
         monkeypatch.setattr(mapa, nome, vale)
-    contrato.gravar_recibos({"sumido": recibo}, tmp_path / "r.csv")
-    assert contrato.ler_recibos(tmp_path / "r.csv") == {"sumido": recibo}
+    contrato.gravar_recibos(recibos, tmp_path / "r.csv")
+    assert contrato.ler_recibos(tmp_path / "r.csv") == recibos
     monkeypatch.setattr(mapa, "fonte", lambda: [MAPA_CRUZ])
-    assert mapa.main(["gerar"]) == 0 and contrato.ler_recibos(tmp_path / "r.csv") == {}
+    assert mapa.main(["gerar"]) == 0
+    assert set(contrato.ler_recibos(tmp_path / "r.csv")) == {(vivo, lado) for lado in contrato.LADOS}
 
 
 def test_mapa_o_coberto_se_conta_por_modo_transporte_e_lugar() -> None:

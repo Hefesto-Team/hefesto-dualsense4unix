@@ -244,22 +244,23 @@ def test_casa_o_modulo_carregado_que_nao_e_o_da_arvore_nao_mede(
     relato = rodar.relatar(_contrato_cena(Espera("jogo.botao", 1, "cross"), nivel="kernel"), rodar.Pecas([], [olho]))
     assert (relato["estado"], relato["nota"]) == ((NAO_MEDIDO, motivo) if motivo else (PASSOU, ""))
     rodar.dizer(relato)
-    onde = rodar.recibos_de([relato], {relato["cenario"]: "s"}, "c", "2026-12-26")[relato["cenario"]]["onde"]
+    onde = rodar.recibos_de([relato], {relato["cenario"]: "s"}, _ReciboProduto(), "2026-12-26")[0]["onde"]
     if lista is not None:
         assert "usb_f_hid AAA" in (dito := capsys.readouterr().out) and "Modelo X 15-52" in dito
         de_fora = "" if lista.startswith("usb_f_hid\tAAA") else rodar.DE_FORA
         assert onde == f"máquina virtual no Modelo X 15-52 (usb_f_hid AAA{de_fora})"
 
 
-def test_casa_o_recibo_diz_quando_nenhum_modulo_da_casa_entrou() -> None:
+def test_casa_o_recibo_diz_quando_nenhum_modulo_da_casa_entrou(tmp_path: Path) -> None:
     relatos = [_recibo_relato("novo", PASSOU, modulos={}, notebook="N 1"), _recibo_relato("velho", PASSOU),
                _recibo_relato("so-modulo", PASSOU, modulos={}), _recibo_relato("so-notebook", PASSOU, notebook="N 1"),
                _recibo_relato("daqui", PASSOU, nivel="simulado")]
     somas = {r["cenario"]: "s" for r in relatos}
-    recibos = rodar.recibos_de(relatos, somas, "c", "2026-12-26")
-    assert recibos["novo"]["onde"] == f"máquina virtual no N 1 ({rodar.SEM_MODULO})"
-    assert contrato.sem_modulo_dito(recibos) == ["so-modulo", "so-notebook", "velho"]
-    assert sorted(contrato.a_promover(recibos, {}, somas)) == sorted(mapa.corridas_de(recibos, somas)) == ["daqui", "novo"]
+    recibos = contrato.guardar_recibos(rodar.recibos_de(relatos * 3, somas, _ReciboProduto(), "2026-12-26"), tmp_path / "r")
+    assert recibos["novo", "depois"]["onde"] == f"máquina virtual no N 1 ({rodar.SEM_MODULO})"
+    assert [nome for nome, _ in contrato.sem_modulo_dito(recibos)] == ["so-modulo", "so-notebook", "velho"]
+    assert sorted(nome for nome, _ in contrato.a_promover(recibos, {}, somas, _ReciboProduto())) == ["daqui", "novo"]
+    assert sorted(mapa.corridas_de(recibos, somas)) == ["daqui", "novo"]
 
 
 @pytest.mark.parametrize("chega", [True, False])
@@ -441,12 +442,12 @@ def test_contrato_o_defeito_aberto_acusa_quando_some(alvo: str, resto: str, marc
 
 def test_contrato_o_veredito_que_muda_entre_as_vezes_reprova() -> None:
     fechado = rodar.fechar([{"cenario": "a", "estado": e} for e in (PASSOU, NAO_MEDIDO, PASSOU)])
-    assert (fechado["estado"], fechado["instaveis"]) == (REPROVOU, ["a"])
+    assert (fechado["estado"], fechado["instaveis"]) == (REPROVOU, [("a", "depois")])
     assert rodar.SAIDA[rodar.fechar([])["estado"]] == 3
     engasgo = {"cenario": "a", "estado": NAO_MEDIDO, "esperas": [{"porque": f"{rodar.ENGASGOU}: 40%"}]}
     for outros, estado in (([PASSOU], NAO_MEDIDO), ([PASSOU, REPROVOU], REPROVOU)):
         fechado = rodar.fechar([{"cenario": "a", "estado": e} for e in outros] + [engasgo])
-        assert (fechado["estado"], fechado["instaveis"]) == (estado, ["a"] * (len(outros) - 1))
+        assert (fechado["estado"], fechado["instaveis"]) == (estado, [("a", "depois")] * (len(outros) - 1))
 
 
 @pytest.mark.parametrize(("canal_sensivel", "roubado", "tranco", "ausente", "estado"), [
@@ -1343,77 +1344,164 @@ def _recibo_relato(nome: str, estado: str, **mais: Any) -> dict[str, Any]:
     return {"cenario": nome, "nivel": "kernel", "estado": estado, "esperas": [{"visto": [], "porque": ""}], **mais}
 
 
-def test_mapa_a_volta_comum_guarda_o_recibo_fora_da_arvore(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    cru = {"id": "um", "prova": ["roteiro-1"], "nivel": "simulado", "mesa": [], "roteiro": [{"canal": "x", "igual": 1}]}
-    (arvore := tmp_path / "arvore").mkdir()
-    (arvore / "um.json").write_text(json.dumps(cru), encoding="utf-8")
+class _ReciboProduto(contrato.Produto):
+    commit = "c"
+
+    def __call__(self, cenario: str, lado: str) -> str:
+        return "p"
+
+
+RECIBO_CENARIO = "scripts/bancada/cenarios/um.json"
+RECIBO_FICHA = "tests/mordidas/f.json"
+
+
+def _recibo_guarda(raiz: Path, nome: str, texto: str, mensagem: str = "x") -> None:
+    (raiz / nome).parent.mkdir(parents=True, exist_ok=True)
+    (raiz / nome).write_text(texto, encoding="utf-8")
+    contrato.git("add", nome)
+    contrato.git("-c", "user.name=x", "-c", "user.email=x", "-c", "core.hooksPath=/dev/null", "commit", "-qm", mensagem)
+
+
+@pytest.fixture
+def recibo_arvore(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    (raiz := tmp_path / "arvore").mkdir()
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "estado"))
-    for onde, nome, vale in ((rodar, "CENARIOS", arvore), (rodar, "RECIBOS", arvore / "r.csv"), (mapa, "fonte", list),
-                             (mapa, "RECIBOS", arvore / "r.csv"), (mapa, "conferir", lambda _: ([], 0, 0)),
-                             (mapa, "somas_dos_cenarios", lambda: contrato.somas_dos_cenarios(arvore))):
+    monkeypatch.setattr(contrato, "RAIZ", raiz)
+    for onde, nome, vale in ((rodar, "CENARIOS", (raiz / RECIBO_CENARIO).parent), (rodar, "RECIBOS", raiz / "r.csv")):
         monkeypatch.setattr(onde, nome, vale)
-    git = {"rev-parse": "0b41257745120b4125774512", "status": " M scripts/x.py"}
-    monkeypatch.setattr(rodar, "_git", lambda *pede: SimpleNamespace(
-        stdout=git[pede[0]][:int(pede[1][8:]) if pede[0] == "rev-parse" else None], returncode=0))
-    monkeypatch.setattr(rodar, "rodar_aqui", lambda *_: [_recibo_relato("um", PASSOU, nivel="simulado")])
-    for sem in (git, {"rev-parse": "", "status": ""}):
-        git |= sem
-        assert rodar.main(["um"]) == 0 and "sem recibo" in capsys.readouterr().out
-        assert not contrato.recibos_das_voltas().exists()
+    contrato.git("init", "-q")
+    arranca = {"faz": "casa.arranca", "valores": {"ficha": "f", "o_que": "a cura"}}
+    cru = {"id": "um", "prova": ["roteiro-1"], "nivel": "simulado", "mesa": [], "roteiro": [arranca, {"canal": "x", "igual": 1}]}
+    _recibo_guarda(raiz, RECIBO_CENARIO, json.dumps(cru))
+    _recibo_guarda(raiz, RECIBO_FICHA, json.dumps({"mordidas": [{"o_que": "a cura", "arquivo": "src/x.py", "de": "1", "para": "2"}]}))
+    _recibo_guarda(raiz, "src/x.py", "1")
+    return raiz
+
+
+def test_mapa_a_volta_comum_guarda_o_recibo_fora_da_arvore(
+        recibo_arvore: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    for nome, vale in (("fonte", list), ("RECIBOS", recibo_arvore / "r.csv"), ("conferir", lambda _: ([], 0, 0)),
+                       ("somas_dos_cenarios", lambda: contrato.somas_dos_cenarios(rodar.CENARIOS))):
+        monkeypatch.setattr(mapa, nome, vale)
+    monkeypatch.setattr(rodar, "rodar_aqui", lambda _, vezes, *__: [_recibo_relato("um", PASSOU, nivel="simulado")] * vezes)
+    pede, das_voltas = ["um", "--vezes", "3"], contrato.recibos_das_voltas()
+
+    def sem_recibo() -> None:
+        assert rodar.main(pede) == 0 and "sem recibo" in capsys.readouterr().out and not das_voltas.exists()
         with pytest.raises(SystemExit, match="sem commit"):
-            rodar.main(["--gravar-recibo", "um"])
-    git["rev-parse"] = "0b41257745120b4125774512"
-    assert rodar.main(["um"]) == 0
-    assert [x.name for x in arvore.iterdir()] == ["um.json"]
-    hoje = contrato.ler_recibos(contrato.recibos_das_voltas())["um"]
-    assert (hoje["soma"], hoje["commit"], hoje["estado"], hoje["onde"]) == (
-        contrato.soma_do_cenario(json.dumps(cru, indent=2)), "0b41257745", "passou", "simulado")
-    assert len(hoje["soma"]) == 10
+            rodar.main(["--gravar-recibo", *pede])
+
+    for nome in ("src/x.py", RECIBO_FICHA, "y.sh"):
+        antes = (recibo_arvore / nome).read_text() if (recibo_arvore / nome).exists() else None
+        (recibo_arvore / nome).write_text("mudou")
+        sem_recibo()
+        (recibo_arvore / nome).unlink() if antes is None else (recibo_arvore / nome).write_text(antes)
+    with monkeypatch.context() as fora:
+        fora.setattr(contrato, "RAIZ", recibo_arvore.parent)
+        sem_recibo()
+    assert rodar.main(pede) == 0 and not (recibo_arvore / "r.csv").exists()
+    hoje = contrato.ler_recibos(das_voltas)["um", "depois"]
+    assert (hoje["soma"], hoje["commit"], hoje["estado"], hoje["voltas"], hoje["onde"]) == (
+        contrato.soma_do_cenario((recibo_arvore / RECIBO_CENARIO).read_text()), contrato.git("rev-parse", "HEAD")[:10],
+        "passou", "3", "simulado")
+    assert len(hoje["soma"]) == len(hoje["produto"]) == 10
     assert mapa.main(["conferir"]) == 0 and "1 recibos" in (dito := capsys.readouterr().out) and "--gravar-recibo" in dito
-    velho = {"dois": {**hoje, "cenario": "dois"}}
-    sujo = {"um": {**hoje, "commit": "0b41257745-mudado"}}
-    assert contrato.a_promover(sujo, {}, {"um": hoje["soma"]}) == {}
-    contrato.gravar_recibos({"um": hoje, **velho}, contrato.recibos_das_voltas())
     assert rodar.main(["--gravar-recibo"]) == 0
-    assert contrato.ler_recibos(arvore / "r.csv") == {"um": hoje}
+    assert contrato.ler_recibos(recibo_arvore / "r.csv") == {("um", "depois"): hoje}
     assert mapa.main(["conferir"]) == 0 and "--gravar-recibo" not in capsys.readouterr().out
-    (arvore / "r.csv").unlink()
-    assert rodar.main(["--gravar-recibo", "um"]) == 0 and contrato.ler_recibos(arvore / "r.csv") == {"um": hoje}
-    assert hoje["soma"] != contrato.soma_do_cenario(json.dumps({**cru, "mesa": [{"lugar": 1}]}))
-    rodar.guardar_recibos({"um": {**hoje, "data": "2026-01-01", "estado": "reprovou"}}, arvore / "r.csv")
-    assert contrato.ler_recibos(arvore / "r.csv")["um"] == hoje
+    (recibo_arvore / "r.csv").unlink()
+    with pytest.raises(SystemExit):
+        rodar.main(["--gravar-recibo", "um"])
+    assert rodar.main(["--gravar-recibo", *pede]) == 0
+    assert contrato.ler_recibos(recibo_arvore / "r.csv") == {("um", "depois"): hoje}
     assert mapa.main(["conferir"]) == 0 and "módulo ditos" not in capsys.readouterr().out
-    contrato.gravar_recibos({"um": {**hoje, "onde": contrato.NA_MAQUINA}}, arvore / "r.csv")
+    contrato.gravar_recibos({("um", "depois"): {**hoje, "onde": contrato.NA_MAQUINA}}, recibo_arvore / "r.csv")
     assert mapa.main(["conferir"]) == 0 and "1 recibos sem o notebook e o módulo ditos" in capsys.readouterr().out
+
+
+def test_mapa_so_o_recibo_verde_do_produto_de_hoje_vai_a_arvore() -> None:
+    verde = dict(zip(contrato.COLUNAS_DO_RECIBO, ("um", "s", "depois", "p", "passou", "3", "2026-12-28", "simulado", "c", "", ""),
+                     strict=True))
+    mordeu = {**verde, "lado": "antes", "estado": "mordeu", "produto": "p e a mordida"}
+
+    def vai(volta: dict[str, str], arvore: dict[tuple[str, str], dict[str, str]] | None = None) -> bool:
+        chave = (volta["cenario"], volta["lado"])
+        return chave in contrato.a_promover({chave: volta}, arvore or {}, {"um": "s"},
+                                            lambda _, lado: {"depois": "p", "antes": "p e a mordida"}[lado])
+
+    assert vai(verde) and vai(mordeu) and vai(verde, {("um", "antes"): {**mordeu, "data": "2027-01-01"}})
+    for muda in ({"soma": "outra"}, {"produto": "outro"}, {"voltas": "2"}, {"voltas": ""}, {"estado": "mordeu"},
+                 {"estado": "reprovou"}, {"commit": "c-mudado"}, {"onde": contrato.NA_MAQUINA}):
+        assert not vai({**verde, **muda}), muda
+    assert not vai({**mordeu, "estado": "passou"}) and not vai({**mordeu, "produto": "p"})
+    assert not vai(verde, {("um", "depois"): {**verde, "data": "2027-01-01"}}) and not vai(verde, {("um", "depois"): verde})
+    assert not contrato.a_promover({("um", "depois"): {**verde, "produto": ""}}, {}, {"um": "s"}, lambda *_: "")
+
+
+def test_mapa_os_lados_do_mesmo_cenario_convivem_no_arquivo(tmp_path: Path) -> None:
+    arquivo = tmp_path / "r.csv"
+    arquivo.write_text("cenario,soma,commit,estado,data,onde\num,velha,c,passou,2026-12-26,simulado\n", encoding="utf-8")
+    assert contrato.ler_recibos(arquivo)["um", "depois"]["voltas"] == ""
+    depois = {"cenario": "um", "soma": "s", "lado": "depois", "produto": "p", "estado": "passou", "voltas": 3,
+              "data": "2026-12-28", "onde": "simulado", "commit": "c"}
+    antes = {**depois, "lado": "antes", "estado": "mordeu"}
+    for novos in ([depois], [antes], [{**depois, "data": "2026-01-01", "estado": "reprovou"}]):
+        contrato.guardar_recibos(novos, arquivo)
+    lidos = contrato.ler_recibos(arquivo)
+    assert {c: (r["estado"], r["voltas"], r["kernel"]) for c, r in lidos.items()} == {
+        ("um", "depois"): ("passou", "3", ""), ("um", "antes"): ("mordeu", "3", "")}
+    for ruim, erro in (({**depois, "lado": "outro"}, ValueError), ({c: v for c, v in depois.items() if c != "voltas"}, KeyError)):
+        with pytest.raises(erro):
+            contrato.guardar_recibos([ruim], arquivo)
+
+
+def test_mapa_o_produto_e_o_que_a_maquina_recebe_e_decide_o_resultado(recibo_arvore: Path) -> None:
+    def somas() -> tuple[str, str]:
+        produto = contrato.Produto()
+        return produto("um", "depois"), produto("um", "antes")
+
+    antes = somas()
+    assert all(antes) and antes[0] != antes[1]
+    for nome in ("scripts/bancada/mapa.py", "scripts/bancada/roteiros/a.json", "docs/a.md", "tests/a.py"):
+        _recibo_guarda(recibo_arvore, nome, "TETO = 1")
+        assert somas() == antes, nome
+    _recibo_guarda(recibo_arvore, RECIBO_FICHA, json.dumps(
+        {"mordidas": [{"o_que": "a cura", "arquivo": "src/x.py", "de": "1", "para": "3"}, {"o_que": "outra"}]}))
+    mordida = somas()
+    assert mordida[0] == antes[0] and mordida[1] != antes[1]
+    for nome in ("src/x.py", "assets/a.conf", "scripts/bancada/rodar.py", "install.sh"):
+        velha = somas()
+        _recibo_guarda(recibo_arvore, nome, "mudou")
+        assert all(a != b for a, b in zip(somas(), velha, strict=True)), nome
+    _recibo_guarda(recibo_arvore, RECIBO_FICHA, '{"mordidas": []}')
+    assert somas()[0] and somas()[1] == ""
 
 
 def test_mapa_o_que_nao_rodou_nao_vira_recibo() -> None:
     engasgo = [{"visto": [1], "porque": rodar.ENGASGOU}]
     relatos = [_recibo_relato("a", NAO_MEDIDO), _recibo_relato("b", PASSOU), _recibo_relato("b", NAO_MEDIDO, esperas=engasgo),
                _recibo_relato("c", PASSOU), _recibo_relato("c", REPROVOU), _recibo_relato("de_fora", PASSOU),
+               _recibo_relato("c", PASSOU, lado="antes"),
                _recibo_relato("d", NAO_MEDIDO, esperas=[{"visto": [1], "porque": "não viu"}])]
-    recibos = rodar.recibos_de(relatos, dict.fromkeys("abcd", "s"), "abc", "2026-12-25")
-    assert {n: (r["estado"], r["onde"]) for n, r in recibos.items()} == {
-        "b": ("passou", "máquina virtual"), "c": ("reprovou", "máquina virtual"), "d": ("não medido", "máquina virtual")}
+    recibos = rodar.recibos_de(relatos, dict.fromkeys("abcd", "s"), _ReciboProduto(), "2026-12-25")
+    assert {r["onde"] for r in recibos} == {"máquina virtual"}
+    assert {(r["cenario"], r["lado"]): (r["estado"], r["voltas"]) for r in recibos} == {
+        ("b", "depois"): ("passou", 1), ("c", "depois"): ("reprovou", 2), ("c", "antes"): ("passou", 1),
+        ("d", "depois"): ("não medido", 1)}
 
 
-def test_mapa_a_corrida_guardada_vira_recibo_do_conteudo_do_commit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    pedidos: list[tuple[str, ...]] = []
-
-    def git(*pede: str) -> SimpleNamespace:
-        pedidos.append(pede)
-        return SimpleNamespace(stdout='{"id": "um"}' if "um.json" in pede[-1] else "", returncode=0)
-
-    monkeypatch.setattr(rodar, "_git", git)
-    monkeypatch.setattr(rodar, "RECIBOS", tmp_path / "r.csv")
-    saida = tmp_path / "s.json"
+def test_mapa_a_corrida_guardada_vira_recibo_do_conteudo_do_commit(recibo_arvore: Path) -> None:
+    ponto, texto = contrato.git("rev-parse", "HEAD").strip(), (recibo_arvore / RECIBO_CENARIO).read_text()
+    produto = contrato.Produto()("um", "depois")
+    _recibo_guarda(recibo_arvore, RECIBO_CENARIO, json.dumps({**json.loads(texto), "nivel": "kernel"}))
+    _recibo_guarda(recibo_arvore, "src/x.py", "2")
+    saida = recibo_arvore / "s.json"
     saida.write_text(json.dumps({"relatos": [_recibo_relato("um", PASSOU), _recibo_relato("dois", PASSOU)]}), encoding="utf-8")
     os.utime(saida, (1766577600, 1766577600))
-    assert rodar.main(["--recibos-de", "abc", str(saida)]) == 0
-    recibos = contrato.ler_recibos(tmp_path / "r.csv")
-    assert [(r["soma"], r["data"]) for r in recibos.values()] == [(contrato.soma_do_cenario('{"id": "um"}'), "2025-12-24")]
-    assert ("show", "abc:scripts/bancada/cenarios/um.json") in pedidos
+    assert rodar.main(["--recibos-de", ponto, str(saida)]) == 0 and not rodar.RECIBOS.exists()
+    recibos = contrato.ler_recibos(contrato.recibos_das_voltas())
+    assert {c: (r["soma"], r["produto"], r["commit"], r["data"]) for c, r in recibos.items()} == {
+        ("um", "depois"): (contrato.soma_do_cenario(texto), produto, ponto[:10], "2025-12-24")}
 
 
 PEDIDOS_XBOX = (Passo("servico.modo", None, {"modo": "xbox"}), Espera("ipc.modo", None, "xbox"))

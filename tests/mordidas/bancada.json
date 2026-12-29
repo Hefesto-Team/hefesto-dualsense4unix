@@ -1339,8 +1339,8 @@
   {
    "o_que": "cada corrida de cenário grava o recibo",
    "arquivo": "scripts/bancada/rodar.py",
-   "de": "    guardar_recibos(recibos_de(relatos, somas, commit, date.today().isoformat()) if commit else {},\n",
-   "para": "    guardar_recibos({},\n",
+   "de": "date.today().isoformat()) if produto.commit else [],\n",
+   "para": "date.today().isoformat()) if False else [],\n",
    "antigos": [],
    "sairam": [
     "tests/unit/test_bancada.py::test_mapa_cada_corrida_de_cenario_grava_o_recibo"
@@ -1355,16 +1355,16 @@
   },
   {
    "o_que": "o recibo mais velho não cobre o mais novo",
-   "arquivo": "scripts/bancada/rodar.py",
-   "de": "    recibos |= {nome: novo for nome, novo in novos.items() if novo[\"data\"] >= recibos.get(nome, novo)[\"data\"]}\n",
-   "para": "    recibos |= novos\n",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "    recibos |= {chave: novo for chave, novo in montados.items() if novo[\"data\"] >= recibos.get(chave, novo)[\"data\"]}\n",
+   "para": "    recibos |= montados\n",
    "antigos": []
   },
   {
    "o_que": "a corrida guardada leva a soma do conteúdo do commit em que rodou",
    "arquivo": "scripts/bancada/rodar.py",
-   "de": "        textos = {n: _git(\"show\", f\"{ponto}:{pasta}/{n}.json\").stdout for n in {r[\"cenario\"] for r in relatos}}\n",
-   "para": "        textos = {n: _git(\"show\", f\"HEAD:{pasta}/{n}.json\").stdout for n in {r[\"cenario\"] for r in relatos}}\n",
+   "de": "    produto = Produto(ponto)\n",
+   "para": "    produto = Produto()\n",
    "antigos": []
   },
   {
@@ -1412,15 +1412,15 @@
   {
    "o_que": "a volta comum não escreve o recibo na árvore",
    "arquivo": "scripts/bancada/rodar.py",
-   "de": "                    RECIBOS if pedido.gravar_recibo else recibos_das_voltas())\n",
-   "para": "                    RECIBOS)\n",
+   "de": "                            recibos_das_voltas())\n    if pedido.gravar_recibo:\n",
+   "para": "                            RECIBOS)\n    if pedido.gravar_recibo:\n",
    "antigos": []
   },
   {
    "o_que": "o recibo pedido vai à árvore",
    "arquivo": "scripts/bancada/rodar.py",
-   "de": "                    RECIBOS if pedido.gravar_recibo else recibos_das_voltas())\n",
-   "para": "                    recibos_das_voltas())\n",
+   "de": "        promover(novos, RECIBOS)\n",
+   "para": "        pass\n",
    "antigos": []
   },
   {
@@ -1432,36 +1432,36 @@
   },
   {
    "o_que": "o commit do recibo não tem a forma de um endereço de rádio",
-   "arquivo": "scripts/bancada/rodar.py",
-   "de": "    commit = _git(\"rev-parse\", \"--short=10\", ponto or \"HEAD\").stdout.strip()\n",
-   "para": "    commit = _git(\"rev-parse\", \"--short=12\", ponto or \"HEAD\").stdout.strip()\n",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "git(\"rev-parse\", \"--short=10\", ponto or \"HEAD\")",
+   "para": "git(\"rev-parse\", \"--short=12\", ponto or \"HEAD\")",
    "antigos": []
   },
   {
    "o_que": "o recibo de outro conteúdo não se leva à árvore",
    "arquivo": "scripts/bancada/contrato.py",
-   "de": "            if volta[\"soma\"] == somas.get(nome) and volta != da_arvore.get(nome)\n",
-   "para": "            if volta != da_arvore.get(nome)\n",
+   "de": "            if volta[\"soma\"] == somas.get(chave[0]) and volta != da_arvore.get(chave)\n",
+   "para": "            if volta != da_arvore.get(chave)\n",
    "antigos": []
   },
   {
    "o_que": "a volta na árvore mudada não deixa recibo",
-   "arquivo": "scripts/bancada/rodar.py",
-   "de": "    mudado = not ponto and _git(\"status\", \"--porcelain\", \"--\", \"src\", \"scripts\", \"assets\").stdout.strip()\n",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "    mudado = not ponto and git(\"status\", \"--porcelain\", \"--\", *DO_PRODUTO, FICHAS, \":(glob)*.sh\").strip()\n",
    "para": "    mudado = False\n",
    "antigos": []
   },
   {
    "o_que": "a volta na cópia sem git não deixa recibo",
    "arquivo": "scripts/bancada/rodar.py",
-   "de": "    guardar_recibos(recibos_de(relatos, somas, commit, date.today().isoformat()) if commit else {},\n",
-   "para": "    guardar_recibos(recibos_de(relatos, somas, commit, date.today().isoformat()),\n",
+   "de": "    novos = guardar_recibos(recibos_de(relatos, somas, produto, date.today().isoformat()) if produto.commit else [],\n",
+   "para": "    novos = guardar_recibos(recibos_de(relatos, somas, produto, date.today().isoformat()),\n",
    "antigos": []
   },
   {
    "o_que": "o recibo pedido na árvore mudada é recusado antes de rodar",
    "arquivo": "scripts/bancada/rodar.py",
-   "de": "    if pedido.gravar_recibo and not commit:\n",
+   "de": "    if not produto.commit and pedido.gravar_recibo:\n",
    "para": "    if False:\n",
    "antigos": []
   },
@@ -1573,8 +1573,8 @@
   {
    "o_que": "o recibo sem a máquina dita não vai à árvore",
    "arquivo": "scripts/bancada/contrato.py",
-   "de": "\n            and diz_a_maquina(volta)}",
-   "para": "}",
+   "de": "            and diz_a_maquina(volta)\n",
+   "para": "",
    "antigos": []
   },
   {
@@ -1716,10 +1716,80 @@
    "de": "    return controle.endereco if controle else endereco_do_lugar(lugar)\n",
    "para": "    return endereco_do_lugar(lugar)\n",
    "antigos": []
+  },
+  {
+   "o_que": "o recibo de outro produto não vai à árvore",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "            and volta[\"produto\"] and volta[\"produto\"] == produto(*chave)}\n",
+   "para": "}\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o recibo sem produto não vai à árvore",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "and volta[\"produto\"] and volta[\"produto\"] == ",
+   "para": "and volta[\"produto\"] == ",
+   "antigos": []
+  },
+  {
+   "o_que": "o recibo que não é verde não vai à árvore",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "            and e_verde(volta)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o recibo de menos de três voltas não é verde",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": " and int(recibo[\"voltas\"] or 0) >= VOLTAS_DO_VERDE\n",
+   "para": "\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o recibo pedido com menos de três voltas é recusado antes de rodar",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "    if pedido.gravar_recibo and pedido.vezes < VOLTAS_DO_VERDE:\n",
+   "para": "    if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a chave do recibo é o cenário e o lado",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "    return {(linha[\"cenario\"], linha[\"lado\"]): linha for linha in linhas}\n",
+   "para": "    return {(linha[\"cenario\"], DEPOIS): linha for linha in linhas}\n",
+   "antigos": []
+  },
+  {
+   "o_que": "os tetos do mapa não mudam o produto",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "\"scripts/bancada/roteiros/\", \"scripts/bancada/mapa.py\")",
+   "para": "\"scripts/bancada/roteiros/\")",
+   "antigos": []
+  },
+  {
+   "o_que": "a mordida citada entra no produto do lado de antes",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "        if lado == ANTES:\n",
+   "para": "        if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a ficha mudada sem commit não deixa recibo",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "*DO_PRODUTO, FICHAS, \":(glob)*.sh\")",
+   "para": "*DO_PRODUTO, \":(glob)*.sh\")",
+   "antigos": []
+  },
+  {
+   "o_que": "cada lado do cenário fecha a sua conta",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "        chave = (relato[\"cenario\"], relato.get(\"lado\", DEPOIS))\n",
+   "para": "        chave = (relato[\"cenario\"], DEPOIS)\n",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 106802,
-  "porque": "em 28/12/2026 a bancada se partiu em três áreas, e o teto desceu de 164766 para o que ficou nesta: o corredor, a porta e as peças do sistema; no mesmo dia, o dublê da conferência do mapa passou a devolver também as duas contas: 106802"
+  "valor": 111747,
+  "porque": "em 28/12/2026 a bancada se partiu em três áreas, e o teto desceu de 164766 para o que ficou nesta: o corredor, a porta e as peças do sistema; no mesmo dia, o dublê da conferência do mapa passou a devolver também as duas contas: 106802; no mesmo dia, o recibo da bancada passou a dizer o produto, as voltas e o lado, com três provas novas"
  }
 }

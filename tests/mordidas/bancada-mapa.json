@@ -195,15 +195,15 @@
   {
    "o_que": "só a corrida que passou conta no mapa",
    "arquivo": "scripts/bancada/mapa.py",
-   "de": "            if nome in somas and recibo[\"estado\"] == \"passou\" and diz_a_maquina(recibo)}\n",
-   "para": "            if nome in somas and diz_a_maquina(recibo)}\n",
+   "de": " and nome in somas and recibo[\"estado\"] == \"passou\" and diz_a_maquina(recibo)}\n",
+   "para": " and nome in somas and diz_a_maquina(recibo)}\n",
    "antigos": []
   },
   {
    "o_que": "a corrida de outro conteúdo não conta no mapa",
    "arquivo": "scripts/bancada/mapa.py",
-   "de": "    return {nome: VALE if recibo[\"soma\"] == somas[nome] else VELHA for nome, recibo in recibos.items()\n",
-   "para": "    return {nome: VALE for nome, recibo in recibos.items()\n",
+   "de": "return {nome: VALE if recibo[\"soma\"] == somas[nome] else VELHA for (nome, lado)",
+   "para": "return {nome: VALE for (nome, lado)",
    "antigos": []
   },
   {
@@ -223,7 +223,7 @@
   {
    "o_que": "o recibo de cenário que saiu sai no gerar",
    "arquivo": "scripts/bancada/mapa.py",
-   "de": "        gravar_recibos({nome: recibo for nome, recibo in recibos.items() if nome in somas}, RECIBOS)\n",
+   "de": "        gravar_recibos({chave: recibo for chave, recibo in recibos.items() if chave[0] in somas}, RECIBOS)\n",
    "para": "        gravar_recibos(recibos, RECIBOS)\n",
    "antigos": []
   },
@@ -246,6 +246,20 @@
    "arquivo": "scripts/bancada/mapa.py",
    "de": "if conta < teto]",
    "para": "if conta < 0]",
+   "antigos": []
+  },
+  {
+   "o_que": "o mapa só conta o lado de depois da cura",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "            if lado == DEPOIS and nome in somas",
+   "para": "            if nome in somas",
+   "antigos": []
+  },
+  {
+   "o_que": "o gerar guarda todos os lados do cenário",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "if chave[0] in somas}, RECIBOS)\n",
+   "para": "if chave[0] in somas and chave[1] == \"depois\"}, RECIBOS)\n",
    "antigos": []
   }
  ]

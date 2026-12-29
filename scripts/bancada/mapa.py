@@ -24,6 +24,8 @@ if __package__ in (None, ""):
 
 from bancada.contrato import (
     CENARIOS,
+    CURA_ARRANCADA,
+    DEPOIS,
     MAPA,
     NIVEIS,
     RAIZ,
@@ -31,6 +33,7 @@ from bancada.contrato import (
     Cenario,
     Espera,
     Passo,
+    Produto,
     a_promover,
     diz_a_maquina,
     gravar_recibos,
@@ -67,7 +70,6 @@ NO_SERVICO = {"navegacao": "mouse_teclado", "steam": "steam_input"}
 VARREDURA = "tela.tudo"
 FIM_DA_VARREDURA = ("tela.reprova", "nada a reprovar")
 DA_VARREDURA = ("tela", "aba", "bandeja")
-CURA_ARRANCADA = "casa.arranca"
 DO_ROTEIRO = re.compile(r"roteiro-\d+")
 DE_FORA_DO_MAPA = re.compile(r"[A-Z0-9][A-Z0-9-]*-\d{2}|roteiro-\d+")
 
@@ -541,9 +543,9 @@ def _nos_pares(diz: str, pares: set[tuple[str, str]], coisa: Coisa) -> str:
     return diz if pares == pares_de(coisa) else f"{diz} em " + " e ".join(" ".join(p).strip() for p in sorted(pares))
 
 
-def corridas_de(recibos: Mapping[str, Mapping[str, str]], somas: Mapping[str, str]) -> dict[str, str]:
-    return {nome: VALE if recibo["soma"] == somas[nome] else VELHA for nome, recibo in recibos.items()
-            if nome in somas and recibo["estado"] == "passou" and diz_a_maquina(recibo)}
+def corridas_de(recibos: Mapping[tuple[str, str], Mapping[str, str]], somas: Mapping[str, str]) -> dict[str, str]:
+    return {nome: VALE if recibo["soma"] == somas[nome] else VELHA for (nome, lado), recibo in recibos.items()
+            if lado == DEPOIS and nome in somas and recibo["estado"] == "passou" and diz_a_maquina(recibo)}
 
 
 def montar(coisas: Sequence[Coisa], cenarios: Sequence[Cenario], tem: Pecas,
@@ -643,8 +645,8 @@ def ruins_da_catraca(descoberto: int) -> list[str]:
 
 def ruins_das_corridas(sem_corrida: int) -> list[str]:
     if sem_corrida > TETO_SEM_CORRIDA:
-        return [f"{sem_corrida} sem corrida, o teto é {TETO_SEM_CORRIDA}: rode com o rodar.py o cenário novo, o que mudou ou o que "
-                "reprovou, e leve o recibo à árvore com --gravar-recibo"]
+        return [f"{sem_corrida} sem corrida, o teto é {TETO_SEM_CORRIDA}: rode com o rodar.py --vezes 3 o cenário novo, o que mudou ou o "
+                "que reprovou, e leve o recibo à árvore com --gravar-recibo"]
     return []
 
 
@@ -697,7 +699,7 @@ def conferir(coisas: Sequence[Coisa]) -> tuple[list[str], int, int]:
     diz = [*ruins, *ruins_das_linhas(linhas), *ruins_dos_cenarios(coisas, cenarios),
            *(ruins_das_pecas(cenarios, tem) if not pecas_de_fora() else []),
            *ruins_do_arquivo(linhas, texto), *ruins_da_catraca(descoberto),
-           *ruins_das_corridas(sem_corrida), *ruins_dos_recibos(recibos, somas),
+           *ruins_das_corridas(sem_corrida), *ruins_dos_recibos((nome for nome, _ in recibos), somas),
            *ruins_dos_passos(passos, (c.chave for c in coisas))]
     return diz, descoberto, sem_corrida
 
@@ -780,7 +782,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"sem {', '.join(fora)} na árvore, o nome de gesto e de canal dos cenários não se conferiu")
         if velhos := sem_modulo_dito(ler_recibos(RECIBOS)):
             print(f"{len(velhos)} recibos sem o notebook e o módulo ditos: não contam como corrida; rode o cenário de novo")
-        if novos := a_promover(ler_recibos(recibos_das_voltas()), ler_recibos(RECIBOS), somas_dos_cenarios()):
+        if novos := a_promover(ler_recibos(recibos_das_voltas()), ler_recibos(RECIBOS), somas_dos_cenarios(), Produto()):
             print(f"{len(novos)} recibos de voltas fora da árvore: python3 scripts/bancada/rodar.py --gravar-recibo")
         return int(bool(ruins))
     cenarios, ruins = ler_cenarios()
@@ -797,7 +799,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     linhas, descoberto, sem_corrida = montar(coisas, cenarios, pecas(), corridas_de(recibos, somas))
     if opcoes.ordem == "gerar":
         MAPA.write_text(em_csv(linhas), encoding="utf-8")
-        gravar_recibos({nome: recibo for nome, recibo in recibos.items() if nome in somas}, RECIBOS)
+        gravar_recibos({chave: recibo for chave, recibo in recibos.items() if chave[0] in somas}, RECIBOS)
         print("\n".join([*ruins, *ruins_da_catraca(descoberto), *ruins_das_corridas(sem_corrida)]) or "mapa: gerado")
         for folga in folga_dos_tetos(descoberto, sem_corrida):
             print(folga)
