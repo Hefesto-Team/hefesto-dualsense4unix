@@ -1,0 +1,33 @@
+{
+ "id": "passo-63-o-toque-do-edge-com-o-servico-parado-sem-a-cura",
+ "prova": ["botao.fn_esquerdo", "modo.xbox", "modo.navegacao", "roteiro-63"],
+ "nivel": "kernel",
+ "reproduz": "A-PRIMEIRA-TECLA-DEPOIS-DE-O-JOGO-ABRIR-CHEGA-01",
+ "mesa": [{"lugar": 1, "transporte": "cabo", "modelo": "edge"}],
+ "roteiro": [
+  {"faz": "casa.arranca", "valores": {"arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py", "de": "                state = await self._run_tick_blocking(self.controller.read_state)\n", "para": "                state = await self._run_tick_blocking(self.controller.read_state)\n                if \"fn_esquerdo\" in state.buttons_pressed:\n                    time.sleep(0.5)\n                    state = await self._run_tick_blocking(self.controller.read_state)\n"}},
+  {"faz": "casa.arranca", "valores": {"ficha": "pads-virtuais", "o_que": "o toque da peça do Edge no jogador 1 vem do controle, e não do retrato que o laço publicou (D-2912-O-TOQUE-DO-EDGE-SAI-DA-CONTAGEM)"}},
+  {"faz": "casa.arranca", "valores": {"ficha": "entrada-do-controle", "o_que": "no mouse e teclado, a peça do Edge do jogador 1 sai do controle no fio da entrega, e não do retrato do laço (D-2912-O-TOQUE-DO-EDGE-SAI-DA-CONTAGEM)"}},
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 40},
+  {"faz": "servico.modo", "valores": {"modo": "xbox"}},
+  {"canal": "ipc.modo", "igual": "xbox", "ate_s": 10},
+  {"faz": "jogo.abre", "valores": {"le": "evdev"}},
+  {"canal": "jogo.le", "minimo": 1, "ate_s": 10},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "cross"}, "por_s": 0.2},
+  {"canal": "jogo.botao", "em": 1, "igual": "cross"},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "fn_esquerdo"}, "por_s": 0.2},
+  {"canal": "jogo.botao", "em": 1, "igual": "tecla-0x2c7", "morde": true},
+  {"faz": "jogo.fecha"},
+  {"faz": "servico.modo", "valores": {"modo": "mouse_teclado"}},
+  {"canal": "ipc.modo", "igual": "mouse_teclado", "ate_s": 10},
+  {"faz": "perfil.muda", "valores": {"campo": "button_actions", "valor": {"fn_esquerdo": "KEY_SPACE"}}},
+  {"canal": "perfil.aceito", "igual": true, "ate_s": 1},
+  {"faz": "jogo.abre", "valores": {"le": "tela"}},
+  {"canal": "jogo.le", "minimo": 1, "ate_s": 10},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "cross"}, "por_s": 0.2},
+  {"canal": "jogo.tecla", "igual": "BTN_LEFT"},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "fn_esquerdo"}, "por_s": 0.2},
+  {"canal": "jogo.tecla", "igual": "KEY_SPACE", "morde": true}
+ ]
+}
