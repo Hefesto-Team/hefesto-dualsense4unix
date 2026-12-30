@@ -305,7 +305,7 @@
     {
       "o_que": "tocar de novo na linha fecha o quadro",
       "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py",
-      "de": "\"\" if chave == _VISTA.item else chave",
+      "de": "\"\" if chave == getattr(_VISTA, qual) else chave",
       "para": "chave",
       "antigos": []
     },

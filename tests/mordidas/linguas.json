@@ -262,7 +262,7 @@
   {
    "o_que": "o nome técnico do Trípode fica fora do catálogo das línguas",
    "arquivo": "scripts/linguas.py",
-   "de": " if x[coluna] not in x[\"chave\"]):",
+   "de": " if x[coluna] not in x.get(\"chave\", \"\")):",
    "para": "):",
    "antigos": []
   },
