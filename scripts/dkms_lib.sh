@@ -851,6 +851,13 @@ dkms_devolver_o_driver_de_fabrica() {
     return 0
 }
 
+_dkms_refazer_o_indice() {
+    local _arquivo
+    sudo depmod -a "$1" >/dev/null 2>&1 || true
+    _arquivo="$(modinfo -k "$1" -F filename "$2" 2>/dev/null)" || return 1
+    [[ -f "${_arquivo}" || "${_arquivo}" == "(builtin)" ]]
+}
+
 _dkms_repor_nos_outros_kernels() {
     local _pkg="$1" _ver="$2" _kver="$3" _outro
     shift 3
@@ -860,6 +867,7 @@ _dkms_repor_nos_outros_kernels() {
         if sudo dkms install "${_pkg}/${_ver}" -k "${_outro}" --force >/dev/null 2>&1; then
             _dkms_log "${_pkg} reposto no kernel ${_outro}, que já o tinha"
         else
+            sudo depmod -a "${_outro}" >/dev/null 2>&1 || true
             _dkms_warn "${_pkg} não voltou ao kernel ${_outro}: nele vale o driver de fábrica até rodar o instalador com ele no ar"
         fi
     done
@@ -978,7 +986,11 @@ dkms_install_patched_module() {
         || [[ "$(_dkms_status_texto "${_pkg}/${_ver}" -k "${_kver}")" != *installed* ]] \
         || [[ "$(_dkms_status_texto "${_pkg}/${_ver}" -k "${_kver}")" == *"between built and installed"* ]]; then
         if ! sudo dkms install "${_pkg}/${_ver}" -k "${_kver}" --force; then
-            _dkms_warn "dkms install falhou p/ ${_pkg}/${_ver} — in-tree continua"
+            if _dkms_refazer_o_indice "${_kver}" "${_built}"; then
+                _dkms_warn "dkms install falhou p/ ${_pkg}/${_ver} — in-tree continua"
+            else
+                _dkms_warn "dkms install falhou p/ ${_pkg}/${_ver} e o ${_built} ficou sem carregar no kernel ${_kver}; rode: sudo depmod -a ${_kver}"
+            fi
             return 0
         fi
     fi

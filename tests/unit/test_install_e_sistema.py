@@ -690,6 +690,36 @@ def test_a_reinstalacao_repoe_o_modulo_nos_outros_kernels_que_o_tinham(tmp_path)
     assert _texto(livro).splitlines() == ["dkms install hefesto-x/1.0.0 -k 7.2 --force"]
 
 
+@pytest.mark.parametrize("depmod_sai_com, avisa", [(0, "in-tree continua"), (1, "ficou sem carregar no kernel 7.3")])
+def test_o_install_do_modulo_que_falha_devolve_o_indice_ao_de_fabrica(tmp_path, depmod_sai_com, avisa):
+    livro, indice = tmp_path / "livro", tmp_path / "indice"
+    da_casa, de_fabrica = tmp_path / "x-da-casa.ko", tmp_path / "x.ko"
+    _gravar(de_fabrica, "de fabrica")
+    for kernel in ("7.2", "7.3"):
+        (tmp_path / "modules" / kernel / "build").mkdir(parents=True)
+    fonte = tmp_path / "fonte"
+    fonte.mkdir()
+    _gravar(fonte / "dkms.conf", "")
+    binarios = tmp_path / "bin"
+    _binario(binarios, "sudo", f'printf "%s\\n" "$*" >> {livro}\n[ "$1" = chown ] || exec "$@"')
+    _binario(binarios, "dkms", f'[ "$1" = install ] || exit 0\nrm -f {da_casa}\necho {da_casa} > {indice}\nexit 6')
+    _binario(binarios, "depmod", f'[ {depmod_sai_com} = 0 ] || exit 1\necho {de_fabrica} > {indice}')
+    _binario(binarios, "modinfo", f"cat {indice}")
+    feito = subprocess.run(
+        ["bash", "-c", f'source "{RAIZ}/scripts/dkms_lib.sh"; dkms_install_patched_module hefesto-x 1.0.0 {fonte} x; '
+         "_dkms_repor_nos_outros_kernels hefesto-x 1.0.0 7.3 7.2"],
+        capture_output=True, text=True, timeout=60, check=True,
+        env={"PATH": f"{binarios}:/usr/bin:/bin", "HOME": str(tmp_path), "HEFESTO_DKMS_KERNEL": "7.3",
+             "HEFESTO_EFIVARS_ROOT": str(tmp_path / "efivars"),
+             "HEFESTO_DKMS_SRC_ROOT": str(tmp_path / "src"), "HEFESTO_DKMS_TREE": str(tmp_path / "dkms"),
+             "HEFESTO_DKMS_MODULES_ROOT": str(tmp_path / "modules")})
+    chamadas = [linha for linha in _texto(livro).splitlines() if re.match(r"dkms install|depmod", linha)]
+    assert chamadas == ["dkms install hefesto-x/1.0.0 -k 7.3 --force", "depmod -a 7.3",
+                        "dkms install hefesto-x/1.0.0 -k 7.2 --force", "depmod -a 7.2"]
+    aviso = next(linha for linha in feito.stdout.splitlines() if "dkms install falhou" in linha)
+    assert avisa in aviso and ("in-tree continua" in aviso) is (depmod_sai_com == 0)
+
+
 BOOTSTRAP = RAIZ / "scripts" / "dev_bootstrap.sh"
 
 
