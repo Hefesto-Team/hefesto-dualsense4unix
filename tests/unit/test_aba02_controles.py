@@ -1208,11 +1208,14 @@ def test_o_tripode_esconde_o_que_e_do_mapa_e_todo_nome_cabe_na_menor_janela(monk
 def test_com_as_pilulas_o_titulo_fica_numa_linha_e_os_nomes_compridos_saem_inteiros():
     from tests.unit import apoio_a_conexoes_cabe_na_tela as tela
 
-    leitura = """(function(){ const chips = [...document.querySelectorAll('.mc-chips .chip')];
-      ['30th Anniversary', 'Midnight Black', 'Grey Camouflage', 'Volcanic Red'].forEach((n, i) => {
-        chips[i].firstChild.nodeValue = n + ' '; });
-      return JSON.stringify({chips: chips.length, cortados: chips.filter(c => c.scrollWidth > c.clientWidth).length,
-        alto: document.querySelector('.mc-topo').offsetHeight}); })()"""
+    leitura = """(function(){ const chips = [...document.querySelectorAll('.mc-chips .chip')], g = document.createRange();
+      const por = nomes => nomes.forEach((n, i) => { chips[i].firstChild.nodeValue = n + ' '; });
+      const passa = c => { g.selectNodeContents(c); const e = getComputedStyle(c);
+        return g.getBoundingClientRect().width > c.clientWidth - parseFloat(e.paddingLeft) - parseFloat(e.paddingRight) + .5; };
+      por(['30th Anniversary', 'Midnight Black', 'Grey Camouflage', 'Volcanic Red']);
+      const cortados = chips.filter(passa).length;
+      por(['God of War 20th Anniversary', 'Midnight Black', 'Grey Camouflage', 'Volcanic Red']);
+      return JSON.stringify({chips: chips.length, cortados, alto: document.querySelector('.mc-topo').offsetHeight}); })()"""
     gerar.garantir()
     lido = tela._no_webkit(onde.PUBLICADO / a13.PAGINA, (1212, 809), [leitura])[0]
     assert lido == {"chips": 4, "cortados": 0, "alto": 55}
