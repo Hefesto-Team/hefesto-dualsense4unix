@@ -30,6 +30,9 @@ PO = RAIZ / "po"
 FONTE = RAIZ / "src/hefesto_dualsense4unix"
 PAGINAS = FONTE / "interface/paginas"
 COMPILADA = FONTE / "locale/linguas.json"
+ROTULOS_DO_TRIPODE = RAIZ / "docs/data/rotulos-do-tripode.csv"
+GRUPOS_DO_TRIPODE = RAIZ / "docs/data/mapa-da-bancada.csv"
+LUGAR_DO_TRIPODE = "Trípode"
 NOME_DA_LINGUA = "o nome desta língua, escrito nela mesma"
 EXPLICA_O_NOME = "O nome desta língua, escrito nela mesma (exemplo: Français). Aparece na lista de línguas."
 PLURAL_DE_QUEM_CHEGA = "nplurals=2; plural=(n != 1);"
@@ -399,6 +402,15 @@ def ler_o_python(colheita: Colheita, pasta: Path = FONTE) -> None:
             colheita.por(textos[0], _area_do_molde(rel), "", rel, plural=plural, do_molde=True)
 
 
+def ler_o_tripode(colheita: Colheita, rotulos: Path = ROTULOS_DO_TRIPODE, grupos: Path = GRUPOS_DO_TRIPODE) -> None:
+    for arquivo, coluna in ((grupos, "grupo"), (rotulos, "rotulo")):
+        rel = arquivo.relative_to(RAIZ).as_posix() if arquivo.is_relative_to(RAIZ) else arquivo.name
+        with arquivo.open(encoding="utf-8", newline="") as aberto:
+            linhas = list(csv.DictReader(aberto))
+        for texto in dict.fromkeys(x[coluna] for x in linhas if x[coluna] not in x["chave"]):
+            colheita.por(texto, LUGAR_DO_TRIPODE, "", rel)
+
+
 def garantir_as_paginas() -> None:
     from hefesto_dualsense4unix.interface import gerar
 
@@ -411,6 +423,7 @@ def extrair(conf: dict[str, Any] | None = None, *, paginas: Path = PAGINAS, pyth
     ler_as_paginas(colheita, paginas)
     if python is not None:
         ler_o_python(colheita, python)
+        ler_o_tripode(colheita)
     return colheita
 
 

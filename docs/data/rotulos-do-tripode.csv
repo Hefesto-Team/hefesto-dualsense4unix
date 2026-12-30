@@ -1,0 +1,346 @@
+chave,rotulo
+audio.alto_falante,Alto-falante
+audio.alto_falante.preamp,Ganho do alto-falante
+audio.alto_falante.rota,Rota do alto-falante
+audio.alto_falante.volume,Volume do alto-falante
+audio.jack.deteccao,Fone no controle
+audio.jack.volume,Volume do fone
+audio.microfone,Microfone
+audio.microfone.mudo,Mudo do microfone
+audio.microfone.volume,Volume do microfone
+audio.microfone.ganho,Ganho do microfone
+audio.saida_dedicada,Saída dedicada
+audio.saida_dedicada.payload_do_degrau,Som pelo rádio
+combinacao.cabo_e_radio.entrada,"Cabo e rádio, entrada"
+combinacao.cabo_e_radio.saida,"Cabo e rádio, saída"
+combinacao.cabo_e_radio.saida@pro,"Cabo e rádio, Pro"
+combinacao.cabo_e_radio.taxa,"Cabo e rádio, taxa"
+combinacao.dois_no_radio.saida,Dois no rádio
+combinacao.rumble_simultaneo,Vibração simultânea
+combinacao.slot_jogador.estabilidade,Lugar do jogador
+combinacao.slot_jogador.estabilidade@pro,"Lugar do jogador, Pro"
+combinacao.slot_jogador.estabilidade@sn30,"Lugar do jogador, SN30"
+combinacao.tres_na_mesa,Três ao mesmo tempo
+energia.bateria.degraus,Carga em degraus
+energia.bateria.jogo,Bateria no jogo
+energia.bateria.leitura_hefesto,Bateria no Hefesto
+energia.bateria.percentual,Carga em porcentagem
+entrada.troca,Troca de botões
+entrada.troca@pro,"Troca de botões, Pro"
+entrada.troca@sn30,"Troca de botões, SN30"
+entrada.sequencia,Sequência
+entrada.sequencia@pro,"Sequência, Pro"
+entrada.sequencia@sn30,"Sequência, SN30"
+entrada.acao_de_tecla,Botão como tecla
+entrada.acao_de_tecla@pro,"Botão como tecla, Pro"
+entrada.acao_de_tecla@sn30,"Botão como tecla, SN30"
+entrada.botoes,Botões
+entrada.botoes@pro,"Botões, Pro"
+entrada.bruta,Leitura direta
+entrada.bruta@pro,"Leitura direta, Pro"
+entrada.combo.ponte,PS com R3
+entrada.emulacao_mouse.analogico,Analógico no cursor
+entrada.emulacao_mouse.gatilhos,Gatilhos como mouse
+entrada.stick,Analógicos
+entrada.stick@pro,"Analógicos, Pro"
+gatilho.adaptativo,Resistência nos dois
+gatilho.analogico,Curso do gatilho
+gatilho.analogico@pro,"Curso do gatilho, Pro"
+gatilho.direito.adaptativo,Gatilho direito
+gatilho.esquerdo.adaptativo,Gatilho esquerdo
+gatilho.modo,Modo dos gatilhos
+gatilho.modos_firmware,Efeitos do aparelho
+identidade.cor_do_aparelho,Cor do controle
+identidade.cracha_nos_dois_transportes,Crachá do controle
+identidade.leitura_de_feature,Leitura do aparelho
+identidade.pareamento,Pareamento
+identidade.pareamento@sn30,"Pareamento, SN30"
+identidade.req_dev_info,Endereço e tipo
+identidade.req_dev_info@sn30,"Endereço e tipo, SN30"
+identidade.req_dev_info.fallback,Endereço reserva
+identidade.req_dev_info.fallback@pro,"Endereço reserva, Pro"
+identidade.req_dev_info.fallback@sn30,"Endereço reserva, SN30"
+luz.led_jogador,Número nas luzes
+luz.led_jogador.brilho,Brilho das luzes
+luz.led_jogador.escrita_hefesto,Luzes de jogador
+luz.led_jogador.escrita_hefesto@pro,"Luzes de jogador, Pro"
+luz.led_jogador.leitura,Leitura das luzes
+luz.led_jogador.leitura@pro,"Leitura das luzes, Pro"
+luz.led_jogador.padrao_driver,Padrão do driver
+luz.led_jogador.quinto,Quinta luz
+luz.led_jogador.udev,Luzes do sistema
+luz.led_jogador.udev@pro,"Luzes do sistema, Pro"
+luz.led_jogador.udev@sn30,"Luzes do sistema, SN30"
+luz.led_microfone,Luz do microfone
+luz.lightbar.aviso_de_modo,Aviso de modo
+luz.lightbar.efeito,Efeito da barra
+luz.lightbar.cor,Barra de luz
+luz.lightbar.release_leds,Barra solta na partida
+luz.modo,Modo da luz
+luz.replica_output_jogo,Luz que o jogo pede
+movimento.acelerometro,Acelerômetro
+movimento.acelerometro.jogo,Acelerômetro no jogo
+movimento.acelerometro.jogo@sn30,"Acelerômetro, SN30"
+movimento.giroscopio,Giroscópio
+movimento.giroscopio@pro,"Giroscópio, Pro"
+movimento.giroscopio.jogo,Giroscópio no jogo
+movimento.giroscopio.jogo@sn30,"Giroscópio, SN30"
+movimento.giroscopio.taxa,Taxa do giroscópio
+movimento.imu.calibracao,Calibração de fábrica
+movimento.imu.ligar@pro,"Ligar movimento, Pro"
+movimento.imu.perda,Perda de movimento
+plataforma.adocao,O Hefesto assume
+plataforma.big_picture,Big Picture
+plataforma.big_picture@pro,"Big Picture, Pro"
+plataforma.big_picture@sn30,"Big Picture, SN30"
+plataforma.crc32,Soma de verificação
+plataforma.descritor_hid,Descritor do controle
+plataforma.diagnostico_morte_radio,Queda do rádio
+plataforma.diagnostico_morte_radio@pro,"Queda do rádio, Pro"
+plataforma.diagnostico_morte_radio@sn30,"Queda do rádio, SN30"
+plataforma.distinguir_clone,Controle genuíno
+plataforma.distinguir_clone@pro,"Controle genuíno, Pro"
+plataforma.distinguir_clone@sn30,"Controle genuíno, SN30"
+plataforma.escada_de_output,Escada de saída
+plataforma.escrita_crua,Escrita direta
+plataforma.escrita_crua@pro,"Escrita direta, Pro"
+plataforma.inventario,Inventário
+plataforma.inventario@pro,"Inventário, Pro"
+plataforma.inventario@sn30,"Inventário, SN30"
+plataforma.limitador_subcomando,Limite de comandos
+plataforma.link_parametros@pro,"Dados do rádio, Pro"
+plataforma.mapeamento_posicao@pro,"Posição no jogo, Pro"
+plataforma.mapeamento_posicao@sn30,"Posição no jogo, SN30"
+plataforma.porta.estado,Extensão lê estado
+plataforma.porta.botoes,Extensão lê botões
+plataforma.porta.entradas,Extensão lê entradas
+plataforma.porta.movimento,Extensão lê movimento
+plataforma.porta.bateria,Extensão lê bateria
+plataforma.porta.conexao,Extensão lê conexão
+plataforma.porta.luz,Extensão lê luz
+plataforma.porta.jogo_vibracao,Extensão lê vibração
+plataforma.porta.jogo_gatilho,Extensão lê gatilho
+plataforma.porta.jogo_haptica,Extensão lê háptica
+plataforma.porta.perfil_jogo,Extensão lê perfil
+plataforma.porta.jogo_acessorio,Extensão lê acessório
+plataforma.porta.acessorios_gesto,Extensão lê gestos
+plataforma.porta.jogo_som,Extensão lê som
+plataforma.porta.microfone_nivel,Extensão lê microfone
+plataforma.porta.jogo_identidade,Extensão lê jogo
+plataforma.porta.modo_aba,Extensão lê modo
+plataforma.porta.jogo_memoria,Extensão lê memória
+plataforma.porta.jogo_tela,Extensão lê tela
+plataforma.porta.jogo_estilo,Extensão lê estilo
+plataforma.porta.sistema_som,Extensão lê volume
+plataforma.porta.escrever_luz,Extensão muda luz
+plataforma.porta.escrever_vibracao,Extensão muda vibração
+plataforma.porta.escrever_gatilho,Extensão muda gatilho
+plataforma.porta.escrever_haptica,Extensão muda háptica
+plataforma.porta.escrever_som,Extensão toca som
+plataforma.porta.escrever_leds,Extensão muda luzes
+plataforma.porta.escrever_luz_do_mic,Extensão muda luz mic
+plataforma.porta.escrever_corpo,Extensão muda corpo
+plataforma.porta.escrever_alto_falante,Extensão muda falante
+plataforma.porta.escrever_mira,Extensão muda mira
+plataforma.probe,Controle aparece
+plataforma.probe@pro,"Controle aparece, Pro"
+plataforma.probe@sn30,"Controle aparece, SN30"
+plataforma.probe.retry,Nova tentativa
+plataforma.probe.retry@pro,"Nova tentativa, Pro"
+plataforma.probe.retry@sn30,"Nova tentativa, SN30"
+plataforma.religar,Religar o controle
+plataforma.slot_jogador,Nº do jogador
+plataforma.slot_jogador@pro,"Nº do jogador, Pro"
+plataforma.slot_jogador@sn30,"Nº do jogador, SN30"
+plataforma.sniff@pro,"Rádio econômico, Pro"
+plataforma.sniff@sn30,"Rádio econômico, SN30"
+plataforma.taxa_relatorios,Taxa de leitura
+plataforma.transporte_radio,Tipo de rádio
+plataforma.udev_autosuspend,USB não dorme
+plataforma.udev_autosuspend@pro,"USB não dorme, Pro"
+plataforma.udev_autosuspend@sn30,"USB não dorme, SN30"
+plataforma.vigia_zumbi,Controle mudo
+plataforma.vigia_zumbi@pro,"Controle mudo, Pro"
+plataforma.vigia_zumbi@sn30,"Controle mudo, SN30"
+plataforma.vpad,Controle virtual
+plataforma.vpad@pro,"Controle virtual, Pro"
+plataforma.vpad@sn30,"Controle virtual, SN30"
+plataforma.vpad.modelo,Modelo virtual
+toque.touchpad,Pontos de toque
+toque.touchpad.clique,Clique do touchpad
+toque.touchpad.cursor,Cursor no touchpad
+toque.touchpad.dedos,Dedos na tela
+vibracao.haptics_vcm,Vibração fina
+vibracao.rumble.direito,Motor direito
+vibracao.rumble.esquerdo,Motor esquerdo
+vibracao.rumble.ff,Vibração por força
+vibracao.rumble.habilitar,Ligar os motores
+vibracao.rumble.passthrough,Vibração do jogo
+botao.cross,Cruz
+botao.circle,Círculo
+botao.triangle,Triângulo
+botao.square,Quadrado
+botao.l1,L1
+botao.r1,R1
+botao.l2_btn,Clique do L2
+botao.r2_btn,Clique do R2
+botao.create,Share
+botao.options,Options
+botao.ps,PS
+botao.l3,L3
+botao.r3,R3
+botao.mic_btn,Botão do microfone
+botao.fn_esquerdo,Fn esquerdo
+botao.fn_direito,Fn direito
+botao.traseira_esquerda,Traseira esquerda
+botao.traseira_direita,Traseira direita
+botao.dpad_up,D-pad cima
+botao.dpad_down,D-pad baixo
+botao.dpad_left,D-pad esquerda
+botao.dpad_right,D-pad direita
+botao.touchpad_left_press,"Touchpad, esquerda"
+botao.touchpad_middle_press,"Touchpad, meio"
+botao.touchpad_right_press,"Touchpad, direita"
+eixo.l2,Curso do L2
+eixo.r2,Curso do R2
+eixo.lx,"Analógico esquerdo, X"
+eixo.ly,"Analógico esquerdo, Y"
+eixo.rx,"Analógico direito, X"
+eixo.ry,"Analógico direito, Y"
+eixo.giro_x,"Giroscópio, X"
+eixo.giro_y,"Giroscópio, Y"
+eixo.giro_z,"Giroscópio, Z"
+eixo.aceleracao_x,"Acelerômetro, X"
+eixo.aceleracao_y,"Acelerômetro, Y"
+eixo.aceleracao_z,"Acelerômetro, Z"
+gesto.ps_options,PS + Options
+gesto.ps_cima,PS + cima
+gesto.ps_baixo,PS + baixo
+gesto.ps_r3,PS + R3
+gesto.ps_l3,PS + L3
+gesto.ps,PS sozinho
+gesto.ps_cross,PS + Cruz
+gesto.ps_circle,PS + Círculo
+gesto.ps_square,PS + Quadrado
+gesto.ps_triangle,PS + Triângulo
+gesto.ps_create,PS + Share
+acao.gesto.suspender_mouse_e_teclado,suspender_mouse
+acao.gesto.sair_do_modo_jogo,sair_do_modo_jogo
+acao.gesto.reiniciar_o_servico,reiniciar_o_servico
+acao.gesto.travar_a_navegacao,travar_a_navegacao
+acao.botao.key_leftalt_key_tab,leftalt_key_tab
+acao.botao.key_leftalt_key_leftshift_key_tab,leftshift_key_tab
+efeito.gatilho.MultiPositionFeedback,MultiPositionFeedback
+efeito.gatilho.MultiPositionVibration,MultiPositionVibration
+efeito.imersao.ferrolho-que-volta,ferrolho-que-volta
+efeito.imersao.batida-do-coracao,batida-do-coracao
+efeito.imersao.aperto-que-trava,aperto-que-trava
+efeito.imersao.rajada-que-sobe-sozinha,rajada-que-sobe
+efeito.imersao.cano-que-esquenta,cano-que-esquenta
+efeito.imersao.corda-que-estica,corda-que-estica
+efeito.imersao.flecha-que-escapa,flecha-que-escapa
+efeito.imersao.freio-abs-que-pulsa,freio-abs-que-pulsa
+efeito.imersao.pique-que-cansa,pique-que-cansa
+efeito.imersao.golpe-carregado,golpe-carregado
+efeito.imersao.travar-esgotado,travar-esgotado
+efeito.imersao.porta-emperrada,porta-emperrada
+efeito.imersao.escudo-que-aguenta,escudo-que-aguenta
+efeito.imersao.terreno-que-muda,terreno-que-muda
+efeito.imersao.energia-que-cresce,energia-que-cresce
+efeito.imersao.motor-no-acelerador,motor-no-acelerador
+modo.dualsense,DualSense
+modo.xbox,Xbox
+modo.navegacao,Navegação
+modo.nativo,Nativo
+modo.steam,Steam Input
+modo.nintendo,Nintendo Pro
+ipc.daemon.emulation.suppress,emulation.suppress
+ipc.led.player_brightness_set,player_brightness_set
+ipc.mouse.emulation.restore,emulation.restore
+ipc.navegacao.big_picture.set,big_picture.set
+cli.daemon.uninstall-service,uninstall-service
+cli.gamepad.steam-input.list,steam-input.list
+cli.gamepad.steam-input.remove,steam-input.remove
+evento.controller.disconnected,disconnected
+tela.todas.atualizacoes-anteriores,anteriores
+tela.todas.atualizacoes-confirmar-o-reinicio,confirmar-o-reinicio
+tela.todas.atualizacoes-fechar-a-steam,fechar-a-steam
+tela.todas.atualizacoes-nao-reiniciar,nao-reiniciar
+tela.todas.atualizacoes-registro-copiar,registro-copiar
+tela.todas.atualizacoes-registro-salvar,registro-salvar
+tela.todas.atualizacoes-registro-voltar,registro-voltar
+tela.todas.atualizacoes-reiniciar-o-computador,reiniciar-o-computador
+tela.07-lancadores.abrir-a-configuracao-do-lancador,abrir-a-configuracao
+tela.07-lancadores.arrastar-a-barra-do-aparelho,arrastar-a-barra
+tela.07-lancadores.arrastar-a-opcao-da-modificacao,arrastar-a-opcao
+tela.07-lancadores.controle-vivo-da-modificacao,controle-vivo
+tela.07-lancadores.criar-perfil-para-um-jogo,criar-perfil
+tela.07-lancadores.editar-o-css-da-modificacao,editar-o-css
+tela.07-lancadores.escolher-arquivo-da-modificacao,escolher-arquivo
+tela.07-lancadores.esquecer-a-forma-do-livre,esquecer-a-forma
+tela.07-lancadores.exportar-o-tema-da-modificacao,exportar-o-tema
+tela.07-lancadores.gravar-atalho-da-modificacao,gravar-atalho
+tela.07-lancadores.gravar-o-livre-da-modificacao,gravar-o-livre
+tela.07-lancadores.gravar-tecla-da-modificacao,gravar-tecla
+tela.07-lancadores.guardar-opcao-da-modificacao,guardar-opcao
+tela.07-lancadores.importar-na-modificacao,lancadores.importar
+tela.07-lancadores.layout-da-steam-no-perfil,layout-da-steam
+tela.07-lancadores.memoria-do-jogo-da-modificacao,memoria-do-jogo
+tela.07-lancadores.mensagem-da-pagina-da-modificacao,mensagem-da-pagina
+tela.07-lancadores.modo-do-livre-da-modificacao,modo-do-livre
+tela.07-lancadores.mover-o-livre-da-modificacao,mover-o-livre
+tela.07-lancadores.nativo-do-jogo-da-modificacao,nativo-do-jogo
+tela.07-lancadores.parar-tudo-da-modificacao,parar-tudo
+tela.07-lancadores.resolver-todos-os-impedimentos,resolver-todos
+tela.07-lancadores.soltar-a-barra-do-aparelho,soltar-a-barra
+tela.07-lancadores.soltar-o-livre-da-modificacao,soltar-o-livre
+tela.07-lancadores.ver-o-sim-da-modificacao,ver-o-sim
+tela.07-lancadores.vibra-com-da-modificacao,vibra-com
+tela.08-conexoes.alvo,08-conexoes.alvo
+tela.08-conexoes.aparelho-tipo,conexoes.aparelho-tipo
+tela.10-perfis.editor.alvo,editor.alvo
+tela.mapa-das-portas.aparelho-tipo,portas.aparelho-tipo
+aba.01-jogar,Jogar
+aba.03-gatilhos,Gatilhos
+aba.04-iluminacao,Iluminação
+aba.05-vibracao,Vibração
+aba.06-navegacao,Navegação
+aba.07-lancadores,Lançadores
+aba.08-conexoes,Conexões
+aba.09-sistema,Sistema
+aba.10-perfis,Perfis
+aba.calibrar-sensores,Calibrar sensores
+aba.mapa-das-portas,Mapa das conexões
+aba.mapa-do-controle,Mapa do controle
+aba.primeiros-passos,Primeiros passos
+bandeja.hefesto_dualsense4unix,Nome do programa
+bandeja.perfis,Perfis
+bandeja.abrir_programa,Abrir programa
+bandeja.sair,Sair
+bandeja.reiniciar_o_servico,Reiniciar o serviço
+bandeja.parar_o_servico,Parar o serviço
+bandeja.ligado,Ligado
+bandeja.desligado,Desligado
+bandeja.reconectar_controles,Reconectar controles
+maquina.controle_chega,Controle chega
+maquina.controle_sai,Controle sai
+maquina.dois_de_uma_vez,Dois de uma vez
+maquina.volta_na_mesma_porta,Volta na mesma porta
+maquina.volta_noutra_porta,Volta noutra porta
+maquina.troca_radio_e_cabo,Troca cabo e rádio
+maquina.controle_emudece,Controle emudece
+maquina.radio_perde_pacote,Rádio perde pacote
+maquina.radio_reinicia,Rádio reinicia
+maquina.entrada_usb_muda,Entrada USB muda
+maquina.som_reinicia,Som reinicia
+maquina.servico_reinicia,Serviço reinicia
+maquina.servico_morre,Serviço cai
+maquina.liga_o_pc,Computador liga
+maquina.conta_sai_da_frente,Conta sai da frente
+maquina.conta_volta_a_frente,Conta volta à frente
+maquina.suspende,Suspende e volta
+maquina.jogo_abre,Jogo abre
+maquina.jogo_fecha,Jogo fecha
+maquina.wifi_muda,Wi-Fi muda
+maquina.instala,Instala
+maquina.desinstala,Desinstala

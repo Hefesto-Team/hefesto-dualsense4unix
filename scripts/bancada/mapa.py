@@ -50,18 +50,29 @@ from bancada.contrato import (
 
 PRODUTO = "src/hefesto_dualsense4unix"
 PASSOS = RAIZ / "docs" / "data" / "passos-da-bancada.csv"
+ROTULOS = RAIZ / "docs" / "data" / "rotulos-do-tripode.csv"
 CONTROLES = "docs/data/mapa-controles.csv"
 TRADUCAO = f"{PRODUTO}/utils/estimulos.py"
 TABELA = "ESTIMULOS_DO_EVENTO"
 ESCREVEM = frozenset({"debug", "info", "warning", "error", "exception", "critical"})
 SEM_NOME_ESCRITO = "calculado na hora"
 COLUNAS = ("chave", "classe", "onde", "estimulo", "olho", "nivel", "transportes", "modos", "cenarios",
-           "origem_da_resposta", "falta", "estado", "pares", "conferida")
+           "origem_da_resposta", "falta", "estado", "pares", "conferida", "grupo", "rotulo", "quadro")
 COLUNAS_DOS_PASSOS = ("passo", "montagem", "minutos", "hoje", "nivel", "chaves", "medida", "sobra", "porque")
 TETO_DESCOBERTO = 1917
 TETO_SEM_CORRIDA = 1924
 VALE, VELHA = "vale", "a corrida é de outro conteúdo"
 FALTA, PRONTO, FIEL = DO_PIOR_AO_MELHOR = ("Falta", "Pronto", "Fiel")
+GRUPO_DO_RECURSO = {
+    "audio": "Som", "luz": "Luz", "vibracao": "Vibração", "gatilho": "Gatilhos", "entrada": "Botões", "toque": "Touchpad",
+    "movimento": "Movimento", "energia": "Bateria", "identidade": "Identidade", "combinacao": "Vários juntos",
+    "plataforma": "Sistema",
+}
+GRUPO_DA_CLASSE = {
+    "tela": "Janela", "ipc": "Serviço", "efeito": "Efeitos", "cli": "Terminal", "entrada": "Cada botão", "ação": "Ações",
+    "evento": "Eventos", "maquina": "Computador", "aba": "Abas", "bandeja": "Bandeja", "modo": "Modos",
+}
+LETRAS_DO_ROTULO = 22
 DA_CONFERENCIA = ("data", "onde", "firmware", "kernel")
 Conferencias = dict[tuple[str, str], tuple[bool, dict[str, str]]]
 MODO_DE_PARTIDA = "dualsense"
@@ -463,8 +474,33 @@ def _textos(valor: Any) -> set[str]:
     return {str(valor)}
 
 
+def pares_em_ordem(coisa: Coisa) -> list[tuple[str, str]]:
+    return [(m, t) for m in (coisa.modos or ("",)) for t in (coisa.transportes or ("",))]
+
+
 def pares_de(coisa: Coisa) -> set[tuple[str, str]]:
-    return {(m, t) for m in (coisa.modos or ("",)) for t in (coisa.transportes or ("",))}
+    return set(pares_em_ordem(coisa))
+
+
+def grupo_de(coisa: Coisa) -> str:
+    if coisa.classe == "recurso":
+        return GRUPO_DO_RECURSO.get(coisa.chave.split(".")[0], "")
+    return GRUPO_DA_CLASSE.get(coisa.classe, "")
+
+
+def nome_tecnico(coisa: Coisa) -> str:
+    return coisa.chave.rpartition(".")[2] if coisa.classe == "tela" else coisa.chave.partition(".")[2]
+
+
+def ler_rotulos(arquivo: Path) -> dict[str, str]:
+    if not arquivo.is_file():
+        return {}
+    with arquivo.open(encoding="utf-8", newline="") as aberto:
+        return {linha["chave"]: linha["rotulo"] for linha in csv.DictReader(aberto)}
+
+
+def quadro_de(coisa: Coisa, estados: Mapping[tuple[str, str], str]) -> str:
+    return " ".join(f"{m}/{t}={estados[m, t]}" for m, t in pares_em_ordem(coisa) if m or t)
 
 
 def _ve(canal: str, olhos: Iterable[str]) -> bool:
@@ -592,7 +628,8 @@ def _por_fio(coisa: Coisa, regra: Regra, citam: Iterable[Cenario],
 
 def montar(coisas: Sequence[Coisa], cenarios: Sequence[Cenario], tem: Pecas,
            corridas: Mapping[str, str] | None = None,
-           conferencias: Conferencias | None = None) -> tuple[list[dict[str, str]], int, int]:
+           conferencias: Conferencias | None = None,
+           rotulos: Mapping[str, str] | None = None) -> tuple[list[dict[str, str]], int, int]:
     linhas, descoberto, sem_corrida = [], 0, 0
     for coisa in coisas:
         regra = regra_de(coisa) or Regra(coisa.chave, "", "")
@@ -609,7 +646,8 @@ def montar(coisas: Sequence[Coisa], cenarios: Sequence[Cenario], tem: Pecas,
         fios = _por_fio(coisa, regra, citam, conferencias or {})
         fieis = {fio for fio, (vale, _) in fios.items() if vale}
         prontos = set() if regra.origem == SUPOSTA else correu
-        pares = Counter(FALTA if par not in prontos else FIEL if par[1] in fieis else PRONTO for par in pares_de(coisa))
+        estados = {par: FALTA if par not in prontos else FIEL if par[1] in fieis else PRONTO for par in pares_de(coisa)}
+        pares = Counter(estados.values())
         sem_corrida += pares[FALTA]
         linhas.append({
             "chave": coisa.chave, "classe": coisa.classe, "onde": coisa.onde, "estimulo": regra.estimulo,
@@ -619,6 +657,8 @@ def montar(coisas: Sequence[Coisa], cenarios: Sequence[Cenario], tem: Pecas,
             "estado": next(e for e in DO_PIOR_AO_MELHOR if pares[e]),
             "pares": "; ".join(f"{e} {pares[e]}" for e in DO_PIOR_AO_MELHOR if pares[e]),
             "conferida": "; ".join(f"{fio}: " + ", ".join(fios[fio][1][c] for c in DA_CONFERENCIA) for fio in sorted(fios)),
+            "grupo": grupo_de(coisa), "rotulo": (rotulos or {}).get(coisa.chave) or nome_tecnico(coisa),
+            "quadro": quadro_de(coisa, estados),
         })
     return linhas, descoberto, sem_corrida
 
@@ -722,6 +762,21 @@ def ruins_das_linhas(linhas: Sequence[Mapping[str, str]]) -> list[str]:
     return diz
 
 
+def ruins_dos_rotulos(linhas: Sequence[Mapping[str, str]], rotulos: Iterable[str]) -> list[str]:
+    onde = ROTULOS.relative_to(RAIZ) if ROTULOS.is_relative_to(RAIZ) else ROTULOS.name
+    diz = [f"{x['chave']}: nasceu sem grupo; dê a ela um em GRUPO_DO_RECURSO ou GRUPO_DA_CLASSE"
+           for x in linhas if not x["grupo"]]
+    diz += [f"{x['chave']}: o nome «{x['rotulo']}» tem {len(x['rotulo'])} letras e cabem {LETRAS_DO_ROTULO};"
+            f" escreva um mais curto em {onde}" for x in linhas if len(x["rotulo"]) > LETRAS_DO_ROTULO]
+    por_nome: dict[tuple[str, str], list[str]] = {}
+    for x in linhas:
+        por_nome.setdefault((x["grupo"], x["rotulo"]), []).append(x["chave"])
+    diz += [f"{' e '.join(chaves)}: o mesmo nome «{nome}» no grupo {grupo}; escreva outro em {onde}"
+            for (grupo, nome), chaves in por_nome.items() if len(chaves) > 1]
+    return [*diz, *(f"{c}: tem nome em {onde} e não está mais no mapa"
+                    for c in sorted(set(rotulos) - {x["chave"] for x in linhas}))]
+
+
 def ruins_da_catraca(descoberto: int) -> list[str]:
     if descoberto > TETO_DESCOBERTO:
         return [f"{descoberto} descobertos, o teto é {TETO_DESCOBERTO}: o que nasceu precisa de cenário, e `mapa.py proximo` dá o esqueleto"]
@@ -777,12 +832,12 @@ def ruins_dos_passos(texto: str, chaves: Iterable[str]) -> list[str]:
 def conferir(coisas: Sequence[Coisa]) -> tuple[list[str], int, int]:
     cenarios, ruins = ler_cenarios()
     tem = pecas()
-    recibos, somas = ler_recibos(RECIBOS), somas_dos_cenarios()
+    recibos, somas, rotulos = ler_recibos(RECIBOS), somas_dos_cenarios(), ler_rotulos(ROTULOS)
     linhas, descoberto, sem_corrida = montar(coisas, cenarios, tem, corridas_de(recibos, somas),
-                                             conferencias_de(recibos, somas, cenarios))
+                                             conferencias_de(recibos, somas, cenarios), rotulos)
     texto = MAPA.read_text(encoding="utf-8") if MAPA.is_file() else ""
     passos = PASSOS.read_text(encoding="utf-8") if PASSOS.is_file() else ""
-    diz = [*ruins, *ruins_das_linhas(linhas), *ruins_dos_cenarios(coisas, cenarios),
+    diz = [*ruins, *ruins_das_linhas(linhas), *ruins_dos_rotulos(linhas, rotulos), *ruins_dos_cenarios(coisas, cenarios),
            *([*ruins_das_pecas(cenarios, tem), *ruins_dos_estimulos(tem.gestos)] if not pecas_de_fora() else []),
            *ruins_do_arquivo(linhas, texto), *ruins_da_catraca(descoberto),
            *ruins_das_corridas(sem_corrida), *ruins_dos_recibos((nome for nome, _ in recibos), somas),
@@ -881,13 +936,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"{coisa.chave} ({coisa.onde}): {falta}", file=sys.stderr)
         print(json.dumps(esqueleto(coisa, regra, faltam), ensure_ascii=False, indent=2))
         return 0
-    recibos, somas = ler_recibos(RECIBOS), somas_dos_cenarios()
+    recibos, somas, rotulos = ler_recibos(RECIBOS), somas_dos_cenarios(), ler_rotulos(ROTULOS)
     linhas, descoberto, sem_corrida = montar(coisas, cenarios, pecas(), corridas_de(recibos, somas),
-                                             conferencias_de(recibos, somas, cenarios))
+                                             conferencias_de(recibos, somas, cenarios), rotulos)
     if opcoes.ordem == "gerar":
         MAPA.write_text(em_csv(linhas), encoding="utf-8")
         gravar_recibos({chave: recibo for chave, recibo in recibos.items() if chave[0] in somas}, RECIBOS)
-        print("\n".join([*ruins, *ruins_da_catraca(descoberto), *ruins_das_corridas(sem_corrida)]) or "mapa: gerado")
+        print("\n".join([*ruins, *ruins_dos_rotulos(linhas, rotulos), *ruins_da_catraca(descoberto), *ruins_das_corridas(sem_corrida)]) or "mapa: gerado")
         for folga in folga_dos_tetos(descoberto, sem_corrida):
             print(folga)
         return 0

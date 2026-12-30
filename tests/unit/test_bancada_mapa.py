@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import csv
+import io
 import json
 import sys
 from dataclasses import replace
@@ -98,7 +100,7 @@ def test_mapa_a_catraca_so_desce(
     assert (descoberto, sem_corrida) == (3, 4)
     (tmp_path / "mapa.csv").write_text(mapa.em_csv(linhas), encoding="utf-8")
     for nome, vale in {"MAPA": tmp_path / "mapa.csv", "PASSOS": tmp_path / "sem-passos.csv", "RECIBOS": tmp_path / "recibos",
-                       "TETO_DESCOBERTO": 3 - passo, "TETO_SEM_CORRIDA": 4 - passo}.items():
+                       "ROTULOS": tmp_path / "sem-rotulos.csv", "TETO_DESCOBERTO": 3 - passo, "TETO_SEM_CORRIDA": 4 - passo}.items():
         monkeypatch.setattr(mapa, nome, vale)
     for nome, faz in {"fonte": lambda: [MAPA_CRUZ], "ler_cenarios": lambda: ([um], []), "pecas": lambda: MAPA_TUDO,
                       "ler_recibos": lambda _: {}, "somas_dos_cenarios": lambda: {"um": "hoje"}, "ruins_dos_estimulos": lambda _: []}.items():
@@ -187,7 +189,7 @@ def test_mapa_o_gerar_e_o_conferir_usam_os_recibos_e_o_conferir_cobra_os_estimul
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     um = _mapa_cenario(_mapa_aperta(), Espera("jogo.botao", 1, "cross"))
     feitos = _mapa_feitos(("um", "depois", MAPA_DEPOIS), ("um", "aparelho", MAPA_APARELHO))
-    for nome in ("MAPA", "PASSOS", "RECIBOS"):
+    for nome in ("MAPA", "PASSOS", "RECIBOS", "ROTULOS"):
         monkeypatch.setattr(mapa, nome, tmp_path / nome)
     for nome, faz in {"fonte": lambda: [replace(MAPA_CRUZ, transportes=("cabo",), modos=("dualsense",))],
                       "ler_cenarios": lambda: ([um], []), "pecas": lambda: MAPA_TUDO, "ler_recibos": lambda _: feitos,
@@ -199,6 +201,46 @@ def test_mapa_o_gerar_e_o_conferir_usam_os_recibos_e_o_conferir_cobra_os_estimul
     capsys.readouterr()
     assert mapa.main(["conferir"]) == 1
     assert [x for x in capsys.readouterr().out.splitlines() if "pode descer" not in x] == ["o nome solto, de 2 gestos"]
+
+
+def test_mapa_toda_chave_tem_grupo_nome_que_cabe_e_quadro(mapa_coisas: list[mapa.Coisa]) -> None:
+    rotulos = mapa.ler_rotulos(mapa.ROTULOS)
+    linhas = mapa.montar(mapa_coisas, [], mapa.Pecas(), rotulos=rotulos)[0]
+    assert mapa.ruins_dos_rotulos(linhas, rotulos) == []
+    assert {x["grupo"] for x in linhas} == {*mapa.GRUPO_DO_RECURSO.values(), *mapa.GRUPO_DA_CLASSE.values()}
+    a_mao = {x["chave"] for x in linhas if x["classe"] in ("recurso", "entrada", "maquina", "aba", "bandeja", "modo")}
+    assert a_mao <= set(rotulos)
+    formas = {tuple(casa.partition("=")[0] for casa in x["quadro"].split()) for x in linhas}
+    seis = tuple(f"{m}/{t}" for m in ("dualsense", "xbox", "navegacao") for t in ("cabo", "radio"))
+    assert formas == {(), ("/cabo", "/radio"), seis, seis[::2], seis[1::2]}
+
+
+def test_mapa_o_nome_escrito_vence_e_o_que_nao_cabe_se_repete_ou_sobra_reprova() -> None:
+    chaves = (("luz.nova", "recurso"), ("cor.nova", "recurso"), ("tela.01-jogar.abrir", "tela"),
+              ("tela.09-sistema.abrir", "tela"), ("ipc.led.brilho_de_cada_jogador", "ipc"))
+    linhas = mapa.montar([mapa.Coisa(c, classe, "x.py") for c, classe in chaves], [], MAPA_TUDO,
+                         rotulos={"luz.nova": "Luz nova"})[0]
+    assert [(x["grupo"], x["rotulo"]) for x in linhas] == [
+        ("Luz", "Luz nova"), ("", "nova"), ("Janela", "abrir"), ("Janela", "abrir"),
+        ("Serviço", "led.brilho_de_cada_jogador")]
+    ditos = mapa.ruins_dos_rotulos(linhas, ["luz.nova", "luz.velha"])
+    assert [d.split(":")[0] for d in ditos] == [
+        "cor.nova", "ipc.led.brilho_de_cada_jogador", "tela.01-jogar.abrir e tela.09-sistema.abrir", "luz.velha"]
+    assert "tem 26 letras e cabem 22" in ditos[1]
+
+
+def test_mapa_o_quadro_diz_o_estado_de_cada_par(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(mapa, "soma_do_modelo", lambda: "modelo")
+    um = _mapa_cenario(_mapa_aperta(), Espera("jogo.botao", 1, "cross"))
+    feitos = _mapa_feitos(("um", "depois", MAPA_DEPOIS), ("um", "aparelho", MAPA_APARELHO))
+    linhas = mapa.montar([MAPA_CRUZ, replace(MAPA_CRUZ, modos=()), replace(MAPA_CRUZ, modos=(), transportes=())], [um],
+                         MAPA_TUDO, mapa.corridas_de(feitos, {"um": "hoje"}),
+                         mapa.conferencias_de(feitos, {"um": "hoje"}, [um]))[0]
+    assert [x["quadro"] for x in linhas] == [
+        "dualsense/cabo=Fiel dualsense/radio=Falta xbox/cabo=Falta xbox/radio=Falta", "/cabo=Fiel /radio=Falta", ""]
+    for x in csv.DictReader(io.StringIO(MAPA.read_text(encoding="utf-8"))):
+        casas = {casa.partition("=")[2] for casa in x["quadro"].split()}
+        assert not casas or x["estado"] == next(e for e in mapa.DO_PIOR_AO_MELHOR if e in casas), x["chave"]
 
 
 def test_mapa_o_recibo_do_aparelho_sobe_a_arvore_pela_soma_do_modelo(monkeypatch: pytest.MonkeyPatch) -> None:

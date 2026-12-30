@@ -251,6 +251,20 @@
    "de": "    locale.setlocale(locale.LC_ALL, antes)\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "o nome curto do Trípode entra no catálogo das línguas",
+   "arquivo": "scripts/linguas.py",
+   "de": "        ler_o_tripode(colheita)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o nome técnico do Trípode fica fora do catálogo das línguas",
+   "arquivo": "scripts/linguas.py",
+   "de": " if x[coluna] not in x[\"chave\"]):",
+   "para": "):",
+   "antigos": []
   }
  ],
  "nao_mordem": []

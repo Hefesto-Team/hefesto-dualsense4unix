@@ -439,6 +439,41 @@
    "de": "  {\"canal\": \"ipc.modo\", \"igual\": \"nativo\", \"ate_s\": 10},\n  {\"faz\": \"servico.modo\", \"valores\": {\"modo\": \"xbox\"}},\n  {\"canal\": \"ipc.modo\", \"igual\": \"xbox\", \"ate_s\": 10},\n  {\"faz\": \"tempo.passa\", \"por_s\": 1.0},\n",
    "para": "  {\"canal\": \"ipc.modo\", \"igual\": \"nativo\", \"ate_s\": 10},\n  {\"faz\": \"servico.modo\", \"valores\": {\"modo\": \"xbox\"}},\n  {\"canal\": \"ipc.modo\", \"igual\": \"xbox\", \"ate_s\": 10},\n",
    "antigos": []
+  },
+  {
+   "o_que": "a chave sem grupo reprova com o nome dela",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "\"movimento\": \"Movimento\", ",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o nome comprido reprova em vez de sair cortado",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "(rotulos or {}).get(coisa.chave) or nome_tecnico(coisa),",
+   "para": "((rotulos or {}).get(coisa.chave) or nome_tecnico(coisa))[:LETRAS_DO_ROTULO],",
+   "antigos": []
+  },
+  {
+   "o_que": "o quadro diz o estado de cada par, e não a conta",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "\"quadro\": quadro_de(coisa, estados),",
+   "para": "\"quadro\": \"; \".join(f\"{e} {n}\" for e, n in pares.items()),",
+   "antigos": []
+  },
+  {
+   "o_que": "o nome escrito à mão vence o técnico",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "(rotulos or {}).get(coisa.chave) or nome_tecnico(coisa),",
+   "para": "nome_tecnico(coisa),",
+   "antigos": []
+  },
+  {
+   "o_que": "o nome de chave que saiu do mapa reprova",
+   "arquivo": "scripts/bancada/mapa.py",
+   "de": "for c in sorted(set(rotulos) - {x[\"chave\"] for x in linhas}))]",
+   "para": "for c in ())]",
+   "antigos": []
   }
  ]
 }
