@@ -971,7 +971,7 @@ _REARME_S = 2.0
 
 _REARME_MIN_INTERVALO_S = 2.0
 
-_READ_LEN = 128
+_RELATOS_POR_IDA = 64
 
 _OLHAR_NA_SOURCE_S = 1.0
 
@@ -1032,6 +1032,9 @@ class PonteMicBluetooth:
         self._vez_da_palavra = 0
         self._ultimo_olhar_na_source = 0.0
         self._stats = EstatisticaMic(source=self._nome_source)
+        self._lidos = memoryview(bytearray(_RELATOS_POR_IDA * INPUT_REPORT_BT_SIZE))
+        self._vagas = [self._lidos[i:i + INPUT_REPORT_BT_SIZE]
+                       for i in range(0, len(self._lidos), INPUT_REPORT_BT_SIZE)]
 
 
     @property
@@ -1081,6 +1084,7 @@ class PonteMicBluetooth:
             return False
         try:
             self._fd = self._opener(self.no.caminho)
+            os.set_blocking(self._fd, False)
         except OSError as exc:
             logger.info("bt_mic_hidraw_sem_acesso", no=self.no.caminho, err=str(exc))
             self._encerrar_decodificador()
@@ -1195,17 +1199,24 @@ class PonteMicBluetooth:
                 self._talvez_rearmar()
                 continue
             try:
-                raw = os.read(fd, _READ_LEN)
+                relatos = self._ler_os_relatos(fd)
             except BlockingIOError:
                 continue
             except OSError as exc:
                 logger.info("bt_mic_hidraw_perdido", no=self.no.caminho, err=str(exc))
                 return
-            if not raw:
+            if not relatos:
                 return
-            self._processar(raw)
+            pcm = b"".join(map(self._processar, relatos))
+            if pcm and self._source is not None:
+                self._source.escrever(pcm)
             if self._stats.mudo is not True:
                 self._talvez_rearmar()
+
+    def _ler_os_relatos(self, fd: int) -> list[bytes]:
+        lidos = bytes(self._lidos[:os.readv(fd, self._vagas)])
+        return [lidos[i:i + INPUT_REPORT_BT_SIZE]
+                for i in range(0, len(lidos), INPUT_REPORT_BT_SIZE)]
 
     def _dormir_sem_ouvinte(self, fd: int) -> bool:
         from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
@@ -1244,42 +1255,40 @@ class PonteMicBluetooth:
             try:
                 if not prontos_para_ler([fd], 0):
                     return True
-                raw = os.read(fd, _READ_LEN)
+                relatos = self._ler_os_relatos(fd)
             except BlockingIOError:
                 return True
             except OSError as exc:
                 logger.info("bt_mic_hidraw_perdido", no=self.no.caminho, err=str(exc))
                 return False
-            if not raw:
+            if not relatos:
                 return False
-            if raw[0] == INPUT_REPORT_BT and len(raw) > 1 and raw[1] & INPUT_FLAG_AUDIO:
-                continue
-            self._processar(raw)
+            for raw in relatos:
+                if raw[0] != INPUT_REPORT_BT or len(raw) < 2 or not raw[1] & INPUT_FLAG_AUDIO:
+                    self._processar(raw)
         return True
 
-    def _processar(self, raw: bytes) -> None:
+    def _processar(self, raw: bytes) -> bytes:
         if raw[0] != INPUT_REPORT_BT:
-            return
+            return b""
         if raw[1] & INPUT_FLAG_AUDIO:
             quadro = frame_opus_do_report(raw)
             if quadro is None:
                 self._bump(quadros_invalidos=1)
-                return
+                return b""
             self._ultimo_audio = time.monotonic()
             dec = self._dec
             if dec is None:
-                return
-            pcm = dec.decodificar(quadro)
+                return b""
+            pcm: bytes | None = dec.decodificar(quadro)
             if pcm is None:
                 self._bump(quadros_invalidos=1)
-                return
+                return b""
             self._bump(quadros_audio=1)
-            if self._source is not None:
-                self._source.escrever(pcm)
-            return
+            return pcm
         status = status_de_audio(raw)
         if status is None:
-            return
+            return b""
         mudo = bool(status & STATUS_MIC_MUDO)
         self._bump(
             quadros_input=1,
@@ -1287,6 +1296,7 @@ class PonteMicBluetooth:
             mudo=mudo,
             fone_plugado=bool(status & STATUS_FONE_PLUGADO),
         )
+        return b""
 
     def _talvez_seguir_a_source(self, agora: float | None = None) -> bool | None:
         source = self._source

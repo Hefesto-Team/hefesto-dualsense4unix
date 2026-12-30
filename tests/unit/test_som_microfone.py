@@ -1647,6 +1647,28 @@ def test_o_pedido_do_microfone_sem_voz_em_resposta_se_repete(monkeypatch, mudo) 
             p.fechar()
 
 
+def test_a_fala_que_se_juntou_sai_numa_ida_so() -> None:
+    fala = [_report_de_input(seq=1), *(_report_de_audio(bytes([i]) * bt.MIC_OPUS_LEN) for i in range(40))]
+    canos = [os.pipe() for _ in range(4)]
+    pontes = []
+    for i, (leitura, escrita) in enumerate(canos):
+        assert os.write(escrita, b"".join(fala)) == len(fala) * bt.INPUT_REPORT_BT_SIZE
+        no = bt.NoDualSenseBT(caminho=f"/dev/hidraw{i}", uniq=f"aa:bb:cc:00:00:0{i}", produto=0x0CE6)
+        pontes.append(bt.PonteMicBluetooth(no, opener=lambda _c, fd=leitura: fd, decodificador=_DecodadorFalso(),
+                                           source=_SourceFalsa()))
+    try:
+        for ponte in pontes:
+            assert ponte.iniciar() and _esperar_m3(lambda p=ponte: p.estatistica().quadros_audio == 40)
+            assert [q[0] for q in ponte._dec.quadros] == [*range(40)] and ponte.estatistica().quadros_input == 1
+            assert _esperar_m3(lambda p=ponte: p._source.pcm != [])
+            assert [len(pcm) for pcm in ponte._source.pcm] == [40 * 2 * bt.MIC_AMOSTRAS_POR_QUADRO]
+        assert not any(os.get_blocking(leitura) for leitura, _escrita in canos)
+    finally:
+        for ponte, (_leitura, escrita) in zip(pontes, canos, strict=True):
+            ponte.parar()
+            os.close(escrita)
+
+
 class _SourceComOuvinte(_SourceFalsa):
 
     def __init__(self, estado: str) -> None:
