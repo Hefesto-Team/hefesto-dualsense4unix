@@ -583,7 +583,17 @@
       "arquivo": ".github/workflows/ci.yml",
       "de": "  workflow_dispatch:\n  workflow_call:\n",
       "para": "  workflow_dispatch:\n  pull_request:\n  workflow_call:\n",
-      "antigos": []
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_portao_processo.py::test_a_aprovacao_que_chega_antes_do_verde_nao_deixa_o_pull_request_parado",
+        "tests/unit/test_portao_processo.py::test_a_atualizacao_pequena_se_reconhece_pelos_dados_do_github_e_nao_pelo_titulo",
+        "tests/unit/test_portao_processo.py::test_o_comentario_do_robo_sai_da_tabela_e_nao_repete_marcacao_de_quem_enviou",
+        "tests/unit/test_portao_processo.py::test_o_que_nao_veio_na_resposta_do_github_se_diz_nao_conferido_e_nunca_aprova",
+        "tests/unit/test_portao_processo.py::test_o_robo_acha_o_pull_request_pela_cabeca_da_corrida",
+        "tests/unit/test_portao_processo.py::test_o_robo_grava_so_no_ramo_do_pull_request_mesmo_com_nome_de_ramo_torto",
+        "tests/unit/test_portao_processo.py::test_o_robo_so_grava_arquivo_do_pull_request_ou_gerado_e_nunca_fluxo",
+        "tests/unit/test_portao_processo.py::test_sem_o_aplicativo_o_robo_so_comenta_e_nunca_diz_verde_do_que_nao_fechou"
+      ]
     },
     {
       "o_que": "a fila de merge volta a disparar a conferência no GitHub",
