@@ -4489,8 +4489,8 @@ def ligar_a_fonte_de_fora(daemon: Any, fonte: FonteDeFora) -> FonteDeFora:
         if callable(levar):
             converte = callable(pelo_audio) and pelo_audio(uniq) is True
             leva = levar(uniq, fraco if converte else 0, forte if converte else 0)
-            if converte:
-                return leva is True
+            if converte and leva is True:
+                fraco = forte = 0
         controle = getattr(daemon, "controller", None)
         escrever = getattr(controle, "set_rumble_for", None)
         return bool(callable(escrever) and escrever(uniq, fraco, forte))

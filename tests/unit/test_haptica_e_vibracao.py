@@ -1598,11 +1598,23 @@ def test_a_porta_que_sai_sem_pad_a_caminho_troca_o_no_sem_esperar_a_rede(
     laco = _o_laco_que_ouve_a_porta(mesa, monkeypatch, uniq)
     laco.relogio.agenda.append((110.0, lambda: pad_usb.esquecer_gadget(uniq)))
     if decide:
+        pad_usb.anotar_gadget_a_caminho("hefesto-pad-01", "", 10.1)
         laco.relogio.agenda.append(
             (110.3, lambda: _o_pad_sem_porta_se_decide(monkeypatch, uniq)))
     laco.roda()
     assert laco.voltas == [100.0, 110.0, 110.3 if decide else 110.0 + pad_usb.PORTA_QUE_SAIU_S]
     assert _onde_ancora(mesa, uniq) == _O_CABO_DE.get(uniq, "")
+
+
+def test_a_volta_que_falha_com_o_motor_na_passagem_descansa(
+    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    laco = _o_laco_de_verdade(mesa, monkeypatch, (_P1,))
+    monkeypatch.setattr(mod, "PASSAGEM_DOS_BYTES_PARA_O_SOM_S", 0.3)
+    monkeypatch.setattr(mesa.sub, "_casar_as_pontes", lambda _c: 1 / 0)
+    mesa.sub._na_passagem = {_P1: 100.0}
+    laco.roda()
+    assert laco.voltas == [100.0, pytest.approx(100.3)]
 
 
 @pytest.mark.parametrize("n", [2, 4])

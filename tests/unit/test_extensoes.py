@@ -4690,8 +4690,8 @@ def test_o_escritor_do_servico_entrega_a_fonte_de_fora_do_motor_vivo():
     assert escritor.arbitro() is motor.de_fora
 
 
-@pytest.mark.parametrize("tocando", [True, False])
-def test_no_cabo_com_a_haptica_tocando_o_motor_da_extensao_vira_pcm(tocando):
+@pytest.mark.parametrize(("tocando", "leva"), [(True, True), (True, False), (False, False)])
+def test_o_motor_da_extensao_vira_pcm_e_fica_nos_bytes_ate_o_som_levar(tocando, leva):
     levados = []
     motores = []
 
@@ -4701,7 +4701,7 @@ def test_no_cabo_com_a_haptica_tocando_o_motor_da_extensao_vira_pcm(tocando):
 
         def levar_o_rumble(self, uniq, fraco, forte):
             levados.append((uniq, fraco, forte))
-            return tocando
+            return leva
 
     class _Controle:
         def set_rumble_for(self, uniq, fraco, forte):
@@ -4715,12 +4715,8 @@ def test_no_cabo_com_a_haptica_tocando_o_motor_da_extensao_vira_pcm(tocando):
     fonte = tv.ligar_a_fonte_de_fora(_Daemon(), _fonte_e10()[0])
     assert fonte.motores is not None
     assert fonte.motores("aa:bb:cc:00:00:01", 50, 230) is True
-    if tocando:
-        assert levados == [("aa:bb:cc:00:00:01", 50, 230)]
-        assert motores == []
-    else:
-        assert levados == [("aa:bb:cc:00:00:01", 0, 0)]
-        assert motores == [("aa:bb:cc:00:00:01", 50, 230)]
+    assert levados == [("aa:bb:cc:00:00:01", *((50, 230) if tocando else (0, 0)))]
+    assert motores == [("aa:bb:cc:00:00:01", *((0, 0) if leva else (50, 230)))]
 
 
 VERMELHO_E11 = {"ligado": True, "ao_vivo": {"controles": [

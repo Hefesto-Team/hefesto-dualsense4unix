@@ -656,6 +656,7 @@ class AltoFalanteSubsystem:
     _pela_rede: bool = False
     _marca_da_volta: int | None = None
     _assinatura: tuple[Any, ...] | None = None
+    _comeco_da_volta: float = 0.0
     _fim_da_volta: float = 0.0
     _a_confirmar: frozenset[str] = frozenset()
     _esperam_o_gadget: frozenset[str] = frozenset()
@@ -2851,6 +2852,7 @@ class AltoFalanteSubsystem:
                 from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
 
                 self._marca_da_volta = RETRATO.marca(_O_QUE_ACORDA_A_VOLTA)
+                self._comeco_da_volta = time.monotonic()
                 self._esperam_o_gadget = frozenset()
                 with self._passos_da_volta().isolado("som.volta"):
                     self._reconciliar(gerenciador)
@@ -2954,8 +2956,8 @@ class AltoFalanteSubsystem:
             prazos.append(float(declarado))
         futuros = [p for p in prazos if p > self._fim_da_volta]
         futuros += [
-            t + PASSAGEM_DOS_BYTES_PARA_O_SOM_S
-            for u, t in self._na_passagem.items() if u not in self._com_haptica_de_audio
+            p for u, t in self._na_passagem.items() if u not in self._com_haptica_de_audio
+            and (p := t + PASSAGEM_DOS_BYTES_PARA_O_SOM_S) > self._comeco_da_volta
         ]
         for uniq in self._esperam_o_gadget:
             _interface, ate = self._a_ancora_ou_ate_quando(uniq)

@@ -357,7 +357,8 @@ def pad_decidido(identidade: str) -> None:
             for prefixo in (_CHAVE_DO_APARELHO, _CHAVE_DA_PORTA_QUE_SAIU)
         ]
         segue = chave in _INTERFACE_DO_APARELHO or any(
-            dono in ("", chave) for dono, _prazo in _A_CAMINHO.values()
+            dono in ("", chave) and time.monotonic() < prazo
+            for dono, prazo in _A_CAMINHO.values()
         )
         ouvintes = tuple(_OUVEM_A_PORTA) if any(esperavam) and not segue else ()
     for ouvinte in ouvintes:

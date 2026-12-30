@@ -745,6 +745,20 @@
    "de": "        self._fim_do_motor = min(fim, agora + ADIANTE_DO_MOTOR_S)\n",
    "para": "        self._fim_do_motor = fim\n",
    "antigos": []
+  },
+  {
+   "o_que": "a volta que falha com o motor na passagem não gira sem parar",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "            and (p := t + PASSAGEM_DOS_BYTES_PARA_O_SOM_S) > self._comeco_da_volta\n",
+   "para": "            and (p := t + PASSAGEM_DOS_BYTES_PARA_O_SOM_S)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a espera já vencida não atrasa a troca do nó quando o pad se decide",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/pad_usb.py",
+   "de": "            dono in (\"\", chave) and time.monotonic() < prazo\n",
+   "para": "            dono in (\"\", chave) and prazo\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -754,7 +768,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 385490,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. Em 26/12 entraram os três testes da escuta dos motores, que dizem quando o jogo manda a háptica, e as conferências do piso, da vibração tirada do som e da releitura. Em 27/12, os três testes do destino que a saída diz ao Proton e do fluxo que volta ou se encerra com ela.; Em 26/12/2026, o caso do efeito guardado no computador que só toca no jogo em que foi escolhido: 358590 letras. Em 27/12, o kernel de mentira que recusa o cano maior somou 570. Em 28/12, o teste do ganho que não passa do teto do aparelho quando o jogo manda a vibração forte. Em 28/12, também o teste do pedido de vibração da tela que vai pelo som quando o som do jogo ocupa os motores. Em 29/12, os quatro testes do motor que só sai dos bytes quando a vibração já saiu pela ponte, e que volta a eles quando a ponte cede a vez. Também em 29/12, os três testes do nó da háptica que segue a porta que sai, com o pad refeito e com a ponte calada, e o da passagem dos bytes para o som, no cabo e no rádio, com o da vibração que só vai pela ponte depois de firme. Em 30/12, o da ponte que cobre a falha curta do nó e devolve a longa aos bytes, e o caso da escrita presa do tocador. No mesmo dia, os dois da ponte que cobre o atraso do gravador sem acumular no controle."
+  "valor": 385992,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. Em 26/12 entraram os três testes da escuta dos motores, que dizem quando o jogo manda a háptica, e as conferências do piso, da vibração tirada do som e da releitura. Em 27/12, os três testes do destino que a saída diz ao Proton e do fluxo que volta ou se encerra com ela.; Em 26/12/2026, o caso do efeito guardado no computador que só toca no jogo em que foi escolhido: 358590 letras. Em 27/12, o kernel de mentira que recusa o cano maior somou 570. Em 28/12, o teste do ganho que não passa do teto do aparelho quando o jogo manda a vibração forte. Em 28/12, também o teste do pedido de vibração da tela que vai pelo som quando o som do jogo ocupa os motores. Em 29/12, os quatro testes do motor que só sai dos bytes quando a vibração já saiu pela ponte, e que volta a eles quando a ponte cede a vez. Também em 29/12, os três testes do nó da háptica que segue a porta que sai, com o pad refeito e com a ponte calada, e o da passagem dos bytes para o som, no cabo e no rádio, com o da vibração que só vai pela ponte depois de firme. Em 30/12, o da ponte que cobre a falha curta do nó e devolve a longa aos bytes, e o caso da escrita presa do tocador. No mesmo dia, os dois da ponte que cobre o atraso do gravador sem acumular no controle. No mesmo dia, o da volta que falha com o motor na passagem, e a espera vencida no da porta que sai."
  }
 }

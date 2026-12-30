@@ -1697,6 +1697,15 @@
       "de": "            (pasta / \"hefesto_mod.py\").read_bytes() != ARQUIVO_DO_KIT.read_bytes()):\n",
       "para": "            False):\n",
       "antigos": []
+    },
+    {
+      "o_que": "o motor pedido por uma extensão fica nos bytes até o som levar",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+      "de": "            if converte and leva is True:\n                fraco = forte = 0\n",
+      "para": "            if converte:\n                return leva is True\n",
+      "antigos": [
+        "tests/unit/test_extensoes.py::test_no_cabo_com_a_haptica_tocando_o_motor_da_extensao_vira_pcm"
+      ]
     }
   ],
   "nao_mordem": [
