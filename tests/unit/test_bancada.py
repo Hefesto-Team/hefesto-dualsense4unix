@@ -954,6 +954,28 @@ def test_bancada_proton_a_saida_tirada_e_a_do_lugar_e_o_caderno_pela_metade_se_l
     assert proton.lidas(tmp_path / "toque.txt") == [{"prova": "no"}]
 
 
+def test_bancada_proton_a_muda_e_a_que_nao_toca_com_qualquer_nome(tmp_path: Path, monkeypatch: Any) -> None:
+    sonda = (CASA_RAIZ / "assets/sonda-proton/toque.c").read_text(encoding="utf-8")
+    assert "DualSense" not in sonda and "Alto-falante" not in sonda
+    caderno = tmp_path / "toque-1.txt"
+    saidas = [("Alto-falante", -1, "00000000", 9), ("Pad", 1, "00000000", 9), ("Pad", 1, "00000000", 0),
+              ("Outra", -1, "8889000f", 0)]
+    linhas = [{"prova": "saida", "nome": n, "controle": c} for n, c, _e, _a in saidas]
+    linhas += [{"prova": "toque", "id": n, "erro": e, "andou": a} for n, _c, e, a in saidas]
+    linhas.append({"prova": "toque", "id": "", "erro": "80004002", "andou": 0})
+    assert proton.as_do_controle(linhas) == 2
+    monkeypatch.setattr(proton, "rodar", lambda *_a, **_k: "")
+    for fim, mudas in (((), []), (({"prova": "fim"},), [2])):
+        proton.LIDO.clear()
+        caderno.write_text("".join(json.dumps(x) + "\n" for x in (*linhas, *fim)), encoding="utf-8")
+        toca = proton.TocaPeloProton()
+        toca._saida, toca._caderno = tmp_path, caderno
+        toca._filho = SimpleNamespace(poll=lambda: 0, wait=lambda _s: 0)
+        toca._fechar()
+        assert [x.valor for x in proton.OuveOProton().ler("proton.mudas", None, 0.0)] == mudas
+        assert proton.LIDO["proton.sem_erro", None][0] == 2
+
+
 M1_CENA = Cenario("x", (), "simulado", (), ())
 M1_NO = "alsa_output.usb-Sony_Interactive_Entertainment_DualSense"
 

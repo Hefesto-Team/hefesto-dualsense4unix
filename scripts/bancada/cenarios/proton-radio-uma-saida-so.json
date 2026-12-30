@@ -4,6 +4,12 @@
   "roteiro-12"
  ],
  "nivel": "kernel",
+ "guarda": [
+  {
+   "ficha": "pads-virtuais",
+   "o_que": "o jogo do Proton vê uma segunda saída, muda, para o controle físico no rádio"
+  }
+ ],
  "mesa": [
   {
    "lugar": 1,
@@ -45,6 +51,11 @@
   {
    "canal": "proton.controles",
    "igual": 1
+  },
+  {
+   "canal": "proton.mudas",
+   "igual": 0,
+   "morde": true
   }
  ]
 }

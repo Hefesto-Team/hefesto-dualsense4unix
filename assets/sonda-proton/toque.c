@@ -17,7 +17,7 @@
 
 #define VID_SONY 0x054C
 #define TAXA 48000
-#define MAX_CONTROLES 16
+#define MAX_CONTROLES 64
 
 typedef struct {
     DEVINST no;
@@ -168,6 +168,14 @@ static void ler_a_saida(IMMDevice *dev, char *nome, size_t n, GUID *container, i
     IPropertyStore_Release(ps);
 }
 
+static void guardar(Controle *c, IMMDevice *dev, const char *nome, const char *id)
+{
+    c->saida = dev;
+    IMMDevice_AddRef(dev);
+    strcpy(c->nome, nome);
+    strcpy(c->id, id);
+}
+
 static void casar_com_as_saidas(void)
 {
     IMMDeviceEnumerator *en;
@@ -181,7 +189,7 @@ static void casar_com_as_saidas(void)
             IMMDevice *dev;
             GUID container;
             char nome[256], id[512] = "";
-            int tem, dono = -1;
+            int tem, dono = -1, guardada = 0;
             WCHAR *cru = NULL;
             if (FAILED(IMMDeviceCollection_Item(col, i, &dev)))
                 continue;
@@ -192,22 +200,17 @@ static void casar_com_as_saidas(void)
             }
             for (int j = 0; tem && j < dos_hids; j++) {
                 Controle *c = &controles[j];
-                if (c->saida || !c->tem_container || !IsEqualGUID(&c->container, &container))
+                if (!c->tem_container || !IsEqualGUID(&c->container, &container))
                     continue;
-                c->saida = dev;
-                IMMDevice_AddRef(dev);
-                strcpy(c->nome, nome);
-                strcpy(c->id, id);
                 dono = j + 1;
+                if (c->saida)
+                    continue;
+                guardar(c, dev, nome, id);
+                guardada = 1;
                 break;
             }
-            if (dono < 0 && todos && quantos < MAX_CONTROLES && strstr(nome, "DualSense")) {
-                Controle *c = &controles[quantos++];
-                c->saida = dev;
-                IMMDevice_AddRef(dev);
-                strcpy(c->nome, nome);
-                strcpy(c->id, id);
-            }
+            if (!guardada && todos && quantos < MAX_CONTROLES)
+                guardar(&controles[quantos++], dev, nome, id);
             fprintf(caderno, "{\"prova\":\"saida\",\"nome\":\"%s\",\"controle\":%d}\n", nome, dono);
             IMMDevice_Release(dev);
         }
@@ -216,8 +219,9 @@ static void casar_com_as_saidas(void)
     IMMDeviceEnumerator_Release(en);
 }
 
-static void abrir(Controle *c)
+static void abrir(Controle *c, int do_hid)
 {
+    WAVEFORMATEX *dela = NULL;
     WAVEFORMATEXTENSIBLE f = {0};
     f.Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
     f.Format.nChannels = 4;
@@ -234,15 +238,19 @@ static void abrir(Controle *c)
         return;
     }
     c->erro = IMMDevice_Activate(c->saida, &IID_IAudioClient, CLSCTX_ALL, NULL, (void **)&c->cliente);
+    if (SUCCEEDED(c->erro) && !do_hid)
+        c->erro = IAudioClient_GetMixFormat(c->cliente, &dela);
     if (SUCCEEDED(c->erro))
-        c->erro = IAudioClient_Initialize(c->cliente, AUDCLNT_SHAREMODE_SHARED, 0, 1000000, 0, &f.Format, NULL);
+        c->erro = IAudioClient_Initialize(c->cliente, AUDCLNT_SHAREMODE_SHARED, 0, 1000000, 0,
+                                          dela ? dela : &f.Format, NULL);
+    CoTaskMemFree(dela);
     if (SUCCEEDED(c->erro))
         c->erro = IAudioClient_GetBufferSize(c->cliente, &c->cabe);
     if (SUCCEEDED(c->erro))
         c->erro = IAudioClient_GetService(c->cliente, &IID_IAudioRenderClient, (void **)&c->entrega);
 }
 
-static void encher(Controle *c)
+static void encher(Controle *c, int do_hid)
 {
     UINT32 cheio = 0;
     BYTE *dados;
@@ -260,13 +268,13 @@ static void encher(Controle *c)
     if (!livre)
         return;
     float *f = (float *)dados;
-    for (UINT32 q = 0; q < livre; q++) {
+    for (UINT32 q = 0; do_hid && q < livre; q++) {
         f[4 * q] = f[4 * q + 1] = (float)(0.25 * sin(c->fase_do_som));
         f[4 * q + 2] = f[4 * q + 3] = (float)(0.5 * sin(c->fase_da_haptica));
         c->fase_do_som += 2 * M_PI * c->som_hz / TAXA;
         c->fase_da_haptica += 2 * M_PI * c->haptica_hz / TAXA;
     }
-    IAudioRenderClient_ReleaseBuffer(c->entrega, livre, 0);
+    IAudioRenderClient_ReleaseBuffer(c->entrega, livre, do_hid ? 0 : AUDCLNT_BUFFERFLAGS_SILENT);
     c->postos += livre;
 }
 
@@ -284,15 +292,15 @@ int main(int argc, char **argv)
     casar_com_as_saidas();
     procurar_o_som_do_pai();
     for (int i = 0; i < quantos; i++) {
-        controles[i].som_hz = 700.0 + 200.0 * i;
-        controles[i].haptica_hz = 100.0 + 50.0 * i;
-        abrir(&controles[i]);
+        controles[i].som_hz = i < dos_hids ? 700.0 + 200.0 * i : 0;
+        controles[i].haptica_hz = i < dos_hids ? 100.0 + 50.0 * i : 0;
+        abrir(&controles[i], i < dos_hids);
         fprintf(caderno, "{\"prova\":\"abriu\",\"controle\":%d,\"do_hid\":%d,\"nome\":\"%s\",\"haptica_hz\":%.0f,"
                "\"erro\":\"%08lx\"}\n", i + 1, i < dos_hids, controles[i].nome, controles[i].haptica_hz,
                (unsigned long)controles[i].erro);
     }
     for (int i = 0; i < quantos; i++) {
-        encher(&controles[i]);
+        encher(&controles[i], i < dos_hids);
         if (SUCCEEDED(controles[i].erro))
             controles[i].erro = IAudioClient_Start(controles[i].cliente);
     }
@@ -300,7 +308,7 @@ int main(int argc, char **argv)
     DWORD fim = GetTickCount() + (DWORD)(segundos * 1000);
     while ((LONG)(fim - GetTickCount()) > 0) {
         for (int i = 0; i < quantos; i++)
-            encher(&controles[i]);
+            encher(&controles[i], i < dos_hids);
         Sleep(10);
     }
     for (int i = 0; i < quantos; i++) {

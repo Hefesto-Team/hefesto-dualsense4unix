@@ -35,7 +35,7 @@ HAPTICA_HZ, PASSO_DA_HAPTICA_HZ = 100.0, 50.0
 ABERTOS = re.compile(r"/dev/(snd/pcmC\d+D\d+p|hidraw\d+)$")
 DO_PAD, NOTA = "alsa_output.usb-Sony", "HEFESTO"
 CANAIS = frozenset({"proton.haptica", "proton.som", "proton.tom", "proton.motores", "proton.falante",
-                    "proton.controles", "proton.sem_erro", "proton.fora_do_som"})
+                    "proton.controles", "proton.sem_erro", "proton.mudas", "proton.fora_do_som"})
 LIDO: dict[tuple[str, int | None], tuple[Any, float]] = {}
 
 
@@ -103,6 +103,15 @@ def lidas(caderno: Path) -> list[Any]:
             with contextlib.suppress(ValueError):
                 linhas.append(json.loads(crua))
     return linhas
+
+
+def as_do_controle(linhas: Sequence[Any]) -> int:
+    return sum(x["prova"] == "saida" and x["controle"] > 0 for x in linhas)
+
+
+def as_que_tocam_e_as_mudas(linhas: Sequence[Any]) -> tuple[int, int]:
+    tocam = [x["erro"] == "00000000" and x["andou"] > 0 for x in linhas if x["prova"] == "toque" and x["id"]]
+    return sum(tocam), len(tocam) - sum(tocam)
 
 
 def com_escrita_de_mentira(nome: str) -> Path:
@@ -234,11 +243,12 @@ class TocaPeloProton:
                   "fluxos": json.loads(pactl("--format=json", "list", "sink-inputs") or "[]"),
                   "placas": placas_abertas(),
                   "saidas": json.loads(pactl("--format=json", "list", "sinks") or "[]")}
-        abertas = [x for x in lidas(self._caderno) if x["prova"] == "abriu"]
+        linhas = lidas(self._caderno)
+        abertas = [x for x in linhas if x["prova"] == "abriu" and x["do_hid"]]
         som = tons(len(abertas), SOM_HZ, PASSO_DO_SOM_HZ)
         haptica = tons(len(abertas), HAPTICA_HZ, PASSO_DA_HAPTICA_HZ)
         lido: dict[tuple[str, int | None], Any] = {
-            ("proton.controles", None): len(abertas),
+            ("proton.controles", None): as_do_controle(linhas),
             ("proton.fora_do_som", None): sum(
                 no.startswith("snd/") for nos in vistos["abertos"].values() for no in nos)}
         caiu: dict[str, dict[float, float]] = {}
@@ -280,8 +290,10 @@ class TocaPeloProton:
         (self._saida / "servico.txt").write_text(rodar(
             "journalctl", f"_SYSTEMD_USER_UNIT={UNIDADE}", "-o", "short-monotonic", "--no-pager"),
             encoding="utf-8")
-        LIDO["proton.sem_erro", None] = (sum(
-            x["prova"] == "toque" and x["erro"] == "00000000" and x["andou"] > 0 for x in linhas), time.monotonic())
+        tocam, mudas = as_que_tocam_e_as_mudas(linhas)
+        LIDO["proton.sem_erro", None] = (tocam, time.monotonic())
+        if any(x["prova"] == "fim" for x in linhas):
+            LIDO["proton.mudas", None] = (mudas, time.monotonic())
 
 
 class OuveOProton:
