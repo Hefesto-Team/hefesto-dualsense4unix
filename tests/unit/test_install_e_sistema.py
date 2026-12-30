@@ -1041,6 +1041,9 @@ def test_o_lancador_gravado_executa_e_abre_a_janela(tmp_path):
     _gravar(run, f'#!/usr/bin/env bash\nprintf "%s\\n" "$*" > "{chamadas}"\n')
     run.chmod(0o755)
     lancador = tmp_path / "lar" / ".local" / "bin" / "hefesto-dualsense4unix-gui"
+    lancador.parent.mkdir(parents=True)
+    _gravar(lancador, "velho")
+    aberto = lancador.open(encoding="utf-8")
     roteiro = "\n".join([
         "set -euo pipefail",
         f'ROOT_DIR="{raiz}" LAUNCHER="{lancador}"',
@@ -1050,6 +1053,8 @@ def test_o_lancador_gravado_executa_e_abre_a_janela(tmp_path):
     ])
     subprocess.run(["bash", "-c", roteiro], check=True, timeout=30, capture_output=True, text=True,
                    env={**os.environ, "HOME": str(tmp_path / "lar"), "XDG_STATE_HOME": str(tmp_path / "estado")})
+    with aberto:
+        assert aberto.read() == "velho"
     assert [f.name for f in lancador.parent.iterdir()] == [lancador.name]
     subprocess.run([str(lancador), "--abre", "x"], check=True, timeout=30,
                    env={**os.environ, "HOME": str(tmp_path / "lar")})

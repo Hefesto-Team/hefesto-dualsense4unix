@@ -5,7 +5,7 @@
  "reproduz": "O-LANCADOR-TROCA-DE-UMA-VEZ-01",
  "mesa": [],
  "roteiro": [
-  {"faz": "casa.arranca", "valores": {"ficha": "install-e-sistema", "o_que": "o executável do install se copia por cima em vez de trocar de uma vez"}},
+  {"faz": "casa.arranca", "valores": {"ficha": "install-e-sistema", "o_que": "o lançador do install se copia por cima em vez de trocar de uma vez"}},
   {"faz": "maquina.instala", "por_s": 900},
   {"faz": "programa.abre", "valores": {"vezes": 5, "espera_s": 5}},
   {"faz": "maquina.instala", "por_s": 900},
