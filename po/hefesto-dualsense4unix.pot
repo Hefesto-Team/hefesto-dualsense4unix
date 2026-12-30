@@ -37,8 +37,8 @@ msgstr ""
 msgid "Jogar"
 msgstr ""
 
-#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Aba Jogar, Aba Gatilhos, Aba Conexões e mais 1: texto; Trípode
-#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html mapa-do-controle.html docs/data/mapa-da-bancada.csv docs/data/rotulos-do-tripode.csv
+#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Aba Jogar, Aba Gatilhos, Aba Conexões e mais 1: texto; Tela; Trípode
+#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html mapa-do-controle.html src/hefesto_dualsense4unix/interface/mapa_do_tripode.py docs/data/mapa-da-bancada.csv docs/data/rotulos-do-tripode.csv
 msgid "Gatilhos"
 msgstr ""
 
@@ -47,8 +47,8 @@ msgstr ""
 msgid "Iluminação"
 msgstr ""
 
-#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Aba Gatilhos: opção de lista; Aba Vibração, O mapa do controle: texto; Aba Vibração: botão; Aba Conexões: dica; Trípode
-#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html mapa-do-controle.html docs/data/mapa-da-bancada.csv docs/data/rotulos-do-tripode.csv
+#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Aba Gatilhos: opção de lista; Aba Vibração, O mapa do controle: texto; Aba Vibração: botão; Aba Conexões: dica; Tela; Trípode
+#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html mapa-do-controle.html src/hefesto_dualsense4unix/interface/mapa_do_tripode.py docs/data/mapa-da-bancada.csv docs/data/rotulos-do-tripode.csv
 msgid "Vibração"
 msgstr ""
 
@@ -252,8 +252,8 @@ msgstr ""
 msgid "Capturando: o som que entra por este controle chega ao PC."
 msgstr ""
 
-#. Aba Jogar: rótulo; Aba Jogar, Aba Conexões: texto; Aba Conexões, Aba Perfis: dica; Aba Conexões: botão; Trípode
-#: 01-jogar.html 08-conexoes.html 10-perfis.html docs/data/rotulos-do-tripode.csv
+#. Aba Jogar: rótulo; Aba Jogar, Aba Conexões: texto; Aba Conexões, Aba Perfis: dica; Aba Conexões: botão; Tela; Trípode
+#: 01-jogar.html 08-conexoes.html 10-perfis.html src/hefesto_dualsense4unix/interface/mapa_do_tripode.py docs/data/rotulos-do-tripode.csv
 msgid "Microfone"
 msgstr ""
 
@@ -282,8 +282,8 @@ msgstr ""
 msgid "Acelerômetro"
 msgstr ""
 
-#. Aba Jogar: rótulo; Aba Conexões, O mapa do controle: texto; Trípode
-#: 01-jogar.html 08-conexoes.html mapa-do-controle.html docs/data/mapa-da-bancada.csv
+#. Aba Jogar: rótulo; Aba Conexões, O mapa do controle: texto; Tela; Trípode
+#: 01-jogar.html 08-conexoes.html mapa-do-controle.html src/hefesto_dualsense4unix/interface/mapa_do_tripode.py docs/data/mapa-da-bancada.csv
 msgid "Bateria"
 msgstr ""
 
@@ -292,8 +292,8 @@ msgstr ""
 msgid "Cheio"
 msgstr ""
 
-#. Aba Jogar, Aba Navegação, Aba Conexões e mais 1: texto; Aba Jogar, Aba Iluminação, Aba Vibração e mais 5: dica; Trípode
-#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html docs/data/mapa-da-bancada.csv
+#. Aba Jogar, Aba Navegação, Aba Conexões e mais 1: texto; Aba Jogar, Aba Iluminação, Aba Vibração e mais 5: dica; Tela; Trípode
+#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html src/hefesto_dualsense4unix/interface/mapa_do_tripode.py docs/data/mapa-da-bancada.csv
 msgid "Touchpad"
 msgstr ""
 
@@ -427,8 +427,8 @@ msgstr ""
 msgid "Ouvir a própria voz como o jogo ouve"
 msgstr ""
 
-#. Aba Jogar: texto; Aba Iluminação, Aba Vibração, Aba Experimental e mais 4: dica; Trípode
-#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 07-lancadores.html 08-conexoes.html 10-perfis.html calibrar-sensores.html mapa-do-controle.html docs/data/rotulos-do-tripode.csv
+#. Aba Jogar: texto; Aba Iluminação, Aba Vibração, Aba Experimental e mais 4: dica; Tela; Trípode
+#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 07-lancadores.html 08-conexoes.html 10-perfis.html calibrar-sensores.html mapa-do-controle.html src/hefesto_dualsense4unix/interface/mapa_do_tripode.py docs/data/rotulos-do-tripode.csv
 msgid "Alto-falante"
 msgstr ""
 
@@ -562,8 +562,8 @@ msgstr ""
 msgid "O Hefesto sai da frente e o jogo lê o controle direto"
 msgstr ""
 
-#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 10: botão que a página escreve
-#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html calibrar-sensores.html mapa-das-portas.html mapa-do-controle.html primeiros-passos.html
+#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 10: botão que a página escreve; Tela
+#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html calibrar-sensores.html mapa-das-portas.html mapa-do-controle.html primeiros-passos.html src/hefesto_dualsense4unix/interface/mapa_do_tripode.py
 msgid "Desligar"
 msgstr ""
 
@@ -1313,8 +1313,8 @@ msgstr ""
 msgid "Botões da face"
 msgstr ""
 
-#. Aba Iluminação, Aba Vibração, Aba Experimental e mais 3: dica; Aba Navegação: botão
-#: 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html
+#. Aba Iluminação, Aba Vibração, Aba Experimental e mais 3: dica; Aba Navegação: botão; Tela
+#: 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html src/hefesto_dualsense4unix/interface/mapa_do_tripode.py
 msgid "Direcional"
 msgstr ""
 
@@ -1338,8 +1338,8 @@ msgstr ""
 msgid "Corpo"
 msgstr ""
 
-#. Aba Iluminação, Aba Vibração, Aba Experimental e mais 3: dica; Trípode
-#: 04-iluminacao.html 05-vibracao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html docs/data/rotulos-do-tripode.csv
+#. Aba Iluminação, Aba Vibração, Aba Experimental e mais 3: dica; Tela; Trípode
+#: 04-iluminacao.html 05-vibracao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html src/hefesto_dualsense4unix/interface/mapa_do_tripode.py docs/data/rotulos-do-tripode.csv
 msgid "Analógicos"
 msgstr ""
 
@@ -5688,8 +5688,8 @@ msgstr ""
 msgid "Ombro esquerdo"
 msgstr ""
 
-#. Aba Conexões: dica; Trípode
-#: 08-conexoes.html docs/data/rotulos-do-tripode.csv
+#. Aba Conexões: dica; Tela; Trípode
+#: 08-conexoes.html src/hefesto_dualsense4unix/interface/mapa_do_tripode.py docs/data/rotulos-do-tripode.csv
 msgid "Gatilho esquerdo"
 msgstr ""
 
@@ -5698,8 +5698,8 @@ msgstr ""
 msgid "Ombro direito"
 msgstr ""
 
-#. Aba Conexões: dica; Trípode
-#: 08-conexoes.html docs/data/rotulos-do-tripode.csv
+#. Aba Conexões: dica; Tela; Trípode
+#: 08-conexoes.html src/hefesto_dualsense4unix/interface/mapa_do_tripode.py docs/data/rotulos-do-tripode.csv
 msgid "Gatilho direito"
 msgstr ""
 
@@ -6178,8 +6178,8 @@ msgstr ""
 msgid "Os vistos acendem no desenho"
 msgstr ""
 
-#. Aba Conexões, O mapa do controle: texto; Trípode
-#: 08-conexoes.html mapa-do-controle.html docs/data/mapa-da-bancada.csv docs/data/rotulos-do-tripode.csv
+#. Aba Conexões, O mapa do controle: texto; Tela; Trípode
+#: 08-conexoes.html mapa-do-controle.html src/hefesto_dualsense4unix/interface/mapa_do_tripode.py docs/data/mapa-da-bancada.csv docs/data/rotulos-do-tripode.csv
 msgid "Botões"
 msgstr ""
 
@@ -8595,6 +8595,31 @@ msgstr ""
 
 #. O mapa do controle: texto
 #: mapa-do-controle.html
+msgid "Roteiro"
+msgstr ""
+
+#. O mapa do controle: texto; Tela
+#: mapa-do-controle.html src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Nenhum"
+msgstr ""
+
+#. O mapa do controle: botão
+#: mapa-do-controle.html
+msgid "Estado"
+msgstr ""
+
+#. O mapa do controle: botão
+#: mapa-do-controle.html
+msgid "Agora"
+msgstr ""
+
+#. O mapa do controle: botão
+#: mapa-do-controle.html
+msgid "Os quatro"
+msgstr ""
+
+#. O mapa do controle: texto
+#: mapa-do-controle.html
 msgid "Fiel"
 msgstr ""
 
@@ -8613,8 +8638,8 @@ msgstr ""
 msgid "Luz"
 msgstr ""
 
-#. O mapa do controle: texto; Trípode
-#: mapa-do-controle.html docs/data/mapa-da-bancada.csv
+#. O mapa do controle: texto; Tela; Trípode
+#: mapa-do-controle.html src/hefesto_dualsense4unix/interface/mapa_do_tripode.py docs/data/mapa-da-bancada.csv
 msgid "Movimento"
 msgstr ""
 
@@ -8906,6 +8931,21 @@ msgstr ""
 #. O mapa do controle: texto
 #: mapa-do-controle.html
 msgid "Mover com"
+msgstr ""
+
+#. O mapa do controle: botão; Tela
+#: mapa-do-controle.html src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Copiar comando"
+msgstr ""
+
+#. O mapa do controle: botão; Tela
+#: mapa-do-controle.html src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Gravar roteiro"
+msgstr ""
+
+#. O mapa do controle: botão; Tela
+#: mapa-do-controle.html src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Rodar roteiro"
 msgstr ""
 
 #. O mapa do controle: texto que a página escreve
@@ -9246,6 +9286,51 @@ msgid "(nenhum perfil)"
 msgstr ""
 
 #. Tela
+#: src/hefesto_dualsense4unix/interface/mapa_do_tripode.py
+msgid "Sair e voltar"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/mapa_do_tripode.py
+msgid "Trocar de fio"
+msgstr ""
+
+#. Tela; Trípode
+#: src/hefesto_dualsense4unix/interface/mapa_do_tripode.py docs/data/rotulos-do-tripode.csv
+msgid "Fone no controle"
+msgstr ""
+
+#. Tela; Trípode
+#: src/hefesto_dualsense4unix/interface/mapa_do_tripode.py docs/data/rotulos-do-tripode.csv
+msgid "Vibração fina"
+msgstr ""
+
+#. Tela; Trípode
+#: src/hefesto_dualsense4unix/interface/mapa_do_tripode.py docs/data/rotulos-do-tripode.csv
+msgid "Barra de luz"
+msgstr ""
+
+#. Tela; Trípode
+#: src/hefesto_dualsense4unix/interface/mapa_do_tripode.py docs/data/rotulos-do-tripode.csv
+msgid "Luzes de jogador"
+msgstr ""
+
+#. Tela; Trípode
+#: src/hefesto_dualsense4unix/interface/mapa_do_tripode.py docs/data/rotulos-do-tripode.csv
+msgid "Luz do microfone"
+msgstr ""
+
+#. Tela; Trípode
+#: src/hefesto_dualsense4unix/interface/mapa_do_tripode.py docs/data/rotulos-do-tripode.csv
+msgid "Som pelo rádio"
+msgstr ""
+
+#. Tela; Trípode
+#: src/hefesto_dualsense4unix/interface/mapa_do_tripode.py docs/data/rotulos-do-tripode.csv
+msgid "Volume do fone"
+msgstr ""
+
+#. Tela
 #: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
 #, python-brace-format
 msgid "{n} cenário"
@@ -9263,6 +9348,19 @@ msgstr[1] ""
 
 #. Tela
 #: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Últimos minutos"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+#, python-brace-format
+msgid "{n} ligado"
+msgid_plural "{n} ligados"
+msgstr[0] ""
+msgstr[1] ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
 msgid "No catálogo"
 msgstr ""
 
@@ -9273,6 +9371,11 @@ msgid "{n} item"
 msgid_plural "{n} itens"
 msgstr[0] ""
 msgstr[1] ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Onde guardar o roteiro"
+msgstr ""
 
 #. Tela
 #: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
@@ -9299,12 +9402,138 @@ msgstr ""
 #. Tela
 #: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
 #, python-brace-format
+msgid "Chegou às {hora}"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+#, python-brace-format
+msgid "Voltou às {hora}"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+#, python-brace-format
+msgid "Saiu às {hora}"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+#, python-brace-format
+msgid "Trocou de fio às {hora}"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+#, python-brace-format
+msgid "{n} acontecimento"
+msgid_plural "{n} acontecimentos"
+msgstr[0] ""
+msgstr[1] ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+#, python-brace-format
+msgid "O {n} saiu às {hora}"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Não medido"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+#, python-brace-format
 msgid "{n} em Falta"
 msgstr ""
 
 #. Tela
 #: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Não consegui usar a área de transferência."
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
 msgid "‹ Todos"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Chegou"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Voltou"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Saiu"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Trocou de fio"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Jogo abriu"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Jogo fechou"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+#, python-brace-format
+msgid "Modo {nome}"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Saída de som sumiu"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Saída de som voltou"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+#, python-brace-format
+msgid "Desde {hora}"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+#, python-brace-format
+msgid "Não consegui guardar o roteiro: {erro}."
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "O que ele faz"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "O que ele recebe"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Passou"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Não passou"
 msgstr ""
 
 #. Trípode
@@ -9320,16 +9549,6 @@ msgstr ""
 #. Trípode
 #: docs/data/rotulos-do-tripode.csv
 msgid "Volume do alto-falante"
-msgstr ""
-
-#. Trípode
-#: docs/data/rotulos-do-tripode.csv
-msgid "Fone no controle"
-msgstr ""
-
-#. Trípode
-#: docs/data/rotulos-do-tripode.csv
-msgid "Volume do fone"
 msgstr ""
 
 #. Trípode
@@ -9350,11 +9569,6 @@ msgstr ""
 #. Trípode
 #: docs/data/rotulos-do-tripode.csv
 msgid "Saída dedicada"
-msgstr ""
-
-#. Trípode
-#: docs/data/rotulos-do-tripode.csv
-msgid "Som pelo rádio"
 msgstr ""
 
 #. Trípode
@@ -9589,11 +9803,6 @@ msgstr ""
 
 #. Trípode
 #: docs/data/rotulos-do-tripode.csv
-msgid "Luzes de jogador"
-msgstr ""
-
-#. Trípode
-#: docs/data/rotulos-do-tripode.csv
 msgid "Luzes de jogador, Pro"
 msgstr ""
 
@@ -9634,17 +9843,7 @@ msgstr ""
 
 #. Trípode
 #: docs/data/rotulos-do-tripode.csv
-msgid "Luz do microfone"
-msgstr ""
-
-#. Trípode
-#: docs/data/rotulos-do-tripode.csv
 msgid "Aviso de modo"
-msgstr ""
-
-#. Trípode
-#: docs/data/rotulos-do-tripode.csv
-msgid "Barra de luz"
 msgstr ""
 
 #. Trípode
@@ -10105,11 +10304,6 @@ msgstr ""
 #. Trípode
 #: docs/data/rotulos-do-tripode.csv
 msgid "Dedos na tela"
-msgstr ""
-
-#. Trípode
-#: docs/data/rotulos-do-tripode.csv
-msgid "Vibração fina"
 msgstr ""
 
 #. Trípode
