@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import gc
 import importlib.util
 import json
@@ -26,6 +27,7 @@ from typing import Any, ClassVar
 from bancada import casa, controle, jogo, olhos, som, tela
 from bancada.contrato import RAIZ, Cenario, Leitura, Passo
 
+SUMIU = (errno.ENODEV, errno.ENOENT)
 PISO_DA_PAUSA_S = 0.008
 PASSO_DA_ENTRADA_S = 0.004
 PASSO_DA_TESTEMUNHA_S = 0.002
@@ -257,8 +259,17 @@ def entradas_fisicas(raiz: Path = Path("/sys/class/hidraw")) -> list[tuple[str, 
 
 
 def pads_do_jogo(raiz: Path = Path("/sys/class")) -> set[str]:
-    nomes = (jogo.nome_do_no(no.name, raiz) for no in (raiz / "hidraw").glob("hidraw*"))
-    return {marca.group(1) for nome in nomes if (marca := jogo._MARCA.search(nome))}
+    pads = set()
+    for no in (raiz / "hidraw").glob("hidraw*"):
+        try:
+            marca = jogo._MARCA.search(jogo.nome_do_no(no.name, raiz))
+        except OSError as erro:
+            if erro.errno not in SUMIU:
+                raise
+            continue
+        if marca:
+            pads.add(marca.group(1))
+    return pads
 
 
 def pausa_do_servico_ms(pausa: tuple[float, float], fontes: Iterable[tuple[float, float]],

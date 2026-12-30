@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import fcntl
 import hashlib
 import json
@@ -1516,6 +1517,26 @@ def test_m4m5_os_pads_se_acham_pelo_nome(tmp_path):
     for no, nome in ((0, "DualSense"), (1, "DualSense (Hefesto P1)"), (2, "DualSense (Hefesto P2)")):
         _m4m5_no(tmp_path, no, f"HID_NAME={nome}\n")
     assert m4m5.pads_do_jogo(tmp_path) == {"1", "2"}
+
+
+def test_m4m5_a_conta_dos_pads_segue_quando_um_no_some_no_meio(tmp_path, monkeypatch):
+    for no in (1, 2, 3):
+        _m4m5_no(tmp_path, no, "HID_NAME=DualSense\n")
+        (tmp_path / f"hidraw/hidraw{no}/serial").write_text(f"hefesto-pad-{no}\n")
+    assert m4m5.pads_do_jogo(tmp_path) == {"1", "2", "3"}
+    ler, erro = Path.read_text, errno.ENODEV
+
+    def some(caminho: Path, *a: Any, **k: Any) -> str:
+        if caminho.match("hidraw2/serial"):
+            raise OSError(erro, os.strerror(erro))
+        return ler(caminho, *a, **k)
+
+    monkeypatch.setattr(Path, "read_text", some)
+    for erro in (errno.ENODEV, errno.ENOENT):
+        assert m4m5.pads_do_jogo(tmp_path) == {"1", "3"}, erro
+    erro = errno.EACCES
+    with pytest.raises(PermissionError):
+        m4m5.pads_do_jogo(tmp_path)
 
 
 def test_m4m5_o_pousado_monta_so_o_que_o_roteiro_usa(monkeypatch):
