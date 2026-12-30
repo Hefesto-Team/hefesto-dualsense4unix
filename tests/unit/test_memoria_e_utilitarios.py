@@ -1823,8 +1823,11 @@ def test_quem_chega_ganha_numero_e_quem_sai_guarda_o_que_tinha(
     do_servico.chegou(3, "usb")
     do_servico.mono += estimulos.ESPERA_DOS_LUGARES_S
     assert lugares(3)[2:] == [[(2, 1), (3, None)]]
+    assert _o_trecho_dito(do_servico.arquivo)[0] == ("chegou", "", None, "cabo")
+    na_mesa[3] = 3
+    assert lugares(4)[3:] == [[(2, 1), (3, 3)]], "o número que demora chega depois"
     assert _o_trecho_dito(do_servico.arquivo) == [
-        ("chegou", "", None, "cabo"), ("saiu", "", 2, "radio"),
+        ("chegou", "", 3, "cabo"), ("saiu", "", 2, "radio"),
         ("chegou", "", 1, "radio"), ("chegou", "", 2, "radio")]
     roteiro = repetidor.repetir(do_servico.arquivo).roteiro["roteiro"]
     feitos = [(x["faz"], x["em"]) for x in roteiro[roteiro.index({"faz": "servico.sobe"}):] if "em" in x]

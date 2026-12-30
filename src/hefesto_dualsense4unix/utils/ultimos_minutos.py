@@ -110,9 +110,11 @@ def ler_o_trecho(caminho: Path) -> Trecho:
         if linha["tipo"] != "borda":
             for em, visto in _os_da_foto(linha):
                 quem[em] = visto
-                if (qual := a_saber.pop(em, None)) is not None:
+                if (qual := a_saber.get(em)) is not None:
                     fio = feitos[qual].quem.fio or visto.fio
                     feitos[qual] = replace(feitos[qual], quem=replace(visto, fio=fio))
+                    if visto.numero is not None:
+                        del a_saber[em]
             continue
         gesto, em, valores = linha["estimulo"], linha["em"], linha["valores"]
         do_controle = gesto.startswith("controle.")

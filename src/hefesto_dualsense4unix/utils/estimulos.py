@@ -33,6 +33,7 @@ PERFIS = ("nenhum", "padrao", "geral", "jogo")
 TETO_DAS_ESCOLHAS = 32
 FOTO, LUGARES = "foto", "lugares"
 ESPERA_DOS_LUGARES_S = 2.0
+ESPERA_DO_NUMERO_S = 30.0
 OLHADA_DOS_LUGARES_S = 0.5
 
 ESTIMULOS_DO_EVENTO: dict[str, tuple[str, ...]] = {
@@ -192,6 +193,7 @@ class RegistroDeEstimulos:
         self._minutos: dict[str, tuple[float, int]] = {}
         self._passaram: dict[str, int] = {}
         self._lugares_ate: float | None = None
+        self._numero_ate = 0.0
         self.fotografo: Callable[[], Mapping[str, Any]] | None = None
 
     def abrir(self, caminho: Path) -> None:
@@ -238,6 +240,7 @@ class RegistroDeEstimulos:
             for em in self._quem(dito, chave, evento):
                 self._escrever(dito, em, evento.get("jogador"), valores, origem, nome)
             if dito.startswith("controle.") and self.fotografo is not None:
+                self._numero_ate = self.mono() + ESPERA_DO_NUMERO_S
                 self._lugares_ate = self.mono() + ESPERA_DOS_LUGARES_S
 
     def _o_jogo(self, para: object) -> str | None:
@@ -330,12 +333,15 @@ class RegistroDeEstimulos:
             mono = self.mono()
             aparelhos = [self._o_aparelho(chave, fio, vistos.get(chave, {}))
                          for chave, fio in self._na_mesa.items()]
+            sem_numero = any(a["jogador"] is None for a in aparelhos)
             if tipo == LUGARES:
-                if mono < ate and any(a["jogador"] is None for a in aparelhos):
+                if sem_numero and mono < ate:
                     return b""
                 self._lugares_ate = None
                 if not self._cabe_no_minuto(LUGARES, mono):
                     return b""
+            if sem_numero and self._lugares_ate is None and mono < self._numero_ate:
+                self._lugares_ate = self._numero_ate
             self._n += 1
             linha = {
                 **self._carimbo(tipo, mono),

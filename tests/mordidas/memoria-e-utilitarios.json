@@ -630,8 +630,8 @@
     {
       "o_que": "a linha dos lugares espera o jogador de quem chegou",
       "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
-      "de": "if mono < ate and any(",
-      "para": "if mono > ate and any(",
+      "de": "if sem_numero and mono < ate:",
+      "para": "if sem_numero and mono > ate:",
       "antigos": []
     },
     {
