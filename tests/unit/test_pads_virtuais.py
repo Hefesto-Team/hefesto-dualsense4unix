@@ -6981,6 +6981,8 @@ class _MesaDaCarta:
 def test_o_de_fora_com_a_carta_1_nasce_antes_do_p1_e_ninguem_se_recria(
     monkeypatch, mesa_v2, antes, mascara, barramento
 ):
+    monkeypatch.setattr(gamepad_mod, "stop_gamepad_emulation",
+                        lambda d, **_kw: setattr(d, "_gamepad_device", None))
     mesa = _MesaDaCarta(monkeypatch, barramento=barramento)
     mesa.daemon.config.gamepad_flavor = mesa.daemon.config.gamepad_caminho = antes
     esperado = [(q, n, mascara, mascara) for n, q in enumerate((PRO, P1, P2), 1)]
@@ -6993,6 +6995,13 @@ def test_o_de_fora_com_a_carta_1_nasce_antes_do_p1_e_ninguem_se_recria(
                 mesa.agora += 2.0
                 mesa.mgr.sync()
                 mesa.mgr.forward_all()
+            for jogo in (False, True):
+                monkeypatch.setattr(mesa.mgr, "_jogo_com_a_autoridade", lambda jogo=jogo: jogo)
+                mesa.mgr.recriar_os_pads_na_ordem(
+                    motivo="modo_escolhido", reerguer=lambda: mesa.escolhe(mascara))
+                esperado = [*esperado, *esperado[:3]]
+                assert mesa.anda(len(esperado)) == esperado, O_P1_CEDE_A_VEZ
+                mesa.mgr.sync()
     finally:
         mesa.daemon._fio_de_nascimento.parar()
     assert mesa.nascidos == esperado

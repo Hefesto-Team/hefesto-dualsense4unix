@@ -764,6 +764,7 @@ class CoopManager:
                     self._promote_player(jogador)
         finally:
             self.a_foto_espera_os_pads = False
+        self._andar_a_fila()
         self._materialize_launch_env()
         return ordem
 
@@ -1275,7 +1276,7 @@ class CoopManager:
             pedido.descartar()
 
     def _andar_a_fila(self) -> None:
-        if not self._no_fio_do_laco():
+        if self.a_foto_espera_os_pads or not self._no_fio_do_laco():
             return
         if self._nascendo is not None:
             chave, jogador, pedido = self._nascendo
