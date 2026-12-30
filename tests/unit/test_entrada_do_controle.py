@@ -8373,6 +8373,64 @@ def test_o_aperto_mais_curto_que_o_tique_chega_a_quem_le_o_estado(leitor, evdev,
     assert controle.botoes_do_edge() == frozenset()
 
 
+@pytest.mark.parametrize("ativa", [True, False], ids=["desktop", "suspensa"])
+def test_o_toque_do_edge_do_p1_navega_com_o_laco_parado_e_uma_vez_so(leitor, ativa, monkeypatch):
+    from hefesto_dualsense4unix.daemon.subsystems import mouse
+
+    h, radio = leitor
+    h.is_edge = True
+    h.state.L4 = h.state.R4 = h.state.L5 = h.state.R5 = False
+    for evento in (h.l4_changed, h.r4_changed, h.l5_changed, h.r5_changed):
+        evento.available = True
+    controle = bp.PyDualSenseController(evdev_reader=_Evdev(True))
+    controle._ds = h
+    monkeypatch.setattr(controle, "is_connected", lambda: True)
+    h._consumir_report(_relato(radio, 1))
+    daemon = _daemon_do_primario(controle._evdev, None, transporte="bt" if radio else "usb")
+    daemon.controller, daemon.config = controle, DaemonConfig()
+    retrato = daemon._retrato_da_navegacao = mouse.RetratoDaNavegacao(ativa, False)
+    saiu: list[set[str]] = []
+    monkeypatch.setattr(mouse, "entregar_a_navegacao", lambda d, e, botoes, *a, **k: saiu.append(
+        set(botoes) & {"fn_esquerdo", "fn_direito", "traseira_esquerda", "traseira_direita"}))
+    agora = [100.0]
+    monkeypatch.setattr(vl, "monotonic", lambda: agora[0])
+
+    def voltas(quantas: int = 2) -> list[set[str]]:
+        saiu.clear()
+        for _ in range(quantas):
+            lc._volta_do_aperto(daemon)
+        return saiu
+
+    def toca(n: int, bit: int) -> None:
+        h._consumir_lote([_relato(radio, n), _com_bytes(radio, n + 1, misc2=bit), _relato(radio, n + 2)])
+
+    assert voltas() == [set(), set()]
+    for n, (bit, nome) in enumerate(((0x10, "fn_esquerdo"), (0x20, "fn_direito"),
+                                     (0x40, "traseira_esquerda"), (0x80, "traseira_direita"))):
+        toca(20 * n + 2, bit)
+        agora[0] += vl.PRAZO_DO_APERTO_S * 4
+        assert voltas() == [{nome}, set()], (nome, "solto na parada")
+        h._consumir_report(_com_bytes(radio, 20 * n + 6, misc2=bit))
+        assert voltas() == [{nome}, {nome}], (nome, "segurado na parada")
+        daemon._last_state = controle.read_state()
+        h._consumir_report(_relato(radio, 20 * n + 7))
+        assert voltas() == [set(), set()], (nome, "o retrato velho prendeu a peça")
+        daemon._last_state = controle.read_state()
+        toca(20 * n + 8, bit)
+        assert voltas() == [{nome}, set()]
+        daemon._last_state = controle.read_state()
+        assert nome in daemon._last_state.buttons_pressed
+        assert voltas() == [set(), set()], (nome, "o laço que voltou tocou de novo")
+    lc._largar_a_navegacao(daemon)
+    toca(100, 0x10)
+    daemon._retrato_da_navegacao = retrato
+    assert voltas() == [set(), set()], "o toque dado na pausa virou fantasma"
+    toca(110, 0x10)
+    monkeypatch.setattr(gp, "a_entrega_acordou", lambda _d: False)
+    lc._navegar_no_tique(daemon, controle.read_state(), frozenset(), (0, 0), retrato, None)
+    assert voltas() == [set(), set()], "o fio que voltou repetiu o que o tique entregou"
+
+
 def test_o_toque_sai_do_byte_do_ponto_no_cabo_e_no_radio(leitor):
     h, radio = leitor
     cru = bytearray(_relato(radio, 1))

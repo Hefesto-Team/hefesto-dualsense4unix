@@ -54,7 +54,9 @@ from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
     ancorar_o_p1_no_aparelho,
     andar_os_acionadores,
     botoes_do_edge_no_estado,
+    com_as_pecas_do_edge_de_agora,
     depois_do_p1,
+    esquecer_as_pecas_do_edge_do_primario,
     fechar_o_p1_que_nasceu,
     primary_identity,
     reconciliar_as_mascaras,
@@ -5086,6 +5088,7 @@ def _largar_a_navegacao(daemon: Any) -> None:
         return
     with trava_da_entrada(daemon):
         daemon._retrato_da_navegacao = None
+        esquecer_as_pecas_do_edge_do_primario(daemon)
 
 
 def _navegar_no_tique(
@@ -5103,6 +5106,7 @@ def _navegar_no_tique(
         tirar_do_descanso()
     if a_entrega_acordou(daemon):
         return
+    esquecer_as_pecas_do_edge_do_primario(daemon)
     entregar_a_navegacao(daemon, state, emu_buttons, gatilhos, retrato, passos)
     if daemon._mouse_device is not None and retrato.ativa:
         _dizer_as_demoras(_o_primario_da_demora(daemon).__eq__)
@@ -5123,7 +5127,8 @@ def _navegar_no_fio(daemon: Any, estado: Any) -> bool:
         retrato = daemon._retrato_da_navegacao
         if retrato is None:
             return False
-        estado, botoes = _o_primario_agora(daemon, estado)
+        estado, botoes = _o_primario_agora(
+            daemon, com_as_pecas_do_edge_de_agora(daemon, estado))
         botoes, estado = com_os_acionadores_nas_maos(daemon, botoes, estado)
         emu, l2, r2 = _as_maos_do_primario(daemon, botoes, estado)
         emu = botoes_com_os_gatilhos(emu, l2, r2)

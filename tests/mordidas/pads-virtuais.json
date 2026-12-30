@@ -1720,7 +1720,7 @@
   {
    "o_que": "o toque da peça do Edge no jogador 1 vem do controle, e não do retrato que o laço publicou (D-2912-O-TOQUE-DO-EDGE-SAI-DA-CONTAGEM)",
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
-   "de": "        do_edge, tocados_do_edge = _pecas_do_edge_do_primario(daemon, device, state)\n",
+   "de": "        do_edge, tocados_do_edge = pecas_do_edge_do_primario(daemon, device, state)\n",
    "para": "        do_edge, tocados_do_edge = botoes_do_edge_no_estado(state), frozenset()\n",
    "antigos": []
   },
