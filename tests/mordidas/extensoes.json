@@ -1703,7 +1703,8 @@
       "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
       "de": "            if converte and leva is True:\n                fraco = forte = 0\n",
       "para": "            if converte:\n                return leva is True\n",
-      "antigos": [
+      "antigos": [],
+      "sairam": [
         "tests/unit/test_extensoes.py::test_no_cabo_com_a_haptica_tocando_o_motor_da_extensao_vira_pcm"
       ]
     }
