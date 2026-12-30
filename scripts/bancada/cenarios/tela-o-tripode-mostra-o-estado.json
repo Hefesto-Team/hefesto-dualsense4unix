@@ -1,0 +1,28 @@
+{
+ "id": "tela-o-tripode-mostra-o-estado",
+ "prova": ["aba.mapa-do-controle", "tela.mapa-do-controle.tripode-face", "tela.mapa-do-controle.tripode-grupo", "tela.mapa-do-controle.tripode-pagina", "tela.mapa-do-controle.tripode-item"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.controles", "igual": 2, "ate_s": 40},
+  {"faz": "tela.aba", "valores": {"pagina": "mapa-do-controle"}},
+  {"canal": "tela.texto", "igual": "Guarda em", "ate_s": 10},
+  {"faz": "tela.clica", "valores": {"gesto": "tripode-face", "texto": "Trípode"}},
+  {"canal": "tela.texto", "igual": "Vários juntos", "ate_s": 5},
+  {"canal": "tela.texto", "igual": "Guarda em", "ausente": true, "ate_s": 3},
+  {"faz": "tela.clica", "valores": {"gesto": "tripode-grupo", "peca": "Serviço"}},
+  {"canal": "tela.texto", "igual": "controller.list", "ate_s": 5},
+  {"faz": "tela.clica", "valores": {"gesto": "tripode-pagina", "texto": "Próxima página"}},
+  {"canal": "tela.texto", "igual": "led.set", "ate_s": 5},
+  {"canal": "tela.texto", "igual": "controller.list", "ausente": true, "ate_s": 3},
+  {"faz": "tela.clica", "valores": {"gesto": "tripode-grupo", "texto": "Todos"}},
+  {"canal": "tela.texto", "igual": "No catálogo", "ate_s": 5},
+  {"faz": "tela.clica", "valores": {"gesto": "tripode-grupo", "peca": "Luz"}},
+  {"canal": "tela.texto", "igual": "Barra de luz", "ate_s": 5},
+  {"faz": "tela.clica", "valores": {"gesto": "tripode-item", "peca": "luz.lightbar.cor"}},
+  {"canal": "tela.texto", "igual": "Navegação", "ate_s": 5},
+  {"faz": "tela.clica", "valores": {"gesto": "tripode-face", "texto": "Mapa"}},
+  {"canal": "tela.texto", "igual": "Guarda em", "ate_s": 5}
+ ]
+}

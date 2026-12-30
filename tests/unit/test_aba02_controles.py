@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import pathlib
 import re
@@ -19,7 +20,10 @@ from hefesto_dualsense4unix.interface import mesa_viva, onde, pacotes
 from hefesto_dualsense4unix.interface.cartao_do_controle import frase_do_alvo_do_mic
 from hefesto_dualsense4unix.interface.pacotes import ALVOS_QUE_O_TRAVESSAO_NAO_ATENDE
 from hefesto_dualsense4unix.interface.pacotes import a02_controles as a02
+from hefesto_dualsense4unix.interface.pacotes import a13_mapa_do_controle as a13
+from hefesto_dualsense4unix.interface.pacotes import a13_mapa_do_controle_tripode as tripode
 from hefesto_dualsense4unix.interface.pacotes import ponte as _ponte
+from hefesto_dualsense4unix.utils import catalogo_do_tripode, repo_files
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 PAGINA = a02.PAGINA
@@ -1062,3 +1066,140 @@ def test_fechar_a_janela_espera_o_volume_do_microfone_se_gravar_e_nao_passa_do_p
     pacotes.largar_o_que_as_abas_seguram(None, esperar_s=10)
     assert feito == ["gravou"]
     fio.join(5)
+
+
+def _fios(estados: str, *modos: str, fios: tuple[str, ...] = ("cabo", "radio")) -> str:
+    pares = [f"{m}/{f}" for m in modos or ("",) for f in fios]
+    return " ".join(f"{p}={('Falta', 'Pronto', 'Fiel')[int(e)]}" for p, e in zip(pares, estados, strict=True))
+
+
+OS_MODOS = ("dualsense", "xbox", "navegacao")
+DO_CATALOGO = [
+    ("luz.cor", "recurso", "Falta", "Luz", "Barra de luz", _fios("110000", *OS_MODOS), "um dois"),
+    ("luz.udev", "recurso", "Pronto", "Luz", "Luzes do sistema", _fios("111", *OS_MODOS, fios=("radio",)), "um"),
+    ("modo.xbox", "modo", "Fiel", "Modos", "Xbox", _fios("22"), ""),
+    ("ipc.led.set", "ipc", "Falta", "Serviço", "led.set", "", ""),
+    *((f"tela.x.peca-{n}", "tela", "Falta", "Janela", f"peca-{n}", "", "") for n in range(25)),
+]
+
+
+@pytest.fixture
+def no_tripode(tmp_path, monkeypatch):
+    def por(linhas):
+        arquivo = tmp_path / catalogo_do_tripode.MAPA
+        arquivo.parent.mkdir(parents=True, exist_ok=True)
+        arquivo.write_text("chave,classe,estado,grupo,rotulo,quadro,cenarios,pares,modos,transportes,falta,conferida\n"
+                           + "".join(",".join(x) + ",,,,,\n" for x in linhas), encoding="utf-8")
+
+    monkeypatch.setattr(repo_files, "bases_de_instalacao", lambda: (tmp_path,))
+    por(DO_CATALOGO)
+    a13._ao_abrir()
+    yield por
+    a13._ao_abrir()
+
+
+def _no_mapa(gesto: str = "", linha: str = "") -> dict[str, str]:
+    ctx = pacotes.Contexto(state={}, mesa=[], conectados=[], estados={}, externos=[])
+    if gesto:
+        feito = pacotes.gesto_da_pagina(a13.PAGINA, gesto)(ctx, {"linha": linha}, None)["mesa"]
+        assert feito.items() <= pacotes.pacote_da_pagina(a13.PAGINA, ctx)["mesa"].items()
+    return pacotes.pacote_da_pagina(a13.PAGINA, ctx)["mesa"]
+
+
+def _os_nomes(mesa: dict[str, str]) -> list[str]:
+    return re.findall(r'class="b2-nm"[^>]*>([^<]+)<', mesa["tripode-esq"] + mesa["tripode-dir"])
+
+
+def _dito(mesa: dict[str, str], campo: str = "tripode-baixo") -> str:
+    return " ".join(re.sub(r"<[^>]+>", " ", mesa[campo]).split())
+
+
+def test_o_tripode_junta_o_catalogo_inteiro_nos_vinte_e_dois_grupos():
+    a13._ao_abrir()
+    mesa, catalogo = _no_mapa(), catalogo_do_tripode.ler_o_catalogo()
+    assert _os_nomes(mesa) == list(tripode.GRUPOS) and len(tripode.GRUPOS) == 22
+    assert set(catalogo.por_grupo) == set(tripode.GRUPOS)
+    assert sum(c.total for c in catalogo.conta_do_grupo.values()) == len(catalogo.chaves)
+    ditos = [int(n) for n in re.findall(r"\d+", _dito(mesa, "tripode-legenda"))]
+    assert sum(ditos) == len(catalogo.chaves) and _dito(mesa).startswith(f"No catálogo {sum(ditos)} itens")
+    faltam = re.findall(r'class="tp-num">(\d+)<', mesa["tripode-esq"] + mesa["tripode-dir"])
+    assert sum(map(int, faltam)) == ditos[2]
+
+
+def test_tocar_no_grupo_mostra_os_itens_dele_e_a_segunda_pagina_nao_repete_a_primeira(no_tripode):
+    assert _dito(_no_mapa()) == "No catálogo 29 itens 1 já começado"
+    assert _dito(_no_mapa(), "tripode-legenda") == "Fiel 1 Pronto 1 Falta 27"
+    luz = _no_mapa("tripode-grupo", "Luz")
+    assert _os_nomes(luz) == ["Barra de luz", "Luzes do sistema"] and _dito(luz) == "Luz 1 em Falta 1 já começado"
+    assert "tripode-pagina" not in luz["tripode-dir"]
+    uma = _no_mapa("tripode-grupo", "Janela")
+    outra = _no_mapa("tripode-pagina", re.findall(r'data-linha="(\d)" aria-label="Próxima', uma["tripode-dir"])[0])
+    assert (len(_os_nomes(uma)), len(_os_nomes(outra))) == (22, 3) and not set(_os_nomes(uma)) & set(_os_nomes(outra))
+    assert ("1 de 2" in uma["tripode-dir"], "2 de 2" in outra["tripode-dir"]) == (True, True)
+    assert outra["tripode-esq"].count('translate="no"') == 3 and "translate" not in luz["tripode-esq"]
+    assert len(_os_nomes(_no_mapa("tripode-grupo"))) == 22
+
+
+@pytest.mark.parametrize(("grupo", "chave", "casas", "dito"), [
+    ("Luz", "luz.cor", 6, "Barra de luz Pronto em 2 de 6 2 cenários DualSense Xbox Navegação USB Pronto Falta Falta BT Pronto Falta Falta"),
+    ("Luz", "luz.udev", 3, "Luzes do sistema Pronto em 3 de 3 1 cenário DualSense Xbox Navegação BT Pronto Pronto Pronto"),
+    ("Modos", "modo.xbox", 2, "Xbox Pronto em 2 de 2 0 cenário USB Fiel BT Fiel"),
+    ("Serviço", "ipc.led.set", 0, "led.set Falta 0 cenário")])
+def test_a_linha_abre_o_quadro_com_as_casas_que_a_chave_tem(no_tripode, grupo, chave, casas, dito):
+    _no_mapa("tripode-grupo", grupo)
+    aberto = _no_mapa("tripode-item", chave)
+    assert aberto["tripode-baixo"].count("tp-est") == casas and _dito(aberto) == dito
+    assert (aberto["tripode-esq"] + aberto["tripode-dir"]).count('data-estado="on"') == 1
+    assert "tp-quadro" not in _no_mapa("tripode-item", chave)["tripode-baixo"]
+
+
+def test_trocar_de_face_guarda_a_edicao_e_abrir_a_pagina_volta_ao_mapa(no_tripode):
+    a13._estado()["edicoes"]["cross"] = ("acao", "KEY_ESC")
+    assert _no_mapa("tripode-face", "tripode")["tripode-face"] == "tripode"
+    mesa = _no_mapa("tripode-face", "mapa")
+    assert (mesa["tripode-face"], mesa["atual-cross"]) == ("mapa", "acao:KEY_ESC")
+    _no_mapa("tripode-face", "tripode")
+    pacotes.a_aba_abriu(a13.PAGINA)
+    assert _no_mapa()["tripode-face"] == "mapa"
+    for gesto in ("tripode-face", "tripode-grupo"):
+        with pytest.raises(ValueError, match="não conheço"):
+            _no_mapa(gesto, "outra")
+
+
+def test_o_catalogo_se_rele_quando_muda_e_sem_ele_os_grupos_saem_sem_conta(no_tripode, tmp_path):
+    antes = catalogo_do_tripode.catalogo_em_dia()
+    assert catalogo_do_tripode.catalogo_em_dia() is antes
+    no_tripode(DO_CATALOGO[:3])
+    os.utime(tmp_path / catalogo_do_tripode.MAPA, ns=(1, 1))
+    assert _dito(_no_mapa()) == "No catálogo 3 itens 1 já começado"
+    (tmp_path / catalogo_do_tripode.MAPA).unlink()
+    mesa = _no_mapa()
+    assert _os_nomes(mesa) == list(tripode.GRUPOS) and mesa["tripode-baixo"] == ""
+    assert _dito(mesa, "tripode-legenda") == "Fiel Pronto Falta"
+    assert not re.search(r"data-gesto|width:|\d+<", mesa["tripode-esq"] + mesa["tripode-dir"])
+
+
+def test_o_tripode_esconde_o_que_e_do_mapa_e_todo_nome_cabe_na_menor_janela(monkeypatch):
+    from tests.unit.test_aba03_gatilhos import O_QUE_NAO_CABE, _na_menor_janela
+
+    a13._ao_abrir()
+    catalogo, vistas = catalogo_do_tripode.ler_o_catalogo(), [_no_mapa("tripode-face", "tripode")]
+    for grupo, chaves in catalogo.por_grupo.items():
+        for pagina, inicio in enumerate(range(0, len(chaves), tripode.POR_PAGINA), 1):
+            _no_mapa("tripode-grupo", grupo)
+            _no_mapa("tripode-pagina", str(pagina))
+            vistas.append(_no_mapa("tripode-item", max(chaves[inicio:inicio + 22], key=lambda c: len(c.rotulo)).chave))
+    a13._ao_abrir()
+    so_dele = json.dumps([{k: v for k, v in vista.items() if k.startswith("tripode-")} for vista in vistas])
+    leitura = """(function(){ const fora = new Set(), corpo = document.querySelector('.corpo'); let linhas = 0, mapa = 0;
+      const ve = s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length).length;
+      for (const mesa of VISTAS) {
+        for (const [k, v] of Object.entries(mesa)) for (const el of document.querySelectorAll('[data-campo="' + k + '"]')) {
+          if (el.dataset.hefAlvo === 'html') el.innerHTML = v;
+          if (el.dataset.hefAtributo === 'data-face') el.dataset.face = v; }
+        JSON.parse(CABE).fora.forEach(x => fora.add(x));
+        if (corpo.scrollHeight > corpo.clientHeight) fora.add('rola');
+        linhas += ve('.tp-linha'); mapa += ve('[data-b], .mc-rod, #modelo, .sel2'); }
+      return JSON.stringify({fora: [...fora], linhas, mapa}); })()""".replace("VISTAS", so_dele).replace("CABE", O_QUE_NAO_CABE)
+    lido = _na_menor_janela(monkeypatch, a13.PAGINA, leitura)
+    assert lido == {"fora": [], "linhas": len(catalogo.chaves) + 22, "mapa": 0}

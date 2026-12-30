@@ -273,6 +273,62 @@
       "de": "DICA_DO_LUGAR = 'data-campo=\"card-abre\" data-hef-alvo=\"atributo\" data-hef-atributo=\"data-dica\"'",
       "para": "DICA_DO_LUGAR = 'data-campo=\"card-abriu\" data-hef-alvo=\"atributo\" data-hef-atributo=\"data-dica\"'",
       "antigos": []
+    },
+    {
+      "o_que": "o catálogo que não veio não vira conta zerada",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py",
+      "de": "if catalogo.veio else None\n\n    return",
+      "para": "if True else None\n\n    return",
+      "antigos": []
+    },
+    {
+      "o_que": "a página do grupo troca os itens",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py",
+      "de": "_VISTA.pagina, _VISTA.item = int(str(o.get(\"linha\") or \"1\")), \"\"",
+      "para": "_VISTA.item = \"\"",
+      "antigos": []
+    },
+    {
+      "o_que": "o quadro só tem as casas que a chave tem",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py",
+      "de": "    modos = list(dict.fromkeys(c.modo for c in chave.casas))\n    estados = {(c.modo, c.fio): c.estado for c in chave.casas}",
+      "para": "    modos = list(NOME_DO_MODO)\n    estados = {(m, f): FALTA for m in modos for f in NOME_DO_FIO} | {(c.modo, c.fio): c.estado for c in chave.casas}",
+      "antigos": []
+    },
+    {
+      "o_que": "trocar de face guarda a edição por guardar",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py",
+      "de": "    _VISTA.face = face\n",
+      "para": "    _VISTA.face = face\n    from . import a13_mapa_do_controle as a13\n    a13._largar()\n",
+      "antigos": []
+    },
+    {
+      "o_que": "tocar de novo na linha fecha o quadro",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py",
+      "de": "\"\" if chave == _VISTA.item else chave",
+      "para": "chave",
+      "antigos": []
+    },
+    {
+      "o_que": "o catálogo se relê quando o arquivo muda",
+      "arquivo": "src/hefesto_dualsense4unix/utils/catalogo_do_tripode.py",
+      "de": "(a, a.stat().st_mtime_ns)",
+      "para": "(a, 0)",
+      "antigos": []
+    },
+    {
+      "o_que": "a página aberta de novo volta ao Mapa",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle.py",
+      "de": "    tripode.largar()\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o Trípode aberto esconde o que é do Mapa",
+      "arquivo": "src/hefesto_dualsense4unix/interface/mapa_do_tripode.py",
+      "de": ".tp-face[data-face=\"tripode\"] ~ .corpo .so-mapa,",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": []

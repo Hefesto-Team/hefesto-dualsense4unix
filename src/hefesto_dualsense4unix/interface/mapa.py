@@ -793,7 +793,7 @@ JS = r"""
   });
   $$('.b2[data-destino]').forEach(b => olho.observe(b, {attributes: true, attributeFilter: ['data-estado'], attributeOldValue: true}));
 
-  $$('.b2').forEach(b => b.addEventListener('click', () => abre(b)));
+  $$('.b2[data-b]').forEach(b => b.addEventListener('click', () => abre(b)));
   new MutationObserver(() => { if (!pop.hidden && linha && !linha.offsetParent) fecha(); })
     .observe($('.mc-mapa'), {attributes: true, attributeFilter: ['data-edge']});
   $$('.alvo').forEach(a => a.addEventListener('click', () => {
@@ -803,6 +803,7 @@ JS = r"""
   }));
   $('.seg2', pop).addEventListener('click', e => { const t = e.target.closest('button'); if (t) mostra(t.dataset.aba); });
   $('.sel2-x', pop).addEventListener('click', fecha);
+  $('.tp-faces').addEventListener('click', () => { if (!pop.hidden) fecha(); });
   gravar.addEventListener('click', () => escuta(!ouvindo));
   const ROTULO_SEQ = grava_seq.querySelector('span:last-child').textContent;
   grava_seq.addEventListener('click', () => {
@@ -941,7 +942,7 @@ def _grade_do_seletor(pecas):
         f'<button class="op3 txt" data-v="acao:{t}" data-gesto="mapa-escolher"><span>{r}</span></button>'
         for t, r in a13.OPCOES_DE_TECLADO)
     return (
-        '<div class="sel2" hidden role="dialog" aria-label="O que o botão faz">\n'
+        '<div class="sel2 so-mapa" hidden role="dialog" aria-label="O que o botão faz">\n'
         '        <div class="sel2-topo"><span class="sel2-tit"><span class="sel2-b">Cruz</span> vira</span>\n'
         '          <div class="seg2" role="tablist"><button class="on" data-aba="controle">Controle</button>'
         '<button data-aba="mouse">Mouse</button><button data-aba="teclado">Teclado</button>'
@@ -972,6 +973,7 @@ def _opcoes_de_modelo():
 
 def main():
     from pacotes import a13_mapa_do_controle as a13
+    import mapa_do_tripode
     import monta
     from hefesto_dualsense4unix.core import acoes_de_botao as acoes
 
@@ -993,20 +995,22 @@ def main():
 <head>
 <meta charset="utf-8">
 <title>Hefesto — o mapa do controle</title>
-<style>{caixa_da_janela.letra_da_casa()}{CSS_BASE}{monta.css_do_desenho_em_contorno(".mc .ds")}{caixa_da_janela.moldura()}{CSS_TELA}
+<style>{caixa_da_janela.letra_da_casa()}{CSS_BASE}{monta.css_do_desenho_em_contorno(".mc .ds")}{caixa_da_janela.moldura()}{CSS_TELA}{mapa_do_tripode.CSS}
 {css_das_pecas(sorted({x.peca for x in a13.BOTOES_DA_PAGINA if x.peca in pecas}), pecas_sem_tinta(ds))}
 </style>
 </head>
 <body>
 <div class="cx mc" role="dialog" aria-modal="true" aria-label="Mapa do controle" data-tipo="nav"
      data-campo="mc-tipo" data-hef-alvo="atributo" data-hef-atributo="data-tipo">
+  {mapa_do_tripode.MARCA}
   <div class="mc-topo">
     <a class="voltar2 voltar" href="06-navegacao.html" data-gesto="mapa-cancelar" onclick="if (history.length > 1) {{ history.back(); return false }}" data-dica="Volta para onde você estava">← Voltar</a>
     <h1 id="mc-titulo">Mapa do controle</h1>
-    <span class="mc-vale"><span class="mc-rot" data-dica="A troca e a sequência valem para os controles acesos. A tecla e o mouse valem para todos, pelo perfil.">Vale para</span><div class="mc-chips" data-bloco="controles-do-mapa">{_chips_de_exemplo()}</div></span>
+    {mapa_do_tripode.pilulas()}
+    <span class="mc-vale"><span class="mc-rot so-tripode">Controles</span><span class="mc-rot so-mapa" data-dica="A troca e a sequência valem para os controles acesos. A tecla e o mouse valem para todos, pelo perfil.">Vale para</span><div class="mc-chips" data-bloco="controles-do-mapa">{_chips_de_exemplo()}</div></span>
   </div>
   <div class="corpo">
-  <div class="mc-perfil">
+  <div class="mc-perfil so-mapa">
     <span class="cel">
     <span class="mc-rot" data-dica="Onde o Guardar grava">Guarda em</span>
     <span class="mc-destino" data-campo="guarda-em" data-hef-alvo="texto">{a13.GUARDA_NO_COMPUTADOR}</span>
@@ -1019,24 +1023,28 @@ def main():
     <select id="modelo" class="campo2" data-dica="Mostra o desenho em outro modelo de controle">{_opcoes_de_modelo()}</select>
     </span>
   </div>
+  {mapa_do_tripode.faixa()}
   <div class="mapa mc-mapa" data-campo="mapa-edge" data-hef-alvo="atributo" data-hef-atributo="data-edge" data-edge="">
-    <div class="mc-lado">
+    {mapa_do_tripode.lado("esq")}
+    <div class="mc-lado so-mapa">
 {coluna("esq")}
     </div>
     <div class="mc-centro">
       <div class="mc-desenho">
 {ds}
       </div>
-      <div class="mc-baixo">
+      <div class="mc-baixo so-mapa">
 {coluna("baixo")}
       </div>
+      {mapa_do_tripode.embaixo()}
       {_grade_do_seletor(pecas)}
     </div>
-    <div class="mc-lado">
+    <div class="mc-lado so-mapa">
 {coluna("dir")}
     </div>
+    {mapa_do_tripode.lado("dir")}
   </div>
-  <div class="mc-cursor">
+  <div class="mc-cursor so-mapa">
     <span class="par2"><span class="mc-rot">Mover com</span><select class="campo2" data-gesto="mapa-mover-com" data-campo="cursor-mover" data-hef-alvo="valor"><option value="esq" selected>Analógico esquerdo</option><option value="dir">Analógico direito</option></select></span>
   </div>
   </div>

@@ -24,6 +24,7 @@ from hefesto_dualsense4unix.profiles.schema import ControllerOverrides
 from . import GESTOS, Contexto, ao_abrir, fios, gesto, perfil, registrar
 from . import a02_controles as a02
 from . import a06_navegacao as a06
+from . import a13_mapa_do_controle_tripode as tripode
 from . import em_fundo as fundo
 from .nome_do_jogador import mesa_com_o_nome
 
@@ -216,6 +217,7 @@ def _largar() -> None:
 @ao_abrir(PAGINA)
 def _ao_abrir() -> None:
     _largar()
+    tripode.largar()
 
 
 def _estilo_de_clicar(cru: dict[str, Any]) -> bool:
@@ -648,7 +650,7 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
     _acompanha_a_gravacao()
     meus_perfis = _perfis_do_disco(ctx)
     mesa: dict[str, Any] = {**_mesa_da_edicao(ctx, meus_perfis), **_linhas(ctx, acesas),
-                            **_campos_da_sequencia(ctx), LUZ: _luz(ctx, ativo, itens)}
+                            **_campos_da_sequencia(ctx), LUZ: _luz(ctx, ativo, itens), **tripode.campos()}
     return {
         "mesa": mesa,
         "blocos": {BLOCO_DOS_CONTROLES: chips_do_controle(
