@@ -1734,8 +1734,8 @@ def test_sem_ouvinte_a_ponte_do_radio_nao_le_relato_e_a_com_ouvinte_le(retrato, 
         assert p1.estatistica().quadros_input == 0
         assert _pedidos_de_ligar(quieto) == 0
         retrato.mudar()
-        assert _esperar_m3(lambda: p1.estatistica().mudo is True)
-        assert p1.estatistica().quadros_input == 40
+        assert _esperar_m3(lambda: p1.estatistica().quadros_input == 40)
+        assert p1.estatistica().mudo is True
         assert _pedidos_de_ligar(quieto) == 0
     finally:
         p1.parar()
