@@ -284,8 +284,8 @@
   {
    "o_que": "o mouse e o teclado voltam ao tique do laço",
    "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
-   "de": "    if a_entrega_acordou(daemon):\n        return\n    entregar_a_navegacao(daemon, state, emu_buttons, gatilhos, retrato, passos)\n",
-   "para": "    entregar_a_navegacao(daemon, state, emu_buttons, gatilhos, retrato, passos)\n",
+   "de": "    if a_entrega_acordou(daemon):\n        return\n    esquecer_as_pecas_do_edge_do_primario(daemon)\n    entregar_a_navegacao(daemon, state, emu_buttons, gatilhos, retrato, passos)\n",
+   "para": "    esquecer_as_pecas_do_edge_do_primario(daemon)\n    entregar_a_navegacao(daemon, state, emu_buttons, gatilhos, retrato, passos)\n",
    "antigos": []
   },
   {
