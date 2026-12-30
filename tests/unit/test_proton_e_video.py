@@ -51,7 +51,7 @@ from hefesto_dualsense4unix.interface import desenho_dos_lancadores as desenho
 from tests.unit.apoio_o_pino_chega_a_qualquer_computador import _jogo
 from tests.unit.apoio_o_pino_chega_a_qualquer_computador import _tarball
 from tests.conftest import exigir_caixa_do_bwrap
-from hefesto_dualsense4unix.integrations import shaders_da_steam as sds
+from hefesto_dualsense4unix.integrations import cache_da_placa as cdp, shaders_da_steam as sds
 import importlib.util
 from tests.unit.apoio_o_fixar_proton_desinstala_as_que_sobram import PINO as PINO_P11
 from tests.unit.apoio_o_fixar_proton_desinstala_as_que_sobram import _mapa as _mapa_p11
@@ -3413,7 +3413,8 @@ def test_o_doctor_diz_o_precache_desligado_fora_do_hefesto(doctor_do_precache):
     linhas = _o_bloco_do_precache(saida)
     assert linhas == [
         f"[WARN] desligado fora do Hefesto em {vdf}: a Steam recompila os shaders a cada abertura "
-        "do jogo; religa-se nas configurações da Steam, em Pré-cache de shaders"], saida
+        "do jogo; religa-se nas configurações da Steam, em Pré-cache de shaders: "
+        "steam steam://settings/downloads"], saida
     assert rc == 1
     assert vdf.read_text(encoding="utf-8") == VDF % (LINHA % "1")
 
@@ -4905,3 +4906,125 @@ def test_a_ficha_reprova_o_ge_sem_uma_das_variaveis_da_rota_do_dualsense(
     f = qp.ficha(candidata, None, ENVS)
     variavel = sem.rpartition(":")[2]
     assert any(variavel in falta for falta in f.faltas), f.faltas
+
+
+GIB = 2**30
+
+
+def cache_de_mentira(raiz: Path, appid: str, tamanho: int, *, indice_parado_ha: int = 0,
+                     base: Path | None = None) -> Path:
+    folha = (base or raiz / f"steamapps/shadercache/{appid}/nvidiav1") / "GLCache/driver/jogo"
+    folha.mkdir(parents=True)
+    _tamanho(folha / "steamapp_shader_cache1.bin", tamanho)
+    indice = folha / "steamapp_shader_cache1.toc"
+    indice.touch()
+    agora = time.time()
+    os.utime(indice, (agora - indice_parado_ha,) * 2)
+    return folha
+
+
+def por_nas_opcoes(raiz: Path, opcoes: dict[str, str]) -> None:
+    apps = "".join(f'"{a}"\n{{\n"LaunchOptions"\t\t"{linha}"\n}}\n' for a, linha in opcoes.items())
+    vdf = raiz / "userdata/1234/config/localconfig.vdf"
+    vdf.parent.mkdir(parents=True, exist_ok=True)
+    abre = "".join(f'"{n}"\n{{\n' for n in ("UserLocalConfigStore", "Software", "Valve", "Steam", "apps"))
+    vdf.write_text(f"{abre}{apps}{chr(125) * 5}\n".replace("}}}}}", "}\n}\n}\n}\n}"), encoding="utf-8")
+
+
+@pytest.fixture
+def steam_com_nvidia(tmp_path, monkeypatch):
+    raiz = Path.home() / ".steam/steam"
+    (raiz / "config").mkdir(parents=True)
+    (raiz / "steamapps").mkdir()
+    placa = tmp_path / "nvidia"
+    placa.touch()
+    monkeypatch.setattr(sds, "PLACA_NVIDIA", placa)
+    monkeypatch.setattr(pp, "_steam_gate", lambda: None)
+    return raiz
+
+
+def _travar(raiz: Path, pino: str, appids: list[str]) -> int:
+    resultado = pp.lock_games_to_pinned_proton(
+        tool_name=pino, appids=appids, config_vdf=raiz / "config/config.vdf", todos=True)
+    return pp._travar_e_contar(resultado, mirados=len(appids), prefixo="lock", pino=pino)
+
+
+def test_a_troca_do_proton_recomeca_o_cache_da_placa_so_de_quem_trocou(steam_com_nvidia, capsys):
+    raiz = steam_com_nvidia
+    trocou, igual = cache_de_mentira(raiz, "10", GIB), cache_de_mentira(raiz, "20", GIB)
+    vdf = raiz / "config/config.vdf"
+    vdf.write_text(_vdf({"0": "GE-Proton11-1", "10": "GE-Proton11-1", "20": "GE-Proton11-7"}), encoding="utf-8")
+    assert _travar(raiz, "GE-Proton11-7", ["10", "20"]) == 0
+    dito = capsys.readouterr().out
+    assert not trocou.exists() and igual.is_dir()
+    assert "appid 10 mudou de Proton" in dito and "a próxima abertura compila os shaders uma vez" in dito
+    assert "appid 20 mudou" not in dito
+    (sobra,) = cdp.sobras()
+    assert (sobra.appid, sobra.motivo) == ("10", cdp.PROTON_TROCADO)
+    assert (sobra.pasta / "driver/jogo/steamapp_shader_cache1.bin").stat().st_size == GIB
+    novo = cache_de_mentira(raiz, "10", GIB)
+    assert _travar(raiz, "GE-Proton11-7", ["10", "20"]) == 0
+    assert novo.is_dir() and "mudou de Proton" not in capsys.readouterr().out
+
+
+def test_o_destravar_recomeca_o_cache_e_o_desinstalar_tira_as_sobras(steam_com_nvidia, capsys):
+    raiz = steam_com_nvidia
+    (raiz / "config/config.vdf").write_text(_vdf({"0": "proton_9", "10": "proton_9"}), encoding="utf-8")
+    assert _travar(raiz, "GE-Proton11-7", ["10"]) == 0
+    folha = cache_de_mentira(raiz, "10", GIB)
+    assert pp.main(["--unlock"]) == 0
+    assert not folha.exists() and cdp.sobras() == []
+    assert "o cache de shaders de antes" in capsys.readouterr().out
+
+
+def test_a_sobra_fica_o_prazo_e_sai_pelo_vigia_e_pelo_limpar(steam_com_nvidia, monkeypatch, tmp_path, capsys):
+    from hefesto_dualsense4unix.cli import cmd_limpar
+
+    raiz = steam_com_nvidia
+    fora = tmp_path / "outro-disco"
+    por_nas_opcoes(raiz, {"10": f"__GL_SHADER_DISK_CACHE_PATH={fora} %command%"})
+    da_steam, da_opcao = cache_de_mentira(raiz, "10", 5 * GIB), cache_de_mentira(raiz, "10", 5 * GIB, base=fora)
+    assert len(cdp.antes_de_abrir("10")) == 2
+    assert not da_steam.exists() and not da_opcao.exists() and len(cdp.sobras()) == 2
+    por_nas_opcoes(raiz, {})
+    pp._apagar_e_dizer("manter")
+    assert len(cdp.sobras()) == 2
+    cmd_limpar.limpar_cmd(seco=True)
+    assert str(fora) in capsys.readouterr().out and len(cdp.sobras()) == 2
+    with monkeypatch.context() as depois:
+        depois.setattr(cdp, "PRAZO_DAS_SOBRAS_S", -1)
+        pp._apagar_e_dizer("manter")
+    assert cdp.sobras() == [] and [*fora.glob("hefesto-sobra-*")] == []
+    cache_de_mentira(raiz, "20", 5 * GIB)
+    assert cdp.antes_de_abrir("20")
+    cmd_limpar.limpar_cmd(seco=False)
+    assert cdp.sobras() == []
+
+
+def _do_bloco_da_placa(rodar) -> tuple[int, list[str]]:
+    rc, saida = rodar()
+    _antes, _titulo, depois = saida.partition("== cache de shaders da placa ==\n")
+    return rc, [linha for linha in depois.split("\n== ")[0].splitlines() if linha.strip()]
+
+
+def test_o_doctor_diz_o_cache_da_placa_e_o_que_foi_posto_por_fora(doctor_do_precache):
+    home, _vdf_p9, rodar = doctor_do_precache
+    raiz = home / ".steam/steam"
+    cache_de_mentira(raiz, "11", GIB)
+    assert _do_bloco_da_placa(rodar) == (0, [])
+    cache_de_mentira(raiz, "12", int(3.5 * GIB))
+    cache_de_mentira(raiz, "13", int(4.5 * GIB))
+    cache_de_mentira(raiz, "14", GIB, indice_parado_ha=2 * cdp.FOLGA_DO_INDICE_S)
+    por_nas_opcoes(raiz, {"15": "__GL_SHADER_DISK_CACHE_SIZE=99 %command%",
+                          "16": "PROTON_LOG=1 __GL_SHADER_DISK_CACHE_PATH=~/x %command%",
+                          "17": "%command% __GL_SHADER_DISK_CACHE_PATH=/x"})
+    rc, linhas = _do_bloco_da_placa(rodar)
+    por_jogo = {n: [li for li in linhas if f"appid {n}:" in li] for n in range(10, 18)}
+    assert rc == 1 and len(linhas) == 5 and not (por_jogo[10] or por_jogo[11] or por_jogo[17])
+    assert por_jogo[12][0].startswith("[INFO]") and "3,5 GiB, perto do teto" in por_jogo[12][0]
+    assert por_jogo[13][0].startswith("[WARN]") and "4,5 GiB" in por_jogo[13][0]
+    assert "parou de registrar" in por_jogo[14][0] and "recomeça na próxima abertura" in por_jogo[14][0]
+    assert "tire delas __GL_SHADER_DISK_CACHE_SIZE=99: steam steam://gameproperties/15" in por_jogo[15][0]
+    assert "__GL_SHADER_DISK_CACHE_PATH=~/x: steam steam://gameproperties/16" in por_jogo[16][0]
+    sds.PLACA_NVIDIA.unlink()
+    assert _do_bloco_da_placa(rodar) == (0, [])

@@ -29,7 +29,9 @@ try:
         discover_vdfs,
         parse_steam_input_allowlist,
         pastas_steamapps,
+        raizes_de_jogos,
         remove_appid_from_steam_input_allowlist,
+        rotulo_do_jogo,
         steam_game_running,
         steam_running,
     )
@@ -40,7 +42,9 @@ except ImportError:  # pragma: no cover
         discover_vdfs,
         parse_steam_input_allowlist,
         pastas_steamapps,
+        raizes_de_jogos,
         remove_appid_from_steam_input_allowlist,
+        rotulo_do_jogo,
         steam_game_running,
         steam_running,
     )
@@ -915,6 +919,36 @@ def _steam_gate() -> str | None:
     return None
 
 
+def _recomecar_o_cache_da_placa(
+    vdf: Path, antes: str, depois: str, home: Path | None
+) -> list[str]:
+    try:
+        from hefesto_dualsense4unix.integrations import cache_da_placa
+
+        if vdf.resolve() not in {(raiz / "config" / "config.vdf").resolve()
+                                 for raiz in raizes_de_jogos(home)}:
+            return []
+        de, para = extract_compat_tool_mapping(antes), extract_compat_tool_mapping(depois)
+        trocaram = {
+            cache.appid for cache in cache_da_placa.caches(home)
+            if (de.get(cache.appid) or de.get("0")) != (para.get(cache.appid) or para.get("0"))
+        }
+        sem_entrada = [a for a in trocaram if a not in de and a not in para]
+        if sem_entrada:
+            trocaram -= jogos_sem_entrada_nova(sem_entrada, home=home)
+        return cache_da_placa.trocou_o_proton(trocaram, home) if trocaram else []
+    except Exception as exc:
+        logger.warning("proton_pin_cache_da_placa_fica", err=str(exc))
+        return []
+
+
+def _dizer_os_que_recomecam(prefixo: str, result: dict[str, object]) -> None:
+    recomecam = result.get("cache_da_placa")
+    for appid in recomecam if isinstance(recomecam, list) else []:
+        print(f"[proton-pin] {prefixo}: {rotulo_do_jogo(appid)} mudou de Proton, e o cache de "
+              "shaders da placa recomeça: a próxima abertura compila os shaders uma vez")
+
+
 def lock_games_to_pinned_proton(
     *,
     tool_name: str,
@@ -969,6 +1003,7 @@ def lock_games_to_pinned_proton(
                 todos=todos,
                 excluir=excluir,
                 sem_entrada_de=sem_entrada_de,
+                home=home,
             )
     except _TravaOcupadaError:
         result["status"] = "recusado"
@@ -1035,6 +1070,7 @@ def _lock_dentro_da_trava(
     todos: bool,
     excluir: Collection[str],
     sem_entrada_de: Callable[[Sequence[str]], Collection[str]] | None,
+    home: Path | None,
 ) -> dict[str, object]:
     pinos_nossos = tuple(
         dict.fromkeys([*_pinos_ja_usados(state), *migrar_de, tool_name])
@@ -1084,6 +1120,7 @@ def _lock_dentro_da_trava(
         result["reason"] = str(exc)
         return result
     result["status"] = "locked"
+    result["cache_da_placa"] = _recomecar_o_cache_da_placa(vdf, original, new_text, home)
     return result
 
 
@@ -1340,6 +1377,8 @@ def unlock_games_from_pinned_proton(
             try:
                 if reverted:
                     result["backup"] = _write_vdf_with_backup(vdf, new_text)
+                    result["cache_da_placa"] = _recomecar_o_cache_da_placa(
+                        vdf, original, new_text, home)
                 state.unlink(missing_ok=True)
             except OSError as exc:
                 result["reason"] = str(exc)
@@ -1411,6 +1450,8 @@ def destravar_um_jogo(
             try:
                 if reverted:
                     result["backup"] = _write_vdf_with_backup(vdf, new_text)
+                    result["cache_da_placa"] = _recomecar_o_cache_da_placa(
+                        vdf, original, new_text, home)
                 restante = {k: v for k, v in changes.items() if k != alvo}
                 tmp = state.with_name(state.name + ".tmp")
                 tmp.write_text(
@@ -2914,6 +2955,14 @@ def _apagar_e_dizer(prefixo: str) -> None:
         print(f"[proton-pin] {prefixo}: saiu {sobra.pasta} ({sobra.tamanho // 2**20} MB)")
     for nome, porque in recusadas.items():
         print(f"[proton-pin] {prefixo}: {nome} fica por agora: {porque}")
+    _tirar_as_sobras_do_cache_da_placa(prefixo)
+
+
+def _tirar_as_sobras_do_cache_da_placa(prefixo: str, *, todas: bool = False) -> None:
+    from hefesto_dualsense4unix.integrations import cache_da_placa
+
+    for pasta in cache_da_placa.tirar_as_sobras(todas=todas):
+        print(f"[proton-pin] {prefixo}: saiu {pasta}, o cache de shaders de antes")
 
 
 def _cmd_atualizar(args: argparse.Namespace) -> int:
@@ -3085,6 +3134,7 @@ def _travar_e_contar(
             + f" em {result['vdf']}"
         )
     _dizer_os_reapontados(result, mudancas, prefixo=prefixo, pino=pino)
+    _dizer_os_que_recomecam(prefixo, result)
     if result["reason"] == "pino_ausente":
         print(
             f"[proton-pin] o Proton pinado não está instalado ({result.get('pino')}) "
@@ -3165,6 +3215,8 @@ def _cmd_unlock(args: argparse.Namespace) -> int:
         + (f" ({result['reason']})" if result["reason"] else "")
         + f" — {result['reverted']} entradas revertidas"
     )
+    if result["status"] in ("unlocked", "noop") and not args.dry_run:
+        _tirar_as_sobras_do_cache_da_placa("unlock", todas=True)
     if result["status"] == "recusado":
         if result["reason"] == "outra_trava_em_curso":
             print(

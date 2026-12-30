@@ -292,6 +292,7 @@ _O_LAR = "scripts/lib/o_lar_do_install.sh"
 _INTEGRACOES = "src/hefesto_dualsense4unix/integrations"
 _VIGIA = f"{_INTEGRACOES}/vigia_do_jogo_novo.py"
 _SHADERS = f"{_INTEGRACOES}/shaders_da_steam.py"
+_CACHE_DA_PLACA = f"{_INTEGRACOES}/cache_da_placa.py"
 _ATUALIZACOES = "src/hefesto_dualsense4unix/app/actions/atualizador.py"
 _VERSAO = "src/hefesto_dualsense4unix/app/actions/versao_ao_abrir.py"
 _EXTENSOES = "src/hefesto_dualsense4unix/mods/instalador.py"
@@ -401,6 +402,14 @@ CRIADOS_EM_USO: tuple[Baixado, ...] = (
         caminho="shaders-da-steam.json",
         apaga=(_SHADERS, "estado_path(home).unlink(missing_ok=True)"),
         prazo="até o pré-cache voltar",
+    ),
+    Baixado(
+        nome="o cache de shaders da placa que saiu da frente",
+        baixa=(_CACHE_DA_PLACA, 'PREFIXO = "hefesto-sobra"'),
+        raiz="steam",
+        caminho="steamapps/shadercache/*/hefesto-sobra-*",
+        apaga=(_CACHE_DA_PLACA, "def tirar_as_sobras"),
+        prazo="7 dias; o vigia da Steam tira o vencido, e o desinstalar tira todos",
     ),
     _vai_ao_backup("a conferência do atualizador", "atualizador-conferencia.json",
                    (_ATUALIZACOES, "ARQUIVO_DA_CONFERENCIA =")),

@@ -282,6 +282,48 @@
    "de": "frozenset(k for k, _ in CORRECOES_DA_CARONA)",
    "para": "frozenset({\"PROTON_USE_XALIA\"})",
    "antigos": []
+  },
+  {
+   "o_que": "o cache da placa perto de 4 GiB sai antes de o jogo abrir",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/cache_da_placa.py",
+   "de": "        if self.tamanho >= TETO:\n",
+   "para": "        if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o cache da placa com o índice parado sai antes de o jogo abrir",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/cache_da_placa.py",
+   "de": "        return INDICE_PARADO if self.indice_parado else \"\"\n",
+   "para": "        return \"\"\n",
+   "antigos": []
+  },
+  {
+   "o_que": "com o jogo aberto o cache da placa não sai do lugar",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/cache_da_placa.py",
+   "de": "        if not doentes or _em_uso(doentes[0].appid, [c.folha for c in doentes]):\n",
+   "para": "        if not doentes:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o cache que enche de novo dentro do prazo não recomeça a cada abertura",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/cache_da_placa.py",
+   "de": "    if _ja_recomecou(appid, home):\n        logger",
+   "para": "    if False:\n        logger",
+   "antigos": []
+  },
+  {
+   "o_que": "a pasta de cache que outro programa usa não sai",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/cache_da_placa.py",
+   "de": "        so_dele = donos[real] == {appid} and real not in de_todos\n",
+   "para": "        so_dele = True\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pedido do ambiente olha o cache da placa antes de o jogo abrir",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/launch_env.py",
+   "de": "    _o_cache_da_placa_recomeca(folha.marker)\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -291,7 +333,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 286260,
-  "porque": "os 21 antigos somam 267 805 letras; a junção só tirou o que se repetia e trocou as fixtures automáticas por usefixtures nos testes que as pediam, o que soma uma linha de marca por teste. Em 25/12 os dois testes do ambiente do que a janela abre somaram 2 300 letras. Em 25/12/2026 a costura do lote soma testes de dois ramos: 282260 letras. Em 27/12/2026, os testes da saída que o Proton cria para o físico. Em 27/12/2026, os testes da chave gravada no Heroic e no Lutris, de pôr, tirar e respeitar a da pessoa."
+  "valor": 291947,
+  "porque": "os 21 antigos somam 267 805 letras; a junção só tirou o que se repetia e trocou as fixtures automáticas por usefixtures nos testes que as pediam, o que soma uma linha de marca por teste. Em 25/12 os dois testes do ambiente do que a janela abre somaram 2 300 letras. Em 25/12/2026 a costura do lote soma testes de dois ramos: 282260 letras. Em 27/12/2026, os testes da saída que o Proton cria para o físico. Em 27/12/2026, os testes da chave gravada no Heroic e no Lutris, de pôr, tirar e respeitar a da pessoa. Em 30/12/2026, os testes do cache de shaders da placa que sai antes de o jogo abrir: o tamanho, o índice parado, o jogo aberto, a pasta dividida, o disco que recusa e o caminho inteiro pelo atalho somaram 5687 letras."
  }
 }

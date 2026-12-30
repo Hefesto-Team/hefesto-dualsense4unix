@@ -63,6 +63,7 @@ def em_obra(alvo: Path) -> bool:
 
 
 def limpar_cmd(*, seco: bool) -> None:
+    from hefesto_dualsense4unix.integrations import cache_da_placa
     from hefesto_dualsense4unix.integrations import proton_pin as pp
 
     pastas = []
@@ -73,15 +74,16 @@ def limpar_cmd(*, seco: bool) -> None:
             pastas.append(alvo)
     pacotes = pp.tarballs_que_sobram()
     versoes = [*pp.versoes_que_sobram(), *pp.sobras_das_casas_do_heroic()]
+    da_placa = [sobra.pasta.resolve() for sobra in cache_da_placa.sobras()]
     total = 0
-    for alvo in (*pastas, *pacotes):
+    for alvo in (*pastas, *pacotes, *da_placa):
         peso = _peso(alvo)
         total += peso
         typer.echo(f"{_em_mb(peso):>8}  {alvo}")
     for versao in versoes:
         total += versao.tamanho
         typer.echo(f"{_em_mb(versao.tamanho):>8}  {versao.pasta}")
-    if not (pastas or pacotes or versoes):
+    if not (pastas or pacotes or versoes or da_placa):
         typer.echo("Nada a limpar.")
         return
     if seco:
@@ -89,6 +91,7 @@ def limpar_cmd(*, seco: bool) -> None:
         return
     for alvo in pastas:
         shutil.rmtree(alvo, ignore_errors=True)
+    cache_da_placa.tirar_as_sobras(todas=True)
     if pacotes or versoes:
         _feito, recusas = pp.apagar_as_sobras()
         for nome, motivo in sorted(recusas.items()):

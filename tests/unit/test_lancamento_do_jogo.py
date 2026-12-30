@@ -79,7 +79,9 @@ import dataclasses
 import stat
 from hefesto_dualsense4unix.utils import arquivo_de_terceiro as dono, session, xdg_paths
 from tests.unit.test_proton_e_video import conf  # noqa: F401
-from tests.unit.test_proton_e_video import lar_p8  # noqa: F401
+from tests.unit.test_proton_e_video import lar_p8, steam_com_nvidia  # noqa: F401
+from tests.unit.test_proton_e_video import GIB, cache_de_mentira, por_nas_opcoes
+from hefesto_dualsense4unix.integrations import cache_da_placa as cdp
 from tests.unit.apoio_o_pino_chega_a_qualquer_computador import _jogo, _pino_na, _steam_de_verdade
 from hefesto_dualsense4unix.daemon.lifecycle import ORIGEM_EXCLUSAO, Daemon, DaemonConfig
 from hefesto_dualsense4unix.daemon.state_store import StateStore
@@ -6852,3 +6854,119 @@ def test_o_p1_que_ainda_nasce_quando_o_jogo_abre_e_o_modo_que_volta_no_fim_do_jo
 
     assert len(mesa.mascaras()) == 1 + secundarios
     assert set(mesa.mascaras().values()) == {do_computador}
+
+
+O_CACHE_ESPERA = "D-3012-O-CACHE-DA-PLACA-RECOMECA-NO-MAXIMO-UMA-VEZ-POR-SEMANA"
+O_CACHE_DIVIDIDO_FICA = "D-3012-O-CACHE-QUE-OUTRO-PROGRAMA-USA-NAO-SE-TOCA"
+
+
+def _pedir_o_ambiente(appid: str) -> None:
+    base = xdg_paths.launch_env_dir(ensure=True)
+    (base / "last_run").write_text(f"appid={appid}\nepoch={int(time.time())}\npid=1\n", encoding="utf-8")
+    le.a_folha_do_pedido(None)
+
+
+def _processo_de_mentira(pid: str, *argv: str, aberto: Path | None = None) -> None:
+    pasta = Path(os.environ["HEFESTO_RAIZ_PROC"]) / pid
+    (pasta / "fd").mkdir(parents=True)
+    (pasta / "cmdline").write_text("\0".join(argv) + "\0", encoding="utf-8")
+    if aberto is not None:
+        (pasta / "fd/7").symlink_to(aberto)
+
+
+@pytest.mark.parametrize(("tamanho", "parado", "sai"), [
+    (int(4.1 * GIB), 0, True), (4 * GIB - 200 * 2**20, 0, True), (GIB, 0, False), (3 * GIB, 0, False),
+    (GIB, 2 * cdp.FOLGA_DO_INDICE_S, True), (GIB, cdp.FOLGA_DO_INDICE_S // 2, False),
+])
+def test_o_cache_doente_sai_antes_de_o_jogo_abrir_e_o_de_outro_jogo_fica(steam_com_nvidia, tamanho, parado, sai):
+    folha = cache_de_mentira(steam_com_nvidia, "10", tamanho, indice_parado_ha=parado)
+    outro = cache_de_mentira(steam_com_nvidia, "20", 5 * GIB)
+    _processo_de_mentira("41", "/bin/sh", "hefesto-launch", "reaper", "SteamLaunch", "AppId=10", "--", "jogo")
+    _processo_de_mentira("42", "reaper", "SteamLaunch", "AppId=20", "--", "jogo")
+    _pedir_o_ambiente("10")
+    assert folha.exists() is not sai and outro.is_dir()
+    assert [(s.appid, s.motivo) for s in cdp.sobras()] == (
+        [("10", cdp.INDICE_PARADO if parado else cdp.NO_TETO)] if sai else [])
+
+
+@pytest.mark.parametrize("como", ["o jogo", "o arquivo"])
+def test_com_o_jogo_aberto_o_cache_doente_fica(steam_com_nvidia, como):
+    folha = cache_de_mentira(steam_com_nvidia, "10", 5 * GIB)
+    if como == "o jogo":
+        _processo_de_mentira("42", "reaper", "SteamLaunch", "AppId=10", "--", "jogo")
+    else:
+        _processo_de_mentira("42", "fossilize_replay", aberto=folha / "steamapp_shader_cache1.bin")
+    _pedir_o_ambiente("10")
+    assert folha.is_dir() and cdp.sobras() == []
+    shutil.rmtree(Path(os.environ["HEFESTO_RAIZ_PROC"]) / "42")
+    _pedir_o_ambiente("10")
+    assert not folha.exists()
+
+
+def test_o_cache_que_enche_de_novo_espera_o_prazo(steam_com_nvidia):
+    cache_de_mentira(steam_com_nvidia, "10", 5 * GIB)
+    _pedir_o_ambiente("10")
+    de_novo = cache_de_mentira(steam_com_nvidia, "10", 5 * GIB)
+    _pedir_o_ambiente("10")
+    assert de_novo.is_dir(), O_CACHE_ESPERA
+    assert "já recomeçou há menos de 7 dias" in cdp.linhas_do_doctor()[0][1]
+    (sobra,) = cdp.sobras()
+    sobra.pasta.rename(sobra.pasta.with_name(f"hefesto-sobra-teto-{int(time.time()) - 8 * 86400}"))
+    _pedir_o_ambiente("10")
+    assert not de_novo.exists()
+
+
+def test_a_pasta_das_opcoes_de_lancamento_sai_so_quando_e_so_do_jogo(steam_com_nvidia, tmp_path):
+    por = "__GL_SHADER_DISK_CACHE_PATH={} hefesto-launch %command%"
+    so_dele, dividida = tmp_path / "so-dele", tmp_path / "dividida"
+    de_todos = Path(os.environ["XDG_CACHE_HOME"]) / "nvidia"
+    por_nas_opcoes(steam_com_nvidia, {
+        "10": por.format(so_dele), "20": por.format(dividida), "30": por.format(dividida),
+        "40": por.format(de_todos)})
+    folhas = [cache_de_mentira(steam_com_nvidia, "", 5 * GIB, base=base) for base in (so_dele, dividida, de_todos)]
+    for appid in ("10", "20", "30", "40"):
+        _pedir_o_ambiente(appid)
+    assert [f.is_dir() for f in folhas] == [False, True, True], O_CACHE_DIVIDIDO_FICA
+    assert sum("outro programa usa a mesma pasta" in linha for _tag, linha in cdp.linhas_do_doctor()) == 2
+
+
+def test_o_disco_que_recusa_e_a_falta_de_cache_nao_impedem_o_lancamento(steam_com_nvidia, monkeypatch):
+    _pedir_o_ambiente("10")
+    folha = cache_de_mentira(steam_com_nvidia, "10", 5 * GIB)
+
+    def recusa(*_a: Any) -> None:
+        raise OSError("disco só de leitura")
+
+    with monkeypatch.context() as disco:
+        disco.setattr(Path, "rename", recusa)
+        _pedir_o_ambiente("10")
+        assert folha.is_dir() and cdp.sobras() == []
+    monkeypatch.setattr(cdp, "caches", recusa)
+    _pedir_o_ambiente("10")
+    assert folha.is_dir()
+
+
+def test_o_wrapper_so_abre_o_jogo_depois_de_o_cache_doente_sair(
+    sem_escrevente, runtime, tmp_path, monkeypatch, steam_com_nvidia,
+):
+    from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
+
+    folha = cache_de_mentira(steam_com_nvidia, str(APPID), 5 * GIB)
+    monkeypatch.setattr(le, "_steam_profiles", lambda _daemon: [])
+    fc = FakeController(transport="usb")
+    fc.connect()
+    store = StateStore()
+    no_ar = _ServidorNoFio(IpcServer(
+        controller=fc, store=store, profile_manager=ProfileManager(controller=fc, store=store),
+        socket_path=_sock(runtime), daemon=_Mesa(store)))
+    try:
+        feito = subprocess.run(
+            ["sh", str(_WRAPPER), "sh", "-c", f'test -d "{folha}" && echo velho || echo "$__GL_SHADER_DISK_CACHE"'],
+            env={"PATH": _path_sem_game_mode(runtime), "HOME": str(Path.home()), "XDG_RUNTIME_DIR": str(runtime),
+                 "XDG_STATE_HOME": os.environ["XDG_STATE_HOME"], "SteamAppId": str(APPID),
+                 "HEFESTO_PLACA_ACORDADA": str(runtime / "sem"), "HEFESTO_SYSFS": str(runtime / "sem")},
+            capture_output=True, text=True, timeout=30, check=False)
+    finally:
+        no_ar.parar()
+    assert feito.stdout.strip() == "1", feito.stderr
+    assert [s.appid for s in cdp.sobras()] == [str(APPID)]

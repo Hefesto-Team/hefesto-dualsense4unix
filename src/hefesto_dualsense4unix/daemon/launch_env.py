@@ -2606,8 +2606,20 @@ def a_folha_com_o_arme(
     return replace(folha, perfis=perfis, arme=arme)
 
 
+def _o_cache_da_placa_recomeca(marker: tuple[int, int] | None) -> None:
+    if marker is None or not _na_janela_do_arme(marker):
+        return
+    try:
+        from hefesto_dualsense4unix.integrations import cache_da_placa
+
+        cache_da_placa.antes_de_abrir(str(marker[0]))
+    except Exception as exc:
+        logger.warning("launch_cache_da_placa_falhou", appid=marker[0], err=str(exc))
+
+
 def a_folha_do_pedido(daemon: Any) -> FolhaDoLancamento:
     folha = a_folha_com_o_arme(daemon, com_os_perfis=True)
+    _o_cache_da_placa_recomeca(folha.marker)
     return replace(
         folha,
         computador=folha.arme.computador if folha.arme is not None else _o_computador_lido())

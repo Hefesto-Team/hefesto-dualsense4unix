@@ -260,11 +260,39 @@
    "de": "if escolha.sozinho and marcada else 0.0)\n",
    "para": "if escolha.sozinho else 0.0)\n",
    "antigos": []
+  },
+  {
+   "o_que": "a troca do Proton recomeça o cache da placa do jogo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/proton_pin.py",
+   "de": "    result[\"cache_da_placa\"] = _recomecar_o_cache_da_placa(vdf, original, new_text, home)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "só recomeça o cache do jogo que trocou de Proton",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/proton_pin.py",
+   "de": "            if (de.get(cache.appid) or de.get(\"0\")) != (para.get(cache.appid) or para.get(\"0\"))\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a sobra do cache da placa vencida sai pelo vigia",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/proton_pin.py",
+   "de": "    _tirar_as_sobras_do_cache_da_placa(prefixo)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o doctor diz o cache da placa doente e o que foi posto por fora",
+   "arquivo": "src/hefesto_dualsense4unix/cli/cmd_doctor.py",
+   "de": "    da_placa = cache_da_placa.linhas_do_doctor()\n",
+   "para": "    da_placa: list[tuple[str, str]] = []\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 202256,
-  "porque": "os 14 antigos somam 192 357 letras; a junção só tirou o que se repetia, levou a exigência do GTK para dentro dos testes que a pedem e trocou as fixtures automáticas dos apoios por usefixtures nos testes que as pediam; em 24/12 os quatro testes da chave «Atualização automática» no Proton subiram o teto em 4 500, já sem os usefixtures que a fixture da Steam repetia Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 199227 letras. 25/12: o mod ligar diz por que não fixou. Em 29/12/2026 a quarentena própria da GE-Proton (D-2912-A-GE-PROTON-NOVA-ESPERA-14-DIAS-ANTES-DE-SUBIR-SOZINHA) somou 1983 letras: a tabela dos dias na borda, a fila que leva o prazo de cada peça e a data que a tela mostra; e mais 188, a peça desmarcada que não diz que sobe sozinha."
+  "valor": 208324,
+  "porque": "os 14 antigos somam 192 357 letras; a junção só tirou o que se repetia, levou a exigência do GTK para dentro dos testes que a pedem e trocou as fixtures automáticas dos apoios por usefixtures nos testes que as pediam; em 24/12 os quatro testes da chave «Atualização automática» no Proton subiram o teto em 4 500, já sem os usefixtures que a fixture da Steam repetia Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 199227 letras. 25/12: o mod ligar diz por que não fixou. Em 29/12/2026 a quarentena própria da GE-Proton (D-2912-A-GE-PROTON-NOVA-ESPERA-14-DIAS-ANTES-DE-SUBIR-SOZINHA) somou 1983 letras: a tabela dos dias na borda, a fila que leva o prazo de cada peça e a data que a tela mostra; e mais 188, a peça desmarcada que não diz que sobe sozinha. Em 30/12/2026, os testes do cache de shaders da placa: a troca do Proton, o prazo da sobra e o doctor somaram 6068 letras."
  }
 }
