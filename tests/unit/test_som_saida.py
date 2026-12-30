@@ -4685,6 +4685,28 @@ def test_a_saida_escolhida_se_le_na_hora_e_a_rajada_numa_vez_so(monkeypatch: Any
     assert lidos == [{"server"}, {"server", "sinks"}]
 
 
+@pytest.mark.parametrize("quem", [P1_S3, P2_S3])
+def test_a_saida_escolhida_no_meio_da_leitura_leva_o_primeiro_som_inteiro(quem: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    padrao = ["alsa_output.pci-0000_09_00.1.hdmi-stereo"]
+    retrato = rs.RetratoDoSom(ler=lambda _argv: f"Default Sink: {padrao[-1]}\nDefault Source: x\n")
+    retrato.assumir()
+    retrato.reler(["server"])
+    monkeypatch.setattr(rs, "RETRATO", retrato)
+    ler = retrato._ja_analisado
+
+    def escolhem_no_meio(tipo: str) -> Any:
+        if len(padrao) == 1:
+            padrao.append(af.nome_do_sink(quem))
+            retrato.reler(["server"])
+        return ler(tipo)
+
+    monkeypatch.setattr(retrato, "_ja_analisado", escolhem_no_meio)
+    sub = mod.AltoFalanteSubsystem(fonte_de_controles=list)
+    for _volta in range(2):
+        sub._anotar_o_pc_inteiro([SimpleNamespace(uniq=u) for u in (P1_S3, P2_S3)])
+    assert [u for u in (P1_S3, P2_S3) if not sub.so_efeitos(u)] == [quem]
+
+
 class _SomQueSomeEVolta:
     def __init__(self) -> None:
         self.nos: dict[int, tuple[str, dict[str, str]]] = {
