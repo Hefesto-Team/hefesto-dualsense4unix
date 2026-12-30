@@ -585,7 +585,7 @@
   {
    "o_que": "o soluço do nó da háptica não manda silêncio ao motor enquanto o jogo pede vibração",
    "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
-   "de": "        if pede and not sente:\n",
+   "de": "        if not sente and self._o_motor_vai_pelo_som():\n",
    "para": "        if False:\n",
    "antigos": []
   },
@@ -700,8 +700,8 @@
   {
    "o_que": "no rádio, a falha longa do nó devolve o motor aos bytes",
    "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
-   "de": "            self._a_haptica_mudou(saiu=False)\n        return None\n",
-   "para": "            pass\n        return None\n",
+   "de": "            self._a_haptica_mudou(saiu=False)\n        if agora - quando",
+   "para": "            pass\n        if agora - quando",
    "antigos": []
   },
   {
@@ -731,6 +731,13 @@
    "de": "        self._cobertos -= 1\n        return True\n",
    "para": "        return False\n",
    "antigos": []
+  },
+  {
+   "o_que": "no rádio, a ponte segue cobrindo a falha enquanto o motor volta aos bytes",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
+   "de": "        if bloco is not None and self._a_ponte_tira_dos_bytes():\n",
+   "para": "        if bloco is not None:\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -740,7 +747,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 385309,
+  "valor": 385435,
   "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. Em 26/12 entraram os três testes da escuta dos motores, que dizem quando o jogo manda a háptica, e as conferências do piso, da vibração tirada do som e da releitura. Em 27/12, os três testes do destino que a saída diz ao Proton e do fluxo que volta ou se encerra com ela.; Em 26/12/2026, o caso do efeito guardado no computador que só toca no jogo em que foi escolhido: 358590 letras. Em 27/12, o kernel de mentira que recusa o cano maior somou 570. Em 28/12, o teste do ganho que não passa do teto do aparelho quando o jogo manda a vibração forte. Em 28/12, também o teste do pedido de vibração da tela que vai pelo som quando o som do jogo ocupa os motores. Em 29/12, os quatro testes do motor que só sai dos bytes quando a vibração já saiu pela ponte, e que volta a eles quando a ponte cede a vez. Também em 29/12, os três testes do nó da háptica que segue a porta que sai, com o pad refeito e com a ponte calada, e o da passagem dos bytes para o som, no cabo e no rádio, com o da vibração que só vai pela ponte depois de firme. Em 30/12, o da ponte que cobre a falha curta do nó e devolve a longa aos bytes, e o caso da escrita presa do tocador. No mesmo dia, os dois da ponte que cobre o atraso do gravador sem acumular no controle."
  }
 }

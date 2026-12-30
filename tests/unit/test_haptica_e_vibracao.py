@@ -9808,20 +9808,22 @@ def test_a_ponte_cobre_a_falha_curta_do_no_e_devolve_a_longa_aos_bytes() -> None
     )
 
     def vibra() -> bool:
-        return bool(bomba.um_report()) and bomba._com_vibracao is not None
+        return bool(bomba.um_report())
 
     bomba.a_haptica_saiu = True
     assert vibra()
     quadro[0] = vazio
     comeco = agora[0]
     while vibra():
-        assert not avisos and agora[0] - comeco < 1
+        assert agora[0] - comeco < 1
+        assert (bomba._com_vibracao is None) is bool(avisos)
+        assert (bomba._o_estado_do_quadro(b"x") is None) is bool(avisos)
     assert agora[0] - comeco == pytest.approx(0.32, abs=0.03)
-    while not avisos:
-        assert not vibra() and agora[0] - comeco < 1
-    assert not bomba.a_haptica_saiu
+    assert avisos == [pytest.approx(comeco + 0.18, abs=0.03)] and not bomba.a_haptica_saiu
+    assert not vibra() and not vibra()
 
     bomba.a_haptica_saiu, pede[0] = True, False
+    vibra()
     assert not vibra()
     pede[0], agora[0] = True, agora[0] + 5
     for _ in range(5):
@@ -9830,6 +9832,7 @@ def test_a_ponte_cobre_a_falha_curta_do_no_e_devolve_a_longa_aos_bytes() -> None
     quadro[0] = cheio
     assert vibra()
     quadro[0], pede[0] = vazio, False
+    vibra()
     for _ in range(af.BLOCOS_DA_CAUDA_DA_HAPTICA):
         assert not vibra()
 
