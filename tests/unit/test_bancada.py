@@ -2359,6 +2359,14 @@ def _tela_ir(tmp_path, html):
     return {p.id.split("|")[-1].split("#")[0]: p for p in pecas}, casa
 
 
+def test_tela_o_voltar_ao_padrao_se_mede_com_a_edicao_de_outro_caminho(tmp_path):
+    dentro = "".join(f"<button data-gesto=g{n} onclick=p.append(1)>a</button>" for n in range(5))
+    pecas, _ = _tela_ir(tmp_path, f"""<p id=p></p><button id=face onclick="m.remove();f.hidden=0">a</button><div id=f hidden>{dentro}</div>
+<div id=m><button id=abre onclick="q.hidden=0">a</button><p id=q hidden><button data-gesto=edita onclick="t.textContent='b'">a</button></p>
+<p id=t>a</p><button id=volta onclick="t.textContent='a'">Padrão</button></div>""")
+    assert (pecas["volta"].classe, pecas["volta"].porque[:9]) == (tela.RESPONDEU, "só depois"), pecas["volta"]
+
+
 def test_tela_o_robo_acusa_a_peca_muda(tmp_path):
     pecas, casa = _tela_ir(tmp_path, TELA_BOA)
     assert {n for n, p in pecas.items() if p.classe == tela.RESPONDEU} == {

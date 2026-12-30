@@ -649,17 +649,19 @@ class Explorador:
         if "padrão" in peca.texto.lower():
             de_dentro = [(*p.caminho, p.id) for p in self.pecas if p.pagina == peca.pagina and p.caminho and p.gesto and p.tipo != "aba"
                          and p.classe == RESPONDEU and not self.casa.perigo(p.pagina, p.gesto)]
-            antes = [(v["id"],) for v in vizinhas[:12]] + de_dentro[:4]
+            por_caminho = [[d for d in de_dentro if d[0] == raiz][:4] for raiz in dict.fromkeys(d[0] for d in de_dentro)]
+            antes = [(v["id"],) for v in vizinhas[:12]] + [d for ds in por_caminho[:4] for d in ds]
         for gestos in antes:
             for vizinha in gestos:
                 feito = yield ("js", chamar("agir", vizinha, None, False))
                 if not feito["fez"]:
                     break
                 yield ("espera", 700)
-            if not feito["fez"]:
-                continue
             outra = Peca(peca.pagina, peca.id, peca.tipo, peca.gesto, peca.texto)
-            if (yield from self.agir(outra, crua)) and outra.classe in (RESPONDEU, RECUSOU):
+            if not feito["fez"] or not (yield from self.agir(outra, crua)):
+                yield from self._abrir(peca.pagina, peca.caminho)
+                continue
+            if outra.classe in (RESPONDEU, RECUSOU):
                 peca.classe, peca.onde, peca.em_ms, peca.disparou = outra.classe, outra.onde, outra.em_ms, outra.disparou
                 peca.porque = f"só depois de mexer em {gestos[-1]}"
                 return
