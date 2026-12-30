@@ -8740,8 +8740,9 @@ def test_o_separador_faz_uma_conta_por_relatorio_e_o_som_e_o_de_antes(
 ) -> None:
     np = pytest.importorskip("numpy")
     feitas = {"rfft": 0, "irfft": 0}
-    for nome in feitas:
-        def contar(*a: Any, _nome: str = nome, _conta: Any = getattr(np.fft, nome), **k: Any) -> Any:
+    contas = {nome: getattr(np.fft, nome) for nome in feitas}
+    for nome, conta in contas.items():
+        def contar(*a: Any, _nome: str = nome, _conta: Any = conta, **k: Any) -> Any:
             feitas[_nome] += 1
             return _conta(*a, **k)
         monkeypatch.setattr(np.fft, nome, contar)

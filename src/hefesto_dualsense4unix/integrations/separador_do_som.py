@@ -351,12 +351,6 @@ class SeparadorDoSom:
         self._saida = pronto[:, tamanho:]
         return pronto[:, :tamanho]
 
-    def separar(self, *sinais: Any, canais_da_mascara: int = 1) -> list[Any]:
-        if not sinais:
-            return []
-        da_mascara = max(1, min(int(canais_da_mascara), len(sinais)))
-        return list(self._separar(_np().vstack(sinais).astype(float), da_mascara))
-
     def processar(self, pcm: bytes) -> bytes:
         np = _np()
         quadro = 2 * self.canais
