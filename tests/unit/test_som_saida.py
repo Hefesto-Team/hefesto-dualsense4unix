@@ -3803,12 +3803,16 @@ class _SourceEspia:
         self.taxa_hz = bt.MIC_TAXA_HZ
         self.canais = bt.MIC_CANAIS
         self.parada = False
+        self.ouvida = "IDLE"
 
     def iniciar(self) -> bool:
         return True
 
     def parar(self) -> None:
         self.parada = True
+
+    def estado(self) -> str:
+        return self.ouvida
 
 
 @pytest.fixture
@@ -3908,6 +3912,53 @@ def test_o_supervisor_delega_o_canal_do_radio_a_ponte() -> None:
     assert canal.canal_de_pe(_P1_S15) is da_ponte
     assert da_ponte.descricao == _mic(3)
     assert da_ponte.parada is False
+
+
+@_CANAL_LIMPO
+@pytest.mark.parametrize("pelo_radio", [True, False])
+def test_o_microfone_nao_troca_de_rotulo_com_alguem_ouvindo(pelo_radio: bool) -> None:
+    ponte = _PonteFalsa(_P3_S15)
+    sub = bt_mic.BtMicSubsystem()
+    sub._gerenciador = SimpleNamespace(pontes={"/dev/hidraw9": ponte} if pelo_radio else {})
+    antes = _abrir(_P3_S15, _mic(1))
+    antes.ouvida = "RUNNING"
+    assert sub._renomear_os_canais_velhos() == []
+    assert canal.canal_de_pe(_P3_S15) is antes and not antes.parada and ponte.chamada == 0
+    antes.ouvida = "IDLE"
+    assert sub._renomear_os_canais_velhos() == [_P3_S15]
+    assert ponte.chamada == int(pelo_radio)
+
+
+@_CANAL_LIMPO
+@pytest.mark.parametrize("pelo_radio", [True, False])
+def test_o_microfone_espera_o_lugar_e_sem_lugar_nasce_no_prazo(
+        monkeypatch: pytest.MonkeyPatch, pelo_radio: bool) -> None:
+    agora = [100.0]
+    monkeypatch.setattr(bt_mic, "time", SimpleNamespace(monotonic=lambda: agora[0]))
+    nos = [SimpleNamespace(uniq=u, caminho=u) for u in _ASSENTOS_DE_AGORA]
+    ger = SimpleNamespace(pontes={}, reconciliar=lambda nos: ger.pontes.update(
+        (no.caminho, no) for no in nos))
+    sub = bt_mic.BtMicSubsystem()
+    monkeypatch.setattr(sub, "_abrir_os_canais_do_cabo", lambda us: sub._canais_do_cabo.update(
+        dict.fromkeys(us, "")))
+    monkeypatch.setattr(sub, "uniqs_na_mesa", lambda: set(_ASSENTOS_DE_AGORA))
+
+    def de_pe() -> set[str]:
+        if pelo_radio:
+            sub._reconciliar_as_pontes(ger, nos)
+            return set(ger.pontes)
+        sub._reconciliar_o_cabo([])
+        return set(sub._canais_do_cabo)
+
+    del _NUMERADOR[_P3_S15], _NUMERADOR[_P1_S15]
+    assert de_pe() == {_P2_S15, _P4_S15}, "nasceu sem número"
+    assert sub._ate_a_proxima_volta() <= mod.OLHAR_O_NUMERO_S
+    _NUMERADOR[_P3_S15] = 3
+    assert de_pe() == {_P2_S15, _P4_S15, _P3_S15}
+    _NUMERADOR.clear()
+    assert de_pe() == {_P2_S15, _P4_S15, _P3_S15}
+    agora[0] += mod.ESPERA_DO_NUMERO_S
+    assert de_pe() == set(_ASSENTOS_DE_AGORA)
 
 
 @_CANAL_LIMPO

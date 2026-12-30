@@ -5,6 +5,7 @@ import contextlib
 import os
 import subprocess
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
@@ -12,6 +13,10 @@ from typing import TYPE_CHECKING, Any
 
 from hefesto_dualsense4unix.core.relogio_da_conexao import MICROFONE, RELOGIO
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
+from hefesto_dualsense4unix.daemon.subsystems.alto_falante import (
+    ESPERA_DO_NUMERO_S,
+    OLHAR_O_NUMERO_S,
+)
 from hefesto_dualsense4unix.daemon.subsystems.base import numero_do_assento_na_mesa
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.prazo import no_prazo
@@ -356,6 +361,7 @@ class BtMicSubsystem:
         self._ouvinte_anterior: Any = None
         self._backend: Any = None
         self._canais_do_cabo: dict[str, str] = {}
+        self._sem_numero_ate: dict[str, float] = {}
         self._de_pe_antes: frozenset[str] = frozenset()
         self._motivo = ""
         self._laco: asyncio.AbstractEventLoop | None = None
@@ -720,8 +726,27 @@ class BtMicSubsystem:
         for uniq in canal_do_microfone.acertar_o_padrao_da_voz():
             logger.info("bt_mic_padrao_acompanha_a_voz", uniq=uniq)
 
+    def _espera_o_numero(self, uniq: str) -> bool:
+        from hefesto_dualsense4unix.integrations.dualsense_bt_audio import o_assento_ainda_vem
+
+        chave = norm_mac(uniq) or ""
+        if not o_assento_ainda_vem(uniq):
+            self._sem_numero_ate.pop(chave, None)
+            return False
+        agora = time.monotonic()
+        return agora < self._sem_numero_ate.setdefault(chave, agora + ESPERA_DO_NUMERO_S)
+
+    def _ate_a_proxima_volta(self) -> float:
+        agora = time.monotonic()
+        esperam = any(t > agora for t in self._sem_numero_ate.values())
+        return min(OLHAR_O_NUMERO_S if esperam else RECONCILIA_S, _ate_a_proxima_varredura())
+
     def _reconciliar_as_pontes(self, gerenciador: Any, nos: Any) -> None:
-        gerenciador.reconciliar(self.alvos(nos))
+        de_pe = getattr(gerenciador, "pontes", None) or ()
+        gerenciador.reconciliar([
+            no for no in self.alvos(nos)
+            if no.caminho in de_pe or not self._espera_o_numero(str(no.uniq))
+        ])
         for uniq in getattr(gerenciador, "pontes", None) or ():
             RELOGIO.marcar(uniq, MICROFONE)
 
@@ -796,7 +821,7 @@ class BtMicSubsystem:
         self._registro.novidade.set()
 
     def _dormir(self, gerenciador: Any) -> bool:
-        if self._registro.novidade.wait(_ate_a_proxima_varredura()):
+        if self._registro.novidade.wait(self._ate_a_proxima_volta()):
             self._registro.novidade.clear()
         return self._parar.is_set() or gerenciador.dormir(0.0)
 
@@ -809,6 +834,7 @@ class BtMicSubsystem:
         )
 
         presentes = do_radio | self.uniqs_na_mesa()
+        self._sem_numero_ate = {u: t for u, t in self._sem_numero_ate.items() if u in presentes}
         self._registro.esquecer_ausentes(presentes)
         esquecer_a_espera_de_quem_saiu(presentes)
 
@@ -823,7 +849,8 @@ class BtMicSubsystem:
         for uniq in list(self._canais_do_cabo):
             if uniq not in querem:
                 self._fechar_o_canal_do_cabo(uniq)
-        faltam = sorted(u for u in querem if u not in self._canais_do_cabo)
+        faltam = sorted(
+            u for u in querem if u not in self._canais_do_cabo and not self._espera_o_numero(u))
         if faltam:
             self._abrir_os_canais_do_cabo(faltam)
 
@@ -948,6 +975,18 @@ class BtMicSubsystem:
         return list(varredor.varrer(querem=querem, de_pe=self._nomes_de_pe()))
 
 
+    @staticmethod
+    def _alguem_ouve_o_canal(uniq: str) -> bool:
+        from hefesto_dualsense4unix.integrations import canal_do_microfone
+        from hefesto_dualsense4unix.integrations.dualsense_bt_audio import ESTADO_COM_OUVINTE
+        from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
+
+        ler = getattr(canal_do_microfone.canal_de_pe(uniq), "estado", None)
+        if not callable(ler):
+            return False
+        return RETRATO.chegou_alguem_em() is not None or (
+            str(ler() or ESTADO_COM_OUVINTE).upper() == ESTADO_COM_OUVINTE)
+
     def _renomear_os_canais_velhos(self) -> list[str]:
         from hefesto_dualsense4unix.integrations import canal_do_microfone
         from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
@@ -967,8 +1006,9 @@ class BtMicSubsystem:
                 renomear = getattr(ponte, "renomear_a_source", None)
                 if not callable(renomear):
                     continue
+                dela = str(getattr(ponte, "uniq_do_canal_proprio", "") or "")
                 try:
-                    mexeu = bool(renomear())
+                    mexeu = not self._alguem_ouve_o_canal(dela) and bool(renomear())
                 except Exception:  # pragma: no cover
                     logger.debug("bt_mic_ponte_nao_renomeou", exc_info=True)
                     continue
@@ -980,6 +1020,8 @@ class BtMicSubsystem:
                 if mexeu and proprio:
                     renomeados.append(proprio)
         for uniq in sorted(set(canal_do_microfone.de_pe()) - das_pontes):
+            if self._alguem_ouve_o_canal(uniq):
+                continue
             try:
                 antes = canal_do_microfone.canal_de_pe(uniq)
                 no_ar = getattr(antes, "descricao", "")
