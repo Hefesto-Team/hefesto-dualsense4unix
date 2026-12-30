@@ -75,6 +75,20 @@ def test_mapa_o_evento_sem_a_ancora_para_o_gerador(monkeypatch: pytest.MonkeyPat
         list(mapa._da_maquina())
 
 
+def test_mapa_a_conta_dos_controles_se_le_depois_da_troca_de_modo() -> None:
+    velhas, trocas = [], 0
+    for cenario in (ler_cenario(a) for a in sorted((CASA_RAIZ / "scripts/bancada/cenarios").glob("*.json"))):
+        aberto = trocou = False
+        for item in cenario.roteiro:
+            if isinstance(item, Passo):
+                aberto = item.faz == "jogo.abre" or (aberto and item.faz != "jogo.fecha")
+                trocas += item.faz == "servico.modo" and aberto
+                trocou = item.faz == "servico.modo" and aberto
+            elif trocou and item.canal == "jogo.le":
+                velhas.append(cenario.id)
+    assert trocas and not velhas, f"a espera aceita a conta de antes da troca: {sorted(set(velhas))}"
+
+
 @pytest.mark.parametrize("ordem", ["conferir", "gerar"])
 @pytest.mark.parametrize("passo", [-1, 0, 1])
 def test_mapa_a_catraca_so_desce(

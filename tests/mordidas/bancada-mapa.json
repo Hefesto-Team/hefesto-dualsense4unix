@@ -432,6 +432,13 @@
    "de": "\"haptica sente.vibra\", valores={\"metodo\"",
    "para": "\"haptica\", valores={\"metodo\"",
    "antigos": []
+  },
+  {
+   "o_que": "a conta dos controles do jogo se lê depois da troca de modo, e não a de antes dela",
+   "arquivo": "scripts/bancada/cenarios/jogo-troca-de-modo-com-4-e-cada-um-segue-no-seu.json",
+   "de": "  {\"canal\": \"ipc.modo\", \"igual\": \"nativo\", \"ate_s\": 10},\n  {\"faz\": \"servico.modo\", \"valores\": {\"modo\": \"xbox\"}},\n  {\"canal\": \"ipc.modo\", \"igual\": \"xbox\", \"ate_s\": 10},\n  {\"faz\": \"tempo.passa\", \"por_s\": 1.0},\n",
+   "para": "  {\"canal\": \"ipc.modo\", \"igual\": \"nativo\", \"ate_s\": 10},\n  {\"faz\": \"servico.modo\", \"valores\": {\"modo\": \"xbox\"}},\n  {\"canal\": \"ipc.modo\", \"igual\": \"xbox\", \"ate_s\": 10},\n",
+   "antigos": []
   }
  ]
 }
