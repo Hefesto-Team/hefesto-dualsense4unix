@@ -1014,6 +1014,13 @@
    "de": "np.zeros((self.canais, self._cauda + sobra % self._salto))",
    "para": "np.zeros((self.canais, self._cauda))",
    "antigos": []
+  },
+  {
+   "o_que": "o separador nasce sem a cauda da janela, e o som sai dois saltos mais tarde",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/separador_do_som.py",
+   "de": "        self._entrada = np.zeros((self.canais, self._cauda))\n",
+   "para": "        self._entrada = np.zeros((self.canais, 0))\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
