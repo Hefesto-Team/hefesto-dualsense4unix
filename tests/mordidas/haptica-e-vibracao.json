@@ -643,7 +643,10 @@
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
    "de": "        return {u for u, t in self._na_passagem.items() if t > limite}\n",
    "para": "        return {u for u, t in self._na_passagem.items() if t < limite}\n",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_haptica_e_vibracao.py::test_no_cabo_o_motor_so_sai_dos_bytes_com_o_portao_aberto_ha_um_tempo"
+   ]
   },
   {
    "o_que": "na passagem, o som da vibração já toca enquanto os bytes ainda mandam",
