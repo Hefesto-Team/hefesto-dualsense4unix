@@ -402,7 +402,7 @@ def _conferir_o_mangohud(monkeypatch, dias):
 
 @_com_lar_i3
 @pytest.mark.parametrize(("dias", "quarentena", "sozinha"), [
-    (1, 3, False), (4, 3, True), (1, 0, True), (0.01, 3, False)])
+    (13, 3, False), (13, 0, False), (15, 3, True), (15, 20, False)])
 def test_a_subida_automatica_espera_a_quarentena_e_a_janela_nao(
         monkeypatch, dias, quarentena, sozinha):
     at.gravar_a_escolha(at.Escolha(sozinho=True, quarentena=quarentena))
@@ -417,11 +417,37 @@ def test_a_subida_automatica_espera_a_quarentena_e_a_janela_nao(
 
 
 @_com_lar_i3
-def test_a_quarentena_de_fabrica_e_de_tres_dias_e_mora_no_atualizador_json():
-    assert at.ler_a_escolha().quarentena == 3
-    at.gravar_a_escolha(at.Escolha(quarentena=0))
-    assert at.ler_a_escolha().quarentena == 0
-    assert json.loads((at._config() / at.ARQUIVO_DA_ESCOLHA).read_text())["quarentena"] == 0
+def test_a_quarentena_e_de_14_dias_e_a_guardada_menor_se_le_como_14():
+    assert at.ler_a_escolha().quarentena == 14
+    for guardada, lida in ((3, 14), (0, 14), (None, 14), ("x", 14), (20, 20)):
+        at._gravar_json(at._config() / at.ARQUIVO_DA_ESCOLHA, {"quarentena": guardada})
+        assert at.ler_a_escolha().quarentena == lida
+
+
+A_REGRA_E_UMA = "D-3012-TODA-PECA-ESPERA-OS-MESMOS-14-DIAS-E-A-SEM-DATA-NAO-SOBE-SOZINHA"
+
+
+@_com_lar_i3
+@pytest.mark.parametrize(("dias", "sobe"), [(None, False), (13.99, False), (14.01, True)])
+def test_toda_peca_espera_os_mesmos_14_dias_e_a_sem_data_so_sobe_no_clique(
+        monkeypatch, dias, sobe):
+    at._gravar_json(at._config() / at.ARQUIVO_DA_ESCOLHA,
+                    {"sozinho": True, "dias": 7, "quarentena": 3})
+    nova = at.Versoes("1", "2", publicada_em=0.0 if dias is None else AGORA - dias * at.DIA_S)
+    lista = [dataclasses.replace(p, versoes=lambda _rede: nova) for p in pa.registro()]
+    todas = [p.id for p in lista]
+    assert {"nvidia", "kernel", "sistema", "python", "hefesto", "proton"} <= set(todas)
+    monkeypatch.setattr(at, "pecas", lambda: lista)
+    soltas: list[str] = []
+    for vigia in (at._conferir_e_soltar, lambda soltar_, agora: at.conferir_sem_a_janela(
+            soltar_=soltar_, agora=agora, jogo_aberto=lambda: False)):
+        soltas.clear()
+        (at._estado() / at.ARQUIVO_DA_CONFERENCIA).unlink(missing_ok=True)
+        assert vigia(lambda ids: bool(soltas.extend(ids)), lambda: AGORA)
+        assert soltas == (todas if sobe else []), A_REGRA_E_UMA
+        assert at.novas(at.ler_a_conferencia()) == todas
+    vista = gestos._com_a_escolha(at.ler_a_conferencia(), at.ler_a_escolha(), agora=AGORA)
+    assert ("Sobe sozinha em" in tela.html_do_mapa(vista)) is (dias == 13.99)
 
 
 @_com_lar_i3
@@ -436,7 +462,7 @@ def test_o_vigia_solta_a_fila_sozinha_e_o_rodar_leva_o_corte(monkeypatch):
     monkeypatch.setattr(at, "rodar", lambda ids, **kw: recebido.update(kw, ids=ids) or 0)
     at.main(["--rodar", "--sozinha", "python"])
     assert recebido["ids"] == ["python"]
-    assert recebido["corte"] == pytest.approx(time.time() - 3 * at.DIA_S, abs=60)
+    assert recebido["corte"] == pytest.approx(time.time() - 14 * at.DIA_S, abs=60)
     at.main(["--rodar", "python"])
     assert recebido["corte"] is None
 

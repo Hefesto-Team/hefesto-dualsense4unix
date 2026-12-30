@@ -38,8 +38,7 @@ def _com_a_escolha(conferencia: dict[str, Any], escolha: at.Escolha,
                 publicada = float(item.get("publicada_em") or 0)
             except (TypeError, ValueError):
                 publicada = 0.0
-            sobe = (at.sobe_sozinha_em(publicada, escolha, str(item.get("id")))
-                    if escolha.sozinho and marcada else 0.0)
+            sobe = at.sobe_sozinha_em(publicada, escolha) if escolha.sozinho and marcada else 0.0
             idade = {"idade_dias": max(0, int((momento - publicada) // at.DIA_S)),
                      "sobe_em": sobe if sobe > momento else 0.0} if publicada > 0 else {}
             pecas.append({**item, "marcada": marcada and item.get("volta", 1) == 1,

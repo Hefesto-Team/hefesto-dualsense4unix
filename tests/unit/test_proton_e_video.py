@@ -1594,38 +1594,35 @@ def test_o_vigia_da_steam_e_o_do_atualizador_dao_a_mesma_resposta(
         assert "espera_o_gesto GE-Proton11-13-x86_64" in subida["passo"]("--atualizar")
 
 
-@pytest.mark.parametrize("quarentena", [0, 3])
 @pytest.mark.parametrize(("publicada_ha", "sobe"), [(13, False), (14 + UM_MINUTO, True)])
-def test_a_fila_sozinha_segura_o_proton_14_dias_e_o_sistema_segue_no_prazo_geral(
-        subida: dict[str, Any], monkeypatch: pytest.MonkeyPatch, quarentena: int,
+def test_a_fila_sozinha_segura_o_proton_e_as_outras_pecas_nos_mesmos_14_dias(
+        subida: dict[str, Any], monkeypatch: pytest.MonkeyPatch,
         publicada_ha: float, sobe: bool) -> None:
     subida["publicar"](NOVA, publicada_ha)
-    at.gravar_a_escolha(at.Escolha(sozinho=True, quarentena=quarentena))
+    at.gravar_a_escolha(at.Escolha(sozinho=True))
     recebidos: dict[str, Any] = {}
 
     def baixar(_p: at.Passo, dados: dict[str, Any]) -> None:
         recebidos.update(dados)
 
     sistema = at.Peca("sistema", "Sistema", "", "", lambda _rede: at.Versoes(
-        "1", "2", publicada_em=time.time() - (3 + UM_MINUTO) * at.DIA_S), baixar)
+        "1", "2", publicada_em=time.time() - publicada_ha * at.DIA_S), baixar)
     lista = [*_so_o_proton(), sistema]
     assert at.novas(at.conferir(lista=lista), sozinha_em=time.time()) \
-        == [*(["proton"] if sobe else []), "sistema"]
+        == (["proton", "sistema"] if sobe else [])
     na_tela = {p["id"]: p["sobe_em"] for p in gestos.conferencia_vista()["pecas"]}
-    assert na_tela == {"sistema": 0.0, "proton": 0.0 if sobe else pytest.approx(
-        time.time() + at.DIA_S, abs=60)}
+    assert na_tela == dict.fromkeys(("proton", "sistema"), 0.0 if sobe else pytest.approx(
+        time.time() + at.DIA_S, abs=60))
     desmarcada = gestos._com_a_escolha(
         at.ler_a_conferencia(), at.Escolha(sozinho=True, marcadas={"proton": False}))
-    assert not any(p["sobe_em"] for p in desmarcada["pecas"])
+    assert not any(p["sobe_em"] for p in desmarcada["pecas"] if p["id"] == "proton")
     pedida: dict[str, Any] = {}
     with monkeypatch.context() as m:
         m.setattr(at, "rodar", lambda _ids, **k: pedida.update(k) or 0)
         assert at.main(["--rodar", "--sozinha", "proton", "sistema"]) == 0
-    cortes = {k: v for k, v in pedida.items() if k.startswith("corte")}
-    assert _rodar(lista, ["proton", "sistema"], **cortes) == 0, at.ler_o_andamento()
+    assert _rodar(lista, ["proton", "sistema"], corte=pedida["corte"]) == 0, at.ler_o_andamento()
     assert _versoes_do_mapa(subida) == {NOVA if sobe else VELHA}
-    assert recebidos.get("corte") == (pytest.approx(time.time() - 3 * at.DIA_S, abs=60)
-                                      if quarentena else None)
+    assert recebidos.get("corte") == pytest.approx(time.time() - 14 * at.DIA_S, abs=60)
 
 
 @pytest.mark.parametrize("a_steam", ["fechada", "aberta no começo"])
@@ -1633,7 +1630,7 @@ def test_a_primeira_instalacao_traz_a_mais_nova_que_passou_da_quarentena(
         subida: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         a_steam: str) -> None:
     shutil.rmtree(subida["compat"])
-    subida["publicar"](NOVA, 1, _release_do_ge(subida["rede"], tmp_path, MEIO, 10))
+    subida["publicar"](NOVA, 13, _release_do_ge(subida["rede"], tmp_path, MEIO, 15))
     if a_steam != "fechada":
         monkeypatch.setattr(pp, "_steam_gate", lambda: "steam_aberta")
         assert f"espera_a_steam {MEIO}" in subida["passo"]("--atualizar")

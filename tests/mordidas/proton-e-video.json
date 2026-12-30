@@ -165,9 +165,9 @@
    "para": "    nome, url, url_da_soma = achada\n"
   },
   {
-   "o_que": "a subida sozinha do Proton espera a quarentena da versão nova",
+   "o_que": "a subida sozinha de toda peça espera os 14 dias da versão nova",
    "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
-   "de": "            and prazo_vencido(escolha, agora, peca)\n            and sobe_sozinha_em(publicada_em, escolha, peca) <= agora)\n",
+   "de": "            and prazo_vencido(escolha, agora, peca)\n            and sobe_sozinha_em(publicada_em, escolha) <= agora)\n",
    "para": "            and prazo_vencido(escolha, agora, peca))\n",
    "sairam": [
     "tests/unit/test_install_e_sistema.py::test_o_vigia_do_proton_espera_a_quarentena_e_a_janela_baixa"
@@ -199,31 +199,38 @@
    "antigos": []
   },
   {
-   "o_que": "a GE-Proton nova espera 14 dias, e não o prazo geral, antes de subir sozinha",
+   "o_que": "a quarentena guardada com menos de 14 dias se lê como 14",
    "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
-   "de": "QUARENTENA_DA_PECA = {\"proton\": 14}\n",
-   "para": "QUARENTENA_DA_PECA: dict[str, int] = {}\n",
+   "de": "max(QUARENTENA_MINIMA, min(DIAS_MAXIMO, self.quarentena))",
+   "para": "max(0, min(DIAS_MAXIMO, self.quarentena))",
    "antigos": []
   },
   {
-   "o_que": "a fila que sobe sozinha leva a cada peça o prazo dela",
+   "o_que": "a quarentena é de 14 dias para toda peça",
    "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
-   "de": "            limite = (cortes or {}).get(ident, corte)\n",
-   "para": "            limite = corte\n",
+   "de": "QUARENTENA_MINIMA = 14\n",
+   "para": "QUARENTENA_MINIMA = 3\n",
    "antigos": []
   },
   {
-   "o_que": "o recuo de quem está preso na marcada não escolhe versão nos 14 dias",
-   "arquivo": "src/hefesto_dualsense4unix/integrations/proton_pin.py",
-   "de": "peca=\"\" if primeira else \"proton\")\n",
-   "para": "peca=\"\")\n",
+   "o_que": "quem pôs à mão um prazo maior que 14 dias continua com ele",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
+   "de": "max(QUARENTENA_MINIMA, min(DIAS_MAXIMO, self.quarentena))",
+   "para": "QUARENTENA_MINIMA",
    "antigos": []
   },
   {
-   "o_que": "a versão já guardada no cache não sai da marcada antes dos 14 dias",
+   "o_que": "a fila que sobe sozinha leva a cada peça o corte dos 14 dias",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
+   "de": "            dados: dict[str, Any] = {} if corte is None else {\"corte\": corte}\n",
+   "para": "            dados: dict[str, Any] = {}\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a primeira instalação do Proton também espera os 14 dias",
    "arquivo": "src/hefesto_dualsense4unix/integrations/proton_pin.py",
-   "de": "corte_da_quarentena(agora, peca=\"proton\")",
-   "para": "corte_da_quarentena(agora)",
+   "de": "            if recuar else None)\n",
+   "para": "            if recuar and not primeira else None)\n",
    "antigos": []
   },
   {
@@ -234,31 +241,10 @@
    "antigos": []
   },
   {
-   "o_que": "a data «Sobe sozinha em» da tela conta os 14 dias da GE-Proton",
-   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/atualizacoes.py",
-   "de": "escolha, str(item.get(\"id\")))\n",
-   "para": "escolha)\n",
-   "antigos": []
-  },
-  {
-   "o_que": "quem pôs à mão um prazo maior que 14 dias continua com ele no Proton",
-   "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
-   "de": "    return max(escolha.quarentena, QUARENTENA_DA_PECA.get(peca, 0))\n",
-   "para": "    return QUARENTENA_DA_PECA.get(peca, escolha.quarentena)\n",
-   "antigos": []
-  },
-  {
-   "o_que": "a primeira instalação do Proton segue no prazo geral, sem esperar os 14 dias",
-   "arquivo": "src/hefesto_dualsense4unix/integrations/proton_pin.py",
-   "de": "peca=\"\" if primeira else \"proton\")\n",
-   "para": "peca=\"proton\")\n",
-   "antigos": []
-  },
-  {
    "o_que": "a peça desmarcada não diz na tela que sobe sozinha",
    "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/atualizacoes.py",
-   "de": "if escolha.sozinho and marcada else 0.0)\n",
-   "para": "if escolha.sozinho else 0.0)\n",
+   "de": "if escolha.sozinho and marcada else 0.0\n",
+   "para": "if escolha.sozinho else 0.0\n",
    "antigos": []
   },
   {

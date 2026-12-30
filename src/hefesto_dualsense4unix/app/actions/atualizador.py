@@ -5,13 +5,14 @@ import dataclasses
 import fcntl
 import functools
 import json
+import math
 import os
 import re
 import sys
 import threading
 import time
 import traceback
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -41,8 +42,7 @@ CANAL_PADRAO = CANAL_PUBLICADO
 DIAS_PADRAO = 7
 DIAS_MINIMO = 1
 DIAS_MAXIMO = 90
-QUARENTENA_PADRAO = 3
-QUARENTENA_DA_PECA = {"proton": 14}
+QUARENTENA_MINIMA = 14
 DIA_S = 86400.0
 ESPERA_DO_DEV_S = 30.0
 
@@ -275,12 +275,15 @@ def _girar_o_registro() -> None:
 class Escolha:
     sozinho: bool = False
     dias: int = DIAS_PADRAO
-    quarentena: int = QUARENTENA_PADRAO
+    quarentena: int = QUARENTENA_MINIMA
     marcadas: dict[str, bool] = field(default_factory=dict)
     perguntada_em: float = 0.0
     seguradas: dict[str, str] = field(default_factory=dict)
     canal: str = CANAL_PADRAO
     subiu_em: dict[str, float] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        self.quarentena = max(QUARENTENA_MINIMA, min(DIAS_MAXIMO, self.quarentena))
 
     def marcada(self, peca: Peca) -> bool:
         return bool(self.marcadas.get(peca.id, peca.marcada_por_padrao)) and peca.volta == 1
@@ -293,9 +296,9 @@ def ler_a_escolha() -> Escolha:
     except (TypeError, ValueError):
         dias = DIAS_PADRAO
     try:
-        quarentena = int(dado.get("quarentena", QUARENTENA_PADRAO))
+        quarentena = int(dado.get("quarentena", QUARENTENA_MINIMA))
     except (TypeError, ValueError):
-        quarentena = QUARENTENA_PADRAO
+        quarentena = QUARENTENA_MINIMA
     try:
         perguntada = float(dado.get("perguntada_em", 0.0) or 0.0)
     except (TypeError, ValueError):
@@ -307,7 +310,7 @@ def ler_a_escolha() -> Escolha:
     return Escolha(
         sozinho=bool(dado.get("sozinho", False)),
         dias=max(DIAS_MINIMO, min(DIAS_MAXIMO, dias)),
-        quarentena=max(0, min(DIAS_MAXIMO, quarentena)),
+        quarentena=quarentena,
         marcadas={str(k): bool(v) for k, v in marcadas.items()} if isinstance(marcadas, dict)
         else {},
         perguntada_em=perguntada,
@@ -357,21 +360,15 @@ def data_do_github(texto: str) -> float:
         return 0.0
 
 
-def dias_de_quarentena(peca: str, escolha: Escolha | None = None) -> int:
+def sobe_sozinha_em(publicada_em: float, escolha: Escolha | None = None) -> float:
     escolha = ler_a_escolha() if escolha is None else escolha
-    return max(escolha.quarentena, QUARENTENA_DA_PECA.get(peca, 0))
-
-
-def sobe_sozinha_em(publicada_em: float, escolha: Escolha | None = None,
-                    peca: str = "") -> float:
-    dias = dias_de_quarentena(peca, escolha)
-    return publicada_em + dias * DIA_S if publicada_em > 0 and dias > 0 else 0.0
+    return publicada_em + escolha.quarentena * DIA_S if publicada_em > 0 else math.inf
 
 
 def corte_da_quarentena(agora: float, escolha: Escolha | None = None,
-                        peca: str = "") -> float | None:
-    dias = dias_de_quarentena(peca, escolha)
-    return agora - dias * DIA_S if dias > 0 else None
+                        peca: str = "") -> float:
+    escolha = ler_a_escolha() if escolha is None else escolha
+    return agora - escolha.quarentena * DIA_S
 
 
 def passou_a_quarentena(publicada_em: float, corte: float | None) -> bool:
@@ -383,7 +380,7 @@ def pode_subir_sozinho(peca: str, agora: float, *, publicada_em: float = 0.0,
     escolha = ler_a_escolha() if escolha is None else escolha
     return (escolha.sozinho and escolha.marcadas.get(peca, marcada)
             and prazo_vencido(escolha, agora, peca)
-            and sobe_sozinha_em(publicada_em, escolha, peca) <= agora)
+            and sobe_sozinha_em(publicada_em, escolha) <= agora)
 
 
 def _chave_do_que_ja_esta(versoes: Versoes) -> str:
@@ -1092,7 +1089,6 @@ def rodar(
     fechar_a_steam: Callable[[], bool] = _fechar_a_steam,
     reabrir_a_steam: Callable[[], bool] = _reabrir_a_steam,
     corte: float | None = None,
-    cortes: Mapping[str, float | None] | None = None,
     maquina: Callable[[Peca], None] | None = None,
     inibidor: Callable[[str], AbstractContextManager[None]] | None = None,
 ) -> int:
@@ -1181,8 +1177,7 @@ def rodar(
                 andamento.gravar()
 
         def _vez_nova(ident: str) -> _Vez:
-            limite = (cortes or {}).get(ident, corte)
-            dados: dict[str, Any] = {} if limite is None else {"corte": limite}
+            dados: dict[str, Any] = {} if corte is None else {"corte": corte}
             return _Vez(dados=dados, antes=ler_as_anteriores().get(ident))
 
         def _recolher_o_pedido_de_tentar() -> None:
@@ -1430,12 +1425,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         pedido = [a for a in args[1:] if a != "--sozinha"]
         meio = pedido.index("--reinstalar") if "--reinstalar" in pedido else len(pedido)
         ids, reinstalar = pedido[:meio], pedido[meio + 1:]
-        momento, sozinha = time.time(), "--sozinha" in args[1:]
-        corte = corte_da_quarentena(momento) if sozinha else None
-        cortes = {peca: corte_da_quarentena(momento, peca=peca)
-                  for peca in QUARENTENA_DA_PECA if sozinha}
+        corte = corte_da_quarentena(time.time()) if "--sozinha" in args[1:] else None
         try:
-            return rodar(ids, reinstalar=reinstalar, corte=corte, cortes=cortes,
+            return rodar(ids, reinstalar=reinstalar, corte=corte,
                          maquina=conferir_a_maquina, inibidor=segurar_o_desligar)
         except Exception as erro:
             _a_fila_caiu(erro)
