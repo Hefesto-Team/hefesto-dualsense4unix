@@ -2294,7 +2294,7 @@ TELA_QUE_MUDA = """<button id=vivo data-gesto=apagar>a<p id=p>a</p><button id=li
 <div data-dica="Duplo clique" ondblclick=p.append(4)>a<b id=duplo data-gesto=x style=pointer-events:none>a</b></div><script>e=sessionStorage;s.hidden=e.a</script>"""
 TELA_RUIM = """<div style="height:3000px"></div>
 <div id=mod-janela><i class=cv-aceso>y</i></div><p class="btn vermelho" style="color:rgb(230,30,30)">x</p><p>A mesa</p>
-<div data-controle="p1" style="--plastico:#3366cc;--border-forte:#888888;border:1px solid rgb(9, 9, 9)">
+<b translate=no><i>disconnected</i></b><div data-controle="p1" style="--plastico:#3366cc;--border-forte:#888888;border:1px solid rgb(9, 9, 9)">
 <i class=cv-aceso>x</i></div>"""
 
 

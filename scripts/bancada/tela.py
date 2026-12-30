@@ -341,7 +341,7 @@ MAOS = r"""
       const n = anda.currentNode, el = n.parentElement;
       if(!el || /^(SCRIPT|STYLE|TEMPLATE|OPTION)$/.test(el.tagName) || el.closest('.log') || !presente(el)) continue;
       const t = n.nodeValue.replace(/\s+/g, ' ').trim();
-      if(t) fora.push({em: dono(el), texto: t});
+      if(t) fora.push({em: dono(el), texto: t, intacto: !!el.closest('[translate="no"]')});
     }
     for(const el of document.querySelectorAll('[title],[data-hef-dica],[data-dica],[placeholder],[aria-label]')){
       if(!presente(el)) continue;
@@ -836,7 +836,7 @@ def julgar_invariantes(lido: Mapping[str, Any], textos: Sequence[Mapping[str, An
                        banida: Callable[[str], str | None], apertadas: frozenset[str] = frozenset()) -> list[str]:
     fora = [f"rolagem vertical: sobram {lido['rolagem']} px"] if lido["rolagem"] > 1 else []
     fora += [f"vermelho: {v}" for v in dict.fromkeys(lido["vermelhos"])]
-    fora += [f"palavra proibida «{p}» em «{t['texto'][:60]}»" for t in textos if (p := banida(t["texto"]))]
+    fora += [f"palavra proibida «{p}» em «{t['texto'][:60]}»" for t in textos if not t.get("intacto") and (p := banida(t["texto"]))]
     fora += [f"dado de exemplo: {e}" for e in exemplos]
     fora += [f"peça acesa sem aperto: {a}" for a in lido["acesas"] if a.split(" ")[0] not in apertadas]
     por_dono: dict[str, list[Mapping[str, str]]] = {}
