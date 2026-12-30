@@ -2883,6 +2883,18 @@ def test_o_cano_so_cresce_com_ciclo_perdido_e_ate_caber_o_ciclo(
                 assert tocador._escrever(9, bytes(7680)) == ""
         assert kernel.tamanho == tocador._caminho.cano == tamanho
         assert (tocador.o_som_falhou_em > 0) is (tamanho > 4096)
+    presa = []
+
+    def prende(*_a: Any, **_k: Any) -> str:
+        for espera in (dura, dura):
+            agora[0] += espera
+            presa.append(tocador.o_som_falhou_em == agora[0])
+        return ""
+
+    monkeypatch.setattr(eh, "escrever_o_bloco", prende)
+    agora[0] += 9
+    tocador._escrever(9, bytes(7680))
+    assert presa == [False, True] and tocador.o_som_falhou_em < agora[0] + 9
     assert bool(kernel.recusas) is (teto < 32768)
 
 
@@ -9779,6 +9791,47 @@ def test_o_soluco_do_no_nao_cala_o_motor_enquanto_o_jogo_pede_vibracao(pede: boo
         if report:
             picos.append(bomba._com_vibracao is not None)
     assert picos and all(picos) is pede
+
+
+def test_a_ponte_cobre_a_falha_curta_do_no_e_devolve_a_longa_aos_bytes() -> None:
+    cheio, vazio = struct.pack("<4h", 0, 0, 20000, -20000), bytes(8)
+    agora, pede, quadro, avisos = [100.0], [True], [cheio], []
+
+    def haptica(_n: int) -> bytes:
+        agora[0] += 0.02
+        return quadro[0] * af.QUADROS_POR_BLOCO_HAPTICO
+
+    bomba = af.BombaDeSomPeloRadio(
+        fonte=lambda n: bytes(n), fonte_haptica=haptica, relogio=lambda: agora[0],
+        leva_a_haptica=True, so_com_sinal=True, pede_vibracao=lambda: pede[0],
+        ao_sair_a_haptica=lambda: avisos.append(agora[0]),
+    )
+
+    def vibra() -> bool:
+        return bool(bomba.um_report()) and bomba._com_vibracao is not None
+
+    bomba.a_haptica_saiu = True
+    assert vibra()
+    quadro[0] = vazio
+    comeco = agora[0]
+    while vibra():
+        assert not avisos and agora[0] - comeco < 1
+    assert agora[0] - comeco == pytest.approx(0.32, abs=0.03)
+    while not avisos:
+        assert not vibra() and agora[0] - comeco < 1
+    assert not bomba.a_haptica_saiu
+
+    bomba.a_haptica_saiu, pede[0] = True, False
+    assert not vibra()
+    pede[0], agora[0] = True, agora[0] + 5
+    for _ in range(5):
+        assert not vibra()
+    assert bomba.a_haptica_saiu and len(avisos) == 1
+    quadro[0] = cheio
+    assert vibra()
+    quadro[0], pede[0] = vazio, False
+    for _ in range(af.BLOCOS_DA_CAUDA_DA_HAPTICA):
+        assert not vibra()
 
 
 def test_no_radio_a_vibracao_so_vai_pela_ponte_depois_de_firme() -> None:

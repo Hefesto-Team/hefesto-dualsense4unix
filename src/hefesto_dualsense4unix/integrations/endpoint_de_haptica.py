@@ -665,6 +665,8 @@ LEITURAS_ATE_A_VIA = 4
 
 CICLOS_DA_MEDIDA = 8
 
+CICLOS_ATE_PERDER = 1.6
+
 ESPERA_DO_CICLO_S = 0.002
 
 ESPERAS_DA_CONFERENCIA_S: tuple[float, ...] = (0.3, 0.7, 1.0)
@@ -1268,6 +1270,7 @@ class CicloDoServidor:
     def __init__(self) -> None:
         self._ultimo: float | None = None
         self._ciclos: deque[float] = deque(maxlen=CICLOS_DA_MEDIDA)
+        self.perde_em_s = math.inf
 
     def cano_que_falta(self, agora: float, espera_s: float, cano: int) -> int:
         if espera_s < ESPERA_DO_CICLO_S:
@@ -1279,8 +1282,9 @@ class CicloDoServidor:
         ciclo = sorted(self._ciclos)[len(self._ciclos) // 2] if self._ciclos else 0.0
         medido = len(self._ciclos) >= CICLOS_DA_MEDIDA // 2
         self._ciclos.append(passou)
+        self.perde_em_s = CICLOS_ATE_PERDER * ciclo if medido else math.inf
         cabe = cano >= 0.9 * ciclo * _TAXA * _BYTES_POR_QUADRO
-        return 0 if cabe or not medido or passou < 1.6 * ciclo else 2 * cano
+        return 0 if cabe or not medido or passou < self.perde_em_s else 2 * cano
 
 
 class CaminhoAteAVia:
@@ -1389,7 +1393,8 @@ class TocadorDoRumble:
         self._versao = versao
         self._caminho = CaminhoAteAVia()
         self._ciclo = CicloDoServidor()
-        self.o_som_falhou_em = float("-inf")
+        self._falhou_em = float("-inf")
+        self._escreve_desde = math.inf
         self._fator_do_bloco = 1.0
         self._a_via_espera: float | None = None
         self._ganho_lido: tuple[float, str, float, int] = (-LEITURA_DO_GANHO_S, "", 1.0, -1)
@@ -1890,12 +1895,20 @@ class TocadorDoRumble:
     def _escrever(self, fd: int, dados: bytes) -> str:
         self._caminho.entra(len(dados) // _BYTES_POR_QUADRO, self._fator_do_bloco)
         comecou = self._relogio()
+        self._escreve_desde = comecou
         falha = escrever_o_bloco(fd, dados, self._fim, self._relogio, continuar_no_cheio=True)
+        self._escreve_desde = math.inf
         if not falha:
             self._caminho.entrou(self._relogio() - comecou)
             self._dizer_que_a_via_sobe()
             self._dar_folga_ao_cano(fd, comecou)
         return falha
+
+    @property
+    def o_som_falhou_em(self) -> float:
+        agora = self._relogio()
+        presa = agora - self._escreve_desde > self._ciclo.perde_em_s
+        return agora if presa else self._falhou_em
 
     def _dar_folga_ao_cano(self, fd: int, comecou: float) -> None:
         agora = self._relogio()
@@ -1905,7 +1918,7 @@ class TocadorDoRumble:
         with contextlib.suppress(OSError):
             fcntl.fcntl(fd, getattr(fcntl, "F_SETPIPE_SZ", 1031), cano)
             self._caminho.cresceu(fd)
-            self.o_som_falhou_em = agora
+            self._falhou_em = agora
             logger.info("haptica_fina_cano_cresceu", controle=self.marca, cano=self._caminho.cano)
 
     def _conferir_o_destino(self, proc: Any, sink: str) -> None:

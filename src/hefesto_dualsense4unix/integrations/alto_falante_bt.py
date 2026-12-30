@@ -453,6 +453,7 @@ BLOCOS_DA_CAUDA_DA_HAPTICA = 8
 CEDIDOS_QUE_CALAM_A_HAPTICA = 4
 O_SOM_DO_MOTOR_FIRMA_S = 0.3
 FALHA_DO_SOM_DO_MOTOR_S = 0.06
+FALHA_QUE_A_PONTE_COBRE_S = 0.3
 
 
 def degrau_que_cabe(bytes_dos_blocos: int, *, com_som: bool) -> int:
@@ -1399,6 +1400,8 @@ class BombaDeSomPeloRadio:
         self._com_vibracao: bytes | None = None
         self._cedidos_da_haptica = 0
         self._som_do_motor = (float("-inf"), float("-inf"))
+        self._ultimo_do_motor = (b"", float("-inf"))
+        self._o_motor_falha_desde: float | None = None
 
     def pedir_a_troca_da_haptica(
         self, fonte: Callable[[int], bytes] | None
@@ -1625,18 +1628,40 @@ class BombaDeSomPeloRadio:
             return None
         if not self._o_som_do_motor_firmou(haptico):
             return None
-        if not self.so_com_sinal or pico_do_bloco(haptico) > PICO_QUE_NAO_SE_SENTE:
+        pede = self.pede_vibracao is not None and self.pede_vibracao()
+        sente = pico_do_bloco(haptico) > PICO_QUE_NAO_SE_SENTE
+        if pede and not sente:
+            return self._o_bloco_que_cobre_a_falha()
+        self._o_motor_falha_desde = None
+        if sente:
+            self._ultimo_do_motor = (haptico, self._relogio())
+        if not self.so_com_sinal or sente:
             self._cauda_da_haptica = BLOCOS_DA_CAUDA_DA_HAPTICA
         if self._cauda_da_haptica > 0 and haptico.count(0) < len(haptico):
             self._cauda_da_haptica -= 1
             self._haptica_com_sinal = True
             return haptico
-        if self.pede_vibracao is not None and self.pede_vibracao():
-            return None
         if self._haptica_com_sinal or not self.so_com_sinal:
             self._haptica_com_sinal = False
             return bloco_de_silencio()
         return None
+
+    def _o_bloco_que_cobre_a_falha(self) -> bytes | None:
+        agora, (ultimo, quando) = self._relogio(), self._ultimo_do_motor
+        if self._o_motor_falha_desde is None:
+            self._o_motor_falha_desde = agora
+        if agora - quando <= FALHA_QUE_A_PONTE_COBRE_S:
+            return ultimo
+        if agora - self._o_motor_falha_desde > FALHA_QUE_A_PONTE_COBRE_S:
+            self._a_haptica_mudou(saiu=False)
+        return None
+
+    def _a_haptica_mudou(self, *, saiu: bool) -> None:
+        if saiu == self.a_haptica_saiu:
+            return
+        self.a_haptica_saiu = saiu
+        if self.ao_sair_a_haptica is not None:
+            self.ao_sair_a_haptica()
 
     def _o_som_do_motor_firmou(self, haptico: bytes) -> bool:
         if self.a_haptica_saiu or self.pede_vibracao is None or not self.pede_vibracao():
@@ -1689,11 +1714,8 @@ class BombaDeSomPeloRadio:
             return
         self._cedidos_da_haptica = 0 if saiu else self._cedidos_da_haptica + 1
         espera = 0 < self._cedidos_da_haptica < CEDIDOS_QUE_CALAM_A_HAPTICA
-        if espera or saiu == self.a_haptica_saiu:
-            return
-        self.a_haptica_saiu = saiu
-        if self.ao_sair_a_haptica is not None:
-            self.ao_sair_a_haptica()
+        if not espera:
+            self._a_haptica_mudou(saiu=saiu)
 
     def escrever(self, report: bytes) -> bool:
         if self.seco or self.escritor is None:
