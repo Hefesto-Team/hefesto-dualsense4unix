@@ -133,12 +133,12 @@ ficam_iguais = [
 
 # A marca do português que as traduções acompanham, nos arquivos sem lugar para ela.
 [documentos.marcas]
-".github/PULL_REQUEST_TEMPLATE.md" = "f9e1bc0ef4"
+".github/PULL_REQUEST_TEMPLATE.md" = "c43d6943a8"
 ".github/ISSUE_TEMPLATE/bug.yml" = "c1ba257d66"
 ".github/ISSUE_TEMPLATE/config.yml" = "9f974ecdf9"
 ".github/ISSUE_TEMPLATE/ideia.yml" = "aa8ca31bfb"
 ".github/ISSUE_TEMPLATE/jogo.yml" = "974b8fd0b5"
-"docs/data/mensagens.csv" = "030d235105"
+"docs/data/mensagens.csv" = "09b4653fcc"
 
 [[lingua]]
 sigla = "pt_BR"

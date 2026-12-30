@@ -6,7 +6,6 @@ import ast
 import csv
 import fnmatch
 import hashlib
-import json
 import os
 import re
 import shlex
@@ -558,27 +557,6 @@ def no_conteiner(resto: list[str]) -> int:
     return subprocess.run([motor, "run", "--rm", "-v", f"{RAIZ}:/fonte:ro", IMAGEM, "bash", "-c", passos], check=False).returncode
 
 
-def guardar_o_conserto(pasta: Path) -> list[dict[str, object]]:
-    manifesto = []
-    sujos = git("status", "--porcelain", "-z", "--no-renames").split("\0")
-    for entrada in sujos:
-        if len(entrada) < 4:
-            continue
-        nome, alvo = entrada[3:], RAIZ / entrada[3:]
-        if alvo.is_symlink() or alvo.is_dir():
-            continue
-        if not alvo.exists():
-            manifesto.append({"caminho": nome, "apagar": True})
-            continue
-        destino = pasta / "arquivos" / nome
-        destino.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(alvo, destino)
-        manifesto.append({"caminho": nome, "sha256": hashlib.sha256(alvo.read_bytes()).hexdigest()})
-    pasta.mkdir(parents=True, exist_ok=True)
-    (pasta / "manifesto.json").write_text(json.dumps(manifesto, ensure_ascii=False, indent=1), encoding="utf-8")
-    return manifesto
-
-
 def principal(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description="Confere tudo, conserta o que dá e mostra de uma vez o que falta.")
     ap.add_argument("--momento", choices=MOMENTOS, default="pr", help="commit (gancho), pr (o padrão) ou entrada (tudo)")
@@ -591,9 +569,6 @@ def principal(argv: list[str]) -> int:
     ap.add_argument("--sem-testes", action="store_true", help="deixa os testes para a conferência inteira")
     ap.add_argument("--conteiner", action="store_true", help="roda num Ubuntu limpo, com podman ou docker")
     ap.add_argument("--registro", action="store_true", help="confere a própria tabela das regras")
-    ap.add_argument("--ci", action="store_true", help="no GitHub: não pergunta nada e grava o relato")
-    ap.add_argument("--conserto", type=Path, help="pasta que recebe os arquivos consertados e o manifesto")
-    ap.add_argument("--relato", type=Path, help="arquivo JSON com o resultado")
     o = ap.parse_args(argv)
     if o.conteiner:
         return no_conteiner([a for a in argv if a != "--conteiner"])
@@ -652,14 +627,6 @@ def principal(argv: list[str]) -> int:
                 print(f"      {x}")
     travas = [item for item in itens if item.estado == "trava"]
     segundos = int(time.monotonic() - inicio)
-    if o.conserto:
-        guardar_o_conserto(o.conserto)
-    if o.relato:
-        o.relato.parent.mkdir(parents=True, exist_ok=True)
-        o.relato.write_text(json.dumps({
-            "cabeca": git("rev-parse", "HEAD").strip(), "base": v.tronco, "segundos": segundos,
-            "itens": [{"id": i.id, "estado": i.estado, "regra": i.regra, "detalhe": i.detalhe, "nota": i.nota} for i in itens],
-        }, ensure_ascii=False, indent=1), encoding="utf-8")
     sujo_do_conserto = bool(feitos) and momento != "commit"
     if travas:
         print(fala(falas, "fala.vermelho", quantos=len(travas)))

@@ -1,4 +1,4 @@
-[Português](ROTEIRO.md) · [English](ROTEIRO.en.md) · [Español](ROTEIRO.es.md) <!-- original: .github/ROTEIRO.md 79f350f60d -->
+[Português](ROTEIRO.md) · [English](ROTEIRO.en.md) · [Español](ROTEIRO.es.md) <!-- original: .github/ROTEIRO.md 97bf790302 -->
 
 # For those who program with an assistant
 
@@ -18,7 +18,7 @@ review and resolve whatever comes out as `FALTA`; a warning does not block the m
 - The ten rules are in [REGRAS.md](../docs/REGRAS.md); the decisions the code follows, in [ADR.md](../docs/ADR.md).
 - Where everything lives: [CONTRIBUTING.en.md](CONTRIBUTING.en.md#where-everything-lives).
 - Brazilian Portuguese, with its accents, in code, text and commits; `tipo(escopo): o que muda` (type, scope, what changes).
-- Code without comments or docstrings: the bot removes them on its own.
+- Code without comments or docstrings: the commit hook removes them on its own.
 - A test proves behavior and fails when the fix is torn out.
 - Never the address of a real controller, a serial number, a person's name, an email or a path from your machine.
 - The interface only changes with a design approved by the maintainers.

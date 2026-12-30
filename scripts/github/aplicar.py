@@ -1550,9 +1550,9 @@ def avisos_da_release(c: Contexto) -> list[str]:
 
 
 VARIAVEIS_DO_CI = {
-    "CONSERTO_CLIENT_ID": "sem ela o robô só comenta: não grava o conserto nem mescla",
+    "CONSERTO_CLIENT_ID": "sem ela o robô não abre o pull request da semana com a lista de quem contribuiu",
     "CHEGADA": "sem o valor «ligada» ninguém é recebido na hora em que abre o pull request",
-    "ENTRADA_NO_PUSH": "só com o valor «ligada» a conferência inteira roda a cada entrada no ramo (a fila de merge a dispensa)",
+    "ENTRADA_NO_PUSH": "só com o valor «ligada» a conferência inteira roda a cada entrada no ramo",
 }
 
 

@@ -310,34 +310,6 @@
       "antigos": []
     },
     {
-      "o_que": "o robô grava fluxo do GitHub vindo do pull request",
-      "arquivo": "scripts/ci/robo.py",
-      "de": "        if caminho.startswith(VEDADOS) or caminho in aceitos:",
-      "para": "        if caminho in aceitos:",
-      "antigos": []
-    },
-    {
-      "o_que": "atualização pequena entra com commit sem assinatura conferida",
-      "arquivo": "scripts/ci/robo.py",
-      "de": "        if not ((c.get(\"commit\") or {}).get(\"verification\") or {}).get(\"verified\"):\n            return False\n",
-      "para": "",
-      "antigos": []
-    },
-    {
-      "o_que": "o comentário do robô repete a marcação de quem enviou",
-      "arquivo": "scripts/ci/robo.py",
-      "de": "    return texto.replace(\"`\", \"'\").replace(\"@\", \"(a)\").replace(\"<\", \"‹\").replace(\">\", \"›\")[:teto]",
-      "para": "    return texto[:teto]",
-      "antigos": []
-    },
-    {
-      "o_que": "o robô aceita pull request com outra cabeça que não a da corrida",
-      "arquivo": "scripts/ci/robo.py",
-      "de": "        if pr[\"head\"][\"sha\"] == sha and (pr[\"head\"].get(\"repo\") or {}).get(\"full_name\") == dono:",
-      "para": "        if (pr[\"head\"].get(\"repo\") or {}).get(\"full_name\") == dono:",
-      "antigos": []
-    },
-    {
       "o_que": "a régua de autoria aceita qualquer endereço que entrou pelo GitHub",
       "arquivo": "scripts/check_autoria.py",
       "de": "    if pelo_github and DE_FORA_PELO_GITHUB.fullmatch(ae.strip(\"<>\").lower()):",
@@ -394,48 +366,6 @@
       "arquivo": "scripts/conferir.py",
       "de": "              \"git config --global --add safe.directory '*'; git clone -q /fonte /w; cd /w; \"\n",
       "para": "              \"git clone -q /fonte /w; git config --global --add safe.directory '*'; cd /w; \"\n",
-      "antigos": []
-    },
-    {
-      "o_que": "o texto de quem enviou volta a quebrar a linha e sai da caixa de código do comentário",
-      "arquivo": "scripts/ci/robo.py",
-      "de": "    texto = re.sub(r\"[\\x00-\\x08\\x0a-\\x1f\\x7f\\u2028\\u2029]\", \" \", str(texto))\n",
-      "para": "    texto = re.sub(r\"[\\x00-\\x08\\x0b-\\x1f\\x7f]\", \"\", str(texto))\n",
-      "antigos": []
-    },
-    {
-      "o_que": "a marcação de quem enviou volta a entrar no comentário do robô",
-      "arquivo": "scripts/ci/robo.py",
-      "de": ".replace(\"<\", \"‹\").replace(\">\", \"›\")[:teto]",
-      "para": "[:teto]",
-      "antigos": []
-    },
-    {
-      "o_que": "o nome do ramo volta a entrar cru no endereço em que o robô grava",
-      "arquivo": "scripts/ci/robo.py",
-      "de": "git/refs/heads/{no_endereco(ramo)}\"",
-      "para": "git/refs/heads/{ramo}\"",
-      "antigos": []
-    },
-    {
-      "o_que": "o nome do ramo volta a entrar cru na busca do pull request",
-      "arquivo": "scripts/ci/robo.py",
-      "de": "head={no_endereco(dono.split('/')[0] + ':' + ramo)}&per_page=100",
-      "para": "head={dono.split('/')[0]}:{ramo}&per_page=100",
-      "antigos": []
-    },
-    {
-      "o_que": "a atualização que mexe nos fluxos volta a entrar sem revisão",
-      "arquivo": "scripts/ci/robo.py",
-      "de": "DE_DEPENDENCIA = (\"pyproject.toml\", \"constraints.txt\", \"travas-python.txt\", \"requirements*.txt\")\n",
-      "para": "DE_DEPENDENCIA = (\"pyproject.toml\", \"constraints.txt\", \"travas-python.txt\", \"requirements*.txt\", \".github/workflows/*.yml\")\n",
-      "antigos": []
-    },
-    {
-      "o_que": "a pasta do conserto pode ser um elo para fora",
-      "arquivo": "scripts/ci/robo.py",
-      "de": "    if (pasta / \"arquivos\").is_symlink():\n        raise Recusa(\"a pasta do conserto não é uma pasta comum\")\n",
-      "para": "",
       "antigos": []
     },
     {
@@ -509,34 +439,6 @@
       "antigos": []
     },
     {
-      "o_que": "a corrida que não fechou verde volta a sair no comentário como tudo verde",
-      "arquivo": "scripts/ci/robo.py",
-      "de": "    if conclusao != \"success\" and not grupos.get(\"trava\"):\n",
-      "para": "    if False:\n",
-      "antigos": []
-    },
-    {
-      "o_que": "a corrida à espera da liberação da equipe volta a ser lida como resultado",
-      "arquivo": "scripts/ci/robo.py",
-      "de": "    if conclusao == \"action_required\":\n",
-      "para": "    if False:\n",
-      "antigos": []
-    },
-    {
-      "o_que": "a aprovação que chega antes do verde volta a deixar o pull request parado",
-      "arquivo": "scripts/ci/robo.py",
-      "de": "        if JA_PODE_ENTRAR.search(motivo) and aprovado_pela_equipe(repo, pr):\n",
-      "para": "        if False:\n",
-      "antigos": []
-    },
-    {
-      "o_que": "o robô mescla sem a aprovação de alguém da equipe",
-      "arquivo": "scripts/ci/robo.py",
-      "de": "        if JA_PODE_ENTRAR.search(motivo) and aprovado_pela_equipe(repo, pr):\n",
-      "para": "        if JA_PODE_ENTRAR.search(motivo):\n",
-      "antigos": []
-    },
-    {
       "o_que": "sem o aplicativo, o pull request da semana volta a tentar com a chave do fluxo e reprova",
       "arquivo": ".github/workflows/semana.yml",
       "de": "        if: steps.app.outputs.token != ''\n",
@@ -555,13 +457,6 @@
       "arquivo": "scripts/conferir.py",
       "de": "                (linhas if trava else so_da_mudanca(linhas, v, falas))[-LINHAS_DO_DETALHE:])\n",
       "para": "                linhas[-LINHAS_DO_DETALHE:])\n",
-      "antigos": []
-    },
-    {
-      "o_que": "atualização pequena entra com o autor do Dependabot forjado por quem escreve no ramo",
-      "arquivo": "scripts/ci/robo.py",
-      "de": "        if ((c.get(\"committer\") or {}).get(\"login\") != GRAVADO_PELO_GITHUB\n                or (c[\"commit\"].get(\"committer\") or {}).get(\"email\") != \"noreply@github.com\"):\n            return False\n",
-      "para": "",
       "antigos": []
     },
     {
@@ -618,48 +513,6 @@
       "arquivo": "scripts/portoes.sh",
       "de": "  \"fichas-de-mordida|$PY scripts/troca_de_area.py fichas\"\n",
       "para": "",
-      "antigos": []
-    },
-    {
-      "o_que": "o trecho que não veio do GitHub volta a contar como conferido",
-      "arquivo": "scripts/ci/robo.py",
-      "de": "              if a.get(\"patch\") is None and a.get(\"status\") != \"removed\" and a.get(\"sha\") != ARQUIVO_VAZIO\n",
-      "para": "              if False\n",
-      "antigos": []
-    },
-    {
-      "o_que": "a lista de arquivos cortada na última página conta como inteira",
-      "arquivo": "scripts/ci/robo.py",
-      "de": " + [\"o resto da lista de arquivos\"] * (len(mudados) >= POR_PAGINA * PAGINAS)\n",
-      "para": "\n",
-      "antigos": []
-    },
-    {
-      "o_que": "o commit sem quem gravou deixa de se dizer não conferido",
-      "arquivo": "scripts/ci/robo.py",
-      "de": "        faltam += campos_que_nao_vieram(commits)\n",
-      "para": "        pass\n",
-      "antigos": []
-    },
-    {
-      "o_que": "o que não veio se diz e mesmo assim o robô aprova",
-      "arquivo": "scripts/ci/robo.py",
-      "de": " and listas != \"vermelho\" and not faltam\n",
-      "para": " and listas != \"vermelho\"\n",
-      "antigos": []
-    },
-    {
-      "o_que": "o status das listas sai verde sem o trecho todo",
-      "arquivo": "scripts/ci/robo.py",
-      "de": " else \"nao-conferido\" if faltam else \"verde\"\n",
-      "para": " else \"verde\"\n",
-      "antigos": []
-    },
-    {
-      "o_que": "o arquivo vazio, que não tem trecho, volta a segurar o pull request",
-      "arquivo": "scripts/ci/robo.py",
-      "de": " and a.get(\"sha\") != ARQUIVO_VAZIO\n",
-      "para": "\n",
       "antigos": []
     },
     {
@@ -752,11 +605,25 @@
       "de": "      - \"Conserta o que pesa e informa o resto\"\n    excecao: administradores\n",
       "para": "      - \"Pronto para entrar\"\n    excecao: administradores\n",
       "antigos": []
+    },
+    {
+      "o_que": "a chegada volta a comentar a cada vez que o fluxo roda",
+      "arquivo": "scripts/ci/robo.py",
+      "de": "        if marca in (c.get(\"body\") or \"\") and (c.get(\"user\") or {}).get(\"type\") == \"Bot\":\n",
+      "para": "        if False:\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a chegada deixa de propor a linha do .mailmap",
+      "arquivo": "scripts/ci/robo.py",
+      "de": " if linha else []),\n",
+      "para": " if False else []),\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 118039,
-    "porque": "23/12/2026: a catraca dos processos, do systemctl e dos fios pela árvore de sintaxe, com dono por função, soma 3 033 letras sobre as 59 118 de antes: 62 151. O subprocess passado como valor, sem chamada ali, entra na catraca: 62 306. 24/12/2026: o título da busca, a trilha e o aviso aos buscadores: 63297. 24/12/2026: o endereço antigo que leva ao novo e o termo da lista de fora no texto que sai: 64795. 24/12/2026: o aviso das marcas, o NOTICE, o texto público que só anuncia o que abre e a privacidade: 68841. 24/12/2026: a conferência para todos (a tabela única, o comando, os ganchos, o robô do pull request, a autoria de quem vem de fora, o crédito, a configuração do GitHub por etapas e o fluxo das extensões), com dezesseis mordidas na ficha: 92932. 24/12/2026: a ordem dos passos da conferência no contêiner, achada no ensaio em clone limpo: 93631. 24/12/2026: a avaliação de quem ataca (o texto e o nome de ramo de quem envia, a chave num ambiente só do dev, os segredos nomeados, o roteiro do enxuto fixado, o fluxo das extensões com o Hefesto ao lado, a etapa ligada que não se desfaz calada, o acento que não reescreve caminho de fluxo), com dezesseis mordidas: 101668. 24/12/2026: o robô sem o aplicativo da casa, a corrida que não fechou verde e a aprovação que chega antes do verde, com seis mordidas: 108043. 24/12/2026: o aviso que mostra só o que é de quem mudou, com uma mordida: 109142. 25/12/2026: o commit do Dependabot com o autor forjado, com uma mordida: 109842. Em 25/12/2026 a costura do lote soma testes de dois ramos: 110198 letras. 26/12/2026: a mordida na lista errada e a resposta do GitHub que vem pela metade, com nove mordidas: 114164. 26/12/2026: a pasta sem ficha nenhuma e o arquivo vazio no pull request, com duas mordidas: 114745. 26/12/2026: a língua em que o robô fala com quem enviou, com quatro mordidas: 116743. 26/12/2026: o robô só fala a língua que tem coluna de mensagem, e a linha das três línguas não vira descrição de página, com duas mordidas: 117484. 26/12/2026: o robô carrega no Python do CI que não tem o tomllib, com uma mordida: 118039."
+    "valor": 104258,
+    "porque": "23/12/2026: a catraca dos processos, do systemctl e dos fios pela árvore de sintaxe, com dono por função, soma 3 033 letras sobre as 59 118 de antes: 62 151. O subprocess passado como valor, sem chamada ali, entra na catraca: 62 306. 24/12/2026: o título da busca, a trilha e o aviso aos buscadores: 63297. 24/12/2026: o endereço antigo que leva ao novo e o termo da lista de fora no texto que sai: 64795. 24/12/2026: o aviso das marcas, o NOTICE, o texto público que só anuncia o que abre e a privacidade: 68841. 24/12/2026: a conferência para todos (a tabela única, o comando, os ganchos, o robô do pull request, a autoria de quem vem de fora, o crédito, a configuração do GitHub por etapas e o fluxo das extensões), com dezesseis mordidas na ficha: 92932. 24/12/2026: a ordem dos passos da conferência no contêiner, achada no ensaio em clone limpo: 93631. 24/12/2026: a avaliação de quem ataca (o texto e o nome de ramo de quem envia, a chave num ambiente só do dev, os segredos nomeados, o roteiro do enxuto fixado, o fluxo das extensões com o Hefesto ao lado, a etapa ligada que não se desfaz calada, o acento que não reescreve caminho de fluxo), com dezesseis mordidas: 101668. 24/12/2026: o robô sem o aplicativo da casa, a corrida que não fechou verde e a aprovação que chega antes do verde, com seis mordidas: 108043. 24/12/2026: o aviso que mostra só o que é de quem mudou, com uma mordida: 109142. 25/12/2026: o commit do Dependabot com o autor forjado, com uma mordida: 109842. Em 25/12/2026 a costura do lote soma testes de dois ramos: 110198 letras. 26/12/2026: a mordida na lista errada e a resposta do GitHub que vem pela metade, com nove mordidas: 114164. 26/12/2026: a pasta sem ficha nenhuma e o arquivo vazio no pull request, com duas mordidas: 114745. 26/12/2026: a língua em que o robô fala com quem enviou, com quatro mordidas: 116743. 26/12/2026: o robô só fala a língua que tem coluna de mensagem, e a linha das três línguas não vira descrição de página, com duas mordidas: 117484. 26/12/2026: o robô carrega no Python do CI que não tem o tomllib, com uma mordida: 118039. 30/12/2026: sai o robô do conserto com os testes dele, e entram a régua do pull request que roda só o enxuto e a da saudação: 104258."
   }
 }

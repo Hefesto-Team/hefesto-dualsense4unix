@@ -29,7 +29,6 @@ registro,toda regra tem registro e quem a cumpra,avisa,,,pr,docs/data/conferenci
 testes-do-que-mudou,os testes que citam o que mudou,trava,,teste,pr,src/* tests/* scripts/* assets/* install.sh uninstall.sh run.sh pyproject.toml packaging/* docs/data/*,bin:xvfb-run bin:dbus-run-session,testes:mudou,,8,conferencia-para-quem-chega
 suite,a suíte inteira,trava,,teste,entrada,,bin:xvfb-run bin:dbus-run-session,testes:tudo,,,conferencia-para-quem-chega
 pacotes-e-distribuicoes,os pacotes montam e o instalador roda em cada distribuição,trava,,pacote,entrada,,,github:ci.yml,,4 6,conferencia-para-quem-chega
-dependências,biblioteca nova com falha de segurança alta,trava,,segurança,pr,,,github:pr.yml,,,conferencia-para-quem-chega
 regra-1,cure na origem,avisa,,,pr,commit:fix,,,,1,as-dez-regras
 regra-2,"decida para todo controle, toda conexão e todo modo",avisa,,,pr,src/hefesto_dualsense4unix/core/* src/hefesto_dualsense4unix/integrations/* src/hefesto_dualsense4unix/daemon/* docs/data/mapa-controles.csv,,,,2,as-dez-regras
 regra-3,faça o aparelho obedecer à tela,avisa,,,pr,src/hefesto_dualsense4unix/interface/* src/hefesto_dualsense4unix/app/*,,,,3,as-dez-regras

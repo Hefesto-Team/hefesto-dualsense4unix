@@ -21,11 +21,22 @@ registro desta seção. `python3 scripts/conferir.py --registro` reprova a linha
 
 **Registro:** `conferencia-para-quem-chega` · 24/12/2026
 
-- **Decisão:** cada regra tem um destino: `conserta` (o robô corrige), `avisa` (aparece, não impede), `sai` (não vale
+- **Decisão:** cada regra tem um destino: `conserta` (o comando corrige), `avisa` (aparece, não impede), `sai` (não vale
   para quem chega) ou `trava`. Só trava o que é teste, pacote, segurança, segredo ou dado pessoal. A lista tem uma
-  fonte, lida pelo comando `scripts/conferir.py`, pelos ganchos e pelos workflows.
+  fonte, lida pelo comando `scripts/conferir.py` e pelos ganchos.
 - **Por quê:** três pull requests de fora só entraram depois de correções à mão de formato, acento e arquivo gerado.
 - **Quem cumpre:** `scripts/conferir.py`; a coluna `trava_por` da tabela, conferida pelo `--registro`.
+
+### No GitHub, o pull request roda só o enxuto
+
+**Registro:** `pull-request-so-com-o-enxuto` · 30/12/2026
+
+- **Decisão:** no GitHub, o pull request roda só o `enxuto`. A conferência inteira roda na máquina de quem mantém,
+  antes da entrada, e no GitHub só na tag `v*`, à mão e na corrida da semana. Não há fila de merge, robô que grave
+  conserto nem revisão de biblioteca no pull request.
+- **Por quê:** a conferência de casa é a que aprova; a do GitHub repetia o trabalho a cada envio e segurava a entrada.
+- **Quem cumpre:** `test_o_pull_request_no_github_roda_so_o_enxuto_e_nenhuma_fila_de_merge`, em
+  `tests/unit/test_portao_processo.py`.
 
 ### Código sem comentário
 
@@ -72,7 +83,7 @@ registro desta seção. `python3 scripts/conferir.py --registro` reprova a linha
   caminho, regra e conferência. As regras 1 e 8 viram pergunta curta a quem revisa, só quando o pull request corrige
   defeito ou mexe em teste.
 - **Por quê:** regra de julgamento não se confere por roteiro, mas se lembra na hora certa.
-- **Quem cumpre:** as linhas `regra-1` a `regra-9` da tabela, mostradas pelo `scripts/conferir.py` e pelo robô.
+- **Quem cumpre:** as linhas `regra-1` a `regra-9` da tabela, mostradas pelo `scripts/conferir.py`.
 
 ### O Trípode é o controle de teste
 

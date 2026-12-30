@@ -101,7 +101,7 @@ O `install.sh` e o `scripts/dev_bootstrap.sh` instalam as versões do `travas-py
 
 ## O pull request
 
-`python3 scripts/conferir.py` roda na sua máquina a mesma lista que o GitHub roda, tirada de
+`python3 scripts/conferir.py` roda na sua máquina a mesma lista que a equipe roda antes da entrada, tirada de
 `docs/data/conferencia.csv`: o formato, os tipos, os testes do que você mudou e os dados pessoais. Ele conserta sozinho
 o que é de forma (acento, comentário, arquivo gerado) e mostra tudo o que falta de uma vez, com o comando que resolve.
 Com `--conteiner`, roda num Ubuntu limpo; com `--tudo`, a árvore e a suíte inteiras. O gancho do commit e o do envio
@@ -109,14 +109,12 @@ chamam o mesmo comando.
 
 No GitHub:
 
-1. O robô agradece na hora. Os testes de quem é de fora esperam uma pessoa da equipe liberar a corrida; enquanto
-   isso, o comando acima dá a mesma resposta na sua máquina.
-2. O que o robô sabe consertar, ele grava num commit no seu pull request (rode `git pull`); o resto vem num comentário só.
-   Regra pequena vira aviso e não recusa ninguém: só reprova teste que falha, pacote que não instala, falha de
-   segurança, segredo e dado pessoal.
-3. Com tudo verde e uma aprovação de alguém da equipe, que não seja quem enviou, o pull request entra sozinho.
-4. O seu nome público entra na [lista de quem contribuiu](../docs/CONTRIBUIDORES.md) e nas notas da versão. O robô propõe a sua
-   linha do `.mailmap` com o endereço `noreply` do GitHub, nunca o e-mail pessoal.
+1. O robô agradece na hora e propõe a sua linha do `.mailmap` com o endereço `noreply` do GitHub, nunca o e-mail pessoal.
+2. O pull request roda só o `enxuto`, que diz o que pesa: comentário, docstring e arquivo de lixo. A conferência inteira
+   roda na máquina de quem mantém, e o comando acima dá a mesma resposta na sua. Regra pequena vira aviso e não recusa
+   ninguém: só reprova teste que falha, pacote que não instala, falha de segurança, segredo e dado pessoal.
+3. Com a conferência verde e uma aprovação de alguém da equipe, que não seja quem enviou, o pull request entra.
+4. O seu nome público entra na [lista de quem contribuiu](../docs/CONTRIBUIDORES.md) e nas notas da versão.
 
 Regra nova entra com um [registro curto](../docs/ADR.md) e com o roteiro que a cumpre; sem roteiro, ela é só aviso.
 Nos outros repositórios do time, o gancho do `enxuto` se liga uma vez: `python3 scripts/enxuto.py ligar ../Forja ../hefesto-mod-itch`.

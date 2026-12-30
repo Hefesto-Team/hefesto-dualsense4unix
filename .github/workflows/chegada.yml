@@ -30,6 +30,7 @@ jobs:
             docs/data
             .github/CODEOWNERS
             .github/PULL_REQUEST_TEMPLATE.md
+            .mailmap
           sparse-checkout-cone-mode: false
       - name: A saudação (só o ramo padrão é lido; o código do pull request não é baixado)
         env:

@@ -1,8 +1,7 @@
 # O aplicativo do robô no GitHub
 
-Este passo é de quem administra a organização no GitHub, e se faz uma vez. Sem ele o robô já confere e comenta em
-todo pull request; com ele o robô também grava o conserto no pull request de quem veio de fora e faz o pull request
-entrar sozinho depois da aprovação. Não custa nada.
+Este passo é de quem administra a organização no GitHub, e se faz uma vez. Com ele o robô abre, a cada semana, o pull
+request que atualiza a lista de quem contribuiu (`semana.yml`); sem ele, a lista espera. Não custa nada.
 
 ## 1. Criar
 
@@ -46,7 +45,7 @@ A linha `ci: a variável CONSERTO_CLIENT_ID vale …` mostra que o robô achou o
 
 ## A saudação a quem chega
 
-O fluxo `chegada.yml` responde ao pull request de quem vem de fora antes de qualquer teste rodar. Ele nasce parado e
+O fluxo `chegada.yml` agradece ao pull request de quem vem de fora e não roda teste. Ele nasce parado e
 só liga junto com o aplicativo, nesta ordem:
 
 1. Em **Settings**, **Actions**, **General** da organização, confira que a política deixa rodar fluxo em
@@ -58,5 +57,5 @@ Para parar, apague a variável `CHEGADA` ou rode `gh workflow disable chegada.ym
 
 ## Desligar
 
-Apague a variável `CONSERTO_CLIENT_ID`: o robô volta a só comentar. Para tirar de vez, desinstale o aplicativo em
+Apague a variável `CONSERTO_CLIENT_ID`: o robô deixa de abrir o pull request da semana. Para tirar de vez, desinstale o aplicativo em
 **Settings**, **GitHub Apps** da organização.

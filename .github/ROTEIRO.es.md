@@ -1,4 +1,4 @@
-[Português](ROTEIRO.md) · [English](ROTEIRO.en.md) · [Español](ROTEIRO.es.md) <!-- original: .github/ROTEIRO.md 79f350f60d -->
+[Português](ROTEIRO.md) · [English](ROTEIRO.en.md) · [Español](ROTEIRO.es.md) <!-- original: .github/ROTEIRO.md 97bf790302 -->
 
 # Para quien programa con un asistente
 
@@ -18,7 +18,7 @@ revisión y resuelve lo que salga como `FALTA`; un aviso no impide la entrada. C
 - Las diez reglas están en [REGRAS.md](../docs/REGRAS.md); las decisiones que sigue el código, en [ADR.md](../docs/ADR.md).
 - Dónde está cada cosa: [CONTRIBUTING.es.md](CONTRIBUTING.es.md#dónde-está-cada-cosa).
 - Portugués de Brasil, con sus acentos, en código, texto y commits; `tipo(escopo): o que muda` (tipo, ámbito, qué cambia).
-- Código sin comentarios ni docstrings: el robot los quita solo.
+- Código sin comentarios ni docstrings: el hook del commit los quita solo.
 - La prueba demuestra un comportamiento y falla cuando se arranca la corrección.
 - Nunca la dirección de un mando de verdad, un número de serie, el nombre de una persona, un correo ni una ruta de tu máquina.
 - La pantalla solo cambia con el diseño aprobado por quien mantiene el proyecto.

@@ -1475,265 +1475,52 @@ def test_a_preparacao_liga_os_ganchos_sem_trocar_os_que_a_maquina_ja_tem(tmp_pat
 robo = _carregar("ci/robo")
 
 
-def _conserto(tmp_path: Path, caminho: str = "a.py", dados: bytes = b"x = 1\n") -> tuple[Path, list[dict]]:
-    alvo = tmp_path / "arquivos" / caminho
-    alvo.parent.mkdir(parents=True, exist_ok=True)
-    alvo.write_bytes(dados)
-    return tmp_path, [{"caminho": caminho, "sha256": robo.hashlib.sha256(dados).hexdigest()}]
-
-
-def test_o_robo_so_grava_arquivo_do_pull_request_ou_gerado_e_nunca_fluxo(tmp_path: Path) -> None:
-    pasta, manifesto = _conserto(tmp_path)
-    assert robo.validar_manifesto(manifesto, pasta, {"a.py"}, {}) == {"a.py": b"x = 1\n"}
-    assert robo.validar_manifesto([{"caminho": "a.py", "apagar": True}], pasta, {"a.py"}, {}) == {"a.py": None}
-    _conserto(tmp_path, "docs/data/mapa-da-suite.csv")
-    _conserto(tmp_path, ".github/workflows/pr.yml")
-    (tmp_path / "arquivos" / "elo.py").symlink_to(tmp_path / "arquivos" / "a.py")
-    resumo = manifesto[0]["sha256"]
-    recusados = (
-        ([{"caminho": "a.py", "sha256": resumo}], set(), {}),
-        ([{"caminho": "a.py", "sha256": "0" * 64}], {"a.py"}, {}),
-        ([{"caminho": "../a.py", "sha256": resumo}], {"../a.py"}, {}),
-        ([{"caminho": "/etc/passwd", "sha256": resumo}], {"/etc/passwd"}, {}),
-        ([{"caminho": ".github/workflows/pr.yml", "sha256": resumo}], {".github/workflows/pr.yml"}, {}),
-        ([{"caminho": "elo.py", "sha256": resumo}], {"elo.py"}, {}),
-        ([{"caminho": "a.py", "sha256": resumo}], {"a.py"}, {"a.py": "120000"}),
-        ([{"caminho": "docs/data/mapa-da-suite.csv", "apagar": True}], set(), {}),
-        ([{"caminho": "a.py", "sha256": resumo}] * (robo.TETO_DE_ARQUIVOS + 1), {"a.py"}, {}),
-        ({"caminho": "a.py"}, {"a.py"}, {}),
-    )
-    for ruim, do_pr, modos in recusados:
-        with pytest.raises(robo.Recusa):
-            robo.validar_manifesto(ruim, pasta, do_pr, modos)
-    gerado = [{"caminho": "docs/data/mapa-da-suite.csv", "sha256": resumo}]
-    assert list(robo.validar_manifesto(gerado, pasta, set(), {})) == ["docs/data/mapa-da-suite.csv"]
-    fora = tmp_path / "fora"
-    (fora / "conserto").mkdir(parents=True)
-    (fora / "conserto" / "arquivos").symlink_to(tmp_path / "arquivos")
-    with pytest.raises(robo.Recusa):
-        robo.validar_manifesto(manifesto, fora / "conserto", {"a.py"}, {})
-
-
-def test_o_robo_grava_so_no_ramo_do_pull_request_mesmo_com_nome_de_ramo_torto(monkeypatch: pytest.MonkeyPatch) -> None:
-    pedidos = []
-
-    def api(metodo, caminho, corpo=None, token=None, **_):
-        pedidos.append((metodo, caminho, corpo))
-        return {"sha": "f" * 40}
-
-    monkeypatch.setattr(robo, "api", api)
-    robo.gravar("fora/projeto", "dev#x?y&z%2F..", "a" * 40, {"a.py": b"x = 1\n"}, {}, "t")
-    metodo, caminho, corpo = pedidos[-1]
-    assert (metodo, caminho) == ("PATCH", "/repos/fora/projeto/git/refs/heads/dev%23x%3Fy%26z%252F..")
-    assert corpo == {"sha": "f" * 40, "force": False}
-    assert [c for m, c, _ in pedidos if m == "POST"][-1] == "/repos/fora/projeto/git/commits"
-    assert pedidos[-2][2]["parents"] == ["a" * 40]
-
-
-def test_a_atualizacao_pequena_se_reconhece_pelos_dados_do_github_e_nao_pelo_titulo() -> None:
-    def commit(quem: str = robo.DEPENDABOT, assinado: bool = True, tipo: str = "minor",
-               gravou: str = robo.GRAVADO_PELO_GITHUB, email: str = "noreply@github.com") -> dict:
-        return {"author": {"login": quem}, "committer": {"login": gravou},
-                "commit": {"verification": {"verified": assinado}, "committer": {"email": email},
-                "message": f"build: sobe uma biblioteca\n\nupdated-dependencies:\n- dependency-name: x\n"
-                           f"  update-type: version-update:semver-{tipo}\n"}}
-
-    pr = {"user": {"login": robo.DEPENDABOT, "type": "Bot"}, "title": "qualquer"}
-    arquivos = ["pyproject.toml", "constraints.txt"]
-    assert robo.pequeno_do_dependabot(pr, [commit(), commit(tipo="patch")], arquivos)
-    assert not robo.pequeno_do_dependabot(pr, [commit()], [*arquivos, ".github/workflows/ci.yml"])
-    assert not robo.pequeno_do_dependabot(pr, [commit(), commit(tipo="major")], arquivos)
-    assert not robo.pequeno_do_dependabot(pr, [commit(), commit(quem="visitante")], arquivos)
-    assert not robo.pequeno_do_dependabot(pr, [commit(assinado=False)], arquivos)
-    assert not robo.pequeno_do_dependabot(pr, [commit(), commit(gravou="visitante")], arquivos)
-    assert not robo.pequeno_do_dependabot(pr, [commit(email="visitante@users.noreply.github.com")], arquivos)
-    assert not robo.pequeno_do_dependabot(pr, [commit()], [*arquivos, "src/a.py"])
-    assert not robo.pequeno_do_dependabot(pr, [], arquivos)
-    de_gente = {"user": {"login": "visitante", "type": "User"}, "title": "build(deps): bump x from 1.0 to 1.1"}
-    assert not robo.pequeno_do_dependabot(de_gente, [commit()], arquivos)
-    mensagem = commit()
-    mensagem["commit"]["message"] = "sobe"
-    assert not robo.pequeno_do_dependabot(pr, [mensagem], arquivos)
-
-
-def test_o_comentario_do_robo_sai_da_tabela_e_nao_repete_marcacao_de_quem_enviou() -> None:
-    falas = robo.as_falas()
-    relato = {"itens": [
-        {"id": "testes-do-que-mudou", "estado": "trava", "detalhe": ["FAILED `x` @equipe <!-- " + robo.MARCA + " -->"]},
-        {"id": "acentuacao", "estado": "consertado", "detalhe": ["a.py"]},
-        {"id": "inventado", "estado": "trava", "detalhe": ["texto livre de quem enviou"]},
-        {"id": "regra-8", "estado": "lembrete", "detalhe": []},
-        {"id": "mypy", "estado": "estado-inventado"},
-    ]}
-    corpo = robo.compor(relato, falas, "fork", "visitante <1+visitante@users.noreply.github.com>")
-    assert corpo.count(robo.MARCA) == 1 and corpo.startswith(robo.MARCA)
-    assert "@equipe" not in corpo and "texto livre" not in corpo and "mypy" not in corpo
-    assert falas["robo.falta"] in corpo and falas["robo.conserte"] in corpo and falas["robo.revisao"] in corpo
-    assert falas["robo.verde"] not in corpo and "1+visitante@users.noreply.github.com" in corpo
-    verde = robo.compor({"itens": [relato["itens"][1]]}, falas, "gravado")
-    assert falas["robo.verde"] in verde and falas["robo.consertei"] in verde
-    assert falas["robo.verde"] not in robo.compor({"itens": [relato["itens"][1]]}, falas, "fork")
-    assert falas["robo.falta"] in robo.compor({"itens": []}, falas, "", listas="vermelho")
-    isca = "\n\n[clique aqui](https://exemplo.invalid) <img src=x> <!<!---- " + robo.MARCA + " -->"
-    torto = robo.compor({"itens": [
-        {"id": "autoria", "estado": "nao-medido", "nota": "nota" + isca},
-        {"id": "mypy", "estado": "aviso", "detalhe": ["linha" + isca, 7, None]},
-        {"id": "mypy", "estado": "aviso", "detalhe": ["repetido"]}, "solto", 3]}, falas, "")
-    assert torto.count(robo.MARCA) == 1 and "<img" not in torto and "<!--" not in torto.replace(robo.MARCA, "")
-    assert "repetido" not in torto and falas["autoria"] in torto
-    for linha in torto.splitlines():
-        assert "exemplo.invalid" not in linha or linha.startswith("  ")
-    for relato in ([], "texto", {"itens": "texto"}, {"itens": [[]]}, None):
-        assert robo.compor(relato, falas, "").startswith(robo.MARCA) and robo.os_itens(relato) == []
-
-
-def test_o_robo_acha_o_pull_request_pela_cabeca_da_corrida(monkeypatch: pytest.MonkeyPatch) -> None:
-    abertos = [{"number": 7, "head": {"sha": "velho", "repo": {"full_name": "fora/projeto"}}},
-               {"number": 8, "head": {"sha": "novo", "repo": {"full_name": "outro/projeto"}}},
-               {"number": 9, "head": {"sha": "novo", "repo": {"full_name": "fora/projeto"}}}]
-    pedidos = []
-    monkeypatch.setattr(robo, "api", lambda metodo, caminho, *a, **k: pedidos.append(caminho) or abertos)
-    corrida = {"head_sha": "novo", "head_branch": "ramo", "head_repository": {"full_name": "fora/projeto"}}
-    assert robo.achar_o_pr("casa/projeto", corrida)["number"] == 9
-    assert "head=fora:ramo" in pedidos[0]
-    assert robo.achar_o_pr("casa/projeto", {**corrida, "head_sha": "sumiu"}) is None
-    assert robo.achar_o_pr("casa/projeto", {**corrida, "head_repository": None}) is None
-    assert robo.achar_o_pr("casa/projeto", {**corrida, "head_branch": "ramo&state=closed#x"})["number"] == 9
-    assert "head=fora:ramo%26state%3Dclosed%23x&per_page=100" in pedidos[-1]
-
-
-class _PullRequestDeMentira:
-    def __init__(self, pasta: Path, monkeypatch: pytest.MonkeyPatch, *, do_fork: bool = True, conclusao: str = "success",
-                 app: str = "", conserto: bool = False, revisoes: tuple = (), resposta: str = "", itens: tuple = (),
-                 autor: str = "visitante", arquivos: tuple = ({"filename": "a.py", "patch": "+x"},), commits: tuple = ()):
-        dono = "fora/projeto" if do_fork else "casa/projeto"
-        self.pr = {"number": 5, "node_id": "n", "labels": [], "draft": False, "author_association": "NONE",
-                   "user": {"login": "visitante", "id": 1, "type": "User"},
-                   "head": {"sha": "s" * 40, "ref": "ramo", "repo": {"full_name": dono}}}
-        self.pr["user"].update(login=autor, type="Bot" if autor == robo.DEPENDABOT else "User")
-        self.arquivos, self.commits = list(arquivos), list(commits) or [{"author": {"login": "visitante"}}]
-        self.revisoes, self.resposta = list(revisoes), resposta
-        self.escritas: list[tuple[str, str, object, str]] = []
-        self.entrada = pasta / "entrada"
-        self.entrada.mkdir(parents=True)
-        if conclusao != "action_required":
-            (self.entrada / "relato.json").write_text(json.dumps({"itens": list(itens)}), encoding="utf-8")
-        if conserto:
-            _, manifesto = _conserto(self.entrada / "conserto")
-            (self.entrada / "conserto/manifesto.json").write_text(json.dumps(manifesto), encoding="utf-8")
-        evento = pasta / "evento.json"
-        evento.write_text(json.dumps({"repository": {"full_name": "casa/projeto"}, "workflow_run": {
-            "head_sha": "s" * 40, "head_branch": "ramo", "head_repository": {"full_name": dono},
-            "conclusion": conclusao}}), encoding="utf-8")
-        monkeypatch.setenv("GITHUB_EVENT_PATH", str(evento))
-        monkeypatch.setenv("GH_TOKEN", "do-fluxo")
-        monkeypatch.setenv("APP_TOKEN", app)
-        monkeypatch.delenv("AUTORIA_VEDADOS", raising=False)
+class _ChegadaDeMentira:
+    def __init__(self, pasta: Path, monkeypatch: pytest.MonkeyPatch):
+        self.pr = {"number": 5, "author_association": "NONE", "user": {"login": "visitante", "id": 1, "type": "User"}}
+        self.evento, self.acao, self.ja = pasta / "evento.json", "opened", []
+        self.escritas: list[tuple[str, str, object]] = []
+        monkeypatch.setenv("GITHUB_EVENT_PATH", str(self.evento))
         monkeypatch.setattr(robo, "api", self.api)
 
-    def api(self, metodo, caminho, corpo=None, token=None, **_):
-        if metodo != "GET":
-            self.escritas.append((metodo, caminho, corpo, token or "do-fluxo"))
-            if caminho == "/graphql":
-                return {"errors": [{"message": self.resposta}]} if self.resposta else {"data": {}}
-            return {"sha": "f" * 40}
-        for fim, valor in (("/files", self.arquivos), ("/reviews", self.revisoes),
-                           ("/commits", self.commits), ("/comments", [])):
-            if caminho.split("?")[0].endswith(fim):
-                return valor
-        return {"tree": [{"path": "a.py", "mode": "100644"}]} if "/git/trees/" in caminho else [self.pr]
+    def api(self, metodo, caminho, corpo=None, **_):
+        if metodo == "GET":
+            return self.ja
+        self.escritas.append((metodo, caminho, corpo))
+        return {}
 
-    def rodar(self) -> tuple[str, list[str]]:
-        assert robo.aplicar(self.entrada) == 0
-        comentario = [corpo["body"] for _, caminho, corpo, _ in self.escritas if caminho.endswith("/comments")]
-        assert len(comentario) == 1
-        return comentario[0], [caminho.removeprefix("/repos/") for _, caminho, _, _ in self.escritas]
+    def rodar(self) -> list[str]:
+        self.escritas.clear()
+        self.evento.write_text(json.dumps({"action": self.acao, "pull_request": self.pr,
+                                           "repository": {"full_name": "casa/projeto"}}), encoding="utf-8")
+        assert robo.chegada() == 0
+        assert {(m, c) for m, c, _ in self.escritas} <= {("POST", "/repos/casa/projeto/issues/5/comments")}
+        return [corpo["body"] for _, _, corpo in self.escritas]
 
 
-def test_sem_o_aplicativo_o_robo_so_comenta_e_nunca_diz_verde_do_que_nao_fechou(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    falas = robo.as_falas()
-    consertado = ({"id": "ruff", "estado": "consertado", "detalhe": ["a.py"]},)
-    casos = (
-        ({"conserto": True, "itens": consertado}, "robo.conserte", False, True),
-        ({"conserto": True, "itens": consertado, "do_fork": False}, "robo.consertei-espera", True, False),
-        ({"conserto": True, "itens": consertado, "app": "do-app"}, "robo.consertei", True, False),
-        ({}, "robo.verde", False, True),
-        ({"conclusao": "failure"}, "robo.inacabada", False, False),
-        ({"conclusao": "cancelled"}, "robo.inacabada", False, False),
-        ({"conclusao": "failure", "itens": ({"id": "sintaxe", "estado": "trava"},)}, "sintaxe", False, False),
-        ({"conclusao": "action_required"}, "robo.espera", False, False),
-    )
-    for n, (como, fala, grava, liga) in enumerate(casos):
-        github = _PullRequestDeMentira(tmp_path / str(n), monkeypatch, **como)
-        corpo, caminhos = github.rodar()
-        assert falas[fala] in corpo, como
-        assert (falas["robo.verde"] in corpo) == (como.get("conclusao") is None and fala != "robo.conserte"), como
-        assert (falas["robo.inacabada"] in corpo) == (fala == "robo.inacabada"), como
-        assert any("/git/refs/heads/" in c for c in caminhos) == grava and ("/graphql" in caminhos) == liga, como
-        com_o_app = {c for _, c, _, chave in github.escritas if chave == "do-app"}
-        assert bool(com_o_app) == ("app" in como) and not any("/comments" in c for c in com_o_app)
+def test_a_chegada_agradece_uma_vez_e_propoe_a_linha_do_mailmap(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    falas, github = robo.as_falas(), _ChegadaDeMentira(tmp_path, monkeypatch)
+    (dito,) = github.rodar()
+    assert "visitante <1+visitante@users.noreply.github.com>" in dito and falas["robo.espera"] in dito
+    github.ja = [{"body": dito, "user": {"type": "User"}}]
+    assert len(github.rodar()) == 1
+    github.ja = [{"body": dito, "user": {"type": "Bot"}}]
+    assert github.rodar() == []
+    github.acao = "closed"
+    assert github.rodar() == []
+    github.pr["merged"] = True
+    assert falas["robo.entrou"].format(autor="visitante") in github.rodar()[0]
+    github.pr["author_association"] = "MEMBER"
+    assert github.rodar() == []
+    chegada = (RAIZ / ".github/workflows/chegada.yml").read_text(encoding="utf-8")
+    assert "\n            .mailmap\n" in chegada and "\n            .github/PULL_REQUEST_TEMPLATE.md\n" in chegada
+
+
+def test_sem_o_aplicativo_a_lista_da_semana_espera_e_a_corrida_nao_cai() -> None:
     semana = (RAIZ / ".github/workflows/semana.yml").read_text(encoding="utf-8")
     passo = re.search(r"- id: app\n((?:        .*\n)+)", semana)
     assert passo and re.search(r"^        if: .+\n        continue-on-error: true$", passo[1], re.M)
     assert "if: steps.app.outputs.token != ''\n" in semana and "github.token" not in semana
-
-
-def test_o_que_nao_veio_na_resposta_do_github_se_diz_nao_conferido_e_nunca_aprova(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    falas = robo.as_falas()
-    monkeypatch.setattr(robo, "PAGINAS", 1)
-    commit = {"sha": "c" * 40, "author": {"login": robo.DEPENDABOT}, "committer": {"login": robo.GRAVADO_PELO_GITHUB},
-              "commit": {"verification": {"verified": True}, "committer": {"email": "noreply@github.com"},
-                         "message": "updated-dependencies:\n- dependency-name: x\n  update-type: version-update:semver-minor\n"}}
-    lib = {"filename": "pyproject.toml", "patch": "+x"}
-    do_robo = {"autor": robo.DEPENDABOT, "arquivos": (lib,)}
-    casos = (
-        ({}, ""),
-        ({"arquivos": ({"filename": "a.py", "status": "modified"},)}, "a.py: o trecho mudado"),
-        ({"arquivos": ({"filename": "a.py", "status": "removed"},)}, ""),
-        ({"arquivos": ({"filename": "a.py", "status": "renamed", "changes": 0},)}, ""),
-        ({"arquivos": ({"filename": "a.py", "status": "added", "changes": 0, "sha": robo.ARQUIVO_VAZIO},)}, ""),
-        ({"arquivos": ({"filename": "a.png", "status": "added", "changes": 0, "sha": "f" * 40},)}, "a.png: o trecho mudado"),
-        ({"arquivos": ({"filename": "a.py", "status": "renamed", "changes": 3},)}, "a.py: o trecho mudado"),
-        ({"arquivos": ({"filename": "a.py", "patch": "+x"},) * robo.POR_PAGINA}, "o resto da lista de arquivos"),
-        ({**do_robo, "commits": (commit,)}, ""),
-        ({**do_robo, "commits": ({**commit, "committer": None},)}, "cccccccccc: quem gravou"),
-        ({**do_robo, "commits": ({**commit, "commit": {**commit["commit"], "verification": None}},)}, "cccccccccc: a assinatura"),
-    )
-    for n, (como, falta) in enumerate(casos):
-        github = _PullRequestDeMentira(tmp_path / str(n), monkeypatch, **como)
-        monkeypatch.setenv("AUTORIA_VEDADOS", LISTAS_DE_MENTIRA["AUTORIA_VEDADOS"])
-        corpo, caminhos = github.rodar()
-        assert (falas["robo.nao-conferido"] in corpo) == bool(falta) and falta in corpo, como
-        assert (falas["robo.verde"] in corpo) == ("/graphql" in caminhos) == (not falta), como
-        estado = [dado["state"] for _, caminho, dado, _ in github.escritas if "/statuses/" in caminho]
-        assert estado == ["error" if falta and "commits" not in como else "success"], como
-
-
-def test_a_aprovacao_que_chega_antes_do_verde_nao_deixa_o_pull_request_parado(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    def revisao(quem="ana", estado="APPROVED", papel="MEMBER", sha="s" * 40):
-        return {"user": {"login": quem}, "state": estado, "author_association": papel, "commit_id": sha}
-
-    pronto = "Pull request Pull request is in clean status"
-    casos = (
-        ((revisao(),), pronto, True),
-        ((revisao(estado="CHANGES_REQUESTED"), revisao()), pronto, True),
-        ((revisao(), revisao(estado="COMMENTED")), pronto, True),
-        ((), pronto, False),
-        ((revisao(papel="NONE"),), pronto, False),
-        ((revisao(quem="visitante"),), pronto, False),
-        ((revisao(sha="velho"),), pronto, False),
-        ((revisao(), revisao(estado="DISMISSED")), pronto, False),
-        ((revisao(), revisao(quem="bia", estado="CHANGES_REQUESTED")), pronto, False),
-        ((revisao(),), "Auto merge is not allowed for this repository", False),
-    )
-    for n, (revisoes, resposta, entra) in enumerate(casos):
-        github = _PullRequestDeMentira(tmp_path / str(n), monkeypatch, app="do-app", revisoes=revisoes, resposta=resposta)
-        github.rodar()
-        entradas = [(corpo, chave) for _, caminho, corpo, chave in github.escritas if caminho.endswith("/pulls/5/merge")]
-        assert entradas == ([({"merge_method": "squash", "sha": "s" * 40}, "do-fluxo")] if entra else []), casos[n]
 
 
 def test_o_aviso_mostra_o_que_e_de_quem_mudou_e_so_conta_o_resto(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1873,7 +1660,7 @@ def test_o_credito_lista_gente_por_ordem_alfabetica_sem_robo_sem_endereco_e_sem_
     assert creditos.as_notas("dono/projeto", {}, falas) == ""
     assert falas["robo.creditos-na-versao"] in creditos.as_notas("dono/projeto", gente, falas)
     assert (RAIZ / creditos.ARQUIVO).read_text(encoding="utf-8").startswith(f"# {falas['robo.creditos-titulo']}\n")
-    assert creditos.ARQUIVO in robo.GERADOS and creditos.ARQUIVO in (RAIZ / "README.md").read_text(encoding="utf-8")
+    assert creditos.ARQUIVO in (RAIZ / "README.md").read_text(encoding="utf-8")
 
 
 class _GitHubDeMentira:
@@ -2012,20 +1799,16 @@ def test_a_extensao_nasce_com_o_fluxo_do_projeto_e_a_que_ja_existe_o_recebe_por_
 def test_o_robo_fala_primeiro_a_lingua_de_quem_enviou(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch, titulo: str, corpo: str | None, lingua: str) -> None:
     modelo = (RAIZ / ".github/PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8").replace("- [ ]", "- [x]")
-    github = _PullRequestDeMentira(tmp_path, monkeypatch, conclusao="action_required")
+    github = _ChegadaDeMentira(tmp_path, monkeypatch)
     for escrito in (corpo, f"{modelo}\n{corpo or ''}"):
         github.pr.update(title=titulo, body=escrito)
-        github.escritas.clear()
         dito = github.rodar()[0]
         na_frente, *recolhidas = dito.split("<details>")
-        assert robo.as_falas(lingua)["robo.espera"] in na_frente and dito.count(robo.MARCA) == 1
+        assert robo.as_falas(lingua)["robo.espera"] in na_frente and dito.count(robo.MARCA_DA_CHEGADA) == 1
         assert len(recolhidas) == 2 and all(
             robo.as_falas(outra)["robo.espera"] in "".join(recolhidas) for outra in {"pt", "en", "es"} - {lingua})
     monkeypatch.setattr(robo, "TETO_DO_COMENTARIO", 10)
-    github.escritas.clear()
     assert github.rodar()[0] == na_frente.strip()
-    chegada = (RAIZ / ".github/workflows/chegada.yml").read_text(encoding="utf-8")
-    assert "\n            .github/PULL_REQUEST_TEMPLATE.md\n" in chegada
 
 
 def test_o_robo_so_fala_a_lingua_que_tem_coluna_de_mensagem(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

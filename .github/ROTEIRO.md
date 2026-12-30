@@ -18,7 +18,7 @@ revisão e resolva o que sair como `FALTA`; aviso não impede a entrada. Com `--
 - As dez regras estão em [REGRAS.md](../docs/REGRAS.md); as decisões que o código segue, em [ADR.md](../docs/ADR.md).
 - Onde está cada coisa: [CONTRIBUTING.md](CONTRIBUTING.md#onde-está-cada-coisa).
 - Português do Brasil com acentuação em código, texto e commit; `tipo(escopo): o que muda`.
-- Código sem comentário nem docstring: o robô tira sozinho.
+- Código sem comentário nem docstring: o gancho do commit tira sozinho.
 - O teste prova comportamento e reprova quando a correção é arrancada.
 - Nunca o endereço de um controle de verdade, número de série, nome de pessoa, e-mail ou caminho da sua máquina.
 - A tela muda só com o desenho aprovado por quem mantém.

@@ -1,4 +1,4 @@
-[Português](CONTRIBUTING.md) · [English](CONTRIBUTING.en.md) · [Español](CONTRIBUTING.es.md) <!-- original: .github/CONTRIBUTING.md 9e893c9a27 -->
+[Português](CONTRIBUTING.md) · [English](CONTRIBUTING.en.md) · [Español](CONTRIBUTING.es.md) <!-- original: .github/CONTRIBUTING.md 66129d71f4 -->
 
 # Contributing
 
@@ -101,7 +101,7 @@ There are three files, and each one answers one question:
 
 ## The pull request
 
-`python3 scripts/conferir.py` runs on your machine the same list GitHub runs, taken from
+`python3 scripts/conferir.py` runs on your machine the same list the team runs before the merge, taken from
 `docs/data/conferencia.csv`: formatting, types, the tests for what you changed and personal data. It fixes matters
 of form on its own (accents, comments, generated files) and shows everything still missing at once, with the command that solves it.
 With `--conteiner`, it runs in a clean Ubuntu; with `--tudo`, over the whole tree and the whole test suite. The commit hook and the push hook
@@ -109,14 +109,12 @@ call the same command.
 
 On GitHub:
 
-1. The bot thanks you right away. Tests from people outside the team wait for a team member to approve the run; in the
-   meantime, the command above gives you the same answer on your machine.
-2. What the bot knows how to fix, it saves in a commit on your pull request (run `git pull`); the rest comes in a single comment.
-   A minor rule becomes a warning and turns nobody away: the only things that block are a failing test, a package that does not install, a security
-   flaw, a secret and personal data.
-3. Once everything is green and someone on the team other than the author has approved it, the pull request is merged on its own.
-4. Your public name goes into the [list of contributors](../docs/CONTRIBUIDORES.md) and into the release notes. The bot proposes your
-   `.mailmap` line with GitHub's `noreply` address, never your personal email.
+1. The bot thanks you right away and proposes your `.mailmap` line with GitHub's `noreply` address, never your personal email.
+2. The pull request only runs `enxuto`, which points out what weighs it down: comments, docstrings and junk files. The full check
+   runs on a maintainer's machine, and the command above gives you the same answer on yours. A minor rule becomes a warning and turns
+   nobody away: the only things that block are a failing test, a package that does not install, a security flaw, a secret and personal data.
+3. Once the check is green and someone on the team other than the author has approved it, the pull request is merged.
+4. Your public name goes into the [list of contributors](../docs/CONTRIBUIDORES.md) and into the release notes.
 
 A new rule comes in with a [short record](../docs/ADR.md) and with the script that enforces it; without a script, it is only a warning.
 In the team's other repositories, the `enxuto` hook is switched on once: `python3 scripts/enxuto.py ligar ../Forja ../hefesto-mod-itch`.

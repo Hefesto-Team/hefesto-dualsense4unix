@@ -1,4 +1,4 @@
-[Português](CONTRIBUTING.md) · [English](CONTRIBUTING.en.md) · [Español](CONTRIBUTING.es.md) <!-- original: .github/CONTRIBUTING.md 9e893c9a27 -->
+[Português](CONTRIBUTING.md) · [English](CONTRIBUTING.en.md) · [Español](CONTRIBUTING.es.md) <!-- original: .github/CONTRIBUTING.md 66129d71f4 -->
 
 # Cómo contribuir
 
@@ -101,7 +101,7 @@ Son tres archivos, y cada uno responde a una pregunta:
 
 ## El pull request
 
-`python3 scripts/conferir.py` ejecuta en tu máquina la misma lista que ejecuta GitHub, sacada de
+`python3 scripts/conferir.py` ejecuta en tu máquina la misma lista que ejecuta el equipo antes de la entrada, sacada de
 `docs/data/conferencia.csv`: el formato, los tipos, las pruebas de lo que cambiaste y los datos personales. Arregla por su cuenta
 lo que es de forma (acentos, comentarios, archivos generados) y muestra todo lo que falta de una vez, con el comando que lo resuelve.
 Con `--conteiner`, se ejecuta en un Ubuntu limpio; con `--tudo`, sobre todo el árbol y con todas las pruebas. El hook del commit y el del envío
@@ -109,14 +109,12 @@ llaman al mismo comando.
 
 En GitHub:
 
-1. El robot te da las gracias al momento. Las pruebas de quien es de fuera esperan a que una persona del equipo autorice la ejecución; mientras
-   tanto, el comando de arriba te da la misma respuesta en tu máquina.
-2. Lo que el robot sabe arreglar lo graba en un commit en tu pull request (ejecuta `git pull`); el resto llega en un solo comentario.
-   Una regla menor se queda en aviso y no rechaza a nadie: solo bloquean una prueba que falla, un paquete que no se instala, un fallo de
-   seguridad, un secreto y un dato personal.
-3. Con todo en verde y la aprobación de alguien del equipo que no sea quien lo envió, el pull request entra solo.
-4. Tu nombre público entra en la [lista de quienes contribuyeron](../docs/CONTRIBUIDORES.md) y en las notas de la versión. El robot propone tu
-   línea del `.mailmap` con la dirección `noreply` de GitHub, nunca con el correo personal.
+1. El robot te da las gracias al momento y propone tu línea del `.mailmap` con la dirección `noreply` de GitHub, nunca con el correo personal.
+2. El pull request solo ejecuta `enxuto`, que dice lo que pesa: comentarios, docstrings y archivos basura. La revisión completa se ejecuta
+   en la máquina de quien mantiene el proyecto, y el comando de arriba te da la misma respuesta en la tuya. Una regla menor se queda en
+   aviso y no rechaza a nadie: solo bloquean una prueba que falla, un paquete que no se instala, un fallo de seguridad, un secreto y un dato personal.
+3. Con la revisión en verde y la aprobación de alguien del equipo que no sea quien lo envió, el pull request entra.
+4. Tu nombre público entra en la [lista de quienes contribuyeron](../docs/CONTRIBUIDORES.md) y en las notas de la versión.
 
 Una regla nueva entra con un [registro breve](../docs/ADR.md) y con el script que la hace cumplir; sin script, es solo un aviso.
 En los demás repositorios del equipo, el hook de `enxuto` se activa una vez: `python3 scripts/enxuto.py ligar ../Forja ../hefesto-mod-itch`.
