@@ -9834,6 +9834,59 @@ def test_a_ponte_cobre_a_falha_curta_do_no_e_devolve_a_longa_aos_bytes() -> None
         assert not vibra()
 
 
+def test_a_ponte_cobre_a_leitura_atrasada_sem_acumular_no_controle() -> None:
+    cheio, agora, pede, escritos = struct.pack("<4h", 0, 0, 20000, -20000), [100.0], [True], []
+    bomba = af.BombaDeSomPeloRadio(
+        fonte=lambda n: bytes(n), fonte_haptica=lambda _n: cheio * af.QUADROS_POR_BLOCO_HAPTICO,
+        relogio=lambda: agora[0], leva_a_haptica=True, so_com_sinal=True, seco=False,
+        escritor=lambda r: escritos.append(r) or len(r), pede_vibracao=lambda: pede[0],
+    )
+
+    def toca(quantos: int) -> int:
+        antes = len(escritos)
+        for _ in range(quantos):
+            if report := bomba.um_report():
+                assert bomba.escrever(report)
+        return len(escritos) - antes
+
+    assert bomba.cobrir_o_atraso() is None and not escritos
+    bomba.a_haptica_saiu = True
+    assert toca(1) == 1 and bomba.cobrir_o_atraso() > 0 and len(escritos) == 1
+    for _ in range(10):
+        agora[0] += 2.1 * af.INTERVALO_DE_ENVIO_035 if len(escritos) == 1 else af.INTERVALO_DE_ENVIO_035
+        assert bomba.cobrir_o_atraso() == af.INTERVALO_DE_ENVIO_035
+    assert len(escritos) == 11
+    assert toca(12) <= 6
+    pede[0] = False
+    assert bomba.cobrir_o_atraso() is None
+
+
+def test_o_laco_da_ponte_cobre_enquanto_espera_o_gravador() -> None:
+    cheio, escritos, avisos = struct.pack("<4h", 0, 0, 20000, -20000), [], []
+    leitura, escrita = os.pipe()
+    fonte = af.fonte_sem_represa(leitura, teto=8000, alinhamento=8)
+    ponte = af.PonteDeSomPorRadio(uniq=MESA[1], abrir_hidraw=lambda: None, fonte_de_pcm=bytes)
+    ponte._bomba = bomba = af.BombaDeSomPeloRadio(
+        fonte=bytes, fonte_haptica=fonte, leva_a_haptica=True, so_com_sinal=True, seco=False,
+        escritor=lambda r: escritos.append(r) or len(r), pede_vibracao=lambda: True,
+        ao_sair_a_haptica=lambda: avisos.append(len(escritos)),
+    )
+    bomba.a_haptica_saiu = True
+    os.write(escrita, cheio * af.QUADROS_POR_BLOCO_HAPTICO)
+    laco = threading.Thread(target=ponte._laco, args=(os.dup(leitura), threading.Event()), daemon=True)
+    laco.start()
+    try:
+        fim = time.monotonic() + 5.0
+        while not avisos and time.monotonic() < fim:
+            time.sleep(0.01)
+        assert avisos and avisos[0] > 1 and not bomba.a_haptica_saiu
+    finally:
+        os.close(escrita)
+        laco.join(timeout=5.0)
+        os.close(leitura)
+    assert not laco.is_alive()
+
+
 def test_no_radio_a_vibracao_so_vai_pela_ponte_depois_de_firme() -> None:
     cheio, vazio = struct.pack("<4h", 0, 0, 20000, -20000), bytes(8)
     agora, pede, quadro = [100.0], [True], [cheio]

@@ -454,6 +454,7 @@ CEDIDOS_QUE_CALAM_A_HAPTICA = 4
 O_SOM_DO_MOTOR_FIRMA_S = 0.3
 FALHA_DO_SOM_DO_MOTOR_S = 0.06
 FALHA_QUE_A_PONTE_COBRE_S = 0.3
+ADIANTE_DO_MOTOR_S = 4 * INTERVALO_DE_ENVIO_035
 
 
 def degrau_que_cabe(bytes_dos_blocos: int, *, com_som: bool) -> int:
@@ -631,6 +632,9 @@ _FIM_DO_ORCAMENTO: contextvars.ContextVar[float | None] = contextvars.ContextVar
     "fim_do_orcamento_do_stop", default=None
 )
 relogio_do_orcamento: Callable[[], float] = time.monotonic
+_COBRE_O_ATRASO: contextvars.ContextVar[Callable[[], float | None] | None] = (
+    contextvars.ContextVar("cobre_o_atraso_da_ponte", default=None)
+)
 
 
 def fim_do_orcamento_do_stop(segundos: float = ORCAMENTO_DO_STOP_S) -> float:
@@ -1402,6 +1406,8 @@ class BombaDeSomPeloRadio:
         self._som_do_motor = (float("-inf"), float("-inf"))
         self._ultimo_do_motor = (b"", float("-inf"))
         self._o_motor_falha_desde: float | None = None
+        self._fim_do_motor = 0.0
+        self._cobertos = 0
 
     def pedir_a_troca_da_haptica(
         self, fonte: Callable[[int], bytes] | None
@@ -1495,6 +1501,8 @@ class BombaDeSomPeloRadio:
         pcm = self._com_a_frente(pcm)
         som_vai = self._o_som_vai(pcm)
         bloco = self._o_bloco_da_haptica(haptico)
+        if bloco is not None and not som_vai and self._a_ponte_ja_cobriu():
+            bloco = None
         if not som_vai and self._som_ja_foi:
             self._som_calado = min(self._som_calado, QUADROS_GUARDADOS_PELO_CONTROLE) + 1
         if not som_vai and bloco is None:
@@ -1511,6 +1519,19 @@ class BombaDeSomPeloRadio:
                 return b""
             self.contagem.quadros_opus += 1
             self._contar_no_controle()
+        report = self._montar(quadro, bloco)
+        vibra = bloco is not None and pico_do_bloco(bloco) > PICO_QUE_NAO_SE_SENTE
+        self._com_vibracao = report if vibra else None
+        if vibra:
+            self._contar_o_motor()
+        else:
+            self._cobertos = 0
+        if self._a_repor:
+            self._a_repor.append(report)
+            return self._a_repor.popleft()
+        return report
+
+    def _montar(self, quadro: bytes | None, bloco: bytes | None) -> bytes:
         if bloco is not None:
             self.contagem.hapticos_no_fio += 1
         self._escritor_do_relatorio.com_microfone = self.quer_o_microfone()
@@ -1521,12 +1542,30 @@ class BombaDeSomPeloRadio:
             tag_som=self.tag_audio,
         )
         self.contagem.reports_montados += 1
-        vibra = bloco is not None and pico_do_bloco(bloco) > PICO_QUE_NAO_SE_SENTE
-        self._com_vibracao = report if vibra else None
-        if self._a_repor:
-            self._a_repor.append(report)
-            return self._a_repor.popleft()
         return report
+
+    def _contar_o_motor(self) -> None:
+        self._fim_do_motor = max(self._fim_do_motor, self._relogio()) + INTERVALO_DE_ENVIO_035
+
+    def cobrir_o_atraso(self) -> float | None:
+        pede = self.pede_vibracao is not None and self.pede_vibracao()
+        if not (self.a_haptica_saiu and pede and self.a_haptica_vai()):
+            return None
+        folga = INTERVALO_DE_ENVIO_035 if self._o_motor_falha_desde is None else 0.0
+        falta = self._fim_do_motor + folga - self._relogio()
+        if falta > 0:
+            return falta
+        bloco = self._o_bloco_que_cobre_a_falha()
+        if bloco is not None and self.escrever(self._montar(None, bloco)):
+            self._cobertos += 1
+            self._contar_o_motor()
+        return INTERVALO_DE_ENVIO_035 if self.a_haptica_saiu else None
+
+    def _a_ponte_ja_cobriu(self) -> bool:
+        if not self._cobertos or self._fim_do_motor - self._relogio() <= ADIANTE_DO_MOTOR_S:
+            return False
+        self._cobertos -= 1
+        return True
 
     def _contar_no_controle(self) -> None:
         agora = self._relogio()
@@ -1846,13 +1885,16 @@ def fonte_sem_represa(fd: int, *, teto: int, alinhamento: int) -> Callable[[int]
     threading.Thread(target=_escoar, name="hefesto-escoa-o-gravador", daemon=True).start()
 
     def _ler(quantos: int) -> bytes:
-        with chegou:
-            estado["teto"] = max(estado["teto"], 2 * quantos - (2 * quantos) % alinhamento)
-            while len(guardado) < quantos and not estado["fim"]:
-                chegou.wait()
-            pedaco = bytes(guardado[:quantos])
-            del guardado[:quantos]
-            return pedaco
+        cobrir = _COBRE_O_ATRASO.get()
+        espera = None if cobrir is None else 0.0
+        while True:
+            with chegou:
+                estado["teto"] = max(estado["teto"], 2 * quantos - (2 * quantos) % alinhamento)
+                if chegou.wait_for(lambda: len(guardado) >= quantos or estado["fim"], espera):
+                    pedaco = bytes(guardado[:quantos])
+                    del guardado[:quantos]
+                    return pedaco
+            espera = None if cobrir is None else cobrir()
 
     return _ler
 
@@ -2962,6 +3004,7 @@ class PonteDeSomPorRadio:
             os.close(fd)
             self._soltar_a_vaga("a ponte não montou a bomba")
             return
+        _COBRE_O_ATRASO.set(bomba.cobrir_o_atraso)
         por_que = "a ponte desceu"
         relogio = bomba.relogio
         comeco = relogio()
