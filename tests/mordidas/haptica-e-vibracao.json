@@ -658,6 +658,13 @@
    "de": "            for u, t in self._na_passagem.items() if u not in self._com_haptica_de_audio\n",
    "para": "            for u, t in {}.items() if u not in self._com_haptica_de_audio\n",
    "antigos": []
+  },
+  {
+   "o_que": "no rádio, o motor só sai dos bytes quando o som da vibração já teve tempo de chegar",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "        return {u for u, t in self._na_passagem.items() if t > limite}\n",
+   "para": "        return {u for u, t in self._na_passagem.items() if t > limite and u not in self._pontes}\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
