@@ -154,6 +154,7 @@ from hefesto_dualsense4unix.core.formas_do_endereco import mascarar
 from hefesto_dualsense4unix.profiles.manager import PEDIDOS_DO_VOLUME_DO_MIC
 from hefesto_dualsense4unix.utils.logging_config import EVENTOS_DE_ESTADO_NORMAL
 from hefesto_dualsense4unix.utils.logging_config import desce_o_estado_normal
+from hefesto_dualsense4unix.utils.logging_config import AgregadoDoDiario
 from hefesto_dualsense4unix.core.evdev_reader import EixoAbsoluto
 from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
 
@@ -1622,6 +1623,9 @@ def test_o_pedido_do_microfone_sem_voz_em_resposta_se_repete(monkeypatch, mudo) 
     pares = [_ParDeSockets() for _ in range(4)]
     pontes = [_ponte_com(p, _SourceFalsa(), f"1{i}") for i, p in enumerate(pares)]
     calado = _report_de_input(bt.STATUS_MIC_MUDO if mudo else 0)
+    diario, agregado = structlog.testing.LogCapture(), AgregadoDoDiario()
+    agregado.diario = structlog.wrap_logger(None, processors=[agregado, diario])
+    monkeypatch.setattr(bt, "logger", agregado.diario)
     assert all(ponte.iniciar() for ponte in pontes)
     try:
         for _ in range(60):
@@ -1634,7 +1638,10 @@ def test_o_pedido_do_microfone_sem_voz_em_resposta_se_repete(monkeypatch, mudo) 
         repetidos = [ponte.estatistica().rearmes for ponte in pontes]
         assert (repetidos[0] == 0) is mudo and _pedidos_de_ligar(pares[0]) == 1 + repetidos[0]
         assert repetidos[1:] == [0, 0, 0]
+        ditos = [e["event"] for e in diario.entries if e.get("ligar") and e["no"] == "/dev/hidraw10"]
+        assert ditos == ["bt_mic_pedido", "bt_mic_pedido_repetido"][:1 + (not mudo)]
     finally:
+        agregado.fechar_tudo()
         for ponte, p in zip(pontes, pares, strict=True):
             ponte.parar()
             p.fechar()
@@ -2434,6 +2441,20 @@ def test_a_voz_nao_espera_o_servidor_de_som_responder(ouvintes, monkeypatch) -> 
     ouvintes.retrato._avisar()
     assert all(fonte.escrever(NOVA * QUADRO) for fonte in ouvintes.fontes)
     assert perguntas == []
+
+
+def test_a_lista_velha_do_som_nao_fica_no_lugar_da_que_chegou(ouvintes, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    ouvintes.mudar(0, 1, 2, 3)
+    ler, saem = ouvintes.retrato._ja_analisado, [()]
+
+    def saem_no_meio(tipo: str) -> Any:
+        if saem:
+            ouvintes.mudar(*saem.pop())
+        return ler(tipo)
+
+    monkeypatch.setattr(ouvintes.retrato, "_ja_analisado", saem_no_meio)
+    ouvintes.fontes[0].estado()
+    assert not saem and [fonte.estado() for fonte in ouvintes.fontes] == ["IDLE"] * 4
 
 
 @pytest.fixture()

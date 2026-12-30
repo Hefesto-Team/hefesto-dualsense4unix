@@ -174,6 +174,7 @@ EVENTOS_AGREGADOS: dict[str, tuple[str, ...]] = {
     "udp_reset_to_user_settings_parcial": (),
     "player_leds_suprimidos_noop": ("op",),
     "trabalho_lento": ("trabalho", "pool"),
+    "bt_mic_pedido_repetido": ("no",),
 }
 EVENTOS_COM_MEDIDA: frozenset[str] = frozenset({"ipc_lento", "laco_lento", "trabalho_lento"})
 CAMPOS_SOMADOS_NO_AGREGADO: dict[str, tuple[str, ...]] = {

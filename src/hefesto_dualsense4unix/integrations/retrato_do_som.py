@@ -544,7 +544,8 @@ class RetratoDoSom:
         else:
             valor = texto
         with self._trava:
-            self._analisado[tipo] = (seq, valor)
+            if self._textos.get(tipo) == texto:
+                self._analisado[tipo] = (seq, valor)
         return valor
 
     def _nos(self, tipo: str) -> tuple[NoDeSom, ...] | None:

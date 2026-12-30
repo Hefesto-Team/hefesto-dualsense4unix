@@ -1347,11 +1347,11 @@ class PonteMicBluetooth:
             return
         self._ultimo_rearme = agora
         self._ultimo_audio = agora
-        self._escrever_pedido(ligar=True)
+        self._escrever_pedido(ligar=True, linha="bt_mic_pedido_repetido")
         self._bump(rearmes=1)
 
 
-    def _escrever_pedido(self, *, ligar: bool) -> bool:
+    def _escrever_pedido(self, *, ligar: bool, linha: str = "bt_mic_pedido") -> bool:
         fd = self._fd
         if fd is None:
             return False
@@ -1363,7 +1363,7 @@ class PonteMicBluetooth:
                 "bt_mic_write_falhou", no=self.no.caminho, ligar=ligar, err=str(exc)
             )
             return False
-        logger.info("bt_mic_pedido", no=self.no.caminho, ligar=ligar, seq=self._seq)
+        logger.info(linha, no=self.no.caminho, ligar=ligar, seq=self._seq)
         return True
 
     def _bump(self, **campos: Any) -> None:

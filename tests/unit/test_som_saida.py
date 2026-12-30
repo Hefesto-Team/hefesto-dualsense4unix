@@ -3803,7 +3803,7 @@ class _SourceEspia:
         self.taxa_hz = bt.MIC_TAXA_HZ
         self.canais = bt.MIC_CANAIS
         self.parada = False
-        self.ouvida = "IDLE"
+        self.ouvida: str | None = "IDLE"
 
     def iniciar(self) -> bool:
         return True
@@ -3811,7 +3811,7 @@ class _SourceEspia:
     def parar(self) -> None:
         self.parada = True
 
-    def estado(self) -> str:
+    def estado(self) -> str | None:
         return self.ouvida
 
 
@@ -3916,15 +3916,19 @@ def test_o_supervisor_delega_o_canal_do_radio_a_ponte() -> None:
 
 @_CANAL_LIMPO
 @pytest.mark.parametrize("pelo_radio", [True, False])
-def test_o_microfone_nao_troca_de_rotulo_com_alguem_ouvindo(pelo_radio: bool) -> None:
+def test_o_microfone_nao_troca_de_rotulo_com_alguem_ouvindo(
+        monkeypatch: pytest.MonkeyPatch, pelo_radio: bool) -> None:
     ponte = _PonteFalsa(_P3_S15)
     sub = bt_mic.BtMicSubsystem()
     sub._gerenciador = SimpleNamespace(pontes={"/dev/hidraw9": ponte} if pelo_radio else {})
     antes = _abrir(_P3_S15, _mic(1))
-    antes.ouvida = "RUNNING"
-    assert sub._renomear_os_canais_velhos() == []
-    assert canal.canal_de_pe(_P3_S15) is antes and not antes.parada and ponte.chamada == 0
-    antes.ouvida = "IDLE"
+    chegou: list[float] = []
+    monkeypatch.setattr(rs.RETRATO, "chegou_alguem_em", lambda: chegou[0] if chegou else None)
+    for ouvida, aviso in (("RUNNING", []), (None, []), ("IDLE", [1.0])):
+        antes.ouvida, chegou[:] = ouvida, aviso
+        assert sub._renomear_os_canais_velhos() == []
+        assert canal.canal_de_pe(_P3_S15) is antes and not antes.parada and ponte.chamada == 0
+    chegou.clear()
     assert sub._renomear_os_canais_velhos() == [_P3_S15]
     assert ponte.chamada == int(pelo_radio)
 
@@ -3959,6 +3963,12 @@ def test_o_microfone_espera_o_lugar_e_sem_lugar_nasce_no_prazo(
     assert de_pe() == {_P2_S15, _P4_S15, _P3_S15}
     agora[0] += mod.ESPERA_DO_NUMERO_S
     assert de_pe() == set(_ASSENTOS_DE_AGORA)
+    monkeypatch.setattr(sub, "uniqs_na_mesa", set)
+    sub._esquecer_quem_saiu_da_mesa([])
+    monkeypatch.setattr(sub, "uniqs_na_mesa", lambda: set(_ASSENTOS_DE_AGORA))
+    ger.pontes.clear()
+    sub._canais_do_cabo.clear()
+    assert de_pe() == set(), "quem sai sem lugar e volta não espera o lugar de novo"
 
 
 @_CANAL_LIMPO
