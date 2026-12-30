@@ -8598,7 +8598,7 @@ msgstr ""
 msgid "Roteiro"
 msgstr ""
 
-#. O mapa do controle: texto; Tela
+#. O mapa do controle: botão; Tela
 #: mapa-do-controle.html src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
 msgid "Nenhum"
 msgstr ""
@@ -9348,6 +9348,14 @@ msgstr[1] ""
 
 #. Tela
 #: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+#, python-brace-format
+msgid "{n} completo"
+msgid_plural "{n} completos"
+msgstr[0] ""
+msgstr[1] ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
 msgid "Últimos minutos"
 msgstr ""
 
@@ -9535,6 +9543,39 @@ msgstr ""
 #: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
 msgid "Não passou"
 msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Defeito"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Repete"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Curado"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Provado"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Guardado"
+msgstr ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+#, python-brace-format
+msgid "{n} defeito"
+msgid_plural "{n} defeitos"
+msgstr[0] ""
+msgstr[1] ""
 
 #. Trípode
 #: docs/data/rotulos-do-tripode.csv
@@ -10482,7 +10523,7 @@ msgid "Volta na mesma porta"
 msgstr ""
 
 #. Trípode
-#: docs/data/rotulos-do-tripode.csv
+#: docs/data/rotulos-do-tripode.csv docs/data/defeitos-da-bancada.csv
 msgid "Volta noutra porta"
 msgstr ""
 
@@ -10532,7 +10573,7 @@ msgid "Computador liga"
 msgstr ""
 
 #. Trípode
-#: docs/data/rotulos-do-tripode.csv
+#: docs/data/rotulos-do-tripode.csv docs/data/defeitos-da-bancada.csv
 msgid "Conta sai da frente"
 msgstr ""
 
@@ -10569,4 +10610,299 @@ msgstr ""
 #. Trípode
 #: docs/data/rotulos-do-tripode.csv
 msgid "Desinstala"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Perfis abre no errado"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Estouro na chegada"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Controle preso na conta"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Partida dos quatro"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Luz apaga na volta"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Luz do jogo não chega"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Tremor anda o cursor"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Primeira tecla se perde"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Pacote sem o programa"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Força errada no gatilho"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Reinício quebra tudo"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Vibração distorce"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Faixa não se descobre"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Traseiras trocadas"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Saída de som em dobro"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Gatilho noutro jogador"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Som acima de 100 %"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Exemplo na aba"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Cabo demora a ligar"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Pareado não aparece"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Desinstalar deixa sobra"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Entrada falha calada"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Som vaza na vibração"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Cai ao instalar"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Chegada corta o som"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Parado gasta demais"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Lançador cortado"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Letreiro parado"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Microfone vira o padrão"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Modo não sai do lugar"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Jogo cai e vibra"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Botão preso no silêncio"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Teste cala o jogo"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Cursor engasga"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "PS segurado no cabo"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Receptor sofre calado"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Número trocado na volta"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Salvar muda demais"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Liga com o disco frio"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Partida sem parâmetros"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Banda não se relê"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Som longo com quatro"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Vibra quem não jogou"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Steam Input errado"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Velocidade pela janela"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Tarefa sem dono"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Extensão invade a luz"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Extensão vibra no jogo"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Vibração não volta"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Reconectar não recria"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Botão no jogador errado"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Controle em dobro"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Luz e número na volta"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Modo não volta"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Som some no rádio"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Microfone não muda"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Desliga sem pedir"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Som estoura no rádio"
+msgstr ""
+
+#. Trípode
+#: docs/data/defeitos-da-bancada.csv
+msgid "Rádio ao cabo sem voz"
 msgstr ""
