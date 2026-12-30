@@ -178,14 +178,15 @@ velha vale), e só a aceita se cada commit novo vier assinado por uma chave da
 lista do projeto
 (`assets/assinaturas/quem-assina`; a troca de chave está em
 [troca-da-chave.md](troca-da-chave.md)). Com a **Atualização automática** ligada na
-aba Sistema, a versão baixada entra ao fechar a janela, e o `install.sh` roda
-fora da janela quando a mudança pede. Desligada, que é o padrão, nada entra
+aba Sistema, a versão baixada entra ao fechar a janela, 14 dias depois de
+publicada, e o `install.sh` roda fora da janela quando a mudança pede. Desligada, que é o padrão, nada entra
 sozinho: a versão nova aparece na linha do Hefesto em **Atualizações** e espera o
 clique em **Atualizar tudo**. Para desligar, tire a marca de **Atualização
 automática**. O canal padrão é o das versões publicadas; para receber as
 novidades antes da publicação, rode no clone
 `.venv/bin/python -m hefesto_dualsense4unix.app.actions.atualizador --canal dev`
-(`--canal publicado` volta). No canal das versões publicadas, a linha do Hefesto
+(`--canal publicado` volta); a novidade do `dev` não tem data de publicação e
+espera sempre o **Atualizar tudo**. No canal das versões publicadas, a linha do Hefesto
 em **Atualizações** volta à versão de antes, com a cópia da configuração; no do
 `dev`, o próximo avanço a desfaria, e o voltar não se oferece. Os pacotes `.deb`, Flatpak e AppImage não sobem sozinhos: a linha
 do Hefesto mostra a versão nova e como instalá-la.

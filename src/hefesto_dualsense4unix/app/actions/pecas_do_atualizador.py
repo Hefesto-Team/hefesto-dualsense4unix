@@ -1256,7 +1256,7 @@ def _o_que_a_baixada_conferiu(vao: Any, raiz: Path, instalada: str) -> Versoes:
         return Versoes(instalada, instalada)
     if veredito == vao.AVANCA:
         nova = vao.a_versao_de(raiz, commit, instalada)
-        return Versoes(instalada, nova, nova=True,
+        return Versoes(instalada, nova, nova=True, publicada_em=vao.publicada_em(raiz),
                        url=pagina_da_tag_do_hefesto(vao, raiz, commit, nova))
     frase = vao.frase_da_baixa(baixa)
     if frase:
@@ -1279,13 +1279,15 @@ def _por_que_o_hefesto_espera() -> str:
         vao.INSTALL_EM_CURSO if vao._install_em_curso() else "")
 
 
-def _baixar_o_hefesto(passo: Passo, _dados_: dict[str, Any]) -> dict[str, Any]:
+def _baixar_o_hefesto(passo: Passo, dados: dict[str, Any]) -> dict[str, Any]:
     vao = _vao()
     raiz = RAIZ_DO_REPOSITORIO
     _o_hefesto_pode(vao.por_que_nao(raiz))
     alvo = vao.baixar(raiz, canal=vao.o_canal())
     if not alvo:
         raise EtapaFalhouError("o remoto não trouxe versão nova")
+    if not passou_a_quarentena(vao.publicada_em(raiz), _corte(dados)):
+        raise NadaAFazerError("")
     passo.fracao(1.0)
     return {"alvo": alvo}
 

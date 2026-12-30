@@ -3660,7 +3660,7 @@ def _o_fim_da_janela(casa, monkeypatch, alvo):
     monkeypatch.setattr(va.atexit, "register", fins.append)
     monkeypatch.setattr(va, "_a_suite_esta_rodando", lambda: False)
     monkeypatch.setattr(va, "baixar", lambda _r, **_k: alvo)
-    monkeypatch.setattr(va, "_atualizacao_automatica", lambda: True)
+    monkeypatch.setattr(va, "_sobe_sozinha", lambda _r: True)
     monkeypatch.setattr(troca, "_jogo_aberto", _sem_jogo)
     monkeypatch.setattr(fora, "abrir", _abrir)
     fio = va.baixar_ao_abrir(casa.clone)
@@ -6832,6 +6832,40 @@ def test_a_janela_e_a_fila_baixam_pelo_canal_escolhido(casa_i14, monkeypatch):
 def _a_peca(casa_i14, monkeypatch):
     monkeypatch.setattr(pa, "RAIZ_DO_REPOSITORIO", casa_i14.clone)
     return next(p for p in pa.registro() if p.id == "hefesto")
+
+
+@_i14
+@pytest.mark.parametrize(("canal", "dias", "marcada", "entra"), [
+    (at.CANAL_PUBLICADO, 13, True, False), (at.CANAL_PUBLICADO, 15, True, True),
+    (at.CANAL_PUBLICADO, 15, False, False), (at.CANAL_DEV, 15, True, False)])
+def test_o_hefesto_espera_os_mesmos_14_dias_da_tag_na_fila_e_ao_fechar_a_janela(
+        casa_i14, monkeypatch, canal, dias, marcada, entra):
+    agora = int(time.time())
+    monkeypatch.setenv("GIT_COMMITTER_DATE", f"{agora - 30 * 86400} +0000")
+    antes, nova = casa_i14.topo(), _publicar_versao(casa_i14, "1.0.0", "src/um.py")
+    monkeypatch.setenv("GIT_COMMITTER_DATE", f"{agora - dias * 86400} +0000")
+    _etiquetar(casa_i14, "v1.0.0", casa_i14.chave)
+    peca = _a_peca(casa_i14, monkeypatch)
+    at.gravar_a_escolha(at.Escolha(sozinho=True, canal=canal, marcadas={"hefesto": marcada}))
+    fins: list[Any] = []
+    monkeypatch.setattr(va.atexit, "register", fins.append)
+    monkeypatch.setattr(va, "_a_suite_esta_rodando", lambda: False)
+    monkeypatch.setattr(prova, "ESPERA_DA_CARGA_S", 0)
+    monkeypatch.setattr(fora, "abrir", lambda *_a, **_k: None)
+    fio = va.baixar_ao_abrir(casa_i14.clone)
+    assert fio is not None
+    fio.join(10)
+    conferencia = at.conferir(lista=[peca])
+    assert at.novas(conferencia, so_marcadas=False) == ["hefesto"]
+    assert at.novas(conferencia, sozinha_em=agora) == (["hefesto"] if entra else [])
+    corte = {"corte": at.corte_da_quarentena(agora)}
+    if canal == at.CANAL_PUBLICADO and dias == 15:
+        assert pa._baixar_o_hefesto(at.Passo(), corte) == {"alvo": nova}
+    else:
+        with pytest.raises(at.NadaAFazerError):
+            pa._baixar_o_hefesto(at.Passo(), corte)
+    fins[0]()
+    assert casa_i14.topo() == (nova if entra else antes)
 
 
 def _a_peca_volta(casa_i14, monkeypatch):

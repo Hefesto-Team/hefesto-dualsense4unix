@@ -210,9 +210,11 @@ Esta aba é do computador, não de um controle, e a fita fica esmaecida.
 - **Atualizações**, ao lado de **Atualização automática** e do prazo «A cada N
   dias»: o botão abre o mapa das peças que o Hefesto atualiza, cada uma com a
   versão de agora, a nova e o **Atualizar tudo**. A **Atualização automática**
-  sobe as peças sem perguntar, só com o jogo fechado. Instalado pelo código, o
-  Hefesto baixa a versão nova ao abrir a janela; com a automática desligada, a
-  versão espera o **Atualizar tudo**, e ligada, entra ao fechar a janela.
+  sobe cada peça sem perguntar 14 dias depois de publicada, só com o jogo
+  fechado; a que não tem data de publicação (driver de vídeo, kernel, pacotes do
+  sistema) espera o **Atualizar tudo**. Instalado pelo código, o Hefesto baixa a
+  versão nova ao abrir a janela; com a automática desligada, a versão espera o
+  **Atualizar tudo**, e ligada, entra ao fechar a janela, passados os 14 dias.
 - **Funcionamento do app**: **Parar**, **Reler atalhos** (relê os atalhos e os
   arquivos da Steam), **Corrigir o serviço** e **Reiniciar**. Parar desliga o
   serviço inteiro, o que não é o mesmo que Desligado na aba Jogar.

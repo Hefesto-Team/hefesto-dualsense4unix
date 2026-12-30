@@ -332,6 +332,13 @@ def _tags_publicadas(raiz: Path) -> list[str]:
                   key=ordem, reverse=True)
 
 
+def publicada_em(raiz: Path) -> float:
+    tag = str(ler_a_baixa().get("tag") or "")
+    data = _git(raiz, "for-each-ref", "--format=%(taggerdate:unix)",
+                f"{REFS_DAS_PUBLICADAS}/{tag}") if tag else ""
+    return float(data) if data and data.isdigit() else 0.0
+
+
 def _tag_assinada_pela_lista(raiz: Path, nome: str, commit: str, lista: str) -> bool:
     ref = f"{REFS_DAS_PUBLICADAS}/{nome}"
     texto = _git(raiz, "cat-file", "tag", ref)
@@ -933,10 +940,10 @@ def voltar_a(
     return pede
 
 
-def _atualizacao_automatica() -> bool:
-    from hefesto_dualsense4unix.app.actions.atualizador import ler_a_escolha
+def _sobe_sozinha(raiz: Path) -> bool:
+    from hefesto_dualsense4unix.app.actions.atualizador import pode_subir_sozinho
 
-    return ler_a_escolha().sozinho
+    return pode_subir_sozinho(PECA_DO_HEFESTO, time.time(), publicada_em=publicada_em(raiz))
 
 
 def _guardada_no_registro(copia: Path) -> None:
@@ -972,7 +979,7 @@ def baixar_ao_abrir(raiz: Path) -> threading.Thread | None:
 
     def _aplicar() -> None:
         try:
-            if baixada and not _atualizacao_automatica():
+            if baixada and not _sobe_sozinha(raiz):
                 _dizer(f"{baixada[0][:CURTO]} baixada: espera o «Atualizar tudo» em Atualizações")
                 retomar_o_install(raiz)
             elif not (baixada and aplicar(raiz, baixada[0])):
