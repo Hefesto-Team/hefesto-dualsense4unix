@@ -1,1 +1,3 @@
 cenario,soma,lado,produto,estado,voltas,data,onde,commit,kernel,firmware
+tripode-responde-no-produto,966f21b051,antes,9c36223421,mordeu,3,2026-12-29,"máquina virtual no Nitro AN515-47 (hid_playstation A4DB80D3F7C649C17A4E129, usb_f_hid 35CD1D1F07BE4048A77AFE0)",100e4102b5,,
+tripode-responde-no-produto,966f21b051,depois,5d62b5f628,passou,5,2026-12-29,"máquina virtual no Nitro AN515-47 (hid_playstation A4DB80D3F7C649C17A4E129, usb_f_hid 35CD1D1F07BE4048A77AFE0)",100e4102b5,,
