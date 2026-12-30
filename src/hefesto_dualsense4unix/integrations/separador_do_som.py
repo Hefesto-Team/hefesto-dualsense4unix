@@ -51,31 +51,41 @@ class _Harmonico:
     def __init__(self, taxa_hz: int, janela: int, salto: int) -> None:
         np = _np()
         quadros_por_s = taxa_hz / salto
-        self._sobe = 1.0 - float(np.exp(-1.0 / (SOBE_DO_HARMONICO_MS / 1000.0 * quadros_por_s)))
+        sobe = 1.0 - float(np.exp(-1.0 / (SOBE_DO_HARMONICO_MS / 1000.0 * quadros_por_s)))
         self._desce = 1.0 - float(
             np.exp(-1.0 / (DESCE_DO_HARMONICO_MS / 1000.0 * quadros_por_s))
         )
+        self._sobe = self._desce + (sobe - self._desce)
+        self._menor_passo = np.minimum if self._sobe <= self._desce else np.maximum
         self._largura = max(3, round(LARGURA_DO_PERCUSSIVO_HZ / (taxa_hz / janela)) | 1)
         self._meia = self._largura // 2
         self._estendido = np.zeros(janela // 2 + 1 + self._largura)
         self._envoltoria: Any = None
 
-    def mascara(self, modulo: Any) -> Any:
-        np = _np()
+    def acompanhar(self, modulo: Any) -> None:
         if self._envoltoria is None:
             self._envoltoria = modulo.copy()
         diferenca = modulo - self._envoltoria
-        self._envoltoria += (self._desce + (self._sobe - self._desce) * (diferenca > 0)) * diferenca
+        subindo = diferenca * self._sobe
+        diferenca *= self._desce
+        self._envoltoria += self._menor_passo(subindo, diferenca, out=diferenca)
+
+    def mascara(self, modulo: Any) -> Any:
         meia = self._meia
         estendido = self._estendido
         estendido[: meia + 1] = modulo[0]
         estendido[meia + 1 : meia + 1 + len(modulo)] = modulo
         estendido[meia + 1 + len(modulo) :] = modulo[-1]
-        acumulado = np.cumsum(estendido)
-        percussivo = (acumulado[self._largura:] - acumulado[:-self._largura]) / self._largura
-        harmonico = (PESO_DO_HARMONICO * self._envoltoria) ** 2
-        quadrado = percussivo * percussivo
-        return quadrado / (harmonico + quadrado + 1e-12)
+        acumulado = estendido.cumsum()
+        quadrado = acumulado[self._largura:] - acumulado[:-self._largura]
+        quadrado /= self._largura
+        quadrado *= quadrado
+        soma = self._envoltoria * PESO_DO_HARMONICO
+        soma *= soma
+        soma += quadrado
+        soma += 1e-12
+        quadrado /= soma
+        return quadrado
 
 
 class _Porta:
@@ -84,14 +94,15 @@ class _Porta:
     def __init__(self, taxa_hz: int, janela: int, salto: int, soma_da_janela: float) -> None:
         np = _np()
         frequencias = np.fft.rfftfreq(janela, 1.0 / taxa_hz)
-        self._bins = janela // 2 + 1
-        self._banda = np.flatnonzero(
+        bins = janela // 2 + 1
+        dentro = np.flatnonzero(
             (frequencias >= PISO_DA_CAIXA_HZ) & (frequencias <= TETO_DA_PORTA_HZ)
         )
+        self._banda = slice(int(dentro[0]), int(dentro[-1]) + 1)
         quadros_por_s = taxa_hz / salto
-        self._anel = np.full((3, len(self._banda)), -140.0)
+        self._anel = np.full((3, len(dentro)), -140.0)
         self._quantos_antes = max(4, int(FUNDO_ANTES_DO_GOLPE_MS / 1000.0 * quadros_por_s))
-        self._antes = np.zeros((self._quantos_antes, self._bins))
+        self._antes = np.zeros((self._quantos_antes, bins))
         self._alturas = np.zeros(self._PICOS)
         self._quando = np.full(self._PICOS, -(10**9))
         self._proximo_pico = 0
@@ -104,10 +115,9 @@ class _Porta:
         self._segura = int(PORTA_ABERTA_MS / 1000.0 * quadros_por_s)
         self._janela_dos_picos = int(JANELA_DOS_PICOS_S * quadros_por_s)
         self._soltura = float(np.exp(-1.0 / (SOLTURA_DA_PORTA_MS / 1000.0 * quadros_por_s)))
-        self._envelope = 0.0
-        self._fundo = np.zeros(self._bins)
+        self.envelope = 0.0
+        self._fundo = np.zeros(bins)
         self._pico_do_golpe = 0.0
-        self._zeros = np.zeros(self._bins)
         amplitude = 10.0 ** (FUNDO_SILENCIOSO_DBFS / 20.0)
         self._silencio = (amplitude * soma_da_janela / 2.0) ** 2
         self._banda_antes = np.zeros(self._quantos_antes)
@@ -124,14 +134,21 @@ class _Porta:
         np = _np()
         t = self._t
         self._t += 1
-        nivel = 20.0 * np.log10(modulo[self._banda] + 1e-7)
-        referencia = self._anel.max(0)
-        referencia[1:-1] = np.maximum(
-            referencia[1:-1], np.maximum(referencia[:-2], referencia[2:])
+        nivel = modulo[self._banda] + 1e-7
+        np.log10(nivel, out=nivel)
+        nivel *= 20.0
+        anel = self._anel
+        antes = np.maximum(np.maximum(anel[0], anel[1]), anel[2])
+        referencia = antes.copy()
+        meio = referencia[1:-1]
+        np.maximum(meio, antes[:-2], out=meio)
+        np.maximum(meio, antes[2:], out=meio)
+        anel[t % 3] = nivel
+        nivel -= referencia
+        fluxo = float(np.add.reduce(np.maximum(nivel, 0.0, out=nivel))) / len(nivel)
+        silencio_agora = (
+            float(np.add.reduce(self._banda_antes)) < self._silencio * self._quantos_antes
         )
-        fluxo = float(np.maximum(nivel - referencia, 0.0).sum()) / len(nivel)
-        self._anel[t % 3] = nivel
-        silencio_agora = float(self._banda_antes.sum()) < self._silencio * self._quantos_antes
         pico = self._fluxo_1 > self._fluxo_2 and self._fluxo_1 >= fluxo and self._fluxo_1 > 0.5
         if pico and not self._silencio_antes:
             self._alturas[self._proximo_pico % self._PICOS] = self._fluxo_1
@@ -139,32 +156,33 @@ class _Porta:
             self._proximo_pico += 1
         self._silencio_antes = silencio_agora
         self._fluxo_2, self._fluxo_1 = self._fluxo_1, fluxo
-        potencia = modulo * modulo
         if fluxo > LIMIAR_MINIMO_DB and t > self._aberta_ate and fluxo > self._limiar(t):
-            self._fundo = self._antes.mean(0)
+            self._fundo = PESO_DO_FUNDO * self._antes.mean(0)
             self._aberta_ate = t + self._segura
             self._abriu_em = t
             self._pico_do_golpe = 0.0
-        self._antes[t % self._quantos_antes] = potencia
-        self._banda_antes[t % self._quantos_antes] = float(potencia[self._banda].sum())
+        potencia = self._antes[t % self._quantos_antes]
+        np.multiply(modulo, modulo, out=potencia)
+        na_banda = potencia[self._banda]
+        self._banda_antes[t % self._quantos_antes] = np.add.reduce(na_banda)
         if t <= self._aberta_ate and t - self._abriu_em < self._maximo:
-            excesso = float(
-                np.maximum(
-                    potencia[self._banda] - PESO_DO_FUNDO * self._fundo[self._banda], 0.0
-                ).sum()
-            )
+            sobra = na_banda - self._fundo[self._banda]
+            excesso = float(np.add.reduce(np.maximum(sobra, 0.0, out=sobra)))
             self._pico_do_golpe = max(self._pico_do_golpe, excesso)
             if excesso > CAUDA_DO_GOLPE * self._pico_do_golpe:
                 self._aberta_ate = max(self._aberta_ate, t + 2)
-            self._envelope = 1.0
+            self.envelope = 1.0
         else:
-            self._envelope *= self._soltura
-        if self._envelope < 1e-4:
-            return self._zeros
-        return (
-            np.clip(1.0 - PESO_DO_FUNDO * self._fundo / (potencia + 1e-12), 0.0, 1.0)
-            * self._envelope
-        )
+            self.envelope *= self._soltura
+        if self.envelope < 1e-4:
+            return None
+        passa = potencia + 1e-12
+        np.divide(self._fundo, passa, out=passa)
+        np.subtract(1.0, passa, out=passa)
+        np.maximum(passa, 0.0, out=passa)
+        if self.envelope < 1.0:
+            passa *= self.envelope
+        return passa
 
 
 class _GraveLento:
@@ -203,14 +221,15 @@ class SeparadorDoSom:
         self.so_efeitos = so_efeitos
         self._janela_n = int(janela)
         self._salto = int(salto)
+        self._cauda = self._janela_n - self._salto
         janela_raiz = np.sqrt(0.5 - 0.5 * np.cos(2 * np.pi * np.arange(janela) / janela))
         soma = np.zeros(janela)
         for deslocamento in range(0, janela, salto):
             soma += np.roll(janela_raiz**2, deslocamento)
         self._janela = janela_raiz
-        self._sintese = janela_raiz / soma.mean()
+        self._sintese = (janela_raiz / soma.mean())
         frequencias = np.fft.rfftfreq(janela, 1.0 / self.taxa_hz)
-        self._grave = frequencias < PISO_DA_CAIXA_HZ
+        self._grave = slice(0, int((frequencias < PISO_DA_CAIXA_HZ).sum()))
         self._harmonico = _Harmonico(self.taxa_hz, janela, salto)
         self._porta = _Porta(self.taxa_hz, janela, salto, float(janela_raiz.sum()))
         self._grave_lento = _GraveLento(self.taxa_hz, salto) if grave_do_golpe else None
@@ -218,9 +237,7 @@ class SeparadorDoSom:
         self._ligada = self._a_chave()
         self._mistura = 1.0 if self._ligada else 0.0
         self._sinais = 0
-        self._da_mascara = 1
         self._entrada: Any = None
-        self._janelas: Any = None
         self._somas: Any = None
         self._saida: Any = None
         self._silencio_n = 0
@@ -239,80 +256,106 @@ class SeparadorDoSom:
     def _preparar(self, quantos: int) -> None:
         np = _np()
         self._sinais = quantos
-        self._entrada = np.zeros((quantos, 0))
-        self._janelas = np.zeros((quantos, self._janela_n))
-        self._somas = np.zeros((quantos, self._janela_n))
+        self._entrada = np.zeros((quantos, self._cauda))
+        self._somas = np.zeros((quantos, self._cauda))
         self._saida = np.zeros((quantos, 0))
 
     def _passar_o_silencio(self, quantas: int) -> None:
         np = _np()
         if self._sinais != self.canais:
             self._preparar(self.canais)
-        sobra = self._entrada.shape[1] + quantas
+        sobra = self._entrada.shape[1] - self._cauda + quantas
         pronto = self._saida.shape[1] + sobra // self._salto * self._salto
-        self._entrada = np.zeros((self.canais, sobra % self._salto))
+        cauda = self._entrada[:, : self._cauda]
+        self._entrada = np.zeros((self.canais, self._cauda + sobra % self._salto))
+        self._entrada[:, : self._cauda] = cauda
         self._saida = np.zeros((self.canais, max(0, pronto - quantas)))
         self._ligada = self._a_chave()
         self._mistura = 1.0 if self._ligada else 0.0
 
-    def _mascara(self, modulo: Any) -> Any:
-        separacao = self._porta.mascara(modulo) * self._harmonico.mascara(modulo)
-        if self._grave_lento is None:
-            separacao[self._grave] = 0.0
-        else:
-            separacao[self._grave] = self._grave_lento.mascara(
-                modulo[self._grave], self._porta._envelope)
-        self._ligada = self._a_chave()
+    def _andar_a_mistura(self) -> None:
         alvo = 1.0 if self._ligada else 0.0
         if self._mistura < alvo:
             self._mistura = min(alvo, self._mistura + self._passo_da_chave)
         elif self._mistura > alvo:
             self._mistura = max(alvo, self._mistura - self._passo_da_chave)
+
+    def _mascara(self, modulo: Any) -> Any:
+        separacao = self._porta.mascara(modulo)
+        self._harmonico.acompanhar(modulo)
+        grave = None
+        if self._grave_lento is not None:
+            grave = self._grave_lento.mascara(modulo[self._grave], self._porta.envelope)
+        self._andar_a_mistura()
+        if self._mistura <= 0.0:
+            return 1.0
+        if separacao is not None:
+            separacao *= self._harmonico.mascara(modulo)
+            separacao[self._grave] = 0.0 if grave is None else grave
+        elif grave is not None:
+            separacao = _np().zeros(len(modulo))
+            separacao[self._grave] = grave
         if self._mistura >= 1.0:
-            return separacao
+            return 0.0 if separacao is None else separacao
+        if separacao is None:
+            return 1.0 - self._mistura
         return self._mistura * separacao + (1.0 - self._mistura)
 
-    def _um_salto(self, bloco: Any) -> Any:
+    def _os_saltos(self, entrada: Any, saltos: int, canais_da_mascara: int) -> Any:
         np = _np()
-        salto = self._salto
-        janelas = self._janelas
-        janelas[:, :-salto] = janelas[:, salto:]
-        janelas[:, -salto:] = bloco
-        espectros = np.fft.rfft(janelas * self._janela, axis=1)
-        if self._da_mascara == 1:
-            modulo = np.abs(espectros[0])
+        salto, janela = self._salto, self._janela_n
+        quadros = np.empty((saltos, len(entrada), janela))
+        for indice in range(saltos):
+            comeco = indice * salto
+            np.multiply(entrada[:, comeco : comeco + janela], self._janela, out=quadros[indice])
+        espectros = np.fft.rfft(quadros)
+        if canais_da_mascara == 1:
+            modulos = np.abs(espectros[:, 0])
         else:
-            canais = espectros[: self._da_mascara]
+            canais = espectros[:, :canais_da_mascara]
             potencia = canais.real**2 + canais.imag**2
-            modulo = np.sqrt(potencia.sum(0) / self._da_mascara)
-        mascara = self._mascara(modulo)
-        somas = self._somas
-        somas[:, :-salto] = somas[:, salto:]
-        somas[:, -salto:] = 0.0
-        somas += np.fft.irfft(espectros * mascara, self._janela_n, axis=1) * self._sintese
-        return somas[:, :salto].copy()
+            modulos = np.sqrt(np.add.reduce(potencia, axis=1) / canais_da_mascara)
+        self._ligada = self._a_chave()
+        mascaras = [self._mascara(modulo) for modulo in modulos]
+        somas = np.zeros((len(entrada), saltos * salto + self._cauda))
+        somas[:, : self._cauda] = self._somas
+        planas = all(isinstance(m, float) for m in mascaras)
+        nada_passa = planas and not any(mascaras)
+        tudo_passa = planas and min(mascaras) >= 1.0
+        if not nada_passa:
+            if not tudo_passa:
+                for espectro, mascara in zip(espectros, mascaras, strict=True):
+                    espectro *= mascara
+                quadros = np.fft.irfft(espectros, janela)
+            quadros *= self._sintese
+            for indice in range(saltos):
+                somas[:, indice * salto : indice * salto + janela] += quadros[indice]
+        self._somas = somas[:, saltos * salto :]
+        return somas[:, : saltos * salto]
 
-    def separar(self, *sinais: Any, canais_da_mascara: int = 1) -> list[Any]:
+    def _separar(self, sinais: Any, canais_da_mascara: int) -> Any:
         np = _np()
-        if not sinais:
-            return []
         if len(sinais) != self._sinais:
             self._preparar(len(sinais))
-        self._da_mascara = max(1, min(int(canais_da_mascara), len(sinais)))
-        tamanho = len(sinais[0])
-        entrada = np.concatenate((self._entrada, np.vstack(sinais).astype(float)), axis=1)
-        salto = self._salto
-        saltos = entrada.shape[1] // salto
-        prontos = [self._saida]
-        for indice in range(saltos):
-            prontos.append(self._um_salto(entrada[:, indice * salto:(indice + 1) * salto]))
-        self._entrada = entrada[:, saltos * salto:]
-        pronto = np.concatenate(prontos, axis=1)
+        tamanho = sinais.shape[1]
+        entrada = np.concatenate((self._entrada, sinais), axis=1)
+        saltos = (entrada.shape[1] - self._cauda) // self._salto
+        pronto = self._saida
+        if saltos:
+            feito = self._os_saltos(entrada, saltos, canais_da_mascara)
+            pronto = np.concatenate((pronto, feito), axis=1)
+        self._entrada = entrada[:, saltos * self._salto :]
         if pronto.shape[1] < tamanho:
             falta = np.zeros((len(sinais), tamanho - pronto.shape[1]))
             pronto = np.concatenate((falta, pronto), axis=1)
         self._saida = pronto[:, tamanho:]
-        return list(pronto[:, :tamanho])
+        return pronto[:, :tamanho]
+
+    def separar(self, *sinais: Any, canais_da_mascara: int = 1) -> list[Any]:
+        if not sinais:
+            return []
+        da_mascara = max(1, min(int(canais_da_mascara), len(sinais)))
+        return list(self._separar(_np().vstack(sinais).astype(float), da_mascara))
 
     def processar(self, pcm: bytes) -> bytes:
         np = _np()
@@ -320,19 +363,23 @@ class SeparadorDoSom:
         util = len(pcm) - len(pcm) % quadro
         if util <= 0:
             return bytes(len(pcm))
-        crus = np.frombuffer(pcm[:util], dtype="<i2")
+        crus = np.frombuffer(pcm, dtype="<i2", count=util // 2)
         if self.atalho_do_silencio:
-            if int(crus.max()) < SILENCIO_LSB and int(crus.min()) > -SILENCIO_LSB:
+            if (
+                int(np.maximum.reduce(crus)) < SILENCIO_LSB
+                and int(np.minimum.reduce(crus)) > -SILENCIO_LSB
+            ):
                 self._silencio_n += util // quadro
                 if self._silencio_n > self._horizonte_n:
                     self._passar_o_silencio(util // quadro)
                     return bytes(len(pcm))
             else:
                 self._silencio_n = 0
-        amostras = crus.reshape(-1, self.canais) / 32768.0
-        saidas = self.separar(*amostras.T, canais_da_mascara=self.canais)
-        inteiros = np.clip(np.rint(np.stack(saidas, axis=1) * 32768.0), -32768, 32767)
-        inteiros[np.abs(inteiros) < SILENCIO_LSB] = 0
+        amostras = np.divide(crus.reshape(-1, self.canais).T, 32768.0, order="C")
+        inteiros = np.multiply(self._separar(amostras, self.canais).T, 32768.0, order="C")
+        np.rint(inteiros, out=inteiros)
+        np.minimum(np.maximum(inteiros, -32768.0, out=inteiros), 32767.0, out=inteiros)
+        inteiros[np.abs(inteiros) < SILENCIO_LSB] = 0.0
         return bytes(inteiros.astype("<i2").tobytes()) + bytes(len(pcm) - util)
 
 

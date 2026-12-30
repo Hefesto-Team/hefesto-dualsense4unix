@@ -979,11 +979,39 @@
    "de": "            if lista_em_dia and anterior.saida:\n",
    "para": "            if anterior.saida:\n",
    "antigos": []
+  },
+  {
+   "o_que": "o separador do som volta a fazer uma conta de frequência por salto, e não uma por relatório",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/separador_do_som.py",
+   "de": "        espectros = np.fft.rfft(quadros)\n",
+   "para": "        espectros = np.stack([np.fft.rfft(quadro) for quadro in quadros])\n",
+   "antigos": []
+  },
+  {
+   "o_que": "com a porta do efeito fechada, o separador volta a refazer o som que é zero",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/separador_do_som.py",
+   "de": "        nada_passa = planas and not any(mascaras)\n",
+   "para": "        nada_passa = False\n",
+   "antigos": []
+  },
+  {
+   "o_que": "com o som inteiro escolhido, o separador volta a ir e vir da frequência para devolver o mesmo som",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/separador_do_som.py",
+   "de": "        tudo_passa = planas and min(mascaras) >= 1.0\n",
+   "para": "        tudo_passa = False\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a envoltória do separador sobe no passo de descer, e o som muda",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/separador_do_som.py",
+   "de": "np.minimum if self._sobe <= self._desce else np.maximum",
+   "para": "np.maximum if self._sobe <= self._desce else np.minimum",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 354001,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia, a régua da saída escolhida que se lê na hora (315 406 letras). Em 26/12, a régua dos motores do som do jogo que nascem em zero (316 897 letras). Ainda em 26/12, a régua dos nomes do som, do rótulo sem acento e do nome dado ao controle (2 200 letras). No mesmo dia, a régua do curador da háptica que vê as placas (596 letras). No mesmo dia, a régua de quem vê cada nó de som (7328 letras). No mesmo dia, a régua do instalador que põe e tira a regra (2067 letras). No mesmo dia, a régua do uninstall que tira as peças do som (1379 letras). No mesmo dia, a régua do nó escondido que o fluxo do jogo usa (2177 letras). Em 27/12, a régua da permissão de base de cada cliente do som (2365 letras). No mesmo dia, a régua do microfone sem filtro à vista do jogo (375 letras). No mesmo dia, a régua da placa casada com o controle dela e da permissão que não sobe (3180 letras). No mesmo dia, a régua do nome dado com o som parado (1133 letras). No mesmo dia, a régua do microfone com o nome dado (113 letras).; Em 27/12, a régua dos dois filtros da voz, o do jogo e o da conversa (343 649 letras). Em 27/12/2026, a régua do painel que fala direto com o som (o menu nativo vê o mesmo que o menu do pulse) e o padrão único dos rótulos (344407 letras). Em 28/12, a régua do gravador da ponte que não represa somou 904. No mesmo dia, a régua do fluxo da háptica fora do menu somou 626. Em 28/12/2026, o teste da eleição da saída padrão, que tira a saída do controle quando ela não é a escolhida agora. No mesmo dia, a régua da linha no diário da saída que some e volta (354001 letras)."
+  "valor": 355885,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. No mesmo dia, a régua da saída escolhida que se lê na hora (315 406 letras). Em 26/12, a régua dos motores do som do jogo que nascem em zero (316 897 letras). Ainda em 26/12, a régua dos nomes do som, do rótulo sem acento e do nome dado ao controle (2 200 letras). No mesmo dia, a régua do curador da háptica que vê as placas (596 letras). No mesmo dia, a régua de quem vê cada nó de som (7328 letras). No mesmo dia, a régua do instalador que põe e tira a regra (2067 letras). No mesmo dia, a régua do uninstall que tira as peças do som (1379 letras). No mesmo dia, a régua do nó escondido que o fluxo do jogo usa (2177 letras). Em 27/12, a régua da permissão de base de cada cliente do som (2365 letras). No mesmo dia, a régua do microfone sem filtro à vista do jogo (375 letras). No mesmo dia, a régua da placa casada com o controle dela e da permissão que não sobe (3180 letras). No mesmo dia, a régua do nome dado com o som parado (1133 letras). No mesmo dia, a régua do microfone com o nome dado (113 letras).; Em 27/12, a régua dos dois filtros da voz, o do jogo e o da conversa (343 649 letras). Em 27/12/2026, a régua do painel que fala direto com o som (o menu nativo vê o mesmo que o menu do pulse) e o padrão único dos rótulos (344407 letras). Em 28/12, a régua do gravador da ponte que não represa somou 904. No mesmo dia, a régua do fluxo da háptica fora do menu somou 626. Em 28/12/2026, o teste da eleição da saída padrão, que tira a saída do controle quando ela não é a escolhida agora. No mesmo dia, a régua da linha no diário da saída que some e volta (354001 letras). Em 30/12/2026, a régua do separador do som que faz uma conta por relatório e devolve o som de antes byte a byte (355885 letras)."
  }
 }

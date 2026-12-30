@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import errno
 import fnmatch
+import hashlib
 import pytest
 import fcntl
 import itertools
@@ -57,6 +58,7 @@ from tests.unit.apoio_o_mudo_do_microfone_sobrevive_a_reconexao import (KEY_1, K
     _handle_recem_nascido)
 from pathlib import Path
 from hefesto_dualsense4unix.integrations.laco_de_audio import Lacos
+from hefesto_dualsense4unix.integrations.separador_do_som import SeparadorDoSom
 from hefesto_dualsense4unix.profiles.schema import ProfileMicConfig, MatchAny, Profile
 from hefesto_dualsense4unix.core.ds_output_report import (BT_CRC_SEED, BT_TAG, COMMON_LEN, bt_crc32,
     build_bt_report)
@@ -4127,7 +4129,7 @@ def test_o_alto_falante_espera_o_aparelho_inteiro_calar(monkeypatch: pytest.Monk
 
 NULO = ps.NULO_DO_PACTL
 NOMES_S16 = ("Jogo Fictício 07", "Ratchet & Clank® Rift Apart", "Pokémon Lendas: Arceus", "ゼルダの伝説",
-    "Café 🎮 Party")
+    "Café \U0001f3ae Party")
 
 
 MESA_MISTA = ((171, 719, 76, NOMES_S16[0]), (179, 739, 77, NOMES_S16[1]),
@@ -4218,7 +4220,7 @@ def test_sem_o_grafo_o_nome_fica_vazio_e_perdido(grafo: str | None) -> None:
 
 
 def test_ler_nos_devolve_o_nome_e_a_descricao_inteiros() -> None:
-    nome, descricao = "alsa_output.Café™", "Saída digital (HDMI) Estéreo"
+    nome, descricao = "alsa_output.Café\u2122", "Saída digital (HDMI) Estéreo"
     pactl = pj.texto(pj.no(312, NULO, descricao=NULO,
                            props={"node.name": NULO, "object.id": "55", "object.serial": "312",
                                   "device.description": NULO}))
@@ -4231,7 +4233,7 @@ def test_ler_nos_devolve_o_nome_e_a_descricao_inteiros() -> None:
 
 
 @pytest.mark.parametrize("nome_da_saida",
-    ["alsa_output.pci-0000_0b_00.4.iec958-stereo", "alsa_output.Fone do Zé™"])
+    ["alsa_output.pci-0000_0b_00.4.iec958-stereo", "alsa_output.Fone do Zé\u2122"])
 def test_o_monitor_da_saida_nao_ganha_o_nome_nem_a_descricao_do_usuario(nome_da_saida: str) -> None:
     descricao = "Starship/Matisse HD Audio Controller Estéreo digital (IEC958)"
     perfil = "Estéreo digital (IEC958)"
@@ -8715,3 +8717,38 @@ def test_o_uninstall_tira_as_pecas_do_som_que_o_servico_deixou(tmp_path: Path) -
              + funcao[0] + "tirar_as_pecas_do_som 3>&1"], capture_output=True, text=True, timeout=20, check=False,
             env={"PATH": os.environ["PATH"], "MODULOS": str(modulos), "DRY_RUN": ensaio})
         assert feito.stdout == dito, feito.stderr
+
+
+def _cena_do_separador() -> bytes:
+    np = pytest.importorskip("numpy")
+    t = np.arange(480 * 600) / 45_000
+    som = 0.2 * np.sin(2 * np.pi * 440 * t) + 0.1 * np.sin(2 * np.pi * 1320 * t)
+    golpe = np.random.default_rng(7).standard_normal(4_500) * np.exp(-np.arange(4_500) / 900)
+    for inicio in range(90_000, len(t) - 4_500, 60_000):
+        som[inicio : inicio + 4_500] += 0.2 * golpe
+    return bytes(np.repeat(np.rint(som * 32767).clip(-32768, 32767).astype("<i2"), 2).tobytes())
+
+
+@pytest.mark.parametrize(("grave", "chave", "som", "voltas"), [
+    (False, lambda n: True, "0bd8ba7572d66263288347cdacf8ea33", 480),
+    (False, lambda n: False, "f20bb221a4f6ace72414c3048f1cd705", 0),
+    (False, lambda n: n % 200 < 120, "1fbd76df5874937c4cda9a599a068cc8", 291),
+    (True, lambda n: True, "109307db51f74e14e8779ae601db2bd3", 600),
+], ids=["só os efeitos", "tudo", "a chave troca", "a vibração"])
+def test_o_separador_faz_uma_conta_por_relatorio_e_o_som_e_o_de_antes(
+    monkeypatch: pytest.MonkeyPatch, grave: bool, chave: Any, som: str, voltas: int,
+) -> None:
+    np = pytest.importorskip("numpy")
+    feitas = {"rfft": 0, "irfft": 0}
+    for nome in feitas:
+        def contar(*a: Any, _nome: str = nome, _conta: Any = getattr(np.fft, nome), **k: Any) -> Any:
+            feitas[_nome] += 1
+            return _conta(*a, **k)
+        monkeypatch.setattr(np.fft, nome, contar)
+    cena, agora = _cena_do_separador(), [0]
+    separador = SeparadorDoSom(45_000, so_efeitos=lambda: chave(agora[0]), grave_do_golpe=grave)
+    saida = b""
+    for agora[0] in range(600):
+        saida += separador.processar(cena[agora[0] * 1920 : (agora[0] + 1) * 1920])
+    assert hashlib.md5(saida).hexdigest() == som
+    assert feitas == {"rfft": 600, "irfft": voltas}
