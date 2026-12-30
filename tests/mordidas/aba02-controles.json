@@ -329,6 +329,27 @@
       "de": ".tp-face[data-face=\"tripode\"] ~ .corpo .so-mapa,",
       "para": "",
       "antigos": []
+    },
+    {
+      "o_que": "as pílulas não quebram o título em duas linhas",
+      "arquivo": "src/hefesto_dualsense4unix/interface/mapa_do_tripode.py",
+      "de": "  .mc-topo h1{flex:none;white-space:nowrap}\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "os quatro nomes compridos cabem ao lado das pílulas",
+      "arquivo": "src/hefesto_dualsense4unix/interface/mapa_do_tripode.py",
+      "de": "  .mc-topo .chip{padding:0 10px}\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o nome técnico não passa pelo tradutor da página",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py",
+      "de": "' translate=\"no\"' if tecnico else \"\"",
+      "para": "\"\"",
+      "antigos": []
     }
   ],
   "nao_mordem": []

@@ -16,7 +16,7 @@ import pytest
 
 from hefesto_dualsense4unix.app import audio_saida
 from hefesto_dualsense4unix.integrations import ondas_de_som
-from hefesto_dualsense4unix.interface import mesa_viva, onde, pacotes
+from hefesto_dualsense4unix.interface import gerar, mesa_viva, onde, pacotes
 from hefesto_dualsense4unix.interface.cartao_do_controle import frase_do_alvo_do_mic
 from hefesto_dualsense4unix.interface.pacotes import ALVOS_QUE_O_TRAVESSAO_NAO_ATENDE
 from hefesto_dualsense4unix.interface.pacotes import a02_controles as a02
@@ -1203,3 +1203,16 @@ def test_o_tripode_esconde_o_que_e_do_mapa_e_todo_nome_cabe_na_menor_janela(monk
       return JSON.stringify({fora: [...fora], linhas, mapa}); })()""".replace("VISTAS", so_dele).replace("CABE", O_QUE_NAO_CABE)
     lido = _na_menor_janela(monkeypatch, a13.PAGINA, leitura)
     assert lido == {"fora": [], "linhas": len(catalogo.chaves) + 22, "mapa": 0}
+
+
+def test_com_as_pilulas_o_titulo_fica_numa_linha_e_os_nomes_compridos_saem_inteiros():
+    from tests.unit import apoio_a_conexoes_cabe_na_tela as tela
+
+    leitura = """(function(){ const chips = [...document.querySelectorAll('.mc-chips .chip')];
+      ['30th Anniversary', 'Midnight Black', 'Grey Camouflage', 'Volcanic Red'].forEach((n, i) => {
+        chips[i].firstChild.nodeValue = n + ' '; });
+      return JSON.stringify({chips: chips.length, cortados: chips.filter(c => c.scrollWidth > c.clientWidth).length,
+        alto: document.querySelector('.mc-topo').offsetHeight}); })()"""
+    gerar.garantir()
+    lido = tela._no_webkit(onde.PUBLICADO / a13.PAGINA, (1212, 809), [leitura])[0]
+    assert lido == {"chips": 4, "cortados": 0, "alto": 55}

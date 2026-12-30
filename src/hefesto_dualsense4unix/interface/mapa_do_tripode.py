@@ -3,11 +3,13 @@ from __future__ import annotations
 CSS = """
   .mc-topo{container:topo / inline-size;font-size:var(--letra-1)}
   .tp-faces.seg2{margin-left:0;flex:none}
+  .mc-topo h1{flex:none;white-space:nowrap}
+  .mc-topo .chip{padding:0 10px}
   @container topo (max-width:85em){
-    .mc-topo h1{flex:none;width:6em}
+    .mc-topo h1{width:6em;white-space:normal}
     .mc-vale{gap:8px}
     .tp-faces.seg2,.mc-chips{gap:5px;grid-auto-columns:auto}
-    .voltar2,.tp-faces.seg2 button,.chip{padding:0 7px}
+    .voltar2,.tp-faces.seg2 button,.mc-topo .chip{padding:0 7px}
   }
   .tp-face[data-face="tripode"] ~ .mc-topo .so-mapa,.tp-face[data-face="mapa"] ~ .mc-topo .so-tripode,
   .tp-face[data-face="tripode"] ~ .corpo .so-mapa,.tp-face[data-face="mapa"] ~ .corpo .so-tripode,
