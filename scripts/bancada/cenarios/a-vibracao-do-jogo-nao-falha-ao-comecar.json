@@ -4,7 +4,8 @@
  "nivel": "kernel",
  "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
  "guarda": [
-  {"ficha": "haptica-e-vibracao", "o_que": "o motor só sai dos bytes quando a vibração já saiu pela ponte do rádio"}
+  {"ficha": "haptica-e-vibracao", "o_que": "o motor só sai dos bytes quando a vibração já saiu pela ponte do rádio"},
+  {"ficha": "haptica-e-vibracao", "o_que": "o motor só sai dos bytes quando o som da vibração já teve tempo de chegar"}
  ],
  "roteiro": [
   {"canal": "som.saida_padrao", "igual": "computador", "ate_s": 20},
@@ -16,7 +17,7 @@
   {"faz": "jogo.vibra", "em": 1, "valores": {"forte": 200, "fraca": 200}},
   {"canal": "sente.vibra", "em": 1, "igual": true, "ate_s": 3},
   {"faz": "tempo.passa", "por_s": 0.05},
-  {"canal": "sente.vibra", "em": 1, "igual": false, "ausente": true, "ate_s": 14},
+  {"canal": "sente.vibra", "em": 1, "igual": false, "ausente": true, "ate_s": 5, "morde": true},
   {"faz": "jogo.vibra", "em": 1, "valores": {"forte": 0, "fraca": 0}},
   {"canal": "sente.vibra", "em": 1, "igual": false, "ate_s": 4},
   {"faz": "jogo.fecha", "por_s": 5},
@@ -36,7 +37,7 @@
   {"faz": "jogo.vibra", "em": 1, "valores": {"forte": 200, "fraca": 200}},
   {"canal": "sente.vibra", "em": 1, "igual": true, "ate_s": 3},
   {"faz": "tempo.passa", "por_s": 0.05},
-  {"canal": "sente.vibra", "em": 1, "igual": false, "ausente": true, "ate_s": 14},
+  {"canal": "sente.vibra", "em": 1, "igual": false, "ausente": true, "ate_s": 5, "morde": true},
   {"faz": "jogo.vibra", "em": 1, "valores": {"forte": 0, "fraca": 0}},
   {"canal": "sente.vibra", "em": 1, "igual": false, "ate_s": 4},
   {"faz": "jogo.fecha", "por_s": 5},
@@ -45,7 +46,7 @@
   {"faz": "jogo.vibra", "em": 2, "valores": {"forte": 200, "fraca": 200}},
   {"canal": "sente.vibra", "em": 2, "igual": true, "ate_s": 3},
   {"faz": "tempo.passa", "por_s": 0.05},
-  {"canal": "sente.vibra", "em": 2, "igual": false, "ausente": true, "ate_s": 14},
+  {"canal": "sente.vibra", "em": 2, "igual": false, "ausente": true, "ate_s": 14, "morde": true},
   {"faz": "jogo.vibra", "em": 2, "valores": {"forte": 0, "fraca": 0}},
   {"canal": "sente.vibra", "em": 2, "igual": false, "ate_s": 4},
   {"faz": "jogo.fecha", "por_s": 5}
