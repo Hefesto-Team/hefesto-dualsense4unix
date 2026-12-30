@@ -440,14 +440,14 @@
     },
     {
       "o_que": "a entrada no dev volta a herdar todos os segredos",
-      "arquivo": ".github/workflows/pr.yml",
+      "arquivo": ".github/workflows/entrada.yml",
       "de": "    secrets:\n      AUTORIA_VEDADOS: ${{ secrets.AUTORIA_VEDADOS }}\n      HEFESTO_BIBLIOTECA_VEDADA: ${{ secrets.HEFESTO_BIBLIOTECA_VEDADA }}\n",
       "para": "    secrets: inherit\n",
       "antigos": []
     },
     {
       "o_que": "a chave do aplicativo sai do ambiente que só o dev alcança",
-      "arquivo": ".github/workflows/conserto.yml",
+      "arquivo": ".github/workflows/semana.yml",
       "de": "    environment: conserto\n",
       "para": "",
       "antigos": []
@@ -544,10 +544,10 @@
       "antigos": []
     },
     {
-      "o_que": "o aplicativo meio configurado volta a derrubar o robô em vez de cair no comentário",
-      "arquivo": ".github/workflows/conserto.yml",
-      "de": "        if: env.TEM_APP == 'true'\n        continue-on-error: true\n",
-      "para": "        if: env.TEM_APP == 'true'\n",
+      "o_que": "o aplicativo meio configurado volta a derrubar a lista de quem contribuiu",
+      "arquivo": ".github/workflows/semana.yml",
+      "de": "        if: vars.CONSERTO_CLIENT_ID != ''\n        continue-on-error: true\n",
+      "para": "        if: vars.CONSERTO_CLIENT_ID != ''\n",
       "antigos": []
     },
     {
@@ -723,6 +723,34 @@
       "arquivo": "scripts/ci/robo.py",
       "de": "try:\n    import tomllib\nexcept ModuleNotFoundError:\n    import tomli as tomllib  # type: ignore[no-redef]\n",
       "para": "import tomllib\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o pull request volta a rodar a conferência inteira no GitHub",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "  workflow_dispatch:\n  workflow_call:\n",
+      "para": "  workflow_dispatch:\n  pull_request:\n  workflow_call:\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a fila de merge volta a disparar a conferência no GitHub",
+      "arquivo": ".github/workflows/entrada.yml",
+      "de": "on:\n  push:\n    branches: [dev]\n",
+      "para": "on:\n  push:\n    branches: [dev]\n  merge_group:\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o fluxo do pull request volta a rodar a conferência ao lado do enxuto",
+      "arquivo": ".github/workflows/enxuto.yml",
+      "de": "        run: python3 \"$RUNNER_TEMP/enxuto.py\" pr \"$BASE\" $GRAVAR\n",
+      "para": "        run: python3 \"$RUNNER_TEMP/enxuto.py\" pr \"$BASE\" $GRAVAR\n      - run: python3 scripts/conferir.py\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a regra do ramo volta a cobrar uma verificação que nenhum fluxo dá",
+      "arquivo": ".github/repositorio.yml",
+      "de": "      - \"Conserta o que pesa e informa o resto\"\n    excecao: administradores\n",
+      "para": "      - \"Pronto para entrar\"\n    excecao: administradores\n",
       "antigos": []
     }
   ],

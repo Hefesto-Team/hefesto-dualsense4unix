@@ -1673,10 +1673,9 @@ def test_sem_o_aplicativo_o_robo_so_comenta_e_nunca_diz_verde_do_que_nao_fechou(
         assert any("/git/refs/heads/" in c for c in caminhos) == grava and ("/graphql" in caminhos) == liga, como
         com_o_app = {c for _, c, _, chave in github.escritas if chave == "do-app"}
         assert bool(com_o_app) == ("app" in como) and not any("/comments" in c for c in com_o_app)
-    for fluxo in ("conserto.yml", "semana.yml"):
-        passo = re.search(r"- id: app\n((?:        .*\n)+)", (RAIZ / ".github/workflows" / fluxo).read_text(encoding="utf-8"))
-        assert passo and re.search(r"^        if: .+\n        continue-on-error: true$", passo[1], re.M), fluxo
     semana = (RAIZ / ".github/workflows/semana.yml").read_text(encoding="utf-8")
+    passo = re.search(r"- id: app\n((?:        .*\n)+)", semana)
+    assert passo and re.search(r"^        if: .+\n        continue-on-error: true$", passo[1], re.M)
     assert "if: steps.app.outputs.token != ''\n" in semana and "github.token" not in semana
 
 
@@ -1792,14 +1791,9 @@ def test_toda_acao_de_fora_vem_presa_por_sha_e_o_lado_com_chave_nao_baixa_o_pull
     soltas = [f"{f.name}: {m}" for f in FLUXOS for m in re.findall(r"^\s*(?:- )?uses:\s*(\S+)", f.read_text(encoding="utf-8"), re.M)
               if not m.startswith("./") and not re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", m)]
     assert not soltas
-    for nome in ("conserto.yml", "chegada.yml"):
-        texto = (RAIZ / ".github/workflows" / nome).read_text(encoding="utf-8")
-        assert "permissions: {}" in texto and "persist-credentials: false" in texto
-        assert "head.sha" not in texto and "head.ref" not in texto and "pull_request.head" not in texto
-    pr = (RAIZ / ".github/workflows/pr.yml").read_text(encoding="utf-8")
-    assert "name: Pronto para entrar\n    if: always()" in pr and "paths:" not in pr
-    das_listas = {"AUTORIA_VEDADOS", "HEFESTO_BIBLIOTECA_VEDADA"}
-    assert set(re.findall(r"secrets\.(\w+)", pr)) == das_listas and "secrets." not in pr.split("  completa:")[0]
+    chegada = (RAIZ / ".github/workflows/chegada.yml").read_text(encoding="utf-8")
+    assert "permissions: {}" in chegada and "persist-credentials: false" in chegada
+    assert "head.sha" not in chegada and "head.ref" not in chegada and "pull_request.head" not in chegada
     ambientes = {a["nome"]: a for a in configurar.carregar(RAIZ / ".github/repositorio.yml")["ambientes"]}
     assert ambientes["conserto"].get("ramos") == ["dev"] and not ambientes["conserto"].get("tags")
     for fluxo in FLUXOS:
@@ -1818,9 +1812,29 @@ def test_toda_acao_de_fora_vem_presa_por_sha_e_o_lado_com_chave_nao_baixa_o_pull
     assert enxuto.index("sha256sum -c") < enxuto.index('python3 "$RUNNER_TEMP/enxuto.py"')
     assert re.search(r'"repos/Hefesto-Team/hefesto-dualsense4unix/git/blobs/\$ENXUTO_BLOB" > "\$RUNNER_TEMP/enxuto.py"\n +echo '
                      r'"\$ENXUTO_SOMA  \$RUNNER_TEMP/enxuto.py" \| sha256sum -c - \|\| \{ [^\n]+; exit 1; \}\n', enxuto)
-    assert "merge_group:" in pr and "scripts/conferir.py --ci" in pr and "cancel-in-progress: true" in pr
-    alvos = [f.name for f in FLUXOS if "pull_request_target" in f.read_text(encoding="utf-8")]
-    assert alvos == ["chegada.yml"]
+
+
+def test_o_pull_request_no_github_roda_so_o_enxuto_e_nenhuma_fila_de_merge() -> None:
+    import yaml
+
+    fluxos = {f.name: yaml.safe_load(f.read_text(encoding="utf-8")) for f in FLUXOS}
+    por_gatilho: dict[str, set[str]] = {}
+    for nome, fluxo in fluxos.items():
+        gatilhos = fluxo.get("on", fluxo.get(True))
+        for gatilho in [gatilhos] if isinstance(gatilhos, str) else gatilhos:
+            por_gatilho.setdefault(gatilho, set()).add(nome)
+    assert por_gatilho["pull_request"] == {"enxuto.yml"} and por_gatilho["pull_request_target"] == {"chegada.yml"}
+    assert not por_gatilho.keys() & {"merge_group", "workflow_run", "pull_request_review", "issue_comment"}
+    for nome in ("enxuto.yml", "chegada.yml"):
+        for tarefa in fluxos[nome]["jobs"].values():
+            passos = "\n".join(f"{p.get('uses', '')} {p.get('run', '')}" for p in tarefa["steps"])
+            assert "uses" not in tarefa, nome
+            assert not re.search(r"conferir\.py|portoes\.sh|rodar-a-suite|pytest|dependency-review", passos), nome
+    dados = configurar.carregar(RAIZ / ".github/repositorio.yml")
+    do_enxuto = [tarefa["name"] for tarefa in fluxos["enxuto.yml"]["jobs"].values()]
+    regras = [*dados["rulesets"], *(r for e in dados["etapas"] for r in e.get("rulesets", {}).values())]
+    assert [r["checks"] for r in regras if "checks" in r] == [do_enxuto] * 2
+    assert not any("fila" in r for r in regras)
 
 
 def test_o_conserto_do_commit_por_caminho_chega_aos_dois_indices(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1873,15 +1887,26 @@ class _GitHubDeMentira:
         self.escritas.append((metodo, caminho))
 
 
+def _com_a_fila() -> dict:
+    dados = configurar.carregar(RAIZ / ".github/repositorio.yml")
+    do_dev, do_main = (r["nome"] for r in dados["rulesets"] if "checks" in r)
+    dados["etapas"] = [
+        {"nome": "outra", "depois_de": "x", "rulesets": {
+            do_dev: {"checks": ["Outra"], "revisão": {"metodos": ["squash"]}}, do_main: {"checks": ["Outra"]}}},
+        {"nome": "fila", "depois_de": "x", "com": ["outra"], "rulesets": {do_dev: {"fila": {"metodo": "squash"}}}},
+        {"nome": "passe", "depois_de": "x", "com": ["outra"], "rulesets": {do_dev: {"excecao_do_aplicativo": "x"}}}]
+    return dados
+
+
 def test_a_configuracao_do_github_so_mostra_por_padrao_e_exigencia_nova_so_entra_pela_etapa_pedida():
     dados = configurar.carregar(RAIZ / ".github/repositorio.yml")
     do_dev = "O que entra no dev passa pelos checks e pela revisão"
     regra = {r["nome"]: r for r in dados["rulesets"]}
     assert regra[do_dev]["checks"] == ["Conserta o que pesa e informa o resto"] and "fila" not in regra[do_dev]
     assert all("excecao_do_aplicativo" not in r for r in dados["rulesets"])
-    com = {r["nome"]: r for r in configurar.com_as_etapas(dados, ["fila-de-merge"])["rulesets"]}
+    com = {r["nome"]: r for r in configurar.com_as_etapas(_com_a_fila(), ["fila"])["rulesets"]}
     assert regra[do_dev]["checks"] == ["Conserta o que pesa e informa o resto"]
-    assert com[do_dev]["checks"] == ["Pronto para entrar"]
+    assert com[do_dev]["checks"] == ["Outra"]
     corpo = {r["type"]: r.get("parameters") for r in configurar.corpo_do_ruleset(com[do_dev])["rules"]}
     assert corpo["merge_queue"]["merge_method"] == "SQUASH" and corpo["pull_request"]["allowed_merge_methods"] == ["squash"]
     assert corpo["pull_request"]["required_approving_review_count"] == 1 and corpo["pull_request"]["require_last_push_approval"]
@@ -1901,7 +1926,7 @@ def test_a_configuracao_do_github_so_mostra_por_padrao_e_exigencia_nova_so_entra
 
 class _RulesetsDeMentira:
     def __init__(self, etapas: list[str]):
-        dados = configurar.com_as_etapas(configurar.carregar(RAIZ / ".github/repositorio.yml"), etapas)
+        dados = configurar.com_as_etapas(_com_a_fila(), etapas)
         self.reais = {n: configurar.corpo_do_ruleset(r, 77 if r.get("excecao_do_aplicativo") else None)
                       for n, r in enumerate(dados["rulesets"], 1)}
         self.escritas = []
@@ -1919,22 +1944,24 @@ class _RulesetsDeMentira:
 
 
 def test_a_etapa_que_o_github_ja_tem_nao_se_desfaz_calada_e_a_configuracao_se_repete_e_volta_atras(tmp_path: Path):
-    base = ["--repo", "Hefesto-Team/x", "--so", "rulesets", "--detalhe", str(tmp_path / "detalhe")]
-    gh = _RulesetsDeMentira(["fila-de-merge"])
+    arquivo = tmp_path / "repositorio.yml"
+    arquivo.write_text(json.dumps(_com_a_fila()), encoding="utf-8")
+    base = ["--repo", "Hefesto-Team/x", "--so", "rulesets", "--detalhe", str(tmp_path / "detalhe"),
+            "--arquivo", str(arquivo), "--tags-de", str(RAIZ)]
+    gh = _RulesetsDeMentira(["fila"])
     assert configurar.principal(base, gh=gh) == 1
-    assert "etapa ligada no GitHub e fora deste comando: fila-de-merge" in (tmp_path / "detalhe").read_text(encoding="utf-8")
+    assert "etapa ligada no GitHub e fora deste comando: fila" in (tmp_path / "detalhe").read_text(encoding="utf-8")
     assert configurar.principal([*base, "--valer"], gh=gh) == 2 and gh.escritas == []
-    assert configurar.principal([*base, "--valer", "--etapa", "fila-de-merge"], gh=gh) == 0 and gh.escritas == []
-    assert configurar.principal([*base, "--valer", "--desligar", "fila-de-merge"], gh=gh) == 0 and len(gh.escritas) == 2
+    assert configurar.principal([*base, "--valer", "--etapa", "fila"], gh=gh) == 0 and gh.escritas == []
+    assert configurar.principal([*base, "--valer", "--desligar", "fila"], gh=gh) == 0 and len(gh.escritas) == 2
     assert configurar.principal([*base, "--valer"], gh=gh) == 0 and len(gh.escritas) == 2
     assert configurar.principal(base, gh=gh) == 0
-    assert configurar.principal([*base, "--valer", "--etapa", "pronto-para-entrar"], gh=gh) == 0 and len(gh.escritas) == 4
-    assert configurar.principal([*base, "--valer", "--etapa", "pronto-para-entrar"], gh=gh) == 0 and len(gh.escritas) == 4
-    duas = _RulesetsDeMentira(["fila-de-merge", "atualizacao-pequena-sem-revisao"])
-    arquivo = configurar.carregar(RAIZ / ".github/repositorio.yml")
-    contexto = configurar.Contexto(duas, "Hefesto-Team/x", arquivo)
-    assert configurar.etapas_ligadas(contexto, arquivo, ["fila-de-merge"]) == ["atualizacao-pequena-sem-revisao"]
-    assert configurar.etapas_ligadas(contexto, arquivo, ["fila-de-merge", "atualizacao-pequena-sem-revisao"]) == []
+    assert configurar.principal([*base, "--valer", "--etapa", "outra"], gh=gh) == 0 and len(gh.escritas) == 4
+    assert configurar.principal([*base, "--valer", "--etapa", "outra"], gh=gh) == 0 and len(gh.escritas) == 4
+    duas = _RulesetsDeMentira(["fila", "passe"])
+    contexto = configurar.Contexto(duas, "Hefesto-Team/x", _com_a_fila())
+    assert configurar.etapas_ligadas(contexto, contexto.dados, ["fila"]) == ["passe"]
+    assert configurar.etapas_ligadas(contexto, contexto.dados, ["fila", "passe"]) == []
 
 
 def test_a_extensao_nasce_com_o_fluxo_do_projeto_e_a_que_ja_existe_o_recebe_por_roteiro(tmp_path: Path):
@@ -1997,8 +2024,8 @@ def test_o_robo_fala_primeiro_a_lingua_de_quem_enviou(
     monkeypatch.setattr(robo, "TETO_DO_COMENTARIO", 10)
     github.escritas.clear()
     assert github.rodar()[0] == na_frente.strip()
-    for fluxo in ("chegada.yml", "conserto.yml"):
-        assert "\n            .github/PULL_REQUEST_TEMPLATE.md\n" in (RAIZ / ".github/workflows" / fluxo).read_text(encoding="utf-8")
+    chegada = (RAIZ / ".github/workflows/chegada.yml").read_text(encoding="utf-8")
+    assert "\n            .github/PULL_REQUEST_TEMPLATE.md\n" in chegada
 
 
 def test_o_robo_so_fala_a_lingua_que_tem_coluna_de_mensagem(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
