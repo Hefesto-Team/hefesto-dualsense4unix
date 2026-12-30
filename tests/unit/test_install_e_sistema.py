@@ -690,34 +690,54 @@ def test_a_reinstalacao_repoe_o_modulo_nos_outros_kernels_que_o_tinham(tmp_path)
     assert _texto(livro).splitlines() == ["dkms install hefesto-x/1.0.0 -k 7.2 --force"]
 
 
-@pytest.mark.parametrize("depmod_sai_com, avisa", [(0, "in-tree continua"), (1, "ficou sem carregar no kernel 7.3")])
-def test_o_install_do_modulo_que_falha_devolve_o_indice_ao_de_fabrica(tmp_path, depmod_sai_com, avisa):
+def _install_de_modulo_que_falha(tmp_path, dkms, depmod, depois=""):
     livro, indice = tmp_path / "livro", tmp_path / "indice"
-    da_casa, de_fabrica = tmp_path / "x-da-casa.ko", tmp_path / "x.ko"
-    _gravar(de_fabrica, "de fabrica")
+    da_casa, de_fabrica, fonte = tmp_path / "x-da-casa.ko", tmp_path / "x.ko", tmp_path / "fonte"
+    for ko in (da_casa, de_fabrica, fonte / "dkms.conf"):
+        ko.parent.mkdir(exist_ok=True)
+        _gravar(ko, "")
+    _gravar(indice, str(da_casa))
     for kernel in ("7.2", "7.3"):
         (tmp_path / "modules" / kernel / "build").mkdir(parents=True)
-    fonte = tmp_path / "fonte"
-    fonte.mkdir()
-    _gravar(fonte / "dkms.conf", "")
     binarios = tmp_path / "bin"
     _binario(binarios, "sudo", f'printf "%s\\n" "$*" >> {livro}\n[ "$1" = chown ] || exec "$@"')
-    _binario(binarios, "dkms", f'[ "$1" = install ] || exit 0\nrm -f {da_casa}\necho {da_casa} > {indice}\nexit 6')
-    _binario(binarios, "depmod", f'[ {depmod_sai_com} = 0 ] || exit 1\necho {de_fabrica} > {indice}')
+    _binario(binarios, "dkms", f'tira() {{ rm -f {da_casa}; echo {da_casa} > {indice}; }}\n{dkms}')
+    _binario(binarios, "depmod", depmod.format(indice=indice, de_fabrica=de_fabrica))
     _binario(binarios, "modinfo", f"cat {indice}")
     feito = subprocess.run(
-        ["bash", "-c", f'source "{RAIZ}/scripts/dkms_lib.sh"; dkms_install_patched_module hefesto-x 1.0.0 {fonte} x; '
-         "_dkms_repor_nos_outros_kernels hefesto-x 1.0.0 7.3 7.2"],
+        ["bash", "-c", f'source "{RAIZ}/scripts/dkms_lib.sh"; dkms_install_patched_module hefesto-x 1.0.0 {fonte} x; {depois}'],
         capture_output=True, text=True, timeout=60, check=True,
         env={"PATH": f"{binarios}:/usr/bin:/bin", "HOME": str(tmp_path), "HEFESTO_DKMS_KERNEL": "7.3",
              "HEFESTO_EFIVARS_ROOT": str(tmp_path / "efivars"),
              "HEFESTO_DKMS_SRC_ROOT": str(tmp_path / "src"), "HEFESTO_DKMS_TREE": str(tmp_path / "dkms"),
              "HEFESTO_DKMS_MODULES_ROOT": str(tmp_path / "modules")})
-    chamadas = [linha for linha in _texto(livro).splitlines() if re.match(r"dkms install|depmod", linha)]
-    assert chamadas == ["dkms install hefesto-x/1.0.0 -k 7.3 --force", "depmod -a 7.3",
-                        "dkms install hefesto-x/1.0.0 -k 7.2 --force", "depmod -a 7.2"]
-    aviso = next(linha for linha in feito.stdout.splitlines() if "dkms install falhou" in linha)
-    assert avisa in aviso and ("in-tree continua" in aviso) is (depmod_sai_com == 0)
+    chamadas = [linha for linha in _texto(livro).splitlines() if re.match(r"dkms (remove|build|install)|depmod", linha)]
+    return chamadas, feito.stdout, _texto(indice).strip() == str(de_fabrica)
+
+
+@pytest.mark.parametrize("depmod, avisa", [
+    ("echo {de_fabrica} > {indice}", "in-tree continua"), ("echo '(builtin)' > {indice}", "in-tree continua"),
+    ("exit 1", "ficou sem carregar no kernel 7.3")])
+def test_o_install_do_modulo_que_falha_devolve_o_indice_ao_de_fabrica(tmp_path, depmod, avisa):
+    chamadas, saida, _ = _install_de_modulo_que_falha(
+        tmp_path, '[ "$1" = install ] || exit 0\ntira\nexit 6', depmod,
+        "_dkms_repor_nos_outros_kernels hefesto-x 1.0.0 7.3 7.2")
+    assert [linha for linha in chamadas if not linha.startswith(("dkms remove", "dkms build"))] == [
+        "dkms install hefesto-x/1.0.0 -k 7.3 --force", "depmod -a 7.3",
+        "dkms install hefesto-x/1.0.0 -k 7.2 --force", "depmod -a 7.2"]
+    aviso = next(linha for linha in saida.splitlines() if "dkms install falhou" in linha)
+    assert avisa in aviso and ("in-tree continua" in aviso) is (avisa == "in-tree continua")
+
+
+def test_o_fonte_novo_que_nao_compila_deixa_o_de_fabrica_no_indice(tmp_path):
+    chamadas, saida, no_indice = _install_de_modulo_que_falha(
+        tmp_path,
+        f'[ "$1" != status ] || [ -e {tmp_path}/tirado ] || printf "x, %s, x86_64: installed\\n" 7.2 7.3\n'
+        f'[ "$1" != remove ] || {{ tira; : > {tmp_path}/tirado; }}\n[ "$1" != build ]',
+        "echo {de_fabrica} > {indice}")
+    assert chamadas == ["dkms remove hefesto-x/1.0.0 --all", "depmod -a 7.2", "depmod -a 7.3",
+                        "dkms build hefesto-x/1.0.0 -k 7.3"]
+    assert no_indice and "in-tree continua" in saida
 
 
 BOOTSTRAP = RAIZ / "scripts" / "dev_bootstrap.sh"
@@ -4200,6 +4220,7 @@ def test_os_modulos_se_recompilam_mesmo_instalados(raiz):
     pasta.chmod(0o755)
     (pasta / "dkms.conf").chmod(0o644)
     (raiz.modulos / "7.2.15-76070215-generic" / "build").mkdir(parents=True)
+    raiz.duble("depmod")
     raiz.duble("dkms", '[ "$1" = status ] && echo "hefesto-hid-playstation/1.0.0: installed";'
                        ' exit 0')
     assert raiz.rodar("dkms-refazer").returncode == 0
@@ -4209,10 +4230,12 @@ def test_os_modulos_se_recompilam_mesmo_instalados(raiz):
     k = "-m hefesto-hid-playstation -v 1.0.0 -k 7.2.15-76070215-generic"
     assert raiz.lidas("dkms build") == [f"dkms build --force {k}"]
     assert raiz.lidas("dkms install") == [f"dkms install --force {k}"]
+    assert raiz.lidas("depmod") == []
     raiz.duble("dkms", '[ "$1" = build ] && exit 1; exit 0')
     feito = raiz.rodar("dkms-reinstalar")
     assert feito.returncode != 0
     assert len(raiz.lidas("dkms install")) == 1
+    assert raiz.lidas("depmod") == ["depmod -a 7.2.15-76070215-generic"]
 
 
 def _tar_do_mangohud(raiz, nome):

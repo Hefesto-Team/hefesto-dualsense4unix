@@ -574,6 +574,7 @@ _dkms_por_fonte() {
             if _dkms_compilar "${nome}" "${ver}" "${kernel}" "${forcar}"; then
                 mudou=1
             else
+                depmod -a "${kernel}" >/dev/null 2>&1 || true
                 _erro "${nome} não compilou para ${kernel}"
                 falhou=1
             fi

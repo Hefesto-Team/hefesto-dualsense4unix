@@ -875,7 +875,7 @@ _dkms_repor_nos_outros_kernels() {
 
 dkms_install_patched_module() {
     local _pkg="$1" _ver="$2" _src="$3" _built="$4"
-    local _kver _srcdst _dkms_lic _refazer=0 _outros=()
+    local _kver _srcdst _dkms_lic _refazer=0 _outro _outros=()
     _kver="${HEFESTO_DKMS_KERNEL:-$(uname -r)}"
     _srcdst="$(_dkms_src_root)/${_pkg}-${_ver}"
 
@@ -929,6 +929,9 @@ dkms_install_patched_module() {
     else
         mapfile -t _outros < <(_dkms_kernels_com_o_modulo "${_pkg}" "${_ver}")
         sudo dkms remove "${_pkg}/${_ver}" --all >/dev/null 2>&1 || true
+        for _outro in ${_outros[@]+"${_outros[@]}"}; do
+            sudo depmod -a "${_outro}" >/dev/null 2>&1 || true
+        done
         if ! sudo rm -rf "${_srcdst}"; then
             _dkms_warn "não consegui limpar ${_srcdst} — pulando ${_pkg} (in-tree continua)"
             return 0
