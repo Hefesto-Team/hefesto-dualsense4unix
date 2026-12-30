@@ -39,8 +39,8 @@ msgstr ""
 msgid "Jogar"
 msgstr ""
 
-#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Aba Jogar, Aba Gatilhos, Aba Conexões: texto; Trípode
-#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html docs/data/mapa-da-bancada.csv docs/data/rotulos-do-tripode.csv
+#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Aba Jogar, Aba Gatilhos, Aba Conexões e mais 1: texto; Trípode
+#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html mapa-do-controle.html docs/data/mapa-da-bancada.csv docs/data/rotulos-do-tripode.csv
 msgid "Gatilhos"
 msgstr ""
 
@@ -49,8 +49,8 @@ msgstr ""
 msgid "Iluminação"
 msgstr ""
 
-#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Aba Gatilhos: opção de lista; Aba Vibração: texto; Aba Vibração: botão; Aba Conexões: dica; Trípode
-#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html docs/data/mapa-da-bancada.csv docs/data/rotulos-do-tripode.csv
+#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Aba Gatilhos: opção de lista; Aba Vibração, O mapa do controle: texto; Aba Vibração: botão; Aba Conexões: dica; Trípode
+#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html mapa-do-controle.html docs/data/mapa-da-bancada.csv docs/data/rotulos-do-tripode.csv
 msgid "Vibração"
 msgstr ""
 
@@ -64,8 +64,8 @@ msgstr ""
 msgid "Conexões"
 msgstr ""
 
-#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Aba Sistema: texto; Trípode
-#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html docs/data/mapa-da-bancada.csv docs/data/rotulos-do-tripode.csv
+#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Aba Sistema, O mapa do controle: texto; Trípode
+#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html mapa-do-controle.html docs/data/mapa-da-bancada.csv docs/data/rotulos-do-tripode.csv
 msgid "Sistema"
 msgstr ""
 
@@ -284,8 +284,8 @@ msgstr ""
 msgid "Acelerômetro"
 msgstr ""
 
-#. Aba Jogar: rótulo; Aba Conexões: texto; Trípode
-#: 01-jogar.html 08-conexoes.html docs/data/mapa-da-bancada.csv
+#. Aba Jogar: rótulo; Aba Conexões, O mapa do controle: texto; Trípode
+#: 01-jogar.html 08-conexoes.html mapa-do-controle.html docs/data/mapa-da-bancada.csv
 msgid "Bateria"
 msgstr ""
 
@@ -294,7 +294,7 @@ msgstr ""
 msgid "Cheio"
 msgstr ""
 
-#. Aba Jogar, Aba Navegação, Aba Conexões: texto; Aba Jogar, Aba Iluminação, Aba Vibração e mais 5: dica; Trípode
+#. Aba Jogar, Aba Navegação, Aba Conexões e mais 1: texto; Aba Jogar, Aba Iluminação, Aba Vibração e mais 5: dica; Trípode
 #: 01-jogar.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html docs/data/mapa-da-bancada.csv
 msgid "Touchpad"
 msgstr ""
@@ -4500,8 +4500,8 @@ msgstr ""
 msgid "Acender por tipo"
 msgstr ""
 
-#. Aba Conexões: botão; Aba Conexões: texto
-#: 08-conexoes.html
+#. Aba Conexões: botão; Aba Conexões, O mapa do controle: texto
+#: 08-conexoes.html mapa-do-controle.html
 msgid "Controles"
 msgstr ""
 
@@ -4925,8 +4925,8 @@ msgstr ""
 msgid "Som de Cosmic Red: desligado"
 msgstr ""
 
-#. Aba Conexões: dica; Aba Conexões: texto; Trípode
-#: 08-conexoes.html docs/data/mapa-da-bancada.csv
+#. Aba Conexões: dica; Aba Conexões, O mapa do controle: texto; Trípode
+#: 08-conexoes.html mapa-do-controle.html docs/data/mapa-da-bancada.csv
 msgid "Som"
 msgstr ""
 
@@ -6170,8 +6170,8 @@ msgstr ""
 msgid "Os vistos acendem no desenho"
 msgstr ""
 
-#. Aba Conexões: texto; Trípode
-#: 08-conexoes.html docs/data/mapa-da-bancada.csv docs/data/rotulos-do-tripode.csv
+#. Aba Conexões, O mapa do controle: texto; Trípode
+#: 08-conexoes.html mapa-do-controle.html docs/data/mapa-da-bancada.csv docs/data/rotulos-do-tripode.csv
 msgid "Botões"
 msgstr ""
 
@@ -6365,8 +6365,8 @@ msgstr ""
 msgid "Tentar de novo"
 msgstr ""
 
-#. Aba Conexões: atalho; Calibrar giroscópio: rótulo; Primeiros passos: texto
-#: 08-conexoes.html calibrar-sensores.html primeiros-passos.html
+#. Aba Conexões: atalho; Calibrar giroscópio: rótulo; O mapa do controle, Primeiros passos: texto
+#: 08-conexoes.html calibrar-sensores.html mapa-do-controle.html primeiros-passos.html
 msgid "Pronto"
 msgstr ""
 
@@ -6700,8 +6700,8 @@ msgstr ""
 msgid "Serviço. Roda por trás e volta sozinho se travar."
 msgstr ""
 
-#. Aba Sistema: texto; Trípode
-#: 09-sistema.html docs/data/mapa-da-bancada.csv
+#. Aba Sistema, O mapa do controle: texto; Trípode
+#: 09-sistema.html mapa-do-controle.html docs/data/mapa-da-bancada.csv
 msgid "Serviço"
 msgstr ""
 
@@ -7135,8 +7135,8 @@ msgstr ""
 msgid "Um momento do jogo, do sistema ou o seu comando"
 msgstr ""
 
-#. Aba Perfis: botão; Trípode
-#: 10-perfis.html docs/data/mapa-da-bancada.csv
+#. Aba Perfis: botão; O mapa do controle: texto; Trípode
+#: 10-perfis.html mapa-do-controle.html docs/data/mapa-da-bancada.csv
 msgid "Eventos"
 msgstr ""
 
@@ -8395,6 +8395,16 @@ msgstr ""
 msgid "Volta para onde você estava"
 msgstr ""
 
+#. O mapa do controle: botão
+#: mapa-do-controle.html
+msgid "Mapa"
+msgstr ""
+
+#. O mapa do controle: botão
+#: mapa-do-controle.html
+msgid "Trípode"
+msgstr ""
+
 #. O mapa do controle: dica
 #: mapa-do-controle.html
 msgid "A troca e a sequência valem para os controles acesos. A tecla e o mouse valem para todos, pelo perfil."
@@ -8573,6 +8583,41 @@ msgstr ""
 #. O mapa do controle: opção de lista
 #: mapa-do-controle.html
 msgid "007 First Light Limited Edition"
+msgstr ""
+
+#. O mapa do controle: texto
+#: mapa-do-controle.html
+msgid "Fiel"
+msgstr ""
+
+#. O mapa do controle: texto
+#: mapa-do-controle.html
+msgid "Falta"
+msgstr ""
+
+#. O mapa do controle: texto
+#: mapa-do-controle.html
+msgid "No controle"
+msgstr ""
+
+#. O mapa do controle: texto; Trípode
+#: mapa-do-controle.html docs/data/mapa-da-bancada.csv
+msgid "Luz"
+msgstr ""
+
+#. O mapa do controle: texto; Trípode
+#: mapa-do-controle.html docs/data/mapa-da-bancada.csv
+msgid "Movimento"
+msgstr ""
+
+#. O mapa do controle: texto; Trípode
+#: mapa-do-controle.html docs/data/mapa-da-bancada.csv
+msgid "Identidade"
+msgstr ""
+
+#. O mapa do controle: texto; Trípode
+#: mapa-do-controle.html docs/data/mapa-da-bancada.csv
+msgid "Vários juntos"
 msgstr ""
 
 #. O mapa do controle: botão
@@ -8803,6 +8848,51 @@ msgstr ""
 #. O mapa do controle: botão
 #: mapa-do-controle.html
 msgid "Fn D"
+msgstr ""
+
+#. O mapa do controle: texto
+#: mapa-do-controle.html
+msgid "No Hefesto"
+msgstr ""
+
+#. O mapa do controle: texto; Trípode
+#: mapa-do-controle.html docs/data/mapa-da-bancada.csv
+msgid "Janela"
+msgstr ""
+
+#. O mapa do controle: texto; Trípode
+#: mapa-do-controle.html docs/data/mapa-da-bancada.csv
+msgid "Efeitos"
+msgstr ""
+
+#. O mapa do controle: texto; Trípode
+#: mapa-do-controle.html docs/data/mapa-da-bancada.csv
+msgid "Terminal"
+msgstr ""
+
+#. O mapa do controle: texto; Trípode
+#: mapa-do-controle.html docs/data/mapa-da-bancada.csv
+msgid "Cada botão"
+msgstr ""
+
+#. O mapa do controle: texto; Trípode
+#: mapa-do-controle.html docs/data/mapa-da-bancada.csv
+msgid "Ações"
+msgstr ""
+
+#. O mapa do controle: texto; Trípode
+#: mapa-do-controle.html docs/data/mapa-da-bancada.csv
+msgid "Abas"
+msgstr ""
+
+#. O mapa do controle: texto; Trípode
+#: mapa-do-controle.html docs/data/mapa-da-bancada.csv
+msgid "Bandeja"
+msgstr ""
+
+#. O mapa do controle: texto; Trípode
+#: mapa-do-controle.html docs/data/mapa-da-bancada.csv
+msgid "Modos"
 msgstr ""
 
 #. O mapa do controle: texto
@@ -9147,64 +9237,66 @@ msgstr "Start the service"
 msgid "(nenhum perfil)"
 msgstr "(no profile)"
 
-#. Trípode
-#: docs/data/mapa-da-bancada.csv
-msgid "Vários juntos"
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+#, python-brace-format
+msgid "{n} cenário"
+msgid_plural "{n} cenários"
+msgstr[0] ""
+msgstr[1] ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+#, python-brace-format
+msgid "{n} já começado"
+msgid_plural "{n} já começados"
+msgstr[0] ""
+msgstr[1] ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "No catálogo"
 msgstr ""
 
-#. Trípode
-#: docs/data/mapa-da-bancada.csv
-msgid "Identidade"
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+#, python-brace-format
+msgid "{n} item"
+msgid_plural "{n} itens"
+msgstr[0] ""
+msgstr[1] ""
+
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Página anterior"
 msgstr ""
 
-#. Trípode
-#: docs/data/mapa-da-bancada.csv
-msgid "Luz"
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+#, python-brace-format
+msgid "{n} de {total}"
 msgstr ""
 
-#. Trípode
-#: docs/data/mapa-da-bancada.csv
-msgid "Movimento"
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "Próxima página"
 msgstr ""
 
-#. Trípode
-#: docs/data/mapa-da-bancada.csv
-msgid "Cada botão"
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+#, python-brace-format
+msgid "Pronto em {n} de {total}"
 msgstr ""
 
-#. Trípode
-#: docs/data/mapa-da-bancada.csv
-msgid "Ações"
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+#, python-brace-format
+msgid "{n} em Falta"
 msgstr ""
 
-#. Trípode
-#: docs/data/mapa-da-bancada.csv
-msgid "Efeitos"
-msgstr ""
-
-#. Trípode
-#: docs/data/mapa-da-bancada.csv
-msgid "Modos"
-msgstr ""
-
-#. Trípode
-#: docs/data/mapa-da-bancada.csv
-msgid "Terminal"
-msgstr ""
-
-#. Trípode
-#: docs/data/mapa-da-bancada.csv
-msgid "Janela"
-msgstr ""
-
-#. Trípode
-#: docs/data/mapa-da-bancada.csv
-msgid "Abas"
-msgstr ""
-
-#. Trípode
-#: docs/data/mapa-da-bancada.csv
-msgid "Bandeja"
+#. Tela
+#: src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py
+msgid "‹ Todos"
 msgstr ""
 
 #. Trípode
