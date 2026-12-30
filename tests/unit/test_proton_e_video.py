@@ -4952,14 +4952,17 @@ def _travar(raiz: Path, pino: str, appids: list[str]) -> int:
 def test_a_troca_do_proton_recomeca_o_cache_da_placa_so_de_quem_trocou(steam_com_nvidia, capsys):
     raiz = steam_com_nvidia
     trocou, igual = cache_de_mentira(raiz, "10", GIB), cache_de_mentira(raiz, "20", GIB)
+    nativo, do_padrao = cache_de_mentira(raiz, "30", GIB), cache_de_mentira(raiz, "40", GIB)
+    (raiz / "steamapps/compatdata/40").mkdir(parents=True)
     vdf = raiz / "config/config.vdf"
     vdf.write_text(_vdf({"0": "GE-Proton11-1", "10": "GE-Proton11-1", "20": "GE-Proton11-7"}), encoding="utf-8")
     assert _travar(raiz, "GE-Proton11-7", ["10", "20"]) == 0
     dito = capsys.readouterr().out
     assert not trocou.exists() and igual.is_dir()
+    assert not do_padrao.exists() and nativo.is_dir()
     assert "appid 10 mudou de Proton" in dito and "a próxima abertura compila os shaders uma vez" in dito
     assert "appid 20 mudou" not in dito
-    (sobra,) = cdp.sobras()
+    sobra, _do_padrao = cdp.sobras()
     assert (sobra.appid, sobra.motivo) == ("10", cdp.PROTON_TROCADO)
     assert (sobra.pasta / "driver/jogo/steamapp_shader_cache1.bin").stat().st_size == GIB
     novo = cache_de_mentira(raiz, "10", GIB)
@@ -4973,8 +4976,34 @@ def test_o_destravar_recomeca_o_cache_e_o_desinstalar_tira_as_sobras(steam_com_n
     assert _travar(raiz, "GE-Proton11-7", ["10"]) == 0
     folha = cache_de_mentira(raiz, "10", GIB)
     assert pp.main(["--unlock"]) == 0
+    dito = capsys.readouterr().out
     assert not folha.exists() and cdp.sobras() == []
-    assert "o cache de shaders de antes" in capsys.readouterr().out
+    assert "o cache de shaders de antes" in dito and "unlock: appid 10 mudou de Proton" in dito
+    cache_de_mentira(raiz, "10", 5 * GIB)
+    assert cdp.antes_de_abrir("10")
+    pp.default_lock_state_path().write_text("cortado", encoding="utf-8")
+    assert pp.main(["--unlock"]) == 1 and cdp.sobras() == []
+
+
+def test_o_jogo_que_sai_do_pino_diz_que_a_proxima_abertura_compila(steam_com_nvidia, capsys):
+    raiz = steam_com_nvidia
+    (raiz / "config/config.vdf").write_text(_vdf({"0": "proton_9", "10": "proton_9"}), encoding="utf-8")
+    assert _travar(raiz, "GE-Proton11-7", ["10"]) == 0
+    folha = cache_de_mentira(raiz, "10", GIB)
+    capsys.readouterr()
+    assert pp.destravar_os_de_fora(fora=["10"]) == ["10"]
+    assert not folha.exists() and "manter: appid 10 mudou de Proton" in capsys.readouterr().out
+
+
+def test_a_sobra_vencida_sai_com_a_steam_aberta(steam_com_nvidia, monkeypatch):
+    cache_de_mentira(steam_com_nvidia, "10", 5 * GIB)
+    assert cdp.antes_de_abrir("10")
+    for passo in ("_atualizar_o_proton", "_manter_os_lancadores"):
+        monkeypatch.setattr(pp, passo, lambda *_a, **_k: None)
+    monkeypatch.setenv(pp.MARCA_DA_STEAM_VIVA, "1")
+    assert pp.main(["--manter"]) == 3 and len(cdp.sobras()) == 1
+    monkeypatch.setattr(cdp, "PRAZO_DAS_SOBRAS_S", -1)
+    assert pp.main(["--manter"]) == 3 and cdp.sobras() == []
 
 
 def test_a_sobra_fica_o_prazo_e_sai_pelo_vigia_e_pelo_limpar(steam_com_nvidia, monkeypatch, tmp_path, capsys):
@@ -5022,9 +5051,9 @@ def test_o_doctor_diz_o_cache_da_placa_e_o_que_foi_posto_por_fora(doctor_do_prec
     por_jogo = {n: [li for li in linhas if f"appid {n}:" in li] for n in range(10, 18)}
     assert rc == 1 and len(linhas) == 5 and not (por_jogo[10] or por_jogo[11] or por_jogo[17])
     assert por_jogo[12][0].startswith("[INFO]") and "3,5 GiB, perto do teto" in por_jogo[12][0]
-    assert por_jogo[13][0].startswith("[WARN]") and "4,5 GiB" in por_jogo[13][0]
+    assert por_jogo[13][0].startswith("[WARN]") and "4,5 GiB, e com 4 GiB a placa para" in por_jogo[13][0]
     assert "parou de registrar" in por_jogo[14][0] and "recomeça na próxima abertura" in por_jogo[14][0]
     assert "tire delas __GL_SHADER_DISK_CACHE_SIZE=99: steam steam://gameproperties/15" in por_jogo[15][0]
     assert "__GL_SHADER_DISK_CACHE_PATH=~/x: steam steam://gameproperties/16" in por_jogo[16][0]
     sds.PLACA_NVIDIA.unlink()
-    assert _do_bloco_da_placa(rodar) == (0, [])
+    assert _do_bloco_da_placa(rodar) == (0, []) and cdp.antes_de_abrir("13", home) == []

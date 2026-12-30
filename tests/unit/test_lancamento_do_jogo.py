@@ -6860,9 +6860,9 @@ O_CACHE_ESPERA = "D-3012-O-CACHE-DA-PLACA-RECOMECA-NO-MAXIMO-UMA-VEZ-POR-SEMANA"
 O_CACHE_DIVIDIDO_FICA = "D-3012-O-CACHE-QUE-OUTRO-PROGRAMA-USA-NAO-SE-TOCA"
 
 
-def _pedir_o_ambiente(appid: str) -> None:
+def _pedir_o_ambiente(appid: str, *, ha: float = 0) -> None:
     base = xdg_paths.launch_env_dir(ensure=True)
-    (base / "last_run").write_text(f"appid={appid}\nepoch={int(time.time())}\npid=1\n", encoding="utf-8")
+    (base / "last_run").write_text(f"appid={appid}\nepoch={int(time.time() - ha)}\npid=1\n", encoding="utf-8")
     le.a_folha_do_pedido(None)
 
 
@@ -6899,6 +6899,8 @@ def test_com_o_jogo_aberto_o_cache_doente_fica(steam_com_nvidia, como):
     _pedir_o_ambiente("10")
     assert folha.is_dir() and cdp.sobras() == []
     shutil.rmtree(Path(os.environ["HEFESTO_RAIZ_PROC"]) / "42")
+    _pedir_o_ambiente("10", ha=2 * le.LAUNCH_ARM_WINDOW_SEC)
+    assert folha.is_dir()
     _pedir_o_ambiente("10")
     assert not folha.exists()
 

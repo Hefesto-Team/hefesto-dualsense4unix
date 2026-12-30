@@ -1486,6 +1486,7 @@ def destravar_os_de_fora(
         resultado = destravar_um_jogo(
             appid, config_vdf=config_vdf, state_path=state_path, home=home
         )
+        _dizer_os_que_recomecam("manter", resultado)
         if resultado.get("status") == "destravado":
             destravados.append(str(appid).strip())
     return destravados
@@ -3004,6 +3005,8 @@ def _cmd_manter(args: argparse.Namespace) -> int:
     _manter_os_lancadores(conf, args, "manter", quieto=quieto)
     if rc == 0:
         _apagar_e_dizer("manter")
+    else:
+        _tirar_as_sobras_do_cache_da_placa("manter")
     return rc
 
 
@@ -3215,7 +3218,8 @@ def _cmd_unlock(args: argparse.Namespace) -> int:
         + (f" ({result['reason']})" if result["reason"] else "")
         + f" — {result['reverted']} entradas revertidas"
     )
-    if result["status"] in ("unlocked", "noop") and not args.dry_run:
+    _dizer_os_que_recomecam("unlock", result)
+    if result["status"] != "recusado" and not args.dry_run:
         _tirar_as_sobras_do_cache_da_placa("unlock", todas=True)
     if result["status"] == "recusado":
         if result["reason"] == "outra_trava_em_curso":

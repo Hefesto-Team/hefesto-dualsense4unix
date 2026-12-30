@@ -246,7 +246,8 @@ def _linha_do_cache(cache: CacheDaPlaca, home: Path | None) -> tuple[str, str] |
         return ("[INFO]", f"{quem}, perto do teto de {_em_gib(TETO)}; passando dele, recomeça "
                           "antes de o jogo abrir") if cache.tamanho >= PERTO_DO_TETO else None
     if cache.doenca == NO_TETO:
-        quem += ", no teto em que a placa para de registrar o que compila"
+        quem += (f", e com {sds.LIMITE_DO_INDICE // 2**30} GiB a placa para de registrar o que "
+                 "compila")
     else:
         quem += " e parou de registrar o que compila"
     if not cache.so_dele:
