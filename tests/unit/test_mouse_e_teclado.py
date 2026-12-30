@@ -7536,6 +7536,10 @@ def test_o_processo_a_parte_fica_pronto_antes_do_primeiro_movimento(cursor_a_par
     c, pedidos = cursor_a_parte, []
     abrir = c.mouse.abrir_a_fonte
     c.mouse.abrir_a_fonte = lambda dono: pedidos.append(dono)
+    fim = time.monotonic() + 5
+    while not pedidos and time.monotonic() < fim:
+        c.dizer(128)
+        time.sleep(0.005)
     for _ in range(40):
         c.dizer(128)
         c.mouse._entrega_outra_vez = 0.0
