@@ -96,6 +96,10 @@ DEGRAUS_DO_SILENCIO = ("66%", "33%", "0%")
 
 PASSO_DO_SILENCIO_S = 0.02
 
+PASSO_DO_FLUXO_S = 0.25
+
+PASSOS_ATE_O_FLUXO_FIRMAR = 24
+
 NOME_DA_HAPTICA_DO_CONTROLE = "Motores"
 
 _MODULO_NULL_SINK = "module-null-sink"
@@ -475,8 +479,10 @@ class EndpointDeHaptica:
             sink=self.nome,
             ancora=self.ancora.syspath,
         )
-        for indice in self._fluxos_que_so_querem_este_no():
+        fluxos = self._fluxos_que_so_querem_este_no()
+        for indice in fluxos:
             self.runner(["pactl", "move-sink-input", str(indice), self.nome])
+        self._firmar_os_fluxos(fluxos)
         return True
 
     def _carregar(self, rotulo: str) -> bool:
@@ -606,6 +612,28 @@ class EndpointDeHaptica:
                 "haptica_fluxos_voltaram", controle=self.marca, fluxos=len(calados) - len(perdidos))
         if perdidos:
             logger.warning("haptica_fluxo_sumiu_ao_renascer", controle=self.marca, fluxos=perdidos)
+        self._firmar_os_fluxos(calados.keys() - set(perdidos))
+
+    def _firmar_os_fluxos(self, indices: Iterable[int]) -> None:
+        if de_quem := frozenset(indices):
+            threading.Thread(
+                target=self._segurar_os_fluxos, args=(self._module_id, de_quem),
+                name="hefesto-haptica-fluxos", daemon=True,
+            ).start()
+
+    def _segurar_os_fluxos(self, module_id: str | None, indices: frozenset[int]) -> None:
+        for passo in range(PASSOS_ATE_O_FLUXO_FIRMAR):
+            time.sleep(PASSO_DO_FLUXO_S)
+            if self._module_id != module_id:
+                return
+            aqui = self._fluxos_do_no()
+            vivos = {f.indice for f in porta_do_som.ler_fluxos("sink-inputs", self.runner) or ()}
+            if aqui is None:
+                continue
+            for indice in sorted((indices & vivos) - aqui.keys()):
+                movido = self.runner(["pactl", "move-sink-input", str(indice), self.nome])
+                logger.info("haptica_fluxo_trazido_de_novo", controle=self.marca, fluxo=indice,
+                            passo=passo + 1, aceito=movido is not None)
 
     def _ligar_os_motores(self) -> None:
         try:

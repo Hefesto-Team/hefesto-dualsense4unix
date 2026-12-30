@@ -4196,6 +4196,36 @@ def test_o_fluxo_do_proton_volta_com_a_saida_e_se_encerra_com_ela(mesa_h8: _Mesa
     assert feitos == [["kill-sink-input", "91"], ["unload-module", modulo]]
 
 
+@pytest.mark.parametrize("pela", ["volta", "troca de nome"])
+def test_o_fluxo_do_jogo_que_nao_pegou_na_saida_que_renasceu_e_trazido_de_novo(
+    mesa_h8: _MesaH8, monkeypatch: pytest.MonkeyPatch, pela: str
+) -> None:
+    servidor, nome = mesa_h8.servidor, eh.nome_do_endpoint(_A)
+    pedidos: list[str] = []
+    fluxo = {"index": 91, "sink": 999, "mute": False, "properties": {"target.object": nome}}
+
+    def rodar(argv: list[str]) -> str | None:
+        if "sink-inputs" in argv and "short" not in argv:
+            return json.dumps([fluxo])
+        if argv[1] == "move-sink-input":
+            pedidos.append(argv[2])
+            fluxo["sink"] = int(str(saida.module_id)) if len(pedidos) == 3 else 999
+            return ""
+        return servidor(argv)
+
+    monkeypatch.setattr(eh, "PASSO_DO_FLUXO_S", 0.001)
+    saida = eh.EndpointDeHaptica(uniq=_A, ancora=_QUATRO_H8[0], runner=rodar)
+    if pela == "volta":
+        assert saida.iniciar()
+    else:
+        assert saida._carregar(saida.rotulo_de_agora())
+        saida.receber_os_fluxos({91: False})
+    for fio in [f for f in threading.enumerate() if f.name == "hefesto-haptica-fluxos"]:
+        fio.join(5)
+    assert saida._fluxos_do_no() == {91: False}
+    assert pedidos == ["91"] * 3
+
+
 def test_os_nos_que_o_defeito_deixou_repetidos_se_separam(mesa_h8: _MesaH8) -> None:
     mesa_h8.servidor.por(_A, _QUATRO_H8[0])
     mesa_h8.servidor.por(_B, _QUATRO_H8[0])
