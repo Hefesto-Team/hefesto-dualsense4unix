@@ -41,6 +41,7 @@ from hefesto_dualsense4unix.utils import (
     maquina,
     nome_do_fio,
     repetidor,
+    ultimos_minutos,
     xdg_paths,
 )
 from hefesto_dualsense4unix.utils import leitura_do_diario as leitura
@@ -1595,7 +1596,7 @@ def test_a_foto_abre_a_partida_e_cada_giro_sem_endereco_nem_nome(
     for geracao in estimulos.geracoes_dos_estimulos(do_servico.arquivo):
         texto = geracao.read_text()
         foto, *bordas = [json.loads(x) for x in texto.splitlines()]
-        assert len(texto) <= 2048 and {x["tipo"] for x in bordas} == {"borda"}
+        assert len(texto) <= 2048 and {x["tipo"] for x in bordas} <= {"borda", "lugares"}
         assert {k: v for k, v in foto.items() if k not in ("n", "mono", "quando")} == {
             "v": 1, "tipo": "foto", "aparelhos": [
                 {"em": 1, "transporte": "cabo", "modelo": "nao_lido", "jogador": None},
@@ -1781,6 +1782,89 @@ def test_sem_foto_o_trecho_comeca_na_subida_e_sem_as_duas_recusa(tmp_path: Path)
     _registro_de_mentira(arquivo, (6, "jogo.abre", {"v": 2}))
     with pytest.raises(repetidor.SemRoteiro, match="outra versão"):
         repetidor.repetir(arquivo)
+
+
+def _o_trecho_dito(arquivo: Path) -> list[tuple[Any, ...]]:
+    return [(a.que, a.valor, a.quem.numero, a.quem.fio)
+            for a in ultimos_minutos.ler_o_trecho(arquivo).acontecimentos]
+
+
+def test_quem_chega_ganha_numero_e_quem_sai_guarda_o_que_tinha(
+    do_servico: _Estimulos, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    na_mesa: dict[int, int | None] = {}
+    monkeypatch.setattr(estimulos, "OLHADA_DOS_LUGARES_S", 0.01)
+    monkeypatch.setattr(estimulos.REGISTRO, "fotografo", lambda: {"controles": [
+        {"uniq": ENDERECOS[em - 1], "transporte": "bt", "modelo": "edge", "jogador": jogador}
+        for em, jogador in na_mesa.items()], "perfil": "Zelda"})
+
+    def lugares(vezes: int) -> list[Any]:
+        ate = time.monotonic() + 5.0
+        while time.monotonic() < ate:
+            ditos = [x["aparelhos"] for x in do_servico.linhas() if x["tipo"] == "lugares"]
+            if len(ditos) >= vezes:
+                return [[(a["em"], a["jogador"]) for a in d] for d in ditos]
+            time.sleep(0.01)
+        return []
+
+    do_servico.logger.info("daemon_starting")
+    assert [x["tipo"] for x in do_servico.linhas()] == ["borda", "foto"]
+    na_mesa.update({1: 2, 2: None})
+    do_servico.chegou(1, "bt")
+    do_servico.chegou(2, "bt")
+    time.sleep(0.1)
+    assert [x["em"] for x in do_servico.linhas() if x["tipo"] == "lugares"] == []
+    na_mesa[2] = 1
+    assert lugares(1) == [[(1, 2), (2, 1)]]
+    del na_mesa[1]
+    do_servico.logger.info("controller_disconnected", uniq=ENDERECOS[0])
+    assert lugares(2)[1:] == [[(2, 1)]]
+    na_mesa[3] = None
+    do_servico.chegou(3, "usb")
+    do_servico.mono += estimulos.ESPERA_DOS_LUGARES_S
+    assert lugares(3)[2:] == [[(2, 1), (3, None)]]
+    assert _o_trecho_dito(do_servico.arquivo) == [
+        ("chegou", "", None, "cabo"), ("saiu", "", 2, "radio"),
+        ("chegou", "", 1, "radio"), ("chegou", "", 2, "radio")]
+    roteiro = repetidor.repetir(do_servico.arquivo).roteiro["roteiro"]
+    feitos = [(x["faz"], x["em"]) for x in roteiro[roteiro.index({"faz": "servico.sobe"}):] if "em" in x]
+    assert feitos == [("controle.volta", 1), ("controle.volta", 2), ("controle.sai", 1), ("controle.volta", 3)]
+    texto = do_servico.texto()
+    assert "Zelda" not in texto and lc.mascarar_a_linha(texto) == texto and "bb" not in texto
+
+
+def _aparelhos(*quais: tuple[int, str, int]) -> dict[str, Any]:
+    return {"aparelhos": [{"em": em, "transporte": fio, "modelo": "dualsense", "jogador": n} for em, fio, n in quais]}
+
+
+def test_os_ultimos_minutos_sao_o_trecho_que_o_repetidor_leva(tmp_path: Path) -> None:
+    arquivo = tmp_path / estimulos.NOME_DOS_ESTIMULOS
+    assert ultimos_minutos.NOME_DO_ARQUIVO == estimulos.NOME_DOS_ESTIMULOS
+    assert ultimos_minutos.geracoes(arquivo) == estimulos.geracoes_dos_estimulos(arquivo)
+    assert ultimos_minutos.FORMATO == estimulos.VERSAO_DO_FORMATO
+    assert ultimos_minutos.trecho_em_dia(arquivo) == ultimos_minutos.Trecho()
+    cabo, radio = {"valores": {"transporte": "cabo"}}, {"valores": {"transporte": "radio"}}
+    _registro_de_mentira(arquivo.with_name(f"{arquivo.name}.1"), (0, "jogo.abre", {}),
+                         (1, "foto", _aparelhos((1, "cabo", 1), (4, "radio", 4))), (2, "controle.sai", {"em": 4}))
+    _registro_de_mentira(
+        arquivo, (3, "lugares", {"n": 4, "tipo": "lugares", **_aparelhos((1, "cabo", 1))}),
+        (4, "servico.modo", {"n": 5, "valores": {"modo": "xbox"}}), (5, "servico.modo", {"n": 6, "origem": "servico"}),
+        (6, "controle.volta", {"n": 7, "em": 1, **radio}),
+        (8, "lugares", {"n": 9, "tipo": "lugares", **_aparelhos((1, "radio", 1), (4, "cabo", 3))}),
+        (7, "controle.volta", {"n": 8, "em": 4, **cabo}), (9, "controle.volta", {"n": 10}),
+        (9, "controle.sai", {"n": 11, "em": 1}))
+    with arquivo.open("a") as aberto:
+        aberto.write('{"v": 1, "tipo": "bor')
+    assert _o_trecho_dito(arquivo) == [
+        ("saiu", "", 1, "radio"), ("voltou", "", 3, "cabo"), ("trocou", "", 1, "radio"),
+        ("servico.modo", "xbox", None, ""), ("saiu", "", 4, "radio")]
+    trecho = ultimos_minutos.trecho_em_dia(arquivo)
+    assert [a.quem.numero for a in trecho.ausentes] == [1] and trecho.acontecimentos[-1].quando == _ate(2)
+    assert ultimos_minutos.trecho_em_dia(arquivo) is trecho
+    with arquivo.open("a") as aberto:
+        aberto.write("\n")
+    _registro_de_mentira(arquivo, (20, "servico.sobe", {}))
+    assert ultimos_minutos.trecho_em_dia(arquivo) == ultimos_minutos.Trecho()
 
 
 A_SEGUNDA_FOTO = "D-2812-A-FOTO-DA-MESA-SE-REPETE-QUANDO-O-PERFIL-DA-PARTIDA-SE-RESOLVE"

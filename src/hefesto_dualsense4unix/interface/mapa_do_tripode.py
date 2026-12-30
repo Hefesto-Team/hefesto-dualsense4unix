@@ -1,5 +1,11 @@
 from __future__ import annotations
 
+from hefesto_dualsense4unix.interface.movimento_da_casa import folha_do_giro
+from hefesto_dualsense4unix.utils.i18n import t
+
+LUGARES = range(1, 5)
+SEM_CHAVE = "desligar"
+
 CSS = """
   .mc-topo{container:topo / inline-size;font-size:var(--letra-1)}
   .tp-faces.seg2{margin-left:0;flex:none}
@@ -13,9 +19,12 @@ CSS = """
   }
   .tp-face[data-face="tripode"] ~ .mc-topo .so-mapa,.tp-face[data-face="mapa"] ~ .mc-topo .so-tripode,
   .tp-face[data-face="tripode"] ~ .corpo .so-mapa,.tp-face[data-face="mapa"] ~ .corpo .so-tripode,
-  .tp-face[data-face="tripode"] ~ .mc-rod{display:none !important}
+  .tp-face[data-face="tripode"] ~ .mc-rod:not(.tp-rod),.tp-face[data-face="mapa"] ~ .tp-rod{display:none !important}
   .tp-face[data-face="tripode"] ~ .corpo .alvo *{pointer-events:none}
-  .tp-leg{display:flex;gap:14px;align-items:center;margin-left:auto;height:32px;font-size:var(--letra-1);color:var(--texto-suave)}
+  .tp-faixa{--tipo:var(--purple)}
+  .tp-faixa .mc-destino{display:block;line-height:24px}
+  .tp-visoes.seg2{flex:none}
+  .tp-leg{display:flex;flex:none;justify-content:flex-end;min-width:210px;gap:14px;align-items:center;height:32px;font-size:var(--letra-1);color:var(--texto-suave)}
   .tp-leg i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:1px}
   .tp-leg em{font-style:normal}
   .mc-lado.tp-lado{justify-content:flex-start;min-height:508px}
@@ -44,15 +53,54 @@ CSS = """
   .tp-quadro{display:grid;grid-template-columns:60px repeat(var(--casas),minmax(0,1fr));gap:6px;align-items:center;
     font-size:var(--letra-1);color:var(--texto-suave);text-align:center}
   .tp-quadro .tp-est{height:30px;line-height:28px;border-radius:7px;border:1px solid var(--border-sutil)}
+  .tp-visao[data-visao="agora"] ~ .corpo .mc-desenho .ds{max-height:318px}
+  .tp-visao[data-visao="quatro"] ~ .corpo .mc-desenho,.tp-visao:not([data-visao="quatro"]) ~ .corpo .tp-quatro{display:none}
+  .tp-fatos{display:grid;gap:5px}
+  .tp-fato{display:grid;grid-template-columns:52px 1fr auto;align-items:center;height:29px;padding:0 12px;border-radius:7px;
+    background:var(--panel);border:1px solid var(--border-sutil);font-size:var(--letra-1);color:var(--texto-suave)}
+  .tp-fato b{font-weight:500;color:var(--fg);font-size:var(--letra-2)}
+  .tp-quatro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .tp-um{border:1px solid var(--border-sutil);border-radius:8px;padding:6px 8px 4px;display:grid;gap:2px;justify-items:center}
+  .tp-um:not([data-lugar]){display:none}
+  .tp-um[data-lugar~="on"]{border-color:var(--purple);background:var(--sel-bg)}
+  .tp-um .ds{width:100%;height:auto;max-height:144px}
+  .mc .tp-um .ds [id$="-lightbar"] .peca{fill:currentColor}
+  .tp-um[data-lugar="saiu"] .ds > g:not([id$="-grupo-ombros"]){opacity:.3}
+  .tp-um[data-lugar="saiu"] [id$="-grupo-luzes"]{visibility:hidden}
+  .tp-dito{display:grid;gap:2px;text-align:center;font-size:var(--letra-1);color:var(--texto-suave)}
+  .mc-topo .chip.saiu{color:var(--texto-mudo);cursor:default}
+  .chip.saiu .pt{color:inherit}
+  .tp-rod .btn2:disabled{cursor:default}
+  .tp-rod .btn2:disabled:not(:has(.tp-gira)){opacity:.38}
+  .tp-rod .btn2{gap:8px}
+  .tp-gira{width:16px;height:16px}
   @container teclas (max-width:19em){
     .mc-lado .b2.tp-linha{gap:4px;padding:0 6px}
     .tp-linha .tp-est{padding:0 5px}
     .tp-linha .tp-est::before{margin-right:4px}
   }
-"""
+""" + folha_do_giro(".tp-gira")
 
 MARCA = ('<i class="tp-face" hidden data-campo="tripode-face" data-hef-alvo="atributo"'
-         ' data-hef-atributo="data-face" data-face="mapa"></i>')
+         ' data-hef-atributo="data-face" data-face="mapa"></i>'
+         '<i class="tp-visao" hidden data-campo="tripode-visao" data-hef-alvo="atributo" data-hef-atributo="data-visao"></i>')
+
+
+def o_que_ele_faz() -> tuple[tuple[str, str], ...]:
+    return ((t("Botões"), "entrada.botoes"), (t("Direcional"), "botao.dpad_up"), (t("Analógicos"), "entrada.stick"),
+            (t("Gatilhos"), "gatilho.analogico"), (t("Touchpad"), "toque.touchpad"),
+            (t("Movimento"), "movimento.giroscopio"), (t("Microfone"), "audio.microfone"),
+            (t("Bateria"), "energia.bateria.jogo"), (t("Sair e voltar"), "maquina.volta_na_mesma_porta"),
+            (t("Trocar de fio"), "maquina.troca_radio_e_cabo"), (t("Fone no controle"), "audio.jack.deteccao"))
+
+
+def o_que_ele_recebe() -> tuple[tuple[str, str], ...]:
+    return ((t("Vibração"), "vibracao.rumble.passthrough"), (t("Vibração fina"), "vibracao.haptics_vcm"),
+            (t("Gatilho esquerdo"), "gatilho.esquerdo.adaptativo"), (t("Gatilho direito"), "gatilho.direito.adaptativo"),
+            (t("Barra de luz"), "luz.lightbar.cor"), (t("Luzes de jogador"), "luz.led_jogador.escrita_hefesto"),
+            (t("Luz do microfone"), "luz.led_microfone"), (t("Alto-falante"), "audio.alto_falante"),
+            (t("Som pelo rádio"), "audio.saida_dedicada.payload_do_degrau"), (t("Volume do fone"), "audio.jack.volume"),
+            (t("Desligar"), SEM_CHAVE))
 
 
 def _campo(classe: str, nome: str) -> str:
@@ -60,7 +108,7 @@ def _campo(classe: str, nome: str) -> str:
 
     from hefesto_dualsense4unix.utils.catalogo_do_tripode import Catalogo
 
-    return f'<div class="{classe} so-tripode" data-campo="{nome}" data-hef-alvo="html">{a13t.campos(Catalogo())[nome]}</div>'
+    return f'<div class="{classe} so-tripode" data-campo="{nome}" data-hef-alvo="html">{a13t.campos(None, Catalogo())[nome]}</div>'
 
 
 def pilulas() -> str:
@@ -73,12 +121,36 @@ def pilulas() -> str:
 
 
 def faixa() -> str:
-    return f'<div class="mc-perfil so-tripode">{_campo("tp-leg", "tripode-legenda")}</div>'
+    from pacotes import a13_mapa_do_controle_tripode as a13t
+
+    visoes = "".join(
+        f'<button class="{"on" if visao == a13t.ESTADO else ""}" data-gesto="tripode-visao" data-linha="{visao}"'
+        f' data-campo="tripode-visao" data-hef-alvo="classe" data-hef-quando="{visao}">{nome}</button>'
+        for visao, nome in zip(a13t.VISOES, ("Estado", "Agora", "Os quatro"), strict=True))
+    return (f'<div class="mc-perfil tp-faixa so-tripode"><span class="cel" style="flex:1 1 0"><span class="mc-rot">Roteiro</span>'
+            f'{_campo("mc-destino", "tripode-roteiro")}</span><div class="seg2 tp-visoes">{visoes}</div>'
+            f'{_campo("tp-leg", "tripode-legenda")}</div>')
 
 
 def lado(qual: str) -> str:
     return _campo("mc-lado tp-lado", f"tripode-{qual}")
 
 
+def _o_do_lugar(n: int) -> str:
+    import monta
+
+    desenho = monta.svg(f"q{n}", "", classes="ds ds-svg", folha=False, lampadas=False)
+    desenho = desenho[desenho.index("<svg "):].replace(
+        "<svg ", f'<svg data-campo="tripode-cor-{n}" data-hef-alvo="atributo" data-hef-atributo="data-colorway" ', 1).replace(
+        f'id="q{n}-lightbar"', f'id="q{n}-lightbar" data-campo="tripode-luz-{n}" data-hef-alvo="cor"', 1)
+    return (f'<div class="tp-um" data-campo="tripode-lugar-{n}" data-hef-alvo="atributo" data-hef-atributo="data-lugar">{desenho}'
+            f'<div class="tp-dito" data-campo="tripode-dito-{n}" data-hef-alvo="html"></div></div>')
+
+
 def embaixo() -> str:
-    return _campo("mc-baixo tp-baixo", "tripode-baixo")
+    return (f'<div class="tp-quatro so-tripode">{"".join(map(_o_do_lugar, LUGARES))}</div>'
+            f'{_campo("mc-baixo tp-baixo", "tripode-baixo")}')
+
+
+def rodape() -> str:
+    return _campo("mc-rod tp-rod", "tripode-rodape")

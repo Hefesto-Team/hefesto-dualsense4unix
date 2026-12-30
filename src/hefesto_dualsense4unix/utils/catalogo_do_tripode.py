@@ -95,6 +95,10 @@ class Catalogo:
         return {nome: tuple(chaves) for nome, chaves in grupos.items()}
 
     @cached_property
+    def por_chave(self) -> dict[str, Chave]:
+        return {chave.chave: chave for chave in self.chaves}
+
+    @cached_property
     def conta(self) -> Conta:
         return contar(self.chaves)
 

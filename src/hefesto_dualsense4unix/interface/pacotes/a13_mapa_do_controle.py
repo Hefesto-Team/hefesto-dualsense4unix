@@ -650,11 +650,11 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
     _acompanha_a_gravacao()
     meus_perfis = _perfis_do_disco(ctx)
     mesa: dict[str, Any] = {**_mesa_da_edicao(ctx, meus_perfis), **_linhas(ctx, acesas),
-                            **_campos_da_sequencia(ctx), LUZ: _luz(ctx, ativo, itens), **tripode.campos()}
+                            **_campos_da_sequencia(ctx), LUZ: _luz(ctx, ativo, itens), **tripode.campos(ctx)}
     return {
         "mesa": mesa,
         "blocos": {BLOCO_DOS_CONTROLES: chips_do_controle(
-            mesa_com_o_nome(ctx.mesa), ativo, pendente=_ha_o_que_guardar(_estado()))},
+            mesa_com_o_nome(ctx.mesa), ativo, pendente=_ha_o_que_guardar(_estado())) + tripode.chips_de_quem_saiu(ctx)},
         "cobertura": {"pintados": len(mesa) + 1, "sem_dono": 0},
         "sem_dono": {},
     }

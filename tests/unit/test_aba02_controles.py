@@ -9,6 +9,7 @@ import runpy
 import struct
 import threading
 import time
+from datetime import datetime
 from types import SimpleNamespace
 from typing import Any
 
@@ -23,7 +24,7 @@ from hefesto_dualsense4unix.interface.pacotes import a02_controles as a02
 from hefesto_dualsense4unix.interface.pacotes import a13_mapa_do_controle as a13
 from hefesto_dualsense4unix.interface.pacotes import a13_mapa_do_controle_tripode as tripode
 from hefesto_dualsense4unix.interface.pacotes import ponte as _ponte
-from hefesto_dualsense4unix.utils import catalogo_do_tripode, repo_files
+from hefesto_dualsense4unix.utils import catalogo_do_tripode, repo_files, ultimos_minutos
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 PAGINA = a02.PAGINA
@@ -1093,13 +1094,18 @@ def no_tripode(tmp_path, monkeypatch):
 
     monkeypatch.setattr(repo_files, "bases_de_instalacao", lambda: (tmp_path,))
     por(DO_CATALOGO)
+    monkeypatch.setattr(tripode, "caminho_do_registro", lambda: tmp_path / "registro.log")
+    vars(tripode._VISTA).update(vars(tripode.Vista()))
+    vars(tripode._CORRIDA).update(vars(tripode.Corrida()))
+    tripode._FICHAS.clear()
     a13._ao_abrir()
     yield por
+    vars(tripode._VISTA).update(vars(tripode.Vista()))
     a13._ao_abrir()
 
 
-def _no_mapa(gesto: str = "", linha: str = "") -> dict[str, str]:
-    ctx = pacotes.Contexto(state={}, mesa=[], conectados=[], estados={}, externos=[])
+def _no_mapa(gesto: str = "", linha: str = "", mesa: tuple[dict[str, Any], ...] = ()) -> dict[str, str]:
+    ctx = pacotes.Contexto(state={}, mesa=list(mesa), conectados=[], estados={}, externos=[])
     if gesto:
         feito = pacotes.gesto_da_pagina(a13.PAGINA, gesto)(ctx, {"linha": linha}, None)["mesa"]
         assert feito.items() <= pacotes.pacote_da_pagina(a13.PAGINA, ctx)["mesa"].items()
@@ -1183,26 +1189,193 @@ def test_o_tripode_esconde_o_que_e_do_mapa_e_todo_nome_cabe_na_menor_janela(monk
     from tests.unit.test_aba03_gatilhos import O_QUE_NAO_CABE, _na_menor_janela
 
     a13._ao_abrir()
+    um_trecho = ultimos_minutos.Trecho(tuple(_feito("trocou", n % 4 + 1, "radio") for n in range(40)))
     catalogo, vistas = catalogo_do_tripode.ler_o_catalogo(), [_no_mapa("tripode-face", "tripode")]
     for grupo, chaves in catalogo.por_grupo.items():
         for pagina, inicio in enumerate(range(0, len(chaves), tripode.POR_PAGINA), 1):
             _no_mapa("tripode-grupo", grupo)
             _no_mapa("tripode-pagina", str(pagina))
             vistas.append(_no_mapa("tripode-item", max(chaves[inicio:inicio + 22], key=lambda c: len(c.rotulo)).chave))
+    monkeypatch.setattr(tripode, "trecho_em_dia", lambda _registro: um_trecho)
+    quatro = _mesa_de(*((n, "USB", "white") for n in range(1, 5)))
+    outras = [_no_mapa("tripode-visao", visao, quatro) for visao in ("agora", "quatro")]
+    outras += [_no_mapa("tripode-item", "audio.alto_falante", quatro)]
+    outras += [_no_mapa("tripode-visao", "agora", quatro), _no_mapa("tripode-item", "audio.alto_falante", quatro)]
+    vars(tripode._VISTA).update(vars(tripode.Vista()))
     a13._ao_abrir()
+    vistas += outras
     so_dele = json.dumps([{k: v for k, v in vista.items() if k.startswith("tripode-")} for vista in vistas])
-    leitura = """(function(){ const fora = new Set(), corpo = document.querySelector('.corpo'); let linhas = 0, mapa = 0;
+    leitura = """(function(){ const fora = new Set(), corpo = document.querySelector('.corpo'); let linhas = 0, mapa = 0; const vistas = [];
       const ve = s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length).length;
       for (const mesa of VISTAS) {
         for (const [k, v] of Object.entries(mesa)) for (const el of document.querySelectorAll('[data-campo="' + k + '"]')) {
           if (el.dataset.hefAlvo === 'html') el.innerHTML = v;
-          if (el.dataset.hefAtributo === 'data-face') el.dataset.face = v; }
+          if (el.dataset.hefAlvo === 'atributo' && v) el.setAttribute(el.dataset.hefAtributo, v);
+          else if (el.dataset.hefAlvo === 'atributo') el.removeAttribute(el.dataset.hefAtributo); }
         JSON.parse(CABE).fora.forEach(x => fora.add(x));
         if (corpo.scrollHeight > corpo.clientHeight) fora.add('rola');
-        linhas += ve('.tp-linha'); mapa += ve('[data-b], .mc-rod, #modelo, .sel2'); }
-      return JSON.stringify({fora: [...fora], linhas, mapa}); })()""".replace("VISTAS", so_dele).replace("CABE", O_QUE_NAO_CABE)
+        linhas += ve('.tp-linha'); mapa += ve('[data-b], .mc-rod:not(.tp-rod), #modelo, .sel2');
+        if (mesa['tripode-visao'] !== 'estado') vistas.push([ve('.tp-fato'), ve('.tp-um'), ve('.mc-desenho'), ve('.tp-quadro')]); }
+      return JSON.stringify({fora: [...fora], linhas, mapa, vistas}); })()""".replace("VISTAS", so_dele).replace("CABE", O_QUE_NAO_CABE)
     lido = _na_menor_janela(monkeypatch, a13.PAGINA, leitura)
-    assert lido == {"fora": [], "linhas": len(catalogo.chaves) + 22, "mapa": 0}
+    cenarios = {nome for c in catalogo.chaves for nome in c.cenarios.split()}
+    assert [x for x in lido.pop("fora") if x not in cenarios or len(x) < 45] == []
+    assert lido == {"linhas": len(catalogo.chaves) + 22 * 6, "mapa": 0, "vistas": [
+        [tripode.CABEM_NOS_FATOS, 0, 1, 0], [0, 4, 0, 0], [0, 4, 0, 1], [tripode.CABEM_NOS_FATOS, 0, 1, 0], [0, 0, 1, 1]]}
+
+
+def _mesa_de(*quais: tuple[int, str, str]) -> tuple[dict[str, Any], ...]:
+    return tuple({"pref": f"p{n}", "jogador": n, "uniq": _uniq(n), "via": via, "cor": cor, "nome": cor}
+                 for n, via, cor in quais)
+
+
+def _feito(que: str, numero: int, fio: str, minuto: int = 0) -> ultimos_minutos.Acontecimento:
+    return ultimos_minutos.Acontecimento(datetime(2026, 12, 28, 21, minuto), que, quem=ultimos_minutos.Quem(
+        numero, fio, "dualsense"))
+
+
+def _ligar(mesa: tuple[dict[str, Any], ...]) -> None:
+    tripode.lembrar_das_fichas(pacotes.Contexto(state={}, mesa=list(mesa)), None)
+
+
+def _no_registro(tmp_path: pathlib.Path, *linhas: dict[str, Any]) -> None:
+    (tmp_path / ultimos_minutos.NOME_DO_ARQUIVO).write_text("".join(json.dumps({
+        "v": 1, "tipo": "borda", "n": n, "quando": datetime(2026, 12, 28, 21, n).astimezone().isoformat(), "em": None,
+        "valores": {}, "origem": "fora", "evento": "x", **linha}) + "\n" for n, linha in enumerate(linhas)))
+
+
+def _foto_de(tipo: str, *quais: tuple[int, str]) -> dict[str, Any]:
+    return {"tipo": tipo, "aparelhos": [
+        {"em": n, "transporte": fio, "modelo": "dualsense", "jogador": n} for n, fio in quais]}
+
+
+VAI_E_VEM = (_foto_de("foto", (1, "cabo"), (2, "radio")), {"estimulo": "controle.sai", "em": 2},
+             _foto_de("lugares", (1, "cabo")), {"estimulo": "servico.modo", "valores": {"modo": "mouse_teclado"}},
+             {"estimulo": "controle.volta", "em": 2, "valores": {"transporte": "radio"}},
+             _foto_de("lugares", (1, "cabo"), (2, "radio")), {"estimulo": "jogo.abre"})
+
+
+def test_agora_lista_do_mais_novo_ao_mais_velho_e_a_linha_troca_pelo_quadro(no_tripode, tmp_path):
+    from hefesto_dualsense4unix.interface import mapa_do_tripode
+
+    catalogo = catalogo_do_tripode.ler_o_catalogo((pathlib.Path(tripode.__file__).parents[4],))
+    linhas = (*mapa_do_tripode.o_que_ele_faz(), *mapa_do_tripode.o_que_ele_recebe())
+    assert len(linhas) == 22 and [c for _, c in linhas if c not in catalogo.por_chave] == [mapa_do_tripode.SEM_CHAVE]
+    _no_registro(tmp_path, *VAI_E_VEM)
+    assert _dito(_no_mapa("tripode-visao", "agora")) == "Últimos minutos 0 acontecimento", "com o Mapa aberto o registro não se lê"
+    mesa = _no_mapa("tripode-face", "tripode")
+    assert _os_nomes(mesa) == [nome for nome, _ in linhas] and _dito(mesa, "tripode-legenda") == "Fiel Pronto Falta"
+    assert _dito(mesa) == ("Últimos minutos 4 acontecimentos Desde 21:01 21:06 Jogo abriu 21:04 Voltou 2 • BT "
+                           "21:03 Modo Navegação 21:01 Saiu 2 • BT")
+    assert (mesa["tripode-visao"], mesa["tripode-roteiro"]) == ("agora", "Últimos minutos")
+    assert _dito(_no_mapa("tripode-item", mapa_do_tripode.SEM_CHAVE)) == "Desligar Falta"
+    no_tripode([("luz.lightbar.cor", *DO_CATALOGO[0][1:])])
+    aberto = _no_mapa("tripode-item", "luz.lightbar.cor")
+    assert _dito(aberto).startswith("Barra de luz Pronto em 2 de 6 2 cenários") and "tp-quadro" in aberto["tripode-baixo"]
+    assert "tp-fato" in _no_mapa("tripode-item", "luz.lightbar.cor")["tripode-baixo"]
+    a13._ao_abrir()
+    assert _no_mapa("tripode-face", "tripode")["tripode-visao"] == "agora"
+    _no_registro(tmp_path)
+    assert _dito(_no_mapa()) == "Últimos minutos 0 acontecimento"
+    with pytest.raises(ValueError, match="não conheço"):
+        _no_mapa("tripode-visao", "outra")
+
+
+def test_os_quatro_apaga_quem_saiu_e_a_cor_nunca_se_adivinha(no_tripode, tmp_path, monkeypatch):
+    monkeypatch.setattr(a13, "_luz", lambda *_: "#0000ff")
+    todos = _mesa_de((1, "USB", "cosmic-red"), (2, "BT", "white"))
+    _ligar(todos)
+    _no_registro(tmp_path, *VAI_E_VEM[:3])
+    _no_mapa("tripode-face", "tripode")
+
+    def ver(mesa=todos[:1]):
+        visto = _no_mapa("tripode-visao", "quatro", mesa)
+        return visto, [(visto[f"tripode-lugar-{n}"], visto[f"tripode-cor-{n}"], _dito(visto, f"tripode-dito-{n}")) for n in (1, 2, 3)]
+
+    visto, lugares = ver()
+    assert lugares == [("ligado on", "cosmic-red", "1 • USB &nbsp;"), ("saiu", "white", "2 • BT Saiu às 21:01"), ("", "", "")]
+    assert _dito(visto) == "Últimos minutos 1 ligado O 2 saiu às 21:01"
+    assert visto["tripode-luz-1"] and not visto["tripode-luz-2"]
+    ctx = pacotes.Contexto(state={}, mesa=list(todos[:1]))
+    chips = pacotes.pacote_da_pagina(a13.PAGINA, ctx)["blocos"][a13.BLOCO_DOS_CONTROLES]
+    assert chips.count("<button") == 2 and "disabled" in chips and tripode.monta.cor_da_zona("white") in chips
+    _no_registro(tmp_path, *VAI_E_VEM)
+    visto, lugares = ver(todos)
+    assert lugares[1] == ("ligado", "white", "2 • BT Voltou às 21:04") and _dito(visto) == "Últimos minutos 2 ligados"
+    assert tripode.chips_de_quem_saiu(pacotes.Contexto(state={}, mesa=list(todos))) == ""
+    _no_registro(tmp_path, _foto_de("foto", (1, "cabo"), (2, "cabo")), {"estimulo": "controle.sai", "em": 2})
+    assert ver()[1][1] == ("saiu", "", "2 • USB Saiu às 21:01"), "o fio não bate: a borda fica neutra"
+    _no_registro(tmp_path, *VAI_E_VEM[:3])
+    _ligar(({**todos[1], "uniq": _uniq(3), "cor": "cosmic-red"},))
+    assert ver()[1][1][1] == "", "dois controles com o mesmo número e o mesmo fio não dizem de quem é a cor"
+
+
+def _tocar(gesto: str, p: Any = None) -> Any:
+    ctx = pacotes.Contexto(state={}, mesa=[])
+    return pacotes.gesto_da_pagina(a13.PAGINA, gesto)(ctx, {}, p)
+
+
+def _apagado(gesto: str) -> bool:
+    (botao,) = re.findall(rf'<button [^>]*data-gesto="{gesto}"[^>]*>', _no_mapa()["tripode-rodape"])
+    return " disabled" in botao
+
+
+def test_copiar_e_gravar_levam_o_que_a_visao_mostra(no_tripode, tmp_path, monkeypatch):
+    copiado: list[str] = []
+    monkeypatch.setattr(tripode.area_de_transferencia, "por", lambda texto: copiado.append(texto) or True)
+    destino = tmp_path / "roteiro.json"
+    _no_mapa("tripode-face", "tripode")
+    assert _apagado("tripode-gravar") and _dito(_no_mapa(), "tripode-roteiro") == "Nenhum"
+    _no_registro(tmp_path, *VAI_E_VEM)
+    assert not _apagado("tripode-gravar")
+    _tocar("tripode-copiar")
+    _no_mapa("tripode-grupo", "Luz")
+    _no_mapa("tripode-item", "luz.cor")
+    _tocar("tripode-copiar")
+    (tmp_path / tripode.A_PORTA_DA_BANCADA).parent.mkdir(parents=True)
+    (tmp_path / tripode.A_PORTA_DA_BANCADA).touch()
+    assert _dito(_no_mapa(), "tripode-roteiro") == "um"
+    _tocar("tripode-copiar")
+    _no_mapa("tripode-visao", "agora")
+    _tocar("tripode-copiar")
+    assert copiado == ["hefesto-dualsense4unix tripode listar"] * 2 + [
+        "python3 scripts/bancada/tripode.py rodar um", "hefesto-dualsense4unix tripode repetir"]
+    monkeypatch.setattr(tripode.area_de_transferencia, "por", lambda _texto: False)
+    with pytest.raises(RuntimeError, match="transferência"):
+        _tocar("tripode-copiar")
+    antes = sorted(tmp_path.rglob("*"))
+    _tocar("tripode-gravar", SimpleNamespace(salvar_arquivo=lambda *_a, **_k: None))
+    assert sorted(tmp_path.rglob("*")) == antes, "cancelar não escreve nada"
+    _tocar("tripode-gravar", SimpleNamespace(salvar_arquivo=lambda *_a, **_k: str(destino)))
+    gravado = json.loads(destino.read_text(encoding="utf-8"))
+    assert list(gravado) == ["mesa", "roteiro"]
+    assert [x["faz"] for x in gravado["roteiro"] if x["faz"] != "tempo.passa"] == [
+        "servico.sobe", "controle.sai", "servico.modo", "controle.volta", "jogo.abre"]
+
+
+def test_rodar_so_acende_com_a_bancada_e_diz_os_tres_vereditos(no_tripode, tmp_path):
+    _no_mapa("tripode-face", "tripode")
+    _no_mapa("tripode-grupo", "Luz")
+    _no_mapa("tripode-item", "luz.cor")
+    assert _apagado("tripode-rodar")
+    porta, solta = tmp_path / tripode.A_PORTA_DA_BANCADA, tmp_path / "solta"
+    porta.parent.mkdir(parents=True)
+    porta.write_text("import pathlib, sys, time\nassert sys.argv[1:] == ['rodar', 'um']\n"
+                     f"while not pathlib.Path({str(solta)!r}).exists(): time.sleep(.01)\n"
+                     f"sys.exit(int(pathlib.Path({str(solta)!r}).read_text()))\n")
+    for saida, veredito in ((0, "Passou"), (1, "Não passou"), (76, "Não medido")):
+        assert not _apagado("tripode-rodar")
+        _tocar("tripode-rodar")
+        assert _apagado("tripode-rodar") and "tp-gira" in _no_mapa()["tripode-rodape"]
+        solta.with_suffix(".x").write_text(str(saida))
+        solta.with_suffix(".x").rename(solta)
+        ate = time.monotonic() + 20
+        while tripode._CORRIDA.rodando and time.monotonic() < ate:
+            time.sleep(.01)
+        assert _dito(_no_mapa()).startswith(f"Barra de luz {veredito} 2 cenários DualSense")
+        solta.unlink()
+    _no_mapa("tripode-visao", "agora")
+    assert _apagado("tripode-rodar")
 
 
 def test_com_as_pilulas_o_titulo_fica_numa_linha_e_os_nomes_compridos_saem_inteiros():

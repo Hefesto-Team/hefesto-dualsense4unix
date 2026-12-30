@@ -1053,6 +1053,7 @@ def main():
     <button class="btn2 amarelo" data-gesto="mapa-padrao">Voltar ao padrão</button>
     <button class="btn2 roxo" data-gesto="mapa-guardar">Guardar</button>
   </div>
+  {mapa_do_tripode.rodape()}
   <button id="mapa-captura" hidden tabindex="-1" aria-hidden="true" data-gesto="mapa-gravar-tecla"></button>
   <button id="mapa-solta" hidden tabindex="-1" aria-hidden="true" data-gesto="mapa-botao" data-b=""></button>
 </div>

@@ -612,11 +612,46 @@
       "para": "",
       "antigos": [],
       "sairam": []
+    },
+    {
+      "o_que": "quem chega ganha a linha dos lugares",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": "                self._lugares_ate = self.mono() + ESPERA_DOS_LUGARES_S\n",
+      "para": "                self._lugares_ate = None\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a linha dos lugares não abre trecho",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": "**self._carimbo(tipo, mono),",
+      "para": "**self._carimbo(FOTO, mono),",
+      "antigos": []
+    },
+    {
+      "o_que": "a linha dos lugares espera o jogador de quem chegou",
+      "arquivo": "src/hefesto_dualsense4unix/utils/estimulos.py",
+      "de": "if mono < ate and any(",
+      "para": "if mono > ate and any(",
+      "antigos": []
+    },
+    {
+      "o_que": "quem saiu fica com o número que tinha",
+      "arquivo": "src/hefesto_dualsense4unix/utils/ultimos_minutos.py",
+      "de": "antes, que = quem.get(em, NINGUEM), SAIU",
+      "para": "antes, que = NINGUEM, SAIU",
+      "antigos": []
+    },
+    {
+      "o_que": "a linha cortada no meio se pula",
+      "arquivo": "src/hefesto_dualsense4unix/utils/ultimos_minutos.py",
+      "de": "except (ValueError, KeyError, TypeError, OverflowError):",
+      "para": "except (KeyError, TypeError, OverflowError):",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 88741,
-    "porque": "28/12/2026: a área estava com 59 764 letras e o registro de estímulos entra com doze testes e dezesseis mordidas: 71813 letras; o leitor do diário entra com dois testes e nove mordidas: 74731 letras; a foto da mesa entra com quatro testes e oito mordidas: 81122 letras; o repetidor do Trípode entra com três testes e nove mordidas: 87249 letras; a segunda foto da partida: 87700 letras; a partida com o jogo já posto e o diário de outro fuso e de outra vida: 88741 letras"
+    "valor": 93259,
+    "porque": "28/12/2026: a área estava com 59 764 letras e o registro de estímulos entra com doze testes e dezesseis mordidas: 71813 letras; o leitor do diário entra com dois testes e nove mordidas: 74731 letras; a foto da mesa entra com quatro testes e oito mordidas: 81122 letras; o repetidor do Trípode entra com três testes e nove mordidas: 87249 letras; a segunda foto da partida: 87700 letras; a partida com o jogo já posto e o diário de outro fuso e de outra vida: 88741 letras; 30/12/2026: a linha dos lugares e o leitor dos últimos minutos entram com dois testes e cinco mordidas: 93259 letras"
   }
 }

@@ -31,6 +31,9 @@ NAO_LIDO = "nao_lido"
 MODELOS = ("dualsense", "edge")
 PERFIS = ("nenhum", "padrao", "geral", "jogo")
 TETO_DAS_ESCOLHAS = 32
+FOTO, LUGARES = "foto", "lugares"
+ESPERA_DOS_LUGARES_S = 2.0
+OLHADA_DOS_LUGARES_S = 0.5
 
 ESTIMULOS_DO_EVENTO: dict[str, tuple[str, ...]] = {
     "daemon_starting": ("servico.sobe",),
@@ -65,9 +68,12 @@ class _ArquivoDosEstimulos(RegistroDoServico):
     NOME_DO_FIO = "registro-de-estimulos"
     NASCE_AO_ABRIR = False
 
-    def __init__(self, a_foto: Callable[[], bytes]) -> None:
+    def __init__(self, a_foto: Callable[[], bytes], os_lugares: Callable[[], bytes],
+                 esperam_os_lugares: Callable[[], bool]) -> None:
         super().__init__()
         self._a_foto = a_foto
+        self._os_lugares = os_lugares
+        self._esperam_os_lugares = esperam_os_lugares
 
     @property
     def teto(self) -> int:
@@ -85,12 +91,26 @@ class _ArquivoDosEstimulos(RegistroDoServico):
         if foto := self._a_foto():
             self._gravar(foto)
 
+    def _tirar_da_fila(self) -> bytes | None:
+        with self._vez:
+            if self._esperam_os_lugares():
+                self._no_disco = False
+                self._vez.notify_all()
+                if not self._vez.wait_for(
+                    lambda: bool(self._linhas) or self._parar, OLHADA_DOS_LUGARES_S
+                ):
+                    self._no_disco = True
+                    return b""
+        return super()._tirar_da_fila()
+
     def _gravar_contando(self, dados: bytes) -> None:
         bordas = b"".join(x for x in dados.splitlines(keepends=True) if x != b"\n")
         if bordas:
             super()._gravar_contando(bordas)
         if bordas != dados and (foto := self._a_foto()):
             super()._gravar_contando(foto)
+        if lugares := self._os_lugares():
+            super()._gravar_contando(lugares)
 
 
 def _o_modo(nome: str, evento: MutableMapping[str, Any]) -> str | None:
@@ -158,7 +178,8 @@ class RegistroDeEstimulos:
     ) -> None:
         self.relogio = relogio
         self.mono = mono
-        self.arquivo = _ArquivoDosEstimulos(self._a_foto)
+        self.arquivo = _ArquivoDosEstimulos(
+            self._a_foto, self._os_lugares, lambda: self._lugares_ate is not None)
         self._trava = threading.Lock()
         self._comecar_a_vida()
 
@@ -170,6 +191,7 @@ class RegistroDeEstimulos:
         self._jogo_aberto = False
         self._minutos: dict[str, tuple[float, int]] = {}
         self._passaram: dict[str, int] = {}
+        self._lugares_ate: float | None = None
         self.fotografo: Callable[[], Mapping[str, Any]] | None = None
 
     def abrir(self, caminho: Path) -> None:
@@ -215,6 +237,8 @@ class RegistroDeEstimulos:
                 dito = mudou
             for em in self._quem(dito, chave, evento):
                 self._escrever(dito, em, evento.get("jogador"), valores, origem, nome)
+            if dito.startswith("controle.") and self.fotografo is not None:
+                self._lugares_ate = self.mono() + ESPERA_DOS_LUGARES_S
 
     def _o_jogo(self, para: object) -> str | None:
         if para not in ("game", "daemon") or (para == "game") == self._jogo_aberto:
@@ -261,13 +285,9 @@ class RegistroDeEstimulos:
     ) -> None:
         self._n += 1
         mono = self.mono()
-        inicio, conta = self._minutos.get(gesto, (mono, 0))
-        if mono - inicio >= 60.0:
-            inicio, conta = mono, 0
-        if conta >= TETO_POR_MINUTO:
+        if not self._cabe_no_minuto(gesto, mono):
             self._passaram[gesto] = self._passaram.get(gesto, 0) + 1
             return
-        self._minutos[gesto] = (inicio, conta + 1)
         linha: dict[str, Any] = {
             **self._carimbo("borda", mono),
             "estimulo": gesto,
@@ -281,12 +301,25 @@ class RegistroDeEstimulos:
             linha["passaram"] = passaram
         self.arquivo.enfileirar(json.dumps(linha, ensure_ascii=False).encode())
 
+    def _cabe_no_minuto(self, gesto: str, mono: float) -> bool:
+        inicio, conta = self._minutos.get(gesto, (mono, 0))
+        if mono - inicio >= 60.0:
+            inicio, conta = mono, 0
+        if conta >= TETO_POR_MINUTO:
+            return False
+        self._minutos[gesto] = (inicio, conta + 1)
+        return True
+
     def _carimbo(self, tipo: str, mono: float) -> dict[str, Any]:
         quando = datetime.datetime.fromtimestamp(self.relogio()).astimezone()
         return {"v": VERSAO_DO_FORMATO, "tipo": tipo, "n": self._n, "mono": round(mono, 3),
                 "quando": quando.isoformat(timespec="milliseconds")}
 
-    def _a_foto(self) -> bytes:
+    def _os_lugares(self) -> bytes:
+        ate = self._lugares_ate
+        return b"" if ate is None else self._a_foto(LUGARES, ate)
+
+    def _a_foto(self, tipo: str = FOTO, ate: float = 0.0) -> bytes:
         if self.fotografo is None:
             return b""
         visto: Mapping[str, Any] = {}
@@ -294,11 +327,18 @@ class RegistroDeEstimulos:
             visto = self.fotografo()
         vistos = {_qual_controle(c): c for c in visto.get("controles") or ()}
         with self._trava:
-            self._n += 1
+            mono = self.mono()
             aparelhos = [self._o_aparelho(chave, fio, vistos.get(chave, {}))
                          for chave, fio in self._na_mesa.items()]
+            if tipo == LUGARES:
+                if mono < ate and any(a["jogador"] is None for a in aparelhos):
+                    return b""
+                self._lugares_ate = None
+                if not self._cabe_no_minuto(LUGARES, mono):
+                    return b""
+            self._n += 1
             linha = {
-                **self._carimbo("foto", self.mono()),
+                **self._carimbo(tipo, mono),
                 "aparelhos": sorted(aparelhos, key=lambda a: a["em"] or APARELHOS + 1),
                 "jogo": self._jogo_aberto,
                 **_o_que_se_viu(visto),

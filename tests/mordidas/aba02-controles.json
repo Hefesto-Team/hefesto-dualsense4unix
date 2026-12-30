@@ -350,7 +350,46 @@
       "de": "' translate=\"no\"' if tecnico else \"\"",
       "para": "\"\"",
       "antigos": []
+    },
+    {
+      "o_que": "a cor de quem saiu confere o fio",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py",
+      "de": "vistos = _FICHAS.get(quem, {})",
+      "para": "vistos = next((v for q, v in _FICHAS.items() if q.numero == quem.numero), {})",
+      "antigos": []
+    },
+    {
+      "o_que": "dois controles com o mesmo número não emprestam a cor",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py",
+      "de": "if len(vistos) == 1 else None",
+      "para": "if vistos else None",
+      "antigos": []
+    },
+    {
+      "o_que": "o Rodar roteiro só acende com a bancada e um cenário",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py",
+      "de": "bool(cenario and _a_bancada()) and not _CORRIDA.rodando",
+      "para": "True",
+      "antigos": []
+    },
+    {
+      "o_que": "cancelar a janela de salvar não escreve o roteiro",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py",
+      "de": "    if not escolhido:\n        return\n    try:",
+      "para": "    escolhido = escolhido or _o_registro().with_suffix(\".json\")\n    try:",
+      "antigos": []
+    },
+    {
+      "o_que": "a visão escolhida vale enquanto a janela está aberta",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py",
+      "de": "Vista(visao=_VISTA.visao)",
+      "para": "Vista()",
+      "antigos": []
     }
   ],
-  "nao_mordem": []
+  "nao_mordem": [],
+  "teto_de_letras": {
+    "valor": 62856,
+    "porque": "30/12/2026: a área estava com 53 mil letras; as visões Agora e Os quatro e o rodapé do Trípode entram com quatro testes e cinco mordidas: 62856 letras"
+  }
 }
