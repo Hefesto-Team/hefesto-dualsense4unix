@@ -2618,7 +2618,9 @@ async def test_a_interface_de_terminal_mantem_uma_conexao_e_mostra_os_valores_vi
     quatro = servico(4, l2=200)
 
     async with HefestoApp().run_test(headless=True) as pilot:
-        await asyncio.sleep(1.0)
+        fim = time.monotonic() + 5
+        while quatro.pedidos.count("daemon.state_full") <= 5 and time.monotonic() < fim:
+            await asyncio.sleep(0.05)
         await pilot.pause()
         barras = [w for w in pilot.app.screen.query(TriggerBar)]
         assert len(barras) == 8
