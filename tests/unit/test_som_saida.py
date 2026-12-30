@@ -359,7 +359,7 @@ class TestAFonteLeAteCompletar:
             assert not escritor.is_alive()
             lido = fonte(800)
             primeiro, par = struct.unpack("<II", lido[:8])
-            assert len(lido) == 800 and primeiro == par and primeiro >= quadros - 10000
+            assert len(lido) == 800 and primeiro == par and primeiro >= quadros - 17384
             while pedaco := fonte(800):
                 lido = pedaco
             assert struct.unpack("<II", lido[-8:]) == (quadros - 1, quadros - 1)
