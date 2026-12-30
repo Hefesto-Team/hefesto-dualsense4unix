@@ -332,13 +332,6 @@ def _tags_publicadas(raiz: Path) -> list[str]:
                   key=ordem, reverse=True)
 
 
-def publicada_em(raiz: Path) -> float:
-    tag = str(ler_a_baixa().get("tag") or "")
-    data = _git(raiz, "for-each-ref", "--format=%(taggerdate:unix)",
-                f"{REFS_DAS_PUBLICADAS}/{tag}") if tag else ""
-    return float(data) if data and data.isdigit() else 0.0
-
-
 def _tag_assinada_pela_lista(raiz: Path, nome: str, commit: str, lista: str) -> bool:
     ref = f"{REFS_DAS_PUBLICADAS}/{nome}"
     texto = _git(raiz, "cat-file", "tag", ref)
@@ -942,8 +935,10 @@ def voltar_a(
 
 def _sobe_sozinha(raiz: Path) -> bool:
     from hefesto_dualsense4unix.app.actions.atualizador import pode_subir_sozinho
+    from hefesto_dualsense4unix.app.actions.pecas_do_atualizador import data_da_tag_do_hefesto
 
-    return pode_subir_sozinho(PECA_DO_HEFESTO, time.time(), publicada_em=publicada_em(raiz))
+    return pode_subir_sozinho(PECA_DO_HEFESTO, time.time(),
+                              publicada_em=data_da_tag_do_hefesto(raiz))
 
 
 def _guardada_no_registro(copia: Path) -> None:

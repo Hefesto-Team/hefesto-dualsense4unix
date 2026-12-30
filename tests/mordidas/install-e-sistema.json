@@ -25,6 +25,9 @@
    "para": "QUARENTENA_MINIMA = 13",
    "antigos": [
     "tests/unit/test_a_versao_de_fora_espera_a_quarentena.py"
+   ],
+   "sairam": [
+    "tests/unit/test_install_e_sistema.py::test_a_quarentena_de_fabrica_e_de_tres_dias_e_mora_no_atualizador_json"
    ]
   },
   {
@@ -37,13 +40,13 @@
   {
    "o_que": "o Hefesto que entra ao fechar a janela espera os 14 dias, como as outras peças",
    "arquivo": "src/hefesto_dualsense4unix/app/actions/versao_ao_abrir.py",
-   "de": "return pode_subir_sozinho(PECA_DO_HEFESTO, time.time(), publicada_em=publicada_em(raiz))\n",
-   "para": "from hefesto_dualsense4unix.app.actions.atualizador import ler_a_escolha\n    return pode_subir_sozinho is not None and ler_a_escolha().sozinho\n",
+   "de": "    return pode_subir_sozinho(PECA_DO_HEFESTO, time.time(),\n                              publicada_em=data_da_tag_do_hefesto(raiz))\n",
+   "para": "    from hefesto_dualsense4unix.app.actions.atualizador import ler_a_escolha\n    return ler_a_escolha().sozinho\n",
    "antigos": []
   },
   {
    "o_que": "a data de publicação do Hefesto é a da tag, e não a do commit",
-   "arquivo": "src/hefesto_dualsense4unix/app/actions/versao_ao_abrir.py",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/pecas_do_atualizador.py",
    "de": "--format=%(taggerdate:unix)",
    "para": "--format=%(*committerdate:unix)",
    "antigos": []
@@ -51,14 +54,14 @@
   {
    "o_que": "a peça do Hefesto diz a data em que a versão nova foi publicada",
    "arquivo": "src/hefesto_dualsense4unix/app/actions/pecas_do_atualizador.py",
-   "de": "nova=True, publicada_em=vao.publicada_em(raiz),\n",
+   "de": "nova=True, publicada_em=data_da_tag_do_hefesto(raiz),\n",
    "para": "nova=True,\n",
    "antigos": []
   },
   {
    "o_que": "a fila que sobe sozinha não leva o Hefesto que saiu há menos de 14 dias",
    "arquivo": "src/hefesto_dualsense4unix/app/actions/pecas_do_atualizador.py",
-   "de": "    if not passou_a_quarentena(vao.publicada_em(raiz), _corte(dados)):\n",
+   "de": "    if not passou_a_quarentena(data_da_tag_do_hefesto(raiz), _corte(dados)):\n",
    "para": "    if False:\n",
    "antigos": []
   },

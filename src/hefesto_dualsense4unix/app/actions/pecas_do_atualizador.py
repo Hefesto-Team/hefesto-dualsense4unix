@@ -1244,6 +1244,14 @@ def pagina_da_tag_do_hefesto(vao: Any, raiz: Path, commit: str, versao: str) -> 
     return f"https://github.com/{REPO_DO_PRODUTO}/releases/tag/v{versao}"
 
 
+def data_da_tag_do_hefesto(raiz: Path) -> float:
+    vao = _vao()
+    tag = str(vao.ler_a_baixa().get("tag") or "")
+    data = vao._git(raiz, "for-each-ref", "--format=%(taggerdate:unix)",
+                    f"{vao.REFS_DAS_PUBLICADAS}/{tag}") if tag else ""
+    return float(data) if data and data.isdigit() else 0.0
+
+
 def _o_que_a_baixada_conferiu(vao: Any, raiz: Path, instalada: str) -> Versoes:
     baixa = vao.ler_a_baixa()
     topo = vao._git(raiz, "rev-parse", "HEAD") or ""
@@ -1256,7 +1264,7 @@ def _o_que_a_baixada_conferiu(vao: Any, raiz: Path, instalada: str) -> Versoes:
         return Versoes(instalada, instalada)
     if veredito == vao.AVANCA:
         nova = vao.a_versao_de(raiz, commit, instalada)
-        return Versoes(instalada, nova, nova=True, publicada_em=vao.publicada_em(raiz),
+        return Versoes(instalada, nova, nova=True, publicada_em=data_da_tag_do_hefesto(raiz),
                        url=pagina_da_tag_do_hefesto(vao, raiz, commit, nova))
     frase = vao.frase_da_baixa(baixa)
     if frase:
@@ -1286,7 +1294,7 @@ def _baixar_o_hefesto(passo: Passo, dados: dict[str, Any]) -> dict[str, Any]:
     alvo = vao.baixar(raiz, canal=vao.o_canal())
     if not alvo:
         raise EtapaFalhouError("o remoto não trouxe versão nova")
-    if not passou_a_quarentena(vao.publicada_em(raiz), _corte(dados)):
+    if not passou_a_quarentena(data_da_tag_do_hefesto(raiz), _corte(dados)):
         raise NadaAFazerError("")
     passo.fracao(1.0)
     return {"alvo": alvo}
