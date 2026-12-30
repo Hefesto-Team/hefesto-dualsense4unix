@@ -40,8 +40,8 @@
   {
    "o_que": "o Hefesto que entra ao fechar a janela espera os 14 dias, como as outras peças",
    "arquivo": "src/hefesto_dualsense4unix/app/actions/versao_ao_abrir.py",
-   "de": "    return pode_subir_sozinho(PECA_DO_HEFESTO, time.time(),\n                              publicada_em=data_da_tag_do_hefesto(raiz))\n",
-   "para": "    from hefesto_dualsense4unix.app.actions.atualizador import ler_a_escolha\n    return ler_a_escolha().sozinho\n",
+   "de": "def _sobe_sozinha(raiz: Path) -> bool:\n",
+   "para": "def _sobe_sozinha(raiz: Path) -> bool:\n    from hefesto_dualsense4unix.app.actions.atualizador import ler_a_escolha\n    return ler_a_escolha().sozinho\n",
    "antigos": []
   },
   {
