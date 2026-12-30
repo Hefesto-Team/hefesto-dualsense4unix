@@ -1050,7 +1050,7 @@ def ver(espera):
         time.sleep(0.005)
     foto = tela.get_pixbuf()
     cru, passo, n = foto.get_pixels(), foto.get_rowstride(), foto.get_n_channels()
-    pontos = [(x, y) for y in range(300) for x in range(400) if tuple(cru[y * passo + x * n:][:3]) != (200, 40, 120)]
+    pontos = [(x, y) for y in range(300) for x in range(400) if tuple(cru[(i := y * passo + x * n):i + 3]) != (200, 40, 120)]
     return cru, [f(p[i] for p in pontos) for i in (0, 1) for f in (min, max)] if pontos else []
 for zoom, anima in ((1.0, True), (0.5, True), (1.0, False)):
     pagina.zoom = zoom

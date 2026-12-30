@@ -1,7 +1,7 @@
 {
  "teto_de_letras": {
-  "valor": 71551,
-  "porque": "o pedido de menos movimento e o texto grande do sistema ganharam as réguas deles (25/12/2026); a régua das animações da Experimental e a do giro da espera sem o cairo entram no mesmo dia: 71551 letras"
+  "valor": 71559,
+  "porque": "o pedido de menos movimento e o texto grande do sistema ganharam as réguas deles (25/12/2026); a régua das animações da Experimental e a do giro da espera sem o cairo entram no mesmo dia; a do giro fatia só os três bytes de cada ponto (30/12/2026): 71559 letras"
  },
  "mordidas": [
   {
