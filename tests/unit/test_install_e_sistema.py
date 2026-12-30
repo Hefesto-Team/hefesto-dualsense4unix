@@ -10434,7 +10434,7 @@ def test_o_reinicio_do_servico_limpa_a_falha_que_o_laco_de_quedas_deixou(monkeyp
                        for verbo in ("reset-failed", "restart")]
 
 
-CSVS_DO_TRIPODE = (catalogo.MAPA, catalogo.RECIBOS)
+CSVS_DO_TRIPODE = (catalogo.MAPA, catalogo.RECIBOS, catalogo.DEFEITOS)
 
 
 def _plantar(caminho: Path, texto: str) -> None:

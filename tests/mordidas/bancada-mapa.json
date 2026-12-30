@@ -509,13 +509,6 @@
    "de": "pede <= _o_que_corre(c)",
    "para": "True",
    "antigos": []
-  },
-  {
-   "o_que": "a lista de defeitos vai no pacote",
-   "arquivo": "pyproject.toml",
-   "de": "\"docs/data/defeitos-da-bancada.csv\" = \"share/hefesto-dualsense4unix/docs/data/defeitos-da-bancada.csv\"\n",
-   "para": "",
-   "antigos": []
   }
  ]
 }

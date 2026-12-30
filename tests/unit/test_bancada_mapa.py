@@ -504,9 +504,6 @@ def test_defeitos_o_gerar_conserva_o_nome_e_o_que_nao_tem_reprova(
     assert defeitos.main(["conferir"]) == 0, capsys.readouterr().out
     linhas = list(csv.DictReader(io.StringIO(da_arvore)))
     assert {x["defeito"] for x in linhas} == {c.reproduz for c in mapa.ler_cenarios()[0]} - {""}
-    pacote = (CASA_RAIZ / "pyproject.toml").read_text(encoding="utf-8")
-    onde = "docs/data/defeitos-da-bancada.csv"
-    assert f'"{onde}" = "share/hefesto-dualsense4unix/{onde}"' in pacote and f'"{onde}"]' in pacote
     monkeypatch.setattr(defeitos, "DEFEITOS", tmp_path / "d.csv")
     (tmp_path / "d.csv").write_text(da_arvore, encoding="utf-8")
     for _ in range(2):
