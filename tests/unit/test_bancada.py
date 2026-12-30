@@ -1972,6 +1972,26 @@ def test_tripode_o_listar_devolve_o_mapa_e_o_vocabulario_inteiro(
         assert rc == 2 and "o mapa não se lê" in dito["erro"]
 
 
+def test_tripode_o_inventario_aponta_so_a_chave_que_nenhum_cenario_nem_teste_cita(
+        recibo_arvore: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    def linha(chave: str, estado: str = "Falta", cenarios: str = "") -> dict[str, str]:
+        return dict.fromkeys(mapa.COLUNAS, "") | {"chave": chave, "estado": estado, "cenarios": cenarios, "onde": "src/x.py"}
+
+    (cru := recibo_arvore / "mapa.csv").write_text(mapa.em_csv([
+        linha("a.orfa"), linha("a.com-cenario", cenarios="um"), linha("a.com_teste"), linha("a.pronta", "Pronto"),
+        linha("a.so_no_arquivo"), linha("a.com_teste.parte")]))
+    monkeypatch.setattr(contrato, "MAPA", cru)
+    _recibo_guarda(recibo_arvore, "tests/unit/test_a.py", "abre('x/a.so_no_arquivo.json')\n# prova a.com_teste.\n")
+    _recibo_guarda(recibo_arvore, "tests/unit/dados.py", "'a.orfa'")
+    rc, dito = _tripode(capsys, "inventario")
+    assert rc == 0 and dito["em_falta"] == 5
+    assert dito["orfas"] == [{"chave": c, "classe": "", "onde": "src/x.py"}
+                             for c in ("a.orfa", "a.so_no_arquivo", "a.com_teste.parte")]
+    cru.unlink()
+    rc, dito = _tripode(capsys, "inventario")
+    assert rc == 2 and "o mapa não se lê" in dito["erro"]
+
+
 def test_tripode_o_que_so_le_carrega_sem_o_pacote_do_produto(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     shutil.copytree(CASA_RAIZ / "scripts/bancada", tmp_path / "scripts/bancada", ignore=shutil.ignore_patterns("cenarios", "__pycache__"))
     monkeypatch.setattr(contrato, "RAIZ", tmp_path)

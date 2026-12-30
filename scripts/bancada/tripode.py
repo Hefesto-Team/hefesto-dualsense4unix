@@ -40,6 +40,7 @@ SALTOS = 2
 ENTRE_ASPAS = re.compile(r"""["']([^"'\s]+)["']""")
 IMPORTA = re.compile(r"^[ \t]*(?:from[ \t]+([\w.]+)[ \t]+import[ \t]+(\([^)]*\)|.+)|import[ \t]+(.+))$", re.M)
 PALAVRA = re.compile(r"[\w.]+")
+CITADA = re.compile(r"[\w./@-]+")
 DA_ABA = re.compile(r"/interface/(?:aba|pacotes/a)(\d\d)(?:_|\.py$)")
 
 
@@ -342,6 +343,21 @@ def o_mapa() -> tuple[int, dict[str, Any]]:
     return VERDE, {"estados": dict(Counter(linha["estado"] for linha in linhas)), "mapa": linhas}
 
 
+def citadas_nos_testes() -> set[str]:
+    return {dita.strip(".") for arquivo in (contrato.RAIZ / "tests").rglob("test_*.py")
+            for dita in CITADA.findall(arquivo.read_text(encoding="utf-8", errors="replace"))}
+
+
+def inventario() -> tuple[int, dict[str, Any]]:
+    from bancada import mapa
+
+    em_falta = [linha for linha in o_mapa()[1]["mapa"] if linha["estado"] == mapa.FALTA]
+    citadas = citadas_nos_testes()
+    orfas = [{c: linha[c] for c in ("chave", "classe", "onde")} for linha in em_falta
+             if not linha["cenarios"] and linha["chave"] not in citadas]
+    return VERDE, {"em_falta": len(em_falta), "orfas": orfas}
+
+
 def vocabulario() -> tuple[int, dict[str, Any]]:
     from bancada import mapa
 
@@ -375,6 +391,8 @@ def responder(pedido: argparse.Namespace) -> tuple[int, dict[str, Any]]:
         return conferir(pedido.base, pedido.recibos)
     if pedido.verbo == "listar":
         return vocabulario() if pedido.vocabulario else o_mapa()
+    if pedido.verbo == "inventario":
+        return inventario()
     if pedido.verbo == "rodar":
         return correr(pedido.nomes, pedido.vezes, pedido.fio, pedido.estrito, pedido.saida)
     if pedido.verbo == "repetir":
@@ -396,6 +414,7 @@ def main(argumentos: Sequence[str] | None = None) -> int:
     do_repetir.add_argument("--diario", type=Path, metavar="ARQUIVO", help="traz as esperas candidatas do intervalo")
     do_listar = verbos.add_parser("listar", help="devolve o mapa do que o Trípode prova, ou as peças e o que cada uma faz e vê")
     do_listar.add_argument("--vocabulario", action="store_true", help="os gestos e os canais de cada peça")
+    verbos.add_parser("inventario", help="lista a chave em Falta que nenhum cenário nem teste cita pelo nome; nunca apaga")
     do_rodar = verbos.add_parser("rodar", help="roda cenário ou roteiro e devolve o veredito, uma linha por passo")
     do_rodar.add_argument("nomes", nargs="+", metavar="CENÁRIO|ROTEIRO")
     do_rodar.add_argument("--vezes", type=int, default=1)
