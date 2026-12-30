@@ -2430,9 +2430,9 @@ def test_a_voz_nao_espera_o_servidor_de_som_responder(ouvintes, monkeypatch) -> 
     assert all(fonte.escrever(VELHA * QUADRO) for fonte in ouvintes.fontes)
     perguntas: list[list[str]] = []
     monkeypatch.setattr(ouvintes.retrato, "_ler_injetado", perguntas.append)
-    for tipo in ("sources", "source-outputs"):
-        ouvintes.retrato.chegou_aviso(tipo)
-        assert all(fonte.escrever(NOVA * QUADRO) for fonte in ouvintes.fontes)
+    ouvintes.retrato.escreveu(["pactl", "load-module", "module-pipe-source"])
+    ouvintes.retrato._avisar()
+    assert all(fonte.escrever(NOVA * QUADRO) for fonte in ouvintes.fontes)
     assert perguntas == []
 
 
