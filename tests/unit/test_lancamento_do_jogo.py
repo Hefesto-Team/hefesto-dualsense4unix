@@ -6903,15 +6903,20 @@ def test_com_o_jogo_aberto_o_cache_doente_fica(steam_com_nvidia, como):
     assert not folha.exists()
 
 
+def _a_sobra_e_de(dias: int) -> None:
+    (sobra,) = cdp.sobras()
+    sobra.pasta.rename(sobra.pasta.with_name(f"hefesto-sobra-teto-{int(time.time()) - dias * 86400}"))
+
+
 def test_o_cache_que_enche_de_novo_espera_o_prazo(steam_com_nvidia):
     cache_de_mentira(steam_com_nvidia, "10", 5 * GIB)
     _pedir_o_ambiente("10")
     de_novo = cache_de_mentira(steam_com_nvidia, "10", 5 * GIB)
+    _a_sobra_e_de(dias=6)
     _pedir_o_ambiente("10")
     assert de_novo.is_dir(), O_CACHE_ESPERA
     assert "já recomeçou há menos de 7 dias" in cdp.linhas_do_doctor()[0][1]
-    (sobra,) = cdp.sobras()
-    sobra.pasta.rename(sobra.pasta.with_name(f"hefesto-sobra-teto-{int(time.time()) - 8 * 86400}"))
+    _a_sobra_e_de(dias=8)
     _pedir_o_ambiente("10")
     assert not de_novo.exists()
 
