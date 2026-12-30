@@ -227,7 +227,7 @@ class SeparadorDoSom:
         for deslocamento in range(0, janela, salto):
             soma += np.roll(janela_raiz**2, deslocamento)
         self._janela = janela_raiz
-        self._sintese = (janela_raiz / soma.mean())
+        self._sintese = janela_raiz / soma.mean()
         frequencias = np.fft.rfftfreq(janela, 1.0 / self.taxa_hz)
         self._grave = slice(0, int((frequencias < PISO_DA_CAIXA_HZ).sum()))
         self._harmonico = _Harmonico(self.taxa_hz, janela, salto)
@@ -236,13 +236,11 @@ class SeparadorDoSom:
         self._passo_da_chave = min(1.0, (salto / self.taxa_hz) / (TROCA_DA_CHAVE_MS / 1000.0))
         self._ligada = self._a_chave()
         self._mistura = 1.0 if self._ligada else 0.0
-        self._sinais = 0
-        self._entrada: Any = None
-        self._somas: Any = None
-        self._saida: Any = None
+        self._entrada = np.zeros((self.canais, self._cauda))
+        self._somas = np.zeros((self.canais, self._cauda))
+        self._saida = np.zeros((self.canais, 0))
         self._silencio_n = 0
         self._horizonte_n = int(HORIZONTE_DO_SILENCIO_S * self.taxa_hz)
-
 
     def _a_chave(self) -> bool:
         chave = self.so_efeitos
@@ -253,17 +251,8 @@ class SeparadorDoSom:
         except Exception:
             return bool(getattr(self, "_ligada", True))
 
-    def _preparar(self, quantos: int) -> None:
-        np = _np()
-        self._sinais = quantos
-        self._entrada = np.zeros((quantos, self._cauda))
-        self._somas = np.zeros((quantos, self._cauda))
-        self._saida = np.zeros((quantos, 0))
-
     def _passar_o_silencio(self, quantas: int) -> None:
         np = _np()
-        if self._sinais != self.canais:
-            self._preparar(self.canais)
         sobra = self._entrada.shape[1] - self._cauda + quantas
         pronto = self._saida.shape[1] + sobra // self._salto * self._salto
         cauda = self._entrada[:, : self._cauda]
@@ -301,23 +290,22 @@ class SeparadorDoSom:
             return 1.0 - self._mistura
         return self._mistura * separacao + (1.0 - self._mistura)
 
-    def _os_saltos(self, entrada: Any, saltos: int, canais_da_mascara: int) -> Any:
+    def _os_saltos(self, entrada: Any, saltos: int) -> Any:
         np = _np()
         salto, janela = self._salto, self._janela_n
-        quadros = np.empty((saltos, len(entrada), janela))
+        quadros = np.empty((saltos, self.canais, janela))
         for indice in range(saltos):
             comeco = indice * salto
             np.multiply(entrada[:, comeco : comeco + janela], self._janela, out=quadros[indice])
         espectros = np.fft.rfft(quadros)
-        if canais_da_mascara == 1:
+        if self.canais == 1:
             modulos = np.abs(espectros[:, 0])
         else:
-            canais = espectros[:, :canais_da_mascara]
-            potencia = canais.real**2 + canais.imag**2
-            modulos = np.sqrt(np.add.reduce(potencia, axis=1) / canais_da_mascara)
+            potencia = espectros.real**2 + espectros.imag**2
+            modulos = np.sqrt(np.add.reduce(potencia, axis=1) / self.canais)
         self._ligada = self._a_chave()
         mascaras = [self._mascara(modulo) for modulo in modulos]
-        somas = np.zeros((len(entrada), saltos * salto + self._cauda))
+        somas = np.zeros((self.canais, saltos * salto + self._cauda))
         somas[:, : self._cauda] = self._somas
         planas = all(isinstance(m, float) for m in mascaras)
         nada_passa = planas and not any(mascaras)
@@ -333,20 +321,18 @@ class SeparadorDoSom:
         self._somas = somas[:, saltos * salto :]
         return somas[:, : saltos * salto]
 
-    def _separar(self, sinais: Any, canais_da_mascara: int) -> Any:
+    def _separar(self, sinais: Any) -> Any:
         np = _np()
-        if len(sinais) != self._sinais:
-            self._preparar(len(sinais))
         tamanho = sinais.shape[1]
         entrada = np.concatenate((self._entrada, sinais), axis=1)
         saltos = (entrada.shape[1] - self._cauda) // self._salto
         pronto = self._saida
         if saltos:
-            feito = self._os_saltos(entrada, saltos, canais_da_mascara)
+            feito = self._os_saltos(entrada, saltos)
             pronto = np.concatenate((pronto, feito), axis=1)
         self._entrada = entrada[:, saltos * self._salto :]
         if pronto.shape[1] < tamanho:
-            falta = np.zeros((len(sinais), tamanho - pronto.shape[1]))
+            falta = np.zeros((self.canais, tamanho - pronto.shape[1]))
             pronto = np.concatenate((falta, pronto), axis=1)
         self._saida = pronto[:, tamanho:]
         return pronto[:, :tamanho]
@@ -370,7 +356,7 @@ class SeparadorDoSom:
             else:
                 self._silencio_n = 0
         amostras = np.divide(crus.reshape(-1, self.canais).T, 32768.0, order="C")
-        inteiros = np.multiply(self._separar(amostras, self.canais).T, 32768.0, order="C")
+        inteiros = np.multiply(self._separar(amostras).T, 32768.0, order="C")
         np.rint(inteiros, out=inteiros)
         np.minimum(np.maximum(inteiros, -32768.0, out=inteiros), 32767.0, out=inteiros)
         inteiros[np.abs(inteiros) < SILENCIO_LSB] = 0.0

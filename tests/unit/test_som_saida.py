@@ -8753,3 +8753,14 @@ def test_o_separador_faz_uma_conta_por_relatorio_e_o_som_e_o_de_antes(
         saida += separador.processar(cena[agora[0] * 1920 : (agora[0] + 1) * 1920])
     assert hashlib.md5(saida).hexdigest() == som
     assert feitas == {"rfft": 600, "irfft": voltas}
+
+
+@pytest.mark.parametrize(("canais", "som"), [
+    (2, "e3ef414c7c856bf1c5e7ecd71e7fbf4f"), (1, "394c3fe7afe9d25bcc7f3e3fcfaaa003"),
+], ids=["dois canais", "um canal"])
+def test_o_separador_atravessa_o_silencio_em_pedaco_torto_com_o_som_de_antes(canais: int, som: str) -> None:
+    cena = _cena_do_separador()
+    tudo = cena + bytes(48_000 * 4 * 6) + cena
+    separador = SeparadorDoSom(48_000, canais=canais)
+    saida = b"".join(separador.processar(tudo[i : i + 4_100]) for i in range(0, len(tudo), 4_100))
+    assert hashlib.md5(saida).hexdigest() == som
