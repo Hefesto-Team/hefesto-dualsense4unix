@@ -2388,6 +2388,13 @@
    "de": "if erro.errno not in SUMIU:",
    "para": "if False:",
    "antigos": []
+  },
+  {
+   "o_que": "o ícone da bandeja ligado numa volta não fica para a seguinte",
+   "arquivo": "scripts/bancada/casa.py",
+   "de": "          \".local/state/wireplumber\", \".config/autostart\")\n",
+   "para": "          \".local/state/wireplumber\")\n",
+   "antigos": []
   }
  ],
  "teto_de_letras": {

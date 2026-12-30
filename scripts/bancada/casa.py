@@ -33,7 +33,7 @@ SESSAO = "sessao-da-bancada.service"
 SOQUETE = CORRIDA / "hefesto-dualsense4unix" / "hefesto-dualsense4unix.sock"
 DO_LAR = (".config/hefesto-dualsense4unix", ".local/state/hefesto-dualsense4unix",
           ".local/share/hefesto-dualsense4unix", ".cache/hefesto-dualsense4unix",
-          ".local/state/wireplumber")
+          ".local/state/wireplumber", ".config/autostart")
 PRAZO_DO_COMANDO_S = 60.0
 PASSO_DA_ESPERA_S = 0.05
 JANELA_DA_CPU_S = 1.0

@@ -76,10 +76,10 @@ def test_casa_so_mexe_na_vm_e_a_cura_volta(tmp_path: Path, monkeypatch: Any) -> 
     for guiao in ("casa.sh", "produto.sh"):
         linhas = (CASA_RAIZ / "scripts/bancada/dentro_da_vm" / guiao).read_text().splitlines()
         assert linhas[2].startswith("grep -q virtme /proc/cmdline || {") and linhas[2].endswith("exit 97; }")
-    alvo = tmp_path / "a.py"
+    alvo, lar, som = tmp_path / "a.py", tmp_path / "lar", tmp_path / casa.REGRAS_DO_SOM
     alvo.write_text("cura()\ncura()\n")
     nos = [["Controle (Hefesto P1)"], []]
-    for nome, valor in {"RAIZ": tmp_path, "LAR": tmp_path / "lar", "exigir_a_vm": lambda: None,
+    for nome, valor in {"RAIZ": tmp_path, "LAR": lar, "exigir_a_vm": lambda: None,
                         "rodar": lambda *_, **__: "", "nomes_dos_nos": lambda: nos.pop(0)}.items():
         monkeypatch.setattr(casa, nome, valor)
     (tmp_path / "scripts").mkdir()
@@ -91,8 +91,8 @@ def test_casa_so_mexe_na_vm_e_a_cura_volta(tmp_path: Path, monkeypatch: Any) -> 
         "51-hefesto-dualsense-no-default-source", "54-hefesto-dualsense-alto-falante-nunca-dorme", "55-hefesto-quem-ve-o-que")}
     regras[roteiro] = f".local/share/wireplumber/scripts/{roteiro}"
     fora = "53-hefesto-dualsense-disable-output.conf"
-    for copia in (tmp_path / casa.REGRAS_DO_SOM / fora, *(tmp_path / casa.REGRAS_DO_SOM / n for n in regras),
-                  *(tmp_path / "lar" / n for n in regras.values())):
+    for copia in (som / fora, *(som / n for n in regras),
+                  *(lar / n for n in regras.values())):
         copia.parent.mkdir(parents=True, exist_ok=True)
         copia.write_text("prioridade = 50")
     peca = casa.Casa()
@@ -101,8 +101,10 @@ def test_casa_so_mexe_na_vm_e_a_cura_volta(tmp_path: Path, monkeypatch: Any) -> 
     for nome in (fora, *regras):
         peca.fazer(Passo("casa.arranca", valores={"arquivo": f"{casa.REGRAS_DO_SOM}/{nome}", "de": " = 50", "para": ""}))
     assert alvo.read_text() == "pass\ncura()\n"
-    assert {n: (tmp_path / "lar" / onde).read_text() for n, onde in regras.items()} == dict.fromkeys(regras, "prioridade")
-    assert len([x for x in (tmp_path / "lar").rglob("*") if x.is_file()]) == len(regras) and not (tmp_path / "outro").exists()
+    assert {n: (lar / onde).read_text() for n, onde in regras.items()} == dict.fromkeys(regras, "prioridade")
+    assert sum(x.is_file() for x in lar.rglob("*")) == len(regras) and not (tmp_path / "outro").exists()
+    (sai := lar / ".config/autostart/a").parent.mkdir()
+    sai.write_text("")
     peca.desmontar()
     assert (alvo.read_text(), nos) == ("cura()\ncura()\n", [])
     assert {x.read_text() for pasta in ("assets", "lar") for x in (tmp_path / pasta).rglob("*") if x.is_file()} == {"prioridade = 50"}
@@ -112,7 +114,7 @@ def test_casa_so_mexe_na_vm_e_a_cura_volta(tmp_path: Path, monkeypatch: Any) -> 
     (tmp_path / casa.INSTALADOR_DO_SOM).write_text(f"#!/bin/bash\n_wp_forma() {{ :; }}\ntouch {tmp_path}/rodou\n")
     with pytest.raises(ValueError, match="substring"):
         casa.arrancar(tmp_path, {"arquivo": f"{casa.REGRAS_DO_SOM}/{roteiro}", "de": " = 50", "para": ""})
-    assert (tmp_path / casa.REGRAS_DO_SOM / roteiro).read_text() == "prioridade = 50" and not (tmp_path / "rodou").exists()
+    assert (som / roteiro).read_text() == "prioridade = 50" and not (tmp_path / "rodou").exists()
 
 
 def test_casa_o_comando_da_pessoa_leva_o_prazo_de_quem_pede(monkeypatch: Any) -> None:
