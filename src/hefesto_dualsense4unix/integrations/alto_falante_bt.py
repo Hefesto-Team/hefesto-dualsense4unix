@@ -1546,7 +1546,9 @@ class BombaDeSomPeloRadio:
         return report
 
     def _contar_o_motor(self) -> None:
-        self._fim_do_motor = max(self._fim_do_motor, self._relogio()) + INTERVALO_DE_ENVIO_035
+        agora = self._relogio()
+        fim = max(self._fim_do_motor, agora) + INTERVALO_DE_ENVIO_035
+        self._fim_do_motor = min(fim, agora + ADIANTE_DO_MOTOR_S)
 
     def cobrir_o_atraso(self) -> float | None:
         if not (self._o_motor_vai_pelo_som() and self.a_haptica_vai()):
@@ -1562,7 +1564,8 @@ class BombaDeSomPeloRadio:
         return INTERVALO_DE_ENVIO_035
 
     def _a_ponte_ja_cobriu(self) -> bool:
-        if not self._cobertos or self._fim_do_motor - self._relogio() <= ADIANTE_DO_MOTOR_S:
+        adiante = self._fim_do_motor - self._relogio()
+        if not self._cobertos or adiante < ADIANTE_DO_MOTOR_S - INTERVALO_DE_ENVIO_035 / 2:
             return False
         self._cobertos -= 1
         return True

@@ -9860,6 +9860,8 @@ def test_a_ponte_cobre_a_leitura_atrasada_sem_acumular_no_controle() -> None:
         assert bomba.cobrir_o_atraso() == af.INTERVALO_DE_ENVIO_035
     assert len(escritos) == 11
     assert toca(12) <= 6
+    toca(20)
+    assert bomba.cobrir_o_atraso() < 0.06
     pede[0] = False
     assert bomba.cobrir_o_atraso() is None
 
