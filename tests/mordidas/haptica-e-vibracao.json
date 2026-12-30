@@ -658,8 +658,8 @@
   {
    "o_que": "a passagem dos bytes para o som tem hora marcada para acabar",
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
-   "de": "            for u, t in self._na_passagem.items() if u not in self._com_haptica_de_audio\n",
-   "para": "            for u, t in {}.items() if u not in self._com_haptica_de_audio\n",
+   "de": "            p for u, t in self._na_passagem.items() if u not in self._com_haptica_de_audio\n",
+   "para": "            p for u, t in {}.items() if u not in self._com_haptica_de_audio\n",
    "antigos": []
   },
   {
