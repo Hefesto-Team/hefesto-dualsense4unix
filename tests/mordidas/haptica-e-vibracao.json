@@ -423,7 +423,7 @@
   },
   {
    "o_que": "sem ciclo perdido o cano fica curto e a vibração não atrasa",
-   "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/ciclo_do_servidor.py",
    "de": " or not medido or passou < self.perde_em_s else 2 * cano",
    "para": " or not medido else 2 * cano",
    "antigos": []

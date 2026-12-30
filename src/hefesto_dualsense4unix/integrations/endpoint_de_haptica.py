@@ -33,6 +33,7 @@ from hefesto_dualsense4unix.integrations.alto_falante_bt import (
     subir_sem_salto,
     volumes_do_sink,
 )
+from hefesto_dualsense4unix.integrations.ciclo_do_servidor import CicloDoServidor
 from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
     LETRAS_DA_MARCA_DO_APARELHO,
     PREFIXO_DA_MARCA_DO_APARELHO,
@@ -663,12 +664,6 @@ CANO_DO_TOCADOR = 4096
 
 LEITURAS_ATE_A_VIA = 4
 
-CICLOS_DA_MEDIDA = 8
-
-CICLOS_ATE_PERDER = 1.6
-
-ESPERA_DO_CICLO_S = 0.002
-
 ESPERAS_DA_CONFERENCIA_S: tuple[float, ...] = (0.3, 0.7, 1.0)
 
 MARCA_DO_TOCADOR = "hefesto-haptica-do-rumble-"
@@ -1266,27 +1261,6 @@ def motivo_da_saida(
     return motivo
 
 
-class CicloDoServidor:
-    def __init__(self) -> None:
-        self._ultimo: float | None = None
-        self._ciclos: deque[float] = deque(maxlen=CICLOS_DA_MEDIDA)
-        self.perde_em_s = math.inf
-
-    def cano_que_falta(self, agora: float, espera_s: float, cano: int) -> int:
-        if espera_s < ESPERA_DO_CICLO_S:
-            return 0
-        ultimo, self._ultimo = self._ultimo, agora
-        if ultimo is None:
-            return 0
-        passou = agora - ultimo
-        ciclo = sorted(self._ciclos)[len(self._ciclos) // 2] if self._ciclos else 0.0
-        medido = len(self._ciclos) >= CICLOS_DA_MEDIDA // 2
-        self._ciclos.append(passou)
-        self.perde_em_s = CICLOS_ATE_PERDER * ciclo if medido else math.inf
-        cabe = cano >= 0.9 * ciclo * _TAXA * _BYTES_POR_QUADRO
-        return 0 if cabe or not medido or passou < self.perde_em_s else 2 * cano
-
-
 class CaminhoAteAVia:
     def __init__(self) -> None:
         self._trava = threading.Lock()
@@ -1392,7 +1366,7 @@ class TocadorDoRumble:
         self._ganho_no_fluxo = ganho_no_fluxo
         self._versao = versao
         self._caminho = CaminhoAteAVia()
-        self._ciclo = CicloDoServidor()
+        self._ciclo = CicloDoServidor(_TAXA * _BYTES_POR_QUADRO)
         self._falhou_em = float("-inf")
         self._escreve_desde = math.inf
         self._fator_do_bloco = 1.0
@@ -1811,7 +1785,7 @@ class TocadorDoRumble:
                 fcntl.fcntl(fd, getattr(fcntl, "F_SETPIPE_SZ", 1031), CANO_DO_TOCADOR)
             os.set_blocking(fd, False)
             self._caminho.abrir(fd)
-            self._ciclo = CicloDoServidor()
+            self._ciclo = CicloDoServidor(_TAXA * _BYTES_POR_QUADRO)
             motivo = self._escrever_enquanto_toca(proc, fd, sink, os.path.basename(argv[0]))
         except Exception as exc:
             logger.debug("haptica_fina_falhou", controle=self.marca, err=str(exc))
