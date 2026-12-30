@@ -474,6 +474,48 @@
    "de": "for c in sorted(set(rotulos) - {x[\"chave\"] for x in linhas}))]",
    "para": "for c in ())]",
    "antigos": []
+  },
+  {
+   "o_que": "o passo Provado só acende com a soma de hoje do cenário",
+   "arquivo": "scripts/bancada/defeitos.py",
+   "de": " and recibo[\"soma\"] == somas.get(nome)",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o gerar conserva o nome curto do defeito",
+   "arquivo": "scripts/bancada/defeitos.py",
+   "de": "nomes.get(cenario.reproduz, \"\")",
+   "para": "\"\"",
+   "antigos": []
+  },
+  {
+   "o_que": "a cura que saiu do código apaga o Curado",
+   "arquivo": "scripts/bancada/defeitos.py",
+   "de": "bool(curas) and all(map(_no_codigo, curas))",
+   "para": "bool(curas)",
+   "antigos": []
+  },
+  {
+   "o_que": "o Guardado pede a mordida citada na ficha",
+   "arquivo": "scripts/bancada/defeitos.py",
+   "de": "\"ficha\" in cura and bool(a_cura(cura))",
+   "para": "bool(cura)",
+   "antigos": []
+  },
+  {
+   "o_que": "o irmão inteiro corre tudo o que o cenário do defeito corre",
+   "arquivo": "scripts/bancada/defeitos.py",
+   "de": "pede <= _o_que_corre(c)",
+   "para": "True",
+   "antigos": []
+  },
+  {
+   "o_que": "a lista de defeitos vai no pacote",
+   "arquivo": "pyproject.toml",
+   "de": "\"docs/data/defeitos-da-bancada.csv\" = \"share/hefesto-dualsense4unix/docs/data/defeitos-da-bancada.csv\"\n",
+   "para": "",
+   "antigos": []
   }
  ]
 }

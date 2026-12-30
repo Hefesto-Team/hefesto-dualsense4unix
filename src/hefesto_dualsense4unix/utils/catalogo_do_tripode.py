@@ -11,6 +11,8 @@ from hefesto_dualsense4unix.utils.repo_files import encontrar_arquivo_do_repo
 
 MAPA = "docs/data/mapa-da-bancada.csv"
 RECIBOS = "docs/data/recibos-da-bancada.csv"
+DEFEITOS = "docs/data/defeitos-da-bancada.csv"
+PASSOS = ("repete", "curado", "provado", "guardado")
 FIEL, PRONTO, FALTA = ("Fiel", "Pronto", "Falta")
 
 
@@ -61,6 +63,18 @@ class Chave:
 
 
 @dataclass(frozen=True)
+class Defeito:
+    defeito: str
+    nome: str
+    cenario: str
+    passos: tuple[bool, ...]
+
+    @property
+    def completo(self) -> bool:
+        return all(self.passos)
+
+
+@dataclass(frozen=True)
 class Conta:
     fiel: int = 0
     pronto: int = 0
@@ -82,6 +96,7 @@ def contar(chaves: Sequence[Chave]) -> Conta:
 @dataclass(frozen=True)
 class Catalogo:
     chaves: tuple[Chave, ...] = ()
+    defeitos: tuple[Defeito, ...] = ()
 
     @property
     def veio(self) -> bool:
@@ -97,6 +112,10 @@ class Catalogo:
     @cached_property
     def por_chave(self) -> dict[str, Chave]:
         return {chave.chave: chave for chave in self.chaves}
+
+    @cached_property
+    def por_defeito(self) -> dict[str, Defeito]:
+        return {defeito.defeito: defeito for defeito in self.defeitos}
 
     @cached_property
     def conta(self) -> Conta:
@@ -122,6 +141,12 @@ def _os_recibos(arquivo: Path) -> dict[str, list[Recibo]]:
     return por_cenario
 
 
+def _os_defeitos(arquivo: Path) -> tuple[Defeito, ...]:
+    lidos = [Defeito(x["defeito"], x["nome"], x["cenario"], tuple(bool(x[p]) for p in PASSOS))
+             for x in _as_linhas(arquivo)]
+    return tuple(sorted(lidos, key=lambda d: (sum(d.passos), d.nome.casefold())))
+
+
 def ler_o_catalogo(bases: Sequence[Path] | None = None) -> Catalogo:
     mapa = encontrar_arquivo_do_repo(MAPA, bases)
     if mapa is None:
@@ -144,7 +169,7 @@ def ler_o_catalogo(bases: Sequence[Path] | None = None) -> Catalogo:
             cenarios=linha["cenarios"],
         )
         for linha in _as_linhas(mapa)
-    ))
+    ), _os_defeitos(mapa.with_name(Path(DEFEITOS).name)))
 
 
 @lru_cache(maxsize=1)
@@ -156,5 +181,5 @@ def catalogo_em_dia() -> Catalogo:
     mapa = encontrar_arquivo_do_repo(MAPA)
     if mapa is None:
         return Catalogo()
-    arquivos = (mapa, mapa.with_name(Path(RECIBOS).name))
+    arquivos = (mapa, *(mapa.with_name(Path(irmao).name) for irmao in (RECIBOS, DEFEITOS)))
     return _lido(tuple((a, a.stat().st_mtime_ns) for a in arquivos if a.is_file()))

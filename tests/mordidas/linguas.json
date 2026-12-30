@@ -265,6 +265,13 @@
    "de": " if x[coluna] not in x[\"chave\"]):",
    "para": "):",
    "antigos": []
+  },
+  {
+   "o_que": "o nome curto do defeito entra no catálogo das línguas",
+   "arquivo": "scripts/linguas.py",
+   "de": ", (defeitos, \"nome\")",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": []

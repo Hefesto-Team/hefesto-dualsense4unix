@@ -385,11 +385,60 @@
       "de": "Vista(visao=_VISTA.visao)",
       "para": "Vista()",
       "antigos": []
+    },
+    {
+      "o_que": "a cápsula não abre a lista sem o arquivo dos defeitos",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py",
+      "de": "    elif catalogo_em_dia().defeitos:\n",
+      "para": "    else:\n",
+      "antigos": []
+    },
+    {
+      "o_que": "abrir a lista leva à visão Estado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py",
+      "de": "_VISTA.visao, _VISTA.linha, _VISTA.defeitos = ESTADO, \"\", True",
+      "para": "_VISTA.defeitos = True",
+      "antigos": []
+    },
+    {
+      "o_que": "o rodapé vale para o cenário do defeito escolhido",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py",
+      "de": "        return defeito.cenario\n",
+      "para": "        pass\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a pílula de visão fecha a lista de defeitos",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py",
+      "de": "_VISTA.visao, _VISTA.linha, _VISTA.defeitos = visao, \"\", False",
+      "para": "_VISTA.visao, _VISTA.linha = visao, \"\"",
+      "antigos": []
+    },
+    {
+      "o_que": "a última página traz o resto dos defeitos",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py",
+      "de": "_paginas(catalogo.defeitos, DEFEITOS_POR_PAGINA))\n",
+      "para": "1)\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o defeito com menos passos vem primeiro",
+      "arquivo": "src/hefesto_dualsense4unix/utils/catalogo_do_tripode.py",
+      "de": "key=lambda d: (sum(d.passos), d.nome.casefold())",
+      "para": "key=lambda d: d.nome.casefold()",
+      "antigos": []
+    },
+    {
+      "o_que": "a lista toma o lugar do desenho",
+      "arquivo": "src/hefesto_dualsense4unix/interface/mapa_do_tripode.py",
+      "de": "  .mc-desenho:has(~ .tp-def > *),.tp-def:empty{display:none}\n",
+      "para": "  .tp-def:empty{display:none}\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 62856,
-    "porque": "30/12/2026: a área estava com 53 mil letras; as visões Agora e Os quatro e o rodapé do Trípode entram com quatro testes e cinco mordidas: 62856 letras"
+    "valor": 66240,
+    "porque": "30/12/2026: a área estava com 53 mil letras; as visões Agora e Os quatro, o rodapé e a lista de defeitos do Trípode entram com cinco testes e doze mordidas: 66240 letras"
   }
 }

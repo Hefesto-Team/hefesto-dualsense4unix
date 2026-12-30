@@ -1,0 +1,62 @@
+defeito,nome,cenario,repete,curado,provado,guardado
+A-ABA-PERFIS-ABRE-NO-ATIVO-E-O-ZERO-ESPERA-ASSENTAR-01,Perfis abre no errado,passo-17-a-aba-perfis-abre-no-ativo-sem-a-cura,sim,sim,sim,
+A-CHEGADA-DE-OUTRO-CONTROLE-NAO-ESTOURA-O-CABO-01,Estouro na chegada,passo-11-tom-no-controle-de-mentira-sem-a-cura,sim,sim,sim,
+A-CONTA-QUE-SAI-DA-FRENTE-SOLTA-OS-NOS-VIRTUAIS-01,Controle preso na conta,passo-54-os-nos-virtuais-sem-a-cura,sim,sim,sim,sim
+A-LUZ-DE-QUEM-VOLTA-SAI-NA-ABERTURA-01,Partida dos quatro,passo-42-partida-dos-quatro-sem-a-cura,sim,sim,sim,sim
+A-LUZ-DO-CONTROLE-NUNCA-SAI-PRETA-01,Luz apaga na volta,passo-38-cala-e-volta-sem-a-cura,sim,sim,sim,
+A-LUZ-QUE-O-JOGO-PINTA-CHEGA-A-TODO-CONTROLE-01,Luz do jogo não chega,passo-51-a-luz-do-jogo-sem-a-cura,sim,sim,,
+A-MIRA-POR-MOVIMENTO-NA-TELA-01,Tremor anda o cursor,passo-58-o-tremor-nao-anda-o-cursor-sem-a-cura,sim,sim,,
+A-PRIMEIRA-TECLA-DEPOIS-DE-O-JOGO-ABRIR-CHEGA-01,Primeira tecla se perde,passo-63-o-toque-do-edge-com-o-servico-parado-sem-a-cura,,sim,,sim
+A-REGRA-DO-RADIO-ACHA-O-SCRIPT-EM-TODO-PACOTE-01,Pacote sem o programa,passo-61-pacote-com-a-regra-sem-script-sem-a-cura,,sim,,
+A-REGUA-DOS-EFEITOS-DO-GATILHO-LE-O-BLOCO-COMO-O-CONTROLE-LE-01,Força errada no gatilho,passo-56-bytes-de-cada-efeito-do-gatilho-sem-a-cura,sim,sim,sim,
+A-REPORT-THREAD-SAI-ANTES-DO-HANDLE-FECHAR-01,Reinício quebra tudo,passo-37-reinicia-com-os-quatro-falando-sem-a-cura,sim,sim,,
+AO-MUDAR-A-FORCA-DA-HAPTICA-O-CABO-NAO-PASSA-DO-FUNDO-DE-ESCALA-01,Vibração distorce,passo-12-forca-da-haptica-sem-a-cura,sim,sim,sim,
+AS-FAIXAS-DIZEM-QUEM-BRIGA-COM-CADA-APARELHO-01,Faixa não se descobre,passo-36-o-receptor-descobre-a-faixa-sem-a-cura,sim,sim,sim,
+AS-TRASEIRAS-DO-EDGE-CHEGAM-EM-TODA-MASCARA-01,Traseiras trocadas,passo-63-pecas-do-edge-com-a-tecla-do-nintendo-sem-a-cura,sim,sim,,
+CADA-NO-DE-SOM-NASCE-UMA-VEZ-ENSAIO-01,Saída de som em dobro,passo-47-reinicios-com-som-sem-a-cura,sim,sim,sim,
+GATILHOS-EM-TODOS-01,Gatilho noutro jogador,passo-57-o-gatilho-de-cada-um-sem-a-cura,sim,sim,sim,
+NENHUM-NO-DO-PRODUTO-RENASCE-ACIMA-DE-CEM-01,Som acima de 100 %,passo-11-tom-no-controle-acima-de-cem,sim,sim,sim,
+NENHUMA-ABA-MOSTRA-O-EXEMPLO-DO-DESENHO-01,Exemplo na aba,passo-05-o-exemplo-aparece-sem-a-cura,sim,sim,,
+O-CABO-LIGA-E-E-RECONHECIDO-NA-HORA-01,Cabo demora a ligar,passo-08-o-cabo-liga-na-hora-sem-a-cura,sim,sim,sim,
+O-CONTROLE-QUE-PEDE-PARA-PAREAR-APARECE-MESMO-JA-CONHECIDO-01,Pareado não aparece,passo-35-parear-aqui-num-clique-sem-a-cura,sim,sim,sim,
+O-DESINSTALAR-VARRE-O-INVENTARIO-01,Desinstalar deixa sobra,passo-60-desinstalar-deixa-sobra-sem-a-cura,,sim,sim,sim
+O-DIARIO-MEDE-O-BURACO-DA-ENTRADA-POR-CONTROLE-01,Entrada falha calada,passo-44-buraco-da-entrada-no-cabo-sem-a-cura,sim,sim,sim,
+O-ESTEREO-NAO-VAZA-PARA-OS-ATUADORES-01,Som vaza na vibração,passo-13-o-51-nao-vaza-na-haptica-sem-a-cura,,sim,sim,
+O-INSTALL-NAO-DERRUBA-O-CONTROLE-DO-JOGO-ABERTO-01,Cai ao instalar,passo-53-install-com-jogo-aberto-sem-a-cura,sim,sim,sim,
+O-LACO-DA-HAPTICA-NAO-CORTA-O-SOM-DO-CABO-NA-CHEGADA-01,Chegada corta o som,passo-18-a-chegada-nao-corta-o-cabo,,,,
+O-LACO-SEM-CONTROLE-DORME-ATE-O-PROXIMO-RELOGIO-01,Parado gasta demais,passo-02-parado-gasta-pouco-sem-a-cura,sim,sim,,
+O-LANCADOR-TROCA-DE-UMA-VEZ-01,Lançador cortado,passo-07-lancador-sem-interpretador-sem-a-cura,sim,sim,sim,sim
+O-LETREIRO-SE-PROVA-NA-JANELA-DE-VERDADE-SEM-FOCO-01,Letreiro parado,passo-03-o-letreiro-parado-sem-a-cura,sim,sim,,
+O-MICROFONE-DO-CONTROLE-FICA-FORA-DA-ELEICAO-AUTOMATICA-01,Microfone vira o padrão,passo-32-quatro-de-uma-vez-e-o-som-fica-sem-a-cura,sim,sim,sim,
+O-MODO-QUE-NAO-SAI-DO-STEAM-INPUT-01,Modo não sai do lugar,passo-33-doze-cliques-no-modo-sem-o-caminho,sim,sim,sim,
+O-MOTOR-DO-JOGO-QUE-CAIU-SE-SOLTA-COM-A-STEAM-ABERTA-01,Jogo cai e vibra,jogo-some-e-a-vibracao-para-sem-a-cura,sim,sim,sim,
+O-PAD-VIRTUAL-VAI-AO-NEUTRO-QUANDO-A-ENTRADA-EMUDECE-01,Botão preso no silêncio,passo-64-o-pro-cala-sem-a-cura,sim,sim,sim,
+O-PARAR-DO-TESTE-DA-HAPTICA-NAO-CALA-O-RUMBLE-DO-JOGO-NA-HAPTICA-FINA-01,Teste cala o jogo,passo-14-o-teste-que-vence-devolve-o-jogo-sem-a-cura,sim,sim,sim,
+O-PEDIDO-DA-TELA-NAO-PARA-OS-QUATRO-CONTROLES-02,Cursor engasga,passo-43-cursor-sem-parar-sem-a-cura,sim,sim,sim,sim
+O-PS-SEGURADO-PELO-RADIO-FICA-COM-O-DESLIGAR-DO-PROPRIO-CONTROLE-01,PS segurado no cabo,passo-15-ps-segurado-no-cabo-sem-a-cura,sim,sim,sim,
+O-RECEPTOR-2-4G-SE-RECONHECE-E-DIZ-QUANDO-SOFRE-01,Receptor sofre calado,passo-36-o-receptor-diz-que-sofre-sem-a-cura,sim,sim,sim,
+O-RELIGADOR-SO-RELIGA-QUEM-ESTE-PC-PERDEU-01,Número trocado na volta,passo-38-cada-um-volta-ao-seu-numero-sem-a-cura,sim,sim,sim,
+O-SALVAR-E-O-APLICAR-LEEM-O-PERFIL-01,Salvar muda demais,passo-16-o-salvar-nao-muda-o-que-ninguem-escolheu-sem-a-cura,sim,sim,sim,
+O-SERVICO-ARRANCA-COM-O-DISCO-FRIO-SEM-O-WATCHDOG-DERRUBAR-01,Liga com o disco frio,passo-01-liga-com-o-disco-frio-sem-a-cura,sim,sim,sim,sim
+O-SYSTEMD-BOOT-RECEBE-O-CMDLINE-NAS-ENTRADAS-DO-ESP-01,Partida sem parâmetros,passo-62-os-parametros-sem-a-cura,sim,sim,sim,
+O-TECLADO-E-O-PAD-VIRTUAL-SO-NASCEM-PARA-QUEM-ESTA-NA-FRENTE-01,Conta sai da frente,conta-sai-da-frente-sem-a-cura,sim,sim,sim,sim
+O-WIFI-SE-LE-NAS-DUAS-BANDAS-E-TROCA-O-USB-PELA-BANDA-01,Banda não se relê,passo-06-a-faixa-curta-sem-a-cura,sim,sim,,sim
+OS-SILENCIOS-REPOSTOS-DO-RADIO-TEM-TETO-ZERO-COM-SOM-TOCANDO-01,Som longo com quatro,passo-46-som-longo-com-quatro-sem-a-cura,sim,sim,sim,sim
+QUEM-JOGA-E-QUEM-VIBRA-01,Vibra quem não jogou,passo-51-a-vibracao-de-cada-um-sem-a-cura,sim,sim,sim,
+STEAM-INPUT-01,Steam Input errado,passo-52-o-chip-do-steam-input-sem-a-cura,sim,sim,sim,sim
+STORM-USB-01,Volta noutra porta,passo-09-volta-noutra-porta-sem-a-cura,sim,sim,sim,
+TODO-BOTAO-DA-JANELA-SE-CLICA-E-RESPONDE-NA-BANCADA-01,Velocidade pela janela,tela-velocidade-pela-janela-sem-a-cura,sim,sim,sim,sim
+TODO-FIO-DO-SERVICO-INSTALADO-TEM-DONO-NA-TABELA-01,Tarefa sem dono,passo-02-parado-com-fio-sem-dono-sem-a-cura,sim,sim,,
+a extensão escreve na luz que ninguém lhe entregou,Extensão invade a luz,passo-25-a-extensao-so-no-que-foi-entregue-sem-a-cura,sim,sim,sim,
+a vibração de uma extensão entra por cima da háptica do jogo,Extensão vibra no jogo,passo-30-a-haptica-do-jogo-chega-so-sem-a-cura,sim,sim,sim,
+a vibração do segundo jogador não sai do serviço,Vibração não volta,passo-21-o-radio-perde-e-a-vibracao-volta-sem-a-cura,sim,sim,sim,
+o Reconectar não recria os controles com o jogo aberto,Reconectar não recria,passo-28-reconectar-no-jogo-sem-a-cura,sim,sim,sim,
+o botão do segundo jogador não chega ao jogo,Botão no jogador errado,passo-26-cada-botao-no-seu-jogador-sem-a-cura,,sim,sim,
+o controle de verdade continua à vista do jogo ao lado do virtual,Controle em dobro,passo-39-a-lista-do-jogo-sem-fisico-em-dobro-sem-a-cura,sim,sim,sim,
+o lugar de quem saiu não espera por ele,Luz e número na volta,passo-29-luz-e-numero-de-quem-volta-sem-a-cura,sim,sim,sim,sim
+o modo escolhido não volta com o serviço,Modo não volta,passo-27-o-servico-reinicia-no-jogo-sem-a-cura,sim,sim,sim,
+o quadro de som sai sem a soma de conferência e o controle o joga fora,Som some no rádio,passo-20-um-minuto-de-som-no-radio-sem-a-cura,sim,sim,sim,
+o serviço diz que escolheu o microfone sem escolher,Microfone não muda,passo-31-a-voz-do-escolhido-e-o-pc-calado-sem-a-cura,sim,sim,sim,
+o serviço pede o desligar por conta própria,Desliga sem pedir,passo-24-ps-segurado-no-radio-sem-a-cura,sim,sim,sim,
+o som no máximo passa inteiro ao codificador e estoura no rádio,Som estoura no rádio,passo-22-tom-e-musica-no-radio-sem-a-cura,sim,sim,sim,
+quem troca o rádio pelo cabo fica sem o canal do microfone,Rádio ao cabo sem voz,passo-23-do-radio-ao-cabo-com-voz-sem-a-cura,sim,sim,sim,

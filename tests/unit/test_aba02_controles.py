@@ -1201,11 +1201,12 @@ def test_o_tripode_esconde_o_que_e_do_mapa_e_todo_nome_cabe_na_menor_janela(monk
     outras = [_no_mapa("tripode-visao", visao, quatro) for visao in ("agora", "quatro")]
     outras += [_no_mapa("tripode-item", "audio.alto_falante", quatro)]
     outras += [_no_mapa("tripode-visao", "agora", quatro), _no_mapa("tripode-item", "audio.alto_falante", quatro)]
+    outras += [_no_mapa("tripode-defeitos"), *(_no_mapa("tripode-defeitos-pagina", str(n)) for n in range(2, len(catalogo.defeitos) // 12 + 2))]
     vars(tripode._VISTA).update(vars(tripode.Vista()))
     a13._ao_abrir()
     vistas += outras
     so_dele = json.dumps([{k: v for k, v in vista.items() if k.startswith("tripode-")} for vista in vistas])
-    leitura = """(function(){ const fora = new Set(), corpo = document.querySelector('.corpo'); let linhas = 0, mapa = 0; const vistas = [];
+    leitura = """(function(){ const fora = new Set(), corpo = document.querySelector('.corpo'); let linhas = 0, mapa = 0; const vistas = [], defeitos = [];
       const ve = s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length).length;
       for (const mesa of VISTAS) {
         for (const [k, v] of Object.entries(mesa)) for (const el of document.querySelectorAll('[data-campo="' + k + '"]')) {
@@ -1215,12 +1216,15 @@ def test_o_tripode_esconde_o_que_e_do_mapa_e_todo_nome_cabe_na_menor_janela(monk
         JSON.parse(CABE).fora.forEach(x => fora.add(x));
         if (corpo.scrollHeight > corpo.clientHeight) fora.add('rola');
         linhas += ve('.tp-linha'); mapa += ve('[data-b], .mc-rod:not(.tp-rod), #modelo, .sel2');
-        if (mesa['tripode-visao'] !== 'estado') vistas.push([ve('.tp-fato'), ve('.tp-um'), ve('.mc-desenho'), ve('.tp-quadro')]); }
-      return JSON.stringify({fora: [...fora], linhas, mapa, vistas}); })()""".replace("VISTAS", so_dele).replace("CABE", O_QUE_NAO_CABE)
+        if (mesa['tripode-visao'] !== 'estado') vistas.push([ve('.tp-fato'), ve('.tp-um'), ve('.mc-desenho'), ve('.tp-quadro')]);
+        if (ve('.tp-def')) defeitos.push([ve('.tp-def .l:not(.cab)'), ve('.mc-desenho')]); }
+      return JSON.stringify({fora: [...fora], linhas, mapa, vistas, defeitos}); })()""".replace("VISTAS", so_dele).replace("CABE", O_QUE_NAO_CABE)
     lido = _na_menor_janela(monkeypatch, a13.PAGINA, leitura)
     cenarios = {nome for c in catalogo.chaves for nome in c.cenarios.split()}
     assert [x for x in lido.pop("fora") if x not in cenarios or len(x) < 45] == []
-    assert lido == {"linhas": len(catalogo.chaves) + 22 * 6, "mapa": 0, "vistas": [
+    cheias, resto = divmod(len(catalogo.defeitos), 12)
+    assert lido.pop("defeitos") == [[12, 0]] * cheias + [[resto, 0]] * bool(resto)
+    assert lido == {"linhas": len(catalogo.chaves) + 22 * (6 + cheias + bool(resto)), "mapa": 0, "vistas": [
         [tripode.CABEM_NOS_FATOS, 0, 1, 0], [0, 4, 0, 0], [0, 4, 0, 1], [tripode.CABEM_NOS_FATOS, 0, 1, 0], [0, 0, 1, 1]]}
 
 
@@ -1376,6 +1380,47 @@ def test_rodar_so_acende_com_a_bancada_e_diz_os_tres_vereditos(no_tripode, tmp_p
         solta.unlink()
     _no_mapa("tripode-visao", "agora")
     assert _apagado("tripode-rodar")
+
+
+def test_a_capsula_troca_o_desenho_pela_lista_de_defeitos_e_o_escolhido_vira_o_roteiro(no_tripode, tmp_path, monkeypatch):
+    def lista(mesa: dict[str, str]) -> list[tuple[str, int]]:
+        return [(nome, 4 - resto.count("nao")) for nome, resto in re.findall(
+            r'class="l(?: on)?" data-gesto="tripode-defeito"[^>]*><span>([^<]+)</span>(.*?)</button>', mesa["tripode-defeitos"])]
+
+    arquivo, copiado = tmp_path / catalogo_do_tripode.DEFEITOS, []
+    monkeypatch.setattr(tripode.area_de_transferencia, "por", lambda texto: copiado.append(texto) or True)
+    _no_mapa("tripode-face", "tripode")
+    mesa = _no_mapa("tripode-defeitos")
+    assert mesa["tripode-defeitos"] == "" and len(_os_nomes(mesa)) == 22 and "No catálogo" in mesa["tripode-baixo"]
+    passos = [(4, "Zebra"), (0, "Rosa"), (0, "Amora"), *((2, f"Meio {n:02}") for n in range(11))]
+    arquivo.write_text("defeito,nome,cenario,repete,curado,provado,guardado\n" + "".join(
+        f"o {nome},{nome},cena-{nome}," + ",".join(["sim"] * n + [""] * (4 - n)) + "\n" for n, nome in passos), encoding="utf-8")
+    _no_mapa("tripode-visao", "agora")
+    mesa = _no_mapa("tripode-defeitos")
+    assert mesa["tripode-visao"] == "estado" and "Botões" in _os_nomes(mesa) and _dito(mesa, "tripode-legenda") == "Fiel Pronto Falta"
+    assert lista(mesa) == [("Amora", 0), ("Rosa", 0), *((f"Meio {n:02}", 2) for n in range(10))]
+    assert re.sub(r"\W+", " ", _dito(mesa)) == "14 defeitos 1 de 2 1 completo"
+    mesa = _no_mapa("tripode-defeitos-pagina", "2")
+    assert lista(mesa) == [("Meio 10", 2), ("Zebra", 4)] and _apagado("tripode-rodar")
+    (tmp_path / tripode.A_PORTA_DA_BANCADA).parent.mkdir(parents=True)
+    (tmp_path / tripode.A_PORTA_DA_BANCADA).touch()
+    mesa = _no_mapa("tripode-defeito", "o Zebra")
+    assert (mesa["tripode-roteiro"], mesa["tripode-defeitos"].count("l on")) == ("Zebra", 1) and not _apagado("tripode-rodar")
+    _tocar("tripode-copiar")
+    vars(tripode._CORRIDA).update(cenario="cena-Zebra", saida=tripode.PASSOU)
+    assert re.sub(r"\W+", " ", _dito(_no_mapa())) == "14 defeitos 2 de 2 Passou"
+    mesa = _no_mapa("tripode-defeitos")
+    assert (mesa["tripode-defeitos"], mesa["tripode-roteiro"], _dito(mesa)) == ("", "Zebra", "Zebra Passou")
+    for gesto, linha, nomes, roteiro in (("tripode-visao", "estado", 22, "Zebra"), ("tripode-item", "desligar", 22, "Zebra"),
+                                         ("tripode-item", "luz.cor", 2, "um")):
+        assert _no_mapa("tripode-defeitos")["tripode-defeitos"]
+        mesa = _no_mapa(gesto, linha)
+        assert (mesa["tripode-defeitos"], len(_os_nomes(mesa)), _dito(mesa, "tripode-roteiro")) == ("", nomes, roteiro), linha
+    _tocar("tripode-copiar")
+    assert copiado == [f"python3 scripts/bancada/tripode.py rodar {cena}" for cena in ("cena-Zebra", "um")]
+    _no_mapa("tripode-defeitos")
+    arquivo.unlink()
+    assert _no_mapa()["tripode-defeitos"] == "" and len(_os_nomes(_no_mapa())) == 2
 
 
 def test_com_as_pilulas_o_titulo_fica_numa_linha_e_os_nomes_compridos_saem_inteiros():

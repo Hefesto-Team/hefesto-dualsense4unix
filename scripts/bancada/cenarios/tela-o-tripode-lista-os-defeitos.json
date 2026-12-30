@@ -1,0 +1,22 @@
+{
+ "id": "tela-o-tripode-lista-os-defeitos",
+ "prova": ["tela.mapa-do-controle.tripode-defeitos", "tela.mapa-do-controle.tripode-defeito", "tela.mapa-do-controle.tripode-defeitos-pagina"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}],
+ "roteiro": [
+  {"canal": "ipc.controles", "igual": 1, "ate_s": 90},
+  {"faz": "tela.aba", "valores": {"pagina": "mapa-do-controle"}},
+  {"faz": "tela.clica", "valores": {"gesto": "tripode-face", "texto": "Trípode"}},
+  {"faz": "tela.clica", "valores": {"gesto": "tripode-visao", "texto": "Agora"}},
+  {"canal": "tela.texto", "igual": "Últimos minutos", "ate_s": 5},
+  {"faz": "tela.clica", "valores": {"gesto": "tripode-defeitos"}},
+  {"canal": "tela.texto", "igual": "Guardado", "ate_s": 5},
+  {"faz": "tela.clica", "valores": {"gesto": "tripode-defeitos-pagina", "texto": "Página anterior"}},
+  {"canal": "tela.texto", "igual": "Velocidade pela janela", "ate_s": 5},
+  {"faz": "tela.clica", "valores": {"gesto": "tripode-defeito", "peca": "TODO-BOTAO-DA-JANELA-SE-CLICA-E-RESPONDE-NA-BANCADA-01"}},
+  {"canal": "tela.resposta", "igual": "respondeu", "ate_s": 5},
+  {"faz": "tela.clica", "valores": {"gesto": "tripode-defeitos"}},
+  {"canal": "tela.texto", "igual": "No catálogo", "ate_s": 5},
+  {"canal": "tela.texto", "igual": "Velocidade pela janela", "ate_s": 5}
+ ]
+}

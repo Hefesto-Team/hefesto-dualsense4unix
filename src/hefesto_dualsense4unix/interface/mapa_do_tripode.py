@@ -5,6 +5,7 @@ from hefesto_dualsense4unix.utils.i18n import t
 
 LUGARES = range(1, 5)
 SEM_CHAVE = "desligar"
+DA_CAPSULA = ' data-gesto="tripode-defeitos"'
 
 CSS = """
   .mc-topo{container:topo / inline-size;font-size:var(--letra-1)}
@@ -22,7 +23,7 @@ CSS = """
   .tp-face[data-face="tripode"] ~ .mc-rod:not(.tp-rod),.tp-face[data-face="mapa"] ~ .tp-rod{display:none !important}
   .tp-face[data-face="tripode"] ~ .corpo .alvo *{pointer-events:none}
   .tp-faixa{--tipo:var(--purple)}
-  .tp-faixa .mc-destino{display:block;line-height:24px}
+  .tp-faixa .mc-destino{display:block;line-height:24px;background:none;font-family:var(--f);cursor:pointer}
   .tp-visoes.seg2{flex:none}
   .tp-leg{display:flex;flex:none;justify-content:flex-end;min-width:210px;gap:14px;align-items:center;height:32px;font-size:var(--letra-1);color:var(--texto-suave)}
   .tp-leg i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:1px}
@@ -68,6 +69,19 @@ CSS = """
   .tp-um[data-lugar="saiu"] .ds > g:not([id$="-grupo-ombros"]){opacity:.3}
   .tp-um[data-lugar="saiu"] [id$="-grupo-luzes"]{visibility:hidden}
   .tp-dito{display:grid;gap:2px;text-align:center;font-size:var(--letra-1);color:var(--texto-suave)}
+  .mc-desenho:has(~ .tp-def > *),.tp-def:empty{display:none}
+  .tp-def{container:defeitos / inline-size;display:grid;gap:5px;align-content:start;font-size:var(--letra-1)}
+  .tp-def .l{display:grid;grid-template-columns:minmax(0,1fr) 70px 70px 78px 90px;align-items:center;width:100%;height:35px;
+    padding:0 6px 0 12px;border-radius:8px;border:1px solid var(--border-sutil);background:var(--panel);
+    font:var(--letra-2) var(--f);color:var(--fg);text-align:center;cursor:pointer}
+  .tp-def .l span:first-child{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tp-def .l.cab{height:20px;border-color:transparent;background:none;color:var(--texto-suave);font-size:var(--letra-1);
+    cursor:default}
+  .tp-def .l.on{border-color:var(--purple);background:var(--sel-bg)}
+  .tp-def i{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--green);vertical-align:middle}
+  .tp-def i.nao{background:none;box-shadow:inset 0 0 0 2px var(--border-forte)}
+  @container defeitos (max-width:38em){.tp-def .l{grid-template-columns:minmax(0,1fr) 64px 66px 72px 88px;padding:0 0 0 8px}}
+  .tp-vered .tp-pag{margin:0;color:var(--fg);font-size:var(--letra-2)}
   .mc-topo .chip.saiu{color:var(--texto-mudo);cursor:default}
   .chip.saiu .pt{color:inherit}
   .tp-rod .btn2:disabled{cursor:default}
@@ -103,12 +117,13 @@ def o_que_ele_recebe() -> tuple[tuple[str, str], ...]:
             (t("Desligar"), SEM_CHAVE))
 
 
-def _campo(classe: str, nome: str) -> str:
+def _campo(classe: str, nome: str, marca: str = "div", mais: str = "") -> str:
     from pacotes import a13_mapa_do_controle_tripode as a13t
 
     from hefesto_dualsense4unix.utils.catalogo_do_tripode import Catalogo
 
-    return f'<div class="{classe} so-tripode" data-campo="{nome}" data-hef-alvo="html">{a13t.campos(None, Catalogo())[nome]}</div>'
+    return (f'<{marca} class="{classe} so-tripode"{mais} data-campo="{nome}" data-hef-alvo="html">'
+            f'{a13t.campos(None, Catalogo())[nome]}</{marca}>')
 
 
 def pilulas() -> str:
@@ -128,7 +143,7 @@ def faixa() -> str:
         f' data-campo="tripode-visao" data-hef-alvo="classe" data-hef-quando="{visao}">{nome}</button>'
         for visao, nome in zip(a13t.VISOES, ("Estado", "Agora", "Os quatro"), strict=True))
     return (f'<div class="mc-perfil tp-faixa so-tripode"><span class="cel" style="flex:1 1 0"><span class="mc-rot">Roteiro</span>'
-            f'{_campo("mc-destino", "tripode-roteiro")}</span><div class="seg2 tp-visoes">{visoes}</div>'
+            f'{_campo("mc-destino", "tripode-roteiro", "button", DA_CAPSULA)}</span><div class="seg2 tp-visoes">{visoes}</div>'
             f'{_campo("tp-leg", "tripode-legenda")}</div>')
 
 
@@ -149,7 +164,7 @@ def _o_do_lugar(n: int) -> str:
 
 def embaixo() -> str:
     return (f'<div class="tp-quatro so-tripode">{"".join(map(_o_do_lugar, LUGARES))}</div>'
-            f'{_campo("mc-baixo tp-baixo", "tripode-baixo")}')
+            f'{_campo("tp-def", "tripode-defeitos")}{_campo("mc-baixo tp-baixo", "tripode-baixo")}')
 
 
 def rodape() -> str:

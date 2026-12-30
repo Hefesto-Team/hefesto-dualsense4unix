@@ -12,7 +12,7 @@ import pytest
 CASA_RAIZ = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(CASA_RAIZ / "scripts"))
 
-from bancada import contrato, mapa
+from bancada import contrato, defeitos, mapa
 from bancada.contrato import Aparelho, Cenario, Espera, MAPA, Passo, ler_cenario
 
 
@@ -458,3 +458,64 @@ def test_pedidos_a_resposta_suposta_do_aparelho_nao_cobre(monkeypatch: pytest.Mo
     for origem, sobra in ((regra.origem, 0), (mapa.SUPOSTA, 1)):
         monkeypatch.setattr(mapa, "regra_de", lambda _, origem=origem: replace(regra, origem=origem))
         assert mapa.montar([coisa], [um], mapa.Pecas(frozenset(), frozenset()))[1] == sobra
+
+
+DEFEITO_CURA = {"arquivo": "src/x.py", "de": "cura()", "para": ""}
+DEFEITO_CITADA = {"ficha": "f", "o_que": "a cura"}
+
+
+def _defeitos_de(cura: dict[str, str] | None, *mais: Cenario, **recibos: str) -> dict[str, str]:
+    vale = {"soma": "hoje", "voltas": "3"}
+    quebrado = replace(_mapa_cenario(*([Passo("casa.arranca", valores=cura)] if cura else []), _mapa_aperta(),
+                                     Espera("jogo.botao", 1, "cross", morde=True)), id="um-sem-a-cura", reproduz="O-DEFEITO-01")
+    feitos = {chave: {**vale, "lado": chave[1], **dict(zip(("estado", "soma"), dito.split(), strict=False))}
+              for chave, dito in ((tuple(nome.replace("_", "-").split("--")), dito) for nome, dito in recibos.items())}
+    somas = dict.fromkeys(("um-sem-a-cura", *(c.id for c in mais)), "hoje")
+    (linha,) = defeitos.montar([quebrado, *mais], feitos, somas, {"O-DEFEITO-01": "Um nome"})
+    assert (linha["defeito"], linha["nome"], linha["cenario"]) == ("O-DEFEITO-01", "Um nome", "um-sem-a-cura")
+    return {passo: linha[passo] for passo in defeitos.PASSOS if linha[passo]}
+
+
+def test_defeitos_cada_passo_acende_so_com_a_prova_dele(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for modulo in (contrato, defeitos):
+        monkeypatch.setattr(modulo, "RAIZ", tmp_path)
+    for nome, texto in (("src/x.py", "cura()"), ("tests/mordidas/f.json", json.dumps({"mordidas": [{**DEFEITO_CURA, "o_que": "a cura"}]}))):
+        (tmp_path / nome).parent.mkdir(parents=True)
+        (tmp_path / nome).write_text(texto, encoding="utf-8")
+    inteiro = replace(_mapa_cenario(_mapa_aperta(), Espera("jogo.botao", 1, "cross"), Espera("ipc.modo", None, "xbox")), id="outro")
+    alheio = replace(inteiro, roteiro=(_mapa_aperta(),))
+    sim = defeitos.SIM
+    assert _defeitos_de(None, inteiro) == {}
+    assert _defeitos_de(DEFEITO_CURA, inteiro) == {"curado": sim}
+    assert _defeitos_de(DEFEITO_CITADA, inteiro) == {"curado": sim, "guardado": sim}
+    assert _defeitos_de({**DEFEITO_CITADA, "o_que": "outra"}, inteiro) == {}
+    assert _defeitos_de(None, um_sem_a_cura__antes="mordeu") == {"repete": sim}
+    assert _defeitos_de(None, um_sem_a_cura__antes="mordeu velha") == _defeitos_de(None, um_sem_a_cura__antes="nao_reproduz") == {}
+    assert _defeitos_de(None, inteiro, outro__depois="passou") == {"provado": sim}
+    assert _defeitos_de(None, inteiro, outro__depois="passou velha") == _defeitos_de(None, alheio, outro__depois="passou") == {}
+    assert _defeitos_de(None, replace(alheio, id="um"), um__depois="passou") == {"provado": sim}
+    (tmp_path / "src/x.py").write_text("", encoding="utf-8")
+    assert _defeitos_de(DEFEITO_CITADA) == {"guardado": sim}
+
+
+def test_defeitos_o_gerar_conserva_o_nome_e_o_que_nao_tem_reprova(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    da_arvore = defeitos.DEFEITOS.read_text(encoding="utf-8")
+    assert defeitos.main(["conferir"]) == 0, capsys.readouterr().out
+    linhas = list(csv.DictReader(io.StringIO(da_arvore)))
+    assert {x["defeito"] for x in linhas} == {c.reproduz for c in mapa.ler_cenarios()[0]} - {""}
+    pacote = (CASA_RAIZ / "pyproject.toml").read_text(encoding="utf-8")
+    onde = "docs/data/defeitos-da-bancada.csv"
+    assert f'"{onde}" = "share/hefesto-dualsense4unix/{onde}"' in pacote and f'"{onde}"]' in pacote
+    monkeypatch.setattr(defeitos, "DEFEITOS", tmp_path / "d.csv")
+    (tmp_path / "d.csv").write_text(da_arvore, encoding="utf-8")
+    for _ in range(2):
+        assert defeitos.main(["gerar"]) == 0
+        assert (tmp_path / "d.csv").read_text(encoding="utf-8") == da_arvore
+    (tmp_path / "d.csv").write_text(defeitos.em_csv(linhas[1:]), encoding="utf-8")
+    capsys.readouterr()
+    assert (defeitos.main(["conferir"]), defeitos.main(["gerar"])) == (1, 1)
+    dito = capsys.readouterr().out
+    assert f"{linhas[0]['defeito']}: sem nome curto" in dito and "defasada" in dito
+    repetido = [{**x, "nome": "Um nome comprido demais aqui"} for x in linhas[:2]]
+    assert len(defeitos.ruins_dos_nomes(repetido)) == 3

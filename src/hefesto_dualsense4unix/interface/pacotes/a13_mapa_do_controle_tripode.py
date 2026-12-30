@@ -5,7 +5,7 @@ import json
 import math
 import subprocess
 import sys
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -22,6 +22,7 @@ from hefesto_dualsense4unix.utils.catalogo_do_tripode import (
     Catalogo,
     Chave,
     Conta,
+    Defeito,
     catalogo_em_dia,
 )
 from hefesto_dualsense4unix.utils.i18n import t, tn
@@ -47,6 +48,7 @@ PAGINA = "mapa-do-controle.html"
 MAPA, TRIPODE = FACES = ("mapa", "tripode")
 ESTADO, AGORA, QUATRO = VISOES = ("estado", "agora", "quatro")
 CABEM_NOS_FATOS = 6
+DEFEITOS_POR_PAGINA = 12
 A_PORTA_DA_BANCADA = "scripts/bancada/tripode.py"
 O_COMANDO = "hefesto-dualsense4unix tripode"
 PASSOU, NAO_PASSOU, NAO_MEDIDO = 0, 1, 76
@@ -73,6 +75,9 @@ class Vista:
     item: str = ""
     visao: str = ESTADO
     linha: str = ""
+    defeitos: bool = False
+    defeito: str = ""
+    pagina_dos_defeitos: int = 1
 
 
 @dataclass(frozen=True)
@@ -181,17 +186,17 @@ def _as_vinte_e_duas(catalogo: Catalogo) -> list[str]:
         (t("O que ele faz"), mapa_do_tripode.o_que_ele_faz()), (t("O que ele recebe"), mapa_do_tripode.o_que_ele_recebe()))]
 
 
-def _paginas(chaves: tuple[Chave, ...]) -> int:
-    return max(1, math.ceil(len(chaves) / POR_PAGINA))
+def _paginas(itens: Sequence[object], por_pagina: int = POR_PAGINA) -> int:
+    return max(1, math.ceil(len(itens) / por_pagina))
 
 
-def _as_setas(pagina: int, total: int) -> str:
+def _as_setas(pagina: int, total: int, gesto_: str = "tripode-pagina") -> str:
     if total == 1:
         return ""
     antes, depois = (pagina - 2) % total + 1, pagina % total + 1
-    return (f'<span class="tp-pag"><button data-gesto="tripode-pagina" data-linha="{antes}" aria-label="{t("Página anterior")}">‹'
+    return (f'<span class="tp-pag"><button data-gesto="{gesto_}" data-linha="{antes}" aria-label="{t("Página anterior")}">‹'
             f'</button>{t("{n} de {total}", n=pagina, total=total)}'
-            f'<button data-gesto="tripode-pagina" data-linha="{depois}" aria-label="{t("Próxima página")}">›</button></span>')
+            f'<button data-gesto="{gesto_}" data-linha="{depois}" aria-label="{t("Próxima página")}">›</button></span>')
 
 
 def _os_itens(chaves: tuple[Chave, ...]) -> list[str]:
@@ -318,19 +323,26 @@ def chips_de_quem_saiu(ctx: Contexto) -> str:
     return "".join(chips)
 
 
-def _o_cenario(item: Chave | None) -> str:
-    return item.cenarios.split()[0] if item and item.cenarios and _VISTA.visao == ESTADO else ""
+def _o_cenario(catalogo: Catalogo) -> str:
+    if _VISTA.visao != ESTADO:
+        return ""
+    if defeito := catalogo.por_defeito.get(_VISTA.defeito):
+        return defeito.cenario
+    item = _o_item_aberto(catalogo)
+    return item.cenarios.split()[0] if item and item.cenarios else ""
 
 
-def _o_roteiro(cenario: str) -> str:
+def _o_roteiro(catalogo: Catalogo, cenario: str) -> str:
     if _VISTA.visao != ESTADO:
         return t("Últimos minutos")
+    if defeito := catalogo.por_defeito.get(_VISTA.defeito):
+        return html.escape(defeito.nome)
     return f'<span translate="no">{html.escape(cenario)}</span>' if cenario else t("Nenhum")
 
 
 def _o_veredito() -> tuple[str, str] | None:
     saida = _CORRIDA.saida
-    if saida is None or _CORRIDA.cenario != _o_cenario(_o_item_aberto(catalogo_em_dia())):
+    if saida is None or _CORRIDA.cenario != _o_cenario(catalogo_em_dia()):
         return None
     return {PASSOU: (t("Passou"), "var(--green)"), NAO_PASSOU: (t("Não passou"), "var(--orange)")}.get(
         saida, (t("Não medido"), COR[FALTA]))
@@ -357,13 +369,37 @@ def _embaixo(catalogo: Catalogo, item: Chave | None, ctx: Contexto | None, trech
                 else _a_faixa_dos_quatro(ctx, trecho))
     if not catalogo.veio:
         return ""
+    if _VISTA.defeitos:
+        return _a_faixa_dos_defeitos(catalogo.defeitos)
     if item is not None:
         return _o_item(item)
+    if (defeito := catalogo.por_defeito.get(_VISTA.defeito)) and (veredito := _o_veredito()):
+        return _faixa(defeito.nome, veredito[0], "", veredito[1])
     conta = catalogo.conta_do_grupo[_VISTA.grupo] if _VISTA.grupo else catalogo.conta
     comecados = tn("{n} já começado", "{n} já começados", conta.comecados)
     if _VISTA.grupo:
         return _faixa(_VISTA.grupo, t("{n} em Falta", n=conta.falta), comecados)
     return _faixa(t("No catálogo"), tn("{n} item", "{n} itens", conta.total), comecados)
+
+
+def _um_defeito(defeito: Defeito) -> str:
+    passos = "".join("<span><i></i></span>" if feito else '<span><i class="nao"></i></span>' for feito in defeito.passos)
+    return (f'<button class="l{" on" if defeito.defeito == _VISTA.defeito else ""}" data-gesto="tripode-defeito"'
+            f' data-linha="{html.escape(defeito.defeito)}"><span>{html.escape(defeito.nome)}</span>{passos}</button>')
+
+
+def _os_defeitos(defeitos: Sequence[Defeito]) -> str:
+    cabeca = "".join(f"<span>{nome}</span>" for nome in (t("Defeito"), t("Repete"), t("Curado"), t("Provado"), t("Guardado")))
+    fim = _VISTA.pagina_dos_defeitos * DEFEITOS_POR_PAGINA
+    return f'<div class="l cab">{cabeca}</div>' + "".join(map(_um_defeito, defeitos[fim - DEFEITOS_POR_PAGINA:fim]))
+
+
+def _a_faixa_dos_defeitos(defeitos: Sequence[Defeito]) -> str:
+    veredito = _o_veredito() if _VISTA.defeito else None
+    completos = tn("{n} completo", "{n} completos", sum(d.completo for d in defeitos))
+    return (f'<div class="tp-vered"><span>{tn("{n} defeito", "{n} defeitos", len(defeitos))}</span>'
+            + _as_setas(_VISTA.pagina_dos_defeitos, _paginas(defeitos, DEFEITOS_POR_PAGINA), "tripode-defeitos-pagina")
+            + (f'<b style="color:{veredito[1]}">{veredito[0]}</b>' if veredito else f"<span>{completos}</span>") + "</div>")
 
 
 def _acertar(catalogo: Catalogo) -> tuple[Chave, ...]:
@@ -373,6 +409,8 @@ def _acertar(catalogo: Catalogo) -> tuple[Chave, ...]:
     _VISTA.pagina = min(max(1, _VISTA.pagina), _paginas(chaves))
     if _VISTA.item not in {c.chave for c in chaves}:
         _VISTA.item = ""
+    _VISTA.defeitos = _VISTA.defeitos and bool(catalogo.defeitos)
+    _VISTA.pagina_dos_defeitos = min(max(1, _VISTA.pagina_dos_defeitos), _paginas(catalogo.defeitos, DEFEITOS_POR_PAGINA))
     return chaves
 
 
@@ -383,13 +421,13 @@ def _o_item_aberto(catalogo: Catalogo) -> Chave | None:
 def campos(ctx: Contexto | None = None, catalogo: Catalogo | None = None) -> dict[str, str]:
     catalogo = catalogo_em_dia() if catalogo is None else catalogo
     chaves, trecho = _acertar(catalogo), _o_trecho(ctx)
-    esquerda, direita = (_as_vinte_e_duas(catalogo) if _VISTA.visao != ESTADO
+    esquerda, direita = (_as_vinte_e_duas(catalogo) if _VISTA.visao != ESTADO or _VISTA.defeitos
                          else _os_itens(chaves) if _VISTA.grupo else _os_grupos(catalogo))
-    item = _o_item_aberto(catalogo)
-    cenario = _o_cenario(item)
+    item, cenario = _o_item_aberto(catalogo), _o_cenario(catalogo)
     return {"tripode-face": _VISTA.face, "tripode-visao": _VISTA.visao if _VISTA.face == TRIPODE else "",
-            "tripode-legenda": legenda(catalogo.conta if catalogo.veio and _VISTA.visao == ESTADO else None),
-            "tripode-roteiro": _o_roteiro(cenario), "tripode-rodape": _o_rodape(cenario, trecho),
+            "tripode-legenda": legenda(catalogo.conta if catalogo.veio and _VISTA.visao == ESTADO and not _VISTA.defeitos else None),
+            "tripode-roteiro": _o_roteiro(catalogo, cenario), "tripode-rodape": _o_rodape(cenario, trecho),
+            "tripode-defeitos": _os_defeitos(catalogo.defeitos) if _VISTA.defeitos and _VISTA.face == TRIPODE else "",
             "tripode-esq": esquerda, "tripode-dir": direita, "tripode-baixo": _embaixo(catalogo, item, ctx, trecho),
             **_os_quatro(ctx, trecho)}
 
@@ -421,8 +459,41 @@ def tripode_pagina(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 @gesto(PAGINA, "tripode-item")
 def tripode_item(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     chave = str(o.get("linha") or "")
-    qual = "item" if _VISTA.visao == ESTADO else "linha"
-    setattr(_VISTA, qual, "" if chave == getattr(_VISTA, qual) else chave)
+    if _VISTA.defeitos:
+        _abrir_no_grupo(catalogo_em_dia().por_chave.get(chave))
+    else:
+        qual = "item" if _VISTA.visao == ESTADO else "linha"
+        setattr(_VISTA, qual, "" if chave == getattr(_VISTA, qual) else chave)
+    if _VISTA.item:
+        _VISTA.defeito = ""
+    return {"mesa": campos(ctx)}
+
+
+def _abrir_no_grupo(chave: Chave | None) -> None:
+    _VISTA.defeitos = False
+    if chave:
+        antes = catalogo_em_dia().por_grupo[chave.grupo].index(chave)
+        _VISTA.grupo, _VISTA.item, _VISTA.pagina = chave.grupo, chave.chave, antes // POR_PAGINA + 1
+
+
+@gesto(PAGINA, "tripode-defeitos")
+def tripode_defeitos(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
+    if _VISTA.defeitos:
+        _VISTA.defeitos = False
+    elif catalogo_em_dia().defeitos:
+        _VISTA.visao, _VISTA.linha, _VISTA.defeitos = ESTADO, "", True
+    return {"mesa": campos(ctx)}
+
+
+@gesto(PAGINA, "tripode-defeito")
+def tripode_defeito(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
+    _VISTA.defeito, _VISTA.item = str(o.get("linha") or ""), ""
+    return {"mesa": campos(ctx)}
+
+
+@gesto(PAGINA, "tripode-defeitos-pagina")
+def tripode_defeitos_pagina(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
+    _VISTA.pagina_dos_defeitos = int(str(o.get("linha") or "1"))
     return {"mesa": campos(ctx)}
 
 
@@ -431,13 +502,13 @@ def tripode_visao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     visao = str(o.get("linha") or "")
     if visao not in VISOES:
         raise ValueError(f"tripode-visao: não conheço a visão {visao!r}.")
-    _VISTA.visao, _VISTA.linha = visao, ""
+    _VISTA.visao, _VISTA.linha, _VISTA.defeitos = visao, "", False
     return {"mesa": campos(ctx)}
 
 
 @gesto(PAGINA, "tripode-copiar")
 def tripode_copiar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    cenario = _o_cenario(_o_item_aberto(catalogo_em_dia()))
+    cenario = _o_cenario(catalogo_em_dia())
     if cenario and _a_bancada():
         comando = f"python3 {A_PORTA_DA_BANCADA} rodar {cenario}"
     else:
@@ -475,7 +546,7 @@ def _correr(porta: Path, cenario: str) -> None:
 
 @gesto(PAGINA, "tripode-rodar", um_por_vez=True)
 def tripode_rodar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    cenario, porta = _o_cenario(_o_item_aberto(catalogo_em_dia())), _a_bancada()
+    cenario, porta = _o_cenario(catalogo_em_dia()), _a_bancada()
     if cenario and porta and not _CORRIDA.rodando:
         vars(_CORRIDA).update(cenario=cenario, rodando=True, saida=None)
         fios.soltar("a13-rodar-o-roteiro", _correr, porta, cenario)

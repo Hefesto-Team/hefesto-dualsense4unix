@@ -199,17 +199,18 @@ def test_o_catalogo_esta_em_dia_com_a_tela_e_o_atributo_novo_nao_escapa() -> Non
 
 
 def test_o_nome_curto_do_tripode_sai_no_catalogo_e_o_tecnico_nao(tmp_path: Path) -> None:
-    rotulos, grupos = tmp_path / "rotulos.csv", tmp_path / "grupos.csv"
+    rotulos, grupos, defeitos = (tmp_path / f"{nome}.csv" for nome in ("rotulos", "grupos", "defeitos"))
+    defeitos.write_text("defeito,nome,cenario\nA-LUZ-NAO-SOME-01,Luz some,um\n", encoding="utf-8")
     rotulos.write_text("chave,rotulo\naudio.jack.volume,Volume do fone\nipc.led.brilho.set,brilho.set\n", encoding="utf-8")
     grupos.write_text("chave,grupo,rotulo\naudio.jack.volume,Som,Volume do fone\nipc.led.set,Serviço,led.set\n", encoding="utf-8")
     colheita = linguas.Colheita(linguas.lista())
-    linguas.ler_o_tripode(colheita, rotulos, grupos)
+    linguas.ler_o_tripode(colheita, rotulos, grupos, defeitos)
     assert [(f.texto, f.explicacao()) for f in colheita.frases.values()] == [
-        ("Som", "Trípode"), ("Serviço", "Trípode"), ("Volume do fone", "Trípode")]
+        ("Som", "Trípode"), ("Serviço", "Trípode"), ("Volume do fone", "Trípode"), ("Luz some", "Trípode")]
     vazia = tmp_path / "vazia"
     vazia.mkdir()
     da_arvore = {f.texto for f in linguas.extrair(paginas=vazia).frases.values()}
-    assert {"Vários juntos", "Barra solta na partida"} <= da_arvore and "led.set" not in da_arvore
+    assert {"Vários juntos", "Barra solta na partida", "Volta noutra porta"} <= da_arvore and "led.set" not in da_arvore
 
 
 def test_a_lingua_falsa_estica_e_guarda_os_campos_e_os_nomes() -> None:
