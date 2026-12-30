@@ -366,15 +366,15 @@
   {
    "o_que": "o gerar conta a conferência contra o aparelho",
    "arquivo": "scripts/bancada/mapa.py",
-   "de": "    linhas, descoberto, sem_corrida = montar(coisas, cenarios, pecas(), corridas_de(recibos, somas),\n                                             conferencias_de(recibos, somas, cenarios))\n",
-   "para": "    linhas, descoberto, sem_corrida = montar(coisas, cenarios, pecas(), corridas_de(recibos, somas))\n",
+   "de": "    linhas, descoberto, sem_corrida = montar(coisas, cenarios, pecas(), corridas_de(recibos, somas),\n                                             conferencias_de(recibos, somas, cenarios), rotulos)\n",
+   "para": "    linhas, descoberto, sem_corrida = montar(coisas, cenarios, pecas(), corridas_de(recibos, somas), None, rotulos)\n",
    "antigos": []
   },
   {
    "o_que": "o conferir conta a conferência contra o aparelho",
    "arquivo": "scripts/bancada/mapa.py",
-   "de": "    linhas, descoberto, sem_corrida = montar(coisas, cenarios, tem, corridas_de(recibos, somas),\n                                             conferencias_de(recibos, somas, cenarios))\n",
-   "para": "    linhas, descoberto, sem_corrida = montar(coisas, cenarios, tem, corridas_de(recibos, somas))\n",
+   "de": "    linhas, descoberto, sem_corrida = montar(coisas, cenarios, tem, corridas_de(recibos, somas),\n                                             conferencias_de(recibos, somas, cenarios), rotulos)\n",
+   "para": "    linhas, descoberto, sem_corrida = montar(coisas, cenarios, tem, corridas_de(recibos, somas), None, rotulos)\n",
    "antigos": []
   },
   {
