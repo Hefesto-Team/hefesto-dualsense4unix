@@ -1389,6 +1389,7 @@ class TocadorDoRumble:
         self._versao = versao
         self._caminho = CaminhoAteAVia()
         self._ciclo = CicloDoServidor()
+        self.o_som_falhou_em = float("-inf")
         self._fator_do_bloco = 1.0
         self._a_via_espera: float | None = None
         self._ganho_lido: tuple[float, str, float, int] = (-LEITURA_DO_GANHO_S, "", 1.0, -1)
@@ -1904,6 +1905,7 @@ class TocadorDoRumble:
         with contextlib.suppress(OSError):
             fcntl.fcntl(fd, getattr(fcntl, "F_SETPIPE_SZ", 1031), cano)
             self._caminho.cresceu(fd)
+            self.o_som_falhou_em = agora
             logger.info("haptica_fina_cano_cresceu", controle=self.marca, cano=self._caminho.cano)
 
     def _conferir_o_destino(self, proc: Any, sink: str) -> None:

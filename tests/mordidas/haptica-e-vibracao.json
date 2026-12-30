@@ -665,6 +665,20 @@
    "de": "        return {u for u, t in self._na_passagem.items() if t > limite}\n",
    "para": "        return {u for u, t in self._na_passagem.items() if t > limite and u not in self._pontes}\n",
    "antigos": []
+  },
+  {
+   "o_que": "a passagem dos bytes para o som recomeça quando o som falha no meio dela",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "            u: max(desde.get(u, agora), self._o_som_da_vibracao_falhou_em(u))\n",
+   "para": "            u: desde.get(u, agora)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o tocador da vibração diz quando o som dele falhou",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/endpoint_de_haptica.py",
+   "de": "            self.o_som_falhou_em = agora\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -674,7 +688,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 379627,
+  "valor": 379856,
   "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. Em 26/12 entraram os três testes da escuta dos motores, que dizem quando o jogo manda a háptica, e as conferências do piso, da vibração tirada do som e da releitura. Em 27/12, os três testes do destino que a saída diz ao Proton e do fluxo que volta ou se encerra com ela.; Em 26/12/2026, o caso do efeito guardado no computador que só toca no jogo em que foi escolhido: 358590 letras. Em 27/12, o kernel de mentira que recusa o cano maior somou 570. Em 28/12, o teste do ganho que não passa do teto do aparelho quando o jogo manda a vibração forte. Em 28/12, também o teste do pedido de vibração da tela que vai pelo som quando o som do jogo ocupa os motores. Em 29/12, os quatro testes do motor que só sai dos bytes quando a vibração já saiu pela ponte, e que volta a eles quando a ponte cede a vez. Também em 29/12, os três testes do nó da háptica que segue a porta que sai, com o pad refeito e com a ponte calada, e o da passagem dos bytes para o som, no cabo e no rádio."
  }
 }

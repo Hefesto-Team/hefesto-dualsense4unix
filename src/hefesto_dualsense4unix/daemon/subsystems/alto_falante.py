@@ -2385,12 +2385,16 @@ class AltoFalanteSubsystem:
     def _os_que_ainda_passam(self, ativos: set[str]) -> set[str]:
         agora, desde = time.monotonic(), self._na_passagem
         self._na_passagem = MappingProxyType({
-            u: desde.get(u, agora)
+            u: max(desde.get(u, agora), self._o_som_da_vibracao_falhou_em(u))
             for u in ativos - self._com_haptica_de_audio
             if self._chave_do_rumble(u) in self._rumble_vivo
         })
         limite = agora - PASSAGEM_DOS_BYTES_PARA_O_SOM_S
         return {u for u, t in self._na_passagem.items() if t > limite}
+
+    def _o_som_da_vibracao_falhou_em(self, uniq: str) -> float:
+        tocador = self._tocadores.get(self._aparelho_de.get(self._chave_do_rumble(uniq) or "", ""))
+        return float(getattr(tocador, "o_som_falhou_em", float("-inf")))
 
     def _a_haptica_chega_ao_controle(
         self, uniq: str, chave: str, marca: str, nome: str

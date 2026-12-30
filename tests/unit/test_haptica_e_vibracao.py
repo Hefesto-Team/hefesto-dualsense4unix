@@ -2882,6 +2882,7 @@ def test_o_cano_so_cresce_com_ciclo_perdido_e_ate_caber_o_ciclo(
             for _ in range(8):
                 assert tocador._escrever(9, bytes(7680)) == ""
         assert kernel.tamanho == tocador._caminho.cano == tamanho
+        assert (tocador.o_som_falhou_em > 0) is (tamanho > 4096)
     assert bool(kernel.recusas) is (teto < 32768)
 
 
@@ -6641,8 +6642,8 @@ def test_o_motor_so_sai_dos_bytes_quando_o_som_da_vibracao_ja_teve_tempo_de_cheg
         sub._endpoint_da_ponte = MappingProxyType({_DONO: "no"})
     sub._aparelho_de = MappingProxyType({_DONO: _MARCA_H15})
     sub._endpoints[_MARCA_H15] = SimpleNamespace(module_id=1, nome="no", marca=_MARCA_H15)
-    sub._tocadores = MappingProxyType(
-        {_MARCA_H15: SimpleNamespace(vivo=True, dono=_DONO, nivel=(9, 9))})
+    tocador = SimpleNamespace(vivo=True, dono=_DONO, nivel=(9, 9), o_som_falhou_em=50.0)
+    sub._tocadores = MappingProxyType({_MARCA_H15: tocador})
 
     def reaplicar() -> None:
         reaplicados.append((sub.a_vibracao_vai_pelo_audio_em(_DONO), sub._a_haptica_leva(_DONO)))
@@ -6665,10 +6666,13 @@ def test_o_motor_so_sai_dos_bytes_quando_o_som_da_vibracao_ja_teve_tempo_de_cheg
     assert transporte == "radio" or reaplicados
     chega = agora[0] + af_h15.PASSAGEM_DOS_BYTES_PARA_O_SOM_S
     assert sub._proximo_prazo(None) == pytest.approx(chega)
-    agora[0] = chega - 0.05
+    agora[0] = tocador.o_som_falhou_em = chega - 0.05
     passada()
     assert len(ditos) == 2
     agora[0] = chega
+    passada()
+    assert len(ditos) == 2
+    agora[0] += af_h15.PASSAGEM_DOS_BYTES_PARA_O_SOM_S - 0.05
     passada()
     assert ditos[2:] == [(_DONO, True)] and reaplicados[-1] == (True, True)
     passada()
