@@ -224,7 +224,10 @@
    "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
    "de": "            dados: dict[str, Any] = {} if corte is None else {\"corte\": corte}\n",
    "para": "            dados: dict[str, Any] = {}\n",
-   "antigos": []
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_proton_e_video.py::test_a_fila_sozinha_segura_o_proton_14_dias_e_o_sistema_segue_no_prazo_geral"
+   ]
   },
   {
    "o_que": "a primeira instalação do Proton também espera os 14 dias",
