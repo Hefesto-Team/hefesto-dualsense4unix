@@ -451,6 +451,8 @@ TETO_ANTES_DO_CODIFICADOR = round(32767 * 10 ** (-1 / 20))
 PICO_QUE_NAO_SE_SENTE = 1
 BLOCOS_DA_CAUDA_DA_HAPTICA = 8
 CEDIDOS_QUE_CALAM_A_HAPTICA = 4
+O_SOM_DO_MOTOR_FIRMA_S = 0.3
+FALHA_DO_SOM_DO_MOTOR_S = 0.06
 
 
 def degrau_que_cabe(bytes_dos_blocos: int, *, com_som: bool) -> int:
@@ -1396,6 +1398,7 @@ class BombaDeSomPeloRadio:
         self.a_haptica_saiu = False
         self._com_vibracao: bytes | None = None
         self._cedidos_da_haptica = 0
+        self._som_do_motor = (float("-inf"), float("-inf"))
 
     def pedir_a_troca_da_haptica(
         self, fonte: Callable[[int], bytes] | None
@@ -1620,6 +1623,8 @@ class BombaDeSomPeloRadio:
                 self._haptica_com_sinal = False
                 return bloco_de_silencio()
             return None
+        if not self._o_som_do_motor_firmou(haptico):
+            return None
         if not self.so_com_sinal or pico_do_bloco(haptico) > PICO_QUE_NAO_SE_SENTE:
             self._cauda_da_haptica = BLOCOS_DA_CAUDA_DA_HAPTICA
         if self._cauda_da_haptica > 0 and haptico.count(0) < len(haptico):
@@ -1632,6 +1637,17 @@ class BombaDeSomPeloRadio:
             self._haptica_com_sinal = False
             return bloco_de_silencio()
         return None
+
+    def _o_som_do_motor_firmou(self, haptico: bytes) -> bool:
+        if self.a_haptica_saiu or self.pede_vibracao is None or not self.pede_vibracao():
+            return True
+        if pico_do_bloco(haptico) <= PICO_QUE_NAO_SE_SENTE:
+            return False
+        agora, (desde, ultimo) = self._relogio(), self._som_do_motor
+        if agora - ultimo > FALHA_DO_SOM_DO_MOTOR_S:
+            desde = agora
+        self._som_do_motor = (desde, agora)
+        return agora - desde >= O_SOM_DO_MOTOR_FIRMA_S
 
     @property
     def bytes_de_pcm_da_haptica(self) -> int:

@@ -9773,11 +9773,50 @@ def test_o_soluco_do_no_nao_cala_o_motor_enquanto_o_jogo_pede_vibracao(pede: boo
         fonte=lambda n: bytes(n), fonte_haptica=lambda _n: next(fila, b""),
         leva_a_haptica=True, so_com_sinal=True, pede_vibracao=lambda: pede,
     )
+    bomba.a_haptica_saiu = True
     picos = []
     while (report := bomba.um_report()) is not None:
         if report:
             picos.append(bomba._com_vibracao is not None)
     assert picos and all(picos) is pede
+
+
+def test_no_radio_a_vibracao_so_vai_pela_ponte_depois_de_firme() -> None:
+    cheio, vazio = struct.pack("<4h", 0, 0, 20000, -20000), bytes(8)
+    agora, pede, quadro = [100.0], [True], [cheio]
+
+    def haptica(_n: int) -> bytes:
+        agora[0] += 0.02
+        return quadro[0] * af.QUADROS_POR_BLOCO_HAPTICO * 16
+
+    def nova() -> Any:
+        return af.BombaDeSomPeloRadio(
+            fonte=lambda n: bytes(n), fonte_haptica=haptica, relogio=lambda: agora[0],
+            leva_a_haptica=True, so_com_sinal=True, pede_vibracao=lambda: pede[0],
+        )
+
+    bomba = nova()
+
+    def ate_vibrar() -> float:
+        comeco = agora[0]
+        while not bomba.um_report() and agora[0] - comeco < 2:
+            pass
+        return agora[0] - comeco
+
+    for falha in (0.0, 0.1):
+        for _ in range(10):
+            assert bomba.um_report() == b""
+        agora[0] += falha
+        quadro[0] = vazio if not falha else cheio
+        assert bomba.um_report() == b""
+        quadro[0] = cheio
+        agora[0] += falha
+    assert ate_vibrar() == pytest.approx(0.32, abs=0.03)
+    bomba.a_haptica_saiu = True
+    agora[0] += 5
+    assert ate_vibrar() < 0.05
+    pede[0], bomba = False, nova()
+    assert ate_vibrar() < 0.05
 
 
 def test_a_parada_do_motor_que_ja_vibra_pelo_som_nao_volta_aos_bytes() -> None:
