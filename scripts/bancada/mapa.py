@@ -58,8 +58,8 @@ SEM_NOME_ESCRITO = "calculado na hora"
 COLUNAS = ("chave", "classe", "onde", "estimulo", "olho", "nivel", "transportes", "modos", "cenarios",
            "origem_da_resposta", "falta", "estado", "pares", "conferida")
 COLUNAS_DOS_PASSOS = ("passo", "montagem", "minutos", "hoje", "nivel", "chaves", "medida", "sobra", "porque")
-TETO_DESCOBERTO = 1924
-TETO_SEM_CORRIDA = 2055
+TETO_DESCOBERTO = 1917
+TETO_SEM_CORRIDA = 1939
 VALE, VELHA = "vale", "a corrida é de outro conteúdo"
 FALTA, PRONTO, FIEL = DO_PIOR_AO_MELHOR = ("Falta", "Pronto", "Fiel")
 DA_CONFERENCIA = ("data", "onde", "firmware", "kernel")
