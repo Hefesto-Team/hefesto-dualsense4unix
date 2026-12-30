@@ -34,43 +34,43 @@ msgstr ""
 msgid "Travar navegação"
 msgstr ""
 
-#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho
-#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html
+#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Trípode
+#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html docs/data/rotulos-do-tripode.csv
 msgid "Jogar"
 msgstr ""
 
-#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Aba Jogar, Aba Gatilhos, Aba Conexões: texto
-#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html
+#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Aba Jogar, Aba Gatilhos, Aba Conexões: texto; Trípode
+#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html docs/data/mapa-da-bancada.csv docs/data/rotulos-do-tripode.csv
 msgid "Gatilhos"
 msgstr ""
 
-#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Aba Iluminação: texto
-#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html
+#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Aba Iluminação: texto; Trípode
+#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html docs/data/rotulos-do-tripode.csv
 msgid "Iluminação"
 msgstr ""
 
-#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Aba Gatilhos: opção de lista; Aba Vibração: texto; Aba Vibração: botão; Aba Conexões: dica
-#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html
+#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Aba Gatilhos: opção de lista; Aba Vibração: texto; Aba Vibração: botão; Aba Conexões: dica; Trípode
+#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html docs/data/mapa-da-bancada.csv docs/data/rotulos-do-tripode.csv
 msgid "Vibração"
 msgstr ""
 
-#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Aba Jogar: dica; Aba Jogar, Aba Navegação, Aba Perfis: texto; Aba Perfis: botão
-#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html
+#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Aba Jogar: dica; Aba Jogar, Aba Navegação, Aba Perfis: texto; Aba Perfis: botão; Trípode
+#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html docs/data/rotulos-do-tripode.csv
 msgid "Navegação"
 msgstr ""
 
-#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho
-#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html
+#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Trípode
+#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html docs/data/rotulos-do-tripode.csv
 msgid "Conexões"
 msgstr ""
 
-#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Aba Sistema: texto
-#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html
+#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Aba Sistema: texto; Trípode
+#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html docs/data/mapa-da-bancada.csv docs/data/rotulos-do-tripode.csv
 msgid "Sistema"
 msgstr ""
 
-#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Aba Perfis: texto; Menu da bandeja
-#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html src/hefesto_dualsense4unix/app/tray.py
+#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 6: atalho; Aba Perfis: texto; Menu da bandeja; Trípode
+#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html src/hefesto_dualsense4unix/app/tray.py docs/data/rotulos-do-tripode.csv
 msgid "Perfis"
 msgstr ""
 
@@ -84,8 +84,8 @@ msgstr ""
 msgid "Abre os Primeiros passos; os controles aparecem quando acabar"
 msgstr ""
 
-#. Aba Jogar: atalho; Primeiros passos: título
-#: 01-jogar.html primeiros-passos.html
+#. Aba Jogar: atalho; Primeiros passos: título; Trípode
+#: 01-jogar.html primeiros-passos.html docs/data/rotulos-do-tripode.csv
 msgid "Primeiros passos"
 msgstr ""
 
@@ -114,8 +114,8 @@ msgstr ""
 msgid "Luz, vibração, gatilho e número do jogador pelo Hefesto"
 msgstr ""
 
-#. Aba Jogar, Aba Conexões: rótulo; Aba Jogar: botão; Aba Experimental: texto do botão; Aba Experimental: texto; Menu da bandeja
-#: 01-jogar.html 07-lancadores.html 08-conexoes.html src/hefesto_dualsense4unix/app/tray.py
+#. Aba Jogar, Aba Conexões: rótulo; Aba Jogar: botão; Aba Experimental: texto do botão; Aba Experimental: texto; Menu da bandeja; Trípode
+#: 01-jogar.html 07-lancadores.html 08-conexoes.html src/hefesto_dualsense4unix/app/tray.py docs/data/rotulos-do-tripode.csv
 msgid "Ligado"
 msgstr ""
 
@@ -124,8 +124,8 @@ msgstr ""
 msgid "Nenhum jogo recebe controle do Hefesto"
 msgstr ""
 
-#. Aba Jogar: rótulo; Aba Jogar: botão; Aba Navegação, Aba Experimental: texto; Aba Navegação: opção de lista; Aba Experimental: texto do botão; Menu da bandeja
-#: 01-jogar.html 06-navegacao.html 07-lancadores.html src/hefesto_dualsense4unix/app/tray.py
+#. Aba Jogar: rótulo; Aba Jogar: botão; Aba Navegação, Aba Experimental: texto; Aba Navegação: opção de lista; Aba Experimental: texto do botão; Menu da bandeja; Trípode
+#: 01-jogar.html 06-navegacao.html 07-lancadores.html src/hefesto_dualsense4unix/app/tray.py docs/data/rotulos-do-tripode.csv
 msgid "Desligado"
 msgstr ""
 
@@ -164,13 +164,13 @@ msgstr ""
 msgid "Pelo canal comum, igual ao controle de Xbox"
 msgstr ""
 
-#. Aba Jogar: dica; Aba Jogar: texto
-#: 01-jogar.html
+#. Aba Jogar: dica; Aba Jogar: texto; Trípode
+#: 01-jogar.html docs/data/rotulos-do-tripode.csv
 msgid "Nativo"
 msgstr ""
 
-#. Aba Jogar: dica; Aba Jogar: texto
-#: 01-jogar.html
+#. Aba Jogar: dica; Aba Jogar: texto; Trípode
+#: 01-jogar.html docs/data/rotulos-do-tripode.csv
 msgid "Steam Input"
 msgstr ""
 
@@ -179,8 +179,8 @@ msgstr ""
 msgid "Pelo canal do Pro Controller"
 msgstr ""
 
-#. Aba Jogar: texto
-#: 01-jogar.html
+#. Aba Jogar: texto; Trípode
+#: 01-jogar.html docs/data/rotulos-do-tripode.csv
 msgid "Nintendo Pro"
 msgstr ""
 
@@ -254,8 +254,8 @@ msgstr ""
 msgid "Capturando: o som que entra por este controle chega ao PC."
 msgstr ""
 
-#. Aba Jogar: rótulo; Aba Jogar, Aba Conexões: texto; Aba Conexões, Aba Perfis: dica; Aba Conexões: botão
-#: 01-jogar.html 08-conexoes.html 10-perfis.html
+#. Aba Jogar: rótulo; Aba Jogar, Aba Conexões: texto; Aba Conexões, Aba Perfis: dica; Aba Conexões: botão; Trípode
+#: 01-jogar.html 08-conexoes.html 10-perfis.html docs/data/rotulos-do-tripode.csv
 msgid "Microfone"
 msgstr ""
 
@@ -269,8 +269,8 @@ msgstr ""
 msgid "Ligado: o jogo recebe o giro deste controle."
 msgstr ""
 
-#. Aba Jogar: botão; Aba Jogar, Calibrar giroscópio: texto; Aba Conexões, Aba Perfis: dica
-#: 01-jogar.html 08-conexoes.html 10-perfis.html calibrar-sensores.html
+#. Aba Jogar: botão; Aba Jogar, Calibrar giroscópio: texto; Aba Conexões, Aba Perfis: dica; Trípode
+#: 01-jogar.html 08-conexoes.html 10-perfis.html calibrar-sensores.html docs/data/rotulos-do-tripode.csv
 msgid "Giroscópio"
 msgstr ""
 
@@ -279,13 +279,13 @@ msgstr ""
 msgid "O jogo recebe a inclinação e o chacoalhar"
 msgstr ""
 
-#. Aba Jogar: botão; Aba Jogar, Calibrar giroscópio: texto; Aba Perfis: dica
-#: 01-jogar.html 10-perfis.html calibrar-sensores.html
+#. Aba Jogar: botão; Aba Jogar, Calibrar giroscópio: texto; Aba Perfis: dica; Trípode
+#: 01-jogar.html 10-perfis.html calibrar-sensores.html docs/data/rotulos-do-tripode.csv
 msgid "Acelerômetro"
 msgstr ""
 
-#. Aba Jogar: rótulo; Aba Conexões: texto
-#: 01-jogar.html 08-conexoes.html
+#. Aba Jogar: rótulo; Aba Conexões: texto; Trípode
+#: 01-jogar.html 08-conexoes.html docs/data/mapa-da-bancada.csv
 msgid "Bateria"
 msgstr ""
 
@@ -294,8 +294,8 @@ msgstr ""
 msgid "Cheio"
 msgstr ""
 
-#. Aba Jogar, Aba Navegação, Aba Conexões: texto; Aba Jogar, Aba Iluminação, Aba Vibração e mais 5: dica
-#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html
+#. Aba Jogar, Aba Navegação, Aba Conexões: texto; Aba Jogar, Aba Iluminação, Aba Vibração e mais 5: dica; Trípode
+#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html docs/data/mapa-da-bancada.csv
 msgid "Touchpad"
 msgstr ""
 
@@ -349,53 +349,53 @@ msgstr ""
 msgid "Girar o controle move o analógico direito"
 msgstr ""
 
-#. Aba Jogar, Aba Iluminação, Aba Vibração e mais 6: dica; Aba Navegação, O mapa do controle: texto; Aba Navegação, O mapa do controle: botão; Aba Conexões: rótulo; Calibrar giroscópio: opção de lista
-#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 10-perfis.html calibrar-sensores.html mapa-do-controle.html
+#. Aba Jogar, Aba Iluminação, Aba Vibração e mais 6: dica; Aba Navegação, O mapa do controle: texto; Aba Navegação, O mapa do controle: botão; Aba Conexões: rótulo; Calibrar giroscópio: opção de lista; Trípode
+#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 10-perfis.html calibrar-sensores.html mapa-do-controle.html docs/data/rotulos-do-tripode.csv
 msgid "Cruz"
 msgstr ""
 
-#. Aba Jogar, Aba Iluminação, Aba Vibração e mais 5: dica; Aba Navegação, O mapa do controle: texto; Aba Navegação, O mapa do controle: botão; Aba Conexões: rótulo; Calibrar giroscópio: opção de lista
-#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html
+#. Aba Jogar, Aba Iluminação, Aba Vibração e mais 5: dica; Aba Navegação, O mapa do controle: texto; Aba Navegação, O mapa do controle: botão; Aba Conexões: rótulo; Calibrar giroscópio: opção de lista; Trípode
+#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html docs/data/rotulos-do-tripode.csv
 msgid "Círculo"
 msgstr ""
 
-#. Aba Jogar, Aba Iluminação, Aba Vibração e mais 5: dica; Aba Navegação: texto; Calibrar giroscópio: opção de lista; O mapa do controle: botão
-#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html
+#. Aba Jogar, Aba Iluminação, Aba Vibração e mais 5: dica; Aba Navegação: texto; Calibrar giroscópio: opção de lista; O mapa do controle: botão; Trípode
+#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html docs/data/rotulos-do-tripode.csv
 msgid "Quadrado"
 msgstr ""
 
-#. Aba Jogar, Aba Iluminação, Aba Vibração e mais 5: dica; Aba Navegação: texto; Calibrar giroscópio: opção de lista; O mapa do controle: botão
-#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html
+#. Aba Jogar, Aba Iluminação, Aba Vibração e mais 5: dica; Aba Navegação: texto; Calibrar giroscópio: opção de lista; O mapa do controle: botão; Trípode
+#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html docs/data/rotulos-do-tripode.csv
 msgid "Triângulo"
 msgstr ""
 
-#. Aba Jogar, Aba Iluminação, Aba Vibração e mais 5: dica; Calibrar giroscópio: opção de lista
-#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html
+#. Aba Jogar, Aba Iluminação, Aba Vibração e mais 5: dica; Calibrar giroscópio: opção de lista; Trípode
+#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html docs/data/rotulos-do-tripode.csv
 msgid "D-pad cima"
 msgstr ""
 
-#. Aba Jogar, Aba Iluminação, Aba Vibração e mais 5: dica; Calibrar giroscópio: opção de lista
-#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html
+#. Aba Jogar, Aba Iluminação, Aba Vibração e mais 5: dica; Calibrar giroscópio: opção de lista; Trípode
+#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html docs/data/rotulos-do-tripode.csv
 msgid "D-pad baixo"
 msgstr ""
 
-#. Aba Jogar, Aba Iluminação, Aba Vibração e mais 5: dica; Calibrar giroscópio: opção de lista
-#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html
+#. Aba Jogar, Aba Iluminação, Aba Vibração e mais 5: dica; Calibrar giroscópio: opção de lista; Trípode
+#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html docs/data/rotulos-do-tripode.csv
 msgid "D-pad esquerda"
 msgstr ""
 
-#. Aba Jogar, Aba Iluminação, Aba Vibração e mais 5: dica; Calibrar giroscópio: opção de lista
-#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html
+#. Aba Jogar, Aba Iluminação, Aba Vibração e mais 5: dica; Calibrar giroscópio: opção de lista; Trípode
+#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html docs/data/rotulos-do-tripode.csv
 msgid "D-pad direita"
 msgstr ""
 
-#. Aba Jogar, Aba Navegação: dica; Aba Navegação: texto; Calibrar giroscópio: opção de lista; O mapa do controle: botão
-#: 01-jogar.html 06-navegacao.html calibrar-sensores.html mapa-do-controle.html
+#. Aba Jogar, Aba Navegação: dica; Aba Navegação: texto; Calibrar giroscópio: opção de lista; O mapa do controle: botão; Trípode
+#: 01-jogar.html 06-navegacao.html calibrar-sensores.html mapa-do-controle.html docs/data/rotulos-do-tripode.csv
 msgid "Share"
 msgstr ""
 
-#. Aba Jogar, Aba Iluminação, Aba Vibração e mais 5: dica; Aba Navegação: texto; Calibrar giroscópio: opção de lista; O mapa do controle: botão
-#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html
+#. Aba Jogar, Aba Iluminação, Aba Vibração e mais 5: dica; Aba Navegação: texto; Calibrar giroscópio: opção de lista; O mapa do controle: botão; Trípode
+#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html docs/data/rotulos-do-tripode.csv
 msgid "Options"
 msgstr ""
 
@@ -429,8 +429,8 @@ msgstr ""
 msgid "Ouvir a própria voz como o jogo ouve"
 msgstr ""
 
-#. Aba Jogar: texto; Aba Iluminação, Aba Vibração, Aba Experimental e mais 4: dica
-#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 07-lancadores.html 08-conexoes.html 10-perfis.html calibrar-sensores.html mapa-do-controle.html
+#. Aba Jogar: texto; Aba Iluminação, Aba Vibração, Aba Experimental e mais 4: dica; Trípode
+#: 01-jogar.html 04-iluminacao.html 05-vibracao.html 07-lancadores.html 08-conexoes.html 10-perfis.html calibrar-sensores.html mapa-do-controle.html docs/data/rotulos-do-tripode.csv
 msgid "Alto-falante"
 msgstr ""
 
@@ -584,8 +584,8 @@ msgstr ""
 msgid "Reiniciar"
 msgstr ""
 
-#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 10: botão que a página escreve; Menu da bandeja
-#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html calibrar-sensores.html mapa-das-portas.html mapa-do-controle.html primeiros-passos.html src/hefesto_dualsense4unix/app/tray.py
+#. Aba Jogar, Aba Gatilhos, Aba Iluminação e mais 10: botão que a página escreve; Menu da bandeja; Trípode
+#: 01-jogar.html 03-gatilhos.html 04-iluminacao.html 05-vibracao.html 06-navegacao.html 07-lancadores.html 08-conexoes.html 09-sistema.html 10-perfis.html calibrar-sensores.html mapa-das-portas.html mapa-do-controle.html primeiros-passos.html src/hefesto_dualsense4unix/app/tray.py docs/data/rotulos-do-tripode.csv
 msgid "Reconectar controles"
 msgstr ""
 
@@ -1340,8 +1340,8 @@ msgstr ""
 msgid "Corpo"
 msgstr ""
 
-#. Aba Iluminação, Aba Vibração, Aba Experimental e mais 3: dica
-#: 04-iluminacao.html 05-vibracao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html
+#. Aba Iluminação, Aba Vibração, Aba Experimental e mais 3: dica; Trípode
+#: 04-iluminacao.html 05-vibracao.html 07-lancadores.html 08-conexoes.html calibrar-sensores.html mapa-do-controle.html docs/data/rotulos-do-tripode.csv
 msgid "Analógicos"
 msgstr ""
 
@@ -1720,8 +1720,8 @@ msgstr ""
 msgid "A cor do controle, parada."
 msgstr ""
 
-#. Aba Iluminação: nome lido pelo leitor de tela
-#: 04-iluminacao.html
+#. Aba Iluminação: nome lido pelo leitor de tela; Trípode
+#: 04-iluminacao.html docs/data/rotulos-do-tripode.csv
 msgid "Efeito da barra"
 msgstr ""
 
@@ -1945,8 +1945,8 @@ msgstr ""
 msgid "Motor do punho esquerdo: contrapeso maior, som grosso. Desligue um lado e aquele punho para de tremer"
 msgstr ""
 
-#. Aba Vibração: texto
-#: 05-vibracao.html
+#. Aba Vibração: texto; Trípode
+#: 05-vibracao.html docs/data/rotulos-do-tripode.csv
 msgid "Motor esquerdo"
 msgstr ""
 
@@ -1955,8 +1955,8 @@ msgstr ""
 msgid "Motor do punho direito: contrapeso menor, som fino"
 msgstr ""
 
-#. Aba Vibração: texto
-#: 05-vibracao.html
+#. Aba Vibração: texto; Trípode
+#: 05-vibracao.html docs/data/rotulos-do-tripode.csv
 msgid "Motor direito"
 msgstr ""
 
@@ -2360,13 +2360,13 @@ msgstr ""
 msgid "Abrir o Hefesto"
 msgstr ""
 
-#. Aba Navegação: opção de lista; Menu da bandeja
-#: 06-navegacao.html src/hefesto_dualsense4unix/app/tray.py
+#. Aba Navegação: opção de lista; Menu da bandeja; Trípode
+#: 06-navegacao.html src/hefesto_dualsense4unix/app/tray.py docs/data/rotulos-do-tripode.csv
 msgid "Reiniciar o serviço"
 msgstr ""
 
-#. Aba Navegação: opção de lista; Menu da bandeja
-#: 06-navegacao.html src/hefesto_dualsense4unix/app/tray.py
+#. Aba Navegação: opção de lista; Menu da bandeja; Trípode
+#: 06-navegacao.html src/hefesto_dualsense4unix/app/tray.py docs/data/rotulos-do-tripode.csv
 msgid "Parar o serviço"
 msgstr ""
 
@@ -2465,8 +2465,8 @@ msgstr ""
 msgid "A Steam abre no Big Picture"
 msgstr ""
 
-#. Aba Navegação: botão
-#: 06-navegacao.html
+#. Aba Navegação: botão; Trípode
+#: 06-navegacao.html docs/data/rotulos-do-tripode.csv
 msgid "Big Picture"
 msgstr ""
 
@@ -2575,33 +2575,33 @@ msgstr ""
 msgid "+ Gesto"
 msgstr ""
 
-#. Aba Navegação: nome lido pelo leitor de tela
-#: 06-navegacao.html
+#. Aba Navegação: nome lido pelo leitor de tela; Trípode
+#: 06-navegacao.html docs/data/rotulos-do-tripode.csv
 msgid "PS + Cruz"
 msgstr ""
 
-#. Aba Navegação: nome lido pelo leitor de tela
-#: 06-navegacao.html
+#. Aba Navegação: nome lido pelo leitor de tela; Trípode
+#: 06-navegacao.html docs/data/rotulos-do-tripode.csv
 msgid "PS + Círculo"
 msgstr ""
 
-#. Aba Navegação: nome lido pelo leitor de tela
-#: 06-navegacao.html
+#. Aba Navegação: nome lido pelo leitor de tela; Trípode
+#: 06-navegacao.html docs/data/rotulos-do-tripode.csv
 msgid "PS + Quadrado"
 msgstr ""
 
-#. Aba Navegação: nome lido pelo leitor de tela
-#: 06-navegacao.html
+#. Aba Navegação: nome lido pelo leitor de tela; Trípode
+#: 06-navegacao.html docs/data/rotulos-do-tripode.csv
 msgid "PS + Triângulo"
 msgstr ""
 
-#. Aba Navegação: nome lido pelo leitor de tela
-#: 06-navegacao.html
+#. Aba Navegação: nome lido pelo leitor de tela; Trípode
+#: 06-navegacao.html docs/data/rotulos-do-tripode.csv
 msgid "PS + Share"
 msgstr ""
 
-#. Aba Navegação: nome lido pelo leitor de tela
-#: 06-navegacao.html
+#. Aba Navegação: nome lido pelo leitor de tela; Trípode
+#: 06-navegacao.html docs/data/rotulos-do-tripode.csv
 msgid "PS + Options"
 msgstr ""
 
@@ -3120,8 +3120,8 @@ msgstr ""
 msgid "O perfil casa pelo processo e pela janela do jogo"
 msgstr ""
 
-#. Aba Experimental: rótulo
-#: 07-lancadores.html
+#. Aba Experimental: rótulo; Trípode
+#: 07-lancadores.html docs/data/rotulos-do-tripode.csv
 msgid "Lançadores"
 msgstr ""
 
@@ -4465,8 +4465,8 @@ msgstr ""
 msgid "O mapa do controle — abre aqui, na janela"
 msgstr ""
 
-#. Aba Conexões: atalho; O mapa do controle: nome lido pelo leitor de tela; O mapa do controle: título; O mapa do controle: texto que a página escreve
-#: 08-conexoes.html mapa-do-controle.html
+#. Aba Conexões: atalho; O mapa do controle: nome lido pelo leitor de tela; O mapa do controle: título; O mapa do controle: texto que a página escreve; Trípode
+#: 08-conexoes.html mapa-do-controle.html docs/data/rotulos-do-tripode.csv
 msgid "Mapa do controle"
 msgstr ""
 
@@ -4475,8 +4475,8 @@ msgstr ""
 msgid "O mapa das conexões: cada entrada do computador, o que está ligado ali e o que mudar"
 msgstr ""
 
-#. Aba Conexões: atalho
-#: 08-conexoes.html
+#. Aba Conexões: atalho; Trípode
+#: 08-conexoes.html docs/data/rotulos-do-tripode.csv
 msgid "Mapa das conexões"
 msgstr ""
 
@@ -4925,8 +4925,8 @@ msgstr ""
 msgid "Som de Cosmic Red: desligado"
 msgstr ""
 
-#. Aba Conexões: dica; Aba Conexões: texto
-#: 08-conexoes.html
+#. Aba Conexões: dica; Aba Conexões: texto; Trípode
+#: 08-conexoes.html docs/data/mapa-da-bancada.csv
 msgid "Som"
 msgstr ""
 
@@ -5680,8 +5680,8 @@ msgstr ""
 msgid "Ombro esquerdo"
 msgstr ""
 
-#. Aba Conexões: dica
-#: 08-conexoes.html
+#. Aba Conexões: dica; Trípode
+#: 08-conexoes.html docs/data/rotulos-do-tripode.csv
 msgid "Gatilho esquerdo"
 msgstr ""
 
@@ -5690,8 +5690,8 @@ msgstr ""
 msgid "Ombro direito"
 msgstr ""
 
-#. Aba Conexões: dica
-#: 08-conexoes.html
+#. Aba Conexões: dica; Trípode
+#: 08-conexoes.html docs/data/rotulos-do-tripode.csv
 msgid "Gatilho direito"
 msgstr ""
 
@@ -6170,8 +6170,8 @@ msgstr ""
 msgid "Os vistos acendem no desenho"
 msgstr ""
 
-#. Aba Conexões: texto
-#: 08-conexoes.html
+#. Aba Conexões: texto; Trípode
+#: 08-conexoes.html docs/data/mapa-da-bancada.csv docs/data/rotulos-do-tripode.csv
 msgid "Botões"
 msgstr ""
 
@@ -6700,8 +6700,8 @@ msgstr ""
 msgid "Serviço. Roda por trás e volta sozinho se travar."
 msgstr ""
 
-#. Aba Sistema: texto
-#: 09-sistema.html
+#. Aba Sistema: texto; Trípode
+#: 09-sistema.html docs/data/mapa-da-bancada.csv
 msgid "Serviço"
 msgstr ""
 
@@ -7135,8 +7135,8 @@ msgstr ""
 msgid "Um momento do jogo, do sistema ou o seu comando"
 msgstr ""
 
-#. Aba Perfis: botão
-#: 10-perfis.html
+#. Aba Perfis: botão; Trípode
+#: 10-perfis.html docs/data/mapa-da-bancada.csv
 msgid "Eventos"
 msgstr ""
 
@@ -8415,8 +8415,8 @@ msgstr ""
 msgid "Guarda em"
 msgstr ""
 
-#. O mapa do controle: texto
-#: mapa-do-controle.html
+#. O mapa do controle: texto; Trípode
+#: mapa-do-controle.html docs/data/mapa-da-bancada.csv
 msgid "Computador"
 msgstr ""
 
@@ -8680,8 +8680,8 @@ msgstr ""
 msgid "vira"
 msgstr ""
 
-#. O mapa do controle: botão
-#: mapa-do-controle.html
+#. O mapa do controle: botão; Trípode
+#: mapa-do-controle.html docs/data/rotulos-do-tripode.csv
 msgid "Sequência"
 msgstr ""
 
@@ -9116,13 +9116,13 @@ msgstr ""
 msgid "O ícone da bandeja não tem onde aparecer: ative a extensão AppIndicator do GNOME, ou use a janela principal."
 msgstr ""
 
-#. Menu da bandeja
-#: src/hefesto_dualsense4unix/app/tray.py
+#. Menu da bandeja; Trípode
+#: src/hefesto_dualsense4unix/app/tray.py docs/data/rotulos-do-tripode.csv
 msgid "Abrir programa"
 msgstr ""
 
-#. Menu da bandeja
-#: src/hefesto_dualsense4unix/app/tray.py
+#. Menu da bandeja; Trípode
+#: src/hefesto_dualsense4unix/app/tray.py docs/data/rotulos-do-tripode.csv
 msgid "Sair"
 msgstr ""
 
@@ -9145,4 +9145,1129 @@ msgstr ""
 #. Menu da bandeja
 #: src/hefesto_dualsense4unix/app/tray.py
 msgid "(nenhum perfil)"
+msgstr ""
+
+#. Trípode
+#: docs/data/mapa-da-bancada.csv
+msgid "Vários juntos"
+msgstr ""
+
+#. Trípode
+#: docs/data/mapa-da-bancada.csv
+msgid "Identidade"
+msgstr ""
+
+#. Trípode
+#: docs/data/mapa-da-bancada.csv
+msgid "Luz"
+msgstr ""
+
+#. Trípode
+#: docs/data/mapa-da-bancada.csv
+msgid "Movimento"
+msgstr ""
+
+#. Trípode
+#: docs/data/mapa-da-bancada.csv
+msgid "Cada botão"
+msgstr ""
+
+#. Trípode
+#: docs/data/mapa-da-bancada.csv
+msgid "Ações"
+msgstr ""
+
+#. Trípode
+#: docs/data/mapa-da-bancada.csv
+msgid "Efeitos"
+msgstr ""
+
+#. Trípode
+#: docs/data/mapa-da-bancada.csv
+msgid "Modos"
+msgstr ""
+
+#. Trípode
+#: docs/data/mapa-da-bancada.csv
+msgid "Terminal"
+msgstr ""
+
+#. Trípode
+#: docs/data/mapa-da-bancada.csv
+msgid "Janela"
+msgstr ""
+
+#. Trípode
+#: docs/data/mapa-da-bancada.csv
+msgid "Abas"
+msgstr ""
+
+#. Trípode
+#: docs/data/mapa-da-bancada.csv
+msgid "Bandeja"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Ganho do alto-falante"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Rota do alto-falante"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Volume do alto-falante"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Fone no controle"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Volume do fone"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Mudo do microfone"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Volume do microfone"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Ganho do microfone"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Saída dedicada"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Som pelo rádio"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Cabo e rádio, entrada"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Cabo e rádio, saída"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Cabo e rádio, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Cabo e rádio, taxa"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Dois no rádio"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Vibração simultânea"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Lugar do jogador"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Lugar do jogador, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Lugar do jogador, SN30"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Três ao mesmo tempo"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Carga em degraus"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Bateria no jogo"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Bateria no Hefesto"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Carga em porcentagem"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Troca de botões"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Troca de botões, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Troca de botões, SN30"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Sequência, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Sequência, SN30"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Botão como tecla"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Botão como tecla, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Botão como tecla, SN30"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Botões, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Leitura direta"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Leitura direta, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "PS com R3"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Analógico no cursor"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Gatilhos como mouse"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Analógicos, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Resistência nos dois"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Curso do gatilho"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Curso do gatilho, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Modo dos gatilhos"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Efeitos do aparelho"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Cor do controle"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Crachá do controle"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Leitura do aparelho"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Pareamento"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Pareamento, SN30"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Endereço e tipo"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Endereço e tipo, SN30"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Endereço reserva"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Endereço reserva, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Endereço reserva, SN30"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Número nas luzes"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Brilho das luzes"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Luzes de jogador"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Luzes de jogador, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Leitura das luzes"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Leitura das luzes, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Padrão do driver"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Quinta luz"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Luzes do sistema"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Luzes do sistema, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Luzes do sistema, SN30"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Luz do microfone"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Aviso de modo"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Barra de luz"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Barra solta na partida"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Modo da luz"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Luz que o jogo pede"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Acelerômetro no jogo"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Acelerômetro, SN30"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Giroscópio, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Giroscópio no jogo"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Giroscópio, SN30"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Taxa do giroscópio"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Calibração de fábrica"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Ligar movimento, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Perda de movimento"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "O Hefesto assume"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Big Picture, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Big Picture, SN30"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Soma de verificação"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Descritor do controle"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Queda do rádio"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Queda do rádio, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Queda do rádio, SN30"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Controle genuíno"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Controle genuíno, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Controle genuíno, SN30"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Escada de saída"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Escrita direta"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Escrita direta, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Inventário"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Inventário, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Inventário, SN30"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Limite de comandos"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Dados do rádio, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Posição no jogo, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Posição no jogo, SN30"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão lê estado"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão lê botões"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão lê entradas"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão lê movimento"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão lê bateria"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão lê conexão"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão lê luz"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão lê vibração"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão lê gatilho"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão lê háptica"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão lê perfil"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão lê acessório"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão lê gestos"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão lê som"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão lê microfone"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão lê jogo"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão lê modo"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão lê memória"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão lê tela"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão lê estilo"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão lê volume"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão muda luz"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão muda vibração"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão muda gatilho"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão muda háptica"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão toca som"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão muda luzes"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão muda luz mic"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão muda corpo"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão muda falante"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Extensão muda mira"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Controle aparece"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Controle aparece, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Controle aparece, SN30"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Nova tentativa"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Nova tentativa, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Nova tentativa, SN30"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Religar o controle"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Nº do jogador"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Nº do jogador, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Nº do jogador, SN30"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Rádio econômico, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Rádio econômico, SN30"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Taxa de leitura"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Tipo de rádio"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "USB não dorme"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "USB não dorme, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "USB não dorme, SN30"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Controle mudo"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Controle mudo, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Controle mudo, SN30"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Controle virtual"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Controle virtual, Pro"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Controle virtual, SN30"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Modelo virtual"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Pontos de toque"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Clique do touchpad"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Cursor no touchpad"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Dedos na tela"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Vibração fina"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Vibração por força"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Ligar os motores"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Vibração do jogo"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Clique do L2"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Clique do R2"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Botão do microfone"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Fn esquerdo"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Fn direito"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Traseira esquerda"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Traseira direita"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Touchpad, esquerda"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Touchpad, meio"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Touchpad, direita"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Curso do L2"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Curso do R2"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Analógico esquerdo, X"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Analógico esquerdo, Y"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Analógico direito, X"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Analógico direito, Y"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Giroscópio, X"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Giroscópio, Y"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Giroscópio, Z"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Acelerômetro, X"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Acelerômetro, Y"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Acelerômetro, Z"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "PS + cima"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "PS + baixo"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "PS sozinho"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Calibrar sensores"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Nome do programa"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Controle chega"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Controle sai"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Dois de uma vez"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Volta na mesma porta"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Volta noutra porta"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Troca cabo e rádio"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Controle emudece"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Rádio perde pacote"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Rádio reinicia"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Entrada USB muda"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Som reinicia"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Serviço reinicia"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Serviço cai"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Computador liga"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Conta sai da frente"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Conta volta à frente"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Suspende e volta"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Jogo abre"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Jogo fecha"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Wi-Fi muda"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Instala"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "Desinstala"
 msgstr ""
