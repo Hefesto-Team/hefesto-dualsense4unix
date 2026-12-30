@@ -1615,6 +1615,31 @@ def test_descartes_vem_da_source_e_nao_sao_somados(par) -> None:  # type: ignore
         ponte.parar()
 
 
+@pytest.mark.parametrize("mudo", [False, True])
+def test_o_pedido_do_microfone_sem_voz_em_resposta_se_repete(monkeypatch, mudo) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(bt, "_REARME_S", 0.15)
+    monkeypatch.setattr(bt, "_REARME_MIN_INTERVALO_S", 0.15)
+    pares = [_ParDeSockets() for _ in range(4)]
+    pontes = [_ponte_com(p, _SourceFalsa(), f"1{i}") for i, p in enumerate(pares)]
+    calado = _report_de_input(bt.STATUS_MIC_MUDO if mudo else 0)
+    assert all(ponte.iniciar() for ponte in pontes)
+    try:
+        for _ in range(60):
+            for i, p in enumerate(pares):
+                p.emitir(calado)
+                if i:
+                    p.emitir(_report_de_audio(bytes(bt.MIC_OPUS_LEN)))
+            time.sleep(0.01)
+        assert _esperar_m3(lambda: pontes[0].estatistica().quadros_input == 60)
+        repetidos = [ponte.estatistica().rearmes for ponte in pontes]
+        assert (repetidos[0] == 0) is mudo and _pedidos_de_ligar(pares[0]) == 1 + repetidos[0]
+        assert repetidos[1:] == [0, 0, 0]
+    finally:
+        for ponte, p in zip(pontes, pares, strict=True):
+            ponte.parar()
+            p.fechar()
+
+
 class _SourceComOuvinte(_SourceFalsa):
 
     def __init__(self, estado: str) -> None:
@@ -2236,14 +2261,14 @@ O_FILTRO = microfone_filtrado.entrada_do_filtro(CANAL_CRU)
 NA_VOZ = "jogo-na-voz"
 
 
-def _servidor(*, voz: str | None, ouvem: tuple[tuple[str, bool], ...]):  # type: ignore[no-untyped-def]
+def _servidor(*, voz: str | None, ouvem: tuple[tuple[str, bool], ...], cru: str = "RUNNING"):  # type: ignore[no-untyped-def]
     def pactl(argv: list[str]) -> str:
         if pj.e_lista_json(argv, "source-outputs"):
             return pj.texto(*(
                 pj.fluxo(90 + i, 9 if nome == NA_VOZ else 7, tipo="source", corked=pausado, props={"node.name": nome})
                 for i, (nome, pausado) in enumerate(ouvem)
             ), pj.fluxo(99, 8, tipo="source", props={"node.name": "outra-fonte"}))
-        linhas = [f"7\t{CANAL_CRU}\tPipeWire\ts16le 1ch 48000Hz\tRUNNING"]
+        linhas = [f"7\t{CANAL_CRU}\tPipeWire\ts16le 1ch 48000Hz\t{cru}"]
         if voz is not None:
             nome = microfone_filtrado.nome_da_voz(CANAL_CRU)
             linhas.append(f"9\t{nome}\tPipeWire\tfloat32le 1ch 48000Hz\t{voz}")
@@ -2273,6 +2298,15 @@ def test_o_filtro_da_casa_sozinho_nao_liga_o_microfone_pelo_radio(
         bt.NoDualSenseBT(caminho="/dev/null", uniq="aa:bb:cc:00:00:01", produto=0x0CE6),
         source=source)
     assert ponte._talvez_seguir_a_source(agora=10.0) is liga
+
+
+def test_quem_ja_abriu_o_microfone_conta_com_a_fonte_ainda_parada() -> None:
+    for ouvem, estado in (((("jogo", False),), bt.ESTADO_COM_OUVINTE), ((("jogo", True),), "IDLE"),
+                          (((O_FILTRO, False),), "IDLE")):
+        source = bt.SourceVirtualPipeWire(
+            nome=CANAL_CRU, descricao="Teste", runner=_servidor(voz="IDLE", ouvem=ouvem, cru="IDLE"))
+        source._processo = _Filho()
+        assert source.estado() == estado
 
 
 class _FilhoQueGuarda:
@@ -2389,6 +2423,17 @@ def test_quem_abre_depois_nao_ouve_o_que_foi_dito_antes(ouvintes, lugar) -> None
     assert fonte.escrever(NOVA * QUADRO)
     assert filho.ouviria(VELHA) == 0
     assert filho.ouviria(NOVA) >= 4 * QUADRO
+
+
+def test_a_voz_nao_espera_o_servidor_de_som_responder(ouvintes, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    ouvintes.mudar(0, 1, 2, 3)
+    assert all(fonte.escrever(VELHA * QUADRO) for fonte in ouvintes.fontes)
+    perguntas: list[list[str]] = []
+    monkeypatch.setattr(ouvintes.retrato, "_ler_injetado", perguntas.append)
+    for tipo in ("sources", "source-outputs"):
+        ouvintes.retrato.chegou_aviso(tipo)
+        assert all(fonte.escrever(NOVA * QUADRO) for fonte in ouvintes.fontes)
+    assert perguntas == []
 
 
 @pytest.fixture()

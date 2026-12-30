@@ -17,6 +17,7 @@ import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -764,40 +765,40 @@ class SourceVirtualPipeWire:
         self._disse = False
         self._por_lavar = 0
 
-    def estado(self, ler: Callable[[list[str]], Any] | None = None) -> str | None:
+    def estado(self) -> str | None:
+        from hefesto_dualsense4unix.integrations import microfone_filtrado, porta_do_som
+        from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
+
         if self._processo is None or pactl_mudo():
             return None
-        ler = ler or self.runner
-        saida = ler(["pactl", "list", "sources", "short"])
-        nos = {
-            campos[1].strip(): (campos[0].strip(), campos[_COLUNA_DO_ESTADO].strip())
-            for linha in (saida or "").splitlines()
-            if len(campos := linha.split("\t")) > _COLUNA_DO_ESTADO
-        }
+        nos: dict[str, tuple[str, str]]
+        ler_fluxos: Callable[[], Any]
+        if RETRATO.vivo:
+            nos = {n.nome: (str(n.indice), n.estado) for n in RETRATO.ja_sabidos("sources")}
+            ler_fluxos = partial(RETRATO.ja_sabidos, "source-outputs")
+        else:
+            nos = {
+                campos[1].strip(): (campos[0].strip(), campos[_COLUNA_DO_ESTADO].strip())
+                for linha in (self.runner(["pactl", "list", "sources", "short"]) or "").splitlines()
+                if len(campos := linha.split("\t")) > _COLUNA_DO_ESTADO
+            }
+            ler_fluxos = partial(porta_do_som.ler_fluxos, "source-outputs", self.runner)
         if self.nome not in nos:
             return None
         indice, estado = nos[self.nome]
-        if estado.upper() == ESTADO_COM_OUVINTE and self._so_o_filtro_ouve(indice, nos, ler):
+        voz = nos.get(microfone_filtrado.nome_da_voz(self.nome), ("", ""))[0]
+        ouvem = {
+            f.propriedades.get("node.name")
+            for f in ler_fluxos() or ()
+            if f.alvo in (indice, voz or indice) and not f.corked
+        }
+        da_casa = {microfone_filtrado.entrada_do_filtro(self.nome),
+                   microfone_filtrado.escoadouro_da_voz(self.nome)}
+        if ouvem - da_casa:
+            return ESTADO_COM_OUVINTE
+        if voz and ouvem and estado.upper() == ESTADO_COM_OUVINTE:
             return ESTADO_SEM_OUVINTE
         return estado
-
-    def _so_o_filtro_ouve(
-        self, indice: str, nos: dict[str, tuple[str, str]], ler: Callable[[list[str]], Any]
-    ) -> bool:
-        from hefesto_dualsense4unix.integrations import microfone_filtrado, porta_do_som
-
-        voz = nos.get(microfone_filtrado.nome_da_voz(self.nome))
-        if voz is None:
-            return False
-        ouvem = [
-            f.propriedades.get("node.name")
-            for f in porta_do_som.ler_fluxos("source-outputs", ler) or ()
-            if f.alvo in (indice, voz[0]) and not f.corked
-        ]
-        nossos = (microfone_filtrado.entrada_do_filtro(self.nome),
-                  microfone_filtrado.escoadouro_da_voz(self.nome))
-        return bool(ouvem) and all(nome in nossos for nome in ouvem)
-
 
     def escrever(self, pcm: bytes) -> bool:
         if self._fd is None and not self._abrir_fifo():
@@ -840,7 +841,7 @@ class SourceVirtualPipeWire:
         marca = RETRATO.marca(O_QUE_MUDA_O_OUVINTE)
         if marca != self._marca_do_retrato:
             self._marca_do_retrato = marca
-            estado = self.estado(RETRATO.responder)
+            estado = self.estado()
             self._sem_ninguem = estado is not None and estado.upper() != ESTADO_COM_OUVINTE
             if self._sem_ninguem:
                 self._aviso_de_quem_saiu = RETRATO.avisado_em("source-outputs")
@@ -1203,6 +1204,8 @@ class PonteMicBluetooth:
             if not raw:
                 return
             self._processar(raw)
+            if self._stats.mudo is not True:
+                self._talvez_rearmar()
 
     def _dormir_sem_ouvinte(self, fd: int) -> bool:
         from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO

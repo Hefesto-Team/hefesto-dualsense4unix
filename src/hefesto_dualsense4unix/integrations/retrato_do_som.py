@@ -10,7 +10,7 @@ import threading
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Final
+from typing import Any, Final
 
 from hefesto_dualsense4unix.integrations.porta_do_som import (
     FORMATO_JSON,
@@ -507,10 +507,16 @@ class RetratoDoSom:
                     self._avisar({tipo})
                 if precisa and tipo == "source-outputs":
                     self._ja_se_sabe_quem_chegou(inicio)
+        return self._texto_guardado(tipo)
+
+    def _texto_guardado(self, tipo: str) -> str | None:
         with self._trava:
-            if tipo in self._duvida:
-                return None
-            return self._textos.get(tipo)
+            return None if tipo in self._duvida else self._textos.get(tipo)
+
+    def ja_sabidos(self, tipo: str) -> tuple[Any, ...]:
+        texto = self._texto_guardado(tipo)
+        valor = None if texto is None else self._analisar(tipo, texto)
+        return valor if isinstance(valor, tuple) else ()
 
     def _ja_analisado(self, tipo: str) -> tuple[int, tuple[int, object] | None]:
         with self._trava:
