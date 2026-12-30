@@ -131,6 +131,7 @@ class CoopManager:
     _nascendo: tuple[str, _SecondaryPlayer | None, Any] | None = None
     _instalando: tuple[str, _SecondaryPlayer | None, Any, Any] | None = None
     _p1_que_nasce: Any = None
+    _p1_cede_desde: float | None = None
     _descobrindo: bool = False
     _redescobrir: bool = False
     _pedido_dos_nos: tuple[bool, str | None] = (False, None)
@@ -789,12 +790,16 @@ class CoopManager:
     def _flavor(self) -> str:
         from hefesto_dualsense4unix.integrations.uinput_gamepad import normalize_flavor
 
+        if self._p1_que_nasce is not None:
+            return normalize_flavor(self._p1_que_nasce.key)
         cfg = getattr(self._daemon, "config", None)
         return normalize_flavor(getattr(cfg, "gamepad_flavor", None))
 
     def _caminho(self) -> str | None:
         from hefesto_dualsense4unix.integrations.virtual_pad import normalizar_caminho
 
+        if self._p1_que_nasce is not None:
+            return normalizar_caminho(self._p1_que_nasce.caminho_pedido)
         cfg = getattr(self._daemon, "config", None)
         return normalizar_caminho(getattr(cfg, "gamepad_caminho", None))
 
@@ -1201,6 +1206,7 @@ class CoopManager:
 
     def pedir_o_p1(self, contexto: Any) -> None:
         self._largar_o_p1_que_nasce(no_lugar_de=contexto)
+        self._p1_cede_desde = None
         self._fila_do_nascimento = (_CHAVE_DO_P1, *self._fila_do_nascimento)
         self._andar_a_fila()
 
@@ -1300,6 +1306,15 @@ class CoopManager:
                     self._p1_que_nasce = None
                     self._fila_do_nascimento = tuple(resto)
                     continue
+                na_frente = self._quem_nasce_antes_do_p1()
+                if na_fila := [c for c in resto if c in na_frente]:
+                    self._fila_do_nascimento = (
+                        *self._na_ordem_da_carta(na_fila),
+                        *(c for c in self._fila_do_nascimento if c not in na_fila),
+                    )
+                    continue
+                if na_frente and self._o_p1_cede_a_vez(na_frente):
+                    return
                 contexto.pedido = fio.pedir(
                     contexto.key, identity=contexto.identity, **contexto.kwargs
                 )
@@ -1320,6 +1335,39 @@ class CoopManager:
             self._nascendo = (chave, jogador, fio.pedir(flavor, identity=chave, **kwargs))
             self._fila_do_nascimento = tuple(resto)
             return
+
+    def _quem_nasce_antes_do_p1(self) -> list[str]:
+        carta = self._carta_da_chave(_CHAVE_DO_P1)
+        if carta is None:
+            return []
+        faltam = [
+            chave for chave, jogador in self._players.items()
+            if jogador.vpad is None and not jogador.cedido_ao_primario
+            and jogador.reader.grab_state != "failed"
+        ]
+        faltam += [
+            chave for chave in self._de_fora_na_mesa()
+            if chave not in self._players and self._esconderijo.get(chave) is not False
+        ]
+        return [
+            chave for chave in faltam
+            if (n := self._numero_da_carta(chave)) is not None and n < carta
+        ]
+
+    def _o_p1_cede_a_vez(self, na_frente: list[str]) -> bool:
+        if self._jogo_com_a_autoridade():
+            return False
+        agora = time.monotonic()
+        if self._p1_cede_desde is None:
+            self._p1_cede_desde = agora
+            self._adiantar_a_passada()
+            logger.info("coop_p1_cede_a_vez", na_frente=sorted(na_frente))
+        elif agora - self._p1_cede_desde >= ESPERA_PELA_ORDEM_S:
+            logger.info("coop_p1_nao_esperou", na_frente=sorted(na_frente))
+            return False
+        if self._retry_spawn:
+            self._adiantar_a_passada()
+        return True
 
     def _entregar(self, chave: str, jogador: _SecondaryPlayer | None, pedido: Any) -> None:
         if chave == _CHAVE_DO_P1:
@@ -1677,10 +1725,7 @@ class CoopManager:
             if self._camada_coop:
                 self._publicar_camada_coop({})
             return
-        padroes = {
-            mac: player_led_pattern(numero)
-            for mac, numero in self.numeros_de_jogador().items()
-        }
+        padroes = self._luzes_dos_dualsense()
         if self._publicar_camada_coop(padroes):
             return
         from hefesto_dualsense4unix.core import sysfs_leds
@@ -1692,6 +1737,13 @@ class CoopManager:
             if self._o_led_acendeu(mac, nodes.get(mac), bits):
                 self._leds_overridden = True
         self._led_indisponivel &= frozenset(padroes)
+
+    def _luzes_dos_dualsense(self) -> dict[str, tuple[bool, bool, bool, bool, bool]]:
+        return {
+            mac: player_led_pattern(numero)
+            for mac, numero in self.numeros_de_jogador().items()
+            if not self._e_externo(mac)
+        }
 
     def _alvos_de_numeracao(self) -> list[tuple[str, int]]:
         alvos: list[tuple[str, int]] = []
@@ -1755,9 +1807,16 @@ class CoopManager:
                     return bruto
         return self._numero_do_de_fora(identity)
 
+    def _de_fora_na_mesa(self) -> list[str]:
+        if self._nos_vistos is not None:
+            return list(self._nos_vistos.de_fora)
+        conectados = getattr(
+            getattr(self._daemon, "external_registry", None), "snapshot_connected", None
+        )
+        return sorted(conectados()) if callable(conectados) else []
+
     def _numero_do_de_fora(self, identity: str) -> int | None:
-        vistos = self._nos_vistos[1] if self._nos_vistos is not None else {}
-        if identity not in vistos and not self._e_externo(identity):
+        if identity not in self._de_fora_na_mesa() and not self._e_externo(identity):
             return None
         registro = getattr(self._daemon, "external_registry", None)
         numero: Any = None
@@ -2688,8 +2747,7 @@ class CoopManager:
         ctrl = getattr(self._daemon, "controller", None)
         if not callable(getattr(ctrl, "set_coop_outputs", None)):
             return False
-        numeros = self.numeros_de_jogador()
-        padroes = {mac: player_led_pattern(numero) for mac, numero in numeros.items()}
+        padroes = self._luzes_dos_dualsense()
         if padroes == self._camada_coop:
             return False
         from hefesto_dualsense4unix.daemon.battery_journal import mascarar_endereco
@@ -2697,7 +2755,7 @@ class CoopManager:
         diario = logger.info if escrever else logger.debug
         diario(
             "coop_numero_repintado" if escrever else "coop_numero_republicado",
-            numeros={mascarar_endereco(m): n for m, n in numeros.items()},
+            numeros={mascarar_endereco(m): n for m, n in self.numeros_de_jogador().items()},
         )
         return self._publicar_camada_coop(padroes, escrever=escrever)
 

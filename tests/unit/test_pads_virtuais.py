@@ -6908,6 +6908,114 @@ def test_o_de_fora_tem_um_numero_so_na_luz_no_nome_e_na_ordem(
     assert [mgr._carta_da_chave(c) for _lugar, c in sorted(mgr._mesa_do_jogo.items())] == [1, 2, 3]
 
 
+O_P1_CEDE_A_VEZ = "D-3012-O-P1-CEDE-A-VEZ-A-QUEM-VEM-ANTES-NA-CARTA"
+SO_OS_DUALSENSE = "D-3012-A-LUZ-DO-CO-OP-E-SO-DOS-DUALSENSE"
+
+
+class _MesaDaCarta:
+    def __init__(self, monkeypatch, *, barramento = "usb", chega = True, segura = True):
+        self.ds, self.ext = id_mod.ControllerIdentityRegistry(), ExternalIdentityRegistry()
+        self.ds.set_external_reserve_provider(lambda: set(self.ext.snapshot().values()))
+        luz = bp.PyDualSenseController()
+        luz.set_auto_output_provider(id_mod.make_auto_output_provider(self.ds))
+        luz._handles = {mac: SimpleNamespace(
+            conType=SimpleNamespace(name="USB_01"), light=DSLight(), audio=DSAudio(),
+            writeReport=len) for mac in (P1, P2)}
+        self.daemon = daemon = _daemon(_Broker())
+        daemon.controller.set_coop_outputs = luz.set_coop_outputs
+        daemon.identity_registry, daemon.external_registry = self.ds, self.ext
+        daemon._gamepad_device = None
+        daemon._coop_adiantado = False
+        daemon._fio_de_nascimento = virtual_pad.FioDeNascimento()
+        self.mgr = daemon._coop_manager = CoopManager(daemon)
+        self.mgr._fio_do_laco = threading.get_ident()
+        self.nascidos: list[tuple[str, int, str, str]] = []
+        self.agora = 1000.0
+        coop_mod.calibration_cache(daemon)[P2] = b"\x05" + bytes(40)
+        pro = {**_entry(":".join(re.findall("..", PRO)), HIDRAW_DO_PRO, NO_DO_PRO),
+               "bus": barramento}
+        monkeypatch.setattr(er_mod, "discover_external_gamepads", lambda: [dict(pro)])
+        monkeypatch.setattr(coop_mod.time, "monotonic", lambda: self.agora)
+        monkeypatch.setattr(virtual_pad, "make_virtual_pad", self._nasce)
+        monkeypatch.setattr(gamepad_mod, "instalar_o_p1", self._instala)
+        if not chega:
+            monkeypatch.setattr(coop_mod, "externos_que_ganham_virtual", lambda _fechados: {})
+        if not segura:
+            monkeypatch.setattr(_Leitor, "set_grab", lambda leitor, _grab: setattr(
+                leitor, "grab_state", "held" if leitor.target_uniq != PRO else "pending") or True)
+        ExternalLedSync(daemon, self.ext).tick(now=0.0)
+        self.ds.sync_connected([P1, P2])
+
+    def _nasce(self, flavor, *, identity: str, player: int, caminho, **_kw: Any) -> _Vpad:
+        self.nascidos.append((identity, player, flavor, caminho))
+        pad = _Vpad(identity)
+        pad.flavor = flavor
+        return pad
+
+    def _instala(self, daemon, pad, contexto, _ms) -> None:
+        daemon._gamepad_device = pad
+        daemon.config.gamepad_flavor = daemon.config.gamepad_caminho = contexto.key
+
+    def escolhe(self, mascara) -> None:
+        self.mgr.pedir_o_p1(OP1QueNasce(
+            key=mascara, flavor=mascara, identity=P1, mascara_do_p1=mascara, caminho=None,
+            caminho_pedido=mascara, caminho_e_escolha=False, origin="manual", carta=2,
+            kwargs={"player": coop_mod.numero_do_nome_do_primario(self.daemon),
+                    "caminho": mascara}))
+
+    def anda(self, quantos: int, passos: int = 300) -> list[tuple[str, int, str, str]]:
+        for _ in range(passos):
+            self.mgr.forward_all()
+            if self.daemon._coop_adiantado:
+                self.daemon._coop_adiantado = False
+                self.mgr.sync()
+            if len(self.nascidos) >= quantos and not self.mgr._falta_um_pad():
+                break
+            time.sleep(0.002)
+        return self.nascidos
+
+
+@pytest.mark.usefixtures("_hermetico")
+@pytest.mark.parametrize("barramento", ["usb", "bluetooth"], ids=["cabo", "rádio"])
+@pytest.mark.parametrize(("antes", "mascara"), [("xbox", "dualsense"), ("dualsense", "xbox")])
+def test_o_de_fora_com_a_carta_1_nasce_antes_do_p1_e_ninguem_se_recria(
+    monkeypatch, mesa_v2, antes, mascara, barramento
+):
+    mesa = _MesaDaCarta(monkeypatch, barramento=barramento)
+    mesa.daemon.config.gamepad_flavor = mesa.daemon.config.gamepad_caminho = antes
+    esperado = [(q, n, mascara, mascara) for n, q in enumerate((PRO, P1, P2), 1)]
+    try:
+        with structlog.testing.capture_logs() as diario:
+            mesa.escolhe(mascara)
+            assert mesa.anda(3) == esperado, O_P1_CEDE_A_VEZ
+            for _ in range(3):
+                mesa.ds.sync_connected([P1, P2])
+                mesa.agora += 2.0
+                mesa.mgr.sync()
+                mesa.mgr.forward_all()
+    finally:
+        mesa.daemon._fio_de_nascimento.parar()
+    assert mesa.nascidos == esperado
+    assert "coop_ordem_recriada" not in [linha["event"] for linha in diario]
+    assert set(mesa.ds.snapshot()) == {P1, P2}, SO_OS_DUALSENSE
+    assert mesa.mgr.numeros_de_jogador() == {PRO: 1, P1: 2, P2: 3}
+
+
+@pytest.mark.usefixtures("_hermetico")
+@pytest.mark.parametrize("quem", ["não_chega", "não_segura", "jogo_aberto"])
+def test_o_p1_nao_espera_quem_nao_vem(monkeypatch, mesa_v2, quem):
+    mesa = _MesaDaCarta(monkeypatch, chega=quem != "não_chega", segura=quem != "não_segura")
+    monkeypatch.setattr(mesa.mgr, "_jogo_com_a_autoridade", lambda: quem == "jogo_aberto")
+    try:
+        mesa.escolhe("dualsense")
+        if quem == "não_segura":
+            assert mesa.anda(1, passos=20) == []
+            mesa.agora += coop_mod.ESPERA_PELA_ORDEM_S
+        assert mesa.anda(1)[0] == (P1, 2, "dualsense", "dualsense")
+    finally:
+        mesa.daemon._fio_de_nascimento.parar()
+
+
 MAC_SINTETIZADO = "02:fe:00:20:09:03"
 
 

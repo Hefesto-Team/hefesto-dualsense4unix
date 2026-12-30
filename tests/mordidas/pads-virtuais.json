@@ -1772,6 +1772,69 @@
    "de": "                    from hefesto_dualsense4unix.daemon.connection import publicar_a_borda\n\n                    publicar_a_borda(self, EventTopic.CONTROLLER_DISCONNECTED, queda)\n",
    "para": "                    self.bus.publish(EventTopic.CONTROLLER_DISCONNECTED, queda)\n",
    "antigos": []
+  },
+  {
+   "o_que": "o controle de fora entra na camada de luz dos DualSense e ganha outro número (D-3012-A-LUZ-DO-CO-OP-E-SO-DOS-DUALSENSE)",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "            for mac, numero in self.numeros_de_jogador().items()\n            if not self._e_externo(mac)\n",
+   "para": "            for mac, numero in self.numeros_de_jogador().items()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o P1 nasce sem ceder a vez a quem vem antes na carta (D-3012-O-P1-CEDE-A-VEZ-A-QUEM-VEM-ANTES-NA-CARTA)",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "                na_frente = self._quem_nasce_antes_do_p1()\n",
+   "para": "                na_frente: list[str] = []\n",
+   "antigos": []
+  },
+  {
+   "o_que": "quem vem antes do P1 fica atrás dele na fila e os dois esperam o prazo",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "                if na_fila := [c for c in resto if c in na_frente]:\n",
+   "para": "                if na_fila := [c for c in resto if c in ()]:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "quem nasce antes do P1 veste o modo de antes",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "            return normalize_flavor(self._p1_que_nasce.key)\n",
+   "para": "            pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o P1 espera para sempre quem nunca segura o nó",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "        elif agora - self._p1_cede_desde >= ESPERA_PELA_ORDEM_S:\n",
+   "para": "        elif agora < self._p1_cede_desde:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "com o jogo aberto, o P1 espera quem ainda não chegou",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "        if self._jogo_com_a_autoridade():\n            return False\n        agora = time.monotonic()\n",
+   "para": "        agora = time.monotonic()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o P1 que cede a vez não adianta a passada e espera o relógio do co-op",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "            self._p1_cede_desde = agora\n            self._adiantar_a_passada()\n",
+   "para": "            self._p1_cede_desde = agora\n",
+   "antigos": []
+  },
+  {
+   "o_que": "com o co-op recém-ligado, ninguém pergunta ao registro quem é de fora",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "        return sorted(conectados()) if callable(conectados) else []\n",
+   "para": "        return []\n",
+   "antigos": []
+  },
+  {
+   "o_que": "quem nasce antes do P1 segue o caminho de antes",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "            return normalizar_caminho(self._p1_que_nasce.caminho_pedido)\n",
+   "para": "            pass\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -1785,7 +1848,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 796390,
-  "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras). Ainda em 26/12, o comando de rádio no desenho que o SDL escreve (728 127 letras) e a régua do apoio do broker que não lê a função HID da máquina. E o teste do diário que guarda o começo do comando estranho do jogo.; 26/12/2026: os testes do modo pedido, que se publica a caminho e só se avisa quando chega, e os cliques e o Freestyle dados no meio do nascimento; 26/12/2026: os testes de quem conta na volta do modo, do ambiente que não esconde o pad de outra máscara, do físico sem esconderijo e do retrato da trava que não lê o disco 26/12/2026: a sobra da ligação anterior, o módulo que não responde e o pad que cai ao nascer (743 804 letras).; 26/12/2026: os testes do nó trocado, do atalho e da permissão que o broker dá ao hidraw do pad e do físico à vista com o broker parado; 26/12/2026: os testes da ordem dos quatro pads quando um é largado ao nascer e da descida dele com o jogo aberto Em 27/12/2026, os testes da saída que o Proton cria para o físico.; Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (772304 letras). Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (773110 letras).; 26/12/2026: os testes da ordem dos quatro pads quando um é largado ao nascer e da descida dele com o jogo aberto Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (772304 letras). Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (774353 letras). Em 27/12/2026, a régua da passada atrasada que não cala quem já ouve o nó novo (775813 letras). Ainda em 27/12/2026, as réguas da queda vista tarde (776905 letras). Ainda em 27/12/2026, a régua de quem já voltou e não se estaciona (778018 letras).; 26/12/2026: os testes da ordem dos quatro pads quando um é largado ao nascer e da descida dele com o jogo aberto Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (772304 letras). Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (774353 letras). Em 27/12/2026, a régua da espera do pad recusado por falta de sessão. Em 28/12/2026, as réguas do número dado com o controle fora e o jogo aberto, e a do lugar trocado que espera o pad nascer (787399 letras). Em 28/12, a régua da repintura de outro fio que não entra no meio da troca de lugares pedida pela tela (788 858 letras). Em 29/12, as réguas dos dois números trocados em seguida com um controle fora (793084 letras). Ainda em 29/12, a régua do toque do Edge solto na parada do serviço (796390 letras)."
+  "valor": 801720,
+  "porque": "os testes do número do controle de fora e da espera dentro do prazo; os testes do cabo que carrega e não sobe, de P1 a P4 e em cada máscara Em 26/12, as réguas do comando do jogo que chega no formato do rádio e do pad que segue falando com o jogo aberto (727 811 letras). Ainda em 26/12, o comando de rádio no desenho que o SDL escreve (728 127 letras) e a régua do apoio do broker que não lê a função HID da máquina. E o teste do diário que guarda o começo do comando estranho do jogo.; 26/12/2026: os testes do modo pedido, que se publica a caminho e só se avisa quando chega, e os cliques e o Freestyle dados no meio do nascimento; 26/12/2026: os testes de quem conta na volta do modo, do ambiente que não esconde o pad de outra máscara, do físico sem esconderijo e do retrato da trava que não lê o disco 26/12/2026: a sobra da ligação anterior, o módulo que não responde e o pad que cai ao nascer (743 804 letras).; 26/12/2026: os testes do nó trocado, do atalho e da permissão que o broker dá ao hidraw do pad e do físico à vista com o broker parado; 26/12/2026: os testes da ordem dos quatro pads quando um é largado ao nascer e da descida dele com o jogo aberto Em 27/12/2026, os testes da saída que o Proton cria para o físico.; Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (772304 letras). Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (773110 letras).; 26/12/2026: os testes da ordem dos quatro pads quando um é largado ao nascer e da descida dele com o jogo aberto Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (772304 letras). Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (774353 letras). Em 27/12/2026, a régua da passada atrasada que não cala quem já ouve o nó novo (775813 letras). Ainda em 27/12/2026, as réguas da queda vista tarde (776905 letras). Ainda em 27/12/2026, a régua de quem já voltou e não se estaciona (778018 letras).; 26/12/2026: os testes da ordem dos quatro pads quando um é largado ao nascer e da descida dele com o jogo aberto Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (772304 letras). Em 26/12/2026, as réguas do lugar de quem cai logo que o jogo abre e da entrada de quem volta (774353 letras). Em 27/12/2026, a régua da espera do pad recusado por falta de sessão. Em 28/12/2026, as réguas do número dado com o controle fora e o jogo aberto, e a do lugar trocado que espera o pad nascer (787399 letras). Em 28/12, a régua da repintura de outro fio que não entra no meio da troca de lugares pedida pela tela (788 858 letras). Em 29/12, as réguas dos dois números trocados em seguida com um controle fora (793084 letras). Ainda em 29/12, a régua do toque do Edge solto na parada do serviço (796390 letras). Em 30/12, as réguas do P1 que cede a vez a quem vem antes na carta e de quem nunca chega (801720 letras)."
  }
 }
