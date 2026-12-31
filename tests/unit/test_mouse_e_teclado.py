@@ -3994,12 +3994,13 @@ def _supressao_de_verdade(servico: Any, monkeypatch: pytest.MonkeyPatch, *, perf
     servico._native_mode = servico._acessivel_suspenso = False
     servico._emulation_suppressed = servico._suppress_from_profile = perfil
     servico._supressao_do_perfil_pede = perfil
+    servico._maquina = {"gestos": {ag.GESTO_DE_SEGURAR: {"faz": ag.SUSPENDER}}}
     servico._supressao_de_jogo_a_soltar = False
 
 
 @pytest.mark.parametrize("perfil", [False, True], ids=["sem-modo-jogo", "modo-jogo-do-perfil"])
 @pytest.mark.parametrize("modo", ["dualsense", "xbox", "navegacao"])
-@pytest.mark.parametrize("saida", [hotkey.GESTO_DA_SAIDA, "ps_options"])
+@pytest.mark.parametrize("saida", [ag.GESTO_DE_SEGURAR, "ps_options"])
 def test_a_saida_de_emergencia_cala_o_motor_e_o_gesto_de_novo_o_devolve(
     cena: _Cena, monkeypatch: pytest.MonkeyPatch, saida: str, modo: str, perfil: bool,
 ) -> None:
@@ -4007,7 +4008,7 @@ def test_a_saida_de_emergencia_cala_o_motor_e_o_gesto_de_novo_o_devolve(
     servico = cena.servico
     _supressao_de_verdade(servico, monkeypatch, perfil=perfil)
     atos = hotkey._AtosDoGesto(servico)
-    gesto = atos.saida if saida == hotkey.GESTO_DA_SAIDA else atos.callback(saida)
+    gesto = atos.saida if saida == ag.GESTO_DE_SEGURAR else atos.callback(saida)
     _segurando(cena)
     gesto()
     assert servico._emulation_suppressed, f"{saida} não suspendeu"
@@ -6856,7 +6857,7 @@ def test_o_de_fabrica_e_o_ato_de_antes(atendentes: dict[str, list[Any]]) -> None
     mgr = d._hotkey_manager
     assert set(mgr._combos_configurados()) == {
         g.nome_no_gerente for c, g in ag.TODOS_OS_GESTOS.items()
-        if c != ag.GESTO_DO_PS and ag.de_fabrica(c)
+        if c not in ag.DO_PS_SOZINHO and ag.de_fabrica(c)
         and ag.PADRAO[c] != ag.TRAVAR_A_NAVEGACAO}, "sem a janela na frente, a trava não cala botão"
     feitos = []
     for gesto in ("ps_cima", "ps_baixo", "ps_r3"):
@@ -7283,6 +7284,67 @@ def test_o_ps_sozinho_so_age_sem_jogo_e_de_fabrica_abre_o_hefesto(
         mgr.observe([], now=0.1, de=mac)
         assert gesto.esperar(5.0)
         assert abertas == (faz if jogo == "fechado" else []), (modo, jogo, sexto, mac)
+
+
+def _segurou(d: Any, de: str) -> None:
+    hotkey.start_hotkey_manager(d)
+    mgr = d._hotkey_manager
+
+    async def _cena() -> None:
+        _segurar(mgr, 2.2, de=de)
+        for _ in range(3):
+            assert await asyncio.to_thread(
+                mgr.on_saida.__self__._fio(ag.GESTO_DE_SEGURAR).esperar, 5.0)
+            await asyncio.sleep(0.01)
+
+    asyncio.run(_cena())
+
+
+@pytest.mark.parametrize("modo", list(MODOS))
+@pytest.mark.parametrize("gestos, feito", [
+    ({}, "abrir"), ({"ps": {"faz": "nada"}}, "abrir"),
+    ({"ps_segurado": {"faz": ag.SUSPENDER}}, "suspender"),
+    ({"ps_segurado": {"faz": ag.PERFIL_SEGUINTE}}, "perfil+"),
+    ({"ps_segurado": {"faz": ag.ABRIR_A_STEAM}}, "steam"), ({"ps_segurado": {"faz": ag.NADA}}, None)])
+def test_o_ps_segurado_faz_a_escolha_da_tabela(
+        atendentes: dict[str, list[Any]], modo: str, gestos: dict[str, Any], feito: str | None) -> None:
+    for mac, _via, _n in CONTROLES:
+        d = _daemon_k18(gestos)
+        d.config.__dict__.update(MODOS[modo])
+        atendentes["chamou"].clear()
+        _segurou(d, mac)
+        nomes = [n for n, _ in (*atendentes["chamou"], *d.chamados)]
+        assert nomes == ([feito] if feito else []), (
+            "D-3012-O-PS-SEGURADO-E-GESTO-DA-TABELA-E-NASCE-EM-ABRIR-O-HEFESTO", modo, gestos, mac)
+
+
+@pytest.mark.parametrize("jogo", ["com_autoridade", "vivo_sem_autoridade", "nativo"])
+@pytest.mark.parametrize("faz, age", [
+    (ag.ABRIR_O_HEFESTO, False), (ag.PERFIL_SEGUINTE, False), (ag.SUSPENDER, True), (ag.MODO_SEGUINTE, True)])
+def test_com_o_jogo_aberto_o_ps_segurado_so_faz_a_saida(
+        atendentes: dict[str, list[Any]], monkeypatch: pytest.MonkeyPatch, jogo: str, faz: str,
+        age: bool) -> None:
+    autoridade, appid = JOGOS.get(jogo, ("daemon", None))
+    monkeypatch.setattr(autoswitch, "jogo_do_wrapper_vivo", lambda **_k: appid)
+    d = _daemon_k18({"ps_segurado": {"faz": faz}}, autoridade=autoridade)
+    d._native_mode = jogo == "nativo"
+    _segurou(d, CONTROLES[1][0])
+    agiu = bool(atendentes["chamou"] or d.chamados)
+    assert agiu is (age and (jogo != "nativo" or faz == ag.MODO_SEGUINTE)), (
+        "D-3112-COM-O-JOGO-ABERTO-O-PS-SEGURADO-SO-FAZ-A-SAIDA")
+
+
+def test_o_ps_segurado_se_guarda_no_computador_e_nao_vira_combo() -> None:
+    antigo = mq.MaquinaConfig.model_validate({"gestos": {"ps": {"faz": "nada", "tecla": "KEY_F11"}}})
+    assert ag.tabela(antigo)["ps_segurado"].faz == ag.ABRIR_O_HEFESTO
+    assert ag.tabela(antigo)["ps"].tecla == "KEY_F11"
+    assert "ps_segurado" not in ag.combos_ativos(antigo) and ag.botao_livre(antigo, "square")
+    ponte = _PonteDoDaemon(_daemon_k18())
+    _clicar(ponte, "ps_segurado", ag.SUSPENDER)
+    assert _pintar()["faz-ps_segurado"] == ag.SUSPENDER and _o_ps_pintado() == ag.ABRIR_O_HEFESTO
+    for torto in ({"faz": "nada", "removido": True}, {"faz": "nada", "tecla": "KEY_F1"}):
+        with pytest.raises(ValueError):
+            mq.MaquinaConfig.model_validate({"gestos": {"ps_segurado": torto}})
 
 
 @pytest.mark.parametrize("legado, declarado, faz", [

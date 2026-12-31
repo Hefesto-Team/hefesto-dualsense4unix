@@ -239,6 +239,34 @@
       "de": "token not in acoes.ACOES and token not in ag.ACOES",
       "para": "token not in acoes.ACOES",
       "antigos": []
+    },
+    {
+      "o_que": "na lista do PS, abrir uma seção fecha a outra",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba06.py",
+      "de": "sec.classList.toggle('ab', i === q);",
+      "para": "if (i === q) sec.classList.add('ab');",
+      "antigos": []
+    },
+    {
+      "o_que": "a escolha em Segurar chega ao serviço",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba06.py",
+      "de": "          lista.dispatchEvent(new Event('change', {bubbles: true}));\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o quadro sem Uso geral não apaga a linha do PS",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba06.py",
+      "de": ".bt2 tr:not([data-linha=\"ps\"]) td > *",
+      "para": ".bt2 td > *",
+      "antigos": []
+    },
+    {
+      "o_que": "a navegação pelo controle entra na lista do PS",
+      "arquivo": "src/hefesto_dualsense4unix/interface/aba06.py",
+      "de": "l2 = novo('div', 'l2', 'dialog');",
+      "para": "l2 = novo('div', 'l2', 'group');",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

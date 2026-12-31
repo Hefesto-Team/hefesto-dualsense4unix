@@ -521,3 +521,52 @@ def test_a_tecla_do_ps_fora_da_lista_ganha_a_propria_opcao(mod) -> None:
     assert bloco() is None
     assert mq.gravar_maquina({"gestos": {"ps": {"faz": "nada", "tecla": "KEY_LEFTALT+KEY_F4"}}})
     assert 'value="KEY_LEFTALT+KEY_F4"' in str(bloco())
+
+
+O_PS_FALA = r"""(function(){
+  const s = q => document.querySelector(q);
+  window.__pedidos = window.__pedidos || [];
+  if (!window.__ouvindo) {
+    window.__ouvindo = true;
+    document.addEventListener('change', e => window.__pedidos.push([e.target.dataset.gesto, e.target.dataset.linha, e.target.value]));
+  }
+  const tecla = k => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}));
+  FAZ
+  const secoes = [...document.querySelectorAll('.l2 .sec')];
+  return JSON.stringify({campo: s('#ps2').innerText.replace(/\s+/g, ' ').trim(),
+    aberto: s('#ps2').getAttribute('aria-expanded'), dica: s('#ps2').dataset.dica || '',
+    abertas: secoes.filter(x => x.querySelector('.rol').getClientRects().length).map(x => x.firstChild.innerText.replace(/\s+/g, ' ').trim()),
+    segurar: secoes.length ? [...secoes[1].querySelectorAll('.op')].map(b => b.value) : [],
+    foco: document.activeElement.id || document.activeElement.value || '',
+    apaga: ['ps', 'cross'].map(l => getComputedStyle([...s('tr[data-linha="' + l + '"]').querySelectorAll('td > *')].pop()).opacity),
+    rola: document.scrollingElement.scrollHeight - innerHeight, pedidos: window.__pedidos});
+})()"""
+
+
+@pytest.mark.parametrize("vista", [(1212, 809), (606, 404)])
+def test_a_lista_do_ps_tem_tocar_e_segurar_e_abrir_uma_fecha_a_outra(vista: tuple[int, int]) -> None:
+    from hefesto_dualsense4unix.core import acoes_do_gesto as ag
+    from hefesto_dualsense4unix.interface import hefesto_vivo, onde
+    from tests.unit.apoio_a_conexoes_cabe_na_tela import _no_webkit
+
+    segurar = "document.querySelectorAll('.l2 .cab')[1].click();"
+    passos = [O_PS_FALA.replace("FAZ", faz) for faz in (
+        "", "s('#ps2').click();", segurar,
+        "s('.l2 .sec.ab .op[value=\"suspender_mouse_e_teclado\"]').click();",
+        "tecla('Escape');", "tecla('ArrowDown');", "tecla('Home');", "tecla('End'); tecla('a');",
+        "tecla('Escape'); s('.nav2').dataset.quem = 'nenhum';", "")]
+    ler = hefesto_vivo.NAV_INSTALAR + hefesto_vivo.NAV_LER
+    lidos = _no_webkit(onde.PUBLICADO / "06-navegacao.html", vista, [*passos[:3], ler, *passos[3:]])
+    fechado, tocar, segurado, controle, escolhido, esc, teclado, inicio, letra, _sai, sem_uso = lidos
+    porque = "D-3012-O-PS-SEGURADO-E-GESTO-DA-TABELA-E-NASCE-EM-ABRIR-O-HEFESTO"
+    assert fechado["campo"] == "Abrir o Hefesto Segurar Abrir o Hefesto" and fechado["abertas"] == [], porque
+    assert [tocar["abertas"], segurado["abertas"]] == [["Tocar Abrir o Hefesto ▾"], ["Segurar Abrir o Hefesto ▾"]]
+    assert segurado["segurar"] == list(ag.ACOES), "Segurar traz as ações dos outros gestos"
+    assert [controle["popup"], len(controle["caixas"])] == [True, 2 + len(ag.ACOES)], "o controle sai da lista"
+    assert escolhido["pedidos"] == [["acao-do-gesto", ag.GESTO_DE_SEGURAR, ag.SUSPENDER]]
+    assert escolhido["campo"] == "Abrir o Hefesto Segurar Suspender mouse e teclado"
+    assert [esc["aberto"], esc["foco"], teclado["aberto"]] == ["false", "ps2", "true"]
+    assert [inicio["foco"], letra["foco"][:6]] == ["ps2-tocar", "abrir_"]
+    assert ("Suspender mouse e teclado" in escolhido["dica"]) is (vista[0] < 1000), "o texto cortado sumiu"
+    assert sem_uso["apaga"] == ["1", "0.35"], "o quadro sem Uso geral apagou a linha do PS"
+    assert max(x["rola"] for x in lidos if "rola" in x) <= max(0, fechado["rola"])

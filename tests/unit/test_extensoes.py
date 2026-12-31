@@ -15641,6 +15641,7 @@ def test_o_ps_segurado_ate_a_saida_deixa_a_extensao_desligada(lugares, monkeypat
     opcoes.guardar(manifesto, "ligada", False, lugares)
     servico.esperar_os_atalhos()
     suspensos = []
+    servico.daemon._maquina = {"gestos": {"ps_segurado": {"faz": "suspender_mouse_e_teclado"}}}
     servico.daemon.set_emulation_suppressed = lambda *a, **k: suspensos.append(True)
 
     async def corrida():
@@ -15649,10 +15650,7 @@ def test_o_ps_segurado_ate_a_saida_deixa_a_extensao_desligada(lugares, monkeypat
         await servico.apertar(P2_E48, "ps", 1.0)
         return depois_da_saida, paradas, servico.chave()
 
-    depois_da_saida, paradas, depois_de_1_s = asyncio.run(corrida())
-    assert suspensos == [True]
-    assert depois_da_saida is False and paradas == [MOD_E48]
-    assert depois_de_1_s is True
+    assert asyncio.run(corrida()) == (False, [MOD_E48], True) and suspensos == [True]
 
 
 def test_dois_atalhos_no_mesmo_botao_vale_o_da_ligada_primeiro(lugares, monkeypatch):

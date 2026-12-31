@@ -470,6 +470,27 @@
    "de": "            de = None if calado else",
    "para": "            de = None if calado or not ps.declarada else",
    "antigos": []
+  },
+  {
+   "o_que": "o PS segurado faz a escolha da tabela dos gestos",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py",
+   "de": "        gesto = ag.GESTO_DE_SEGURAR\n        escolha = self.escolha(gesto)\n",
+   "para": "        gesto = ag.GESTO_DE_SEGURAR\n        escolha = ag.EscolhaDoGesto(ag.SUSPENDER)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "com o jogo aberto o PS segurado só faz a saída",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py",
+   "de": "        if getattr(self.daemon, \"display_authority\", None) == \"game\":\n            logger.info(\"hotkey_ps_solo_skip_jogo_vivo\", sinal=\"autoridade\", gesto=gesto)\n",
+   "para": "        if False:\n            logger.info(\"hotkey_ps_solo_skip_jogo_vivo\", sinal=\"autoridade\", gesto=gesto)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "de fábrica, o PS segurado abre o Hefesto",
+   "arquivo": "src/hefesto_dualsense4unix/core/acoes_do_gesto.py",
+   "de": "    GESTO_DE_SEGURAR: ABRIR_O_HEFESTO,",
+   "para": "    GESTO_DE_SEGURAR: SUSPENDER,",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -515,7 +536,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 308065,
-  "porque": "os 19 antigos somam 296 277 letras. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com as peças do Edge no computador e o mouse e o teclado virtuais com um escritor por vez, na troca, na parada e no PS que digita, 299 616 letras. Em 24/12, a régua do movimento do cursor numa escrita só e a da cor guardada que não serve a outro fio, 301 098 letras. Em 24/12, as réguas do cursor pelo processo à parte: andar, parar, calar e voltar (304 124 letras). Em 25/12, a régua da fonte do cursor que abre devagar, também na chegada de outro controle (306 556 letras). Em 25/12, as réguas do processo à parte pronto antes do movimento e da fila velha (307 739 letras). Em 30/12/2026 o teste do processo à parte passou a esperar ele ficar pronto: 308065 letras."
+  "valor": 311146,
+  "porque": "os 19 antigos somam 296 277 letras. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com as peças do Edge no computador e o mouse e o teclado virtuais com um escritor por vez, na troca, na parada e no PS que digita, 299 616 letras. Em 24/12, a régua do movimento do cursor numa escrita só e a da cor guardada que não serve a outro fio, 301 098 letras. Em 24/12, as réguas do cursor pelo processo à parte: andar, parar, calar e voltar (304 124 letras). Em 25/12, a régua da fonte do cursor que abre devagar, também na chegada de outro controle (306 556 letras). Em 25/12, as réguas do processo à parte pronto antes do movimento e da fila velha (307 739 letras). Em 30/12/2026 o teste do processo à parte passou a esperar ele ficar pronto: 308065 letras. Em 31/12/2026, as réguas do PS segurado que faz a escolha da tabela, também com o jogo aberto: 311146 letras."
  }
 }
