@@ -663,6 +663,20 @@
    "antigos": [
     "tests/unit/test_radio.py::test_o_degrau_pedido_cai_sozinho_se_a_sentada_nao_o_solta"
    ]
+  },
+  {
+   "o_que": "o diário do rádio não diz qual controle foi esquecido",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/bluez_dbus.py",
+   "de": "            _alvo_da_chamada(caminho, argumentos),\n",
+   "para": "            caminho,\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a ponte que levou som desce na primeira volta calada",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/alto_falante.py",
+   "de": "        return callable(levou) and levou() is True\n",
+   "para": "        return False\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
