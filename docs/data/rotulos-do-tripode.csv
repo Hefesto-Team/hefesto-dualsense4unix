@@ -219,6 +219,7 @@ gesto.ps_baixo,PS + baixo
 gesto.ps_r3,PS + R3
 gesto.ps_l3,PS + L3
 gesto.ps,PS sozinho
+gesto.ps_segurado,PS segurado
 gesto.ps_cross,PS + Cruz
 gesto.ps_circle,PS + Círculo
 gesto.ps_square,PS + Quadrado

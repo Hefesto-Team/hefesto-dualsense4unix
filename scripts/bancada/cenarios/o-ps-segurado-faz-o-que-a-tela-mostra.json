@@ -1,0 +1,37 @@
+{
+ "id": "o-ps-segurado-faz-o-que-a-tela-mostra",
+ "prova": ["gesto.ps_segurado"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "guarda": [
+  {"ficha": "mouse-e-teclado", "o_que": "o PS segurado faz a escolha da tabela dos gestos"}
+ ],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "ipc.controles", "igual": 2, "ate_s": 60},
+  {"faz": "servico.modo", "valores": {"modo": "dualsense"}},
+  {"canal": "ipc.modo", "igual": "dualsense", "ate_s": 15},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "ps"}, "por_s": 2.6},
+  {"canal": "unidade.diario", "em": 1, "igual": "gesto_fez", "campos": {"gesto": "ps_segurado"}, "ate_s": 5},
+  {"canal": "unidade.diario", "em": 1, "igual": "gesto_fez", "campos": {"gesto": "ps_segurado", "acao": "abrir_o_hefesto"}, "ate_s": 2, "morde": true},
+  {"faz": "controle.botao", "em": 2, "valores": {"botao": "ps"}, "por_s": 2.6},
+  {"canal": "unidade.diario", "em": 2, "igual": "gesto_fez", "campos": {"gesto": "ps_segurado"}, "ate_s": 5},
+  {"canal": "unidade.diario", "em": 2, "igual": "gesto_fez", "campos": {"gesto": "ps_segurado", "acao": "abrir_o_hefesto"}, "ate_s": 2, "morde": true},
+  {"faz": "servico.modo", "valores": {"modo": "xbox"}},
+  {"canal": "ipc.modo", "igual": "xbox", "ate_s": 15},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "ps"}, "por_s": 2.6},
+  {"canal": "unidade.diario", "em": 1, "igual": "gesto_fez", "campos": {"gesto": "ps_segurado"}, "ate_s": 5},
+  {"canal": "unidade.diario", "em": 1, "igual": "gesto_fez", "campos": {"gesto": "ps_segurado", "acao": "abrir_o_hefesto"}, "ate_s": 2, "morde": true},
+  {"faz": "controle.botao", "em": 2, "valores": {"botao": "ps"}, "por_s": 2.6},
+  {"canal": "unidade.diario", "em": 2, "igual": "gesto_fez", "campos": {"gesto": "ps_segurado"}, "ate_s": 5},
+  {"canal": "unidade.diario", "em": 2, "igual": "gesto_fez", "campos": {"gesto": "ps_segurado", "acao": "abrir_o_hefesto"}, "ate_s": 2, "morde": true},
+  {"faz": "servico.modo", "valores": {"modo": "navegacao"}},
+  {"canal": "ipc.modo", "igual": "mouse_teclado", "ate_s": 15},
+  {"faz": "controle.botao", "em": 1, "valores": {"botao": "ps"}, "por_s": 2.6},
+  {"canal": "unidade.diario", "em": 1, "igual": "gesto_fez", "campos": {"gesto": "ps_segurado"}, "ate_s": 5},
+  {"canal": "unidade.diario", "em": 1, "igual": "gesto_fez", "campos": {"gesto": "ps_segurado", "acao": "abrir_o_hefesto"}, "ate_s": 2, "morde": true},
+  {"faz": "controle.botao", "em": 2, "valores": {"botao": "ps"}, "por_s": 2.6},
+  {"canal": "unidade.diario", "em": 2, "igual": "gesto_fez", "campos": {"gesto": "ps_segurado"}, "ate_s": 5},
+  {"canal": "unidade.diario", "em": 2, "igual": "gesto_fez", "campos": {"gesto": "ps_segurado", "acao": "abrir_o_hefesto"}, "ate_s": 2, "morde": true}
+ ]
+}

@@ -184,6 +184,7 @@ REGRAS: tuple[Regra, ...] = (
           origem=DUALSENSE),
     Regra(r"eixo\..*", "controle.eixo", "jogo.eixo jogo.cursor jogo.tecla", valores={"{eixo}": PREENCHER},
           origem=DUALSENSE),
+    Regra(r"gesto\.ps_segurado", "controle.botao", "unidade.diario", valores={"botao": "ps"}, origem=DUALSENSE),
     Regra(r"gesto\..*", "controle.botao", "ipc.modo ipc.perfil unidade.diario jogo.tecla",
           valores={"botao": "{acorde}"}, origem=DUALSENSE),
     Regra(r"acao\..*", "controle.botao", "jogo.tecla jogo.cursor ipc.perfil unidade.diario",
