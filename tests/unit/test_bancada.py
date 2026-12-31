@@ -1640,8 +1640,12 @@ def _recibo_relato(nome: str, estado: str, **mais: Any) -> dict[str, Any]:
 class _ReciboProduto(contrato.Produto):
     commit = "c"
 
+    def __init__(self, **ditos: str) -> None:
+        super().__init__()
+        self.ditos = ditos
+
     def __call__(self, cenario: str, lado: str) -> str:
-        return "p"
+        return self.ditos.get(lado, "p")
 
 
 RECIBO_CENARIO = "scripts/bancada/cenarios/um.json"
@@ -1716,11 +1720,11 @@ def test_mapa_so_o_recibo_verde_do_produto_de_hoje_vai_a_arvore() -> None:
     verde = dict(zip(contrato.COLUNAS_DO_RECIBO, ("um", "s", "depois", "p", "passou", "3", "2026-12-28", "simulado", "c", "", ""),
                      strict=True))
     mordeu = {**verde, "lado": "antes", "estado": "mordeu", "produto": "p e a mordida"}
+    hoje, sem_produto = _ReciboProduto(antes="p e a mordida"), _ReciboProduto(depois="")
 
     def vai(volta: dict[str, str], arvore: dict[tuple[str, str], dict[str, str]] | None = None) -> bool:
         chave = (volta["cenario"], volta["lado"])
-        return chave in contrato.a_promover({chave: volta}, arvore or {}, {"um": "s"},
-                                            lambda _, lado: {"depois": "p", "antes": "p e a mordida"}[lado])
+        return chave in contrato.a_promover({chave: volta}, arvore or {}, {"um": "s"}, hoje)
 
     assert vai(verde) and vai(mordeu) and vai(verde, {("um", "antes"): {**mordeu, "data": "2027-01-01"}})
     for muda in ({"soma": "outra"}, {"produto": "outro"}, {"voltas": "2"}, {"voltas": ""}, {"estado": "mordeu"},
@@ -1728,7 +1732,7 @@ def test_mapa_so_o_recibo_verde_do_produto_de_hoje_vai_a_arvore() -> None:
         assert not vai({**verde, **muda}), muda
     assert not vai({**mordeu, "estado": "passou"}) and not vai({**mordeu, "produto": "p"})
     assert not vai(verde, {("um", "depois"): {**verde, "data": "2027-01-01"}}) and not vai(verde, {("um", "depois"): verde})
-    assert not contrato.a_promover({("um", "depois"): {**verde, "produto": ""}}, {}, {"um": "s"}, lambda *_: "")
+    assert not contrato.a_promover({("um", "depois"): {**verde, "produto": ""}}, {}, {"um": "s"}, sem_produto)
 
 
 def test_mapa_os_lados_do_mesmo_cenario_convivem_no_arquivo(tmp_path: Path) -> None:
@@ -1929,6 +1933,68 @@ def test_tripode_o_cenario_alcancado_pede_o_recibo_verde_do_produto_de_hoje(
     for ruim_pede, porque in ((pede, "sem commit"), ((*pede[:-1], str(tmp_path / "nada")), "não existe")):
         rc, dito = _tripode(capsys, *ruim_pede)
         assert rc == 2 and porque in dito["erro"]
+
+
+def test_tripode_o_recibo_so_vence_quando_muda_o_que_o_cenario_alcanca(
+        tripode_arvore: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    comeco, nome_py = contrato.git("rev-list", "--max-parents=0", "HEAD").strip(), "src/hefesto_dualsense4unix/interface/nome.py"
+    _recibo_guarda(tripode_arvore, "src/z.py", "import x\nA = 'x_saiu'\n")
+    do_x, pasta = contrato.git("rev-parse", "HEAD").strip(), tmp_path / "recibos"
+    dela, diario, um = ("da-tela", "depois"), ("diario", "depois"), ("um", "depois")
+    dois, sem_a_cura, escrito = ("dois", "depois"), ("dois", "antes"), ("escrito", "antes")
+    todos = {dela, diario, um, dois, sem_a_cura, escrito}
+    ficha = json.dumps({"mordidas": [{"o_que": "a cura", "arquivo": "src/x.py", "de": "1", "para": "3"}]})
+
+    def recibo(chave: tuple[str, str], **mais: Any) -> dict[str, str]:
+        produto = contrato.Produto()
+        return {"cenario": chave[0], "lado": chave[1], "soma": contrato.soma_do_cenario(produto.cenario(chave[0])),
+                "commit": produto.commit, "produto": produto(*chave), "estado": contrato.VERDE[chave[1]], "voltas": "3",
+                "data": "2026-12-29", "onde": "simulado", "kernel": "", "firmware": "", **mais}
+
+    def volta_ao_x(**arquivos: str) -> None:
+        contrato.git("reset", "-q", "--hard", do_x)
+        for nome, texto in arquivos.items():
+            _recibo_guarda(tripode_arvore, nome, texto)
+
+    def pedidos(*recibos: dict[str, str]) -> dict[tuple[str, str], str]:
+        shutil.rmtree(pasta, ignore_errors=True)
+        contrato.guardar_recibos(recibos, pasta / "a.csv")
+        rc, dito = _tripode(capsys, "conferir", "--base", comeco, "--recibos", str(pasta))
+        assert rc == int(bool(dito["sem_recibo"])) and len(dito["verdes"]) + len(dito["sem_recibo"]) == len(todos)
+        return {(x["cenario"], x["lado"]): x["porque"] for x in dito["sem_recibo"]}
+
+    velhos = {chave: recibo(chave) for chave in todos}
+    for arquivos, vencem, porque in (
+            ({"docs/a.md": "1"}, set(), ""),
+            ({"src/z.py": "import x\nA = 'x_saiu'\nB = 1\n"}, {dela, diario}, "mudou src/z.py, que o cenário alcança"),
+            ({"src/z.py": "import x\n"}, {dela, diario}, "mudou src/z.py, que o cenário alcança"),
+            ({"src/x.py": "1 e mais"}, {um, dois, sem_a_cura, dela}, "mudou src/x.py, que o cenário alcança"),
+            ({"assets/y.conf": "1 e mais"}, {escrito}, "mudou assets/y.conf, que o cenário alcança"),
+            ({"assets/y.conf": "1 e mais", RECIBO_FICHA: ficha}, {escrito, sem_a_cura}, "desde "),
+            ({"src/novo.py": "", "assets/y.conf": "1 e mais"}, todos, "desde "),
+            ({"install.sh": "1"}, todos, "mudou install.sh, que o alcance não conhece"),
+            ({nome_py: "A = 1\n"}, todos, f"mudou {nome_py}, que o ")):
+        volta_ao_x(**arquivos)
+        ditos = pedidos(*velhos.values())
+        assert ditos.keys() == vencem and all(porque in d for d in ditos.values()), (arquivos, ditos)
+
+    volta_ao_x(**{"assets/y.conf": "1 e mais"})
+    do_lado = recibo(um)
+    volta_ao_x(**{"src/z.py": "import x\n"})
+    assert "não está na história" in pedidos(do_lado)[um]
+    for mentira in ({"produto": "outro"}, {"commit": ""}, {"commit": "HEAD"}, {"commit": do_x[:10] + "-mudado"}):
+        assert um in pedidos({**velhos[um], **mentira}), mentira
+    assert "deu «reprovou»" in pedidos({**velhos[um], "estado": "reprovou"})[um]
+    contrato.guardar_recibos([{**velhos[um], "estado": "reprovou"}], contrato.recibos_das_voltas())
+    assert um in pedidos(velhos[um]) and um not in pedidos(recibo(um))
+
+    produto, somas = contrato.Produto(), {"um": velhos[um]["soma"]}
+    hoje, passado = {um: recibo(um)}, {um: velhos[um]}
+    outro_dia = {um: {**velhos[um], "data": "2026-12-30"}}
+    assert contrato.a_promover(passado, {}, somas, produto) == passado
+    assert contrato.a_promover(passado, {um: do_lado}, somas, produto) == passado
+    assert contrato.a_promover(outro_dia, hoje, somas, produto) == contrato.a_promover(outro_dia, passado, somas, produto) == {}
+    assert contrato.a_promover(hoje, passado, somas, produto) == hoje
 
 
 def test_tripode_o_rodar_aceita_cenario_e_roteiro_e_devolve_uma_linha_por_passo(

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import os
 import re
@@ -22,8 +21,8 @@ sys.path.insert(1, str(Path(__file__).resolve().parents[2] / "src"))
 
 from bancada import contrato, pecas, rodar
 from bancada.contrato import (
-    CURA_ARRANCADA, FICHAS, FORA_DO_PRODUTO, VOLTAS_DO_VERDE, Cenario, Espera, Passo, Produto, a_cura, decide_o_resultado,
-    e_verde, lados_de, ler_cenario, ler_recibos, recibos_das_voltas, soma_do_cenario,
+    VOLTAS_DO_VERDE, Cenario, Espera, Passo, Produto, alcance, as_linhas_do_mapa, e_verde, lados_de, ler_cenario, ler_recibos,
+    recibos_das_voltas,
 )
 
 VERDE, VERMELHO, INVALIDO, SEM_MEDIDA = 0, 1, 2, 76
@@ -31,17 +30,7 @@ SAIDA = {**rodar.SAIDA, rodar.NAO_MEDIDO: SEM_MEDIDA}
 FEITO, NAO_FEITO = "feito", "nao_feito"
 ABERTO, NAO_MEDIDO = rodar.DITO[rodar.ABERTO], rodar.DITO[rodar.NAO_MEDIDO]
 SEM_CHAVE, NUNCA_USADO = "sem chave", "nunca usado"
-TRAVAM = ("mudou", "guarda", "arranca")
-ACONSELHAM = ("evento", "mapa")
-SO_GENTE = frozenset({"humano", "pousado"})
-DO_DIARIO = "unidade.diario"
-FONTE = "src/"
-SALTOS = 2
-ENTRE_ASPAS = re.compile(r"""["']([^"'\s]+)["']""")
-IMPORTA = re.compile(r"^[ \t]*(?:from[ \t]+([\w.]+)[ \t]+import[ \t]+(\([^)]*\)|.+)|import[ \t]+(.+))$", re.M)
-PALAVRA = re.compile(r"[\w.]+")
 CITADA = re.compile(r"[\w./@-]+")
-DA_ABA = re.compile(r"/interface/(?:aba|pacotes/a)(\d\d)(?:_|\.py$)")
 
 
 class PedidoInvalidoError(ValueError):
@@ -61,104 +50,6 @@ def o_que_mudou(base: str) -> list[str]:
     return sorted({*ditos.split("\0")} - {""})
 
 
-def onde_mora(cura: Mapping[str, Any]) -> str:
-    try:
-        return a_cura(cura)[0]
-    except (LookupError, OSError):
-        return f"{FICHAS}/{cura.get('ficha', '')}.json"
-
-
-def no_mapa(arquivo: str) -> str:
-    aba = DA_ABA.search(arquivo)
-    return f"aba {aba[1]}" if aba else arquivo
-
-
-def as_linhas_do_mapa() -> list[dict[str, str]]:
-    if not contrato.MAPA.is_file():
-        return []
-    with contrato.MAPA.open(encoding="utf-8", newline="") as aberto:
-        return [*csv.DictReader(aberto)]
-
-
-def do_mapa() -> dict[str, set[str]]:
-    achados: dict[str, set[str]] = {}
-    for linha in as_linhas_do_mapa():
-        for onde in linha["onde"].split():
-            achados.setdefault(no_mapa(onde), set()).update(linha["cenarios"].split())
-    return achados
-
-
-def o_que_escreve(arquivo: str) -> set[str]:
-    caminho = contrato.RAIZ / arquivo
-    if not arquivo.startswith(FONTE) or not caminho.is_file():
-        return set()
-    return {*ENTRE_ASPAS.findall(caminho.read_text(encoding="utf-8", errors="replace"))}
-
-
-def camadas_de(cenario: Cenario, caminho: str, mudados: set[str], escritos: Mapping[str, set[str]],
-               mapa: Mapping[str, set[str]]) -> dict[str, list[str]]:
-    eventos = {i.igual for i in cenario.roteiro
-               if isinstance(i, Espera) and i.canal == DO_DIARIO and isinstance(i.igual, str)}
-    arrancadas = [i.valores for i in cenario.roteiro if isinstance(i, Passo) and i.faz == CURA_ARRANCADA]
-    achados = {
-        "mudou": {caminho} & mudados,
-        "guarda": {onde_mora(c) for c in cenario.guarda} & mudados,
-        "arranca": {onde_mora(c) for c in arrancadas} & mudados,
-        "evento": {a for a, nomes in escritos.items() if nomes & eventos},
-        "mapa": {a for a in mudados if cenario.id in mapa.get(no_mapa(a), ())},
-    }
-    return {camada: sorted(arquivos) for camada, arquivos in achados.items() if arquivos}
-
-
-def quem_importa() -> dict[str, set[str]]:
-    fonte = contrato.RAIZ / FONTE
-    modulos = {".".join(p.relative_to(fonte).with_suffix("").parts).removesuffix(".__init__"): p for p in fonte.rglob("*.py")}
-    chegam: dict[str, set[str]] = {}
-    for caminho in modulos.values():
-        pasta = caminho.relative_to(fonte).parent.parts
-        ditos: set[str] = set()
-        for de, nomes, soltos in IMPORTA.findall(caminho.read_text(encoding="utf-8", errors="replace")):
-            acima = len(de) - len(de.lstrip("."))
-            de = ".".join((*(pasta[:len(pasta) - acima + 1] if acima else ()), *filter(None, [de.lstrip(".")])))
-            ditos |= {de, *(f"{de}.{n}" for n in PALAVRA.findall(nomes))} if de else {*PALAVRA.findall(soltos)}
-        for alvo in {modulos[n] for n in ditos if n in modulos} - {caminho}:
-            chegam.setdefault(alvo.relative_to(contrato.RAIZ).as_posix(), set()).add(
-                caminho.relative_to(contrato.RAIZ).as_posix())
-    return chegam
-
-
-def importado_por(arquivo: str, chegam: Mapping[str, set[str]], mapa: Mapping[str, set[str]]) -> list[dict[str, Any]]:
-    vistos, borda, achados = {arquivo}, {arquivo}, []
-    for salto in range(1, SALTOS + 1):
-        borda = {q for a in borda for q in chegam.get(a, ())} - vistos
-        vistos |= borda
-        achados += [{"onde": a, "saltos": salto, "cenarios": sorted(mapa[no_mapa(a)])}
-                    for a in sorted(borda) if mapa.get(no_mapa(a))]
-    return achados
-
-
-def alcance(arquivos: Iterable[str]) -> dict[str, Any]:
-    mudados, mapa = {*arquivos}, do_mapa()
-    escritos = {a: nomes for a in mudados if (nomes := o_que_escreve(a))}
-    chamados = []
-    for arquivo in sorted((contrato.RAIZ / FORA_DO_PRODUTO[0]).glob("*.json")):
-        cenario = ler_cenario(arquivo)
-        if camadas := camadas_de(cenario, arquivo.relative_to(contrato.RAIZ).as_posix(), mudados, escritos, mapa):
-            chamados.append({"cenario": cenario.id, "nivel": cenario.nivel, "trava": any(c in TRAVAM for c in camadas),
-                             "lados": [*lados_de(cenario)], "camadas": camadas, "reproduz": cenario.reproduz,
-                             "soma": soma_do_cenario(arquivo.read_text(encoding="utf-8"))})
-    com_camada = {a for c in chamados for da_camada in c["camadas"].values() for a in da_camada}
-    fora_do_mapa = [a for a in sorted(mudados) if a.startswith(FONTE) and a.endswith(".py") and not mapa.get(no_mapa(a))]
-    chegam = quem_importa() if fora_do_mapa else {}
-    return {
-        "mudados": sorted(mudados),
-        "cenarios": [c for c in chamados if c["nivel"] not in SO_GENTE],
-        "so_gente": [c for c in chamados if c["nivel"] in SO_GENTE],
-        "sem_cenario": [a for a in sorted(mudados - com_camada) if decide_o_resultado(a)],
-        "importado_por": {a: quem for a in fora_do_mapa if (quem := importado_por(a, chegam, mapa))},
-    }
-
-
 def candidatos(pasta: Path | None) -> list[dict[str, str]]:
     if pasta and not pasta.is_dir():
         raise PedidoInvalidoError(f"a pasta de recibos não existe: {pasta}")
@@ -166,10 +57,11 @@ def candidatos(pasta: Path | None) -> list[dict[str, str]]:
     return [recibo for arquivo in arquivos for recibo in ler_recibos(arquivo).values()]
 
 
-def o_que_diz(recibos: Sequence[Mapping[str, str]], soma: str, produto: str) -> tuple[str, str]:
-    de_hoje = [r for r in recibos if produto and (r["soma"], r["produto"]) == (soma, produto)]
-    if not de_hoje:
-        return "", "o recibo é de outro produto ou de outro roteiro" if recibos else "nenhum recibo"
+def o_que_diz(recibos: Sequence[Mapping[str, str]], soma: str, produto: Produto) -> tuple[str, str]:
+    vencidos = [(r, produto.porque_vence(r, soma)) for r in recibos]
+    valem = [r for r, porque in vencidos if not porque]
+    if not (de_hoje := [r for r in valem if produto.e_o_de_hoje(r)] or valem):
+        return "", f"o recibo {max(vencidos, key=lambda v: v[0]['data'])[1]}" if recibos else "nenhum recibo"
     sem_medida = [r for r in de_hoje if r["estado"] == NAO_MEDIDO]
     if ruim := next((r for r in de_hoje if r not in sem_medida and r["estado"] != contrato.VERDE[r["lado"]]), None):
         return ruim["estado"], f"a corrida de {ruim['data']} deu «{ruim['estado']}»"
@@ -189,7 +81,7 @@ def conferir(base: str, pasta: Path | None) -> tuple[int, dict[str, Any]]:
         nome = chamado["cenario"]
         for lado in chamado["lados"]:
             do_lado = [r for r in recibos if (r["cenario"], r["lado"]) == (nome, lado)]
-            estado, porque = o_que_diz(do_lado, chamado["soma"], produto(nome, lado))
+            estado, porque = o_que_diz(do_lado, chamado["soma"], produto)
             dito = {"cenario": nome, "lado": lado}
             if estado == "verde":
                 listas["verdes"].append(dito)

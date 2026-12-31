@@ -1047,7 +1047,7 @@ def test_ar_a_conferencia_contra_o_aparelho_e_recibo_que_o_contrato_promove(ar_c
         "cenario": "um", "soma": recibo["soma"], "lado": "aparelho", "produto": soma_do_modelo(), "estado": "passou",
         "voltas": "3", "data": "", "onde": "gravador: corpo, entrada", "commit": "0123456789", "kernel": "7.2.15-x",
         "firmware": "0x0630"}
-    assert a_promover({("um", "aparelho"): recibo}, {}, somas, lambda *_: soma_do_modelo())
+    assert a_promover({("um", "aparelho"): recibo}, {}, somas, SimpleNamespace(e_o_de_hoje=lambda r: r["produto"] == soma_do_modelo()))
     assert conferir(fita("a0"))[1]["voltas"] == "1"
     rc, recibo = conferir(fita("a0"), fita("a1", ly=0), fita("a2"))
     assert rc == 1 and (recibo["estado"], recibo["firmware"]) == ("reprovou", "0x0630")

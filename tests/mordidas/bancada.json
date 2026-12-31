@@ -1741,15 +1741,15 @@
   {
    "o_que": "o recibo de outro produto não vai à árvore",
    "arquivo": "scripts/bancada/contrato.py",
-   "de": "            and volta[\"produto\"] and volta[\"produto\"] == produto(*chave)}\n",
+   "de": "            and _entra_no_lugar(volta, da_arvore.get(chave), produto)}\n",
    "para": "}\n",
    "antigos": []
   },
   {
    "o_que": "o recibo sem produto não vai à árvore",
    "arquivo": "scripts/bancada/contrato.py",
-   "de": "and volta[\"produto\"] and volta[\"produto\"] == ",
-   "para": "and volta[\"produto\"] == ",
+   "de": "return bool(recibo[\"produto\"]) and recibo[\"produto\"] ==",
+   "para": "return recibo[\"produto\"] ==",
    "antigos": []
   },
   {
@@ -1992,63 +1992,63 @@
   },
   {
    "o_que": "a página e o pacote da mesma aba contam como um no mapa",
-   "arquivo": "scripts/bancada/tripode.py",
+   "arquivo": "scripts/bancada/contrato.py",
    "de": "return f\"aba {aba[1]}\" if aba else arquivo",
    "para": "return arquivo",
    "antigos": []
   },
   {
    "o_que": "o cenário mudado chama a si mesmo no alcance",
-   "arquivo": "scripts/bancada/tripode.py",
+   "arquivo": "scripts/bancada/contrato.py",
    "de": "\"mudou\": {caminho} & mudados",
    "para": "\"mudou\": set()",
    "antigos": []
   },
   {
    "o_que": "a mordida guardada em arquivo mudado chama o cenário",
-   "arquivo": "scripts/bancada/tripode.py",
+   "arquivo": "scripts/bancada/contrato.py",
    "de": "\"guarda\": {onde_mora(c) for c in cenario.guarda} & mudados",
    "para": "\"guarda\": set()",
    "antigos": []
   },
   {
    "o_que": "a cura arrancada de arquivo mudado chama o cenário",
-   "arquivo": "scripts/bancada/tripode.py",
+   "arquivo": "scripts/bancada/contrato.py",
    "de": "\"arranca\": {onde_mora(c) for c in arrancadas} & mudados",
    "para": "\"arranca\": set()",
    "antigos": []
   },
   {
    "o_que": "a camada do mapa só aconselha",
-   "arquivo": "scripts/bancada/tripode.py",
+   "arquivo": "scripts/bancada/contrato.py",
    "de": "TRAVAM = (\"mudou\", \"guarda\", \"arranca\")",
    "para": "TRAVAM = (\"mudou\", \"guarda\", \"arranca\", \"mapa\")",
    "antigos": []
   },
   {
    "o_que": "a camada do evento só aconselha",
-   "arquivo": "scripts/bancada/tripode.py",
+   "arquivo": "scripts/bancada/contrato.py",
    "de": "any(c in TRAVAM for c in camadas)",
    "para": "any(c != \"mapa\" for c in camadas)",
    "antigos": []
   },
   {
    "o_que": "o arquivo do produto sem camada sai em sem_cenario",
-   "arquivo": "scripts/bancada/tripode.py",
+   "arquivo": "scripts/bancada/contrato.py",
    "de": "sorted(mudados - com_camada) if decide",
    "para": "sorted(mudados & com_camada) if decide",
    "antigos": []
   },
   {
    "o_que": "o cenário que pede uma pessoa sai à parte",
-   "arquivo": "scripts/bancada/tripode.py",
+   "arquivo": "scripts/bancada/contrato.py",
    "de": "SO_GENTE = frozenset({\"humano\", \"pousado\"})",
    "para": "SO_GENTE = frozenset({\"pousado\"})",
    "antigos": []
   },
   {
    "o_que": "a tela que importa o módulo a dois saltos é dita",
-   "arquivo": "scripts/bancada/tripode.py",
+   "arquivo": "scripts/bancada/contrato.py",
    "de": "SALTOS = 2",
    "para": "SALTOS = 1",
    "antigos": []
@@ -2062,16 +2062,16 @@
   },
   {
    "o_que": "o recibo de outro produto não vale",
-   "arquivo": "scripts/bancada/tripode.py",
-   "de": "(r[\"soma\"], r[\"produto\"]) == (soma, produto)",
-   "para": "r[\"soma\"] == soma",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "        if self.e_o_de_hoje(recibo):\n",
+   "para": "        if True:\n",
    "antigos": []
   },
   {
    "o_que": "o recibo de outro roteiro não vale",
-   "arquivo": "scripts/bancada/tripode.py",
-   "de": "(r[\"soma\"], r[\"produto\"]) == (soma, produto)",
-   "para": "r[\"produto\"] == produto",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "        if recibo[\"soma\"] != soma:\n",
+   "para": "        if False:\n",
    "antigos": []
   },
   {
@@ -2451,10 +2451,80 @@
    "de": "  {\"canal\": \"jogo.preso\", \"em\": 1, \"igual\": 0},\n",
    "para": "  {\"canal\": \"jogo.botao\", \"em\": 2, \"ausente\": true, \"ate_s\": 0.5},\n  {\"canal\": \"jogo.preso\", \"em\": 1, \"igual\": 0},\n",
    "antigos": []
+  },
+  {
+   "o_que": "o recibo fica de pé quando o que mudou não alcança o cenário",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "        if lado == APARELHO or not self(nome, lado):\n",
+   "para": "        if True:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o recibo vence quando muda arquivo que o cenário alcança",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "if achados := alcancados.get(nome):",
+   "para": "if achados := ():",
+   "antigos": []
+  },
+  {
+   "o_que": "o recibo de commit fora da história vence",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "if inteiro and git(\"merge-base\", inteiro, self.commit).strip() == inteiro:",
+   "para": "if inteiro:",
+   "antigos": []
+  },
+  {
+   "o_que": "o arquivo que o alcance não conhece vence todos os recibos",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "        if sem_dono:\n",
+   "para": "        if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o módulo que a tela do cenário importa também vence o recibo",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "for arquivo, telas in dito[\"importado_por\"].items():",
+   "para": "for arquivo, telas in ():",
+   "antigos": []
+  },
+  {
+   "o_que": "o evento que o arquivo deixou de escrever vence o recibo",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": " | o_que_escrevia(a, desde)",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a mordida que mudou vence o recibo do lado sem a cura",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "        if lado == ANTES and velho._mordidas(nome)",
+   "para": "        if False and velho._mordidas(nome)",
+   "antigos": []
+  },
+  {
+   "o_que": "o recibo que não bate com o commit que ele diz não vale",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "        if not velho.e_o_de_hoje(recibo):\n",
+   "para": "        if False:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a corrida ruim de antes não segura a verde do produto de hoje",
+   "arquivo": "scripts/bancada/tripode.py",
+   "de": "[r for r in valem if produto.e_o_de_hoje(r)] or valem",
+   "para": "valem",
+   "antigos": []
+  },
+  {
+   "o_que": "o recibo de antes não toma o lugar do que ainda vale na árvore",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "(not de_la or bool(produto.porque_vence(de_la, soma)))",
+   "para": "True",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
-  "valor": 153099,
-  "porque": "em 28/12/2026 a bancada se partiu em três áreas, e o teto desceu de 164766 para o que ficou nesta: o corredor, a porta e as peças do sistema; no mesmo dia, o dublê da conferência do mapa passou a devolver também as duas contas: 106802; no mesmo dia, o recibo da bancada passou a dizer o produto, as voltas e o lado, com três provas novas; com o cenário que nomeia a cura que guarda e corre os dois lados, 5 provas a mais; e com a cura arrancada das regras do som conferida arquivo a arquivo; em 29/12/2026, com o instalador sem o marcador do fim e a guarda junto do install recusados; com a máquina virtual que sobe no próprio PC, duas provas a mais; com o alcance da porta do Trípode, duas provas a mais; com o conferir da porta, uma prova a mais; com a máquina do próprio PC medida num terminal de verdade; com o repetir da porta, uma prova a mais; com o registro de estímulos e os campos do diário lidos pela bancada, duas provas a mais; com a ausência por campo e a saída de som do registro, dois casos a mais nas provas que já havia: 137998; com o som do jogo de mentira posto no controle do lugar pedido, com a força e o tempo dos motores que o roteiro diz: 130333; com a peça achada pela pasta, uma prova a mais; com o rodar da porta e a porta sem o pacote do produto, duas provas a mais; com o kernel no recibo da corrida; com o listar da porta; com a corrida da porta que quebra no meio, a que não chega à máquina virtual e o vocabulário sem o mapa, três recusas a mais nas provas que já havia; com o id repetido recusado, um caso a mais; com o /sys do lar de mentira na janela da bancada, uma prova a mais; com o inventário da porta do Trípode, uma prova a mais; com o nó que some no meio da conta dos pads, uma prova a mais; com o nome técnico intacto na régua da palavra proibida, um caso a mais; com o Voltar ao padrão medido pela edição de outro caminho, uma prova a mais; em 30/12/2026, com a saída muda contada pelo que não toca, e não pelo nome, uma prova a mais; em 31/12/2026, com a ausência pedida onde só a espera marcada lê, uma prova a mais: 153099"
+  "valor": 157343,
+  "porque": "em 28/12/2026 a bancada se partiu em três áreas, e o teto desceu de 164766 para o que ficou nesta: o corredor, a porta e as peças do sistema; no mesmo dia, o dublê da conferência do mapa passou a devolver também as duas contas: 106802; no mesmo dia, o recibo da bancada passou a dizer o produto, as voltas e o lado, com três provas novas; com o cenário que nomeia a cura que guarda e corre os dois lados, 5 provas a mais; e com a cura arrancada das regras do som conferida arquivo a arquivo; em 29/12/2026, com o instalador sem o marcador do fim e a guarda junto do install recusados; com a máquina virtual que sobe no próprio PC, duas provas a mais; com o alcance da porta do Trípode, duas provas a mais; com o conferir da porta, uma prova a mais; com a máquina do próprio PC medida num terminal de verdade; com o repetir da porta, uma prova a mais; com o registro de estímulos e os campos do diário lidos pela bancada, duas provas a mais; com a ausência por campo e a saída de som do registro, dois casos a mais nas provas que já havia: 137998; com o som do jogo de mentira posto no controle do lugar pedido, com a força e o tempo dos motores que o roteiro diz: 130333; com a peça achada pela pasta, uma prova a mais; com o rodar da porta e a porta sem o pacote do produto, duas provas a mais; com o kernel no recibo da corrida; com o listar da porta; com a corrida da porta que quebra no meio, a que não chega à máquina virtual e o vocabulário sem o mapa, três recusas a mais nas provas que já havia; com o id repetido recusado, um caso a mais; com o /sys do lar de mentira na janela da bancada, uma prova a mais; com o inventário da porta do Trípode, uma prova a mais; com o nó que some no meio da conta dos pads, uma prova a mais; com o nome técnico intacto na régua da palavra proibida, um caso a mais; com o Voltar ao padrão medido pela edição de outro caminho, uma prova a mais; em 30/12/2026, com a saída muda contada pelo que não toca, e não pelo nome, uma prova a mais; em 31/12/2026, com a ausência pedida onde só a espera marcada lê, uma prova a mais; no mesmo dia, com o recibo que só vence quando muda o que o cenário alcança, uma prova a mais: 157343"
  }
 }

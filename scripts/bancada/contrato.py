@@ -9,6 +9,7 @@ import subprocess
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
 from functools import cached_property
+from itertools import chain
 from pathlib import Path
 from typing import Any, Literal, Protocol, runtime_checkable
 
@@ -27,11 +28,21 @@ MODELO = ("scripts/bancada/corpo.py", "scripts/bancada/controle.py", "scripts/ba
 FICHAS = "tests/mordidas"
 CURA_ARRANCADA = "casa.arranca"
 DA_MAQUINA_NUA = ("maquina.instala", "maquina.desinstala")
+TRAVAM = ("mudou", "guarda", "arranca")
+SO_GENTE = frozenset({"humano", "pousado"})
+DO_DIARIO = "unidade.diario"
+FONTE = "src/"
+SALTOS = 2
+ENTRE_ASPAS = re.compile(r"""["']([^"'\s]+)["']""")
+IMPORTA = re.compile(r"^[ \t]*(?:from[ \t]+([\w.]+)[ \t]+import[ \t]+(\([^)]*\)|.+)|import[ \t]+(.+))$", re.M)
+PALAVRA = re.compile(r"[\w.]+")
+DA_ABA = re.compile(r"/interface/(?:aba|pacotes/a)(\d\d)(?:_|\.py$)")
 REGRAS_DO_SOM = "assets/wireplumber"
 ASSENTA_S = 20.0
 Chave = tuple[str, str]
 Recibos = dict[Chave, dict[str, str]]
 NA_MAQUINA = "máquina virtual"
+COMMIT = re.compile(r"[0-9a-f]{7,40}")
 MAQUINA_DITA = re.compile(rf"{NA_MAQUINA} no [^()]+ \(.+\)")
 
 Transporte = Literal["cabo", "radio"]
@@ -289,9 +300,126 @@ def soma_do_modelo(ler: Callable[[str], str] = da_arvore_de_agora) -> str:
     return hashlib.sha256("\0".join(map(ler, MODELO)).encode()).hexdigest()[:10]
 
 
+def onde_mora(cura: Mapping[str, Any]) -> str:
+    try:
+        return a_cura(cura)[0]
+    except (LookupError, OSError):
+        return f"{FICHAS}/{cura.get('ficha', '')}.json"
+
+
+def no_mapa(arquivo: str) -> str:
+    aba = DA_ABA.search(arquivo)
+    return f"aba {aba[1]}" if aba else arquivo
+
+
+def as_linhas_do_mapa() -> list[dict[str, str]]:
+    if not MAPA.is_file():
+        return []
+    with MAPA.open(encoding="utf-8", newline="") as aberto:
+        return [*csv.DictReader(aberto)]
+
+
+def do_mapa() -> dict[str, set[str]]:
+    achados: dict[str, set[str]] = {}
+    for linha in as_linhas_do_mapa():
+        for onde in linha["onde"].split():
+            achados.setdefault(no_mapa(onde), set()).update(linha["cenarios"].split())
+    return achados
+
+
+def o_que_escreve(arquivo: str) -> set[str]:
+    caminho = RAIZ / arquivo
+    if not arquivo.startswith(FONTE) or not caminho.is_file():
+        return set()
+    return {*ENTRE_ASPAS.findall(caminho.read_text(encoding="utf-8", errors="replace"))}
+
+
+def o_que_escrevia(arquivo: str, desde: str) -> set[str]:
+    return {*ENTRE_ASPAS.findall(git("show", f"{desde}:{arquivo}"))} if desde and arquivo.startswith(FONTE) else set()
+
+
+def camadas_de(cenario: Cenario, caminho: str, mudados: set[str], escritos: Mapping[str, set[str]],
+               mapa: Mapping[str, set[str]]) -> dict[str, list[str]]:
+    eventos = {i.igual for i in cenario.roteiro
+               if isinstance(i, Espera) and i.canal == DO_DIARIO and isinstance(i.igual, str)}
+    arrancadas = [i.valores for i in cenario.roteiro if isinstance(i, Passo) and i.faz == CURA_ARRANCADA]
+    achados = {
+        "mudou": {caminho} & mudados,
+        "guarda": {onde_mora(c) for c in cenario.guarda} & mudados,
+        "arranca": {onde_mora(c) for c in arrancadas} & mudados,
+        "evento": {a for a, nomes in escritos.items() if nomes & eventos},
+        "mapa": {a for a in mudados if cenario.id in mapa.get(no_mapa(a), ())},
+    }
+    return {camada: sorted(arquivos) for camada, arquivos in achados.items() if arquivos}
+
+
+def quem_importa() -> dict[str, set[str]]:
+    fonte = RAIZ / FONTE
+    modulos = {".".join(p.relative_to(fonte).with_suffix("").parts).removesuffix(".__init__"): p for p in fonte.rglob("*.py")}
+    chegam: dict[str, set[str]] = {}
+    for caminho in modulos.values():
+        pasta = caminho.relative_to(fonte).parent.parts
+        ditos: set[str] = set()
+        for de, nomes, soltos in IMPORTA.findall(caminho.read_text(encoding="utf-8", errors="replace")):
+            acima = len(de) - len(de.lstrip("."))
+            de = ".".join((*(pasta[:len(pasta) - acima + 1] if acima else ()), *filter(None, [de.lstrip(".")])))
+            ditos |= {de, *(f"{de}.{n}" for n in PALAVRA.findall(nomes))} if de else {*PALAVRA.findall(soltos)}
+        for alvo in {modulos[n] for n in ditos if n in modulos} - {caminho}:
+            chegam.setdefault(alvo.relative_to(RAIZ).as_posix(), set()).add(
+                caminho.relative_to(RAIZ).as_posix())
+    return chegam
+
+
+def importado_por(arquivo: str, chegam: Mapping[str, set[str]], mapa: Mapping[str, set[str]]) -> list[dict[str, Any]]:
+    vistos, borda, achados = {arquivo}, {arquivo}, []
+    for salto in range(1, SALTOS + 1):
+        borda = {q for a in borda for q in chegam.get(a, ())} - vistos
+        vistos |= borda
+        achados += [{"onde": a, "saltos": salto, "cenarios": sorted(mapa[no_mapa(a)])}
+                    for a in sorted(borda) if mapa.get(no_mapa(a))]
+    return achados
+
+
+def alcance(arquivos: Iterable[str], desde: str = "") -> dict[str, Any]:
+    mudados, mapa = {*arquivos}, do_mapa()
+    escritos = {a: nomes for a in mudados if (nomes := o_que_escreve(a) | o_que_escrevia(a, desde))}
+    chamados = []
+    for arquivo in sorted((RAIZ / FORA_DO_PRODUTO[0]).glob("*.json")):
+        cenario = ler_cenario(arquivo)
+        if camadas := camadas_de(cenario, arquivo.relative_to(RAIZ).as_posix(), mudados, escritos, mapa):
+            chamados.append({"cenario": cenario.id, "nivel": cenario.nivel, "trava": any(c in TRAVAM for c in camadas),
+                             "lados": [*lados_de(cenario)], "camadas": camadas, "reproduz": cenario.reproduz,
+                             "soma": soma_do_cenario(arquivo.read_text(encoding="utf-8"))})
+    com_camada = {a for c in chamados for da_camada in c["camadas"].values() for a in da_camada}
+    fora_do_mapa = [a for a in sorted(mudados) if a.startswith(FONTE) and a.endswith(".py") and not mapa.get(no_mapa(a))]
+    chegam = quem_importa() if fora_do_mapa else {}
+    return {
+        "mudados": sorted(mudados),
+        "cenarios": [c for c in chamados if c["nivel"] not in SO_GENTE],
+        "so_gente": [c for c in chamados if c["nivel"] in SO_GENTE],
+        "sem_cenario": [a for a in sorted(mudados - com_camada) if decide_o_resultado(a)],
+        "importado_por": {a: quem for a in fora_do_mapa if (quem := importado_por(a, chegam, mapa))},
+    }
+
+
+def quem_vence(mudados: Iterable[str], desde: str) -> tuple[dict[str, set[str]], list[str]]:
+    dito = alcance(mudados, desde)
+    alcancados = {c["cenario"]: {*chain(*c["camadas"].values())} for c in (*dito["cenarios"], *dito["so_gente"])}
+    for arquivo, telas in dito["importado_por"].items():
+        for nome in chain(*(tela["cenarios"] for tela in telas)):
+            alcancados.setdefault(nome, set()).add(arquivo)
+    return alcancados, dito["sem_cenario"]
+
+
+def _ditos(arquivos: Iterable[str]) -> str:
+    primeiro, *outros = sorted(arquivos)
+    return primeiro + (f" e mais {len(outros)}" if outros else "")
+
+
 class Produto:
     def __init__(self, ponto: str = "") -> None:
         self._ponto = ponto
+        self._desde: dict[str, tuple[Produto | None, dict[str, set[str]], list[str]]] = {}
 
     @cached_property
     def commit(self) -> str:
@@ -327,6 +455,41 @@ class Produto:
                 return ""
         return hashlib.sha256("\n".join(partes).encode()).hexdigest()[:10]
 
+    def _mudou_desde(self, commit: str) -> tuple[Produto | None, dict[str, set[str]], list[str]]:
+        if commit not in self._desde:
+            inteiro = git("rev-parse", "--verify", f"{commit}^{{commit}}").strip() if COMMIT.fullmatch(commit) else ""
+            if inteiro and git("merge-base", inteiro, self.commit).strip() == inteiro:
+                mudados = git("diff", "--name-only", "--no-renames", "-z", inteiro, self.commit).split("\0")
+                self._desde[commit] = Produto(inteiro), *quem_vence(filter(decide_o_resultado, mudados), inteiro)
+            else:
+                self._desde[commit] = None, {}, []
+        return self._desde[commit]
+
+    def e_o_de_hoje(self, recibo: Mapping[str, str]) -> bool:
+        return bool(recibo["produto"]) and recibo["produto"] == self(recibo["cenario"], recibo["lado"])
+
+    def porque_vence(self, recibo: Mapping[str, str], soma: str) -> str:
+        nome, lado, outro = recibo["cenario"], recibo["lado"], "é de outro produto"
+        if recibo["soma"] != soma:
+            return "é de outro roteiro"
+        if self.e_o_de_hoje(recibo):
+            return ""
+        if lado == APARELHO or not self(nome, lado):
+            return outro
+        velho, alcancados, sem_dono = self._mudou_desde(recibo["commit"])
+        if not velho:
+            return f"{outro}: o commit «{recibo['commit']}» não está na história desta árvore"
+        desde = f"{outro}: desde {recibo['commit']}"
+        if not velho.e_o_de_hoje(recibo):
+            return f"{outro}, e não o do commit {recibo['commit']} que ele diz"
+        if lado == ANTES and velho._mordidas(nome) != self._mordidas(nome):
+            return f"{desde} mudou a mordida que arranca a cura"
+        if achados := alcancados.get(nome):
+            return f"{desde} mudou {_ditos(achados)}, que o cenário alcança"
+        if sem_dono:
+            return f"{desde} mudou {_ditos(sem_dono)}, que o alcance não conhece"
+        return "" if alcancados else f"{desde} não se leu o que mudou"
+
 
 def ler_recibos(arquivo: Path) -> Recibos:
     if not arquivo.is_file():
@@ -345,14 +508,20 @@ def e_verde(recibo: Mapping[str, str]) -> bool:
     return recibo["estado"] == VERDE.get(recibo["lado"]) and int(recibo["voltas"] or 0) >= VOLTAS_DO_VERDE
 
 
+def _entra_no_lugar(volta: Mapping[str, str], de_la: Mapping[str, str] | None, produto: Produto) -> bool:
+    soma = volta["soma"]
+    return produto.e_o_de_hoje(volta) or (
+        not produto.porque_vence(volta, soma) and (not de_la or bool(produto.porque_vence(de_la, soma))))
+
+
 def a_promover(das_voltas: Mapping[Chave, dict[str, str]], da_arvore: Mapping[Chave, dict[str, str]],
-               somas: Mapping[str, str], produto: Callable[[str, str], str]) -> Recibos:
+               somas: Mapping[str, str], produto: Produto) -> Recibos:
     return {chave: volta for chave, volta in das_voltas.items()
             if volta["soma"] == somas.get(chave[0]) and volta != da_arvore.get(chave)
             and volta["data"] >= da_arvore.get(chave, volta)["data"] and not volta["commit"].endswith("-mudado")
             and diz_a_maquina(volta)
             and e_verde(volta)
-            and volta["produto"] and volta["produto"] == produto(*chave)}
+            and _entra_no_lugar(volta, da_arvore.get(chave), produto)}
 
 
 def diz_a_maquina(recibo: Mapping[str, str]) -> bool:
