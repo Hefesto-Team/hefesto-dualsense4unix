@@ -1,0 +1,18 @@
+{
+ "id": "tela-o-controle-sem-nome-diz-o-modelo",
+ "prova": ["O-CONTROLE-SEM-NOME-E-SEM-COR-TEM-UM-NOME-SO-EM-TODA-TELA-01", "aba.10-perfis"],
+ "nivel": "kernel",
+ "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
+ "guarda": [
+  {"ficha": "aba08-conexoes", "o_que": "sem nome e sem cor toda tela diz o modelo, e não Controle"}
+ ],
+ "roteiro": [
+  {"faz": "servico.sobe"},
+  {"canal": "unidade.controles", "igual": 2, "ate_s": 40},
+  {"faz": "tela.aba", "valores": {"pagina": "10-perfis"}},
+  {"canal": "tela.texto", "igual": "Perfis salvos", "ate_s": 10},
+  {"canal": "tela.texto", "igual": "DualSense • USB", "ate_s": 10, "morde": true},
+  {"canal": "tela.texto", "igual": "DualSense • BT", "ate_s": 10, "morde": true},
+  {"canal": "tela.texto", "igual": "Controle • USB", "ausente": true, "ate_s": 2, "morde": true}
+ ]
+}
