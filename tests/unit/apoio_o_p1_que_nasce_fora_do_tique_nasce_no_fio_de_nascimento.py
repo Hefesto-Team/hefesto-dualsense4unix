@@ -143,7 +143,11 @@ def mesa(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNames
     _ate(m, lambda: white.vpad is not None)
     yield m
     estado.soltar.set()
+    fio = daemon._fio_de_nascimento._thread
     daemon._fio_de_nascimento.parar()
+    if fio is not None:
+        fio.join(timeout=_GUARDA_S)
+        assert not fio.is_alive(), "o fio de nascimento passou do fim do teste"
 
 
 def _fechar(daemon: Any) -> None:
