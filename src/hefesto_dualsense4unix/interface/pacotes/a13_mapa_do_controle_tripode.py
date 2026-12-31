@@ -25,6 +25,7 @@ from hefesto_dualsense4unix.utils.catalogo_do_tripode import (
     Defeito,
     catalogo_em_dia,
 )
+from hefesto_dualsense4unix.utils.escrita_inteira import escrever_inteiro
 from hefesto_dualsense4unix.utils.i18n import t, tn
 from hefesto_dualsense4unix.utils.logging_config import caminho_do_registro
 from hefesto_dualsense4unix.utils.repo_files import encontrar_arquivo_do_repo
@@ -526,7 +527,7 @@ def tripode_gravar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     if not escolhido:
         return
     try:
-        Path(escolhido).write_text(json.dumps(roteiro, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        escrever_inteiro(Path(escolhido), json.dumps(roteiro, ensure_ascii=False, indent=1) + "\n")
     except OSError as erro:
         raise RuntimeError(t("Não consegui guardar o roteiro: {erro}.", erro=erro.strerror or erro)) from erro
 

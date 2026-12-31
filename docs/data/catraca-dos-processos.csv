@@ -165,6 +165,7 @@ processo,src/hefesto_dualsense4unix/interface/pacotes/a07_lancadores.py,_abrir_n
 processo,src/hefesto_dualsense4unix/interface/pacotes/a09_sistema.py,_autostart
 processo,src/hefesto_dualsense4unix/interface/pacotes/a09_sistema.py,_diario
 processo,src/hefesto_dualsense4unix/interface/pacotes/a09_sistema.py,_rodar_os_consertos
+processo,src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py,_correr
 processo,src/hefesto_dualsense4unix/interface/pacotes/atualizacoes.py,abrir_no_navegador
 processo,src/hefesto_dualsense4unix/interface/pacotes/atualizacoes.py,reiniciar_o_computador
 processo,src/hefesto_dualsense4unix/mods/instalador.py,_git
