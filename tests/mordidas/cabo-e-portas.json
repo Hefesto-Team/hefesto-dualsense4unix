@@ -447,6 +447,20 @@
    "de": "    elif [[ -z \"${conf}\" ]] && ! conf=\"$(_regra_que_o_kmod_le hefesto-btusb",
    "para": "    elif _doctor_tem_bateria; then\n        info \"com bateria\"\n    elif [[ -z \"${conf}\" ]] && ! conf=\"$(_regra_que_o_kmod_le hefesto-btusb",
    "antigos": []
+  },
+  {
+   "o_que": "as duas metades da USB-C em controladores diferentes voltam a ser duas entradas",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entradas_do_gabinete.py",
+   "de": "        if entrada.conector:\n            juntar(primeira_do_conector.setdefault(entrada.conector, entrada.no), entrada.no)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a USB-C em dois controladores perde o lugar da metade USB 2",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/entrada_a_entrada.py",
+   "de": "        key=lambda no: (no in rapidos, int(caminho_do_no(no).partition(\"-\")[0])),\n",
+   "para": "        key=lambda no: int(caminho_do_no(no).partition(\"-\")[0]),\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
