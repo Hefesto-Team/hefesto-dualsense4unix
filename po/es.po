@@ -10726,11 +10726,6 @@ msgstr ""
 
 #. Trípode
 #: docs/data/defeitos-da-bancada.csv
-msgid "Som vaza na vibração"
-msgstr ""
-
-#. Trípode
-#: docs/data/defeitos-da-bancada.csv
 msgid "Cai ao instalar"
 msgstr ""
 
