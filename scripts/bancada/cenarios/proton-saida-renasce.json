@@ -3,6 +3,16 @@
  "prova": [
   "roteiro-12"
  ],
+ "guarda": [
+  {
+   "ficha": "haptica-e-vibracao",
+   "o_que": "a saída que renasce busca de volta o fluxo do Proton que caiu na saída padrão"
+  },
+  {
+   "ficha": "haptica-e-vibracao",
+   "o_que": "o fluxo do jogo que não pegou na saída que renasceu é trazido de novo até firmar"
+  }
+ ],
  "nivel": "kernel",
  "mesa": [
   {
@@ -58,7 +68,8 @@
   {
    "canal": "proton.motores",
    "em": 1,
-   "minimo": -30
+   "minimo": -30,
+   "morde": true
   },
   {
    "faz": "proton.fecha"
