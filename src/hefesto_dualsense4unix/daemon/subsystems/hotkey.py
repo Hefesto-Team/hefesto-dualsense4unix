@@ -84,7 +84,8 @@ def _a_acao_da_maquina(da_maquina: str, comando: Any, **ato: Any) -> None:
         return
     from hefesto_dualsense4unix.core import acoes_do_gesto as ag
 
-    logger.info("gesto_fez", gesto=ag.GESTO_DO_PS, acao=da_maquina, **_de_quem(ato.get("quem")))
+    gesto = ato.get("gesto") or ag.GESTO_DO_PS
+    logger.info("gesto_fez", gesto=gesto, acao=da_maquina, **_de_quem(ato.get("quem")))
     if da_maquina == ag.ABRIR_A_STEAM:
         from hefesto_dualsense4unix.integrations.steam_launcher import open_or_focus_steam
 
@@ -94,7 +95,7 @@ def _a_acao_da_maquina(da_maquina: str, comando: Any, **ato: Any) -> None:
         atos = ato.get("atos")
         if atos is not None:
             atos.fazer_pelo_ps(da_maquina, ato.get("escolha"), ato.get("quem"),
-                               ato.get("laco"), ato.get("contexto"))
+                               ato.get("laco"), ato.get("contexto"), gesto)
         return
     from hefesto_dualsense4unix.integrations.ambiente_do_jogo import ambiente_limpo
 
@@ -1891,9 +1892,6 @@ def _o_ato_do_ps_para_o_fio(
     }
 
 
-GESTO_DA_SAIDA = "ps_segurado"
-
-
 class _AtosDoGesto:
     def __init__(self, daemon: Any) -> None:
         self.daemon = daemon
@@ -1943,10 +1941,24 @@ class _AtosDoGesto:
         from hefesto_dualsense4unix.core import acoes_do_gesto as ag
         from hefesto_dualsense4unix.daemon.subsystems.poll import quem_segura_os_atalhos
 
-        escolha = ag.EscolhaDoGesto(ag.SUSPENDER)
-        quem = quem_segura_os_atalhos(self.daemon)
-        logger.info("gesto_fez", gesto=GESTO_DA_SAIDA, acao=escolha.faz, **_de_quem(quem))
-        return self.fazer(GESTO_DA_SAIDA, escolha, quem)
+        gesto = ag.GESTO_DE_SEGURAR
+        escolha = self.escolha(gesto)
+        faz = escolha.faz
+        if faz in (ag.NADA, ag.TRAVAR_A_NAVEGACAO, *ag.VALEM_COM_O_JOGO):
+            quem = quem_segura_os_atalhos(self.daemon)
+            logger.info("gesto_fez", gesto=gesto, acao=faz, **_de_quem(quem))
+            return self.fazer(gesto, escolha, quem)
+        if getattr(self.daemon, "_native_mode", False) is True:
+            logger.info("gesto_calado_no_nativo", gesto=gesto, acao=faz)
+            return None
+        if getattr(self.daemon, "display_authority", None) == "game":
+            logger.info("hotkey_ps_solo_skip_jogo_vivo", sinal="autoridade", gesto=gesto)
+            return None
+        ato = _o_ato_do_ps_para_o_fio(self.daemon, [self], escolha)
+        if not self._fio(gesto).disparar(
+                lambda: _a_acao_da_maquina(faz, None, gesto=gesto, **ato)):
+            logger.info("gesto_em_voo", gesto=gesto, acao=faz)
+        return None
 
     def fazer(self, gesto: str, escolha: Any, quem: str | None) -> Any:
         faz = escolha.faz
@@ -2004,29 +2016,30 @@ class _AtosDoGesto:
         quem: str | None,
         laco: asyncio.AbstractEventLoop | None,
         contexto: contextvars.Context | None,
+        gesto: str = "ps",
     ) -> None:
         from hefesto_dualsense4unix.core import acoes_do_gesto as ag
 
-        if faz not in self._corrotinas and faz not in (
+        if faz not in self._corrotinas and ag.extensao_do_ato(faz) is None and faz not in (
             "suspender_mouse_e_teclado", "sair_do_modo_jogo", "travar_a_navegacao"
         ):
-            self.fazer_no_fio(ag.GESTO_DO_PS, escolha, quem)
+            self.fazer_no_fio(gesto, escolha, quem)
             return
         ctx = contexto if contexto is not None else contextvars.copy_context()
 
         def _no_laco() -> None:
-            resultado = self.fazer(ag.GESTO_DO_PS, escolha, quem)
+            resultado = self.fazer(gesto, escolha, quem)
             if asyncio.iscoroutine(resultado):
                 from hefesto_dualsense4unix.integrations.hotkey_daemon import (
                     lancar_a_corrotina_do_gesto,
                 )
 
-                lancar_a_corrotina_do_gesto(ag.GESTO_DO_PS, resultado, self._tarefas, de=quem)
+                lancar_a_corrotina_do_gesto(gesto, resultado, self._tarefas, de=quem)
 
         if laco is not None and not laco.is_closed():
             laco.call_soon_threadsafe(_no_laco, context=ctx)
             return
-        resultado = ctx.run(self.fazer, ag.GESTO_DO_PS, escolha, quem)
+        resultado = ctx.run(self.fazer, gesto, escolha, quem)
         if asyncio.iscoroutine(resultado):
             ctx.run(asyncio.run, resultado)
 

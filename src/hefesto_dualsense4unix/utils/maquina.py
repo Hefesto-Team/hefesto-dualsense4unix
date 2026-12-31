@@ -1287,6 +1287,7 @@ class MaquinaConfig(BaseModel):
         if not isinstance(valor, Mapping):
             return valor
         from hefesto_dualsense4unix.core.acoes_do_gesto import (
+            DO_PS_SOZINHO,
             GESTO_DO_PS,
             TODOS_OS_GESTOS,
             de_fabrica,
@@ -1299,7 +1300,7 @@ class MaquinaConfig(BaseModel):
                 raise ValueError(f"{chave!r} não é um dos gestos do controle")
             tirado = (declarado.get("removido") if isinstance(declarado, Mapping)
                       else getattr(declarado, "removido", None))
-            if tirado and (not de_fabrica(chave, {"gestos": vivos}) or chave == GESTO_DO_PS):
+            if tirado and (not de_fabrica(chave, {"gestos": vivos}) or chave in DO_PS_SOZINHO):
                 raise ValueError(f"{chave!r} não é um gesto de fábrica que se remove")
             faz = (declarado.get("faz") if isinstance(declarado, Mapping)
                    else getattr(declarado, "faz", None))

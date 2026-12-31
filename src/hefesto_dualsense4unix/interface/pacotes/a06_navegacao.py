@@ -1091,6 +1091,8 @@ def _o_que_os_gestos_fazem() -> dict[str, str]:
         if chave == ag.GESTO_DO_PS:
             continue
         fora[PREFIXO_DO_GESTO + chave] = escolha.faz
+        if chave == ag.GESTO_DE_SEGURAR:
+            continue
         fora[PREFIXO_DA_VALIDADE + chave] = (
             "sim" if chave in ativos else "nao")
     for botao in ag.BOTOES_DA_ESCOLHA:
@@ -1125,7 +1127,7 @@ def _avisar_se_sem_saida_de_emergencia() -> None:
 
     maquina = _a_maquina()
     ativos = ag.gestos_ativos(maquina)
-    valem = {c: e for c, e in ag.tabela(maquina).items() if c == ag.GESTO_DO_PS or c in ativos}
+    valem = {c: e for c, e in ag.tabela(maquina).items() if c in ag.DO_PS_SOZINHO or c in ativos}
     faltam = ag.saidas_sem_gesto(valem)
     if len(faltam) == len(ag.SAIDAS_DE_EMERGENCIA):
         nomes = " nem ".join(ag.rotulo(t) for t in faltam)
@@ -1228,7 +1230,7 @@ def remover_gesto(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | 
     from hefesto_dualsense4unix.core import acoes_do_gesto as ag
 
     chave = str(o.get("linha") or "").strip()
-    if chave not in ag.TODOS_OS_GESTOS or chave == ag.GESTO_DO_PS:
+    if chave not in ag.TODOS_OS_GESTOS or chave in ag.DO_PS_SOZINHO:
         raise ValueError(f"o botão de tirar não disse qual gesto sai ({chave!r})")
     declarado: dict[str, Any] | None = None
     if ag.de_fabrica(chave, _a_maquina()):

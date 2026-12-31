@@ -20,6 +20,8 @@ class Gesto:
 
 
 GESTO_DO_PS = "ps"
+GESTO_DE_SEGURAR = "ps_segurado"
+DO_PS_SOZINHO: tuple[str, ...] = (GESTO_DO_PS, GESTO_DE_SEGURAR)
 
 GESTOS: dict[str, Gesto] = {
     g.chave: g
@@ -41,7 +43,11 @@ GESTOS_NOVOS: dict[str, Gesto] = {
     for i, b in enumerate(BOTOES_DO_GESTO_NOVO)
 }
 
-TODOS_OS_GESTOS: dict[str, Gesto] = {**GESTOS, **GESTOS_NOVOS}
+TODOS_OS_GESTOS: dict[str, Gesto] = {
+    **GESTOS,
+    **GESTOS_NOVOS,
+    GESTO_DE_SEGURAR: Gesto(GESTO_DE_SEGURAR, 7 + len(GESTOS_NOVOS), "ps_saida", ("ps",), ("ps",)),
+}
 
 BOTOES_PROIBIDOS: tuple[str, ...] = ("l1", "r1", "l2", "r2", "dpad_left", "dpad_right")
 
@@ -94,10 +100,13 @@ PADRAO: dict[str, str] = {
     "ps_r3": MODO_SEGUINTE,
     "ps_l3": NADA,
     GESTO_DO_PS: ABRIR_O_HEFESTO,
+    GESTO_DE_SEGURAR: ABRIR_O_HEFESTO,
     "ps_triangle": TRAVAR_A_NAVEGACAO,
 }
 
 SAIDAS_DE_EMERGENCIA: tuple[str, ...] = (MODO_SEGUINTE, SUSPENDER)
+
+VALEM_COM_O_JOGO: tuple[str, ...] = (*SAIDAS_DE_EMERGENCIA, SAIR_DO_MODO_JOGO)
 
 PREFIXO_DA_EXTENSAO = "extensao:"
 
@@ -208,7 +217,7 @@ def gestos_ativos(maquina: Any) -> dict[str, Gesto]:
     declarados = _declarados(maquina)
     fabrica = fabrica_da_maquina(maquina)
     fora = {c: g for c, g in TODOS_OS_GESTOS.items()
-            if c != GESTO_DO_PS and c in fabrica and not removido(maquina, c)}
+            if c not in DO_PS_SOZINHO and c in fabrica and not removido(maquina, c)}
     fora.update({c: g for c, g in GESTOS_NOVOS.items()
                  if c not in fabrica and declarados.get(c) is not None})
     return fora
@@ -220,7 +229,7 @@ def combos_ativos(maquina: Any) -> dict[str, tuple[str, ...]]:
 
 def combos_do_ato(maquina: Any, token: str) -> list[tuple[str, ...]]:
     escolhas = tabela(maquina)
-    valem = {**gestos_ativos(maquina), GESTO_DO_PS: GESTOS[GESTO_DO_PS]}
+    valem = {**gestos_ativos(maquina), **{c: TODOS_OS_GESTOS[c] for c in DO_PS_SOZINHO}}
     return [g.botoes for c, g in TODOS_OS_GESTOS.items()
             if c in valem and escolhas.get(c, EscolhaDoGesto(NADA)).faz == token]
 
@@ -312,14 +321,17 @@ __all__ = [
     "BOTOES_DA_ESCOLHA",
     "BOTOES_DO_GESTO_NOVO",
     "BOTOES_PROIBIDOS",
+    "DO_PS_SOZINHO",
     "GESTOS",
     "GESTOS_NOVOS",
+    "GESTO_DE_SEGURAR",
     "GESTO_DO_PS",
     "PADRAO",
     "PREFIXO_DA_EXTENSAO",
     "SAIDAS_DE_EMERGENCIA",
     "TETO_DO_SCRIPT_S",
     "TODOS_OS_GESTOS",
+    "VALEM_COM_O_JOGO",
     "EscolhaDoGesto",
     "Gesto",
     "ato_conhecido",
