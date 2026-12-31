@@ -67,6 +67,18 @@ def test_casa_os_cenarios_se_leem_e_a_cura_existe() -> None:
     assert pedidos.manifesto([])["modos_de_aba"]
 
 
+def test_o_cenario_sem_a_cura_nao_pede_ausencia_onde_so_a_espera_marcada_le() -> None:
+    cegas = []
+    for caminho in CENARIOS.glob("*.json"):
+        lado = contrato.lados_de(ler_cenario(caminho)).get(contrato.ANTES)
+        esperas = [i for i in lado.roteiro if isinstance(i, Espera)] if lado else []
+        for e in (e for e in esperas if e.ausente and not e.morde):
+            outras = [o for o in esperas if o is not e and o.canal == e.canal and (None in (e.em, o.em) or o.em == e.em)]
+            if any(o.morde for o in outras) and not any(o.morde == o.ausente for o in outras):
+                cegas.append((caminho.stem, e.canal, e.em))
+    assert not cegas
+
+
 def test_casa_so_mexe_na_vm_e_a_cura_volta(tmp_path: Path, monkeypatch: Any) -> None:
     feitos: list = []
     monkeypatch.setattr(casa, "do_servico", lambda *comando, **_: feitos.append(comando))
