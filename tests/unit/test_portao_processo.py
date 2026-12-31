@@ -1669,6 +1669,15 @@ def test_o_credito_lista_gente_por_ordem_alfabetica_sem_robo_sem_endereco_e_sem_
     assert creditos.ARQUIVO in (RAIZ / "README.md").read_text(encoding="utf-8")
 
 
+def test_a_configuracao_le_a_versao_sem_deixar_a_pasta_do_lancamento_no_caminho(monkeypatch: pytest.MonkeyPatch) -> None:
+    limpo = [p for p in sys.path if not p.endswith("scripts/release")]
+    monkeypatch.setattr(sys, "path", limpo[:])
+    for nome in ("_comum", "versao"):
+        monkeypatch.delitem(sys.modules, nome, raising=False)
+    assert configurar._release()[1].VALIDA
+    assert sys.path == limpo
+
+
 class _GitHubDeMentira:
     def __init__(self):
         self.escritas = []

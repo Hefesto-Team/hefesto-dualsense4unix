@@ -1034,10 +1034,13 @@ VERSAO_DE_MARCO = re.compile(r"\d+(?:\.\d+){1,3}")
 
 def _release() -> tuple[Any, Any]:
     pasta = str(Path(__file__).resolve().parents[1] / "release")
-    if pasta not in sys.path:
-        sys.path.insert(0, pasta)
-    import _comum
-    import versao
+    antes = sys.path[:]
+    sys.path.insert(0, pasta)
+    try:
+        import _comum
+        import versao
+    finally:
+        sys.path[:] = antes
 
     return _comum, versao
 
