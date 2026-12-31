@@ -7011,14 +7011,19 @@ def test_o_de_fora_com_a_carta_1_nasce_antes_do_p1_e_ninguem_se_recria(
 
 
 @pytest.mark.usefixtures("_hermetico")
-@pytest.mark.parametrize("quem", ["não_chega", "não_segura", "jogo_aberto"])
+@pytest.mark.parametrize("quem", ["não_chega", "não_segura", "recusa_o_nó", "jogo_aberto"])
 def test_o_p1_nao_espera_quem_nao_vem(monkeypatch, mesa_v2, quem):
     mesa = _MesaDaCarta(monkeypatch, chega=quem != "não_chega", segura=quem != "não_segura")
     monkeypatch.setattr(mesa.mgr, "_jogo_com_a_autoridade", lambda: quem == "jogo_aberto")
+    tentativas: list[str] = []
+    if quem == "recusa_o_nó":
+        monkeypatch.setattr(_Leitor, "start",
+                            lambda leitor: leitor.target_uniq != PRO or tentativas.append(PRO))
     try:
         mesa.escolhe("dualsense")
-        if quem == "não_segura":
+        if quem in ("não_segura", "recusa_o_nó"):
             assert mesa.anda(1, passos=20) == []
+            assert len(tentativas) <= 2, "cada tique reabre o nó que recusou"
             mesa.agora += coop_mod.ESPERA_PELA_ORDEM_S
         assert mesa.anda(1)[0] == (P1, 2, "dualsense", "dualsense")
     finally:

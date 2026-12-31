@@ -30,6 +30,7 @@ EntradaDeFora = tuple[str, str | None, tuple[int, int] | None]
 _CALIB_PRAZO_S = 2.0
 
 ESPERA_PELA_ORDEM_S = 4.0
+_ENTRE_AS_PASSADAS_ADIANTADAS_S = 0.25
 _PAD_A_CAMINHO_S = _CALIB_PRAZO_S + ESPERA_PELA_ORDEM_S + 4.0
 _A_MESA_VALE_S = 5.0
 PEDIDO_DE_RECONECTAR = "reconectar"
@@ -132,6 +133,7 @@ class CoopManager:
     _instalando: tuple[str, _SecondaryPlayer | None, Any, Any] | None = None
     _p1_que_nasce: Any = None
     _p1_cede_desde: float | None = None
+    _a_proxima_passada_adiantada: float = 0.0
     _descobrindo: bool = False
     _redescobrir: bool = False
     _pedido_dos_nos: tuple[bool, str | None] = (False, None)
@@ -1366,7 +1368,8 @@ class CoopManager:
         elif agora - self._p1_cede_desde >= ESPERA_PELA_ORDEM_S:
             logger.info("coop_p1_nao_esperou", na_frente=sorted(na_frente))
             return False
-        if self._retry_spawn:
+        if self._retry_spawn and agora >= self._a_proxima_passada_adiantada:
+            self._a_proxima_passada_adiantada = agora + _ENTRE_AS_PASSADAS_ADIANTADAS_S
             self._adiantar_a_passada()
         return True
 

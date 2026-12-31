@@ -1842,6 +1842,13 @@
    "de": "        if self.a_foto_espera_os_pads or not self._no_fio_do_laco():\n",
    "para": "        if not self._no_fio_do_laco():\n",
    "antigos": []
+  },
+  {
+   "o_que": "o P1 que cede a vez reabre a cada tique o nó que recusou",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/coop.py",
+   "de": "        if self._retry_spawn and agora >= self._a_proxima_passada_adiantada:\n",
+   "para": "        if self._retry_spawn:\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
