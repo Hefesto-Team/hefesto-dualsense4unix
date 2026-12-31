@@ -332,7 +332,7 @@
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 133218,
-  "porque": "os 18 antigos somam 134 975 letras; a junção já cortou os recados e o que se repetia; em 29/12 o comando do Trípode somou 4 061, no piso medido de 132 950. Em 30/12/2026 o teste da interface de terminal passou a esperar a sexta leitura: mais 18 letras, 133218."
+  "valor": 133328,
+  "porque": "os 18 antigos somam 134 975 letras; a junção já cortou os recados e o que se repetia; em 29/12 o comando do Trípode somou 4 061, no piso medido de 132 950. Em 30/12/2026 o teste da interface de terminal passou a esperar a sexta leitura: mais 18 letras, 133218. Em 31/12/2026, na costura do sexto envio, o teste do diário pedido pelo repetir do Trípode e a conta das leituras sem prazo fixo, cada um medido no seu bloco, somam mais 110 letras: 133328."
  }
 }
