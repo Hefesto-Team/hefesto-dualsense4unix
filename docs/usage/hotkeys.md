@@ -19,7 +19,7 @@ Hefesto na frente.
 | PS + R3 | o modo à direita na barra da aba Jogar, em todos os controles: Sony DualSense, Xbox, Navegação, Nativo, Steam Input, Nintendo Pro e de volta ao Sony DualSense |
 | PS + L3 | livre: nada de fábrica; a aba Navegação lhe dá uma ação |
 | PS + Options | pausa e devolve o mouse e o teclado do controle |
-| PS, segurado sozinho por 2 segundos e solto | pausa e devolve o mouse e o teclado do controle, com uma mão só |
+| PS, segurado sozinho por 2 segundos e solto | abre o Hefesto; a aba Navegação lhe dá outra ação, a mesma em todo perfil |
 | o botão de «Ligar e desligar com» de uma extensão | liga e desliga a extensão, em qualquer controle, sem o aperto chegar ao jogo |
 | PS + Triângulo | trava ou destrava a navegação dos controles na janela do Hefesto, com a janela na frente |
 | PS + Triângulo | trava ou destrava a navegação dos controles na janela do Hefesto, com a janela na frente; com a janela atrás, os dois botões seguem para o jogo |
@@ -64,10 +64,11 @@ modo que ficar de pé é guardado no perfil do jogo.
 
 ## O botão PS sozinho
 
-De fábrica, o PS sozinho abre o Hefesto. A linha do PS, na aba Navegação, troca isso
-por outra ação ou por uma tecla. A escolha é uma só para o computador: vale igual em
-todo perfil, em qualquer controle. Com um jogo aberto, no Modo Nativo e no modo jogo, o
-PS sozinho não faz a ação nem digita a tecla.
+De fábrica, o PS sozinho abre o Hefesto. A linha do PS, na aba Navegação, tem duas
+seções: «Tocar», que troca isso por outra ação ou por uma tecla, e «Segurar», a ação do PS
+segurado. A escolha é uma só para o computador: vale igual em todo perfil, em qualquer
+controle. Com um jogo aberto, no Modo Nativo e no modo jogo, tocar o PS não faz a ação nem
+digita a tecla.
 
 Nota de 26/12/2026: a tecla do PS morava em cada perfil. Quem já tinha uma segue com ela,
 agora no computador; o arquivo do perfil não muda, e a tecla escrita nele não vale mais.
@@ -97,14 +98,19 @@ nas quatro vezes, sem pedido do Hefesto. O desligar pelo Hefesto, que viria aos 
 segundos, nunca chegou a agir, porque o controle já tinha saído; ele ainda espera a
 medida no aparelho.
 
-Segurar o PS sozinho por 2 segundos e soltar pausa o mouse e o teclado que o controle faz
-no computador, como o PS + Options, e fazer de novo devolve: é a saída de emergência que se
-faz com uma mão só, em qualquer controle. A pausa vem ao soltar, entre os 2 e os 5 segundos;
-quem segura o PS até o controle se desligar pelo Bluetooth (perto dos 5 segundos) não pausa
-nada. Soltar antes dos 2 segundos, ou apertar outro botão com o PS já apertado, não pausa
-nada; o toque curto no PS segue fazendo a ação dele. O controle que acabou de ligar com o PS
-apertado não pausa nada até o PS ser solto. Nos modos Nativo e Steam Input o gesto fica
-calado.
+Segurar o PS sozinho por 2 segundos e soltar faz a ação da seção «Segurar»: de fábrica,
+abrir o Hefesto. Com «Suspender mouse e teclado» ali, o gesto pausa o mouse e o teclado que o
+controle faz no computador, como o PS + Options, e fazer de novo devolve: é a saída de
+emergência que se faz com uma mão só, em qualquer controle. A ação vem ao soltar, entre os 2 e
+os 5 segundos; quem segura o PS até o controle se desligar pelo Bluetooth (perto dos 5
+segundos) não faz nada. Soltar antes dos 2 segundos, ou apertar outro botão com o PS já
+apertado, também não; o toque curto no PS segue fazendo a ação dele. O controle que acabou de
+ligar com o PS apertado não faz nada até o PS ser solto. Com um jogo aberto, o PS segurado só
+faz as saídas: suspender o mouse e o teclado, o próximo modo e sair do modo jogo; o resto fica
+com o jogo. Nos modos Nativo e Steam Input só o próximo modo e sair do modo jogo valem.
+
+Nota de 31/12/2026: até aqui o PS segurado pausava o mouse e o teclado, sem linha na tela.
+Quem quer a pausa de volta a escolhe em «Segurar»; o PS + Options segue pausando.
 
 ## O atalho de uma extensão
 
@@ -119,11 +125,11 @@ apertado não o dispara até soltá-lo.
 
 No PS, só o aperto longo vale, e o PS segue ao jogo como em todo gesto dele (os outros botões
 do gesto é que se calam). O atalho age entre 0,7 e 1,5 segundo: no maior entre o
-«Segurar conta após» e o toque curto do PS, e nunca a menos de meio segundo da pausa de
-emergência. O toque curto segue fazendo a ação dele. Segurar o PS até a pausa faz os dois, o atalho
-primeiro e a pausa ao soltar, e a extensão termina desligada; segurado por 5 segundos ou mais,
-a pausa não vem, e a extensão termina desligada do mesmo jeito. Nos modos Nativo e Steam Input
-o atalho fica calado.
+«Segurar conta após» e o toque curto do PS, e nunca a menos de meio segundo dos 2
+segundos do PS segurado. O toque curto segue fazendo a ação dele. Segurar o PS até lá faz os dois, o
+atalho primeiro e a ação de «Segurar» ao soltar, e a extensão termina desligada; segurado por 5
+segundos ou mais, a ação de «Segurar» não vem, e a extensão termina desligada do mesmo jeito. Nos
+modos Nativo e Steam Input o atalho fica calado.
 
 ## O PS + Options
 

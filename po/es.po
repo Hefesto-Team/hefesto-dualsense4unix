@@ -2315,6 +2315,16 @@ msgstr ""
 msgid "Direita"
 msgstr ""
 
+#. Aba Navegação: botão; Aba Navegação: opção de lista
+#: 06-navegacao.html
+msgid "Abrir o Hefesto"
+msgstr ""
+
+#. Aba Navegação: botão; Aba Navegação: texto que a página escreve
+#: 06-navegacao.html
+msgid "Segurar"
+msgstr ""
+
 #. Aba Navegação: grupo de opções
 #: 06-navegacao.html
 msgid "Perfil"
@@ -2353,11 +2363,6 @@ msgstr ""
 #. Aba Navegação: grupo de opções
 #: 06-navegacao.html
 msgid "Modo Steam"
-msgstr ""
-
-#. Aba Navegação: opção de lista
-#: 06-navegacao.html
-msgid "Abrir o Hefesto"
 msgstr ""
 
 #. Aba Navegação: opção de lista; Menu da bandeja; Trípode
@@ -2678,6 +2683,11 @@ msgstr ""
 #. Aba Navegação: rótulo; Aba Navegação, Aba Experimental, Aba Conexões e mais 1: atalho; Aba Conexões: botão
 #: 06-navegacao.html 07-lancadores.html 08-conexoes.html mapa-do-controle.html
 msgid "Cancelar"
+msgstr ""
+
+#. Aba Navegação: texto que a página escreve
+#: 06-navegacao.html
+msgid "Tocar"
 msgstr ""
 
 #. Aba Navegação: dica
@@ -10242,6 +10252,11 @@ msgstr ""
 #. Trípode
 #: docs/data/rotulos-do-tripode.csv
 msgid "PS sozinho"
+msgstr ""
+
+#. Trípode
+#: docs/data/rotulos-do-tripode.csv
+msgid "PS segurado"
 msgstr ""
 
 #. Trípode

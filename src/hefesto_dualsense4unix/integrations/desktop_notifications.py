@@ -121,7 +121,7 @@ def statusnotifierwatcher_available() -> bool | None:
 def notify_emulation_suppressed(suppressed: bool) -> bool:
     if suppressed:
         summary = "Modo jogo ligado"
-        body = "Emulação de mouse/teclado desativada. Segure o PS de novo para reativar."
+        body = "Emulação de mouse/teclado desativada. Repita o gesto para reativar."
     else:
         summary = "Modo jogo desligado"
         body = "Emulação de mouse/teclado reativada."

@@ -222,13 +222,13 @@ def _linha_do_ps(glifos):
     segurar = _acoes_do_gesto.GESTO_DE_SEGURAR
     glifos = glifos.replace('class="nm"', 'class="nm" id="ps2-nome"')
     fontes = _celula_da_acao("ps") + drop_do_gesto(segurar, _acoes_do_gesto.PADRAO[segurar])
-    return (f'<tr data-linha="ps"><td class="b largo" colspan="2"><div class="ps-linha">'
-            f'{glifos}'
+    return (f'<tr data-linha="ps"><td colspan="2"><div class="campo ps-linha">'
+            f'{glifos}<span>'
             '<button type="button" class="campo-linha ps2" id="ps2" aria-haspopup="dialog"'
             ' aria-expanded="false" aria-labelledby="ps2-nome ps2">'
             f'<span class="t">{de_fabrica[0]}</span>'
             f'<span class="s"><i>Segurar </i><b>{de_fabrica[1]}</b></span></button>'
-            f'{fontes.replace("<select ", "<select hidden ")}</div></td></tr>')
+            f'{fontes.replace("<select ", "<select hidden ")}</span></div></td></tr>')
 
 
 def _linha_de_botao(pid, linha, nm, rot):
@@ -409,7 +409,7 @@ MIOLO = f'''
     </div>
 '''
 
-SCRIPT = """<script>
+SCRIPT = r"""<script>
 (() => {
   const nav = document.querySelector('.nav2');
   const quem = nav.querySelector('.seg.quem');
@@ -444,8 +444,8 @@ SCRIPT = """<script>
   }));
   document.documentElement.classList.add('alvos-24');
   const ps = nav.querySelector('.ps2');
-  const PS = [['Tocar', nav.querySelector('select[data-campo="acao-ps"]'), ps.querySelector('.t'), 620],
-    ['Segurar', nav.querySelector('select[data-campo="faz-ps_segurado"]'), ps.querySelector('.s b'), 720]];
+  const PS = [['tocar', nav.querySelector('select[data-campo="acao-ps"]'), ps.querySelector('.t'), 620],
+    ['segurar', nav.querySelector('select[data-campo="faz-ps_segurado"]'), ps.querySelector('.s b'), 720]];
   const VOLTA = ['hef-em-voo', 'hef-deu-certo', 'hef-recusou'];
   const feito = lista => lista.options[lista.selectedIndex];
   let l2 = null;
@@ -521,9 +521,10 @@ SCRIPT = """<script>
     l2 = novo('div', 'l2', 'dialog');
     l2.setAttribute('aria-label', 'PS');
     l2.style.minWidth = ps.getBoundingClientRect().width + 'px';
-    PS.forEach(([nome, lista], q) => {
-      const sec = novo('div', 'sec'), cab = novo('button', 'cab', '', nome + ' '), seta = novo('span', 'set', '', '▾');
-      cab.id = 'ps2-' + nome.toLowerCase();
+    const nomes = [hefesto.t('Tocar'), hefesto.t('Segurar')];
+    PS.forEach(([id, lista], q) => {
+      const nome = nomes[q], sec = novo('div', 'sec'), cab = novo('button', 'cab', '', nome + ' '), seta = novo('span', 'set', '', '▾');
+      cab.id = 'ps2-' + id;
       seta.setAttribute('aria-hidden', 'true');
       cab.append(document.createElement('b'), seta);
       cab.addEventListener('click', () => { abreASecao(q); cab.focus({preventScroll: true}); });
@@ -901,8 +902,8 @@ CSS = CSS_GLIFO + """
 .b-gesto:hover:not([disabled]) { border-color:var(--purple) }
 .b-gesto[disabled] { opacity:.3;cursor:not-allowed }
 .nav2-opcoes .sec2-gestos { margin:8px 0 6px }
-.tab.bt2 td.largo { width:auto;overflow:visible }
 .ps-linha { display:flex;align-items:center;gap:12px }
+.ps-linha > span:last-child { display:flex;flex:1;min-width:0 }
 .ps-linha .gls { flex:none;margin-top:-4px }
 .nav2 .tab.bt2 .ps2 { display:flex;flex-direction:column;justify-content:center;flex:1;min-width:0;height:auto;min-height:32px;padding-block:2px;line-height:1.16;text-align:left;transition:border-color .15s,opacity .15s }
 .ps2 span { display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis }
