@@ -654,6 +654,20 @@
       "de": "if sem_numero and self._lugares_ate is None and mono < self._numero_ate:",
       "para": "if False:",
       "antigos": []
+    },
+    {
+      "o_que": "o erro dos comandos com a saída em JSON volta ao stdout",
+      "arquivo": "src/hefesto_dualsense4unix/cli/chamada_ao_servico.py",
+      "de": "console_do_erro = Console(stderr=True)\n",
+      "para": "console_do_erro = Console()\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o fecho da janela da ponte perde a soma dos contadores",
+      "arquivo": "src/hefesto_dualsense4unix/utils/logging_config.py",
+      "de": "        campos.update(janela.somas)\n",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
