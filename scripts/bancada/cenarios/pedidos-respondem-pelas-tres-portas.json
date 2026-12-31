@@ -16,7 +16,7 @@
   {"faz": "ipc.pede", "em": 2, "valores": {"metodo": "radio.degrau.set", "params": {"ligado": null}}},
   {"canal": "ipc.resposta", "em": 2, "igual": "respondeu"},
   {"faz": "ipc.pede", "em": 2, "valores": {"metodo": "radio.degrau.set"}},
-  {"canal": "ipc.resposta", "em": 2, "igual": "recusou -32602"},
+  {"canal": "ipc.resposta", "em": 2, "igual": "recusou -32003"},
   {"faz": "ipc.pede", "valores": {"metodo": "nao.existe"}},
   {"canal": "ipc.resposta", "igual": "recusou -32601"},
   {"faz": "cli.roda", "valores": {"comando": "version"}},
