@@ -1,6 +1,6 @@
 {
  "id": "no-pc-o-controle-de-teste-entra-toca-e-sai",
- "prova": ["O-CONTROLE-DE-TESTE-NASCE-NO-PC-DE-QUEM-DESENVOLVE-SO-COM-PEDIDO-01"],
+ "prova": ["roteiro-29", "O-CONTROLE-DE-TESTE-NASCE-NO-PC-DE-QUEM-DESENVOLVE-SO-COM-PEDIDO-01"],
  "nivel": "kernel",
  "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
  "roteiro": [
