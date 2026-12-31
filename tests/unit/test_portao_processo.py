@@ -1571,7 +1571,7 @@ def test_a_mordida_fora_da_lista_que_o_provador_le_reprova_com_a_ficha_e_o_numer
         assert codigo == 1 and saida.startswith("FICHA ERRADA tests/mordidas/area.json") and dito in saida, saida
 
 
-FLUXOS = sorted((RAIZ / ".github" / "workflows").glob("*.yml"))
+FLUXOS = sorted((RAIZ / ".github" / "workflows").glob("*.y*ml"))
 
 
 def test_toda_acao_de_fora_vem_presa_por_sha_e_o_lado_com_chave_nao_baixa_o_pull_request() -> None:
@@ -1610,8 +1610,12 @@ def test_o_pull_request_no_github_roda_so_o_enxuto_e_nenhuma_fila_de_merge() -> 
         gatilhos = fluxo.get("on", fluxo.get(True))
         for gatilho in [gatilhos] if isinstance(gatilhos, str) else gatilhos:
             por_gatilho.setdefault(gatilho, set()).add(nome)
+        if "push" in gatilhos:
+            envio = gatilhos["push"]
+            assert envio.keys() & {"tags", "branches"} and set(envio.get("branches", [])) <= {"dev", "main"}, nome
     assert por_gatilho["pull_request"] == {"enxuto.yml"} and por_gatilho["pull_request_target"] == {"chegada.yml"}
-    assert not por_gatilho.keys() & {"merge_group", "workflow_run", "pull_request_review", "issue_comment"}
+    assert por_gatilho.keys() <= {"push", "schedule", "issues", "workflow_dispatch", "workflow_call",
+                                  "pull_request", "pull_request_target"}
     for nome in ("enxuto.yml", "chegada.yml"):
         for tarefa in fluxos[nome]["jobs"].values():
             passos = "\n".join(f"{p.get('uses', '')} {p.get('run', '')}" for p in tarefa["steps"])
@@ -1622,6 +1626,8 @@ def test_o_pull_request_no_github_roda_so_o_enxuto_e_nenhuma_fila_de_merge() -> 
     regras = [*dados["rulesets"], *(r for e in dados["etapas"] for r in e.get("rulesets", {}).values())]
     assert [r["checks"] for r in regras if "checks" in r] == [do_enxuto] * 2
     assert not any("fila" in r for r in regras)
+    promessas = [k for k, dito in robo.as_falas().items() if k.startswith("fala.") and "pull request" in dito]
+    assert not promessas
 
 
 def test_o_conserto_do_commit_por_caminho_chega_aos_dois_indices(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

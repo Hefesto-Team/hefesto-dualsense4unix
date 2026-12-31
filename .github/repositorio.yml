@@ -209,7 +209,7 @@ rulesets:
 
 etapas:
   - nome: assinatura-pelo-aplicativo
-    depois_de: "o ensaio 2 mostrar que a regra da assinatura recusa a entrada pelo pull request, e quem é dono do projeto aceitar a exceção"
+    depois_de: "um pull request de ensaio mostrar que a regra da assinatura recusa a entrada pelo pull request, e quem é dono do projeto aceitar a exceção"
     rulesets:
       "A história do dev vem assinada":
         excecao_do_aplicativo: hefesto-conserto

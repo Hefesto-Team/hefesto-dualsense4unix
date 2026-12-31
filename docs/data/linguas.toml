@@ -138,7 +138,7 @@ ficam_iguais = [
 ".github/ISSUE_TEMPLATE/config.yml" = "9f974ecdf9"
 ".github/ISSUE_TEMPLATE/ideia.yml" = "aa8ca31bfb"
 ".github/ISSUE_TEMPLATE/jogo.yml" = "974b8fd0b5"
-"docs/data/mensagens.csv" = "09b4653fcc"
+"docs/data/mensagens.csv" = "5bf664a63d"
 
 [[lingua]]
 sigla = "pt_BR"

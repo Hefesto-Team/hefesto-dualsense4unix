@@ -32,8 +32,9 @@ registro desta seção. `python3 scripts/conferir.py --registro` reprova a linha
 **Registro:** `pull-request-so-com-o-enxuto` · 30/12/2026
 
 - **Decisão:** no GitHub, o pull request roda só o `enxuto`. A conferência inteira roda na máquina de quem mantém,
-  antes da entrada, e no GitHub só na tag `v*`, à mão e na corrida da semana. Não há fila de merge, robô que grave
-  conserto nem revisão de biblioteca no pull request.
+  antes da entrada, e no GitHub só na tag `v*`, à mão e na corrida da semana; a cada entrada no `dev`, só com a
+  variável `ENTRADA_NO_PUSH` ligada. Não há fila de merge, robô que grave conserto nem revisão de biblioteca no pull
+  request.
 - **Por quê:** a conferência de casa é a que aprova; a do GitHub repetia o trabalho a cada envio e segurava a entrada.
 - **Quem cumpre:** `test_o_pull_request_no_github_roda_so_o_enxuto_e_nenhuma_fila_de_merge`, em
   `tests/unit/test_portao_processo.py`.
