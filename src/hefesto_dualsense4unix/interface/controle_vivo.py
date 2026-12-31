@@ -297,7 +297,7 @@ CSS = """#mod-janela .cv-defs { position:absolute;width:0;height:0;overflow:hidd
 #mod-janela svg.cv-ds .alvo, #mod-janela svg.cv-ds .alvo * { pointer-events:none !important;cursor:default !important }
 #mod-janela svg.cv-ds [data-canal] { transition:opacity .25s }
 #mod-janela svg.cv-ds .oculta.cv-aceso { opacity:.95 !important }
-#mod-janela svg.cv-ds .cv-aceso { animation:cv-pulsa 1.1s ease-in-out infinite }
+#mod-janela svg.cv-ds .cv-aceso { animation:cv-pulsa 1.1s steps(6) infinite }
 #mod-janela svg.cv-ds.foco [data-canal]:not(.oculta) { opacity:.3 }
 #mod-janela svg.cv-ds.foco [data-canal].em-foco { opacity:1 !important }
 #mod-janela svg.cv-ds.calado { opacity:.45 }

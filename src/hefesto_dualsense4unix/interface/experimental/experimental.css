@@ -686,9 +686,9 @@
 #mod-janela .mj-trilha b.chegou { background:var(--pink) }
 @media (prefers-reduced-motion:reduce) { #mod-janela .mj-medidor i { transition:none } }
 @media (prefers-reduced-motion:no-preference) {
-  .nj-tog.ligado.amarelo .pino, #mod-janela .est-amarelo i { animation:mj-piscar 1.2s infinite }
-  #mod-janela .vivo svg { animation:mj-correr 1.4s linear infinite }
-  #mod-janela :is(.mj-acao,.mj-chave,.mj-alvo,.mj-cores).em-curso { animation:mj-pulso 1.2s ease-in-out infinite }
+  .nj-tog.ligado.amarelo .pino, #mod-janela .est-amarelo i { animation:mj-piscar 1.2s steps(6) infinite }
+  #mod-janela .vivo svg { animation:mj-correr 1.4s steps(18) infinite }
+  #mod-janela :is(.mj-acao,.mj-chave,.mj-alvo,.mj-cores).em-curso { animation:mj-pulso 1.2s steps(6) infinite }
   @keyframes mj-piscar { 50% { opacity:.25 } }
   @keyframes mj-correr { to { transform:translateX(-50%) } }
   @keyframes mj-pulso { 0%,100% { box-shadow:0 0 0 0 rgba(189,147,249,.5) } 50% { box-shadow:0 0 0 6px rgba(189,147,249,0) } }

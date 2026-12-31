@@ -1,7 +1,7 @@
 {
  "teto_de_letras": {
-  "valor": 71559,
-  "porque": "o pedido de menos movimento e o texto grande do sistema ganharam as réguas deles (25/12/2026); a régua das animações da Experimental e a do giro da espera sem o cairo entram no mesmo dia; a do giro fatia só os três bytes de cada ponto (30/12/2026): 71559 letras"
+  "valor": 76067,
+  "porque": "o pedido de menos movimento e o texto grande do sistema ganharam as réguas deles (25/12/2026); a régua das animações da Experimental e a do giro da espera sem o cairo entram no mesmo dia; a do giro fatia só os três bytes de cada ponto (30/12/2026); a régua do tremor do sensor parado e a que varre as 14 páginas atrás de animação sem fim e de pedido de quadro entram em 31/12/2026: 76067 letras"
  },
  "mordidas": [
   {
@@ -763,22 +763,22 @@
   {
    "o_que": "a luz amarela da Experimental só pisca com o movimento normal",
    "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
-   "de": "  .nj-tog.ligado.amarelo .pino, #mod-janela .est-amarelo i { animation:mj-piscar 1.2s infinite }\n",
-   "para": "}\n  .nj-tog.ligado.amarelo .pino, #mod-janela .est-amarelo i { animation:mj-piscar 1.2s infinite }\n  @keyframes mj-piscar { 50% { opacity:.25 } }\n@media (prefers-reduced-motion:no-preference) {\n",
+   "de": "  .nj-tog.ligado.amarelo .pino, #mod-janela .est-amarelo i { animation:mj-piscar 1.2s steps(6) infinite }\n",
+   "para": "}\n  .nj-tog.ligado.amarelo .pino, #mod-janela .est-amarelo i { animation:mj-piscar 1.2s steps(6) infinite }\n  @keyframes mj-piscar { 50% { opacity:.25 } }\n@media (prefers-reduced-motion:no-preference) {\n",
    "antigos": []
   },
   {
    "o_que": "a onda da vibração da Experimental só desliza com o movimento normal",
    "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
-   "de": "  #mod-janela .vivo svg { animation:mj-correr 1.4s linear infinite }\n",
-   "para": "}\n  #mod-janela .vivo svg { animation:mj-correr 1.4s linear infinite }\n  @keyframes mj-correr { to { transform:translateX(-50%) } }\n@media (prefers-reduced-motion:no-preference) {\n",
+   "de": "  #mod-janela .vivo svg { animation:mj-correr 1.4s steps(18) infinite }\n",
+   "para": "}\n  #mod-janela .vivo svg { animation:mj-correr 1.4s steps(18) infinite }\n  @keyframes mj-correr { to { transform:translateX(-50%) } }\n@media (prefers-reduced-motion:no-preference) {\n",
    "antigos": []
   },
   {
    "o_que": "o que está em curso na Experimental só pulsa com o movimento normal",
    "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
-   "de": "  #mod-janela :is(.mj-acao,.mj-chave,.mj-alvo,.mj-cores).em-curso { animation:mj-pulso 1.2s ease-in-out infinite }\n",
-   "para": "}\n  #mod-janela :is(.mj-acao,.mj-chave,.mj-alvo,.mj-cores).em-curso { animation:mj-pulso 1.2s ease-in-out infinite }\n  @keyframes mj-pulso { 0%,100% { box-shadow:0 0 0 0 rgba(189,147,249,.5) } 50% { box-shadow:0 0 0 6px rgba(189,147,249,0) } }\n@media (prefers-reduced-motion:no-preference) {\n",
+   "de": "  #mod-janela :is(.mj-acao,.mj-chave,.mj-alvo,.mj-cores).em-curso { animation:mj-pulso 1.2s steps(6) infinite }\n",
+   "para": "}\n  #mod-janela :is(.mj-acao,.mj-chave,.mj-alvo,.mj-cores).em-curso { animation:mj-pulso 1.2s steps(6) infinite }\n  @keyframes mj-pulso { 0%,100% { box-shadow:0 0 0 0 rgba(189,147,249,.5) } 50% { box-shadow:0 0 0 6px rgba(189,147,249,0) } }\n@media (prefers-reduced-motion:no-preference) {\n",
    "antigos": []
   },
   {
@@ -793,6 +793,62 @@
    "arquivo": "src/hefesto_dualsense4unix/interface/janela.py",
    "de": "            view.queue_draw()\n",
    "para": "            pass\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o tremor do sensor parado volta a repintar a tela dez vezes por segundo",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "    return TREMEU if abs(agora - antes) <= faixa else MUDOU\n",
+   "para": "    return MUDOU\n",
+   "antigos": []
+  },
+  {
+   "o_que": "os Hz que tremem voltam a repintar a tela a cada leitura",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "        return MUDOU if bool(antes) != bool(agora) or None in (antes, agora) else TREMEU\n",
+   "para": "        return MUDOU\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle que cala espera um segundo para aparecer na tela",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "        return MUDOU if bool(antes) != bool(agora) or None in (antes, agora) else TREMEU\n",
+   "para": "        return TREMEU\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a leitura que treme nunca mais chega à tela",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "            quanto == TREMEU\n",
+   "para": "            quanto > MUDOU\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o giro do diagnóstico anda liso e redesenha a janela sem parar",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "df-gira 1.2s steps(18) infinite",
+   "para": "df-gira 1.2s linear infinite",
+   "antigos": []
+  },
+  {
+   "o_que": "o giro da espera anda liso e redesenha a janela sem parar",
+   "arquivo": "src/hefesto_dualsense4unix/interface/movimento_da_casa.py",
+   "de": "GIRO_EM_DEGRAUS = \"steps(18)\"\n",
+   "para": "GIRO_EM_DEGRAUS = \"linear\"\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a peça acesa do controle pulsa lisa e redesenha a janela sem parar",
+   "arquivo": "src/hefesto_dualsense4unix/interface/controle_vivo.py",
+   "de": "cv-pulsa 1.1s steps(6) infinite",
+   "para": "cv-pulsa 1.1s ease-in-out infinite",
+   "antigos": []
+  },
+  {
+   "o_que": "um laço de quadros corre sem nada para animar",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "    window.__hefLetreiro = true;\n",
+   "para": "    window.__hefLetreiro = true;\n    (function quadro(){ requestAnimationFrame(quadro); })();\n",
    "antigos": []
   }
  ]

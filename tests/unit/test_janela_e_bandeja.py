@@ -377,6 +377,60 @@ def _leitor_parado(agora, leituras, **k):
     return leitor
 
 
+def _na_mao(n, giro=0.0, **mais):
+    return {"uniq": f"aa:bb:cc:00:00:0{n}", "connected": True, "transport": ("usb", "bt")[n % 2],
+            "hz_movimento": 628.0, "hz_voz": None,
+            "inputs": {"lx": 128, "buttons": [], "gyro": {"x": giro, "y": 0.0, "z": 0.0},
+                       "accel": {"x": 0.0, "y": 0.99, "z": 0.1}}, **mais}
+
+
+def _leitor_no_relogio():
+    mesa = [{"controllers": [_na_mao(n) for n in JOGADORES]}]
+    agora = [100.0]
+    leitor = hv.LeitorDoEstado(lambda: mesa[0], declarar_foco=lambda _a: {}, relogio=lambda: agora[0])
+    leitor._uma_leitura()
+
+    def ler(controles, passou=0.1):
+        antes, mesa[0] = leitor.ultimo()[2], {"controllers": controles}
+        agora[0] += passou
+        leitor._uma_leitura()
+        assert leitor.ultimo()[0] is mesa[0]
+        return leitor.ultimo()[2] - antes
+
+    return ler
+
+
+O_TREMOR_REPINTA_POR_SEGUNDO = "D-3112-O-TREMOR-DO-CONTROLE-PARADO-REPINTA-A-TELA-UMA-VEZ-POR-SEGUNDO"
+
+
+def test_o_tremor_do_controle_parado_repinta_uma_vez_por_segundo():
+    ler, novas = _leitor_no_relogio(), 0
+    for volta in range(50):
+        sinal = (-1) ** volta
+        novas += ler([_na_mao(n, 0.9 * sinal, hz_movimento=628.0 + 3 * sinal) for n in JOGADORES])
+    assert 4 <= novas <= 5, O_TREMOR_REPINTA_POR_SEGUNDO
+    assert ler([_na_mao(n) for n in JOGADORES], 1.1) == 1
+
+
+@pytest.mark.parametrize("jogador", JOGADORES)
+def test_o_que_muda_de_verdade_aparece_na_mesma_leitura(jogador):
+    lento = _na_mao(jogador)["inputs"]
+    for mudou in ({"inputs": {**lento, "gyro": {"x": 2.1, "y": 0.0, "z": 0.0}}},
+                  {"inputs": {**lento, "accel": {"x": 0.0, "y": 0.96, "z": 0.1}}},
+                  {"inputs": {**lento, "buttons": ["cross"]}}, {"inputs": {**lento, "lx": 129}},
+                  {"hz_movimento": 0.0}, {"hz_movimento": None}, {"hz_voz": 50.0}):
+        ler = _leitor_no_relogio()
+        mesa = [_na_mao(n) for n in JOGADORES]
+        mesa[jogador - 1].update(mudou)
+        assert ler(mesa) == 1, mudou
+        assert ler(mesa) == 0
+
+
+def test_o_tremor_da_tela_tem_a_faixa_do_que_a_porta_manda():
+    assert hv.FAIXA_DO_TREMOR == {"gyro": modulo_da_porta.FAIXA_MORTA_DO_GIRO,
+                                  "accel": modulo_da_porta.FAIXA_MORTA_DA_ACEL}
+
+
 @pytest.mark.parametrize("muda", ["ponte", "bateria", "carga"])
 def test_sem_foco_a_ponte_e_a_bateria_que_mudam_chegam_a_janela(monkeypatch, muda):
     monkeypatch.setattr(hv, "SEGUNDOS_DA_MESA_SEM_FOCO", 0.02)
@@ -1460,6 +1514,45 @@ def test_a_luz_a_onda_e_o_pulso_da_experimental_param_quando_o_sistema_pede_meno
         aberta.ir("07-lancadores.html")
         lido.append(aberta.ler(AS_PECAS_QUE_SE_MEXEM))
     assert lido == [["mj-correr", "mj-piscar", "mj-piscar", "mj-pulso", "mj-pulso"], []]
+
+
+O_QUE_ANDA_SEM_FIM = """(function(){
+  var fora = [], partes = function(t){ return t.split(/,(?![^(]*\\))/).map(function(x){ return x.trim(); }); };
+  (function ver(regras){ Array.prototype.forEach.call(regras, function(r){
+    if(r.cssRules && r.cssRules.length) ver(r.cssRules);
+    if(!r.style || !r.style.animationName) return;
+    var voltas = partes(r.style.animationIterationCount), curvas = partes(r.style.animationTimingFunction);
+    partes(r.style.animationName).forEach(function(n, i){
+      if(voltas[i % voltas.length] === 'infinite' && !/^steps\\(/.test(curvas[i % curvas.length])) fora.push(n); });
+  }); })(Array.prototype.concat.apply([], Array.prototype.map.call(document.styleSheets, function(f){
+    return Array.prototype.slice.call(f.cssRules); })));
+  document.getAnimations({subtree: true}).forEach(function(a){
+    if(a.playState === 'running' && a.effect.getTiming().iterations === Infinity
+       && a.effect.getKeyframes().some(function(k){ return !/^steps\\(/.test(k.easing); })) fora.push(a.animationName || a.id); });
+  return fora;
+})()"""
+
+CONTAR_OS_QUADROS = """(function(){ var pedir = window.requestAnimationFrame.bind(window);
+  window.quadros = 0;
+  window.requestAnimationFrame = function(f){ window.quadros++; return pedir(f); }; return true; })()"""
+
+
+def test_com_a_mesa_parada_nenhuma_pagina_anima_sem_fim_nem_pede_quadro(na_janela):
+    aberta, achado = na_janela.abrir(gerar.BASE), {}
+    aberta.ler("""(function(){ var f = document.createElement('style'); f.textContent =
+      '@media all{.x{animation:a 1s linear infinite}} .y{animation:b 1s,c 1s steps(4) infinite}'
+      + '@keyframes a{to{opacity:0}} @keyframes d{to{opacity:.5}} body{animation:d 1s infinite}';
+      document.head.appendChild(f); return 1; })()""")
+    assert sorted(set(aberta.ler(O_QUE_ANDA_SEM_FIM))) == ["a", "d"]
+    for pagina in sorted({*gerar.PAGINAS.values(), *AS_COM_ANIMACAO}):
+        aberta.ir(pagina)
+        aberta.ler(CONTAR_OS_QUADROS)
+        _rodar(0.2)
+        antes = aberta.ler("window.quadros")
+        _rodar(0.2)
+        achado[pagina] = (aberta.ler(O_QUE_ANDA_SEM_FIM), aberta.ler("window.quadros") - antes)
+    assert len(achado) == 14
+    assert {p: v for p, v in achado.items() if v != ([], 0)} == {}
 
 
 SO_COM_MOVIMENTO = re.compile(

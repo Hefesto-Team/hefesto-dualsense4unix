@@ -11,6 +11,8 @@ CLASSE_DO_MOVIMENTO = "hef-com-movimento"
 
 TAMANHO_DO_GIRO_PX = 52
 
+GIRO_EM_DEGRAUS = "steps(18)"
+
 DESCIDA_DO_CENTRO_PX = 30
 
 JANELAS_SEMPRE_ABERTAS = ("modificacao",)
@@ -139,7 +141,7 @@ def folha_do_giro(seletor: str, chave: str = DIRECAO_DA_CASA) -> str:
     m = DIRECOES[chave]
     return (f"{seletor}{{background:{svg_em_url(m.giro)} center/contain no-repeat}}"
             "@media (prefers-reduced-motion:no-preference){"
-            f"{seletor}{{animation:hef-gira {m.giro_ms}ms linear infinite}}{m.giro_passos}}}")
+            f"{seletor}{{animation:hef-gira {m.giro_ms}ms {GIRO_EM_DEGRAUS} infinite}}{m.giro_passos}}}")
 
 
 def folha_do_movimento(chave: str = DIRECAO_DA_CASA, classes_que_giram: tuple[str, ...] = (),
@@ -161,13 +163,13 @@ def folha_do_movimento(chave: str = DIRECAO_DA_CASA, classes_que_giram: tuple[st
         f"width:{lado}px;height:{lado}px;margin:-{lado // 2}px 0 0 -{lado // 2}px;"
         f"background:{svg_em_url(m.giro)} center/contain no-repeat;pointer-events:none;"
         f"z-index:2147480000;opacity:0;"
-        f"animation:hef-respira 1.6s ease-in-out {ATRASO_DO_GIRO_MS}ms infinite alternate}}"
+        f"animation:hef-respira 1.6s steps(8) {ATRASO_DO_GIRO_MS}ms infinite alternate}}"
         "@keyframes hef-respira{from{opacity:.4}to{opacity:1}}"
         if espera else ""
     )
     giro_vivo = (
         f"{espera}{{animation:hef-surge .24s ease-out {ATRASO_DO_GIRO_MS}ms forwards,"
-        f"hef-gira {m.giro_ms}ms linear {ATRASO_DO_GIRO_MS}ms infinite}}"
+        f"hef-gira {m.giro_ms}ms {GIRO_EM_DEGRAUS} {ATRASO_DO_GIRO_MS}ms infinite}}"
         "@keyframes hef-surge{to{opacity:1}}"
         + m.giro_passos
         if espera else ""

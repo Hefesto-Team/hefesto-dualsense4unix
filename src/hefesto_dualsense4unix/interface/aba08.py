@@ -1378,7 +1378,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .df-cx:is([data-passo="achou"],[data-passo="nada"]) .df-parar{display:none}
   @media (prefers-reduced-motion:no-preference){
     .df-cx:is([data-passo="medindo-sem"],[data-passo="medindo-com"]) .df-giro{
-      animation:df-gira 1.2s linear infinite}
+      animation:df-gira 1.2s steps(18) infinite}
     .df-fala{animation:df-chega .2s cubic-bezier(.22,.61,.36,1) backwards}
     .df-fim > *{animation:df-chega .22s cubic-bezier(.22,.61,.36,1) backwards}
     @keyframes df-gira{to{transform:rotate(360deg)}}

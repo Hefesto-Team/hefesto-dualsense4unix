@@ -1925,6 +1925,9 @@ class FolgaDoServicoMudo:
 
 RENOVAR_O_FOCO_S = 0.4
 SO_ENVELHECEM = ("visto_ha_s",)
+OS_HZ = ("hz", "hz_movimento", "hz_voz", "hz_por_controle")
+FAIXA_DO_TREMOR = {"gyro": 2.0, "accel": 0.02}
+NADA_MUDOU, TREMEU, MUDOU = range(3)
 SEGUNDOS_DA_MESA_SEM_FOCO = 5.0
 
 
@@ -1953,14 +1956,20 @@ def o_que_a_janela_parada_repinta(st: Any) -> tuple[Any, ...]:
     return (a_mesa_do_estado(st), as_pontes_do_estado(st))
 
 
-def _o_que_muda_a_geracao(st: Any) -> Any:
-    ff = st.get("rumble_ff") if isinstance(st, dict) else None
-    pads = ff.get("per_vpad") if isinstance(ff, dict) else None
-    if not isinstance(ff, dict) or not isinstance(pads, list):
-        return st
-    pads = [{k: v for k, v in p.items() if k not in SO_ENVELHECEM} if isinstance(p, dict) else p
-            for p in pads]
-    return {**st, "rumble_ff": {**ff, "per_vpad": pads}}
+def _quanto_mudou(antes: Any, agora: Any, chave: str = "") -> int:
+    if antes == agora or chave in SO_ENVELHECEM:
+        return NADA_MUDOU
+    if chave in OS_HZ:
+        return MUDOU if bool(antes) != bool(agora) or None in (antes, agora) else TREMEU
+    if isinstance(antes, dict) and isinstance(agora, dict) and antes.keys() == agora.keys():
+        return max(_quanto_mudou(antes[k], v, chave if chave in FAIXA_DO_TREMOR else str(k))
+                   for k, v in agora.items())
+    if isinstance(antes, list) and isinstance(agora, list) and len(antes) == len(agora):
+        return max(_quanto_mudou(a, b, chave) for a, b in zip(antes, agora, strict=True))
+    faixa = FAIXA_DO_TREMOR.get(chave)
+    if faixa is None or not all(type(v) in (int, float) for v in (antes, agora)):
+        return MUDOU
+    return TREMEU if abs(agora - antes) <= faixa else MUDOU
 
 
 class LeitorDoEstado:
@@ -1993,6 +2002,8 @@ class LeitorDoEstado:
         self._estado: dict[str, Any] | None = None
         self._erro: BaseException | None = None
         self._geracao = 0
+        self._o_que_a_tela_viu: Any = None
+        self._a_tela_viu_em = float("-inf")
         self._ultima_viagem_ms = 0.0
         self._parar = threading.Event()
         self._a_vista = threading.Event()
@@ -2093,12 +2104,22 @@ class LeitorDoEstado:
         else:
             self._declarar(st)
             with self._trava:
-                igual = (not self._esquecer_a_resposta and self._erro is None
-                         and self._estado is not None
-                         and _o_que_muda_a_geracao(st) == _o_que_muda_a_geracao(self._estado))
+                novo = (self._esquecer_a_resposta or self._erro is not None
+                        or self._estado is None or self._a_tela_precisa_ver(st))
                 self._estado, self._erro, self._esquecer_a_resposta = st, None, False
-                self._geracao += 0 if igual else 1
+                if novo:
+                    self._mostrar_a_tela(st)
                 self._ultima_viagem_ms = (time.perf_counter() - t0) * 1000
+
+    def _a_tela_precisa_ver(self, st: Any) -> bool:
+        quanto = _quanto_mudou(self._o_que_a_tela_viu, st)
+        return quanto == MUDOU or (
+            quanto == TREMEU
+            and self._relogio() - self._a_tela_viu_em >= _segundos_do_tique_lento())
+
+    def _mostrar_a_tela(self, st: Any) -> None:
+        self._o_que_a_tela_viu, self._a_tela_viu_em = st, self._relogio()
+        self._geracao += 1
 
     def _declarar(self, st: Any) -> None:
         nav = st.get("navegacao") if isinstance(st, dict) else None
@@ -2145,7 +2166,7 @@ class LeitorDoEstado:
                     == o_que_a_janela_parada_repinta(self._estado)):
                 return
             self._estado, self._erro = st, None
-            self._geracao += 1
+            self._mostrar_a_tela(st)
         if self._avisar is not None:
             try:
                 self._avisar()
