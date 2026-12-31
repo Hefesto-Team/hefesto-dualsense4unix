@@ -2126,12 +2126,20 @@ def _nenhum_gadget_a_caminho_atravessa() -> Iterator[None]:
     _devolver_o_pad_usb_de_fabrica()
 
 
+def _donos_do_fio(fio: threading.Thread) -> Iterator[Any]:
+    alvo = getattr(fio, "_target", None)
+    yield getattr(alvo, "__self__", None)
+    for celula in getattr(alvo, "__closure__", None) or ():
+        with contextlib.suppress(ValueError):
+            yield celula.cell_contents
+
+
 def _leitores_fisicos_vivos() -> dict[int, Any]:
     vivos: dict[int, Any] = {}
     for fio in threading.enumerate():
-        dono = getattr(getattr(fio, "_target", None), "__self__", None)
-        if type(dono).__name__ == "PhysicalReportReader" and fio.ident is not None:
-            vivos[fio.ident] = dono
+        for dono in _donos_do_fio(fio):
+            if type(dono).__name__ == "PhysicalReportReader" and fio.ident is not None:
+                vivos[fio.ident] = dono
     return vivos
 
 

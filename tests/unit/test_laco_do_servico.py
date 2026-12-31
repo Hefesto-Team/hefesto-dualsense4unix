@@ -3800,6 +3800,17 @@ async def test_o_fio_do_leitor_nasce_fora_do_laco(
     assert (atual is primeiro) == (ordem in ("liga", "liga_duas_vezes"))
 
 
+def test_o_guarda_entre_testes_enxerga_o_leitor_de_movimento_que_ficou_vivo() -> None:
+    from tests.conftest import _leitores_fisicos_vivos
+
+    leitor: Any = PhysicalReportReader(lambda: None, None, jogo_aberto=lambda: False)
+    leitor._run = lambda: leitor._stop_flag.wait(5.0)
+    leitor.start()
+    vivos = list(_leitores_fisicos_vivos().values())
+    leitor.stop()
+    assert leitor in vivos and leitor not in _leitores_fisicos_vivos().values()
+
+
 async def test_o_estado_guardado_traz_o_que_a_leitura_achou(
     tmp_path: Path, portas: SimpleNamespace
 ) -> None:
