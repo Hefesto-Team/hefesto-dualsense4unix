@@ -2454,6 +2454,56 @@ def test_quem_abre_depois_nao_ouve_o_que_foi_dito_antes(ouvintes, lugar) -> None
     assert filho.ouviria(NOVA) >= 4 * QUADRO
 
 
+class _DecodadorQueRepete(_DecodadorFalso):
+    def decodificar(self, quadro: bytes) -> bytes:
+        self.quadros.append(quadro)
+        return quadro[:1] * QUADRO
+
+
+def test_o_microfone_ligado_que_ninguem_ouve_nao_decodifica_e_quem_chega_ouve_do_comeco(ouvintes) -> None:  # type: ignore[no-untyped-def]
+    ouvintes.mudar()
+    leitura, escrita = os.pipe()
+    dec = _DecodadorQueRepete()
+    no = bt.NoDualSenseBT(caminho="/dev/hidraw10", uniq="aa:bb:cc:00:00:10", produto=0x0CE6)
+    ponte = bt.PonteMicBluetooth(no, opener=lambda _c: leitura, decodificador=dec, source=ouvintes.fontes[0])
+    lidas, ler = [], ponte._ler_os_relatos
+    ponte._ler_os_relatos = lambda fd: lidas.append(fd) or ler(fd)  # type: ignore[method-assign]
+    ditas = itertools.count(1)
+
+    def falar(byte: int) -> None:
+        os.write(escrita, 5 * _report_de_input(bt.STATUS_FONE_PLUGADO)
+                 + _report_de_audio(bytes([byte]) * bt.MIC_OPUS_LEN))
+
+    ponte.dizer_o_pedido_do_usuario(True)
+    assert ponte.iniciar()
+    try:
+        for _ in range(100):
+            falar(200)
+            time.sleep(0.01)
+        assert _esperar_m3(lambda: ponte.estatistica().quadros_input == 500)
+        visto = ponte.estatistica()
+        assert (visto.quadros_audio, visto.mudo, visto.fone_plugado) == (100, False, True)
+        assert dec.quadros == [] and len(lidas) < 60 and visto.rearmes == 0
+        ouvintes.mudar(0, demora_s=0.2, fala=lambda: falar(next(ditas)))
+        for _ in range(20):
+            falar(next(ditas))
+            time.sleep(0.01)
+        total = next(ditas) - 1
+        assert _esperar_m3(lambda: ouvintes.filhos[0].ouviria(bytes([total])) == QUADRO)
+        ouvidas = bytes(ouvintes.filhos[0].anel).replace(b"\0", b"")
+        assert ouvidas[0] <= 8 and dec.esqueceu == 1
+        assert ouvidas == b"".join(bytes([n]) * QUADRO for n in range(ouvidas[0], total + 1))
+        ouvintes.mudar()
+        assert _esperar_m3(lambda: ponte._source._calada)
+        ate_aqui = len(dec.quadros)
+        falar(200)
+        assert _esperar_m3(lambda: ponte.estatistica().quadros_audio == 101 + total)
+        assert len(dec.quadros) == ate_aqui
+    finally:
+        ponte.parar()
+        os.close(escrita)
+
+
 def test_a_voz_nao_espera_o_servidor_de_som_responder(ouvintes, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     ouvintes.mudar(0, 1, 2, 3)
     assert all(fonte.escrever(VELHA * QUADRO) for fonte in ouvintes.fontes)

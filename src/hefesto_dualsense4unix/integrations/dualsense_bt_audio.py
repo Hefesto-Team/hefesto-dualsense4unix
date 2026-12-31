@@ -15,7 +15,7 @@ import tempfile
 import threading
 import time
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -341,6 +341,7 @@ _FILHO_PARADO_S = 0.05
 _DITO_ANTES_DE_CHEGAR_S = 0.04
 
 _QUADROS_NA_ESPERA = 100
+MIC_QUADRO_S = MIC_AMOSTRAS_POR_QUADRO / MIC_TAXA_HZ
 
 _VEZ_DO_FILHO_LER_S = 0.02
 
@@ -831,6 +832,15 @@ class SourceVirtualPipeWire:
             self.descartes += 1
         return not pcm
 
+    def descansa(self) -> bool:
+        if (self._fd is None and not self._abrir_fifo()) or not self._ninguem_ouve():
+            return False
+        self.calar()
+        return True
+
+    def guardar(self, ditos: Iterable[tuple[float, bytes]]) -> None:
+        self._na_espera.extend(ditos)
+
     def _ninguem_ouve(self) -> bool:
         from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
 
@@ -977,6 +987,8 @@ _OLHAR_NA_SOURCE_S = 1.0
 
 GUARDA_SEM_OUVINTE_S = 5.0
 
+LOTE_SEM_OUVINTE_S = 0.04
+
 O_QUE_MUDA_O_OUVINTE = ("sources", "source-outputs")
 
 _ESVAZIAR_NO_MAXIMO = 128
@@ -1032,6 +1044,7 @@ class PonteMicBluetooth:
         self._vez_da_palavra = 0
         self._ultimo_olhar_na_source = 0.0
         self._stats = EstatisticaMic(source=self._nome_source)
+        self._por_decodificar: deque[tuple[float, bytes]] = deque(maxlen=_QUADROS_NA_ESPERA)
         self._lidos = memoryview(bytearray(_RELATOS_POR_IDA * INPUT_REPORT_BT_SIZE))
         self._vagas = [self._lidos[i:i + INPUT_REPORT_BT_SIZE]
                        for i in range(0, len(self._lidos), INPUT_REPORT_BT_SIZE)]
@@ -1190,6 +1203,10 @@ class PonteMicBluetooth:
                 if not self._dormir_sem_ouvinte(fd):
                     return
                 continue
+            if self._a_source_descansa():
+                if not self._ouvir_sem_decodificar(fd):
+                    return
+                continue
             try:
                 prontos = prontos_para_ler([fd], _SELECT_TIMEOUT_S)
             except OSError as exc:
@@ -1217,6 +1234,64 @@ class PonteMicBluetooth:
         lidos = bytes(self._lidos[:os.readv(fd, self._vagas)])
         return [lidos[i:i + INPUT_REPORT_BT_SIZE]
                 for i in range(0, len(lidos), INPUT_REPORT_BT_SIZE)]
+
+    def _a_source_descansa(self) -> bool:
+        source = self._source
+        descansa = getattr(source, "descansa", None)
+        if callable(descansa) and descansa():
+            return True
+        if self._por_decodificar:
+            dec = self._dec
+            dec.esquecer()
+            source.guardar([(quando, pcm) for quando, quadro in self._por_decodificar
+                            if (pcm := dec.decodificar(quadro)) is not None])
+            self._por_decodificar.clear()
+        return False
+
+    def _ouvir_sem_decodificar(self, fd: int) -> bool:
+        from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
+
+        palavra = self._vez_da_palavra
+
+        def ainda() -> bool:
+            return (not self._parar_evt.is_set() and palavra == self._vez_da_palavra
+                    and RETRATO.chegou_alguem_em() is None)
+
+        RETRATO.esperar(RETRATO.marca(O_QUE_MUDA_O_OUVINTE), LOTE_SEM_OUVINTE_S,
+                        O_QUE_MUDA_O_OUVINTE, ainda)
+        relatos: list[bytes] = []
+        try:
+            relatos = self._ler_os_relatos(fd)
+            if not relatos:
+                return False
+        except BlockingIOError:
+            pass
+        except OSError as exc:
+            logger.info("bt_mic_hidraw_perdido", no=self.no.caminho, err=str(exc))
+            return False
+        agora = time.monotonic()
+        falas = [raw for raw in relatos if raw[0] == INPUT_REPORT_BT and raw[1] & INPUT_FLAG_AUDIO]
+        quadros = [quadro for raw in falas if (quadro := frame_opus_do_report(raw)) is not None]
+        for atras, quadro in zip(range(len(quadros) - 1, -1, -1), quadros, strict=True):
+            self._por_decodificar.append((agora - atras * MIC_QUADRO_S, quadro))
+        if quadros:
+            self._ultimo_audio = agora
+        estados = [e for raw in relatos if (e := status_de_audio(raw)) is not None]
+        do_controle: dict[str, bool] = {} if not estados else {
+            "mudo": bool(estados[-1] & STATUS_MIC_MUDO),
+            "fone_plugado": bool(estados[-1] & STATUS_FONE_PLUGADO),
+        }
+        if relatos:
+            self._bump(
+                quadros_audio=len(quadros),
+                quadros_invalidos=len(falas) - len(quadros),
+                quadros_input=len(estados),
+                input_mudos=sum(bool(e & STATUS_MIC_MUDO) for e in estados),
+                **do_controle,
+            )
+        if self._stats.mudo is not True:
+            self._talvez_rearmar()
+        return True
 
     def _dormir_sem_ouvinte(self, fd: int) -> bool:
         from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
