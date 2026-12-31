@@ -3213,7 +3213,7 @@ def test_a_linha_do_wifi_nao_pinta_rede_vizinha():
 
 
 def test_os_radios_de_fora_tem_secao_propria_e_cada_bloco_o_trilho_da_cor_do_grupo():
-    cena = cena_procurando_com_seis(1)
+    cena = {**aba08.CENA_CRUA_DO_RADIO}
     cena["wifi"] = [{"no": "", "mhz": 5180, "largura": 80, "chave": "pci:0000:03:00.0"}]
     canais = cx.html_dos_canais(cena)
     blocos = re.findall(r'<div class="(ar-grupo|ar-do)([^"]*)"', canais)
@@ -3222,8 +3222,7 @@ def test_os_radios_de_fora_tem_secao_propria_e_cada_bloco_o_trilho_da_cor_do_gru
     assert f"<b>{cx.OUTRAS_CONEXOES}</b>" in canais.split('class="ar-do outros')[0].rsplit("ar-grupo", 1)[1]
     assert all(" cor-" in classe for tipo, classe in blocos if tipo == "ar-do")
     assert len({classe for tipo, classe in blocos if tipo == "ar-do"}) == len([b for b in blocos if b[0] == "ar-do"])
-    assert cx.COR_DAS_OUTRAS_CONEXOES not in (*cx.CORES_DOS_ADAPTADORES,
-                                                       cx.COR_DO_QUINTO_EM_DIANTE)
+    assert cx.COR_DAS_OUTRAS_CONEXOES not in (*cx.CORES_DOS_ADAPTADORES, cx.COR_DO_QUINTO_EM_DIANTE)
     css = re.sub(r"\s+", "", aba08.CSS_DA_SECAO_DO_RADIO)
     assert ".radio.ar-do{border-left:2pxsolidvar(--cor-do-grupo" in css
     assert "dashed" not in css.split(".radio.ar-grupo{")[1].split("}")[0]

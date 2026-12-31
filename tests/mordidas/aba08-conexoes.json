@@ -900,6 +900,13 @@
    "de": "  .radio .ar-do{border-left:2px solid var(--cor-do-grupo,var(--border-forte));\n                padding-left:8px;margin-left:2px}\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "o bloco de cada adaptador leva o trilho da cor do grupo dele",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "f'<div class=\"ar-do cor-{_x(ad.cor)}\" data-do=",
+   "para": "f'<div class=\"ar-do\" data-do=",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
