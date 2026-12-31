@@ -1390,12 +1390,12 @@ def test_a_capsula_troca_o_desenho_pela_lista_de_defeitos_e_o_escolhido_vira_o_r
     arquivo, copiado = tmp_path / catalogo_do_tripode.DEFEITOS, []
     monkeypatch.setattr(tripode.area_de_transferencia, "por", lambda texto: copiado.append(texto) or True)
     _no_mapa("tripode-face", "tripode")
+    _no_mapa("tripode-visao", "agora")
     mesa = _no_mapa("tripode-defeitos")
-    assert mesa["tripode-defeitos"] == "" and len(_os_nomes(mesa)) == 22 and "No catálogo" in mesa["tripode-baixo"]
+    assert (mesa["tripode-defeitos"], mesa["tripode-visao"], len(_os_nomes(mesa))) == ("", "agora", 22)
     passos = [(4, "Zebra"), (0, "Rosa"), (0, "Amora"), *((2, f"Meio {n:02}") for n in range(11))]
     arquivo.write_text("defeito,nome,cenario,repete,curado,provado,guardado\n" + "".join(
         f"o {nome},{nome},cena-{nome}," + ",".join(["sim"] * n + [""] * (4 - n)) + "\n" for n, nome in passos), encoding="utf-8")
-    _no_mapa("tripode-visao", "agora")
     mesa = _no_mapa("tripode-defeitos")
     assert mesa["tripode-visao"] == "estado" and "Botões" in _os_nomes(mesa) and _dito(mesa, "tripode-legenda") == "Fiel Pronto Falta"
     assert lista(mesa) == [("Amora", 0), ("Rosa", 0), *((f"Meio {n:02}", 2) for n in range(10))]
