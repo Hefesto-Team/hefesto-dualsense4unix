@@ -1,6 +1,6 @@
 {
  "id": "pedidos-respondem-pelas-tres-portas",
- "prova": ["ipc.led.set", "ipc.daemon.state_full", "cli.version", "cli.controller.list", "porta.mod.ola", "porta.controles.lista"],
+ "prova": ["ipc.led.set", "ipc.daemon.state_full", "ipc.radio.degrau.set", "cli.version", "cli.controller.list", "porta.mod.ola", "porta.controles.lista"],
  "nivel": "kernel",
  "mesa": [{"lugar": 1, "transporte": "cabo"}, {"lugar": 2, "transporte": "radio"}],
  "roteiro": [
@@ -11,6 +11,12 @@
   {"faz": "ipc.pede", "em": 2, "valores": {"metodo": "led.set", "params": {"rgb": [10, 200, 30]}}},
   {"canal": "ipc.resposta", "em": 2, "igual": "respondeu"},
   {"canal": "luz.barra", "em": 2, "igual": "#0ac81e"},
+  {"faz": "ipc.pede", "em": 2, "valores": {"metodo": "radio.degrau.set", "params": {"ligado": true}, "le": "ligado"}},
+  {"canal": "ipc.resposta", "em": 2, "igual": true},
+  {"faz": "ipc.pede", "em": 2, "valores": {"metodo": "radio.degrau.set", "params": {"ligado": null}}},
+  {"canal": "ipc.resposta", "em": 2, "igual": "respondeu"},
+  {"faz": "ipc.pede", "em": 2, "valores": {"metodo": "radio.degrau.set"}},
+  {"canal": "ipc.resposta", "em": 2, "igual": "recusou -32602"},
   {"faz": "ipc.pede", "valores": {"metodo": "nao.existe"}},
   {"canal": "ipc.resposta", "igual": "recusou -32601"},
   {"faz": "cli.roda", "valores": {"comando": "version"}},
