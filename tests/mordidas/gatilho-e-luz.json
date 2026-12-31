@@ -415,6 +415,13 @@
    "de": "                if estado is not None and _volta_ao_perfil(CANAL_GATILHO, estado):\n                    self.devolver(uniq, agora)\n                elif self._na_sessao(uniq):\n",
    "para": "                if estado is not None and _o_modo_cala_o_motor(estado):\n                    self.devolver(uniq, agora)\n                elif self._na_sessao(uniq):\n",
    "antigos": []
+  },
+  {
+   "o_que": "a luz do controle de fora sentado no co-op fica calada",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/external_identity.py",
+   "de": "                if EXTERNAL_PLAYER_LED_ENABLED or self._sentado(identity)\n",
+   "para": "                if EXTERNAL_PLAYER_LED_ENABLED\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
