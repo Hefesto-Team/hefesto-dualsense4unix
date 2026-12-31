@@ -340,7 +340,7 @@ def correr(nomes: Sequence[str], vezes: int, fio: str, estrito: bool, guardar: P
 def no_jogo(pedido: argparse.Namespace) -> tuple[int, dict[str, Any]]:
     from bancada import no_pc
 
-    if junto := [f"--{nome}" for nome in ("fio", "vezes", "estrito", "saida") if getattr(pedido, nome) not in (None, False)]:
+    if junto := [f"--{nome}" for nome in ("fio", "vezes", "estrito", "saida") if (dito := getattr(pedido, nome)) is not None and dito is not False]:
         raise PedidoInvalidoError(f"--no-jogo não anda com {', '.join(junto)}")
     if len(pedido.nomes) != 1:
         raise PedidoInvalidoError("--no-jogo toca um pedido por comando")

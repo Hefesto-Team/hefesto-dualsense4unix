@@ -50,7 +50,8 @@ class QuemPedeNoPc:
         self._pasta = tempfile.TemporaryDirectory(prefix="no-pc-")
         pasta = Path(self._pasta.name)
         pasta.chmod(0o755)
-        (pasta / "roteiro.json").write_text(json.dumps(passo.valores), encoding="utf-8")
+        pedido = {"mesa": passo.valores["mesa"], "roteiro": passo.valores["roteiro"] * passo.valores.get("repete", 1)}
+        (pasta / "roteiro.json").write_text(json.dumps(pedido), encoding="utf-8")
         with (pasta / "dito.txt").open("wb") as dito:
             self._filho = subprocess.Popen(
                 [sys.executable, str(RAIZ / "scripts/bancada/no_pc.py"), str(pasta / "roteiro.json")], stdout=dito, stderr=dito,

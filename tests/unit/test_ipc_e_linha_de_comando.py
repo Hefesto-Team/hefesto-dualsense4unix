@@ -3609,7 +3609,7 @@ class _NoPc:
         monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "scripts"))
         self.modulo = importlib.import_module("bancada.no_pc")
         self.ct = self.modulo.ct
-        self.uhid, self.pasta, self.ligados = pasta / "uhid", pasta, 0
+        self.uhid, self.pasta, self.ligados, self.sem_numero, self.joga = pasta / "uhid", pasta, 0, 0, True
         self.uhid.touch()
         self.tripode = importlib.import_module("bancada.tripode").main
         abrir = os.open
@@ -3624,8 +3624,11 @@ class _NoPc:
     def servico(self, *_a: Any, **_k: Any) -> dict[str, Any]:
         nascidos = sorted(set(re.findall(rb"aa:bb:cc:00:00:0\d", self.uhid.read_bytes())))
         quem = [f"aa:bb:cc:11:00:0{n}" for n in range(self.ligados)] + [e.decode() for e in nascidos]
-        return {"controllers": [{"uniq": e, "connected": True, "player": n, "transport": ("usb", "bt")[n % 2]}
-                                for n, e in enumerate(quem, 1)] + [{"uniq": "aa:bb:cc:22:00:01", "connected": False}]}
+        self.sem_numero -= bool(nascidos)
+        numera = self.joga and self.sem_numero < 0
+        return {"gamepad_emulation": {"enabled": self.joga}, "controllers": [
+            {"uniq": e, "connected": True, "player": n if numera else None, "transport": ("usb", "bt")[n % 2]}
+            for n, e in enumerate(quem, 1)] + [{"uniq": "aa:bb:cc:22:00:01", "connected": False}]}
 
     def roteiro(self, lugares: int, *passos: dict[str, Any], **do_aparelho: Any) -> str:
         onde = self.pasta / "roteiro.json"
@@ -3759,6 +3762,16 @@ def test_no_jogo_o_roteiro_toca_e_a_resposta_tem_o_contrato(
     assert dito["escritos"] == [{"em": 1, "tipo": "saida", "quantos": 2}]
 
 
+@pytest.mark.parametrize("joga", [True, False])
+def test_no_jogo_o_toque_espera_o_servico_dar_o_jogador(
+        no_pc: _NoPc, capfd: pytest.CaptureFixture[str], joga: bool) -> None:
+    no_pc.sem_numero, no_pc.joga = 3, joga
+    chega = {"faz": "controle.chega", "em": 2}
+    rc, dito = _no_jogo(no_pc, capfd, no_pc.roteiro(1, APERTA, chega), "--no-jogo")
+    assert rc == 0 and [c["jogador"] for c in dito["controles"]] == ([1, 2] if joga else [None, None])
+    assert (no_pc.sem_numero < 0) == joga
+
+
 def test_no_jogo_o_que_o_pc_nao_aceita_sai_antes_de_criar(no_pc: _NoPc, capfd: pytest.CaptureFixture[str]) -> None:
     volta = {"faz": "controle.volta", "em": 1, "valores": {"transporte": "cabo"}}
     for item, nome in (({"faz": "servico.sobe"}, "servico.sobe"), (volta, "só pelo rádio"),
@@ -3766,8 +3779,8 @@ def test_no_jogo_o_que_o_pc_nao_aceita_sai_antes_de_criar(no_pc: _NoPc, capfd: p
         rc, dito = _no_jogo(no_pc, capfd, no_pc.roteiro(1, APERTA, item), "--no-jogo")
         assert rc == 2 and nome in dito["erro"], item
     um = no_pc.roteiro(1, APERTA)
-    for pede in (("--fio", "uhid"), ("--fio", "simulado"), ("--vezes", "1"), ("--estrito",), ("--trechos", "1:a"),
-                 ("--teto-s", "0"), (um,)):
+    for pede in (("--fio", "uhid"), ("--fio", "simulado"), ("--vezes", "0"), ("--estrito",), ("--trechos", "1:a"),
+                 ("--teto-s", "0"), ("--teto-s", "inf"), (um,)):
         assert _no_jogo(no_pc, capfd, um, *pede, "--no-jogo")[0] == 2, pede
     assert _no_jogo(no_pc, capfd, um, "--teto-s", "3")[0] == 2
     assert _no_jogo(no_pc, capfd, "nada.json", "--no-jogo")[0] == 2

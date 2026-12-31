@@ -33,6 +33,7 @@ TOCOU, INTERROMPIDO, NAO_MEDIDO = "tocou", "interrompido", "nao_medido"
 FEITO, INVALIDO, SEM_MEDIDA = 0, 2, 76
 JOGADORES = range(1, 5)
 TETO_S = 300.0
+MAIOR_TETO_S = 86400.0
 ESPERA_DO_SERVICO_S = 15.0
 PASSO_DA_ESPERA_S = 0.1
 LARGADA_S = 5.0
@@ -112,17 +113,20 @@ class MesaNoPc(ct.ControlesVirtuais):
         super()._ligar(controle, porta, transporte)
 
 
-def os_ligados() -> dict[str | None, Any]:
+def o_estado() -> dict[str, Any]:
     try:
-        estado = olhos.perguntar_ao_servico(str(ipc_socket_path()), entradas=False, saude=False)
+        return olhos.perguntar_ao_servico(str(ipc_socket_path()), entradas=False, saude=False)
     except (OSError, ValueError) as erro:
         raise RecusaError(f"o serviço do Hefesto não responde ({type(erro).__name__}); ligue o serviço antes") from erro
+
+
+def os_ligados(estado: Mapping[str, Any]) -> dict[str | None, Any]:
     controles = [c for c in estado.get("controllers") or () if c.get("connected") is not False]
     return {norm_mac(c.get("uniq")) or f"sem endereço {n}": c.get("player") for n, c in enumerate(controles)}
 
 
 def conferir(lugares: Collection[int]) -> Licenca:
-    ligados = os_ligados()
+    ligados = os_ligados(o_estado())
     if len(ligados) + len(lugares) > len(JOGADORES):
         raise RecusaError(f"já há {len(ligados)} na mesa e o pedido traz {len(lugares)}: o limite é de "
                           f"{len(JOGADORES)} jogadores")
@@ -252,17 +256,21 @@ def ate(teto_s: float) -> Iterator[Callable[[], None]]:
             signal.signal(sinal, era)
 
 
-def quem_entrou(mesa: MesaNoPc, licenca: Licenca, espera_s: float = ESPERA_DO_SERVICO_S) -> list[dict[str, Any]]:
-    limite = time.monotonic() + espera_s
-    meus = {n: norm_mac(licenca.enderecos[n]) for n in sorted(mesa.controles)}
+def quem_entrou(mesa: MesaNoPc, licenca: Licenca, lugares: Collection[int]) -> list[dict[str, Any]]:
+    limite = time.monotonic() + ESPERA_DO_SERVICO_S
+    meus = {n: norm_mac(licenca.enderecos[n]) for n in sorted(lugares)}
     while True:
-        ligados = os_ligados()
-        faltam = [n for n, e in meus.items() if e not in ligados]
-        if not faltam or time.monotonic() > limite:
+        ligados = os_ligados(estado := o_estado())
+        numera = estado.get("native_mode") or (estado.get("gamepad_emulation") or {}).get("enabled")
+        presentes = {n: e for n, e in meus.items() if mesa.controles[n].presente}
+        faltam = [n for n, e in presentes.items() if e not in ligados]
+        sem_numero = numera and any(ligados.get(e) is None for e in presentes.values())
+        if not (faltam or sem_numero) or time.monotonic() > limite:
             break
         time.sleep(PASSO_DA_ESPERA_S)
-    if faltam and espera_s:
-        raise RecusaError(f"o serviço não viu o controle do lugar {', '.join(map(str, faltam))} em {espera_s:g} s")
+    if faltam:
+        raise RecusaError(f"o serviço não viu o controle do lugar {', '.join(map(str, faltam))} em "
+                          f"{ESPERA_DO_SERVICO_S:g} s")
     return [{"lugar": n, "jogador": ligados.get(e), "modelo": mesa.controles[n].aparelho.modelo} for n, e in meus.items()]
 
 
@@ -317,7 +325,7 @@ def tocar(pedido: Pedido, licenca: Licenca, teto_s: float) -> dict[str, Any]:
     with ate(teto_s) as surdo:
         try:
             mesa.montar(pedido.cenario)
-            resposta["controles"] = quem_entrou(mesa, licenca)
+            resposta["controles"] = quem_entrou(mesa, licenca, mesa.controles)
             inicio, resposta["inicio"] = time.monotonic(), datetime.now().astimezone().isoformat(timespec="milliseconds")
             if pedido.juntos:
                 tocar_juntos(mesa, pedido.juntos, passos, inicio)
@@ -331,7 +339,7 @@ def tocar(pedido: Pedido, licenca: Licenca, teto_s: float) -> dict[str, Any]:
                     raise
                 linha["erro"] = ""
             if chegaram := mesa.controles.keys() - {c["lugar"] for c in resposta["controles"]}:
-                resposta["controles"] += [c for c in quem_entrou(mesa, licenca, 0) if c["lugar"] in chegaram]
+                resposta["controles"] += quem_entrou(mesa, licenca, chegaram)
             resposta["veredito"] = TOCOU
         except InterrompidoError as erro:
             resposta |= {"veredito": INTERROMPIDO, "porque": str(erro)}
@@ -350,8 +358,8 @@ def tocar(pedido: Pedido, licenca: Licenca, teto_s: float) -> dict[str, Any]:
 
 
 def responder(nome: str, trechos: str = "", teto_s: float = TETO_S) -> tuple[int, dict[str, Any]]:
-    if not teto_s > 0:
-        raise PedidoInvalidoError("o teto de tempo é maior que zero")
+    if not 0 < teto_s <= MAIOR_TETO_S:
+        raise PedidoInvalidoError(f"o teto de tempo é maior que zero e vai até {MAIOR_TETO_S:g} s")
     pedido = ler_o_pedido(nome, trechos)
     try:
         licenca = conferir(pedido.lugares)
