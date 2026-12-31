@@ -367,6 +367,87 @@ class TestAFonteLeAteCompletar:
             os.close(leitura)
 
 
+class _GravadorDeMentira:
+    def __init__(self, canais: int) -> None:
+        self.leitura, self._escrita = os.pipe()
+        self.quadro = 4 * canais
+        self.a_tocar = b""
+        self._pare = threading.Event()
+        self.lido = bytearray()
+        crua = af.fonte_limitada(
+            af.fonte_sem_represa(self.leitura, teto=4800 * self.quadro, alinhamento=self.quadro),
+            taxa=48000, canais=canais)
+        self.leituras = 0
+
+        def ler(quantos: int) -> bytes:
+            pcm = crua(quantos)
+            self.leituras += 1
+            self.lido += pcm
+            return pcm
+
+        self.fonte = ler
+        self._fio = threading.Thread(target=self._escrever, daemon=True)
+        self._fio.start()
+
+    def _escrever(self) -> None:
+        proximo = time.monotonic()
+        with contextlib.suppress(OSError):
+            while not self._pare.wait(max(0.0, proximo - time.monotonic())):
+                proximo += 0.01
+                pedaco, self.a_tocar = self.a_tocar[: 480 * self.quadro], self.a_tocar[480 * self.quadro:]
+                os.write(self._escrita, pedaco or bytes(480 * self.quadro))
+
+    def fechar(self) -> None:
+        self._pare.set()
+        self._fio.join(5.0)
+        os.close(self._escrita)
+        os.close(self.leitura)
+
+
+def _leituras_em(gravador: _GravadorDeMentira, segundos: float) -> int:
+    antes = gravador.leituras
+    time.sleep(segundos)
+    return gravador.leituras - antes
+
+
+def test_a_ponte_do_radio_descansa_no_silencio_e_o_som_que_chega_sai_inteiro(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(af, "QUIETA_ANTES_DO_REPOUSO_S", 0.1)
+    monkeypatch.setattr(af, "FALHA_QUE_DEVOLVE_O_MOTOR_S", 60.0)
+    som, tato, outro = _GravadorDeMentira(2), _GravadorDeMentira(4), _GravadorDeMentira(4)
+    ponte = af.PonteDeSomPorRadio(uniq=P1_S3, abrir_hidraw=lambda: None, fonte_de_pcm=som.fonte)
+    ponte._bomba = bomba = af.BombaDeSomPeloRadio(
+        fonte=som.fonte, fonte_haptica=tato.fonte, so_com_sinal=True, seco=False,
+        escritor=len, codificador=SimpleNamespace(codificar=lambda _pcm: bytes(200)))
+    parar = threading.Event()
+    laco = threading.Thread(target=ponte._laco, args=(os.dup(som.leitura), parar), daemon=True)
+    laco.start()
+    try:
+        time.sleep(1.0)
+        assert _leituras_em(som, 1.0) < 20
+        for gravador, canais in ((som, 2), (tato, 4)):
+            onda = range(8000, 12800)
+            gravador.a_tocar = b"".join(struct.pack(f"<{canais}f", *[v / 32767] * canais) for v in onda)
+            time.sleep(0.9)
+            saiu = b"".join(struct.pack(f"<{canais}h", *[v] * canais) for v in onda)
+            assert saiu in bytes(gravador.lido)
+            time.sleep(0.9)
+            assert _leituras_em(gravador, 1.0) < 40
+        pedido = bomba.pedir_a_troca_da_haptica(outro.fonte)
+        assert pedido[1].wait(0.1)
+        time.sleep(0.9)
+        assert _leituras_em(outro, 1.0) < 20
+        bomba.a_haptica_saiu, bomba.pede_vibracao = True, lambda: True
+        time.sleep(0.2)
+        assert _leituras_em(outro, 1.0) > 60
+    finally:
+        parar.set()
+        laco.join(5.0)
+        for gravador in (som, tato, outro):
+            gravador.fechar()
+    assert not laco.is_alive()
+
+
 def _usr_bin(nome: str) -> str:
     return f"/usr/bin/{nome}"
 

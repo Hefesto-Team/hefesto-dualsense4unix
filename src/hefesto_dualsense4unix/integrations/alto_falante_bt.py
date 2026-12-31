@@ -52,6 +52,7 @@ from hefesto_dualsense4unix.integrations.haptica_bt import (
     somar_com_saturacao,
     tem_sinal_na_frente,
 )
+from hefesto_dualsense4unix.integrations.separador_do_som import HORIZONTE_DO_SILENCIO_S
 from hefesto_dualsense4unix.integrations.storm_doctor import gesto_de_instalar
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -636,6 +637,40 @@ relogio_do_orcamento: Callable[[], float] = time.monotonic
 _COBRE_O_ATRASO: contextvars.ContextVar[Callable[[], float | None] | None] = (
     contextvars.ContextVar("cobre_o_atraso_da_ponte", default=None)
 )
+QUIETA_ANTES_DO_REPOUSO_S = HORIZONTE_DO_SILENCIO_S + 0.5
+GUARDA_DO_REPOUSO_S = 0.25
+GUARDA_COM_A_HAPTICA_NA_PONTE_S = 0.05
+
+
+class RepousoDaPonte:
+    def __init__(self) -> None:
+        self._acordou = threading.Event()
+        self.fontes: set[Callable[[threading.Event | None], bool]] = set()
+
+    def acordar(self) -> None:
+        self._acordou.set()
+
+    def esperar(self, quantas: int, guarda: float) -> bool:
+        if len(self.fontes) < quantas:
+            return False
+        self._acordou.clear()
+        try:
+            if any([soa(self._acordou) for soa in self.fontes]):
+                return False
+            self._acordou.wait(guarda)
+            return True
+        finally:
+            for soa in self.fontes:
+                soa(None)
+
+
+_REPOUSO: contextvars.ContextVar[RepousoDaPonte | None] = contextvars.ContextVar(
+    "repouso_da_ponte", default=None
+)
+
+
+def soa_o_pcm(pcm: bytes | bytearray) -> bool:
+    return bool(pcm.strip(b"\0\x80"))
 
 
 def fim_do_orcamento_do_stop(segundos: float = ORCAMENTO_DO_STOP_S) -> float:
@@ -1409,12 +1444,15 @@ class BombaDeSomPeloRadio:
         self._o_motor_falha_desde: float | None = None
         self._fim_do_motor = 0.0
         self._cobertos = 0
+        self._quietos = 0
+        self.repouso = RepousoDaPonte()
 
     def pedir_a_troca_da_haptica(
         self, fonte: Callable[[int], bytes] | None
     ) -> PedidoDeTrocaDaHaptica:
         pedido = (fonte, threading.Event())
         self._trocas_da_haptica.append(pedido)
+        self.repouso.acordar()
         return pedido
 
     def desistir_da_troca_da_haptica(self, pedido: PedidoDeTrocaDaHaptica) -> bool:
@@ -1431,6 +1469,7 @@ class BombaDeSomPeloRadio:
             except IndexError:
                 return
             self.fonte_haptica = fonte
+            self.repouso.fontes.clear()
             self._blocos.clear()
             self._frentes.clear()
             self._frente_do_quadro = b""
@@ -1480,6 +1519,7 @@ class BombaDeSomPeloRadio:
     def um_report(self) -> bytes | None:
         if self._a_repor:
             return self._a_repor.popleft()
+        self._descansar()
         haptico: bytes | None = None
         while True:
             self._aplicar_as_trocas_da_haptica()
@@ -1506,7 +1546,8 @@ class BombaDeSomPeloRadio:
             bloco = None
         if not som_vai and self._som_ja_foi:
             self._som_calado = min(self._som_calado, QUADROS_GUARDADOS_PELO_CONTROLE) + 1
-        if not som_vai and bloco is None:
+        self._quietos = self._quietos + 1 if not som_vai and bloco is None else 0
+        if self._quietos:
             self.contagem.reports_calados += 1
             if self._cedendo and self._calado_desde is None:
                 self._calado_desde = self._relogio()
@@ -1531,6 +1572,15 @@ class BombaDeSomPeloRadio:
             self._a_repor.append(report)
             return self._a_repor.popleft()
         return report
+
+    def _descansar(self) -> None:
+        if self._quietos * INTERVALO_DE_ENVIO_035 < QUIETA_ANTES_DO_REPOUSO_S:
+            return
+        if self._o_motor_vai_pelo_som():
+            return
+        guarda = GUARDA_COM_A_HAPTICA_NA_PONTE_S if self.a_haptica_saiu else GUARDA_DO_REPOUSO_S
+        if not self.repouso.esperar(1 + (self.fonte_haptica is not None), guarda):
+            self._quietos = 0
 
     def _montar(self, quadro: bytes | None, bloco: bytes | None) -> bytes:
         if bloco is not None:
@@ -1871,6 +1921,13 @@ def fonte_sem_represa(fd: int, *, teto: int, alinhamento: int) -> Callable[[int]
     guardado = bytearray()
     chegou = threading.Condition()
     estado = {"fim": False, "teto": max(teto - teto % alinhamento, alinhamento)}
+    vigia: threading.Event | None = None
+
+    def _soa(quem: threading.Event | None) -> bool:
+        nonlocal vigia
+        with chegou:
+            vigia = quem
+            return quem is not None and (bool(estado["fim"]) or soa_o_pcm(guardado))
 
     def _escoar() -> None:
         try:
@@ -1886,17 +1943,24 @@ def fonte_sem_represa(fd: int, *, teto: int, alinhamento: int) -> Callable[[int]
                     sobra = len(guardado) - estado["teto"]
                     if sobra > 0:
                         del guardado[: sobra + (-sobra) % alinhamento]
+                    if vigia is not None and soa_o_pcm(pedaco):
+                        vigia.set()
                     chegou.notify()
         finally:
             with contextlib.suppress(OSError):
                 os.close(meu)
             with chegou:
                 estado["fim"] = True
+                if vigia is not None:
+                    vigia.set()
                 chegou.notify()
 
     threading.Thread(target=_escoar, name="hefesto-escoa-o-gravador", daemon=True).start()
 
     def _ler(quantos: int) -> bytes:
+        repouso = _REPOUSO.get()
+        if repouso is not None:
+            repouso.fontes.add(_soa)
         cobrir = _COBRE_O_ATRASO.get()
         espera = None if cobrir is None else 0.0
         while True:
@@ -3017,6 +3081,7 @@ class PonteDeSomPorRadio:
             self._soltar_a_vaga("a ponte não montou a bomba")
             return
         _COBRE_O_ATRASO.set(bomba.cobrir_o_atraso)
+        _REPOUSO.set(bomba.repouso)
         por_que = "a ponte desceu"
         relogio = bomba.relogio
         comeco = relogio()
@@ -3111,6 +3176,8 @@ class PonteDeSomPorRadio:
         parar = self._parar
         if parar is not None:
             parar.set()
+        if self._bomba is not None:
+            self._bomba.repouso.acordar()
         gravador, self._gravador = self._gravador, None
         haptico, self._gravador_da_haptica = self._gravador_da_haptica, None
         thread = self._thread
