@@ -645,6 +645,24 @@
    "de": "math.inf if completo else",
    "para": "math.inf if agora else",
    "antigos": []
+  },
+  {
+   "o_que": "o degrau do meio pedido pela medição vale com o serviço de pé, no controle pedido",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/radio_da_mesa.py",
+   "de": "    return DEGRAU_DO_MEIO_LIGADO if pedido is None else pedido\n",
+   "para": "    return DEGRAU_DO_MEIO_LIGADO\n",
+   "antigos": [
+    "tests/unit/test_radio.py::test_o_degrau_se_troca_com_o_servico_de_pe_so_no_controle_pedido"
+   ]
+  },
+  {
+   "o_que": "o degrau pedido que ninguém solta cai no prazo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/radio_da_mesa.py",
+   "de": "    return pedido[0] if pedido is not None and relogio() < pedido[1] else None\n",
+   "para": "    return pedido[0] if pedido is not None else None\n",
+   "antigos": [
+    "tests/unit/test_radio.py::test_o_degrau_pedido_cai_sozinho_se_a_sentada_nao_o_solta"
+   ]
   }
  ],
  "nao_mordem": [

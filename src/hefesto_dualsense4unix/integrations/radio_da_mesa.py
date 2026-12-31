@@ -456,6 +456,9 @@ DEGRAU_DO_MEIO_LIGADO = False
 HZ_DA_PONTE_NO_DEGRAU = HZ_DA_PONTE / 2
 MODOS_COM_DEGRAU = frozenset({"haptica"})
 
+PRAZO_DO_DEGRAU_PEDIDO_S = 600.0
+_DEGRAUS_PEDIDOS: dict[str, tuple[bool, float]] = {}
+
 ACAO_CEDER_A_TAXA = "taxa"
 ACAO_CEDER_A_PONTE = "ponte"
 
@@ -831,6 +834,33 @@ def _vez_de_ceder(ponte: PonteNaFila) -> tuple[float, int]:
     return (-parado, -ponte.vaga)
 
 
+def pedir_o_degrau(
+    uniq: str, ligado: bool | None, *, relogio: Callable[[], float] = time.monotonic
+) -> bool:
+    chave = _hex(uniq)
+    if not chave:
+        return False
+    if ligado is None:
+        _DEGRAUS_PEDIDOS.pop(chave, None)
+    else:
+        _DEGRAUS_PEDIDOS[chave] = (ligado, relogio() + PRAZO_DO_DEGRAU_PEDIDO_S)
+    return True
+
+
+def degrau_pedido(
+    uniq: str, *, relogio: Callable[[], float] = time.monotonic
+) -> bool | None:
+    if not _DEGRAUS_PEDIDOS:
+        return None
+    pedido = _DEGRAUS_PEDIDOS.get(_hex(uniq))
+    return pedido[0] if pedido is not None and relogio() < pedido[1] else None
+
+
+def _o_degrau_vale(uniq: str) -> bool:
+    pedido = degrau_pedido(uniq)
+    return DEGRAU_DO_MEIO_LIGADO if pedido is None else pedido
+
+
 def ordem_de_ceder(
     pontes: Iterable[PonteNaFila],
     *,
@@ -841,7 +871,6 @@ def ordem_de_ceder(
     custo: float | None = None,
     custo_no_degrau: float | None = None,
 ) -> list[Degrau]:
-    com_degrau = DEGRAU_DO_MEIO_LIGADO if degrau is None else degrau
     c_eff = AR_DO_ADAPTADOR_PORTA_DIRETA if ar is None else ar
     fila = sorted(pontes, key=_vez_de_ceder)
     cheias = {p.uniq for p in fila if not p.no_degrau}
@@ -855,14 +884,17 @@ def ordem_de_ceder(
     passos: list[Degrau] = []
     if hz() >= piso_hz:
         return passos
-    if com_degrau:
-        for p in fila:
-            if p.uniq in cheias and p.modo in MODOS_COM_DEGRAU:
-                cheias.discard(p.uniq)
-                meias.add(p.uniq)
-                passos.append(Degrau(p.uniq, ACAO_CEDER_A_TAXA, hz()))
-                if hz() >= piso_hz:
-                    return passos
+    for p in fila:
+        if (
+            p.uniq in cheias
+            and p.modo in MODOS_COM_DEGRAU
+            and (_o_degrau_vale(p.uniq) if degrau is None else degrau)
+        ):
+            cheias.discard(p.uniq)
+            meias.add(p.uniq)
+            passos.append(Degrau(p.uniq, ACAO_CEDER_A_TAXA, hz()))
+            if hz() >= piso_hz:
+                return passos
     for p in fila:
         if p.uniq in cheias or p.uniq in meias:
             cheias.discard(p.uniq)
@@ -1080,6 +1112,7 @@ __all__ = [
     "PERIODO_DO_SINAL_S",
     "PESO_DA_JANELA_NA_MEDIA_DO_TETO",
     "PONTES_POR_ADAPTADOR_MEDIDO",
+    "PRAZO_DO_DEGRAU_PEDIDO_S",
     "QUEDA_NO_MOTOR",
     "QUEDA_PASSOU_DO_PRAZO",
     "SEGURA_O_NIVEL_S",
@@ -1108,6 +1141,7 @@ __all__ = [
     "cabe_no_adaptador",
     "custo_da_ponte",
     "custo_por_ponte",
+    "degrau_pedido",
     "deslocamento",
     "diagnosticar_o_movimento",
     "entrada_em_fatias",
@@ -1121,6 +1155,7 @@ __all__ = [
     "palavra_da_ocupacao",
     "palavra_das_pontes",
     "parte_de_cada_ponte",
+    "pedir_o_degrau",
     "quantos_com_som",
     "sinais_dos_enlaces",
     "teto_de_pontes",

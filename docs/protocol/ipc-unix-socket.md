@@ -95,6 +95,7 @@ Cada um é uma função de `daemon/ipc_handlers.py`. `scripts/check_contrato_ipc
 | `haptica.testar` | `_handle_haptica_testar` | `haptica.testar` — o botão «Háptica» da aba Vibração, num controle. |
 | `radio.busca.set` | `_handle_radio_busca_set` | O «Procurar»: liga ou desliga a busca do rádio, com valor absoluto. |
 | `radio.dispensar` | `_handle_radio_dispensar` | O X do «Não Conectou»: o movimento acabado do aparelho sai da publicação. |
+| `radio.degrau.set` | `_handle_radio_degrau_set` | O degrau do meio da vibração pelo rádio, num controle, por pedido da bancada. |
 | `motion.calibrate` | `_handle_motion_calibrate` | `motion.calibrate {uniq}` — mede o repouso de UM controle e guarda o zero dele. |
 | `perfil.ativacao.set` | `_handle_perfil_ativacao_set` | `perfil.ativacao.set` — o modo e o filtro do botão, no perfil ou numa peça. |
 | `perfil.analogicos.set` | `_handle_perfil_analogicos_set` | `perfil.analogicos.set` — a zona morta, a curva e a mão, no perfil ou numa peça. |
@@ -664,6 +665,18 @@ agora, e o movimento acaba em `desligada`, que não é falha (a tela não faz «
 Conectou» dele). Pedir o estado que já vale responde `ok` sem tocar no rádio. A
 resposta traz a `busca` que ficou valendo; `status` diferente de `ok` é a
 recusa (`ocupado`, com um «Mover» em curso; `sem_destino`; `sem_central`).
+
+### `radio.degrau.set` — o degrau do meio, por pedido da bancada
+
+| Método             | Parâmetros                              | Retorno                    |
+|--------------------|-----------------------------------------|----------------------------|
+| `radio.degrau.set` | `{uniq: str, ligado: bool \| null}`     | `{status, uniq, ligado}`   |
+
+É da medição, e nenhuma tela o chama (31/12/2026): compara a vibração pelo rádio com e sem o degrau do meio
+com o serviço de pé. O pedido vale para aquele controle, acima da constante `DEGRAU_DO_MEIO_LIGADO`, na ordem de
+ceder do governador; `null` o solta, e sem renovação por 10 minutos (`PRAZO_DO_DEGRAU_PEDIDO_S`) ele cai sozinho.
+Nada vai ao perfil nem ao disco, e no cabo o pedido não muda nada. Sem `uniq` legível ou sem `ligado`, o erro é
+de parâmetro.
 
 ### `daemon.state_full` — o pedido de cada aba
 

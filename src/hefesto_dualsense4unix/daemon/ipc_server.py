@@ -151,6 +151,7 @@ class IpcServer(IpcHandlersMixin):
             "haptica.testar": self._handle_haptica_testar,
             "radio.busca.set": self._handle_radio_busca_set,
             "radio.dispensar": self._handle_radio_dispensar,
+            "radio.degrau.set": self._handle_radio_degrau_set,
             "motion.calibrate": self._handle_motion_calibrate,
             "perfil.ativacao.set": self._handle_perfil_ativacao_set,
             "perfil.analogicos.set": self._handle_perfil_analogicos_set,

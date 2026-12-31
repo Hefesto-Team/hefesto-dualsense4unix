@@ -5294,6 +5294,17 @@ class IpcHandlersMixin(IpcDaCalibragemMixin):
             return {"status": "ocupado", "dispensado": False}
         return {"status": "ok", "dispensado": feito is not None}
 
+    async def _handle_radio_degrau_set(self, params: dict[str, Any]) -> dict[str, Any]:
+        from hefesto_dualsense4unix.integrations.radio_da_mesa import pedir_o_degrau
+
+        uniq, ligado = params.get("uniq"), params.get("ligado", "")
+        if ligado is not None and not isinstance(ligado, bool):
+            raise ValueError("radio.degrau.set: `ligado` é true, false ou null")
+        if not isinstance(uniq, str) or not pedir_o_degrau(uniq, ligado):
+            raise ValueError("radio.degrau.set pede `uniq` do controle")
+        logger.info("radio_degrau_pedido", uniq=uniq, ligado=ligado)
+        return {"status": "ok", "uniq": uniq, "ligado": ligado}
+
     def _merge_no_jogo(self, entries: list[dict[str, Any]]) -> None:
         primario = (
             getattr(self.daemon, "_gamepad_device", None) if self.daemon is not None else None

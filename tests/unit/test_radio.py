@@ -1910,6 +1910,43 @@ def test_o_degrau_e_pelo_tipo_da_ponte_e_nunca_pela_ordem_de_chegada(
     assert {por_uniq[u] for u in no_degrau} == {gov.TIPO_VIBRACAO}
 
 
+@pytest.fixture
+def sem_degrau_pedido(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(radio_da_mesa, "_DEGRAUS_PEDIDOS", {})
+
+
+def _quem_ficou_no_degrau() -> set[str]:
+    _vagas, vistas = _tres_pontes_num_adaptador_que_escoa_duas(_TIPOS)
+    return {u for janela in vistas for u, (_c, d) in janela.items() if d}
+
+
+async def test_o_degrau_se_troca_com_o_servico_de_pe_so_no_controle_pedido(
+    monkeypatch: pytest.MonkeyPatch, sem_degrau_pedido: None,
+) -> None:
+    pedir = functools.partial(IpcHandlersMixin._handle_radio_degrau_set, cast(Any, None))
+    assert _quem_ficou_no_degrau() == set()
+    resposta = await pedir({"uniq": CONTROLE_2_A3.replace(":", "").upper(), "ligado": True})
+    assert (resposta["status"], resposta["ligado"]) == ("ok", True)
+    assert _quem_ficou_no_degrau() == {CONTROLE_2_A3}
+    await pedir({"uniq": CONTROLE_2_A3, "ligado": None})
+    assert _quem_ficou_no_degrau() == set()
+    monkeypatch.setattr(radio_da_mesa, "DEGRAU_DO_MEIO_LIGADO", True)
+    await pedir({"uniq": CONTROLE_2_A3, "ligado": False})
+    assert _quem_ficou_no_degrau() == {CONTROLE_3}
+    for errado in ({}, {"uniq": CONTROLE_3}, {"ligado": True},
+                   {"uniq": "", "ligado": True}, {"uniq": CONTROLE_3, "ligado": 1}):
+        with pytest.raises(ValueError, match=r"radio\.degrau\.set"):
+            await pedir(errado)
+
+
+def test_o_degrau_pedido_cai_sozinho_se_a_sentada_nao_o_solta(sem_degrau_pedido: None) -> None:
+    relogio = _Relogio()
+    assert radio_da_mesa.pedir_o_degrau(CONTROLE_3, True, relogio=relogio)
+    assert radio_da_mesa.degrau_pedido(CONTROLE_3, relogio=relogio) is True
+    relogio.agora += radio_da_mesa.PRAZO_DO_DEGRAU_PEDIDO_S
+    assert radio_da_mesa.degrau_pedido(CONTROLE_3, relogio=relogio) is None
+
+
 _AMOSTRAS_C4 = Path(__file__).resolve().parents[1] / "fixtures" / "a_ponte_em_fatias_no_ar"
 
 
