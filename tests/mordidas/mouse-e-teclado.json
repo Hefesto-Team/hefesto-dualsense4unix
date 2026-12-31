@@ -491,6 +491,20 @@
    "de": "    GESTO_DE_SEGURAR: ABRIR_O_HEFESTO,",
    "para": "    GESTO_DE_SEGURAR: SUSPENDER,",
    "antigos": []
+  },
+  {
+   "o_que": "a trava em Segurar não faz a dica dizer que tocar o PS trava",
+   "arquivo": "src/hefesto_dualsense4unix/core/acoes_do_gesto.py",
+   "de": "GESTO_DO_PS: GESTOS[GESTO_DO_PS]}",
+   "para": "**{c: TODOS_OS_GESTOS[c] for c in DO_PS_SOZINHO}}",
+   "antigos": []
+  },
+  {
+   "o_que": "o PS segurado avisa a extensão escolhida",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py",
+   "de": "faz not in self._corrotinas and ag.extensao_do_ato(faz) is None and faz not in (",
+   "para": "faz not in self._corrotinas and faz not in (",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -536,7 +550,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 311146,
-  "porque": "os 19 antigos somam 296 277 letras. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com as peças do Edge no computador e o mouse e o teclado virtuais com um escritor por vez, na troca, na parada e no PS que digita, 299 616 letras. Em 24/12, a régua do movimento do cursor numa escrita só e a da cor guardada que não serve a outro fio, 301 098 letras. Em 24/12, as réguas do cursor pelo processo à parte: andar, parar, calar e voltar (304 124 letras). Em 25/12, a régua da fonte do cursor que abre devagar, também na chegada de outro controle (306 556 letras). Em 25/12, as réguas do processo à parte pronto antes do movimento e da fila velha (307 739 letras). Em 30/12/2026 o teste do processo à parte passou a esperar ele ficar pronto: 308065 letras. Em 31/12/2026, as réguas do PS segurado que faz a escolha da tabela, também com o jogo aberto: 311146 letras."
+  "valor": 311670,
+  "porque": "os 19 antigos somam 296 277 letras. Em 24/12/2026, sobe ao piso medido na costura do segundo trem, com as peças do Edge no computador e o mouse e o teclado virtuais com um escritor por vez, na troca, na parada e no PS que digita, 299 616 letras. Em 24/12, a régua do movimento do cursor numa escrita só e a da cor guardada que não serve a outro fio, 301 098 letras. Em 24/12, as réguas do cursor pelo processo à parte: andar, parar, calar e voltar (304 124 letras). Em 25/12, a régua da fonte do cursor que abre devagar, também na chegada de outro controle (306 556 letras). Em 25/12, as réguas do processo à parte pronto antes do movimento e da fila velha (307 739 letras). Em 30/12/2026 o teste do processo à parte passou a esperar ele ficar pronto: 308065 letras. Em 31/12/2026, as réguas do PS segurado que faz a escolha da tabela, também com o jogo aberto, com a extensão e com a trava: 311670 letras."
  }
 }

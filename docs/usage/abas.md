@@ -146,7 +146,8 @@ desligado.
 - **Os botões no computador**: o que cada botão faz: clique de mouse, tecla,
   teclado na tela, abrir a Steam, um programa, um script, um gesto do Hefesto
   (próximo perfil, próximo modo, parar o serviço) ou nada. Com a navegação pela
-  Steam, os botões seguem a Steam.
+  Steam, os botões seguem a Steam. A linha do **PS** tem duas escolhas, **Tocar** e
+  **Segurar** (o PS sozinho por 2 segundos), e vale em todo modo.
 - **Perfil jogo - navegação**: os botões de **Point and click**, **Visual
   novel**, **Mouse** ou **Mouse e teclado**.
 - **Função do teclado** (**Só dentro do jogo**, **Só fora do jogo**, **Sempre**

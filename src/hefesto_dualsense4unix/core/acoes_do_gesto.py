@@ -229,7 +229,7 @@ def combos_ativos(maquina: Any) -> dict[str, tuple[str, ...]]:
 
 def combos_do_ato(maquina: Any, token: str) -> list[tuple[str, ...]]:
     escolhas = tabela(maquina)
-    valem = {**gestos_ativos(maquina), **{c: TODOS_OS_GESTOS[c] for c in DO_PS_SOZINHO}}
+    valem = {**gestos_ativos(maquina), GESTO_DO_PS: GESTOS[GESTO_DO_PS]}
     return [g.botoes for c, g in TODOS_OS_GESTOS.items()
             if c in valem and escolhas.get(c, EscolhaDoGesto(NADA)).faz == token]
 

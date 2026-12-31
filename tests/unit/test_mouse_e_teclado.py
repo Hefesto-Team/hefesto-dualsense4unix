@@ -7305,9 +7305,14 @@ def _segurou(d: Any, de: str) -> None:
     ({}, "abrir"), ({"ps": {"faz": "nada"}}, "abrir"),
     ({"ps_segurado": {"faz": ag.SUSPENDER}}, "suspender"),
     ({"ps_segurado": {"faz": ag.PERFIL_SEGUINTE}}, "perfil+"),
+    ({"ps_segurado": {"faz": "extensao:luz"}}, "extensao"),
     ({"ps_segurado": {"faz": ag.ABRIR_A_STEAM}}, "steam"), ({"ps_segurado": {"faz": ag.NADA}}, None)])
 def test_o_ps_segurado_faz_a_escolha_da_tabela(
-        atendentes: dict[str, list[Any]], modo: str, gestos: dict[str, Any], feito: str | None) -> None:
+        atendentes: dict[str, list[Any]], monkeypatch: pytest.MonkeyPatch, modo: str,
+        gestos: dict[str, Any], feito: str | None) -> None:
+    monkeypatch.setattr(hotkey, "_extensoes_com_gesto", lambda _d: frozenset({"luz"}))
+    monkeypatch.setattr(hotkey, "_avisar_a_extensao",
+                        lambda *a: atendentes["chamou"].append(("extensao", a)))
     for mac, _via, _n in CONTROLES:
         d = _daemon_k18(gestos)
         d.config.__dict__.update(MODOS[modo])
@@ -7342,6 +7347,8 @@ def test_o_ps_segurado_se_guarda_no_computador_e_nao_vira_combo() -> None:
     ponte = _PonteDoDaemon(_daemon_k18())
     _clicar(ponte, "ps_segurado", ag.SUSPENDER)
     assert _pintar()["faz-ps_segurado"] == ag.SUSPENDER and _o_ps_pintado() == ag.ABRIR_O_HEFESTO
+    travas = {"ps_triangle": {"faz": ag.NADA}, "ps_segurado": {"faz": ag.TRAVAR_A_NAVEGACAO}}
+    assert ag.combos_do_ato({"gestos": travas}, ag.TRAVAR_A_NAVEGACAO) == [], "a dica diz que tocar trava"
     for torto in ({"faz": "nada", "removido": True}, {"faz": "nada", "tecla": "KEY_F1"}):
         with pytest.raises(ValueError):
             mq.MaquinaConfig.model_validate({"gestos": {"ps_segurado": torto}})

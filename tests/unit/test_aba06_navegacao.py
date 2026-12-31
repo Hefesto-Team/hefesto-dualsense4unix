@@ -537,6 +537,7 @@ O_PS_FALA = r"""(function(){
     aberto: s('#ps2').getAttribute('aria-expanded'), dica: s('#ps2').dataset.dica || '',
     abertas: secoes.filter(x => x.querySelector('.rol').getClientRects().length).map(x => x.firstChild.innerText.replace(/\s+/g, ' ').trim()),
     segurar: secoes.length ? [...secoes[1].querySelectorAll('.op')].map(b => b.value) : [],
+    script: secoes.length ? secoes[1].querySelector('.op[value="script"]').textContent : '',
     foco: document.activeElement.id || document.activeElement.value || '',
     apaga: ['ps', 'cross'].map(l => getComputedStyle([...s('tr[data-linha="' + l + '"]').querySelectorAll('td > *')].pop()).opacity),
     rola: document.scrollingElement.scrollHeight - innerHeight, pedidos: window.__pedidos});
@@ -553,11 +554,12 @@ def test_a_lista_do_ps_tem_tocar_e_segurar_e_abrir_uma_fecha_a_outra(vista: tupl
     passos = [O_PS_FALA.replace("FAZ", faz) for faz in (
         "", "s('#ps2').click();", segurar,
         "s('.l2 .sec.ab .op[value=\"suspender_mouse_e_teclado\"]').click();",
+        "s('select[data-linha=\"ps_segurado\"] [value=\"script\"]').textContent = 'luz.sh'; s('#ps2').dispatchEvent(new Event('change', {bubbles: true}));",
         "tecla('Escape');", "tecla('ArrowDown');", "tecla('Home');", "tecla('End'); tecla('a');",
         "tecla('Escape'); s('.nav2').dataset.quem = 'nenhum';", "")]
     ler = hefesto_vivo.NAV_INSTALAR + hefesto_vivo.NAV_LER
     lidos = _no_webkit(onde.PUBLICADO / "06-navegacao.html", vista, [*passos[:3], ler, *passos[3:]])
-    fechado, tocar, segurado, controle, escolhido, esc, teclado, inicio, letra, _sai, sem_uso = lidos
+    fechado, tocar, segurado, controle, escolhido, nome, esc, teclado, inicio, letra, _sai, sem_uso = lidos
     porque = "D-3012-O-PS-SEGURADO-E-GESTO-DA-TABELA-E-NASCE-EM-ABRIR-O-HEFESTO"
     assert fechado["campo"] == "Abrir o Hefesto Segurar Abrir o Hefesto" and fechado["abertas"] == [], porque
     assert [tocar["abertas"], segurado["abertas"]] == [["Tocar Abrir o Hefesto ▾"], ["Segurar Abrir o Hefesto ▾"]]
@@ -565,6 +567,7 @@ def test_a_lista_do_ps_tem_tocar_e_segurar_e_abrir_uma_fecha_a_outra(vista: tupl
     assert [controle["popup"], len(controle["caixas"])] == [True, 2 + len(ag.ACOES)], "o controle sai da lista"
     assert escolhido["pedidos"] == [["acao-do-gesto", ag.GESTO_DE_SEGURAR, ag.SUSPENDER]]
     assert escolhido["campo"] == "Abrir o Hefesto Segurar Suspender mouse e teclado"
+    assert [escolhido["script"][:8], nome["script"]] == ["Escolher", "luz.sh"]
     assert [esc["aberto"], esc["foco"], teclado["aberto"]] == ["false", "ps2", "true"]
     assert [inicio["foco"], letra["foco"][:6]] == ["ps2-tocar", "abrir_"]
     assert ("Suspender mouse e teclado" in escolhido["dica"]) is (vista[0] < 1000), "o texto cortado sumiu"

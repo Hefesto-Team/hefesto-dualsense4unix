@@ -23,7 +23,11 @@ SCRIPT = r"""<script>
       if (!l2) return;
       const sec = l2.children[q];
       poe(sec.querySelector('.cab b'), texto);
-      sec.querySelectorAll('.op').forEach(b => b.setAttribute('aria-selected', String(!!o && b.value === o.value)));
+      sec.querySelectorAll('.op').forEach((b, i) => {
+        const da = lista.options[i];
+        b.setAttribute('aria-selected', String(!!o && b.value === o.value));
+        if (da && da.value === b.value) poe(b, da.textContent.trim());
+      });
     });
     const corta = [...ps.children].filter(e => e.scrollWidth > e.clientWidth + 1)
       .map(e => (e.querySelector('b') || e).textContent);

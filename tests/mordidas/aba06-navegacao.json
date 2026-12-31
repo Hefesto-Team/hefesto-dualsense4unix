@@ -267,6 +267,13 @@
       "de": "l2 = novo('div', 'l2', 'dialog');",
       "para": "l2 = novo('div', 'l2', 'group');",
       "antigos": []
+    },
+    {
+      "o_que": "a lista do PS aberta troca o nome do script escolhido",
+      "arquivo": "src/hefesto_dualsense4unix/interface/lista_do_ps.py",
+      "de": "        if (da && da.value === b.value) poe(b, da.textContent.trim());\n",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

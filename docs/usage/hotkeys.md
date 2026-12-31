@@ -107,7 +107,7 @@ segundos) não faz nada. Soltar antes dos 2 segundos, ou apertar outro botão co
 apertado, também não; o toque curto no PS segue fazendo a ação dele. O controle que acabou de
 ligar com o PS apertado não faz nada até o PS ser solto. Com um jogo aberto, o PS segurado só
 faz as saídas: suspender o mouse e o teclado, o próximo modo e sair do modo jogo; o resto fica
-com o jogo. Nos modos Nativo e Steam Input só o próximo modo e sair do modo jogo valem.
+com o jogo. Nos modos Nativo e Steam Input, das três só o próximo modo vale.
 
 Nota de 31/12/2026: até aqui o PS segurado pausava o mouse e o teclado, sem linha na tela.
 Quem quer a pausa de volta a escolhe em «Segurar»; o PS + Options segue pausando.
