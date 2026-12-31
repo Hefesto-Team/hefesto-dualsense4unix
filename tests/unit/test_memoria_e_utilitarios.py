@@ -1809,12 +1809,12 @@ def test_quem_chega_ganha_numero_e_quem_sai_guarda_o_que_tinha(
 
     do_servico.logger.info("daemon_starting")
     assert [x["tipo"] for x in do_servico.linhas()] == ["borda", "foto"]
-    na_mesa.update({1: 2, 2: None})
+    na_mesa.update({1: None, 2: None})
     do_servico.chegou(1, "bt")
     do_servico.chegou(2, "bt")
     time.sleep(0.1)
     assert [x["em"] for x in do_servico.linhas() if x["tipo"] == "lugares"] == []
-    na_mesa[2] = 1
+    na_mesa.update({1: 2, 2: 1})
     assert lugares(1) == [[(1, 2), (2, 1)]]
     del na_mesa[1]
     do_servico.logger.info("controller_disconnected", uniq=ENDERECOS[0])
