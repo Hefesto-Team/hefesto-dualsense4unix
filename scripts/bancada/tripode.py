@@ -60,8 +60,10 @@ def candidatos(pasta: Path | None) -> list[dict[str, str]]:
 def o_que_diz(recibos: Sequence[Mapping[str, str]], soma: str, produto: Produto) -> tuple[str, str]:
     vencidos = [(r, produto.porque_vence(r, soma)) for r in recibos]
     valem = [r for r, porque in vencidos if not porque]
-    if not (de_hoje := [r for r in valem if produto.e_o_de_hoje(r)] or valem):
+    if not valem:
         return "", f"o recibo {max(vencidos, key=lambda v: v[0]['data'])[1]}" if recibos else "nenhum recibo"
+    mais_novo = min(valem, key=produto.idade)["produto"]
+    de_hoje = [r for r in valem if r["produto"] == mais_novo]
     sem_medida = [r for r in de_hoje if r["estado"] == NAO_MEDIDO]
     if ruim := next((r for r in de_hoje if r not in sem_medida and r["estado"] != contrato.VERDE[r["lado"]]), None):
         return ruim["estado"], f"a corrida de {ruim['data']} deu «{ruim['estado']}»"

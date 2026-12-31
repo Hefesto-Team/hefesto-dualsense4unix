@@ -2474,17 +2474,17 @@
    "antigos": []
   },
   {
-   "o_que": "o arquivo que o alcance não conhece vence todos os recibos",
+   "o_que": "o arquivo que não é página vence todos os recibos",
    "arquivo": "scripts/bancada/contrato.py",
    "de": "        if sem_dono:\n",
    "para": "        if False:\n",
    "antigos": []
   },
   {
-   "o_que": "o módulo que a tela do cenário importa também vence o recibo",
+   "o_que": "a página que mudou vence o recibo de todo cenário que abre a tela",
    "arquivo": "scripts/bancada/contrato.py",
-   "de": "for arquivo, telas in dito[\"importado_por\"].items():",
-   "para": "for arquivo, telas in ():",
+   "de": "        if abre_a_tela(cenario):\n",
+   "para": "        if False:\n",
    "antigos": []
   },
   {
@@ -2509,10 +2509,10 @@
    "antigos": []
   },
   {
-   "o_que": "a corrida ruim de antes não segura a verde do produto de hoje",
+   "o_que": "entre os recibos que valem, fala a corrida do produto mais novo",
    "arquivo": "scripts/bancada/tripode.py",
-   "de": "[r for r in valem if produto.e_o_de_hoje(r)] or valem",
-   "para": "valem",
+   "de": "    de_hoje = [r for r in valem if r[\"produto\"] == mais_novo]\n",
+   "para": "    de_hoje = valem\n",
    "antigos": []
   },
   {
@@ -2520,6 +2520,34 @@
    "arquivo": "scripts/bancada/contrato.py",
    "de": "(not de_la or bool(produto.porque_vence(de_la, soma)))",
    "para": "True",
+   "antigos": []
+  },
+  {
+   "o_que": "o arquivo do serviço que tem linha no mapa também vence todos os recibos",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "if DA_ABA.search(a) and mapa.get(",
+   "para": "if mapa.get(",
+   "antigos": []
+  },
+  {
+   "o_que": "a página sem linha no mapa vence todos os recibos",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "DA_ABA.search(a) and mapa.get(no_mapa(a)) and",
+   "para": "DA_ABA.search(a) and",
+   "antigos": []
+  },
+  {
+   "o_que": "a página que a bancada usa por dentro vence todos os recibos",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": " and Path(a).stem not in da_bancada}",
+   "para": "}",
+   "antigos": []
+  },
+  {
+   "o_que": "a idade do recibo sai da história, e não do lugar na lista",
+   "arquivo": "scripts/bancada/contrato.py",
+   "de": "int(git(\"rev-list\", \"--count\", f\"{recibo['commit']}..{self.commit}\") or 0)",
+   "para": "1",
    "antigos": []
   }
  ],

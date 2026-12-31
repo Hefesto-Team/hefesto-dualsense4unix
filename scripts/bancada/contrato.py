@@ -37,6 +37,11 @@ ENTRE_ASPAS = re.compile(r"""["']([^"'\s]+)["']""")
 IMPORTA = re.compile(r"^[ \t]*(?:from[ \t]+([\w.]+)[ \t]+import[ \t]+(\([^)]*\)|.+)|import[ \t]+(.+))$", re.M)
 PALAVRA = re.compile(r"[\w.]+")
 DA_ABA = re.compile(r"/interface/(?:aba|pacotes/a)(\d\d)(?:_|\.py$)")
+SEM_TELA = frozenset({
+    "ar", "casa", "controle", "entrada", "externo", "fio", "fios", "gatilho", "haptica", "ipc", "jogo", "luz", "mesa",
+    "microfone", "mira", "motores", "no_do_som", "pads", "partida", "perfil", "quadros", "radio", "receptor", "saida",
+    "sente", "servico", "servidor_de_som", "som", "tempo", "unidade", "vibracao", "voz",
+})
 REGRAS_DO_SOM = "assets/wireplumber"
 ASSENTA_S = 20.0
 Chave = tuple[str, str]
@@ -402,13 +407,21 @@ def alcance(arquivos: Iterable[str], desde: str = "") -> dict[str, Any]:
     }
 
 
+def abre_a_tela(cenario: Cenario) -> bool:
+    ditos = (i.faz if isinstance(i, Passo) else i.canal for i in cenario.roteiro)
+    return any(dito.partition(".")[0] not in SEM_TELA for dito in ditos)
+
+
 def quem_vence(mudados: Iterable[str], desde: str) -> tuple[dict[str, set[str]], list[str]]:
-    dito = alcance(mudados, desde)
+    dito, mapa = alcance(mudados, desde), do_mapa()
     alcancados = {c["cenario"]: {*chain(*c["camadas"].values())} for c in (*dito["cenarios"], *dito["so_gente"])}
-    for arquivo, telas in dito["importado_por"].items():
-        for nome in chain(*(tela["cenarios"] for tela in telas)):
-            alcancados.setdefault(nome, set()).add(arquivo)
-    return alcancados, dito["sem_cenario"]
+    da_bancada = "".join(a.read_text(encoding="utf-8") for a in (RAIZ / "scripts/bancada").glob("*.py"))
+    paginas = {a for a in dito["mudados"]
+               if DA_ABA.search(a) and mapa.get(no_mapa(a)) and Path(a).stem not in da_bancada}
+    for cenario in map(ler_cenario, (RAIZ / FORA_DO_PRODUTO[0]).glob("*.json") if paginas else ()):
+        if abre_a_tela(cenario):
+            alcancados.setdefault(cenario.id, set()).update(paginas)
+    return alcancados, sorted({*dito["mudados"]} - paginas)
 
 
 def _ditos(arquivos: Iterable[str]) -> str:
@@ -487,8 +500,11 @@ class Produto:
         if achados := alcancados.get(nome):
             return f"{desde} mudou {_ditos(achados)}, que o cenário alcança"
         if sem_dono:
-            return f"{desde} mudou {_ditos(sem_dono)}, que o alcance não conhece"
+            return f"{desde} mudou {_ditos(sem_dono)}, que pode alcançar qualquer cenário"
         return "" if alcancados else f"{desde} não se leu o que mudou"
+
+    def idade(self, recibo: Mapping[str, str]) -> int:
+        return 0 if self.e_o_de_hoje(recibo) else int(git("rev-list", "--count", f"{recibo['commit']}..{self.commit}") or 0)
 
 
 def ler_recibos(arquivo: Path) -> Recibos:

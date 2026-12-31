@@ -1936,13 +1936,19 @@ def test_tripode_o_cenario_alcancado_pede_o_recibo_verde_do_produto_de_hoje(
 
 
 def test_tripode_o_recibo_so_vence_quando_muda_o_que_o_cenario_alcanca(
-        tripode_arvore: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    comeco, nome_py = contrato.git("rev-list", "--max-parents=0", "HEAD").strip(), "src/hefesto_dualsense4unix/interface/nome.py"
-    _recibo_guarda(tripode_arvore, "src/z.py", "import x\nA = 'x_saiu'\n")
+        tripode_arvore: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setattr(contrato, "SEM_TELA", contrato.SEM_TELA | {"x"})
+    comeco, pacote = contrato.git("rev-list", "--max-parents=0", "HEAD").strip(), "src/hefesto_dualsense4unix/interface"
+    aba, da_bancada = f"{pacote}/aba10.py", f"{pacote}/pacotes/a10_perfis.py"
+    cru = json.loads((tripode_arvore / "scripts/bancada/cenarios/da-tela.json").read_text())
+    abre_a_tela = json.dumps({**cru, "id": "abre", "roteiro": [{"faz": "tela.aba", "valores": {"pagina": "01"}}, *cru["roteiro"]]})
+    for nome, texto in (("scripts/bancada/cenarios/abre.json", abre_a_tela), (aba, "A = 'x_saiu'\n"),
+                        ("scripts/bancada/pedidos.py", "from hefesto_dualsense4unix.interface.pacotes import a10_perfis\n")):
+        _recibo_guarda(tripode_arvore, nome, texto)
     do_x, pasta = contrato.git("rev-parse", "HEAD").strip(), tmp_path / "recibos"
-    dela, diario, um = ("da-tela", "depois"), ("diario", "depois"), ("um", "depois")
+    dela, abre, diario, um = ((nome, "depois") for nome in ("da-tela", "abre", "diario", "um"))
     dois, sem_a_cura, escrito = ("dois", "depois"), ("dois", "antes"), ("escrito", "antes")
-    todos = {dela, diario, um, dois, sem_a_cura, escrito}
+    da_pagina, todos = {dela, abre, diario}, {dela, abre, diario, um, dois, sem_a_cura, escrito}
     ficha = json.dumps({"mordidas": [{"o_que": "a cura", "arquivo": "src/x.py", "de": "1", "para": "3"}]})
 
     def recibo(chave: tuple[str, str], **mais: Any) -> dict[str, str]:
@@ -1966,27 +1972,26 @@ def test_tripode_o_recibo_so_vence_quando_muda_o_que_o_cenario_alcanca(
     velhos = {chave: recibo(chave) for chave in todos}
     for arquivos, vencem, porque in (
             ({"docs/a.md": "1"}, set(), ""),
-            ({"src/z.py": "import x\nA = 'x_saiu'\nB = 1\n"}, {dela, diario}, "mudou src/z.py, que o cenário alcança"),
-            ({"src/z.py": "import x\n"}, {dela, diario}, "mudou src/z.py, que o cenário alcança"),
-            ({"src/x.py": "1 e mais"}, {um, dois, sem_a_cura, dela}, "mudou src/x.py, que o cenário alcança"),
-            ({"assets/y.conf": "1 e mais"}, {escrito}, "mudou assets/y.conf, que o cenário alcança"),
-            ({"assets/y.conf": "1 e mais", RECIBO_FICHA: ficha}, {escrito, sem_a_cura}, "desde "),
-            ({"src/novo.py": "", "assets/y.conf": "1 e mais"}, todos, "desde "),
-            ({"install.sh": "1"}, todos, "mudou install.sh, que o alcance não conhece"),
-            ({nome_py: "A = 1\n"}, todos, f"mudou {nome_py}, que o ")):
+            ({aba: "A = 'x_saiu'\nB = 1\n"}, da_pagina, f"mudou {aba}, que o cenário alcança"),
+            ({aba: ""}, da_pagina, f"mudou {aba}, que o cenário alcança"),
+            ({RECIBO_FICHA: ficha}, {sem_a_cura}, "mudou a mordida"),
+            ({da_bancada: "A = 1\n"}, todos, f"mudou {da_bancada}, que "),
+            ({f"{pacote}/aba12.py": ""}, todos, "pode alcançar qualquer cenário"),
+            ({"src/z.py": "A = 1\n"}, todos, "mudou src/z.py, que "),
+            ({"src/x.py": "1 e mais"}, todos, "mudou src/x.py, que "),
+            ({aba: "", "assets/y.conf": "1 e mais"}, todos, "desde "),
+            ({"install.sh": "1"}, todos, "mudou install.sh, que pode alcançar qualquer cenário")):
         volta_ao_x(**arquivos)
         ditos = pedidos(*velhos.values())
         assert ditos.keys() == vencem and all(porque in d for d in ditos.values()), (arquivos, ditos)
 
     volta_ao_x(**{"assets/y.conf": "1 e mais"})
     do_lado = recibo(um)
-    volta_ao_x(**{"src/z.py": "import x\n"})
+    volta_ao_x(**{aba: ""})
     assert "não está na história" in pedidos(do_lado)[um]
     for mentira in ({"produto": "outro"}, {"commit": ""}, {"commit": "HEAD"}, {"commit": do_x[:10] + "-mudado"}):
         assert um in pedidos({**velhos[um], **mentira}), mentira
     assert "deu «reprovou»" in pedidos({**velhos[um], "estado": "reprovou"})[um]
-    contrato.guardar_recibos([{**velhos[um], "estado": "reprovou"}], contrato.recibos_das_voltas())
-    assert um in pedidos(velhos[um]) and um not in pedidos(recibo(um))
 
     produto, somas = contrato.Produto(), {"um": velhos[um]["soma"]}
     hoje, passado = {um: recibo(um)}, {um: velhos[um]}
@@ -1995,6 +2000,14 @@ def test_tripode_o_recibo_so_vence_quando_muda_o_que_o_cenario_alcanca(
     assert contrato.a_promover(passado, {um: do_lado}, somas, produto) == passado
     assert contrato.a_promover(outro_dia, hoje, somas, produto) == contrato.a_promover(outro_dia, passado, somas, produto) == {}
     assert contrato.a_promover(hoje, passado, somas, produto) == hoje
+
+    das_voltas = contrato.recibos_das_voltas()
+    contrato.guardar_recibos([{**velhos[um], "estado": "reprovou"}], das_voltas)
+    assert um in pedidos(velhos[um]) and um not in pedidos(hoje[um])
+    _recibo_guarda(tripode_arvore, aba, "B = 2\n")
+    assert um not in pedidos(hoje[um])
+    contrato.gravar_recibos({um: {**hoje[um], "estado": "reprovou"}}, das_voltas)
+    assert um in pedidos(velhos[um]) and um in pedidos(hoje[um])
 
 
 def test_tripode_o_rodar_aceita_cenario_e_roteiro_e_devolve_uma_linha_por_passo(
