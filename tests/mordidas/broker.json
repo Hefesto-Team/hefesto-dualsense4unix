@@ -188,6 +188,34 @@
    "de": "RemoveOnStop=yes\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "ouvir o que o broker já disse volta a esperar o prazo do pedido",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/hidraw_broker_client.py",
+   "de": "        prazo = sock.gettimeout()\n        sock.settimeout(0)\n",
+   "para": "        prazo = sock.gettimeout()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a recusa que o broker disse antes do envio não liga o recuo do cliente",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/hidraw_broker_client.py",
+   "de": "        except OSError:\n            self._ouvir_o_que_ja_disse_locked(sock)\n            raise\n",
+   "para": "        except OSError:\n            raise\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a recusa que o broker disse depois do prazo não liga o recuo do cliente",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/hidraw_broker_client.py",
+   "de": "        for linha in atrasadas:\n            self._ouvir_locked(linha)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o jogo que lê o controle real pelo js não pede o religar",
+   "arquivo": "src/hefesto_dualsense4unix/broker/hidraw_broker.py",
+   "de": "            return \"pede_religar\" if _ENTRADA_BASE_RE.match(nome) else \"sem_revoke\"\n",
+   "para": "            return \"sem_revoke\"\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
