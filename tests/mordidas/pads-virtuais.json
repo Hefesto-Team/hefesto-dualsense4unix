@@ -1737,6 +1737,41 @@
    "de": "    estado._apertos_no_relato = depois, contados\n    _acordar_quem_entrega_ao_jogo()\n",
    "para": "    estado._apertos_no_relato = depois, contados\n",
    "antigos": []
+  },
+  {
+   "o_que": "o P1 que espera o login volta a acusar falha no diário",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py",
+   "de": "            logger.info(\n                \"gamepad_emulation_espera_o_login\", flavor=key, causa=\"uinput_espera_o_login\"\n            )\n",
+   "para": "            logger.warning(\"gamepad_emulation_start_failed\", flavor=key)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o uinput que espera o login tenta de novo sem a vibração e diz a espera duas vezes",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_gamepad.py",
+   "de": "                return _ESPERA_O_LOGIN\n",
+   "para": "                return None\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pad herdado do jogador segue vivo quando o Xbox dele nasce",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/virtual_pad.py",
+   "de": "    soltar_os_herdados_do_jogador(player)\n    pad = UinputGamepad",
+   "para": "    pad = UinputGamepad",
+   "antigos": []
+  },
+  {
+   "o_que": "o controle sem número de série chega calado",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/connection.py",
+   "de": "    entraram += [(key, None) for key, uniq in agora.items() if not uniq and key not in antes]\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a queda da leitura anuncia a saída por fora do porteiro do endereço",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+   "de": "                    from hefesto_dualsense4unix.daemon.connection import publicar_a_borda\n\n                    publicar_a_borda(self, EventTopic.CONTROLLER_DISCONNECTED, queda)\n",
+   "para": "                    self.bus.publish(EventTopic.CONTROLLER_DISCONNECTED, queda)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
