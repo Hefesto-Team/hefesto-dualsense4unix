@@ -4171,7 +4171,10 @@ def test_a_saida_sem_o_destino_renasce_so_sem_fluxo_de_jogo(
     assert len(servidor.caminho_de(_A)) == 1
 
 
-def test_o_fluxo_do_proton_volta_com_a_saida_e_se_encerra_com_ela(mesa_h8: _MesaH8) -> None:
+def test_o_fluxo_do_proton_volta_com_a_saida_e_se_encerra_com_ela(
+    mesa_h8: _MesaH8, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(eh, "PASSOS_ATE_O_FLUXO_FIRMAR", 0)
     servidor, nome = mesa_h8.servidor, eh.nome_do_endpoint(_A)
     feitos: list[list[str]] = []
     do_jogo = {"target.object": nome}
@@ -4202,14 +4205,17 @@ def test_o_fluxo_do_jogo_que_nao_pegou_na_saida_que_renasceu_e_trazido_de_novo(
 ) -> None:
     servidor, nome = mesa_h8.servidor, eh.nome_do_endpoint(_A)
     pedidos: list[str] = []
+    leituras_ate_cair = [True] * 5
     fluxo = {"index": 91, "sink": 999, "mute": False, "properties": {"target.object": nome}}
 
     def rodar(argv: list[str]) -> str | None:
         if "sink-inputs" in argv and "short" not in argv:
+            if len(pedidos) == 2 and not (leituras_ate_cair and leituras_ate_cair.pop()):
+                fluxo["sink"] = 999
             return json.dumps([fluxo])
         if argv[1] == "move-sink-input":
             pedidos.append(argv[2])
-            fluxo["sink"] = int(str(saida.module_id)) if len(pedidos) == 3 else 999
+            fluxo["sink"] = int(str(saida.module_id)) if len(pedidos) > 1 else 999
             return ""
         return servidor(argv)
 
@@ -4223,6 +4229,9 @@ def test_o_fluxo_do_jogo_que_nao_pegou_na_saida_que_renasceu_e_trazido_de_novo(
     for fio in [f for f in threading.enumerate() if f.name == "hefesto-ondas-da-haptica"]:
         fio.join(5)
     assert saida._fluxos_do_no() == {91: False}
+    assert pedidos == ["91"] * 3
+    fluxo["sink"] = 999
+    saida._segurar_os_fluxos("a saída de antes", frozenset({91}))
     assert pedidos == ["91"] * 3
 
 
