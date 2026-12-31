@@ -242,14 +242,14 @@
     },
     {
       "o_que": "na lista do PS, abrir uma seção fecha a outra",
-      "arquivo": "src/hefesto_dualsense4unix/interface/aba06.py",
+      "arquivo": "src/hefesto_dualsense4unix/interface/lista_do_ps.py",
       "de": "sec.classList.toggle('ab', i === q);",
       "para": "if (i === q) sec.classList.add('ab');",
       "antigos": []
     },
     {
       "o_que": "a escolha em Segurar chega ao serviço",
-      "arquivo": "src/hefesto_dualsense4unix/interface/aba06.py",
+      "arquivo": "src/hefesto_dualsense4unix/interface/lista_do_ps.py",
       "de": "          lista.dispatchEvent(new Event('change', {bubbles: true}));\n",
       "para": "",
       "antigos": []
@@ -263,7 +263,7 @@
     },
     {
       "o_que": "a navegação pelo controle entra na lista do PS",
-      "arquivo": "src/hefesto_dualsense4unix/interface/aba06.py",
+      "arquivo": "src/hefesto_dualsense4unix/interface/lista_do_ps.py",
       "de": "l2 = novo('div', 'l2', 'dialog');",
       "para": "l2 = novo('div', 'l2', 'group');",
       "antigos": []
