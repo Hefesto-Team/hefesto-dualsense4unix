@@ -357,13 +357,6 @@
    "antigos": []
   },
   {
-   "o_que": "sem nome e sem cor toda tela diz Controle",
-   "arquivo": "src/hefesto_dualsense4unix/utils/nome_do_controle.py",
-   "de": "    return cor if cor not in (\"\", COR_SEM_LEITURA, NOMES_DE_FABRICA[0]) else SEM_NOME",
-   "para": "    return cor or SEM_NOME",
-   "antigos": []
-  },
-  {
    "o_que": "ninguém lê a cor declarada por fora do leitor único",
    "arquivo": "src/hefesto_dualsense4unix/cli/cmd_status.py",
    "de": "    nome = como_se_chama(controle.get(\"uniq\"),",
@@ -907,11 +900,39 @@
    "de": "f'<div class=\"ar-do cor-{_x(ad.cor)}\" data-do=",
    "para": "f'<div class=\"ar-do\" data-do=",
    "antigos": []
+  },
+  {
+   "o_que": "sem nome e sem cor toda tela diz o modelo, e não Controle",
+   "arquivo": "src/hefesto_dualsense4unix/utils/nome_do_controle.py",
+   "de": "    return cor if cor not in (\"\", COR_SEM_LEITURA) else SEM_NOME",
+   "para": "    return cor if cor not in (\"\", COR_SEM_LEITURA, MODELO) else SEM_NOME",
+   "antigos": []
+  },
+  {
+   "o_que": "sem cor lida a linha de comando e a extensão dizem o modelo",
+   "arquivo": "src/hefesto_dualsense4unix/utils/nome_do_controle.py",
+   "de": "nome_sem_dono(plastico or MODELO)",
+   "para": "nome_sem_dono(plastico)",
+   "antigos": []
+  },
+  {
+   "o_que": "o pedido de pareamento sem nome e sem cor segue dizendo Controle",
+   "arquivo": "src/hefesto_dualsense4unix/utils/nome_do_controle.py",
+   "de": "(\"\", COR_SEM_LEITURA) else SEM_NOME",
+   "para": "(\"\", COR_SEM_LEITURA) else MODELO",
+   "antigos": []
+  },
+  {
+   "o_que": "a extensão diz o modelo que o aparelho deu",
+   "arquivo": "src/hefesto_dualsense4unix/mods/porta.py",
+   "de": "c.get(\"cor\") or c.get(\"modelo\")),",
+   "para": "c.get(\"cor\")),",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 277105,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. O convite da faixa por transporte, de um a quatro controles, com o clique, a recusa e o controle que ainda espera parear, subiu o teto ao tamanho de hoje. Em 24/12/2026 entram a régua do tipo do rádio e a da face e do lugar da entrada, que viajam pelo identificador com o texto trocado: 246 746 letras. No mesmo dia a mesma régua passa a cobrir o lugar da entrada sem resposta, anotada nos primeiros passos: 247 406 letras. Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 253292 letras.; Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. O convite da faixa por transporte, de um a quatro controles, com o clique, a recusa e o controle que ainda espera parear, subiu o teto ao tamanho de hoje.; Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. Em 24/12/2026 entram a régua do tipo do rádio e a da face e do lugar da entrada, que viajam pelo identificador com o texto trocado: 246 746 letras.; Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. Em 24/12/2026 entram a régua do tipo do rádio e a da face e do lugar da entrada, que viajam pelo identificador com o texto trocado: 246 746 letras. No mesmo dia a mesma régua passa a cobrir o lugar da entrada sem resposta, anotada nos primeiros passos: 247 406 letras. Em 25/12 o teste das duas cópias da Conexões sem o nome dado, com quatro controles, subiu o teto. Em 25/12/2026 entram a sala de um a cinco adaptadores que cabe sem rolar nas duas abas e a troca das abas: 260637 letras. Em 25/12/2026 entra a régua dos passos e do desenho de Descobrir a faixa nas duas janelas: 262679 letras. No mesmo dia entra o letreiro que volta ao começo quando o mouse ou o foco sai: 264384 letras. Os passos da faixa também se medem na janela do meio: 264 445 letras. No mesmo dia entra o ponteiro que pousa no primeiro instante da volta. Em 25/12/2026 a costura do lote soma testes de dois ramos: 265028 letras. Em 26/12/2026 entra a largura do adaptador fechado sozinho na fila, de dois a cinco adaptadores: 266662 letras. No mesmo dia as dicas passam ao data-dica e a do espectro se lê na faixa: 266812 letras. Em 27/12/2026 entra o giratório da Descoberta da faixa: 267142 letras. No mesmo dia entram a proposta de mover pelo ruído do USB 3.0 e o Conectar longe dele: 268864 letras. Em 27/12/2026 entram as réguas da perda do USB 3.0 nas barras do controle, no painel Conectar e na dica do alto, com a página aberta no WebKit (277105 letras)."
+  "valor": 278839,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. O convite da faixa por transporte, de um a quatro controles, com o clique, a recusa e o controle que ainda espera parear, subiu o teto ao tamanho de hoje. Em 24/12/2026 entram a régua do tipo do rádio e a da face e do lugar da entrada, que viajam pelo identificador com o texto trocado: 246 746 letras. No mesmo dia a mesma régua passa a cobrir o lugar da entrada sem resposta, anotada nos primeiros passos: 247 406 letras. Em 25/12/2026 a costura do lote soma os testes de blocos que subiram o teto cada um por si: 253292 letras.; Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. O convite da faixa por transporte, de um a quatro controles, com o clique, a recusa e o controle que ainda espera parear, subiu o teto ao tamanho de hoje.; Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. Em 24/12/2026 entram a régua do tipo do rádio e a da face e do lugar da entrada, que viajam pelo identificador com o texto trocado: 246 746 letras.; Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. A importação da janela dentro do teste, para a suíte sem o GTK, subiu o teto em 500. Em 24/12/2026 entram a régua do tipo do rádio e a da face e do lugar da entrada, que viajam pelo identificador com o texto trocado: 246 746 letras. No mesmo dia a mesma régua passa a cobrir o lugar da entrada sem resposta, anotada nos primeiros passos: 247 406 letras. Em 25/12 o teste das duas cópias da Conexões sem o nome dado, com quatro controles, subiu o teto. Em 25/12/2026 entram a sala de um a cinco adaptadores que cabe sem rolar nas duas abas e a troca das abas: 260637 letras. Em 25/12/2026 entra a régua dos passos e do desenho de Descobrir a faixa nas duas janelas: 262679 letras. No mesmo dia entra o letreiro que volta ao começo quando o mouse ou o foco sai: 264384 letras. Os passos da faixa também se medem na janela do meio: 264 445 letras. No mesmo dia entra o ponteiro que pousa no primeiro instante da volta. Em 25/12/2026 a costura do lote soma testes de dois ramos: 265028 letras. Em 26/12/2026 entra a largura do adaptador fechado sozinho na fila, de dois a cinco adaptadores: 266662 letras. No mesmo dia as dicas passam ao data-dica e a do espectro se lê na faixa: 266812 letras. Em 27/12/2026 entra o giratório da Descoberta da faixa: 267142 letras. No mesmo dia entram a proposta de mover pelo ruído do USB 3.0 e o Conectar longe dele: 268864 letras. Em 27/12/2026 entram as réguas da perda do USB 3.0 nas barras do controle, no painel Conectar e na dica do alto, com a página aberta no WebKit (277105 letras). Em 30/12/2026 entram o pedido de pareamento, que segue dizendo Controle, e a extensão, que diz o mesmo modelo da tela com a cor sem leitura: 278839 letras."
  }
 }

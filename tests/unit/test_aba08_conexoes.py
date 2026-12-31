@@ -1972,9 +1972,9 @@ def _o_nome_em_cada_lugar(ctx, uniq):
         "sistema": a09._nome_do_plastico(c, ctx.mesa),
         "perfis": a10._mesa_com_rotulo(ctx.mesa)[n]["rotulo"].split(a10.SEPARADOR_EM_TEXTO)[0],
         "mapa": limpo(a13.pacote(ctx)["blocos"][a13.BLOCO_DOS_CONTROLES]).split(" • ")[n][-len(
-            nomes.get(nome_do_jogador.mac(uniq), "") or c["nome_declarado"] or "Controle"):],
+            nomes.get(nome_do_jogador.mac(uniq), "") or c["nome_declarado"] or "DualSense"):],
         "extensões": controle_vivo.vivo_de({"ao_vivo": da_porta}, None).controles[0].nome,
-        "linha de comando": cmd_status._o_controle_em_dados(c, n + 1)["nome"] or "Controle",
+        "linha de comando": cmd_status._o_controle_em_dados(c, n + 1)["nome"],
         "quem recebe": a08_conexoes._quem_recebe_da_mesa(ctx, None)[n][1].split(" · ")[0],
         "quem se testa": a08_conexoes._quem_se_testa(ctx)[n][1].split(" · ")[0],
         "dica do jogador": re.search(r"O (.+) é o Player", a04.pacote(ctx)["colunas"][uniq]["players"])[1],
@@ -1985,7 +1985,7 @@ def _o_nome_em_cada_lugar(ctx, uniq):
 
 
 @pytest.mark.parametrize(("dado", "cor", "diz"), [
-    ("Lua", "Cosmic Red", "Lua"), ("", "Cosmic Red", "Cosmic Red"), ("", "", "Controle")],
+    ("Lua", "Cosmic Red", "Lua"), ("", "Cosmic Red", "Cosmic Red"), ("", "", "DualSense")],
     ids=["o-nome-dado", "a-cor", "sem-nada"])
 def test_toda_tela_diz_o_mesmo_nome_dos_quatro_controles(a08_lista, monkeypatch, dado, cor, diz):
     monkeypatch.setattr(em_fundo, "ler_o_bluez", lambda: ((), ()))
@@ -1995,6 +1995,34 @@ def test_toda_tela_diz_o_mesmo_nome_dos_quatro_controles(a08_lista, monkeypatch,
     for n, (uniq, _via) in enumerate(OS_QUATRO_DO_NOME, start=1):
         lidos = _o_nome_em_cada_lugar(ctx, uniq)
         assert lidos == dict.fromkeys(lidos, f"{diz} {n}" if dado else diz)
+        (pede,) = a08_conexoes._quem_pede_para_parear(
+            {"pedindo": [{"aparelho": uniq, "adaptador": ADAPTADORES_DA_TELA[0],
+                          "nome": "DualSense Wireless Controller"}]},
+            [{"id": _id(ADAPTADORES_DA_TELA[0])}], ())
+        assert pede["nome"] == (f"{dado} {n}" if dado else "Controle")
+
+
+def test_a_extensao_diz_o_mesmo_modelo_da_tela_quando_a_cor_nao_se_le():
+    from hefesto_dualsense4unix.integrations.cor_do_plastico import IdentidadeDeFabrica
+    from hefesto_dualsense4unix.interface.mesa_viva import LeitorDeCor, mesa_do_estado
+    from hefesto_dualsense4unix.mods.porta import Porta, controles_no_servico
+
+    modelos = ("DualSense Edge", "DualSense", "DualSense", "DualSense Edge")
+    lidos = {u: IdentidadeDeFabrica(motivo="o aparelho não respondeu", modelo=m)
+             for (u, _via), m in zip(OS_QUATRO_DO_NOME, modelos, strict=True)}
+    ligados = [{"uniq": u, "transport": via, "connected": True, "player_slot": n}
+               for n, (u, via) in enumerate(OS_QUATRO_DO_NOME, start=1)]
+    leitor = LeitorDeCor(leitor=lidos.get)
+    for uniq in lidos:
+        leitor.perguntar(uniq)
+    daemon = SimpleNamespace(controller=SimpleNamespace(describe_controllers=lambda: ligados),
+                             identity_registry=SimpleNamespace(identidade_de_fabrica=lidos.get))
+    da_porta = Porta._ao_vivo_sem_a_calada(SimpleNamespace(
+        _relogio=lambda: 0.0, _escritas={}, _os_apertados_de=lambda _c: {},
+        _controles_do_ao_vivo=controles_no_servico(daemon)), "x")
+    da_tela = mesa_do_estado({"controllers": ligados}, leitor.conhecidos())
+    assert tuple(m["nome"] for m in da_tela) == modelos
+    assert tuple(c["nome"] for c in da_porta["controles"]) == modelos
 
 
 def test_o_mapa_das_portas_e_a_linha_que_nao_conectou_dizem_o_nome_dado(a08_lista, monkeypatch):

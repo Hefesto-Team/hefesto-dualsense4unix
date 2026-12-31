@@ -6,9 +6,11 @@ from hefesto_dualsense4unix.utils import maquina
 
 SEM_NOME = "Controle"
 
+MODELO = "DualSense"
+
 COR_SEM_LEITURA = "Não sei"
 
-NOMES_DE_FABRICA = ("DualSense", "Wireless Controller")
+NOMES_DE_FABRICA = (MODELO, "Wireless Controller")
 
 ALIAS_QUE_E_ENDERECO = re.compile(r"[0-9A-Fa-f]{2}([-:_][0-9A-Fa-f]{2}){5}")
 
@@ -57,9 +59,9 @@ def nome_guardado(endereco: object) -> str:
 
 
 def como_se_chama(endereco: object, plastico: object = "") -> str:
-    return nome_guardado(endereco) or nome_sem_dono(plastico)
+    return nome_guardado(endereco) or nome_sem_dono(plastico or MODELO)
 
 
 def nome_sem_dono(plastico: object) -> str:
     cor = str(plastico or "").strip()
-    return cor if cor not in ("", COR_SEM_LEITURA, NOMES_DE_FABRICA[0]) else SEM_NOME
+    return cor if cor not in ("", COR_SEM_LEITURA) else SEM_NOME

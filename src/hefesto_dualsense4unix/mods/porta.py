@@ -2708,7 +2708,7 @@ class Porta:
         escritas.sort(key=lambda e: (e["ha_ms"], e["canal"]))
         return {"controles": [{"jogador": _jogador_do_ao_vivo(c.get("jogador")),
                                "cor": str(c.get("cor") or ""),
-                               "nome": como_se_chama(c["uniq"], c.get("cor")),
+                               "nome": como_se_chama(c["uniq"], c.get("cor") or c.get("modelo")),
                                **self._os_apertados_de(c)}
                               for c in controles], "escritas": escritas}
 
@@ -3696,8 +3696,10 @@ def controles_no_servico(daemon: Any) -> Controles:
             cor = cor_do_plastico_no_servico(daemon, uniq)
             jogador = _jogador_de(daemon, uniq)
             forte = luz_forte_no_servico(daemon, uniq, jogador)
+            modelo = getattr(_de_fabrica_no_servico(daemon, uniq), "modelo", None)
             return {"uniq": uniq, "jogador": jogador,
                     **({"cor": cor} if cor else {}),
+                    **({"modelo": modelo} if modelo else {}),
                     **({"luz_forte_do_jogador": forte} if forte else {}),
                     "transporte": via_publica(via)}
 
@@ -3757,16 +3759,18 @@ def numeros_do_plastico(nome: str) -> dict[str, Any]:
     return {**({"luz": list(luz)} if luz is not None else {}), **({"tom": tom} if tom else {})}
 
 
+def _de_fabrica_no_servico(daemon: Any, uniq: str) -> Any:
+    ler = getattr(getattr(daemon, "identity_registry", None), "identidade_de_fabrica", None)
+    return ler(uniq) if callable(ler) else None
+
+
 def cor_do_plastico_no_servico(daemon: Any, uniq: str) -> str:
     declaracao = getattr(getattr(getattr(daemon, "_maquina", None), "controles", None),
                          "get", lambda _u: None)(uniq)
     declarado = getattr(declaracao, "cor", None)
     if isinstance(declarado, str) and declarado.strip():
         return declarado.strip()
-    registro = getattr(daemon, "identity_registry", None)
-    ler = getattr(registro, "identidade_de_fabrica", None)
-    achado = ler(uniq) if callable(ler) else None
-    nome = getattr(getattr(achado, "cor", None), "nome", None)
+    nome = getattr(getattr(_de_fabrica_no_servico(daemon, uniq), "cor", None), "nome", None)
     return nome if isinstance(nome, str) else ""
 
 
