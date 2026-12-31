@@ -68,6 +68,8 @@ from hefesto_dualsense4unix.core import backend_pydualsense
 from hefesto_dualsense4unix.utils import escrita_inteira
 import re
 import csv
+import importlib
+import signal
 from hefesto_dualsense4unix.utils import estimulos, repo_files
 from hefesto_dualsense4unix.utils.catalogo_do_tripode import MAPA, RECIBOS, ler_o_catalogo
 from hefesto_dualsense4unix.utils.logging_config import caminho_do_registro
@@ -3599,3 +3601,130 @@ def test_o_tripode_recusa_rodar_e_so_le(cena: dict[str, Any], lar: Path) -> None
         assert rc == 76 and "a árvore de quem desenvolve" in dito["erro"], pede
     assert _tripode("listar")[0] == _tripode("repetir")[0] == 0
     assert tudo() == antes and cena["servidor"].conexoes == _Backend.construidos == 0
+
+
+class _NoPc:
+    def __init__(self, pasta: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "scripts"))
+        self.modulo = importlib.import_module("bancada.no_pc")
+        self.ct = self.modulo.ct
+        self.uhid, self.pasta, self.ligados = pasta / "uhid", pasta, 0
+        self.uhid.touch()
+        abrir = os.open
+        monkeypatch.setattr(self.modulo, "UHID", self.uhid)
+        monkeypatch.setattr(os, "open", lambda onde, modo, *a, **k: abrir(
+            onde, modo | os.O_APPEND if onde == self.uhid else modo, *a, **k))
+        monkeypatch.setattr(self.modulo.olhos, "perguntar_ao_servico", self.servico)
+        monkeypatch.setattr(self.ct.FioUhid, "_escutar", lambda fio, fd: setattr(fio, "_fd", fd))
+        monkeypatch.setattr(self.ct, "hidraw_do_endereco", lambda _endereco: None)
+        monkeypatch.setattr(self.modulo.MesaNoPc, "_esperar", lambda *_: None)
+
+    def servico(self, *_a: Any, **_k: Any) -> dict[str, Any]:
+        nascidos = sorted(set(re.findall(rb"aa:bb:cc:00:00:0\d", self.uhid.read_bytes())))
+        quem = [f"aa:bb:cc:11:00:0{n}" for n in range(self.ligados)] + [e.decode() for e in nascidos]
+        return {"controllers": [{"uniq": e, "connected": True, "player": n, "transport": ("usb", "bt")[n % 2]}
+                                for n, e in enumerate(quem, 1)] + [{"uniq": "aa:bb:cc:22:00:01", "connected": False}]}
+
+    def roteiro(self, lugares: int, *passos: dict[str, Any], **do_aparelho: Any) -> str:
+        onde = self.pasta / "roteiro.json"
+        onde.write_text(json.dumps({"mesa": [{"lugar": n, **do_aparelho} for n in range(1, lugares + 1)],
+                                    "roteiro": passos}))
+        return str(onde)
+
+
+@pytest.fixture
+def no_pc(lar: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _NoPc:
+    return _NoPc(tmp_path, monkeypatch)
+
+
+APERTA = {"faz": "controle.botao", "em": 1, "valores": {"botao": "cross"}, "por_s": 0.01}
+ESPERA_NO_PC = {"faz": "tempo.passa", "por_s": 3}
+
+
+def test_no_pc_o_controle_de_teste_so_nasce_com_a_licenca_da_conferencia(
+        no_pc: _NoPc, monkeypatch: pytest.MonkeyPatch) -> None:
+    """D-3112-O-CONTROLE-DE-TESTE-NO-PC-NASCE-SO-POR-COMANDO-DE-QUEM-DESENVOLVE"""
+    m, ct = no_pc.modulo, no_pc.ct
+    with pytest.raises(m.RecusaError, match="só sai da conferência"):
+        m.Licenca({1: ct.endereco_do_lugar(1)})
+    licenca = m.conferir([1])
+    corpo, nada = ct.ler_corpo("dualsense", "radio"), lambda *_, **__: None
+    for dada, endereco in ((None, licenca.enderecos[1]), (licenca, ct.endereco_do_lugar(2))):
+        with pytest.raises(m.RecusaError, match="só nasce com a licença"):
+            m.FioNoPc(dada).ligar(corpo, endereco, 4, nada, nada)
+    with pytest.raises(m.RecusaError, match="só pelo rádio"):
+        m.FioNoPc(licenca).ligar(ct.ler_corpo("dualsense", "cabo"), licenca.enderecos[1], 4, nada, nada)
+    assert no_pc.uhid.read_bytes() == b""
+    with pytest.raises(ct.ForaDaVmError):
+        ct.FioUhid().ligar(corpo, licenca.enderecos[1], 4, nada, nada)
+
+    abrir, criados = os.open, []
+    monkeypatch.setattr(ct, "exigir_a_vm", lambda: None)
+    monkeypatch.setattr(ct.subprocess, "run", nada)
+    monkeypatch.setattr(ct.os, "open", lambda _onde, modo: abrir(no_pc.uhid, modo | os.O_TRUNC))
+    for fio in (ct.FioUhid(), m.FioNoPc(licenca)):
+        fio.ligar(corpo, licenca.enderecos[1], 4, nada, nada)
+        criados.append(no_pc.uhid.read_bytes())
+        fio._largar()
+    assert criados[0] == criados[1] and len(criados[0]) > 280
+
+
+@pytest.mark.parametrize(("ligados", "pedidos", "nasce"), [
+    (4, 1, False), (3, 2, False), (1, 4, False), (3, 1, True), (2, 2, True), (0, 4, True)])
+def test_no_pc_a_mesa_nunca_passa_de_quatro_jogadores(no_pc: _NoPc, ligados: int, pedidos: int, nasce: bool) -> None:
+    no_pc.ligados = ligados
+    rc, dito = no_pc.modulo.responder(no_pc.roteiro(pedidos, APERTA))
+    if nasce:
+        assert (rc, dito["veredito"], dito["porque"]) == (0, "tocou", "")
+        assert [c["jogador"] for c in dito["controles"]] == [ligados + n for n in range(1, pedidos + 1)]
+    else:
+        assert rc == 76 and "o limite é de 4 jogadores" in dito["porque"]
+    assert bool(no_pc.uhid.read_bytes()) == nasce
+
+
+def test_no_pc_a_recusa_diz_o_que_falta_e_nada_nasce(no_pc: _NoPc, monkeypatch: pytest.MonkeyPatch) -> None:
+    m, um = no_pc.modulo, no_pc.roteiro(1, APERTA)
+    with monkeypatch.context() as troca:
+        troca.setattr(no_pc.ct, "hidraw_do_endereco", lambda e: "/dev/hidraw9" if e.endswith("01") else None)
+        assert m.conferir([1, 2]).enderecos == {2: "aa:bb:cc:00:00:02", 1: "aa:bb:cc:00:00:03"}
+        troca.setattr(no_pc.ct, "hidraw_do_endereco", lambda _e: "/dev/hidraw9")
+        rc, dito = m.responder(um)
+        assert rc == 76 and "nenhum endereço de teste está livre" in dito["porque"]
+    with monkeypatch.context() as troca:
+        troca.setattr(m, "UHID", no_pc.pasta / "sem")
+        assert "falta o módulo uhid" in m.responder(um)[1]["porque"]
+        troca.setattr(m, "UHID", no_pc.uhid)
+        troca.setattr(m.os, "access", lambda *_: False)
+        assert "71-uhid.rules" in m.responder(um)[1]["porque"]
+    with pytest.raises(m.PedidoInvalidoError, match=r"lugar 1 .*só pelo rádio"):
+        m.responder(no_pc.roteiro(1, APERTA, transporte="cabo"))
+
+    def fora(*_a: Any, **_k: Any) -> Any:
+        raise ConnectionRefusedError
+
+    monkeypatch.setattr(m.olhos, "perguntar_ao_servico", fora)
+    rc, dito = m.responder(um)
+    assert rc == 76 and "o serviço do Hefesto não responde" in dito["porque"]
+    assert no_pc.uhid.read_bytes() == b""
+
+
+def test_no_pc_o_sigterm_solta_o_controle_e_a_ordem_sai_sem_endereco(
+        no_pc: _NoPc, capsys: pytest.CaptureFixture[str]) -> None:
+    fila = xdg_paths.config_dir(ensure=True) / "controllers.json"
+    ordem = [{"addr": e, "kind": "dualsense", "rank": n} for n, e in enumerate(("aabbcc110000", "aabbcc000001"), 1)]
+    fila.write_text(json.dumps({"order": ordem}))
+    era = signal.signal(signal.SIGTERM, lambda *_: None)
+    relogio = threading.Timer(0.5, os.kill, (os.getpid(), signal.SIGTERM))
+    relogio.start()
+    try:
+        rc = no_pc.modulo.main([no_pc.roteiro(1, APERTA, ESPERA_NO_PC)])
+    finally:
+        relogio.join()
+        signal.signal(signal.SIGTERM, era)
+    cru = capsys.readouterr().out
+    dito = json.loads(cru)
+    assert (rc, dito["veredito"], dito["porque"]) == (76, "interrompido", "chegou o SIGTERM")
+    assert [p["erro"] for p in dito["passos"]] == ["", "não terminou"]
+    assert dito["fila_antes"] == dito["fila_depois"] == ["controle 1", "teste 1"]
+    assert not re.search("aa:?bb:?cc", cru, re.I)
+    assert no_pc.uhid.read_bytes().endswith(no_pc.ct.FioUhid.DESTRUIR.to_bytes(4, "little"))
