@@ -126,9 +126,10 @@ def os_ligados(estado: Mapping[str, Any]) -> dict[str | None, Any]:
 
 
 def conferir(lugares: Collection[int]) -> Licenca:
-    ligados = os_ligados(o_estado())
-    if len(ligados) + len(lugares) > len(JOGADORES):
-        raise RecusaError(f"já há {len(ligados)} na mesa e o pedido traz {len(lugares)}: o limite é de "
+    ligados = os_ligados(estado := o_estado())
+    ja_ha = len(ligados) + ((estado.get("coop") or {}).get("externals") or 0)
+    if ja_ha + len(lugares) > len(JOGADORES):
+        raise RecusaError(f"já há {ja_ha} na mesa e o pedido traz {len(lugares)}: o limite é de "
                           f"{len(JOGADORES)} jogadores")
     if not UHID.exists():
         raise RecusaError(f"o {UHID} não existe: falta o módulo uhid do kernel")

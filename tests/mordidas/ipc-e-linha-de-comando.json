@@ -339,7 +339,7 @@
   {
    "o_que": "o controle de teste conta quem já joga antes de nascer",
    "arquivo": "scripts/bancada/no_pc.py",
-   "de": "    if len(ligados) + len(lugares) > len(JOGADORES):",
+   "de": "    if ja_ha + len(lugares) > len(JOGADORES):",
    "para": "    if len(lugares) > len(JOGADORES):",
    "antigos": []
   },
@@ -391,11 +391,18 @@
    "de": "    if not 0 < teto_s <= MAIOR_TETO_S:",
    "para": "    if not teto_s > 0:",
    "antigos": []
+  },
+  {
+   "o_que": "o controle de outra marca também conta como jogador antes de nascer o de teste",
+   "arquivo": "scripts/bancada/no_pc.py",
+   "de": "    ja_ha = len(ligados) + ((estado.get(\"coop\") or {}).get(\"externals\") or 0)\n",
+   "para": "    ja_ha = len(ligados)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 145161,
-  "porque": "os 18 antigos somam 134 975 letras; a junção já cortou os recados e o que se repetia; em 29/12 o comando do Trípode somou 4 061, no piso medido de 132 950. Em 30/12/2026 o teste da interface de terminal passou a esperar a sexta leitura: mais 18 letras, 133218. Em 31/12/2026, na costura do sexto envio, o teste do diário pedido pelo repetir do Trípode e a conta das leituras sem prazo fixo, cada um medido no seu bloco, somam mais 110 letras: 133328. Em 31/12/2026 os testes do controle de teste no PC de quem desenvolve somam 11833 letras, no piso medido: 145161."
+  "valor": 145338,
+  "porque": "os 18 antigos somam 134 975 letras; a junção já cortou os recados e o que se repetia; em 29/12 o comando do Trípode somou 4 061, no piso medido de 132 950. Em 30/12/2026 o teste da interface de terminal passou a esperar a sexta leitura: mais 18 letras, 133218. Em 31/12/2026, na costura do sexto envio, o teste do diário pedido pelo repetir do Trípode e a conta das leituras sem prazo fixo, cada um medido no seu bloco, somam mais 110 letras: 133328. Em 31/12/2026 os testes do controle de teste no PC de quem desenvolve somam 12010 letras, no piso medido: 145338."
  }
 }

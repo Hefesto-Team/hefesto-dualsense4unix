@@ -3610,6 +3610,7 @@ class _NoPc:
         self.modulo = importlib.import_module("bancada.no_pc")
         self.ct = self.modulo.ct
         self.uhid, self.pasta, self.ligados, self.sem_numero, self.joga = pasta / "uhid", pasta, 0, 0, True
+        self.de_fora = 0
         self.uhid.touch()
         self.tripode = importlib.import_module("bancada.tripode").main
         abrir = os.open
@@ -3626,7 +3627,7 @@ class _NoPc:
         quem = [f"aa:bb:cc:11:00:0{n}" for n in range(self.ligados)] + [e.decode() for e in nascidos]
         self.sem_numero -= bool(nascidos)
         numera = self.joga and self.sem_numero < 0
-        return {"gamepad_emulation": {"enabled": self.joga}, "controllers": [
+        return {"gamepad_emulation": {"enabled": self.joga}, "coop": {"externals": self.de_fora}, "controllers": [
             {"uniq": e, "connected": True, "player": n if numera else None, "transport": ("usb", "bt")[n % 2]}
             for n, e in enumerate(quem, 1)] + [{"uniq": "aa:bb:cc:22:00:01", "connected": False}]}
 
@@ -3674,10 +3675,12 @@ def test_no_pc_o_controle_de_teste_so_nasce_com_a_licenca_da_conferencia(
     assert criados[0] == criados[1] and len(criados[0]) > 280
 
 
-@pytest.mark.parametrize(("ligados", "pedidos", "nasce"), [
-    (4, 1, False), (3, 2, False), (1, 4, False), (3, 1, True), (2, 2, True), (0, 4, True)])
-def test_no_pc_a_mesa_nunca_passa_de_quatro_jogadores(no_pc: _NoPc, ligados: int, pedidos: int, nasce: bool) -> None:
-    no_pc.ligados = ligados
+@pytest.mark.parametrize(("ligados", "de_fora", "pedidos", "nasce"), [
+    (4, 0, 1, False), (3, 0, 2, False), (1, 0, 4, False), (2, 2, 1, False),
+    (3, 0, 1, True), (2, 0, 2, True), (0, 0, 4, True), (1, 2, 1, True)])
+def test_no_pc_a_mesa_nunca_passa_de_quatro_jogadores(
+        no_pc: _NoPc, ligados: int, de_fora: int, pedidos: int, nasce: bool) -> None:
+    no_pc.ligados, no_pc.de_fora = ligados, de_fora
     rc, dito = no_pc.modulo.responder(no_pc.roteiro(pedidos, APERTA))
     if nasce:
         assert (rc, dito["veredito"], dito["porque"]) == (0, "tocou", "")
