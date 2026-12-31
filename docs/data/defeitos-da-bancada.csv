@@ -21,7 +21,6 @@ O-CABO-LIGA-E-E-RECONHECIDO-NA-HORA-01,Cabo demora a ligar,passo-08-o-cabo-liga-
 O-CONTROLE-QUE-PEDE-PARA-PAREAR-APARECE-MESMO-JA-CONHECIDO-01,Pareado não aparece,passo-35-parear-aqui-num-clique-sem-a-cura,sim,sim,sim,
 O-DESINSTALAR-VARRE-O-INVENTARIO-01,Desinstalar deixa sobra,passo-60-desinstalar-deixa-sobra-sem-a-cura,,sim,sim,sim
 O-DIARIO-MEDE-O-BURACO-DA-ENTRADA-POR-CONTROLE-01,Entrada falha calada,passo-44-buraco-da-entrada-no-cabo-sem-a-cura,sim,sim,sim,
-O-ESTEREO-NAO-VAZA-PARA-OS-ATUADORES-01,Som vaza na vibração,passo-13-o-51-nao-vaza-na-haptica-sem-a-cura,,sim,sim,
 O-INSTALL-NAO-DERRUBA-O-CONTROLE-DO-JOGO-ABERTO-01,Cai ao instalar,passo-53-install-com-jogo-aberto-sem-a-cura,sim,sim,sim,
 O-LACO-DA-HAPTICA-NAO-CORTA-O-SOM-DO-CABO-NA-CHEGADA-01,Chegada corta o som,passo-18-a-chegada-nao-corta-o-cabo,,,,
 O-LACO-SEM-CONTROLE-DORME-ATE-O-PROXIMO-RELOGIO-01,Parado gasta demais,passo-02-parado-gasta-pouco-sem-a-cura,sim,sim,,
