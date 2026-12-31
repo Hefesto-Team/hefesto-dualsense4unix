@@ -1067,6 +1067,34 @@
    "de": "    esquecer_as_pecas_do_edge_do_primario(daemon)\n    entregar_a_navegacao(",
    "para": "    entregar_a_navegacao(",
    "antigos": []
+  },
+  {
+   "o_que": "a Captura do controle de fora não chega como o botão do microfone",
+   "arquivo": "src/hefesto_dualsense4unix/core/evdev_reader.py",
+   "de": "    \"BTN_THUMBR\": \"r3\",\n    \"BTN_Z\": \"mic_btn\",\n",
+   "para": "    \"BTN_THUMBR\": \"r3\",\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a Captura do controle de fora aperta botão no pad da Sony",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/uinput_gamepad.py",
+   "de": "_SO_NA_ROUPA_NINTENDO = frozenset({\"mic_btn\"})\n",
+   "para": "_SO_NA_ROUPA_NINTENDO: frozenset[str] = frozenset()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a poda do recuo esquece o nó que ainda não leu",
+   "arquivo": "src/hefesto_dualsense4unix/core/saida_presa.py",
+   "de": "    return ate + RECUO_MAX_S < agora and (chave in _leram or not os.path.exists(chave))\n",
+   "para": "    return ate + RECUO_MAX_S < agora\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o nó em recuo volta a escrever sem ter lido",
+   "arquivo": "src/hefesto_dualsense4unix/core/saida_presa.py",
+   "de": "    if presa is None or (chave in _leram and agora >= presa[0]):\n",
+   "para": "    if presa is None or agora >= presa[0]:\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
