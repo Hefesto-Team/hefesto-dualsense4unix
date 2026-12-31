@@ -787,6 +787,13 @@
    "de": "            dono in (\"\", chave) and time.monotonic() < prazo\n",
    "para": "            dono in (\"\", chave) and prazo\n",
    "antigos": []
+  },
+  {
+   "o_que": "a háptica do cabo volta sem a trava que espera o controle dela",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/laco_de_audio.py",
+   "de": "TRAVA_DA_CAPTURA = (\"node.dont-fallback = true\", \"node.linger = true\")\n",
+   "para": "TRAVA_DA_CAPTURA = (\"node.linger = true\",)\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
