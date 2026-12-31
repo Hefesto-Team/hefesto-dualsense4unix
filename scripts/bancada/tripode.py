@@ -337,6 +337,17 @@ def correr(nomes: Sequence[str], vezes: int, fio: str, estrito: bool, guardar: P
         "veredito": fechado["estado"], "corridas": corridas, "arquivos": str(guardar.resolve()) if guardar else ""}
 
 
+def no_jogo(pedido: argparse.Namespace) -> tuple[int, dict[str, Any]]:
+    from bancada import no_pc
+
+    if junto := [f"--{nome}" for nome in ("fio", "vezes", "estrito", "saida") if getattr(pedido, nome) not in (None, False)]:
+        raise PedidoInvalidoError(f"--no-jogo não anda com {', '.join(junto)}")
+    if len(pedido.nomes) != 1:
+        raise PedidoInvalidoError("--no-jogo toca um pedido por comando")
+    with fora_da_resposta():
+        return no_pc.responder(pedido.nomes[0], pedido.trechos or "", no_pc.TETO_S if pedido.teto_s is None else pedido.teto_s)
+
+
 def o_mapa() -> tuple[int, dict[str, Any]]:
     if not (linhas := as_linhas_do_mapa()):
         raise PedidoInvalidoError(f"o mapa não se lê: {contrato.MAPA.name}")
@@ -394,7 +405,12 @@ def responder(pedido: argparse.Namespace) -> tuple[int, dict[str, Any]]:
     if pedido.verbo == "inventario":
         return inventario()
     if pedido.verbo == "rodar":
-        return correr(pedido.nomes, pedido.vezes, pedido.fio, pedido.estrito, pedido.saida)
+        if pedido.no_jogo:
+            return no_jogo(pedido)
+        if pedido.trechos is not None or pedido.teto_s is not None:
+            raise PedidoInvalidoError("--trechos e --teto-s só valem com --no-jogo")
+        vezes = 1 if pedido.vezes is None else pedido.vezes
+        return correr(pedido.nomes, vezes, pedido.fio or "simulado", pedido.estrito, pedido.saida)
     if pedido.verbo == "repetir":
         return VERDE, repetir(pedido.registro, pedido.ate, pedido.diario)
     return VERDE, alcance(o_que_mudou(pedido.mudou))
@@ -416,11 +432,15 @@ def main(argumentos: Sequence[str] | None = None) -> int:
     do_listar.add_argument("--vocabulario", action="store_true", help="os gestos e os canais de cada peça")
     verbos.add_parser("inventario", help="lista a chave em Falta que nenhum cenário nem teste cita pelo nome; nunca apaga")
     do_rodar = verbos.add_parser("rodar", help="roda cenário ou roteiro e devolve o veredito, uma linha por passo")
-    do_rodar.add_argument("nomes", nargs="+", metavar="CENÁRIO|ROTEIRO")
-    do_rodar.add_argument("--vezes", type=int, default=1)
-    do_rodar.add_argument("--fio", choices=("simulado", "uhid", "cabo", "ar"), default="simulado", help="como o roteiro liga os controles")
+    do_rodar.add_argument("nomes", nargs="+", metavar="CENÁRIO|ROTEIRO|FITA")
+    do_rodar.add_argument("--vezes", type=int)
+    do_rodar.add_argument("--fio", choices=("simulado", "uhid", "cabo", "ar"), help="como o roteiro liga os controles; sem isto, simulado")
     do_rodar.add_argument("--estrito", action="store_true", help="o defeito aberto também sai vermelho")
     do_rodar.add_argument("--saida", type=Path, metavar="PASTA", help="guarda os arquivos de cada volta")
+    do_rodar.add_argument("--no-jogo", action="store_true",
+                          help="toca um roteiro ou uma fita neste PC, com o serviço e o jogo abertos; os controles saem no fim")
+    do_rodar.add_argument("--trechos", metavar="1:UM,2:DOIS", help="com --no-jogo: o trecho da fita que cada lugar toca")
+    do_rodar.add_argument("--teto-s", type=float, metavar="N", help="com --no-jogo: o tempo máximo com os controles ligados")
     try:
         rc, resposta = responder(ap.parse_args(argumentos))
     except ValueError as erro:

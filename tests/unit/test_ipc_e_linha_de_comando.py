@@ -70,6 +70,7 @@ import re
 import csv
 import importlib
 import signal
+import gzip
 from hefesto_dualsense4unix.utils import estimulos, repo_files
 from hefesto_dualsense4unix.utils.catalogo_do_tripode import MAPA, RECIBOS, ler_o_catalogo
 from hefesto_dualsense4unix.utils.logging_config import caminho_do_registro
@@ -3596,7 +3597,7 @@ def test_o_tripode_recusa_rodar_e_so_le(cena: dict[str, Any], lar: Path) -> None
         return {a: a.read_bytes() for a in lar.rglob("*") if a.is_file()}
 
     antes = tudo()
-    for pede in (("rodar",), ("rodar", "um-cenario", "--vezes", "3")):
+    for pede in (("rodar",), ("rodar", "um-cenario", "--vezes", "3"), ("rodar", "uma-fita", "--no-jogo")):
         rc, dito = _tripode(*pede)
         assert rc == 76 and "a árvore de quem desenvolve" in dito["erro"], pede
     assert _tripode("listar")[0] == _tripode("repetir")[0] == 0
@@ -3610,6 +3611,7 @@ class _NoPc:
         self.ct = self.modulo.ct
         self.uhid, self.pasta, self.ligados = pasta / "uhid", pasta, 0
         self.uhid.touch()
+        self.tripode = importlib.import_module("bancada.tripode").main
         abrir = os.open
         monkeypatch.setattr(self.modulo, "UHID", self.uhid)
         monkeypatch.setattr(os, "open", lambda onde, modo, *a, **k: abrir(
@@ -3727,4 +3729,75 @@ def test_no_pc_o_sigterm_solta_o_controle_e_a_ordem_sai_sem_endereco(
     assert [p["erro"] for p in dito["passos"]] == ["", "não terminou"]
     assert dito["fila_antes"] == dito["fila_depois"] == ["controle 1", "teste 1"]
     assert not re.search("aa:?bb:?cc", cru, re.I)
+    assert no_pc.uhid.read_bytes().endswith(no_pc.ct.FioUhid.DESTRUIR.to_bytes(4, "little"))
+
+
+def _no_jogo(no_pc: _NoPc, capfd: pytest.CaptureFixture[str], *pede: str) -> tuple[int, dict[str, Any]]:
+    capfd.readouterr()
+    rc = no_pc.tripode(["rodar", *pede])
+    cru = capfd.readouterr().out
+    assert not re.search("aa:?bb:?cc", cru, re.I)
+    return rc, json.loads(cru)
+
+
+def test_no_jogo_o_roteiro_toca_e_a_resposta_tem_o_contrato(
+        no_pc: _NoPc, capfd: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    fazer = no_pc.modulo.fazer
+
+    def fazer_e_ouvir(mesa: Any, passo: Any) -> None:
+        fazer(mesa, passo)
+        mesa.controles[1].fio._ouvir("saida", b"x")
+
+    monkeypatch.setattr(no_pc.modulo, "fazer", fazer_e_ouvir)
+    chega = {"faz": "controle.chega", "em": 3, "valores": {"modelo": "edge"}}
+    rc, dito = _no_jogo(no_pc, capfd, no_pc.roteiro(2, APERTA, chega), "--no-jogo")
+    assert rc == 0 and dito["veredito"] == "tocou" and dito["inicio"][:2] == "20"
+    assert dito.keys() == {"veredito", "porque", "inicio", "controles", "passos", "escritos", "fila_antes", "fila_depois"}
+    assert dito["controles"] == [{"lugar": n, "jogador": n, "modelo": m} for n, m in
+                                 ((1, "dualsense"), (2, "dualsense"), (3, "edge"))]
+    assert [(p["faz"], p["em"], p["erro"]) for p in dito["passos"]] == [("controle.botao", 1, ""), ("controle.chega", 3, "")]
+    assert dito["escritos"] == [{"em": 1, "tipo": "saida", "quantos": 2}]
+
+
+def test_no_jogo_o_que_o_pc_nao_aceita_sai_antes_de_criar(no_pc: _NoPc, capfd: pytest.CaptureFixture[str]) -> None:
+    volta = {"faz": "controle.volta", "em": 1, "valores": {"transporte": "cabo"}}
+    for item, nome in (({"faz": "servico.sobe"}, "servico.sobe"), (volta, "só pelo rádio"),
+                       ({"canal": "ipc.modo", "igual": "xbox"}, "ipc.modo"), ({**APERTA, "em": 2}, "no lugar 2")):
+        rc, dito = _no_jogo(no_pc, capfd, no_pc.roteiro(1, APERTA, item), "--no-jogo")
+        assert rc == 2 and nome in dito["erro"], item
+    um = no_pc.roteiro(1, APERTA)
+    for pede in (("--fio", "uhid"), ("--fio", "simulado"), ("--vezes", "1"), ("--estrito",), ("--trechos", "1:a"),
+                 ("--teto-s", "0"), (um,)):
+        assert _no_jogo(no_pc, capfd, um, *pede, "--no-jogo")[0] == 2, pede
+    assert _no_jogo(no_pc, capfd, um, "--teto-s", "3")[0] == 2
+    assert _no_jogo(no_pc, capfd, "nada.json", "--no-jogo")[0] == 2
+    assert no_pc.uhid.read_bytes() == b""
+
+
+def _a_fita(no_pc: _NoPc, ultimo_us: int = 200_000, modelo: str = "edge") -> str:
+    quadros = [(us, "00" * 63) for us in range(0, ultimo_us + 1, 20_000)]
+    onde = no_pc.pasta / "run.json.gz"
+    onde.write_bytes(gzip.compress(json.dumps({
+        "modelo": modelo, "transporte": "cabo", "origem": "x", "descritor": "", "respostas": {},
+        "trechos": {"um": quadros, "dois": quadros}}).encode()))
+    return str(onde)
+
+
+def test_no_jogo_duas_fitas_comecam_no_mesmo_zero(no_pc: _NoPc, capfd: pytest.CaptureFixture[str]) -> None:
+    fita = _a_fita(no_pc)
+    rc, dito = _no_jogo(no_pc, capfd, fita, "--no-jogo", "--trechos", "1:um,2:dois")
+    assert rc == 0 and [(c["lugar"], c["modelo"]) for c in dito["controles"]] == [(1, "edge"), (2, "edge")]
+    assert sorted((p["faz"], p["em"], p["erro"]) for p in dito["passos"]) == [("controle.gravacao", n, "") for n in (1, 2)]
+    um, dois = (p["aos_s"] for p in dito["passos"])
+    assert abs(um - dois) < 0.15
+    for ruim in ((), ("--trechos", "1:um,1:dois"), ("--trechos", "1:tres"), ("--trechos", "um"), ("--trechos", "5:um")):
+        assert _no_jogo(no_pc, capfd, fita, "--no-jogo", *ruim)[0] == 2, ruim
+
+
+@pytest.mark.parametrize("da_fita", [True, False])
+def test_no_jogo_o_teto_interrompe_e_solta(no_pc: _NoPc, capfd: pytest.CaptureFixture[str], da_fita: bool) -> None:
+    pede = (_a_fita(no_pc, 3_000_000), "--trechos", "1:um,2:dois") if da_fita else (no_pc.roteiro(1, ESPERA_NO_PC),)
+    rc, dito = _no_jogo(no_pc, capfd, *pede, "--no-jogo", "--teto-s", "0.6")
+    assert (rc, dito["veredito"], dito["porque"]) == (76, "interrompido", "o teto de 0.6 s venceu")
+    assert {p["erro"] for p in dito["passos"]} == {"não terminou"}
     assert no_pc.uhid.read_bytes().endswith(no_pc.ct.FioUhid.DESTRUIR.to_bytes(4, "little"))

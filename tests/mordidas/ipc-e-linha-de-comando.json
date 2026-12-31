@@ -356,11 +356,32 @@
    "de": "                mesa.desmontar()\n",
    "para": "                pass\n",
    "antigos": []
+  },
+  {
+   "o_que": "o PC de verdade recusa o gesto de outra peça antes de criar o controle",
+   "arquivo": "scripts/bancada/no_pc.py",
+   "de": "    if item.faz not in GESTOS:",
+   "para": "    if item.faz not in GESTOS | {\"servico.sobe\"}:",
+   "antigos": []
+  },
+  {
+   "o_que": "o teto de tempo tira o controle de teste do PC",
+   "arquivo": "scripts/bancada/no_pc.py",
+   "de": "signal.setitimer(signal.ITIMER_REAL, teto_s)",
+   "para": "signal.setitimer(signal.ITIMER_REAL, 0)",
+   "antigos": []
+  },
+  {
+   "o_que": "as fitas do PC tocam juntas",
+   "arquivo": "scripts/bancada/no_pc.py",
+   "de": "    for fio in fios:\n        fio.start()\n    for fio in fios:\n        fio.join()\n",
+   "para": "    largada = threading.Barrier(1)\n    for fio in fios:\n        fio.start()\n        fio.join()\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 140140,
-  "porque": "os 18 antigos somam 134 975 letras; a junção já cortou os recados e o que se repetia; em 29/12 o comando do Trípode somou 4 061, no piso medido de 132 950. Em 30/12/2026 o teste da interface de terminal passou a esperar a sexta leitura: mais 18 letras, 133218. Em 31/12/2026, na costura do sexto envio, o teste do diário pedido pelo repetir do Trípode e a conta das leituras sem prazo fixo, cada um medido no seu bloco, somam mais 110 letras: 133328. Em 31/12/2026 os testes do controle de teste no PC de quem desenvolve somam 6812 letras, no piso medido: 140140."
+  "valor": 144448,
+  "porque": "os 18 antigos somam 134 975 letras; a junção já cortou os recados e o que se repetia; em 29/12 o comando do Trípode somou 4 061, no piso medido de 132 950. Em 30/12/2026 o teste da interface de terminal passou a esperar a sexta leitura: mais 18 letras, 133218. Em 31/12/2026, na costura do sexto envio, o teste do diário pedido pelo repetir do Trípode e a conta das leituras sem prazo fixo, cada um medido no seu bloco, somam mais 110 letras: 133328. Em 31/12/2026 os testes do controle de teste no PC de quem desenvolve somam 11120 letras, no piso medido: 144448."
  }
 }
