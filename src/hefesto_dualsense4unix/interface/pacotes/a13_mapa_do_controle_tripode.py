@@ -548,7 +548,7 @@ def _correr(porta: Path, cenario: str) -> None:
         vars(_CORRIDA).update(rodando=False, saida=saida)
 
 
-@gesto(PAGINA, "tripode-rodar", um_por_vez=True)
+@gesto(PAGINA, "tripode-rodar", grava="roda um cenário da bancada neste computador", um_por_vez=True)
 def tripode_rodar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     cenario, porta = _o_cenario(catalogo_em_dia()), _a_bancada()
     if cenario and porta and not _CORRIDA.rodando:

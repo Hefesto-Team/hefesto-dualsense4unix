@@ -441,6 +441,13 @@
       "de": "if (quem := _de_quem_e(ctx, m)).certo:",
       "para": "if (quem := _de_quem_e(ctx, m)).certo and _a_cor(m):",
       "antigos": []
+    },
+    {
+      "o_que": "o Rodar roteiro consta entre os que mexem na máquina",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py",
+      "de": "grava=\"roda um cenário da bancada neste computador\", ",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

@@ -1361,28 +1361,29 @@ def test_copiar_e_gravar_levam_o_que_a_visao_mostra(no_tripode, tmp_path, monkey
 
 
 def test_rodar_so_acende_com_a_bancada_e_diz_os_tres_vereditos(no_tripode, tmp_path):
+    rodar = "tripode-rodar"
+    assert {(a13.PAGINA, rodar), (a13.PAGINA, "tripode-gravar")} <= pacotes.perigosos()
     _no_mapa("tripode-face", "tripode")
     _no_mapa("tripode-grupo", "Luz")
     _no_mapa("tripode-item", "luz.cor")
-    assert _apagado("tripode-rodar")
+    assert _apagado(rodar)
     porta, solta = tmp_path / tripode.A_PORTA_DA_BANCADA, tmp_path / "solta"
     porta.parent.mkdir(parents=True)
     porta.write_text("import pathlib, sys, time\nassert sys.argv[1:] == ['rodar', 'um']\n"
-                     f"while not pathlib.Path({str(solta)!r}).exists(): time.sleep(.01)\n"
-                     f"sys.exit(int(pathlib.Path({str(solta)!r}).read_text()))\n")
+                     f"p = pathlib.Path({str(solta)!r})\nwhile not p.exists(): time.sleep(.01)\nsys.exit(int(p.read_text()))\n")
     for saida, veredito in ((0, "Passou"), (1, "Não passou"), (76, "Não medido")):
-        assert not _apagado("tripode-rodar")
-        _tocar("tripode-rodar")
-        assert _apagado("tripode-rodar") and "tp-gira" in _no_mapa()["tripode-rodape"]
-        solta.with_suffix(".x").write_text(str(saida))
-        solta.with_suffix(".x").rename(solta)
+        assert not _apagado(rodar)
+        _tocar(rodar)
+        assert _apagado(rodar) and "tp-gira" in _no_mapa()["tripode-rodape"]
+        (tmp_path / "x").write_text(str(saida))
+        (tmp_path / "x").rename(solta)
         ate = time.monotonic() + 20
         while tripode._CORRIDA.rodando and time.monotonic() < ate:
             time.sleep(.01)
         assert _dito(_no_mapa()).startswith(f"Barra de luz {veredito} 2 cenários DualSense")
         solta.unlink()
     _no_mapa("tripode-visao", "agora")
-    assert _apagado("tripode-rodar")
+    assert _apagado(rodar)
 
 
 def test_a_capsula_troca_o_desenho_pela_lista_de_defeitos_e_o_escolhido_vira_o_roteiro(no_tripode, tmp_path, monkeypatch):
