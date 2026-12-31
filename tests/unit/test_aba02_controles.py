@@ -1201,7 +1201,7 @@ def test_o_tripode_esconde_o_que_e_do_mapa_e_todo_nome_cabe_na_menor_janela(monk
     outras = [_no_mapa("tripode-visao", visao, quatro) for visao in ("agora", "quatro")]
     outras += [_no_mapa("tripode-item", "audio.alto_falante", quatro)]
     outras += [_no_mapa("tripode-visao", "agora", quatro), _no_mapa("tripode-item", "audio.alto_falante", quatro)]
-    outras += [_no_mapa("tripode-defeitos"), *(_no_mapa("tripode-defeitos-pagina", str(n)) for n in range(2, len(catalogo.defeitos) // 12 + 2))]
+    outras += [_no_mapa("tripode-defeitos"), *(_no_mapa("tripode-defeitos-pagina", str(n)) for n in range(2, -(-len(catalogo.defeitos) // 12) + 1))]
     vars(tripode._VISTA).update(vars(tripode.Vista()))
     a13._ao_abrir()
     vistas += outras
