@@ -204,7 +204,7 @@ controles segue sendo o `./install.sh`; o pacote é o atalho de quem não quer c
 | `*.AppImage` | qualquer distribuição x86\_64; só a linha de comando, sem a janela | baixe o novo, dê permissão de execução e rode no terminal |
 | `*.whl` | quem quer o pacote Python num ambiente próprio | `pip install -U ./arquivo.whl` |
 | `*.tar.gz` | o código-fonte da versão, para quem empacota | baixe o novo |
-| `xgameruntime.dll` e `gameinput.dll` | ninguém: são as peças dos jogos do Xbox para PC (GDK) no Wine e no Proton, que o instalador e o atualizador buscam sozinhos | nada a fazer |
+| `xgameruntime.dll` e `gameinput.dll` | ninguém: são as peças dos jogos do Xbox para PC (GDK) no Wine e no Proton, que o instalador busca sozinho | nada a fazer; quando a peça muda, a linha **GameInput** de **Atualizações** espera o **Atualizar tudo** |
 | `sonda-gdk.exe` e `sonda-gameinput.exe` | ninguém: programas de prova das duas peças, que conferem a versão | nada a fazer |
 | `LICENCA-DA-ORIGEM.txt` | o aviso de licença das duas peças | nada a fazer |
 | `FONTES-DE-TERCEIROS.txt` | a licença e o endereço do fonte de cada peça de terceiros que vai nos pacotes | nada a fazer |
