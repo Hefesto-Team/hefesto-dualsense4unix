@@ -427,6 +427,7 @@ ipc.profile.list,ipc,src/hefesto_dualsense4unix/daemon/ipc_server.py,ipc.pede,ip
 ipc.profile.reaplicar,ipc,src/hefesto_dualsense4unix/daemon/ipc_server.py,ipc.pede,ipc.resposta,kernel,,,,,sem cenário,Falta,Falta 1,,Serviço,profile.reaplicar,
 ipc.profile.switch,ipc,src/hefesto_dualsense4unix/daemon/ipc_server.py,ipc.pede,ipc.resposta,kernel,,,,,sem cenário,Falta,Falta 1,,Serviço,profile.switch,
 ipc.radio.busca.set,ipc,src/hefesto_dualsense4unix/daemon/ipc_server.py,ipc.pede,ipc.resposta,kernel,,,,,sem cenário,Falta,Falta 1,,Serviço,radio.busca.set,
+ipc.radio.degrau.set,ipc,src/hefesto_dualsense4unix/daemon/ipc_server.py,ipc.pede,ipc.resposta,kernel,,,pedidos-respondem-pelas-tres-portas,,,Pronto,Pronto 1,,Serviço,radio.degrau.set,
 ipc.radio.dispensar,ipc,src/hefesto_dualsense4unix/daemon/ipc_server.py,ipc.pede,ipc.resposta,kernel,,,,,sem cenário,Falta,Falta 1,,Serviço,radio.dispensar,
 ipc.radio.mover,ipc,src/hefesto_dualsense4unix/daemon/ipc_server.py,ipc.pede,ipc.resposta,kernel,,,,,sem cenário,Falta,Falta 1,,Serviço,radio.mover,
 ipc.radio.ponte.ligar_aqui,ipc,src/hefesto_dualsense4unix/daemon/ipc_server.py,ipc.pede,ipc.resposta,kernel,,,,,sem cenário,Falta,Falta 1,,Serviço,radio.ponte.ligar_aqui,
