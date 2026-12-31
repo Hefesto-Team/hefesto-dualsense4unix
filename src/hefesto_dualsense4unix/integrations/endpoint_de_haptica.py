@@ -97,7 +97,6 @@ DEGRAUS_DO_SILENCIO = ("66%", "33%", "0%")
 PASSO_DO_SILENCIO_S = 0.02
 
 PASSO_DO_FLUXO_S = 0.25
-
 PASSOS_ATE_O_FLUXO_FIRMAR = 24
 
 NOME_DA_HAPTICA_DO_CONTROLE = "Motores"
@@ -455,12 +454,8 @@ class EndpointDeHaptica:
             for sobrando in [m for m, _ in instancias if m != iguais[0]]:
                 self.runner(["pactl", "unload-module", sobrando])
             self.rotulo = rotulo_no_ar(iguais[0], self.runner)
-            logger.info(
-                "haptica_endpoint_adotado",
-                controle=self.marca,
-                sink=self.nome,
-                derrubados=len(instancias) - 1,
-            )
+            logger.info("haptica_endpoint_adotado", controle=self.marca, sink=self.nome,
+                        derrubados=len(instancias) - 1)
             return True
         for velho, _caminho in instancias:
             self.runner(["pactl", "unload-module", velho])
@@ -473,12 +468,8 @@ class EndpointDeHaptica:
         if not self._carregar(self.rotulo_de_agora()):
             logger.warning("haptica_endpoint_nao_subiu", controle=self.marca)
             return False
-        logger.info(
-            "haptica_endpoint_publicado",
-            controle=self.marca,
-            sink=self.nome,
-            ancora=self.ancora.syspath,
-        )
+        logger.info("haptica_endpoint_publicado", controle=self.marca, sink=self.nome,
+                    ancora=self.ancora.syspath)
         fluxos = self._fluxos_que_so_querem_este_no()
         for indice in fluxos:
             self.runner(["pactl", "move-sink-input", str(indice), self.nome])
@@ -616,24 +607,19 @@ class EndpointDeHaptica:
 
     def _firmar_os_fluxos(self, indices: Iterable[int]) -> None:
         if de_quem := frozenset(indices):
-            threading.Thread(
-                target=self._segurar_os_fluxos, args=(self._module_id, de_quem),
-                name="hefesto-haptica-fluxos", daemon=True,
-            ).start()
+            threading.Thread(target=self._segurar_os_fluxos, args=(self._module_id, de_quem),
+                             name="hefesto-ondas-da-haptica", daemon=True).start()
 
     def _segurar_os_fluxos(self, module_id: str | None, indices: frozenset[int]) -> None:
-        for passo in range(PASSOS_ATE_O_FLUXO_FIRMAR):
+        for _passo in range(PASSOS_ATE_O_FLUXO_FIRMAR):
             time.sleep(PASSO_DO_FLUXO_S)
             if self._module_id != module_id:
                 return
             aqui = self._fluxos_do_no()
             vivos = {f.indice for f in porta_do_som.ler_fluxos("sink-inputs", self.runner) or ()}
-            if aqui is None:
-                continue
-            for indice in sorted((indices & vivos) - aqui.keys()):
-                movido = self.runner(["pactl", "move-sink-input", str(indice), self.nome])
-                logger.info("haptica_fluxo_trazido_de_novo", controle=self.marca, fluxo=indice,
-                            passo=passo + 1, aceito=movido is not None)
+            for indice in () if aqui is None else sorted((indices & vivos) - aqui.keys()):
+                self.runner(["pactl", "move-sink-input", str(indice), self.nome])
+                logger.info("haptica_fluxo_trazido_de_novo", controle=self.marca, fluxo=indice)
 
     def _ligar_os_motores(self) -> None:
         try:

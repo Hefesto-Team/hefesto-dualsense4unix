@@ -4220,7 +4220,7 @@ def test_o_fluxo_do_jogo_que_nao_pegou_na_saida_que_renasceu_e_trazido_de_novo(
     else:
         assert saida._carregar(saida.rotulo_de_agora())
         saida.receber_os_fluxos({91: False})
-    for fio in [f for f in threading.enumerate() if f.name == "hefesto-haptica-fluxos"]:
+    for fio in [f for f in threading.enumerate() if f.name == "hefesto-ondas-da-haptica"]:
         fio.join(5)
     assert saida._fluxos_do_no() == {91: False}
     assert pedidos == ["91"] * 3
