@@ -408,7 +408,7 @@ def _baixar_a_publicada(raiz: Path, remoto: str, topo: str, segurada: str) -> st
         if not _a_publicada_se_aceita(raiz, nome, commit):
             recusada = recusada or commit
             continue
-        _dizer(f"{nome} ({commit[:CURTO]}) baixada: entra quando a janela fechar")
+        _dizer(f"{nome} ({commit[:CURTO]}) baixada")
         _registrar_a_baixa(topo, AVANCA, commit=commit, origem=f"{remoto}/{nome}",
                            canal=CANAL_PUBLICADO, tag=nome)
         return commit
@@ -467,7 +467,7 @@ def baixar(raiz: Path, *, jogo_aberto: Callable[[], bool] = _jogo_aberto,
         _recusar_sem_assinatura(alvo)
         _registrar_a_baixa(topo, SEM_A_ASSINATURA, commit=alvo, origem=origem)
         return None
-    _dizer(f"{alvo[:CURTO]} baixada: entra quando a janela fechar")
+    _dizer(f"{alvo[:CURTO]} baixada")
     _registrar_a_baixa(topo, AVANCA, commit=alvo, origem=origem)
     return alvo
 

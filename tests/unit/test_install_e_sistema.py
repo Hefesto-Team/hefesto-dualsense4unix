@@ -438,7 +438,7 @@ def test_toda_peca_espera_os_mesmos_14_dias_e_a_sem_data_so_sobe_no_clique(
     todas = [p.id for p in lista]
     assert {"nvidia", "kernel", "sistema", "python", "hefesto", "proton"} <= set(todas)
     monkeypatch.setattr(at, "pecas", lambda: lista)
-    soltas: list[str] = []
+    soltas = []
     for vigia in (at._conferir_e_soltar, lambda soltar_, agora: at.conferir_sem_a_janela(
             soltar_=soltar_, agora=agora, jogo_aberto=lambda: False)):
         soltas.clear()
@@ -6839,7 +6839,7 @@ def _a_peca(casa_i14, monkeypatch):
     (at.CANAL_PUBLICADO, 13, True, False), (at.CANAL_PUBLICADO, 15, True, True),
     (at.CANAL_PUBLICADO, 15, False, False), (at.CANAL_DEV, 15, True, False)])
 def test_o_hefesto_espera_os_mesmos_14_dias_da_tag_na_fila_e_ao_fechar_a_janela(
-        casa_i14, monkeypatch, canal, dias, marcada, entra):
+        casa_i14, monkeypatch, capsys, canal, dias, marcada, entra):
     agora = int(time.time())
     monkeypatch.setenv("GIT_COMMITTER_DATE", f"{agora - 30 * 86400} +0000")
     antes, nova = casa_i14.topo(), _publicar_versao(casa_i14, "1.0.0", "src/um.py")
@@ -6847,19 +6847,18 @@ def test_o_hefesto_espera_os_mesmos_14_dias_da_tag_na_fila_e_ao_fechar_a_janela(
     _etiquetar(casa_i14, "v1.0.0", casa_i14.chave)
     peca = _a_peca(casa_i14, monkeypatch)
     at.gravar_a_escolha(at.Escolha(sozinho=True, canal=canal, marcadas={"hefesto": marcada}))
-    fins: list[Any] = []
+    fins = []
     monkeypatch.setattr(va.atexit, "register", fins.append)
     monkeypatch.setattr(va, "_a_suite_esta_rodando", lambda: False)
     monkeypatch.setattr(prova, "ESPERA_DA_CARGA_S", 0)
     monkeypatch.setattr(fora, "abrir", lambda *_a, **_k: None)
-    fio = va.baixar_ao_abrir(casa_i14.clone)
-    assert fio is not None
-    fio.join(10)
+    va.baixar_ao_abrir(casa_i14.clone).join(10)
+    assert "fechar" not in capsys.readouterr().out
     conferencia = at.conferir(lista=[peca])
     assert at.novas(conferencia, so_marcadas=False) == ["hefesto"]
     assert at.novas(conferencia, sozinha_em=agora) == (["hefesto"] if entra else [])
     corte = {"corte": at.corte_da_quarentena(agora)}
-    if canal == at.CANAL_PUBLICADO and dias == 15:
+    if canal != at.CANAL_DEV and dias > 13:
         assert pa._baixar_o_hefesto(at.Passo(), corte) == {"alvo": nova}
     else:
         with pytest.raises(at.NadaAFazerError):

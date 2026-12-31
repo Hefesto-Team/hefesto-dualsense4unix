@@ -45,6 +45,13 @@
    "antigos": []
   },
   {
+   "o_que": "a baixada ao abrir não promete no diário a entrada que os 14 dias seguram",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/versao_ao_abrir.py",
+   "de": "({commit[:CURTO]}) baixada\")\n",
+   "para": "({commit[:CURTO]}) baixada: entra quando a janela fechar\")\n",
+   "antigos": []
+  },
+  {
    "o_que": "a data de publicação do Hefesto é a da tag, e não a do commit",
    "arquivo": "src/hefesto_dualsense4unix/app/actions/pecas_do_atualizador.py",
    "de": "--format=%(taggerdate:unix)",
