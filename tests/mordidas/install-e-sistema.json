@@ -1573,6 +1573,48 @@
    "de": ", \"docs/data/defeitos-da-bancada.csv\"",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "o gpgv da receita nova roda sem o lar próprio",
+   "arquivo": "scripts/hefesto_receita_nova.py",
+   "de": "        env={\"PATH\": \"/usr/bin:/bin\", \"LC_ALL\": \"C\", \"HOME\": str(lar)})\n",
+   "para": "        env={\"PATH\": \"/usr/bin:/bin\", \"LC_ALL\": \"C\"})\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a peça que espera a troca volta a ser gravada como feita",
+   "arquivo": "src/hefesto_dualsense4unix/app/actions/atualizador.py",
+   "de": "    linha[\"selo\"] = PREPARADA if preparada else PRONTA\n",
+   "para": "    linha[\"selo\"] = PRONTA\n",
+   "antigos": []
+  },
+  {
+   "o_que": "sem terminal os filhos do uninstall não pedem a senha pelo askpass",
+   "arquivo": "uninstall.sh",
+   "de": "    if sudo -A -v 2>/dev/null; then\n        _os_filhos_pedem_pelo_askpass\n",
+   "para": "    if sudo -A -v 2>/dev/null; then\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pillow que os testes importam sai do dev",
+   "arquivo": "pyproject.toml",
+   "de": "    \"pillow>=10\",\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o lxml que o gerador da marca importa sai do dev",
+   "arquivo": "pyproject.toml",
+   "de": "    \"lxml>=5\",\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o usbcore.quirks do Hefesto volta a levar o Edge",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/kernel_cmdline.py",
+   "de": "HEFESTO_QUIRK_IDS: tuple[str, ...] = (\"054c:0ce6:gn\",)\n",
+   "para": "HEFESTO_QUIRK_IDS: tuple[str, ...] = (\"054c:0ce6:gn\", \"054c:0df2:gn\")\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -1635,6 +1677,10 @@
   {
    "arquivo": "tests/unit/test_install_e_sistema.py::test_o_quirk_ganha_o_edge_no_mesmo_token",
    "porque": "o Edge saiu do quirk em c86ba808c6: o token do usbcore.quirks é só o do DualSense"
+  },
+  {
+   "arquivo": "tests/unit/test_install_e_sistema.py::test_o_quirk_ja_posto_fica",
+   "porque": "a cura 2ddf40fc63 devolveu a HEFESTO_QUIRK_IDS a linha que já existia antes da leva, e as outras linhas dela são só o texto que o doctor e o motivo mostram; o teste morde a linha devolvida, na mordida «o usbcore.quirks do Hefesto volta a levar o Edge» desta ficha"
   }
  ],
  "teto_de_letras": {
