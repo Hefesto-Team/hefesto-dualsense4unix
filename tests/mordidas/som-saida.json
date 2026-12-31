@@ -1084,6 +1084,62 @@
    "de": "            if self._textos.get(tipo) == texto:\n",
    "para": "            if True:\n",
    "antigos": []
+  },
+  {
+   "o_que": "o teto antes do codificador não baixa o quadro que passa dele",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
+   "de": "            depois = alvo\n            ganhos = np.full(quadros, alvo)\n        else:\n            depois = min(alvo, antes + quadros / (TAXA",
+   "para": "            depois = alvo\n            ganhos = np.ones(quadros)\n        else:\n            depois = min(alvo, antes + quadros / (TAXA",
+   "antigos": []
+  },
+  {
+   "o_que": "o laço de som volta a cair na fonte padrão quando a dele some",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/laco_de_audio.py",
+   "de": "TRAVA_DA_CAPTURA = (\"node.dont-fallback = true\", \"node.linger = true\")\n",
+   "para": "TRAVA_DA_CAPTURA: tuple[str, ...] = ()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pactl mudo não conta quantos comandos esperavam junto",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/porta_do_som.py",
+   "de": "    _somar_no_ar(1)\n    try:\n",
+   "para": "    try:\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pactl que voltou não diz quanto o silêncio durou",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
+   "de": "            if self._mudo_desde is None:\n                self._mudo_desde = agora\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o alto-falante do controle eleito sem escolha segue como a saída padrão",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
+   "de": "        return so_vira_padrao_por_escolha(self.padrao) and self.padrao != self.escolhido\n",
+   "para": "        return e_no_do_hefesto(self.padrao) and self.padrao != self.escolhido\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a saída sem porta ligada volta a receber o som",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/alto_falante_bt.py",
+   "de": "        and not _portas_fora(aparelhos, p)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o som do controle na TV volta a pedir o monitor pelo nome e cai na fonte padrão",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/som_do_controle_na_tv.py",
+   "de": "        marca_do_aparelho(uniq), captura=sink, destino=destino,\n        canais=2, mapa=\"[ FL FR ]\", do_monitor=True)\n",
+   "para": "        marca_do_aparelho(uniq), captura=f\"{sink}.monitor\", destino=destino,\n        canais=2, mapa=\"[ FL FR ]\")\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o pw-cat sem o --raw na ajuda volta a receber o --raw",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/porta_do_som.py",
+   "de": "    return \"--raw\" in f\"{feito.stdout}\\n{feito.stderr}\"\n",
+   "para": "    return True\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
