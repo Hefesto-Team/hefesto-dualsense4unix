@@ -180,6 +180,13 @@
       "de": "  .selo .fg{width:.72em;height:.72em;vertical-align:-.05em;fill:none;stroke:currentColor;",
       "para": "  .selo .fg{width:20px;height:20px;vertical-align:-.05em;fill:none;stroke:red;",
       "antigos": []
+    },
+    {
+      "o_que": "a escolha de arquivo pedida fora do fio da janela abre no fio dela",
+      "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+      "de": "        if threading.current_thread() is threading.main_thread():\n            return self._dialogo_no_fio_da_janela(",
+      "para": "        if threading.current_thread():\n            return self._dialogo_no_fio_da_janela(",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

@@ -650,6 +650,27 @@
       "de": "        sys.path[:] = antes\n",
       "para": "        pass\n",
       "antigos": []
+    },
+    {
+      "o_que": "a Wiki não publica a imagem que o git não rastreia",
+      "arquivo": "scripts/wiki/gerar.py",
+      "de": "        if relativo not in rastreados(self.raiz):\n            return \"imagem que o git não rastreia\"\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "a Wiki não publica imagem por link simbólico",
+      "arquivo": "scripts/wiki/gerar.py",
+      "de": "        if any(self.raiz.joinpath(*partes[:i]).is_symlink() for i in range(1, len(partes) + 1)):\n            return \"imagem por link simbólico\"\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "o texto do SVG passa pelos filtros da Wiki",
+      "arquivo": "scripts/wiki/gerar.py",
+      "de": "        textos.update({n: (raiz / o).read_bytes().decode(\"utf-8\", \"replace\")\n                       for n, o in wiki.imagens.items() if n.lower().endswith(\".svg\")})\n",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

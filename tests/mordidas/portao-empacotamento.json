@@ -235,6 +235,27 @@
       "de": "if ref == tag else",
       "para": "if ref else",
       "antigos": []
+    },
+    {
+      "o_que": "o aviso do mingw-w64 vai ao lado das DLL",
+      "arquivo": "assets/gdk-runtime/LICENCA-DA-ORIGEM.txt",
+      "de": "the mingw-w64 project",
+      "para": "the project",
+      "antigos": []
+    },
+    {
+      "o_que": "o pacote do Arch diz as três licenças",
+      "arquivo": "packaging/arch/PKGBUILD",
+      "de": "license=('GPL-3.0-or-later AND GPL-2.0-or-later AND GPL-2.0-only AND (GPL-2.0-only OR BSD-3-Clause)')\n",
+      "para": "license=('GPL-3.0-or-later')\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o .deb leva o copyright gerado do NOTICE",
+      "arquivo": "scripts/build_deb.sh",
+      "de": "python3 scripts/release/copyright_do_pacote.py \"${STAGING}/usr/share/doc/hefesto-dualsense4unix/copyright\"\n",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": []

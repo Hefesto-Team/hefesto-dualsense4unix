@@ -97,5 +97,10 @@
       "antigos": []
     }
   ],
-  "nao_mordem": []
+  "nao_mordem": [
+    {
+      "arquivo": "tests/unit/test_portao_anonimato.py::test_a_frase_e_a_imagem_que_sairam_nao_voltam_ao_repositorio",
+      "porque": "a cura 58011d09d3 só apagou: a imagem, a frase do código de conduta e o trecho do gerador da marca que copiava a imagem; não há linha posta que se arranque, e a mordida que devolvesse a frase a escreveria na própria ficha, que o teste recusa"
+    }
+  ]
 }

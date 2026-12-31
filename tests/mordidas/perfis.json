@@ -663,7 +663,10 @@
       "arquivo": "src/hefesto_dualsense4unix/profiles/manager.py",
       "de": "carregado, profile, gravar=not apagando_o_freestyle)",
       "para": "carregado, profile, gravar=True)",
-      "antigos": []
+      "antigos": [],
+      "sairam": [
+        "tests/unit/test_perfis.py::test_ligar_e_desligar_o_freestyle_nao_troca_o_modo_e_o_perfil_que_entra_o_guarda"
+      ]
     },
     {
       "o_que": "o Freestyle que perde o efeito guardado no computador é acusado",
@@ -684,6 +687,20 @@
       "arquivo": "src/hefesto_dualsense4unix/profiles/schema.py",
       "de": "    def _o_mudo_e_o_volume_em_zero(cls, _gravado: bool) -> bool:\n        return False",
       "para": "    def _o_mudo_e_o_volume_em_zero(cls, _gravado: bool) -> bool:\n        return _gravado",
+      "antigos": []
+    },
+    {
+      "o_que": "desligar o Freestyle volta ao perfil do último jogo",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/ipc_handlers.py",
+      "de": "            o_ultimo_jogo() or a_escolha_do_usuario(freestyle_ligado=False), \"system\")\n",
+      "para": "            a_escolha_do_usuario(freestyle_ligado=False), \"system\")\n",
+      "antigos": []
+    },
+    {
+      "o_que": "ligar o Freestyle não apaga a lembrança do último jogo",
+      "arquivo": "src/hefesto_dualsense4unix/utils/session.py",
+      "de": "        esquecer_o_ultimo_jogo()\n    espelhar_a_escolha()\n",
+      "para": "    esquecer_o_ultimo_jogo()\n    espelhar_a_escolha()\n",
       "antigos": []
     }
   ],

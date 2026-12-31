@@ -152,6 +152,34 @@
       "de": "            if no is None or no in vistos or _so_o_caminho(raiz_proc, entrada, descritor):\n                continue\n",
       "para": "            if _so_o_caminho(raiz_proc, entrada, descritor):\n                break\n            if no is None or no in vistos:\n                continue\n",
       "antigos": []
+    },
+    {
+      "o_que": "o install conta a largada armada no disco antes de trocar o broker",
+      "arquivo": "scripts/lib/camada_de_maquina.sh",
+      "de": "    [[ \"${_rc}\" -ne 10 ]] || largada_no_disco\n",
+      "para": "    [[ \"${_rc}\" -ne 10 ]]\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o install larga o marcador velho como o serviço larga",
+      "arquivo": "scripts/lib/camada_de_maquina.sh",
+      "de": "    (( $(date +%s) - _epoch <= 900 )) || return 1\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "quem reinicia o serviço espera a largada armada no disco",
+      "arquivo": "src/hefesto_dualsense4unix/app/actions/troca_no_fim_do_jogo.py",
+      "de": "        return largada_armada(daemon) or bool(uhid_gamepad.JOGO_ABERTO())\n",
+      "para": "        return bool(uhid_gamepad.JOGO_ABERTO())\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a troca adiada pergunta ao serviço vivo pela trava da largada",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/lifecycle.py",
+      "de": "        jogo = await asyncio.to_thread(troca._jogo_aberto, daemon)\n",
+      "para": "        jogo = await asyncio.to_thread(troca._jogo_aberto)\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

@@ -137,6 +137,27 @@
    "de": "        if not ligada:\n            p.chamar_com_o_corpo",
    "para": "        if False:\n            p.chamar_com_o_corpo",
    "antigos": []
+  },
+  {
+   "o_que": "o Esc com o Diário na frente deixa o Diário fechar, e não só o menu de trás",
+   "arquivo": "src/hefesto_dualsense4unix/interface/experimental/comportamento.js",
+   "de": "    if (!m || (tela && tela.getClientRects().length && !tela.contains(m))) return;\n",
+   "para": "    if (!m) return;\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o menu da janela «Configurar» vai ao lado do três pontos e cabe na janela",
+   "arquivo": "src/hefesto_dualsense4unix/interface/experimental/comportamento.js",
+   "de": "    if (!cartao){ x = naVista(b.left - 6 - w, w, innerWidth); y = naVista(c.top + 6, h, innerHeight); }\n    else if (",
+   "para": "    if (",
+   "antigos": []
+  },
+  {
+   "o_que": "a escada de rotas roda só com a biblioteca padrão no vigia da Steam",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/escada_de_rotas.py",
+   "de": "    from logger_do_avulso import get_logger  # type: ignore[no-redef]\n",
+   "para": "    from hefesto_dualsense4unix.utils.logging_config import get_logger  # type: ignore[no-redef]\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],

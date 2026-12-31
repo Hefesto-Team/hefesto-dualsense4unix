@@ -620,6 +620,20 @@
       "de": "    + \"font-family:'Space Grotesk',system-ui,sans-serif;\"\n",
       "para": "",
       "antigos": []
+    },
+    {
+      "o_que": "o job do CI que roda a suíte instala o librsvg2-bin",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "            bubblewrap librsvg2-common librsvg2-bin libopus0 xvfb dbus-x11\n",
+      "para": "            bubblewrap librsvg2-common libopus0 xvfb dbus-x11\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o gerador de ícones apaga a pasta temporária ao sair",
+      "arquivo": "scripts/gerar_icones.sh",
+      "de": "trap 'rm -rf \"$TMP\"' EXIT\n",
+      "para": "",
+      "antigos": []
     }
   ],
   "nao_mordem": [],

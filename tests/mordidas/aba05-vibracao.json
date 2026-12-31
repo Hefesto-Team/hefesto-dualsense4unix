@@ -187,7 +187,19 @@
       "de": "            if de_jogo:\n                campos = {c: v for c, v in campos.items() if c not in _so_do_jogo(secao)}\n",
       "para": "",
       "antigos": []
+    },
+    {
+      "o_que": "o cabeçalho das versões segue o papel dos rótulos, e não o verde direto",
+      "arquivo": "src/hefesto_dualsense4unix/interface/atualizacoes.py",
+      "de": ".hef-atualiza .vt-cab{font-size:var(--letra-1);font-weight:600;color:var(--rot-campo);",
+      "para": ".hef-atualiza .vt-cab{font-size:var(--letra-1);font-weight:600;color:var(--green);",
+      "antigos": []
     }
   ],
-  "nao_mordem": []
+  "nao_mordem": [
+    {
+      "arquivo": "tests/unit/test_aba05_vibracao.py::test_nenhum_rotulo_da_tela_escreve_o_verde_no_lugar_do_papel_dele",
+      "porque": "as duas linhas de cor que a cura 4b9bf3a1c9 pôs foram reescritas quando a letra entrou na escala (b42e43c088 e 36b1ee1a60), e a única que segue no HEAD é a mensagem do gerador da Perfis, que este teste não lê; a mordida «o cabeçalho das versões segue o papel dos rótulos, e não o verde direto» morde este teste pela linha de hoje"
+    }
+  ]
 }

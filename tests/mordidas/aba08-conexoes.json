@@ -886,6 +886,20 @@
    "de": "color:var(--orange);display:inline-flex;align-items:center;gap:4px;",
    "para": "color:var(--orange);display:block;",
    "antigos": []
+  },
+  {
+   "o_que": "os rádios de fora dos adaptadores têm a seção Outras conexões",
+   "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py",
+   "de": "            f'{_ic(\"radio\", \"glifo-do-grupo\")}<b>{OUTRAS_CONEXOES}</b></div>'\n",
+   "para": "            f'{_ic(\"radio\", \"glifo-do-grupo\")}</div>'\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o trilho do bloco é desenhado na cor do grupo",
+   "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
+   "de": "  .radio .ar-do{border-left:2px solid var(--cor-do-grupo,var(--border-forte));\n                padding-left:8px;margin-left:2px}\n",
+   "para": "",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
