@@ -485,12 +485,37 @@
    "de": "( *\\[ *[0-9]+%\\]|Fatal Python error.*)?$'\n",
    "para": "'\n",
    "antigos": []
+  },
+  {
+   "o_que": "o corte do lote deixa vivo o neto do pytest",
+   "arquivo": "scripts/rodar-a-suite.sh",
+   "de": "    cortar_o_grupo \"$pid\"; return\n",
+   "para": "    kill -TERM \"$pid\" 2> /dev/null; sleep 10; kill -KILL \"$pid\" 2> /dev/null; return\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a preparação diz apt na distribuição que ela não conhece",
+   "arquivo": "scripts/dev_bootstrap.sh",
+   "de": "        apt) COMANDO=\"sudo apt install\" ;;\n        *) COMANDO=\"\" ;;\n",
+   "para": "        *) COMANDO=\"sudo apt install\" ;;\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a cópia da troca de área perde o atalho versionado",
+   "arquivo": "scripts/troca_de_area.py",
+   "de": "        atalho = origem.is_symlink() and nome in rastreados\n",
+   "para": "        atalho = False\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
   {
    "arquivo": "tests/unit/test_o_smoke_nao_toca_a_casa_de_quem_roda.py",
    "porque": "o antigo herdava da suíte a HEFESTO_DUALSENSE4UNIX_SKIP_PRESET_SEED, o ensaio não escrevia nada e a mordida do HOME passava; o novo tira essa chave e morde"
+  },
+  {
+   "arquivo": "tests/unit/test_catraca_da_suite.py::test_a_segunda_volta_acha_o_parametrizado_de_id_com_espaco_e_acento",
+   "porque": "a linha que a cura 1c77592867 pôs foi reescrita pela 545ace2c16, que somou o -a e o arquivo por lote, e não sobra nenhuma linha da primeira a arrancar; o teste morde a linha de hoje, na mordida «a segunda volta do lote acha o teste parametrizado de id com espaço ou acento» desta ficha"
   }
  ],
  "teto_de_letras": {
