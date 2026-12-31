@@ -715,6 +715,20 @@
    "de": "            os.set_blocking(self._fd, False)\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "o volume pedido enquanto a voz nasce perde para o da crua",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/audio_control.py",
+   "de": "                    if (pedido is not None and pedido != volume\n                            and definir_volume_da_captura(pedido, fonte=no)):\n                        volume, de_onde = pedido, \"pedido\"\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a voz sem volume pedido nasce com o volume herdado de outro nó",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/audio_control.py",
+   "de": "    return volume_da_captura(fonte=crua), \"crua\"\n",
+   "para": "    return None, \"\"\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
