@@ -131,6 +131,9 @@ import hefesto_dualsense4unix
 from hefesto_dualsense4unix.utils import logging_config as lc_s21
 from hefesto_dualsense4unix.utils import memoria_dos_controles as memoria
 import html
+import errno
+import select
+from hefesto_dualsense4unix.core import backend_pydualsense
 from tests.unit import servico_de_mentira
 from hefesto_dualsense4unix.utils import nome_do_fio
 from evdev import AbsInfo
@@ -9295,3 +9298,51 @@ def test_o_vigia_do_laco_ganha_o_olho_das_paginas_ao_ligar(monkeypatch: pytest.M
 
     assert asyncio.run(vl.vigiado(nada())) == 7
     assert len(vistos) == 1 and vistos[0]._olhos.get("paginas") is olho
+
+
+@pytest.mark.parametrize("tamanho", [64, 78], ids=["cabo", "radio"])
+def test_o_leitor_do_relatorio_tira_a_fila_inteira_numa_ida(
+        monkeypatch: pytest.MonkeyPatch, tamanho: int) -> None:
+    idas: list[int] = []
+    readv, poll, erro = os.readv, select.poll, [0]
+
+    def ler(fd: int, vagas: Any) -> int:
+        idas.append(fd)
+        if erro[0]:
+            raise OSError(erro[0], os.strerror(erro[0]))
+        return readv(fd, vagas)
+
+    monkeypatch.setattr(os, "readv", ler)
+    monkeypatch.setattr(select, "poll", lambda: idas.append(-1) or poll())
+    leitura, escrita = os.pipe()
+    no = backend_pydualsense._DispositivoPorFd(leitura)
+    handle = backend_pydualsense._PinnedPyDualSense(b"/ensaio/hidraw7", is_edge=False, dispositivo=no)
+    handle.device, handle.input_report_length, handle.ds_thread = no, tamanho, True
+    backend_pydualsense._ler_sem_espera(no)
+    fila = [bytes([n]) * tamanho for n in range(1, 81)]
+    os.write(escrita, b"".join(fila[:40]))
+    assert handle._esvaziar_a_fila() == fila[:40] and len(idas) == 2
+    assert handle._esvaziar_a_fila() == [] and len(idas) == 3
+    os.write(escrita, b"".join(fila))
+    assert handle._esvaziar_a_fila() == fila[:64] and handle._esvaziar_a_fila() == fila[64:]
+    for erro[0] in (errno.EIO, errno.ENODEV):
+        with pytest.raises(backend_pydualsense._NoSaiuError):
+            handle._esvaziar_a_fila()
+    erro[0] = errno.EPROTO
+    with pytest.raises(OSError) as caiu:
+        handle._esvaziar_a_fila()
+    assert caiu.value.errno == errno.EPROTO and not isinstance(caiu.value, backend_pydualsense._NoSaiuError)
+    erro[0] = 0
+    os.close(escrita)
+    with pytest.raises(backend_pydualsense._NoSaiuError):
+        handle._esvaziar_a_fila()
+    no.close()
+    kernel, nosso = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+    handle.device = no = backend_pydualsense._DispositivoPorFd(nosso.detach())
+    backend_pydualsense._ler_sem_espera(no)
+    mistura = [fila[0], b"\x01" * 10, fila[1]]
+    for relato in mistura:
+        kernel.send(relato)
+    assert handle._esvaziar_a_fila() == mistura
+    kernel.close()
+    no.close()

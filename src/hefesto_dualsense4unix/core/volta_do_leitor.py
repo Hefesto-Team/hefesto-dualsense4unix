@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import contextlib
 import enum
+import errno
+import os
+import select
 from time import monotonic
 from typing import Any
 
@@ -11,6 +15,7 @@ from hefesto_dualsense4unix.core.evdev_reader import _acordar_quem_entrega_ao_jo
 
 CAMPOS_QUE_SE_GUARDAM = ("L4", "R4", "L5", "R5", "micBtn")
 PRAZO_DO_APERTO_S = 0.25
+LEITURAS_POR_VOLTA: int = 64
 
 
 class EstadoDoControle(DSState):  # type: ignore[misc]
@@ -59,6 +64,76 @@ def ler_o_toque_do_radio(estado: Any, relato: Any) -> None:
         ponto.isActive = (relato[i] & 0x80) == 0
         ponto.X = ((relato[i + 2] & 0x0F) << 8) | relato[i + 1]
         ponto.Y = (relato[i + 3] << 4) | ((relato[i + 2] & 0xF0) >> 4)
+
+
+class NoSaiuError(OSError):
+    ...
+
+
+class DispositivoPorFd:
+    def __init__(self, fd: int) -> None:
+        self._fd: int | None = fd
+        self._bloqueante = True
+        self._vagas: list[memoryview] = []
+
+    def _vivo(self) -> int:
+        fd = self._fd
+        if fd is None:
+            raise OSError("Trying to perform action on closed device.")
+        return fd
+
+    def set_nonblocking(self, ligado: bool) -> None:
+        os.set_blocking(self._vivo(), not ligado)
+        self._bloqueante = not ligado
+
+    def read(self, length: int, timeout_ms: int = 0, blocking: bool = False) -> bytes | None:
+        fd = self._vivo()
+        espera = timeout_ms or (-1 if blocking or self._bloqueante else 0)
+        if espera >= 0 or not self._bloqueante:
+            sondagem = select.poll()
+            sondagem.register(fd, select.POLLIN)
+            eventos = sondagem.poll(espera)
+            if not eventos:
+                return None
+            if eventos[0][1] & (select.POLLERR | select.POLLHUP | select.POLLNVAL):
+                raise NoSaiuError("Failed to read from HID device: o nó saiu")
+        return os.read(fd, length) or None
+
+    def ler_a_fila(self, tamanho: int) -> list[Any]:
+        fd = self._vivo()
+        if not self._vagas or len(self._vagas[0]) != tamanho:
+            tudo = memoryview(bytearray(LEITURAS_POR_VOLTA * tamanho))
+            self._vagas = [tudo[i:i + tamanho] for i in range(0, len(tudo), tamanho)]
+        lidos: list[Any] = []
+        while len(lidos) < LEITURAS_POR_VOLTA:
+            vagas = self._vagas[len(lidos):]
+            try:
+                falta = os.readv(fd, vagas)
+            except BlockingIOError:
+                break
+            except OSError as exc:
+                if exc.errno not in (errno.EIO, errno.ENODEV):
+                    raise
+                raise NoSaiuError(exc.errno, "o nó saiu") from exc
+            if not falta:
+                raise NoSaiuError("Failed to read from HID device: o nó saiu")
+            for vaga in vagas[:-(-falta // tamanho)]:
+                lidos.append(bytes(vaga[:falta]))
+                falta -= tamanho
+        return lidos
+
+    def write(self, data: bytes) -> int:
+        return os.write(self._vivo(), bytes(data))
+
+    def close(self) -> None:
+        fd = self._vivo()
+        self._fd = None
+        os.close(fd)
+
+    def __del__(self) -> None:
+        if self._fd is not None:
+            with contextlib.suppress(OSError):
+                self.close()
 
 
 def ler_o_lote(handle: Any, aceitos: list[tuple[Any, bytes]]) -> None:
@@ -118,7 +193,8 @@ def apertados_desde_a_leitura(handle: Any, nomes: dict[str, str]) -> frozenset[s
 
 
 __all__ = [
-    "CAMPOS_QUE_SE_GUARDAM", "PRAZO_DO_APERTO_S", "EstadoDoControle", "apertados_desde_a_leitura",
+    "CAMPOS_QUE_SE_GUARDAM", "LEITURAS_POR_VOLTA", "PRAZO_DO_APERTO_S", "DispositivoPorFd",
+    "EstadoDoControle", "NoSaiuError", "apertados_desde_a_leitura",
     "apertados_e_contagem", "bordas_do_relato", "chave_da_saida", "ler_o_lote",
     "ler_o_toque_do_radio",
 ]

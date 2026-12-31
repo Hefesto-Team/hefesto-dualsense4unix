@@ -5,7 +5,6 @@ import errno
 import fcntl
 import itertools
 import os
-import select
 import sys
 import threading
 import time
@@ -81,12 +80,15 @@ from hefesto_dualsense4unix.core.trigger_effects import (
     bloco_do_gatilho,
 )
 from hefesto_dualsense4unix.core.volta_do_leitor import (
+    LEITURAS_POR_VOLTA,
     EstadoDoControle,
     apertados_desde_a_leitura,
     chave_da_saida,
     ler_o_lote,
     ler_o_toque_do_radio,
 )
+from hefesto_dualsense4unix.core.volta_do_leitor import DispositivoPorFd as _DispositivoPorFd
+from hefesto_dualsense4unix.core.volta_do_leitor import NoSaiuError as _NoSaiuError
 from hefesto_dualsense4unix.integrations import usb_pai
 
 if TYPE_CHECKING:
@@ -624,7 +626,6 @@ COMPRIMENTO_DO_REPORT: dict[ConnectionType, int] = {
 
 PRAZO_DA_LEITURA_DO_TRANSPORTE_SEC: float = 2.0
 
-LEITURAS_POR_VOLTA: int = 64
 
 ESPERA_DA_VOLTA_VAZIA_SEM_THROTTLE_SEC: float = 0.001
 
@@ -1240,6 +1241,12 @@ class _PinnedPyDualSense(LuzComOMotor, pydualsense):  # type: ignore[misc]
             )
 
     def _esvaziar_a_fila(self) -> list[Any]:
+        if isinstance(self.device, _DispositivoPorFd):
+            with self._no_c():
+                fila = self.device.ler_a_fila(self.input_report_length)
+            if fila:
+                self._registrar_leitura_viva()
+            return fila
         lidos: list[Any] = []
         for _ in range(LEITURAS_POR_VOLTA):
             with self._no_c():
@@ -6144,52 +6151,6 @@ def _motor_com_a_reducao(handle: Any, motor: Any) -> int:
 def _forca_do_gatilho(handle: Any, bloco: bytes | bytearray | list[int]) -> bytes:
     escala = getattr(handle, "_escala_do_gatilho", 1.0)
     return rep.escalar_o_bloco_do_gatilho(bytes(bloco), rep.resto_do_software(escala))
-
-
-class _NoSaiuError(OSError):
-    ...
-
-
-class _DispositivoPorFd:
-    def __init__(self, fd: int) -> None:
-        self._fd: int | None = fd
-        self._bloqueante = True
-
-    def _vivo(self) -> int:
-        fd = self._fd
-        if fd is None:
-            raise OSError("Trying to perform action on closed device.")
-        return fd
-
-    def set_nonblocking(self, ligado: bool) -> None:
-        self._vivo()
-        self._bloqueante = not ligado
-
-    def read(self, length: int, timeout_ms: int = 0, blocking: bool = False) -> bytes | None:
-        fd = self._vivo()
-        espera = timeout_ms or (-1 if blocking or self._bloqueante else 0)
-        if espera >= 0:
-            sondagem = select.poll()
-            sondagem.register(fd, select.POLLIN)
-            eventos = sondagem.poll(espera)
-            if not eventos:
-                return None
-            if eventos[0][1] & (select.POLLERR | select.POLLHUP | select.POLLNVAL):
-                raise _NoSaiuError("Failed to read from HID device: o nó saiu")
-        return os.read(fd, length) or None
-
-    def write(self, data: bytes) -> int:
-        return os.write(self._vivo(), bytes(data))
-
-    def close(self) -> None:
-        fd = self._vivo()
-        self._fd = None
-        os.close(fd)
-
-    def __del__(self) -> None:
-        if self._fd is not None:
-            with contextlib.suppress(OSError):
-                self.close()
 
 
 def _ler_sem_espera(dispositivo: Any) -> None:
