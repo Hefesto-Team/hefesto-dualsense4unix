@@ -112,9 +112,13 @@ def _de_quem_e(ctx: Contexto, m: Mapping[str, Any]) -> Quem:
 @coracao
 def lembrar_das_fichas(ctx: Contexto, p: Any) -> None:
     for m in ctx.mesa:
-        slug = a06.colorway_do_aparelho(str(m.get("cor") or ""))
-        if (quem := _de_quem_e(ctx, m)).certo and slug and monta.o_desenho_conhece(slug):
-            _FICHAS.setdefault(quem, {})[str(m.get("uniq") or "")] = Ficha(slug, str(m.get("nome") or ""))
+        if (quem := _de_quem_e(ctx, m)).certo:
+            _FICHAS.setdefault(quem, {})[str(m.get("uniq") or "")] = Ficha(_a_cor(m), str(m.get("nome") or ""))
+
+
+def _a_cor(m: Mapping[str, Any]) -> str:
+    slug = a06.colorway_do_aparelho(str(m.get("cor") or ""))
+    return slug if slug and monta.o_desenho_conhece(slug) else ""
 
 
 def _a_ficha(quem: Quem) -> tuple[str, Ficha] | None:
@@ -297,9 +301,8 @@ def _os_quatro(ctx: Contexto | None, trecho: Trecho) -> dict[str, str]:
     acesos = monta.acesos_da_fita(ativo, ctx.mesa)
     for m in ctx.mesa:
         pref, quem = str(m.get("pref") or ""), _de_quem_e(ctx, m)
-        slug = a06.colorway_do_aparelho(str(m.get("cor") or ""))
         ultimo = next((a for a in trecho.acontecimentos if quem.certo and a.quem == quem), None)
-        por(int(pref[1:]), "ligado on" if pref in acesos else "ligado", slug if monta.o_desenho_conhece(slug) else "",
+        por(int(pref[1:]), "ligado on" if pref in acesos else "ligado", _a_cor(m),
             a13._luz(ctx, ativo, [m]), quem, _o_nome_com_a_hora(ultimo) if ultimo and ultimo.que != SAIU else "")
     return fora
 
@@ -316,7 +319,7 @@ def chips_de_quem_saiu(ctx: Contexto) -> str:
     chips = []
     for n, a in sorted(_quem_saiu(ctx, _o_trecho(ctx)).items()):
         ficha = _a_ficha(a.quem)
-        cor = f' style="--plastico:{monta.cor_da_zona(ficha[1].cor)}"' if ficha else ""
+        cor = f' style="--plastico:{monta.cor_da_zona(ficha[1].cor)}"' if ficha and ficha[1].cor else ""
         nome = html.escape(como_se_chama(ficha[0], ficha[1].nome)) if ficha else str(n)
         via = NOME_DO_FIO.get(a.quem.fio, "")
         chips.append(f'<button class="chip plastico saiu" disabled{cor}>{nome}'

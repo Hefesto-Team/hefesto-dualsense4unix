@@ -434,11 +434,18 @@
       "de": "  .mc-desenho:has(~ .tp-def > *),.tp-def:empty{display:none}\n",
       "para": "  .tp-def:empty{display:none}\n",
       "antigos": []
+    },
+    {
+      "o_que": "quem saiu sem cor lida não ganha a cor de outro",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py",
+      "de": "if (quem := _de_quem_e(ctx, m)).certo:",
+      "para": "if (quem := _de_quem_e(ctx, m)).certo and _a_cor(m):",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
   "teto_de_letras": {
-    "valor": 66228,
-    "porque": "30/12/2026: a área estava com 53 mil letras; as visões Agora e Os quatro, o rodapé e a lista de defeitos do Trípode entram com cinco testes e doze mordidas: 66228 letras"
+    "valor": 66429,
+    "porque": "30/12/2026: a área estava com 53 mil letras; as visões Agora e Os quatro, o rodapé e a lista de defeitos do Trípode entram com cinco testes e doze mordidas: 66228 letras; a cor de quem saiu sem leitura: 66429 letras"
   }
 }

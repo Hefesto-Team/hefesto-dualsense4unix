@@ -1312,6 +1312,10 @@ def test_os_quatro_apaga_quem_saiu_e_a_cor_nunca_se_adivinha(no_tripode, tmp_pat
     _no_registro(tmp_path, *VAI_E_VEM[:3])
     _ligar(({**todos[1], "uniq": _uniq(3), "cor": "cosmic-red"},))
     assert ver()[1][1][1] == "", "dois controles com o mesmo número e o mesmo fio não dizem de quem é a cor"
+    tripode._FICHAS.clear()
+    _ligar(todos)
+    _ligar(({**todos[1], "uniq": _uniq(3), "cor": ""},))
+    assert ver()[1][1][1] == "", "quem saiu sem cor lida não ganha a de quem teve o número antes"
 
 
 def _tocar(gesto: str, p: Any = None) -> Any:
