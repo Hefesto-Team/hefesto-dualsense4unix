@@ -3292,6 +3292,83 @@ def test_quem_pede_ao_vivo_le_na_hora_e_descarta_o_relato_velho(montagem) -> Non
     assert no.fd in leitor._wait_ready(no)
 
 
+def _acordadas_do_fio(leitor: MotionSensorReader, no: _NoDeMentira, relatos: int) -> int:
+    acordadas = 0
+    for n in range(relatos):
+        no.relatos([80 * (n % 50 + 1)])
+        if no.fd in leitor._wait_ready(no):
+            acordadas += 1
+            for evento in no.read():
+                leitor._handle_event(evento, ecodes)
+        while no.pendente():
+            pass
+    return acordadas
+
+
+@pytest.mark.parametrize("quem", ["a tela", "a tela e a extensão"])
+def test_a_tela_sozinha_nao_acorda_o_fio_e_mostra_o_giro_andando(montagem, quem) -> None:
+    hub, leitor, no = montagem
+    hub.leitura(UNIQ)
+    if quem != "a tela":
+        hub.pedir_o_movimento(UNIQ)
+    hub.reconciliar()
+
+    assert _acordadas_do_fio(leitor, no, 100) == 0, (
+        "o fio do leitor acorda a cada relato para uma tela que só pinta de vez em quando"
+    )
+    for giro in (160, 320, 80):
+        no.relatos([giro])
+        visto = hub.leitura(UNIQ)["gyro"]
+        assert (visto["x"], visto["y"]) == tuple(round(v, 2) for v in _giro(giro))
+    hub.reconciliar()
+    assert _acordadas_do_fio(leitor, no, 10) == 0
+
+
+PEDIDOS_AO_VIVO = {
+    "a mira do jogo": lambda hub: hub.angulo_do_movimento(UNIQ),
+    "a calibragem": lambda hub: hub.velocidade_do_movimento(UNIQ),
+    "a aceleração": lambda hub: hub.aceleracao_do_movimento(UNIQ),
+    "o servidor DSU": lambda hub: hub.amostra_do_dsu(UNIQ),
+    "os Hz da Conexões": lambda hub: hub.hz_do_movimento(UNIQ),
+}
+
+
+@pytest.mark.parametrize("a_tela_chega", ["antes", "depois"])
+@pytest.mark.parametrize("quem", list(PEDIDOS_AO_VIVO))
+def test_com_a_tela_aberta_quem_precisa_de_cada_amostra_segue_ao_vivo(
+    montagem, quem, a_tela_chega,
+) -> None:
+    hub, leitor, no = montagem
+    if a_tela_chega == "antes":
+        hub.leitura(UNIQ)
+        hub.reconciliar()
+    PEDIDOS_AO_VIVO[quem](hub)
+    for _ in range(3):
+        hub.leitura(UNIQ)
+        hub.reconciliar()
+        hub.leitura(UNIQ)
+        assert _acordadas_do_fio(leitor, no, 50) == 50, f"{quem} perde amostra com a janela aberta"
+
+
+def test_o_jogo_que_fecha_devolve_o_leitor_ao_ritmo_da_tela(montagem) -> None:
+    hub, leitor, no = montagem
+    agora = [100.0]
+    hub._relogio = lambda: agora[0]
+    hub.leitura(UNIQ)
+    hub.angulo_do_movimento(UNIQ)
+    hub.reconciliar()
+    assert _acordadas_do_fio(leitor, no, 10) == 10
+
+    agora[0] += hub._DEMANDA_TTL_S + 1.0
+    hub.leitura(UNIQ)
+    hub.reconciliar()
+    assert _acordadas_do_fio(leitor, no, 10) == 0
+
+    agora[0] += hub._DEMANDA_TTL_S + 1.0
+    hub.reconciliar()
+    assert UNIQ not in hub._motion, "a janela fechou e o leitor continuou aberto"
+
+
 def test_o_controle_que_sai_no_tique_acorda_o_fio(montagem) -> None:
     hub, leitor, no = montagem
     hub.pedir_o_movimento(UNIQ)

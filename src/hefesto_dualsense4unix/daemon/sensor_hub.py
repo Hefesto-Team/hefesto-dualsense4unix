@@ -62,6 +62,7 @@ class SensorHub:
 
         self._lock = threading.RLock()
         self._demanda: dict[str, float] = {}
+        self._demanda_da_tela: dict[str, float] = {}
         self._demanda_entradas: dict[str, float] = {}
         self._demanda_do_toque: dict[str, float] = {}
         self._demanda_dos_dedos: dict[str, float] = {}
@@ -128,14 +129,15 @@ class SensorHub:
     def leitura(self, uniq: str) -> dict[str, Any]:
         agora = self._relogio()
         with self._lock:
-            self._demanda[uniq] = agora
+            self._demanda_da_tela[uniq] = agora
             motion = self._motion.get(uniq)
             touch = self._touch.get(uniq)
         self._garantir_manutencao()
-        self._ao_vivo(uniq)
 
         out: dict[str, Any] = {}
         if motion is not None:
+            with contextlib.suppress(Exception):
+                self._tirar_a_foto(motion)
             with contextlib.suppress(Exception):
                 gyro = motion.snapshot()
                 out["gyro"] = {
@@ -266,6 +268,7 @@ class SensorHub:
             self._touch.clear()
             self._gamepad.clear()
             self._demanda.clear()
+            self._demanda_da_tela.clear()
             self._demanda_entradas.clear()
             self._demanda_do_toque.clear()
             self._demanda_dos_dedos.clear()
@@ -321,6 +324,10 @@ class SensorHub:
             self._demanda = {
                 u: t for u, t in self._demanda.items() if u in vivos_sensores
             }
+            vivos_da_tela = self._podar(self._demanda_da_tela, agora)
+            self._demanda_da_tela = {
+                u: t for u, t in self._demanda_da_tela.items() if u in vivos_da_tela
+            }
             vivos_entradas = self._podar(self._demanda_entradas, agora)
             self._demanda_entradas = {
                 u: t for u, t in self._demanda_entradas.items() if u in vivos_entradas
@@ -335,8 +342,10 @@ class SensorHub:
                 if (agora - t) <= self._DEDO_SEGURADO_TTL_S
             }
             desejados: dict[str, set[str]] = {
-                "motion": vivos_sensores | desligados,
-                "touchpad": vivos_sensores | segurados | do_toque | vivos_dedos,
+                "motion": vivos_sensores | vivos_da_tela | desligados,
+                "touchpad": (
+                    vivos_sensores | vivos_da_tela | segurados | do_toque | vivos_dedos
+                ),
                 "gamepad": vivos_entradas,
             }
             vivos_do_movimento = self._podar(self._demanda_do_movimento, agora)
@@ -375,7 +384,9 @@ class SensorHub:
             self._abrir_readers(novos)
         self._reconciliar_grabs(desligados)
         self._reconciliar_grabs_do_toque(agora)
-        self._reconciliar_o_tique(vivos_do_movimento - vivos_sensores - desligados)
+        self._reconciliar_o_tique(
+            (vivos_do_movimento | vivos_da_tela) - vivos_sensores - desligados
+        )
 
     def _reconciliar_o_tique(self, so_do_tique: set[str]) -> None:
         with self._lock:
@@ -412,7 +423,7 @@ class SensorHub:
         if not alvos:
             return set()
         with self._lock:
-            conhecidos = set(self._motion) | set(self._demanda)
+            conhecidos = set(self._motion) | set(self._demanda) | set(self._demanda_da_tela)
         achados = {u for u in conhecidos if chave_de_sensor(u) in alvos}
         faltando = alvos - {chave_de_sensor(u) for u in achados}
         if mudou:
@@ -783,6 +794,12 @@ class SensorHub:
             self._demanda_do_movimento[uniq] = self._relogio()
         self._garantir_manutencao()
 
+    @staticmethod
+    def _tirar_a_foto(motion: Any) -> None:
+        foto = getattr(motion, "foto_do_kernel", None)
+        if callable(foto):
+            foto()
+
     def movimento_visto(
         self, uniq: str
     ) -> tuple[tuple[float, float, float], tuple[float, float, float]] | None:
@@ -791,9 +808,7 @@ class SensorHub:
         if motion is None:
             return None
         try:
-            foto = getattr(motion, "foto_do_kernel", None)
-            if callable(foto):
-                foto()
+            self._tirar_a_foto(motion)
             g = motion.snapshot()
             a = motion.accel_snapshot()
             return (float(g.x), float(g.y), float(g.z)), (float(a.x), float(a.y), float(a.z))
