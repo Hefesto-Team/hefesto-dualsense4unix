@@ -937,8 +937,10 @@ MEDIDAS = ("letreiro", "ponteiro", "abas", "wifi")
 
 def a_janela(cenario: Cenario, medida: str, pasta: Path) -> tuple[list[str], dict[str, str]]:
     (pasta / "mhz").write_text(str(EM_5_GHZ), encoding="utf-8")
-    ambiente = {**os.environ, "BANCADA_MEDIDA": medida, "BANCADA_MEDIDA_PASTA": str(pasta),
+    ambiente = {**os.environ, "BANCADA_MEDIDA": medida, "BANCADA_MEDIDA_PASTA": str(pasta), "HEFESTO_PY": sys.executable,
                 "PYTHONPATH": f"{RAIZ / 'src'}:{RAIZ / 'scripts'}:{os.environ.get('PYTHONPATH', '')}"}
+    if casa.na_vm():
+        ambiente |= {"GDK_BACKEND": "x11", "LIBGL_ALWAYS_SOFTWARE": "1", "__EGL_VENDOR_LIBRARY_FILENAMES": tela.EGL_DO_MESA}
     aqui = str(Path(__file__).resolve())
     if cenario.nivel == "simulado":
         return (["bash", str(tela.RODAR), "--w", str(RAIZ), "--s", str(pasta), "--estado", tela.a_mesa_em_fichas(cenario.mesa),
@@ -946,7 +948,6 @@ def a_janela(cenario: Cenario, medida: str, pasta: Path) -> tuple[list[str], dic
     casa.exigir_a_vm()
     for alvo in (pasta, pasta / "mhz"):
         os.chown(alvo, casa.NUMERO, casa.NUMERO)
-    ambiente |= {"GDK_BACKEND": "x11", "LIBGL_ALWAYS_SOFTWARE": "1", "__EGL_VENDOR_LIBRARY_FILENAMES": tela.EGL_DO_MESA}
     leva = [f"{k}={v}" for k, v in ambiente.items() if k.startswith(("BANCADA_", "PYTHON", "LANG", "GDK_", "LIBGL_", "__EGL_"))]
     return (["runuser", "-u", casa.QUEM, "--", "env", f"HOME={casa.LAR}", f"XDG_RUNTIME_DIR={casa.CORRIDA}",
              f"DBUS_SESSION_BUS_ADDRESS=unix:path={casa.CORRIDA}/bus", *leva, "xvfb-run", "-a", "-s",

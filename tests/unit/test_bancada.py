@@ -937,9 +937,12 @@ def test_bancada_extra_m0m6_so_a_acordada_do_proprio_fio_conta(tmp_path: Path) -
 
 def test_bancada_extra_m0m6_a_janela_so_entra_na_maquina_pela_vm(tmp_path: Path, monkeypatch: Any) -> None:
     mesa = (Aparelho(1, "cabo"),)
+    monkeypatch.setattr(extra.casa, "na_vm", lambda: True)
+    monkeypatch.setenv("HEFESTO_PY", "/outro")
     comando, ambiente = extra.a_janela(Cenario("x", ("roteiro-3",), "simulado", mesa, ()), "letreiro", tmp_path)
+    assert ambiente["__EGL_VENDOR_LIBRARY_FILENAMES"] == extra.tela.EGL_DO_MESA
     assert comando[:2] == ["bash", str(extra.tela.RODAR)]
-    assert ambiente["BANCADA_MEDIDA"] == "letreiro"
+    assert (ambiente["BANCADA_MEDIDA"], ambiente["HEFESTO_PY"]) == ("letreiro", sys.executable)
     monkeypatch.setattr(extra.casa, "na_vm", lambda: False)
     with pytest.raises(RuntimeError, match="dentro da máquina virtual"):
         extra.a_janela(Cenario("x", ("roteiro-3",), "kernel", mesa, ()), "letreiro", tmp_path)
@@ -2630,6 +2633,14 @@ def test_tela_so_num_lar_de_mentira(monkeypatch, tmp_path):
         tela.Robo("x", tmp_path / "x.json")
 
 
+def test_casa_o_que_a_linha_de_comando_escreve_mora_no_que_a_casa_zera_entre_as_voltas():
+    zeradas = tuple(f"{casa.LAR / pasta}/" for pasta in casa.DO_LAR)
+    fora = [(arquivo.stem, dito) for arquivo in rodar.CENARIOS.glob("*.json")
+            for item in json.loads(arquivo.read_text(encoding="utf-8"))["roteiro"] if item.get("faz") == "cli.roda"
+            for dito in item["valores"].get("mais", ()) if str(dito).startswith("/") and not str(dito).startswith(zeradas)]
+    assert not fora
+
+
 def test_tela_o_lar_de_mentira_inteiro_le_o_sys_do_lar(monkeypatch, tmp_path):
     from hefesto_dualsense4unix.utils import maquina
 
@@ -2642,9 +2653,11 @@ def test_tela_o_lar_de_mentira_inteiro_le_o_sys_do_lar(monkeypatch, tmp_path):
     monkeypatch.setattr(tela, "RODAR", tmp_path / "rodar.sh")
     monkeypatch.setattr(tela.tempfile, "mkdtemp", lambda **_: str(tmp_path))
     monkeypatch.setattr(tela.subprocess, "Popen", abre)
+    monkeypatch.setenv("HEFESTO_PY", "/outro")
     with pytest.raises(OSError, match="parou aqui"):
         tela.Janela().abrir(Cenario("x", (), "simulado", (Aparelho(1, "cabo"),), ()))
     ((comando, ambiente),) = chamadas
+    assert ambiente["HEFESTO_PY"] == sys.executable
     monkeypatch.setenv(maquina.RAIZ_DO_SYS_ENV, ambiente[maquina.RAIZ_DO_SYS_ENV])
     (tmp_path / "tela" / f"lar-{comando[-1]}" / "sys/bus/pci/devices/0000:00:14.0").mkdir(parents=True)
     assert maquina.placa_daqui() is None and maquina.familias_dos_controladores_usb() == {}

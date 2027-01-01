@@ -1574,6 +1574,7 @@ class Janela:
             comando = [*self._a_pessoa(ambiente), *comando]
         elif RODAR.exists():
             rotulo = Path(self._pasta).name[-6:]
+            ambiente["HEFESTO_PY"] = sys.executable
             ambiente["HEFESTO_RAIZ_DO_SYS"] = f"{self._pasta}/tela/lar-{rotulo}/sys"
             comando = ["bash", str(RODAR), "--w", str(RAIZ), "--s", self._pasta, "--estado", a_mesa_em_fichas(cenario.mesa),
                        "--prova", aqui, rotulo]
