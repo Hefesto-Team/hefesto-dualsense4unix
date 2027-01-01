@@ -341,6 +341,13 @@
    "sairam": [
     "tests/unit/test_lancamento_do_jogo.py::test_o_fim_do_jogo_devolve_o_modo_de_antes_do_lancamento_com_um_vpad_por_controle"
    ]
+  },
+  {
+   "o_que": "duas receitas da mesma variável da rota não se somam como as DLLs",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/receitas_de_ambiente.py",
+   "de": "        elif r.variavel in VARIAVEIS_QUE_SE_SOMAM:\n",
+   "para": "        else:\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [

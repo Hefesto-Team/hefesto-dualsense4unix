@@ -1749,6 +1749,20 @@
       "de": "            descritor = os.open(self.caminho, os.O_RDONLY | os.O_NONBLOCK)\n",
       "para": "            descritor = os.open(self.caminho, os.O_RDONLY)\n",
       "antigos": []
+    },
+    {
+      "o_que": "a varredura no módulo olha o processo que carrega o módulo",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/leitor_do_estado.py",
+      "de": "            varredura = Varredura(processo_do_jogo(self.pid, modulo), str(pedido.get(\"tipo\")),\n",
+      "para": "            varredura = Varredura(processo_do_jogo(self.pid), str(pedido.get(\"tipo\")),\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a porta de mentira do kit recusa o golpe que passa do prazo do padrão",
+      "arquivo": "src/hefesto_dualsense4unix/mods/kit/hefesto_mod.py",
+      "de": "                or not 0 <= amplitude <= 1 or inicio + dura > DURACAO_MAXIMA_MS):\n",
+      "para": "                or not 0 <= amplitude <= 1):\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [
