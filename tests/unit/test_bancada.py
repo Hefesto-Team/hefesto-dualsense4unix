@@ -799,6 +799,7 @@ def test_contrato_so_a_falha_guarda_o_diario_e_mascarado(monkeypatch: Any) -> No
     ({"guarda": [CONTRATO_GUARDA], "reproduz": "X-01"}, "não anda com «reproduz»"),
     ({"guarda": [CONTRATO_GUARDA], "roteiro": [{"faz": "casa.arranca"}, {"canal": "x"}]}, "nem com «casa.arranca»"),
     ({"guarda": [CONTRATO_GUARDA], "roteiro": [{"faz": "maquina.instala"}, {"canal": "x", "morde": True}]}, "não anda com o install"),
+    ({"guarda": [CONTRATO_GUARDA], "roteiro": [{"faz": "pacote.instala"}, {"canal": "x", "morde": True}]}, "não anda com o install"),
 ])
 def test_contrato_o_cenario_com_chave_a_mais_ou_a_menos_e_recusado(
         tmp_path: Path, contrato_ficha: None, mais: dict, motivo: str) -> None:
