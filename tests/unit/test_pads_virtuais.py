@@ -6913,7 +6913,7 @@ SO_OS_DUALSENSE = "D-3012-A-LUZ-DO-CO-OP-E-SO-DOS-DUALSENSE"
 
 
 class _MesaDaCarta:
-    def __init__(self, monkeypatch, *, barramento = "usb", chega = True, segura = True):
+    def __init__(self, monkeypatch, *, barramento = "usb", chega = True, segura = "held"):
         self.ds, self.ext = id_mod.ControllerIdentityRegistry(), ExternalIdentityRegistry()
         self.ds.set_external_reserve_provider(lambda: set(self.ext.snapshot().values()))
         luz = bp.PyDualSenseController()
@@ -6940,9 +6940,9 @@ class _MesaDaCarta:
         monkeypatch.setattr(gamepad_mod, "instalar_o_p1", self._instala)
         if not chega:
             monkeypatch.setattr(coop_mod, "externos_que_ganham_virtual", lambda _fechados: {})
-        if not segura:
+        if segura != "held":
             monkeypatch.setattr(_Leitor, "set_grab", lambda leitor, _grab: setattr(
-                leitor, "grab_state", "held" if leitor.target_uniq != PRO else "pending") or True)
+                leitor, "grab_state", "held" if leitor.target_uniq != PRO else segura) or True)
         ExternalLedSync(daemon, self.ext).tick(now=0.0)
         self.ds.sync_connected([P1, P2])
 
@@ -7002,6 +7002,14 @@ def test_o_de_fora_com_a_carta_1_nasce_antes_do_p1_e_ninguem_se_recria(
                 esperado = [*esperado, *esperado[:3]]
                 assert mesa.anda(len(esperado)) == esperado, O_P1_CEDE_A_VEZ
                 mesa.mgr.sync()
+            assert not mesa.mgr.publicar_os_numeros(escrever=True), SO_OS_DUALSENSE
+            monkeypatch.setattr(mesa.mgr, "_jogo_com_a_autoridade", lambda: False)
+            mesa.mgr.desmontar_na_saida_da_frente()
+            mesa.daemon._gamepad_device = None
+            mesa.agora += 2 * coop_mod.ESPERA_PELA_ORDEM_S
+            mesa.escolhe(mascara)
+            esperado = [*esperado, *esperado[:3]]
+            assert mesa.anda(len(esperado)) == esperado, "a volta da navegação não espera de novo"
     finally:
         mesa.daemon._fio_de_nascimento.parar()
     assert mesa.nascidos == esperado
@@ -7011,9 +7019,12 @@ def test_o_de_fora_com_a_carta_1_nasce_antes_do_p1_e_ninguem_se_recria(
 
 
 @pytest.mark.usefixtures("_hermetico")
-@pytest.mark.parametrize("quem", ["não_chega", "não_segura", "recusa_o_nó", "jogo_aberto"])
+@pytest.mark.parametrize("quem", ["não_chega", "não_segura", "falha_ao_segurar", "fica_nativo",
+                                  "recusa_o_nó", "jogo_aberto"])
 def test_o_p1_nao_espera_quem_nao_vem(monkeypatch, mesa_v2, quem):
-    mesa = _MesaDaCarta(monkeypatch, chega=quem != "não_chega", segura=quem != "não_segura")
+    mesa = _MesaDaCarta(monkeypatch, chega=quem != "não_chega", segura={
+        "não_segura": "pending", "falha_ao_segurar": "failed"}.get(quem, "held"))
+    mesa.daemon._hidraw_broker_client.aceita = quem != "fica_nativo"
     monkeypatch.setattr(mesa.mgr, "_jogo_com_a_autoridade", lambda: quem == "jogo_aberto")
     tentativas: list[str] = []
     if quem == "recusa_o_nó":
