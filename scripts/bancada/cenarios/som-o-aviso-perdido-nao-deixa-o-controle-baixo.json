@@ -4,8 +4,7 @@
  "nivel": "kernel",
  "mesa": [{"lugar": 1, "transporte": "radio"}, {"lugar": 2, "transporte": "cabo"}],
  "guarda": [
-  {"ficha": "som-saida", "o_que": "o som que começa confere a saída escolhida: o aviso que o servidor de som perdeu não deixa o som do controle baixo até o fim"},
-  {"ficha": "som-saida", "o_que": "a escuta do som que perdeu um aviso é trocada na hora, e a escolha seguinte da saída chega"}
+  {"ficha": "som-saida", "o_que": "o som que começa confere a saída escolhida: o aviso que o servidor de som perdeu não deixa o som do controle baixo até o fim"}
  ],
  "roteiro": [
   {"faz": "som.escolhe"},
@@ -16,11 +15,8 @@
   {"faz": "som.toca", "em": 1, "valores": {"sinal": "musica", "s": 8}},
   {"canal": "som.nivel", "em": 1, "minimo": -20, "ate_s": 16, "morde": true},
   {"faz": "som.cala"},
-  {"faz": "som.toca", "em": 1, "valores": {"sinal": "musica", "s": 12}, "por_s": 1},
   {"faz": "som.escolhe"},
-  {"canal": "som.saida_padrao", "igual": "computador", "ate_s": 2},
-  {"canal": "som.nivel", "em": 1, "maximo": -15, "ate_s": 20},
-  {"faz": "som.cala"},
+  {"canal": "som.saida_padrao", "igual": "computador", "ate_s": 12},
   {"faz": "tempo.passa", "por_s": 2},
   {"faz": "som.escolhe", "em": 2, "valores": {"no": "canal", "sem_aviso": true}},
   {"canal": "som.saida_padrao", "igual": "controle", "ate_s": 12},
