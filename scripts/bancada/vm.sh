@@ -25,8 +25,10 @@ if [ "$ONDE" = aqui ]; then
         "${PRESA[@]}" true || { echo "vm.sh: com jogo aberto, a máquina só sobe presa aos núcleos do quatro-nucleos.sh" >&2; exit 75; }
     fi
 fi
+SSH=(ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
+export RSYNC_RSH="${SSH[*]}"
 la() {
-    [ "$ONDE" = aqui ] || exec ssh "$ONDE" "$1"
+    [ "$ONDE" = aqui ] || exec "${SSH[@]}" "$ONDE" "$1"
     cd || exit
     exec env -i HOME="$HOME" PATH="$PATH" USER="$(id -un)" LANG="${LANG:-C.UTF-8}" "${PRESA[@]}" bash -c "$1"
 }

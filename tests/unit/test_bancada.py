@@ -164,7 +164,7 @@ def _casa_a_corrida(tmp_path: Path, vng: str, raiz: str = "", teto: str = "2") -
         pasta.mkdir(parents=True)
     confere = "" if raiz == "pacote" else '[ "$1" = -c ] && exit 0; '
     for qual, corpo in {
-        "ssh": 'shift; cd "$HOME"; [ "$1" = "${1#bash}" ] && exec bash -c "$1"; exec $1', "rsync": "",
+        "ssh": 'while [ "$1" = -o ]; do shift 2; done; shift; cd "$HOME"; [ "$1" = "${1#bash}" ] && exec bash -c "$1"; exec $1', "rsync": "",
         "python3": '[ "$1" = "${1%fila.py}" ] || exec /usr/bin/python3 "$@"; [ "$3" = pip ] || { echo 3.12; exit; }; echo "$@" >> "$HOME/pip"; [ "$4" = install ] || mkdir -p "${11}"',
         "curl": 'echo outro > "$5"', "sha256sum": f'{confere}exec /usr/bin/sha256sum "$@"',
         "script": 'shift; exec bash -c "$1"',
@@ -349,6 +349,23 @@ def test_casa_quem_pede_a_maquina_e_morre_a_leva_junto(tmp_path: Path) -> None:
     pedido.communicate(timeout=10)
     assert pedido.returncode == 143
     casa.esperar(lambda: not Path("/proc", (lar / "pid").read_text().strip()).exists(), 5, "a máquina sair com quem pediu")
+
+
+@pytest.mark.parametrize(("morta", "rc"), [("flock", 75), ("bash -s", 255), ("grep -qsx", 7)])
+def test_casa_a_conexao_morta_com_o_notebook_nao_prende_a_corrida(tmp_path: Path, morta: str, rc: int) -> None:
+    lar, _, corrida = _casa_a_corrida(tmp_path, CASA_SETE)
+    duble, guarda = tmp_path / "bin/ssh", "BatchMode=yes ConnectTimeout=10 ServerAliveInterval=15 ServerAliveCountMax=4"
+    (tmp_path / "bin/rsync").write_text('#!/bin/bash\n$RSYNC_RSH pc true\n')
+    duble.write_text(f"""#!/bin/bash
+echo "$*" >> "$HOME/ssh"
+intervalo=$(grep -oP 'ServerAliveInterval=\\K\\d+' <<<"$*") vezes=$(grep -oP 'ServerAliveCountMax=\\K\\d+' <<<"$*")
+case "$*" in *"{morta}"*) sleep "$((${{intervalo:-900}} * ${{vezes:-1}} / 60))"; exit 255 ;; esac
+{duble.read_text()}""")
+    corrida["env"] |= {"BANCADA_ONDE": "pc", "BANCADA_TRAZER": str(tmp_path / "trazido")}
+    feito = subprocess.run(**corrida, check=False, timeout=12)
+    chamadas = (lar / "ssh").read_text().splitlines()
+    assert feito.returncode == rc and any(morta in x for x in chamadas), feito.stderr
+    assert [x for x in chamadas if not x.replace("-o ", "").startswith(f"{guarda} pc ")] == []
 
 
 @pytest.mark.parametrize(("onde", "jogo"), [("aqui", "0"), ("", "1")])
