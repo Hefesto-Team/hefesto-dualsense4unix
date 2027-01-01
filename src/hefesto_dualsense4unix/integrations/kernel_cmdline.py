@@ -553,7 +553,8 @@ def _relatar(escrita: Escrita, carregador: Carregador) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="kernel_cmdline.py")
     parser.add_argument(
-        "comando", choices=("ler", "escrever", "quirk-ver", "quirk-sysfs", "quirk-remover"))
+        "comando",
+        choices=("ler", "escrever", "quirk-token", "quirk-ver", "quirk-sysfs", "quirk-remover"))
     parser.add_argument("--raiz", default="/")
     parser.add_argument("--kernelstub-conf", default="")
     parser.add_argument("--grub-conf", default="")
@@ -565,6 +566,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--poe", action="append", default=[])
     parser.add_argument("--ensaio", action="store_true")
     args = parser.parse_args(argv)
+    if args.comando == "quirk-token":
+        print(_token_do_hefesto())
+        return 0
     lugares = _lugares_do_argv(args)
     proc = Path(args.proc_cmdline) if args.proc_cmdline else lugares.raiz / "proc/cmdline"
     if args.comando == "quirk-remover":
@@ -611,9 +615,13 @@ def _gravar_o_sysfs(lugares: Lugares, atual: str, novo: str | None, de_vez: bool
     return 0
 
 
+def _token_do_hefesto() -> str:
+    return f"{QUIRKS_PARAM}=" + ",".join(HEFESTO_QUIRK_IDS)
+
+
 def _ver_o_quirk(lugares: Lugares, proc: Path, por_no_sysfs: bool) -> int:
     rc = 0
-    token = f"{QUIRKS_PARAM}=" + ",".join(HEFESTO_QUIRK_IDS)
+    token = _token_do_hefesto()
     try:
         carregador = ler_o_carregador(lugares)
     except (OSError, ValueError) as erro:

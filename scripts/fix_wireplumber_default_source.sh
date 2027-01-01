@@ -501,10 +501,29 @@ unmute_dualsense_routes() {
     log "mute persistido do DualSense removido (backup em ${rotas}.hefesto.bak)"
 }
 
+_quirk_do_produto() {
+    local py fonte="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/kernel_cmdline.py"
+    if [[ -f "${fonte}" ]]; then
+        python3 -I "${fonte}" quirk-token 2>/dev/null
+        return
+    fi
+    for py in "${HOME}/.local/share/hefesto-dualsense4unix/venv/bin/python" \
+              "/opt/hefesto-dualsense4unix/venv/bin/python" python3; do
+        "${py}" -m hefesto_dualsense4unix.integrations.kernel_cmdline quirk-token 2>/dev/null && return
+    done
+    return 1
+}
+
 cura_do_storm_ativa() {
-    { grep -q "ignore_ctl_error" /sys/module/snd_usb_audio/parameters/quirk_flags 2>/dev/null \
-        || [[ -f /etc/modprobe.d/hefesto-dualsense-storm.conf ]]; } \
-        && grep -q "054c:0ce6:gn" /sys/module/usbcore/parameters/quirks 2>/dev/null
+    local token vivos id modulos="${HEFESTO_SYS_MODULE:-/sys/module}"
+    grep -q "ignore_ctl_error" "${modulos}/snd_usb_audio/parameters/quirk_flags" 2>/dev/null \
+        || [[ -f /etc/modprobe.d/hefesto-dualsense-storm.conf ]] || return 1
+    token="$(_quirk_do_produto)" || return 2
+    vivos=",$(cat "${modulos}/usbcore/parameters/quirks" 2>/dev/null || true),"
+    local IFS=,
+    for id in ${token#*=}; do
+        [[ "${vivos}" == *",${id},"* ]] || return 1
+    done
 }
 
 _arma_dropins_do_mic() {
@@ -575,7 +594,11 @@ enable_mic_dualsense() {
     else
         _marca_do_gesto_gravar "enable-mic" || true
     fi
-    if ! cura_do_storm_ativa; then
+    local cura=0
+    cura_do_storm_ativa || cura=$?
+    if [[ "${cura}" -eq 2 ]]; then
+        log "não consegui conferir o usbcore.quirks do Hefesto (o kernel_cmdline.py não respondeu)"
+    elif [[ "${cura}" -ne 0 ]]; then
         printf '[wp-fix] AVISO: ligar o mic do DualSense SEM a cura do snd_usb_audio e o usbcore.quirks do Hefesto pode REABRIR o storm -71 (o controle cai no meio do jogo).\n' >&2
         printf '[wp-fix]        fix: rode o install (passos 3c e 3e-quirk; vale no próximo replug, sem reiniciar).\n' >&2
     fi
