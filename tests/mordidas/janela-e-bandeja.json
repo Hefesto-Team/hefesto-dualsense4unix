@@ -1,7 +1,7 @@
 {
  "teto_de_letras": {
-  "valor": 76067,
-  "porque": "o pedido de menos movimento e o texto grande do sistema ganharam as réguas deles (25/12/2026); a régua das animações da Experimental e a do giro da espera sem o cairo entram no mesmo dia; a do giro fatia só os três bytes de cada ponto (30/12/2026); a régua do tremor do sensor parado e a que varre as 14 páginas atrás de animação sem fim e de pedido de quadro entram em 31/12/2026: 76067 letras"
+  "valor": 79463,
+  "porque": "o pedido de menos movimento e o texto grande do sistema ganharam as réguas deles (25/12/2026); a régua das animações da Experimental e a do giro da espera sem o cairo entram no mesmo dia; a do giro fatia só os três bytes de cada ponto (30/12/2026); a régua do tremor do sensor parado e a que varre as 14 páginas atrás de animação sem fim e de pedido de quadro entram em 31/12/2026, com a da idade, da conta e do analógico solto que o serviço de verdade manda: 79463 letras"
  },
  "mordidas": [
   {
@@ -849,6 +849,90 @@
    "arquivo": "src/hefesto_dualsense4unix/interface/aba08.py",
    "de": "    window.__hefLetreiro = true;\n",
    "para": "    window.__hefLetreiro = true;\n    (function quadro(){ requestAnimationFrame(quadro); })();\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a idade e a conta do serviço de verdade voltam a repintar a tela dez vezes por segundo",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "    if chave in SO_ANDAM or chave.endswith(SO_SOMAM):\n        return TREMEU\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "a idade do detector de janela repinta toda página a cada leitura",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "\"ha_s\", \"window_detect_useful_age_sec\", \"motion_hz\"",
+   "para": "\"ha_s\", \"motion_hz\"",
+   "antigos": []
+  },
+  {
+   "o_que": "a idade do relato de vibração repinta toda página a cada leitura",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "    \"ha_s\", \"window_detect_useful_age_sec\"",
+   "para": "    \"window_detect_useful_age_sec\"",
+   "antigos": []
+  },
+  {
+   "o_que": "a conta do movimento entregue ao jogo repinta toda página a cada leitura",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "SO_SOMAM = (\"_count\", \"_forwards\", \"_replicas\")",
+   "para": "SO_SOMAM = (\"_count\", \"_replicas\")",
+   "antigos": []
+  },
+  {
+   "o_que": "a luz que o jogo escreve a cada quadro repinta toda página a cada leitura",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "SO_SOMAM = (\"_count\", \"_forwards\", \"_replicas\")",
+   "para": "SO_SOMAM = (\"_forwards\",)",
+   "antigos": []
+  },
+  {
+   "o_que": "o pedido de vibração que o jogo repete repinta toda página a cada leitura",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": ", \"plays\", \"nao_nulos\", \"paradas\"})",
+   "para": "})",
+   "antigos": []
+  },
+  {
+   "o_que": "a vibração que chega ao motor espera o segundo para aparecer",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "        return TREMEU if agora > antes else MUDOU\n",
+   "para": "        return TREMEU\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a idade do motor repinta a tela dez vezes por segundo",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "        return TREMEU if agora > antes else MUDOU\n",
+   "para": "        return MUDOU\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o chiado do analógico solto repinta a tela dez vezes por segundo",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "\"accel\": 0.02, **dict.fromkeys((\"lx\", \"ly\", \"rx\", \"ry\"), 2)}",
+   "para": "\"accel\": 0.02}",
+   "antigos": []
+  },
+  {
+   "o_que": "a luz amarela da Experimental pisca lisa e redesenha a janela sem parar",
+   "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
+   "de": "mj-piscar 1.2s steps(6) infinite",
+   "para": "mj-piscar 1.2s ease-in-out infinite",
+   "antigos": []
+  },
+  {
+   "o_que": "a onda da vibração da Experimental desliza lisa e redesenha a janela sem parar",
+   "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
+   "de": "mj-correr 1.4s steps(18) infinite",
+   "para": "mj-correr 1.4s linear infinite",
+   "antigos": []
+  },
+  {
+   "o_que": "o que está em curso na Experimental pulsa liso e redesenha a janela sem parar",
+   "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
+   "de": "mj-pulso 1.2s steps(6) infinite",
+   "para": "mj-pulso 1.2s ease-in-out infinite",
    "antigos": []
   }
  ]

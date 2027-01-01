@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import asyncio
+import gzip
 import hashlib
 import io
+import itertools
 import os
 import pwd
 import re
@@ -417,7 +419,7 @@ def test_o_que_muda_de_verdade_aparece_na_mesma_leitura(jogador):
     lento = _na_mao(jogador)["inputs"]
     for mudou in ({"inputs": {**lento, "gyro": {"x": 2.1, "y": 0.0, "z": 0.0}}},
                   {"inputs": {**lento, "accel": {"x": 0.0, "y": 0.96, "z": 0.1}}},
-                  {"inputs": {**lento, "buttons": ["cross"]}}, {"inputs": {**lento, "lx": 129}},
+                  {"inputs": {**lento, "buttons": ["cross"]}}, {"inputs": {**lento, "lx": 131}},
                   {"hz_movimento": 0.0}, {"hz_movimento": None}, {"hz_voz": 50.0}):
         ler = _leitor_no_relogio()
         mesa = [_na_mao(n) for n in JOGADORES]
@@ -427,8 +429,72 @@ def test_o_que_muda_de_verdade_aparece_na_mesma_leitura(jogador):
 
 
 def test_o_tremor_da_tela_tem_a_faixa_do_que_a_porta_manda():
-    assert hv.FAIXA_DO_TREMOR == {"gyro": modulo_da_porta.FAIXA_MORTA_DO_GIRO,
-                                  "accel": modulo_da_porta.FAIXA_MORTA_DA_ACEL}
+    assert {
+        "gyro": modulo_da_porta.FAIXA_MORTA_DO_GIRO, "accel": modulo_da_porta.FAIXA_MORTA_DA_ACEL,
+        **dict.fromkeys(("lx", "ly", "rx", "ry"), modulo_da_porta.FAIXA_MORTA_DO_EIXO)} == hv.FAIXA_DO_TREMOR
+
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+
+
+def _geracoes(estados):
+    agora, lido = [100.0], [None]
+    leitor = hv.LeitorDoEstado(lambda: lido[0], declarar_foco=lambda _a: {}, relogio=lambda: agora[0])
+    vistas = []
+    for lido[0] in estados:
+        leitor._uma_leitura()
+        vistas.append(leitor.ultimo()[2])
+        agora[0] += 0.1
+    return vistas[-1] - vistas[0]
+
+
+def _o_servico_com_o_jogo(volta, o_que):
+    st = json.loads((FIXTURES / "state_full_quatro_controles.json").read_text(encoding="utf-8"))
+    idade, relatos = round(0.1 * volta, 1), 25 * volta
+    st["gamepad_emulation"]["filas_do_gadget"] = [{"fundura": volta % 2, "idade_ms": 0.7 * (volta % 2)}]
+    st["window_detect_useful_age_sec"] = idade
+    st["rumble_ff"].update(dict.fromkeys(("plays", "nao_nulos", "paradas"), 6 * volta))
+    for pad in st["rumble_ff"]["per_vpad"]:
+        pad["visto_ha_s"] = {k: v + idade for k, v in pad["visto_ha_s"].items()}
+        pad.update(rumble_no_fisico_ha_s=5.0 + idade, motion_forwards=relatos, motion_hz=240.0 + volta % 7,
+                   motion_amostras={"lidos": relatos}, reports_perdidos=volta, reports_estragados=volta)
+        pad.update(dict.fromkeys(("output_count", "ff_parada_sdl_count", "lightbar_replicas"), 6 * volta))
+        for relato in pad["ff_ultimos_reports"]:
+            relato["ha_s"] += idade
+    so_este = json.loads((FIXTURES / "state_full_quatro_controles.json").read_text(encoding="utf-8"))
+    if o_que == "tudo":
+        return st
+    if o_que in st:
+        return {**so_este, o_que: st[o_que]}
+    if o_que in st["rumble_ff"]:
+        return {**so_este, "rumble_ff": {**so_este["rumble_ff"], o_que: st["rumble_ff"][o_que]}}
+    for pad, andou in zip(so_este["rumble_ff"]["per_vpad"], st["rumble_ff"]["per_vpad"], strict=True):
+        pad[o_que] = andou[o_que]
+    return so_este
+
+
+@pytest.mark.parametrize(("o_que", "novas"), [
+    ("tudo", 4), ("visto_ha_s", 0), ("ff_ultimos_reports", 4), ("rumble_no_fisico_ha_s", 4),
+    ("motion_forwards", 4), ("motion_hz", 4), ("motion_amostras", 4), ("reports_perdidos", 4),
+    ("reports_estragados", 4), ("window_detect_useful_age_sec", 4), ("gamepad_emulation", 4),
+    ("output_count", 4), ("ff_parada_sdl_count", 4), ("lightbar_replicas", 4), ("plays", 4),
+    ("nao_nulos", 4), ("paradas", 4)])
+def test_a_idade_e_a_conta_que_o_servico_soma_nao_repintam_a_cada_leitura(o_que, novas):
+    assert _geracoes([_o_servico_com_o_jogo(v, o_que) for v in range(50)]) in (novas, novas + bool(novas))
+
+
+def test_o_analogico_solto_do_aparelho_gravado_nao_repinta_a_cada_leitura():
+    with gzip.open(FIXTURES / "hid_capture_usb.bin", "rt", encoding="utf-8") as gravado:
+        relatos = [json.loads(linha) for linha in gravado][1:]
+    solto = [{e: r[e] for e in ("lx", "ly", "rx", "ry")} for r in relatos if r["lx"] in (121, 122)]
+    assert sum(a != b for a, b in itertools.pairwise(solto)) > 200
+    assert 0 < _geracoes([{"controllers": [{"inputs": s}]} for s in solto]) <= len(solto) / 10
+
+
+def test_a_vibracao_que_chega_ao_motor_aparece_na_mesma_leitura():
+    idades = [None, 0.1, 0.2, 0.3, 0.1, None]
+    estados = [{"rumble_ff": {"per_vpad": [{"rumble_no_fisico_ha_s": i}]}} for i in idades]
+    assert [_geracoes(par) for par in itertools.pairwise(estados)] == [1, 0, 0, 1, 1]
 
 
 @pytest.mark.parametrize("muda", ["ponte", "bateria", "carga"])

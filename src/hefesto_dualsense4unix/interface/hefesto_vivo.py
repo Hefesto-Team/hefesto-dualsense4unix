@@ -1926,7 +1926,12 @@ class FolgaDoServicoMudo:
 RENOVAR_O_FOCO_S = 0.4
 SO_ENVELHECEM = ("visto_ha_s",)
 OS_HZ = ("hz", "hz_movimento", "hz_voz", "hz_por_controle")
-FAIXA_DO_TREMOR = {"gyro": 2.0, "accel": 0.02}
+SO_ANDAM = frozenset({
+    "ha_s", "window_detect_useful_age_sec", "motion_hz", "motion_amostras", "reports_perdidos",
+    "reports_estragados", "filas_do_gadget", "plays", "nao_nulos", "paradas"})
+SO_SOMAM = ("_count", "_forwards", "_replicas")
+IDADE_DO_MOTOR = "rumble_no_fisico_ha_s"
+FAIXA_DO_TREMOR = {"gyro": 2.0, "accel": 0.02, **dict.fromkeys(("lx", "ly", "rx", "ry"), 2)}
 NADA_MUDOU, TREMEU, MUDOU = range(3)
 SEGUNDOS_DA_MESA_SEM_FOCO = 5.0
 
@@ -1959,6 +1964,10 @@ def o_que_a_janela_parada_repinta(st: Any) -> tuple[Any, ...]:
 def _quanto_mudou(antes: Any, agora: Any, chave: str = "") -> int:
     if antes == agora or chave in SO_ENVELHECEM:
         return NADA_MUDOU
+    if chave in SO_ANDAM or chave.endswith(SO_SOMAM):
+        return TREMEU
+    if chave == IDADE_DO_MOTOR and None not in (antes, agora):
+        return TREMEU if agora > antes else MUDOU
     if chave in OS_HZ:
         return MUDOU if bool(antes) != bool(agora) or None in (antes, agora) else TREMEU
     if isinstance(antes, dict) and isinstance(agora, dict) and antes.keys() == agora.keys():
