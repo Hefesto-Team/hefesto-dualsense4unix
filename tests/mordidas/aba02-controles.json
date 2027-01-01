@@ -448,6 +448,13 @@
       "de": "grava=\"roda um cenário da bancada neste computador\", ",
       "para": "",
       "antigos": []
+    },
+    {
+      "o_que": "o Gravar roteiro consta entre os que mexem na máquina",
+      "arquivo": "src/hefesto_dualsense4unix/interface/pacotes/a13_mapa_do_controle_tripode.py",
+      "de": "\"tripode-gravar\", grava=\"grava o roteiro num arquivo que o usuário escolhe\")",
+      "para": "\"tripode-gravar\")",
+      "antigos": []
     }
   ],
   "nao_mordem": [],
