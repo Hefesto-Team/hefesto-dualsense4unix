@@ -434,7 +434,8 @@ def test_a_ponte_do_radio_descansa_no_silencio_e_o_som_que_chega_sai_inteiro(
             assert saiu in bytes(gravador.lido)
             time.sleep(0.9)
             assert _leituras_em(gravador, 1.0) < 40
-        monkeypatch.setattr(af, "GUARDA_DO_REPOUSO_S", 5.0)
+        for guarda in ("GUARDA_DO_REPOUSO_S", "GUARDA_COM_A_HAPTICA_NA_PONTE_S"):
+            monkeypatch.setattr(af, guarda, 5.0)
         time.sleep(0.5)
         pedido = bomba.pedir_a_troca_da_haptica(outro.fonte)
         assert pedido[1].wait(2.0)
