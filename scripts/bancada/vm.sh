@@ -59,8 +59,10 @@ if [ ! -d "$PACOTES" ]; then
     chmod 755 "$NOVO"
     mv -T "$NOVO" "$PACOTES" 2>/dev/null || rm -rf "$NOVO"
 fi
-coproc VEZ { la "mkdir -p $LA && exec 9> $LA.vez && flock -w ${BANCADA_VEZ_S:-900} 9 && echo minha && cat"; }
-read -r _ <&"${VEZ[0]}" || { echo "vm.sh: outra corrida desta pasta não saiu" >&2; exit 75; }
+coproc VEZ { la "mkdir -p $LA && exec 9> $LA.vez && { flock -w ${BANCADA_VEZ_S:-900} 9 || { echo ocupada; exit 75; }; } && echo minha && cat"; }
+read -r DITO <&"${VEZ[0]}" || DITO=
+[ "$DITO" != ocupada ] || { echo "vm.sh: outra corrida desta pasta não saiu" >&2; exit 75; }
+[ "$DITO" = minha ] || { echo "vm.sh: $ONDE não respondeu ao pedido da vez; nada rodou" >&2; exit 75; }
 (la "[ ! -L $LA ] && [ -z \"\$(find $LA -maxdepth 1 -type l)\" ]") \
     || { echo "vm.sh: há um atalho simbólico na pasta do bloco em $ONDE; nada rodou" >&2; exit 78; }
 rsync -a --delete --exclude .git --exclude __pycache__ --exclude .venv --exclude /saida-da-vm "$PASTA/" "$LONGE$LA/arvore/"
@@ -180,8 +182,13 @@ PONTA=$!
 wait "$PONTA" || RC=$?
 if [ -n "${BANCADA_TRAZER:-}" ]; then
     mkdir -p "$BANCADA_TRAZER"
-    if (la "grep -qsx $$ $LA.saida/de-quem"); then
-        rsync -rt --no-links "$LONGE$LA.saida/" "$LONGE$LA/kernel.txt" "$BANCADA_TRAZER/" || echo "vm.sh: a saída não veio de $ONDE" >&2
-    else echo "vm.sh: a saída que está em $ONDE é de outra corrida; não veio" >&2; fi
+    DONA=0
+    (la "grep -qsx $$ $LA.saida/de-quem") || DONA=$?
+    [ "$DONA" != 0 ] || rsync -rt --no-links "$LONGE$LA.saida/" "$LONGE$LA/kernel.txt" "$BANCADA_TRAZER/" || DONA=255
+    case $DONA in
+        0) ;;
+        255) echo "vm.sh: a saída não veio de $ONDE" >&2 ;;
+        *) echo "vm.sh: a saída que está em $ONDE é de outra corrida; não veio" >&2 ;;
+    esac
 fi
 exit "$RC"

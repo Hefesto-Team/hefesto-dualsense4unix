@@ -195,6 +195,7 @@ def test_casa_a_maquina_so_escreve_na_saida_e_morre_no_teto(tmp_path: Path, vng:
     feito = subprocess.run(**corrida, check=False, timeout=20)
     os.close(trava)
     assert (feito.returncode, feito.stdout) == (rc, ""), feito.stderr
+    assert ("outra corrida desta pasta" in feito.stderr) is (raiz == "vez")
     rodou = rc in (0, 7, 124)
     assert (lar / "pedido").exists() is rodou
     assert bool(list(bloco.parent.glob("pacotes/*"))) is (raiz != "pacote")
@@ -351,8 +352,10 @@ def test_casa_quem_pede_a_maquina_e_morre_a_leva_junto(tmp_path: Path) -> None:
     casa.esperar(lambda: not Path("/proc", (lar / "pid").read_text().strip()).exists(), 5, "a máquina sair com quem pediu")
 
 
-@pytest.mark.parametrize(("morta", "rc"), [("flock", 75), ("bash -s", 255), ("grep -qsx", 7)])
-def test_casa_a_conexao_morta_com_o_notebook_nao_prende_a_corrida(tmp_path: Path, morta: str, rc: int) -> None:
+@pytest.mark.parametrize(("morta", "rc", "diz"), [
+    ("flock", 75, "pc não respondeu ao pedido da vez; nada rodou"), ("bash -s", 255, "é de outra corrida; não veio"),
+    ("grep -qsx", 7, "a saída não veio de pc")])
+def test_casa_a_conexao_morta_com_o_notebook_nao_prende_a_corrida(tmp_path: Path, morta: str, rc: int, diz: str) -> None:
     lar, _, corrida = _casa_a_corrida(tmp_path, CASA_SETE)
     duble, guarda = tmp_path / "bin/ssh", "BatchMode=yes ConnectTimeout=10 ServerAliveInterval=15 ServerAliveCountMax=4"
     (tmp_path / "bin/rsync").write_text('#!/bin/bash\n$RSYNC_RSH pc true\n')
@@ -365,6 +368,7 @@ case "$*" in *"{morta}"*) sleep "$((${{intervalo:-900}} * ${{vezes:-1}} / 60))";
     feito = subprocess.run(**corrida, check=False, timeout=12)
     chamadas = (lar / "ssh").read_text().splitlines()
     assert feito.returncode == rc and any(morta in x for x in chamadas), feito.stderr
+    assert feito.stderr.strip().endswith(diz)
     assert [x for x in chamadas if not x.replace("-o ", "").startswith(f"{guarda} pc ")] == []
 
 
