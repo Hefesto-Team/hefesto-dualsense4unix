@@ -934,6 +934,82 @@
    "de": "mj-pulso 1.2s steps(6) infinite",
    "para": "mj-pulso 1.2s ease-in-out infinite",
    "antigos": []
+  },
+  {
+   "o_que": "a Experimental segue se mexendo quando o sistema pede menos movimento",
+   "arquivo": "src/hefesto_dualsense4unix/interface/experimental/experimental.css",
+   "de": "@media (prefers-reduced-motion:no-preference) {\n",
+   "para": "@media all {\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a janela volta a pintar pela placa",
+   "arquivo": "src/hefesto_dualsense4unix/interface/abrir.py",
+   "de": "    pintar_pelo_processador(os.environ)\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o piloto que é instrumento sobe na sessão de verdade",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "    if instrumento:\n        recusar_a_sessao_de_verdade()\n",
+   "para": "",
+   "antigos": []
+  },
+  {
+   "o_que": "o atalho e a barra no fim passam pela guarda da sessão de verdade",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "pathlib.Path(valor).resolve() == pathlib.Path(de_verdade).resolve()",
+   "para": "valor == de_verdade",
+   "antigos": []
+  },
+  {
+   "o_que": "a guarda da sessão de verdade não vê o ambiente sem o runtime",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "(ambiente.get(\"XDG_RUNTIME_DIR\") or \"\").strip() or da_sessao, da_sessao)",
+   "para": "(ambiente.get(\"XDG_RUNTIME_DIR\") or \"\").strip(), da_sessao)",
+   "antigos": []
+  },
+  {
+   "o_que": "sem foco, a vaga do som que sobe não repinta a janela",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "    return (a_mesa_do_estado(st), as_pontes_do_estado(st))\n",
+   "para": "    return (a_mesa_do_estado(st),)\n",
+   "antigos": []
+  },
+  {
+   "o_que": "sem foco, a bateria e a carga que mudam não repintam a janela",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "str(c.get(\"transport\") or \"\"), c.get(\"battery_pct\"), str(c.get(\"battery_state\") or \"\"))\n",
+   "para": "str(c.get(\"transport\") or \"\"))\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a mesa com controle sem endereço derruba o leitor",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "         for c in controles if isinstance(c, dict)), key=repr))\n",
+   "para": "         for c in controles if isinstance(c, dict))))\n",
+   "antigos": []
+  },
+  {
+   "o_que": "sem foco, a janela não relê a mesa",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "                if not self._acordar.wait(SEGUNDOS_DA_MESA_SEM_FOCO):\n                    self._ler_a_mesa_e_avisar()\n                    continue\n",
+   "para": "                self._acordar.wait()\n",
+   "antigos": []
+  },
+  {
+   "o_que": "a janela parada não repinta com a mesa nova",
+   "arquivo": "src/hefesto_dualsense4unix/interface/hefesto_vivo.py",
+   "de": "            if self._estado_vivo.ultimo()[2] != self._geracao_vista:\n                self._repouso_pintado = False\n                self._tiques_em_repouso = 0\n                _armar_o_tique(self)\n",
+   "para": "",
+   "antigos": []
+  }
+ ],
+ "nao_mordem": [
+  {
+   "arquivo": "tests/unit/test_janela_e_bandeja.py::test_a_janela_pinta_pelo_processador_e_respeita_a_escolha_de_fora",
+   "porque": "a única linha que a cura 4fc0c280c5 pôs no produto foi reescrita em 5ce6afff71, que marca o ajuste como posto pelo pacote, e não sobra nenhuma da primeira a arrancar; o teste morde a linha de hoje, na mordida «a janela volta a pintar pela placa» desta ficha"
   }
  ]
 }
