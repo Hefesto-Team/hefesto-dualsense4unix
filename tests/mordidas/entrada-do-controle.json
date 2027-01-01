@@ -21,8 +21,8 @@
   {
    "o_que": "quem lê as entradas pela porta não segura o leitor de movimento nem o de toque",
    "arquivo": "src/hefesto_dualsense4unix/daemon/sensor_hub.py",
-   "de": "                \"motion\": vivos_sensores | desligados,\n                \"touchpad\": vivos_sensores | segurados | do_toque | vivos_dedos,\n",
-   "para": "                \"motion\": vivos_sensores | desligados | vivos_entradas,\n                \"touchpad\": vivos_sensores | segurados | do_toque | vivos_dedos | vivos_entradas,\n",
+   "de": "                \"motion\": vivos_sensores | vivos_da_tela | desligados,\n                \"touchpad\": (\n                    vivos_sensores | vivos_da_tela | segurados | do_toque | vivos_dedos\n",
+   "para": "                \"motion\": vivos_sensores | vivos_da_tela | desligados | vivos_entradas,\n                \"touchpad\": (\n                    vivos_sensores | vivos_da_tela | segurados | do_toque | vivos_dedos | vivos_entradas\n",
    "antigos": [
     "tests/unit/test_a_porta_fala_os_botoes_no_nativo.py"
    ]
