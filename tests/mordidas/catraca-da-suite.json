@@ -515,7 +515,7 @@
   },
   {
    "arquivo": "tests/unit/test_catraca_da_suite.py::test_a_segunda_volta_acha_o_parametrizado_de_id_com_espaco_e_acento",
-   "porque": "a linha que a cura 1c77592867 pôs foi reescrita pela 545ace2c16, que somou o -a e o arquivo por lote, e não sobra nenhuma linha da primeira a arrancar; o teste morde a linha de hoje, na mordida «a segunda volta do lote acha o teste parametrizado de id com espaço ou acento» desta ficha"
+   "porque": "a linha que a cura 1c77592867 pôs foi reescrita pela 545ace2c16, que somou o -a do grep, e não sobra nenhuma linha da primeira a arrancar; o teste morde a linha de hoje, na mordida «a segunda volta do lote acha o teste parametrizado de id com espaço ou acento» desta ficha"
   }
  ],
  "teto_de_letras": {
