@@ -223,19 +223,12 @@
       "de": "    lado = SELO_DO_LUGAR.get(face) or face.removesuffix(SUFIXO_DO_LADO).strip()\n",
       "para": "    lado = face.removesuffix(SUFIXO_DO_LADO).strip()\n",
       "antigos": []
-    },
-    {
-      "o_que": "a aba que espera os Primeiros passos não leva filtro, que prende a memória da placa",
-      "arquivo": "src/hefesto_dualsense4unix/interface/aba01.py",
-      "de": "> .quadro{position:relative;pointer-events:none;user-select:none}",
-      "para": "> .quadro{position:relative;filter:grayscale(1);pointer-events:none;user-select:none}",
-      "antigos": []
     }
   ],
   "nao_mordem": [
     {
       "arquivo": "tests/unit/test_aba01_jogar.py::test_o_apagado_da_espera_nao_prende_a_memoria_da_placa",
-      "porque": "nenhuma linha que a cura 07cac783ba pôs segue no HEAD: o filtro por SVG que ela trouxe saiu em c7c78218ab, que deixou a aba em espera sem filtro nenhum; a mordida «a aba que espera os Primeiros passos não leva filtro, que prende a memória da placa» morde este teste pela linha de hoje"
+      "porque": "nenhuma linha que a cura 07cac783ba pôs segue no HEAD: o filtro por SVG que ela trouxe saiu em c7c78218ab, que deixou a aba em espera sem filtro nenhum; a mordida «o apagado da espera volta ao grayscale(), que prende a memória da placa» morde este teste pela linha de hoje"
     }
   ]
 }
