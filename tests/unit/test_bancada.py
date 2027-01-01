@@ -538,20 +538,20 @@ def test_contrato_a_espera_para_quando_chega_e_a_ausencia_espera_tudo() -> None:
 
 def test_contrato_a_ausencia_so_vale_no_lugar_que_o_olho_ja_viu() -> None:
     class SoOLugarUm(_ContratoOlho):
-        def ler(self, canal: str, em: int | None, desde: float) -> list[Leitura]:
+        def ler(self, canal, em, desde):
             return [Leitura(canal, 1, "x", desde, {"fio": "usb"})] if em in (None, 1) else []
 
-    def juizos(*esperas: Espera) -> list[str]:
+    def juizos(*esperas):
         olho = SoOLugarUm()
         return [j.estado for j in rodar.Ensaio(_contrato_cena(*esperas), rodar.Pecas([], [olho]), lambda: olho.agora, olho.dormir).rodar()]
 
     vi, nao_veio, em_nenhum = Espera("jogo.botao", 1), Espera("jogo.botao", 2, ausente=True), Espera("jogo.botao", igual="y", ausente=True)
     assert juizos(vi, nao_veio) == [PASSOU, NAO_MEDIDO]
+    assert _contrato_faz(_contrato_cena(nao_veio), _ContratoMao()).porque.endswith("no lugar 2")
     assert juizos(nao_veio, vi) == [NAO_MEDIDO, PASSOU]
     assert juizos(vi, em_nenhum) == [PASSOU, PASSOU]
     for quem in (1, None):
-        outro_fio, sem_o_campo = (Espera("jogo.botao", quem, ausente=True, campos={c: "bt"}) for c in ("fio", "foi"))
-        assert juizos(outro_fio, sem_o_campo) == [PASSOU, NAO_MEDIDO]
+        assert juizos(*(Espera("jogo.botao", quem, ausente=True, campos={c: "bt"}) for c in ("fio", "foi"))) == [PASSOU, NAO_MEDIDO]
 
 
 @pytest.mark.parametrize(("roteiro", "mao", "motivo"), [

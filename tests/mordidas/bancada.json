@@ -2605,6 +2605,13 @@
    "de": "        255) echo \"vm.sh: a saída não veio de $ONDE\" >&2 ;;\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "o motivo da ausência não medida não diz o lugar que o olho não viu",
+   "arquivo": "scripts/bancada/rodar.py",
+   "de": "            porque = \"o canal nunca viu nada neste cenário\" + (f\" no lugar {em}\" if em is not None else \"\")\n",
+   "para": "            porque = \"o canal nunca viu nada neste cenário\"\n",
+   "antigos": []
   }
  ],
  "teto_de_letras": {
