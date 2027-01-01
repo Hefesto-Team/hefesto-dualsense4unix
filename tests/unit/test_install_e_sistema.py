@@ -10349,10 +10349,12 @@ def test_o_comando_da_prova_diz_nao_medido_sem_versao_guardada(lar, capsys):
     assert capsys.readouterr().out == "não medido: sem versão anterior guardada\n"
 
 
-def test_a_linha_de_base_sai_da_unidade_e_dos_contadores_do_servico():
+def test_a_linha_de_base_sai_da_unidade_e_dos_contadores_do_servico(monkeypatch):
+    monkeypatch.setattr(prova, "time", SimpleNamespace(monotonic=lambda: 40000.0))
+
     def _systemctl(args, *, prazo):
         assert args[0] == "show" and prazo
-        subida = round((time.monotonic() - 36000) * 1e6)
+        subida = round((40000.0 - 36000) * 1e6)
         return SimpleNamespace(stdout=f"ActiveState=active\nResult=success\nNRestarts=2\n"
                                       f"ActiveEnterTimestampMonotonic={subida}\n")
 

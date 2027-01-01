@@ -18,7 +18,7 @@
 "tests/unit/test_extensoes.py","extensoes",23319,1056,"extensoes",19,"janela-e-bandeja",16,"area"
 "tests/unit/test_gatilho_e_luz.py","gatilho-e-luz",8686,450,"gatilho-e-luz",15,"pads-virtuais",8,"area"
 "tests/unit/test_haptica_e_vibracao.py","haptica-e-vibracao",10022,427,"haptica-e-vibracao",18,"som-saida",8,"area"
-"tests/unit/test_install_e_sistema.py","install-e-sistema",10627,523,"install-e-sistema",28,"memoria-e-utilitarios",11,"area"
+"tests/unit/test_install_e_sistema.py","install-e-sistema",10629,523,"install-e-sistema",28,"memoria-e-utilitarios",11,"area"
 "tests/unit/test_ipc_e_linha_de_comando.py","ipc-e-linha-de-comando",3819,199,"extensoes",17,"ipc-e-linha-de-comando",12,"area"
 "tests/unit/test_janela_e_bandeja.py","janela-e-bandeja",1714,88,"janela-e-bandeja",29,"extensoes",17,"area"
 "tests/unit/test_jogo_em_cena.py","jogo-em-cena",3280,183,"jogo-em-cena",12,"perfis",4,"area"
