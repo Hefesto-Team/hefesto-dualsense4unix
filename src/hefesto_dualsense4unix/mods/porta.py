@@ -3696,7 +3696,7 @@ def controles_no_servico(daemon: Any) -> Controles:
             cor = cor_do_plastico_no_servico(daemon, uniq)
             jogador = _jogador_de(daemon, uniq)
             forte = luz_forte_no_servico(daemon, uniq, jogador)
-            modelo = getattr(_de_fabrica_no_servico(daemon, uniq), "modelo", None)
+            modelo = modelo_no_servico(daemon, uniq)
             return {"uniq": uniq, "jogador": jogador,
                     **({"cor": cor} if cor else {}),
                     **({"modelo": modelo} if modelo else {}),
@@ -3759,9 +3759,9 @@ def numeros_do_plastico(nome: str) -> dict[str, Any]:
     return {**({"luz": list(luz)} if luz is not None else {}), **({"tom": tom} if tom else {})}
 
 
-def _de_fabrica_no_servico(daemon: Any, uniq: str) -> Any:
-    ler = getattr(getattr(daemon, "identity_registry", None), "identidade_de_fabrica", None)
-    return ler(uniq) if callable(ler) else None
+def modelo_no_servico(daemon: Any, uniq: str) -> str:
+    ler = getattr(getattr(daemon, "identity_registry", None), "modelo_de_fabrica", None)
+    return str(ler(uniq) or "") if callable(ler) else ""
 
 
 def cor_do_plastico_no_servico(daemon: Any, uniq: str) -> str:
@@ -3770,7 +3770,10 @@ def cor_do_plastico_no_servico(daemon: Any, uniq: str) -> str:
     declarado = getattr(declaracao, "cor", None)
     if isinstance(declarado, str) and declarado.strip():
         return declarado.strip()
-    nome = getattr(getattr(_de_fabrica_no_servico(daemon, uniq), "cor", None), "nome", None)
+    registro = getattr(daemon, "identity_registry", None)
+    ler = getattr(registro, "identidade_de_fabrica", None)
+    achado = ler(uniq) if callable(ler) else None
+    nome = getattr(getattr(achado, "cor", None), "nome", None)
     return nome if isinstance(nome, str) else ""
 
 

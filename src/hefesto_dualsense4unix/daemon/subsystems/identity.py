@@ -273,6 +273,7 @@ class ControllerIdentityRegistry(GravaAFilaAoSoltar):
         self._auto_brightness = 1.0
         self._estilo: str = ""
         self._fabrica: dict[str, Any] = {}
+        self._modelos: dict[str, str] = {}
         self._agenda_da_fabrica: Any = None
         self._perguntar_a_fabrica: Callable[[str], Any] | None = None
         self._ao_chegar_o_plastico: Callable[[], object] | None = None
@@ -871,6 +872,11 @@ class ControllerIdentityRegistry(GravaAFilaAoSoltar):
         with self._lock:
             return self._fabrica.get(key)
 
+    def modelo_de_fabrica(self, uniq: str) -> str:
+        key, _persistable = self._canonical(uniq)
+        with self._lock:
+            return self._modelos.get(key, "")
+
     def tom_do_plastico(self, uniq: str) -> tuple[int, int, int] | None:
         achado = self.identidade_de_fabrica(uniq)
         if achado is None:
@@ -922,6 +928,10 @@ class ControllerIdentityRegistry(GravaAFilaAoSoltar):
                 motivo=f"a leitura levantou {type(erro).__name__}"
             )
         finally:
+            modelo = getattr(achado, "modelo", None)
+            if modelo:
+                with self._lock:
+                    self._modelos[key] = modelo
             if getattr(achado, "definitiva", False):
                 with self._lock:
                     self._fabrica[key] = achado

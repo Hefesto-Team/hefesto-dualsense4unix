@@ -2002,7 +2002,8 @@ def test_toda_tela_diz_o_mesmo_nome_dos_quatro_controles(a08_lista, monkeypatch,
         assert pede["nome"] == (f"{dado} {n}" if dado else "Controle")
 
 
-def test_a_extensao_diz_o_mesmo_modelo_da_tela_quando_a_cor_nao_se_le():
+def test_a_extensao_diz_o_mesmo_modelo_da_tela_quando_a_cor_nao_se_le(monkeypatch):
+    from hefesto_dualsense4unix.daemon.subsystems import identity
     from hefesto_dualsense4unix.integrations.cor_do_plastico import IdentidadeDeFabrica
     from hefesto_dualsense4unix.interface.mesa_viva import LeitorDeCor, mesa_do_estado
     from hefesto_dualsense4unix.mods.porta import Porta, controles_no_servico
@@ -2015,8 +2016,13 @@ def test_a_extensao_diz_o_mesmo_modelo_da_tela_quando_a_cor_nao_se_le():
     leitor = LeitorDeCor(leitor=lidos.get)
     for uniq in lidos:
         leitor.perguntar(uniq)
+    monkeypatch.setattr(identity, "correr_fora_do_laco", lambda trabalho: trabalho() or True)
+    registro = identity.ControllerIdentityRegistry()
+    registro.armar_a_pergunta_de_fabrica(lidos.get)
+    for uniq in lidos:
+        registro.agendar_a_pergunta_de_fabrica(uniq)
     daemon = SimpleNamespace(controller=SimpleNamespace(describe_controllers=lambda: ligados),
-                             identity_registry=SimpleNamespace(identidade_de_fabrica=lidos.get))
+                             identity_registry=registro)
     da_porta = Porta._ao_vivo_sem_a_calada(SimpleNamespace(
         _relogio=lambda: 0.0, _escritas={}, _os_apertados_de=lambda _c: {},
         _controles_do_ao_vivo=controles_no_servico(daemon)), "x")
