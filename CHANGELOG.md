@@ -4,7 +4,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Unreleased]
 
-## [0.9.6.0] — 2026-12-24
+## [0.9.6.0] — 2027-01-01
 
 Com até quatro controles, cada um volta ao seu lugar: a luz mostra o mesmo jogador que o jogo recebe, e trocar de modo não inverte a ordem.
 No Automático, a vibração e os gatilhos vêm só do jogo: uma escolha guardada ou uma extensão desligada não segue tocando por baixo.
@@ -26,6 +26,9 @@ O README dá crédito a quem mapeou o DualSense antes, e cada pacote traz os avi
 - Na janela pequena, os textos de Equilibrar e Conectar ficam dentro do botão.
 - Na janela pequena, os textos de Vibração, Navegação, Sistema e Perfis ficam dentro dos botões.
 - O letreiro da Gestão de controles fica parado enquanto o mouse está sobre ele, mesmo quando a aba se atualiza
+- Segurar o PS sozinho por dois segundos faz o que se escolhe na lista do PS, na aba Navegação, e nasce em Abrir o Hefesto.
+- No mapa do ar, o controle ligado a um adaptador Bluetooth que divide o hub com um aparelho USB 3.0 mostra em laranja quanto do ritmo ele perde, e o painel «Conectar» marca esse adaptador antes da escolha.
+- Com a janela aberta e controles ligados, a tela parada não pesa mais no computador nem tira quadros do jogo.
 
 ### Pareamento e Bluetooth
 
@@ -37,6 +40,9 @@ O README dá crédito a quem mapeou o DualSense antes, e cada pacote traz os avi
 - Quando o sistema de som demora a responder, o Hefesto pergunta de novo em vez de desistir
 - Com um controle só, no modo Xbox, a vibração fina passa a funcionar cerca de seis segundos depois de o Hefesto subir, em vez de esperar um minuto ou mais
 - com um controle no cabo e outro no rádio, trocar a saída de som não deixa mais o computador sem ligar som nenhum
+- O som do computador no alto-falante do controle, pelo Bluetooth, mantém o volume do começo ao fim.
+- Quando a TV some por uns segundos, o som espera e volta a ela, em vez de sair no controle.
+- Em jogos do Proton com vibração fina, a vibração às vezes sumia no meio da partida e só o alto-falante seguia tocando. Agora ela volta sozinha.
 
 ### Steam, Heroic, Lutris e RetroArch
 
@@ -47,6 +53,8 @@ O README dá crédito a quem mapeou o DualSense antes, e cada pacote traz os avi
 
 - O ambiente do Hefesto passa a enxergar do sistema só a ligação com a interface gráfica; o resto vem nas versões que o Hefesto fixa, igual em todo PC.
 - O install, o desinstalar, o doctor e o lançador do jogo rodavam trechos em Python que liam primeiro a pasta de onde eram chamados. Um arquivo com nome de módulo do Python posto ali rodava no lugar dele. Agora esses trechos rodam isolados.
+- Se depois de uma atualização o serviço do Hefesto não sobe, reinicia sozinho ou trava, ele volta à versão anterior uma vez só e segura a versão ruim.
+- Toda atualização automática espera 14 dias depois de publicada, seja qual for a peça.
 
 ### Outras mudanças
 
@@ -131,6 +139,8 @@ O README dá crédito a quem mapeou o DualSense antes, e cada pacote traz os avi
 - W1.3 daemon loop asyncio basico com FakeController runtime
 - W1.2 event bus + state store thread-safe
 - W1.1 interface IController + backend pydualsense + FakeController
+- O comando de diagnóstico lê o registro do serviço e, quando reconhece um defeito conhecido, diz o número dele, o que ele é e o que fazer.
+- Defeitos conhecidos nesta versão: ligar um segundo controle pode cortar por um instante o som do controle que está no cabo (#153); num computador sem microfone, o do controle pode virar o microfone do sistema sozinho; num computador lento, a vibração e o som do jogo podem falhar ao começar.
 
 ## [0.9.5.9] — 2026-12-21
 

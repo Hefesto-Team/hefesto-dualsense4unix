@@ -491,7 +491,7 @@ fi
 %{_datadir}/%{app_id}/docs/
 
 %changelog
-* Thu Dec 24 2026 Vitoria Maria <[REDACTED]> - 1:0.9.6.0-1
+* Fri Jan 01 2027 Vitoria Maria <[REDACTED]> - 1:0.9.6.0-1
 - Na aba Conexões, a lista aberta do rádio volta à altura inteira quando a janela cresce de novo, sem ficar presa com barra de rolar.
 - A janela da fila mostra só o que vai mudar, na ordem da fila, com a contagem igual às linhas.
 - A janela Atualizações mostra a caixa só na peça com versão nova, e a peça em dia aparece só com a versão e o visto
