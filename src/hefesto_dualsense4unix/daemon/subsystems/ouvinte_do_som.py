@@ -194,9 +194,9 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
 
         async def aplicar() -> bool:
             nonlocal anterior, saidas, lista_em_dia
-            tipos = set(pendentes)
+            avisados = frozenset(pendentes)
             pendentes.clear()
-            tipos.update(retrato.faltando())
+            tipos = avisados | retrato.faltando()
             pedidos = tipos | {"server"} if tipos & _TIPOS_QUE_PEDEM_O_PADRAO else tipos
             await asyncio.to_thread(retrato.reler, sorted(pedidos, key="server".__eq__))
             if not retrato.vivo and retrato.algum_em_dia():
@@ -214,7 +214,7 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
             padroes.add(agora.saida)
             if agora == anterior:
                 return False
-            perdeu = "server" not in tipos and bool(agora.saida) and (
+            perdeu = "server" not in avisados and bool(agora.saida) and (
                 agora.saida, agora.entrada) != (anterior.saida, anterior.entrada)
             anterior = agora
             _guardar(daemon, agora)

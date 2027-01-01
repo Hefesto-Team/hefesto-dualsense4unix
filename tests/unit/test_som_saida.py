@@ -4827,12 +4827,13 @@ class _ServidorQuePerdeOAvisoDoPadrao:
     def __init__(self, padrao: str) -> None:
         self.padrao, self.infos, self.escutas = padrao, 0, []
         self.durante_a_leitura: Callable[[], object] = int
+        self.mudo = False
 
     def ler(self, argv: Sequence[str]) -> str | None:
         if tuple(argv) == ("pactl", "info"):
             self.infos += 1
             self.durante_a_leitura()
-            return f"Default Sink: {self.padrao}\nDefault Source: x\n"
+            return None if self.mudo else f"Default Sink: {self.padrao}\nDefault Source: x\n"
         return "{}" if tuple(argv) == rs._SONDA_DO_JSON else "[]"
 
     async def abrir(self) -> Any:
@@ -4896,13 +4897,19 @@ def test_o_som_que_comeca_corrige_a_saida_que_o_servidor_nao_avisou(
     assert vistos == [[], [quem]]
 
 
-def test_a_escuta_que_perdeu_um_aviso_e_trocada_e_ouve_a_escolha_seguinte(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("em_duvida", [False, True])
+def test_a_escuta_que_perdeu_um_aviso_e_trocada_e_ouve_a_escolha_seguinte(
+        em_duvida: bool, monkeypatch: pytest.MonkeyPatch) -> None:
     controle = af.nome_do_sink(P1_S3)
     servidor = _ServidorQuePerdeOAvisoDoPadrao(controle)
     sub = mod.AltoFalanteSubsystem(fonte_de_controles=list)
     vistos: list[list[str]] = []
 
     async def roteiro() -> None:
+        servidor.mudo = em_duvida
+        servidor.avisar(b"Event 'new' on sink #6")
+        await asyncio.sleep(0.15)
+        servidor.mudo = False
         servidor.escolher("alsa_output.usb-placa_de_mentira", perdido=True)
         servidor.avisar(b"Event 'new' on sink #7")
         await asyncio.sleep(0.15)
