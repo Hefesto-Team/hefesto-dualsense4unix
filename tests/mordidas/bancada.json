@@ -1944,8 +1944,8 @@
   {
    "o_que": "no próprio PC nada passa pelo ssh",
    "arquivo": "scripts/bancada/vm.sh",
-   "de": "    [ \"$ONDE\" = aqui ] || exec ssh",
-   "para": "    exec ssh",
+   "de": "    [ \"$ONDE\" = aqui ] || exec \"${SSH[@]}\"",
+   "para": "    exec \"${SSH[@]}\"",
    "antigos": []
   },
   {
