@@ -1707,6 +1707,48 @@
       "sairam": [
         "tests/unit/test_extensoes.py::test_no_cabo_com_a_haptica_tocando_o_motor_da_extensao_vira_pcm"
       ]
+    },
+    {
+      "o_que": "o clique alterna só a pílula que é botão",
+      "arquivo": "src/hefesto_dualsense4unix/interface/base-comum.js",
+      "de": "    const b = e.target.closest && e.target.closest('button.modo-auto');\n",
+      "para": "    const b = e.target.closest && e.target.closest('.modo-auto');\n",
+      "antigos": []
+    },
+    {
+      "o_que": "o selo desligado concorda com o gênero do rótulo",
+      "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
+      "de": "    palavra = DESLIGADO_DO_SELO[trilha] if estado == \"desligada\" else PALAVRA_DA_TRILHA[estado]\n",
+      "para": "    palavra = PALAVRA_DA_TRILHA[estado]\n",
+      "antigos": []
+    },
+    {
+      "o_que": "na janela de todo jogo, o selo Jogo sem chave guardada espera",
+      "arquivo": "src/hefesto_dualsense4unix/interface/desenho_da_experimental.py",
+      "de": "                or (tipo == \"nativo\" and tipo not in chaves and nativo_no_padrao)\n",
+      "para": "",
+      "antigos": []
+    },
+    {
+      "o_que": "a barra que o jogo pinta de preto é do jogo",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+      "de": "            return getattr(saida, \"led\" if canal == \"luz\" else \"player_leds\", None) is not None\n",
+      "para": "            return any(getattr(saida, \"led\" if canal == \"luz\" else \"player_leds\", None) or ())\n",
+      "antigos": []
+    },
+    {
+      "o_que": "no Nativo, a extensão cede a luz só ao jogo que a escreve naquele controle",
+      "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/tato_vivo.py",
+      "de": "            modo, canal, lambda: self.jogo_escreve(uniq, canal),\n",
+      "para": "            modo, canal, lambda: False,\n",
+      "antigos": []
+    },
+    {
+      "o_que": "a caixa da ponte que não é arquivo não segura a abertura do jogo",
+      "arquivo": "src/hefesto_dualsense4unix/integrations/leitor_do_estado.py",
+      "de": "            descritor = os.open(self.caminho, os.O_RDONLY | os.O_NONBLOCK)\n",
+      "para": "            descritor = os.open(self.caminho, os.O_RDONLY)\n",
+      "antigos": []
     }
   ],
   "nao_mordem": [

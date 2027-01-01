@@ -324,6 +324,23 @@
    "de": "    _o_cache_da_placa_recomeca(folha.marker)\n",
    "para": "",
    "antigos": []
+  },
+  {
+   "o_que": "a escada de rotas só sobe no modo em que o Hefesto vê a vibração e o gatilho do jogo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/escada_de_rotas.py",
+   "de": "        if (abertura.degrau.estado != SUBINDO or not abertura.modos & MODOS_QUE_SOBEM\n",
+   "para": "        if (abertura.degrau.estado != SUBINDO\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o jogo sem modo salvo que fecha devolve o modo de antes do lançamento em cada controle",
+   "arquivo": "src/hefesto_dualsense4unix/daemon/launch_env.py",
+   "de": "        return None\n    return _devolver_o_par(daemon, guardado)\n",
+   "para": "        return None\n    return None\n",
+   "antigos": [],
+   "sairam": [
+    "tests/unit/test_lancamento_do_jogo.py::test_o_fim_do_jogo_devolve_o_modo_de_antes_do_lancamento_com_um_vpad_por_controle"
+   ]
   }
  ],
  "nao_mordem": [
