@@ -1689,8 +1689,8 @@
   {
    "o_que": "no pacote, sem a pasta do código, o doutor lê a linha comentada do grub como agendada",
    "arquivo": "scripts/doctor.sh",
-   "de": "lido=\"$(_kernel_cmdline_do_produto ler ",
-   "para": "lido=\"$(python3 -I \"${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/kernel_cmdline.py\" ler ",
+   "de": "    lido=\"$(_kernel_cmdline_do_produto ler --kernelstub-conf \"${kstub}\" --grub-conf \"${grub}\" --kernel-cmdline \"${kcmd}\" || true)\"\n",
+   "para": "    lido=\"$(python3 -I \"${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/kernel_cmdline.py\" ler --kernelstub-conf \"${kstub}\" --grub-conf \"${grub}\" --kernel-cmdline \"${kcmd}\" 2>/dev/null || true)\"\n",
    "antigos": []
   },
   {
