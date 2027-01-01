@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any, ClassVar
 
-from bancada.contrato import RAIZ, REGRAS_DO_SOM, Cenario, Leitura, Passo, a_cura
+from bancada.contrato import HERDADOS, RAIZ, REGRAS_DO_SOM, Cenario, Leitura, Passo, a_cura
 from bancada.dentro_da_vm.retrato import mudou, retrato
 from hefesto_dualsense4unix.utils.estimulos import NOME_DOS_ESTIMULOS, geracoes_dos_estimulos
 from hefesto_dualsense4unix.utils.leitura_do_diario import LinhaDoDiario, ler_a_linha
@@ -26,6 +26,8 @@ for nome in "${!DROPIN_@}" "${!ROTEIRO_@}"; do
     [[ $nome != *_DST ]] || printf '%s\\n' "${!nome}"
 done
 """
+LISTA_DO_PRODUTO = "scripts/lib/o_lar_do_install.sh"
+DIZER_A_LISTA = 'source "$1"; printf "%s\\n" "${ROOT_PELO_RECIBO[@]}"'
 LAR = Path("/home/bancada")
 CORRIDA = Path(f"/run/user/{NUMERO}")
 UNIDADE = "hefesto-dualsense4unix.service"
@@ -182,6 +184,20 @@ def por_no_lugar(raiz: Path, alvo: Path, conteudo: bytes) -> None:
         no_lar.write_bytes(conteudo)
 
 
+def o_herdado(raiz: Path) -> list[str]:
+    lista = rodar("bash", "-euc", DIZER_A_LISTA, "bash", str(raiz / LISTA_DO_PRODUTO)).splitlines()
+    return [x for x in lista if os.path.lexists(x) and not (os.path.isdir(x) and not os.listdir(x))]
+
+
+def tirar_o_herdado(raiz: Path) -> int:
+    herdado = o_herdado(raiz)
+    if herdado:
+        rodar("rm", "-rf", "--", *herdado, checar=False)
+    if ficou := o_herdado(raiz):
+        raise RuntimeError(f"a máquina nua ainda tem o produto do PC: {', '.join(ficou)}")
+    return len(herdado)
+
+
 class Casa:
     gestos = frozenset({"servico.sobe", "servico.para", "servico.reinicia", "servico.morre",
                         "sessao.entra", "sessao.sai", "casa.arranca", "maquina.conta",
@@ -201,6 +217,8 @@ class Casa:
             raise RuntimeError("o install pede a máquina sem o produto, e só ele")
         self._montada = not nua
         if nua:
+            tirados = tirar_o_herdado(RAIZ)
+            (Path(os.environ["BANCADA_SAIDA"]) / HERDADOS).write_text(str(tirados), encoding="utf-8")
             self._sessao("start")
             Disco.ver(de_novo=True)
             return

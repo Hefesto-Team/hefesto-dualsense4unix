@@ -28,6 +28,7 @@ MODELO = ("scripts/bancada/corpo.py", "scripts/bancada/controle.py", "scripts/ba
 FICHAS = "tests/mordidas"
 CURA_ARRANCADA = "casa.arranca"
 DA_MAQUINA_NUA = ("maquina.instala", "maquina.desinstala")
+HERDADOS = "herdados.txt"
 TRAVAM = ("mudou", "guarda", "arranca")
 SO_GENTE = frozenset({"humano", "pousado"})
 DO_DIARIO = "unidade.diario"

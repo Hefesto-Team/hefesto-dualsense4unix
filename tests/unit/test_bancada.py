@@ -153,6 +153,45 @@ def test_casa_o_retrato_ve_o_que_entrou_mudou_e_saiu(tmp_path: Path) -> None:
     assert retrato.mudou({}, {"/usr/debaixo": "apagado"}, ()) == ["- /usr/debaixo"]
 
 
+@pytest.mark.parametrize("trava", [False, True])
+def test_a_maquina_nua_tira_o_produto_herdado_antes_do_retrato_de_partida(
+        tmp_path: Path, monkeypatch: Any, capsys: Any, trava: bool) -> None:
+    disco, arvore, rodar_mesmo = tmp_path / "disco", tmp_path / "arvore", casa.rodar
+    (lista := arvore / casa.LISTA_DO_PRODUTO).parent.mkdir(parents=True)
+    do_produto = [disco / x for x in ("conf.d/a b.conf", "dispatcher.d/90", "so-do-install", "vazia")]
+    lista.write_text("ROOT_PELO_RECIBO=(" + " ".join(f"'{x}'" for x in do_produto) + ")")
+    for nome in ("conf.d/a b.conf", "dispatcher.d/90", "do-pc"):
+        (disco / nome).parent.mkdir(parents=True, exist_ok=True)
+        (disco / nome).write_text("a")
+    do_produto.pop().mkdir()
+
+    def o_par(gesto: str, *_: Any) -> str:
+        for x in do_produto:
+            x.write_text("b") if gesto == "maquina.instala" else x.unlink(missing_ok=True)
+        return ""
+
+    for nome, valor in {"RAIZ": arvore, "exigir_a_vm": lambda: None, "o_par": o_par, "retrato": lambda _: retrato.da_pasta(disco, ""),
+                        "rodar": lambda *c, **k: "active" if (trava and c[0] == "rm") or c[0] not in ("rm", "bash") else rodar_mesmo(*c, **k)}.items():
+        monkeypatch.setattr(casa, nome, valor)
+    for nome in ("antes", "mudou", "guardou", "dito"):
+        monkeypatch.setattr(casa.Disco, nome, type(getattr(casa.Disco, nome))())
+    for nome, valor in {"BANCADA_NA_VM": "1", "BANCADA_SAIDA": str(tmp_path), "BANCADA_NUA": "1"}.items():
+        monkeypatch.setenv(nome, valor)
+    conta = [Espera("maquina.arquivos", igual=n, ate_s=0) for n in (3, 0)]
+    cena = _contrato_cena(Passo("maquina.instala"), conta[0], Passo("maquina.desinstala"), conta[1], nivel="kernel")
+    olho = casa.OlhoDaCasa()
+    for nome in ("comecar", "diario"):
+        monkeypatch.setattr(olho, nome, lambda *_: "")
+    relato = rodar.relatar(cena, rodar.Pecas([casa.Casa()], [olho]))
+    rodar.dizer(relato)
+    if trava:
+        assert relato["estado"] == NAO_MEDIDO and str(do_produto[0]) in relato["esperas"][0]["porque"]
+        return
+    assert (relato["estado"], [e["visto"][-1]["valor"] for e in relato["esperas"]]) == (PASSOU, [3, 0])
+    assert relato["herdados"] == "2" and "herdados   2 " in capsys.readouterr().out
+    assert (disco / "do-pc").is_file()
+
+
 CASA_SETE = 'echo 7 > "$SAIDA/rc"'
 
 

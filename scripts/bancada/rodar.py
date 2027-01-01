@@ -26,6 +26,7 @@ from bancada.contrato import (
     CENARIOS,
     DEPOIS,
     ESTADOS,
+    HERDADOS,
     NA_MAQUINA,
     NIVEIS,
     RAIZ,
@@ -374,6 +375,7 @@ def relatar(cenario: Cenario, pecas: Pecas, lado: str = DEPOIS) -> dict[str, Any
     if cenario.nivel == "kernel" and not motivo_do_nivel(cenario):
         medidos["modulos"], outro = os_modulos_medidos(saida := Path(os.environ["BANCADA_SAIDA"]))
         medidos["notebook"], medidos["kernel"] = o_dito(saida, NOTEBOOK), o_dito(saida, KERNEL)
+        medidos["herdados"] = o_dito(saida, HERDADOS)
         if outro and os.environ.get("BANCADA_NUA") != "1":
             estado, nota = NAO_MEDIDO, outro
     relato = {
@@ -425,6 +427,8 @@ def dizer(relato: dict[str, Any]) -> None:
         print(f"  notebook   {notebook}")
     if kernel := relato.get("kernel"):
         print(f"  kernel     {kernel}")
+    if herdados := relato.get("herdados"):
+        print(f"  herdados   {herdados} do produto do PC saíram antes do retrato de partida")
     nota = f" ({relato['nota']})" if relato["nota"] else ""
     if relato.get("tentativas", 1) > 1:
         nota += f" na {relato['tentativas']}ª tentativa"
