@@ -16,7 +16,7 @@ import time
 import wave
 import zlib
 from collections import deque
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from functools import partial
 from itertools import count, pairwise
 from multiprocessing import Pipe
@@ -836,6 +836,9 @@ FALTA_TOLERADA_MS = 20
 ASSENTADO_S = 5.0
 PRAZO_DE_ASSENTAR_S = 40.0
 RABO_DA_VOZ_S = 1.0
+QUANTOS_SE_LIGAM = 8
+ESPERA_DO_AVISO_S = 0.6
+VOLTAS_SEM_AVISO = 10
 
 
 class FioDaPlaca:
@@ -964,6 +967,27 @@ class Mesa:
 MESA = Mesa()
 
 
+@contextlib.contextmanager
+def _gente_se_ligando() -> Iterator[None]:
+    pare = threading.Event()
+
+    def ligar_se() -> None:
+        while not pare.is_set():
+            subprocess.run(["pw-metadata", "-n", "default"], env=ambiente(), check=False,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    gente = [threading.Thread(target=ligar_se, daemon=True) for _ in range(QUANTOS_SE_LIGAM)]
+    for fio in gente:
+        fio.start()
+    try:
+        time.sleep(ESPERA_DO_AVISO_S)
+        yield
+    finally:
+        pare.set()
+        for fio in gente:
+            fio.join()
+
+
 def _tem_som(cenario: Cenario) -> bool:
     return cenario.nivel == "kernel" and any(
         (i.faz if isinstance(i, Passo) else i.canal).startswith(("som.", "microfone.", "haptica.nivel"))
@@ -1052,7 +1076,7 @@ class Toca:
             nome = MESA.no_da_saida(OUTRA if v.get("saida") == "outra" else lugar)
             if not nome:
                 raise RuntimeError("a saída pedida não existe")
-            pactl("set-default-sink", nome)
+            (self._escolher_sem_o_aviso if v.get("sem_aviso") else partial(pactl, "set-default-sink"))(nome)
         elif passo.faz == "som.reinicia":
             self._soltar_os_ouvintes()
             self._calar()
@@ -1068,6 +1092,22 @@ class Toca:
             no = v.pop("no", "canal")
             self._falar(passo.em, sinal(v.pop("sinal", "voz"), **v), no)
         time.sleep(passo.por_s)
+
+    def _escolher_sem_o_aviso(self, nome: str) -> None:
+        antes = pactl("get-default-sink").strip()
+        for _ in range(VOLTAS_SEM_AVISO):
+            escuta = subprocess.Popen(["pactl", "subscribe"], env=ambiente(), stdout=subprocess.PIPE,
+                                      stderr=subprocess.DEVNULL, text=True)
+            time.sleep(ESPERA_DO_AVISO_S)
+            with _gente_se_ligando():
+                pactl("set-default-sink", nome)
+                time.sleep(ESPERA_DO_AVISO_S)
+            escuta.kill()
+            if " on server " not in escuta.communicate()[0]:
+                return
+            pactl("set-default-sink", antes)
+            time.sleep(ESPERA_DO_AVISO_S)
+        raise RuntimeError("o servidor de som avisou a troca da saída em todas as voltas")
 
     def _calar(self) -> None:
         for *_resto, toque in MESA.toques:
