@@ -142,8 +142,8 @@
   {
    "o_que": "a rajada de avisos da saída padrão continua numa leitura só",
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/ouvinte_do_som.py",
-   "de": "                await aplicar()\n                await asyncio.sleep(RAJADA_S)\n",
-   "para": "                await aplicar()\n",
+   "de": "                if await aplicar():\n                    await trocar_a_escuta_surda()\n                await asyncio.sleep(RAJADA_S)\n",
+   "para": "                if await aplicar():\n                    await trocar_a_escuta_surda()\n",
    "antigos": []
   },
   {
