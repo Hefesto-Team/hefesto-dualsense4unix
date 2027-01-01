@@ -4827,16 +4827,21 @@ class _ServidorQuePerdeOAvisoDoPadrao:
     def __init__(self, padrao: str) -> None:
         self.padrao, self.infos, self.escutas = padrao, 0, []
         self.durante_a_leitura: Callable[[], object] = int
-        self.mudo = False
+        self.na_troca: Callable[[], object] = int
+        self.mudo, self.saidas = False, "[]"
 
     def ler(self, argv: Sequence[str]) -> str | None:
         if tuple(argv) == ("pactl", "info"):
             self.infos += 1
             self.durante_a_leitura()
             return None if self.mudo else f"Default Sink: {self.padrao}\nDefault Source: x\n"
+        if tuple(argv) == rs._LEITURA_DO_TIPO["sinks"]:
+            return self.saidas
         return "{}" if tuple(argv) == rs._SONDA_DO_JSON else "[]"
 
     async def abrir(self) -> Any:
+        if self.escutas:
+            self.na_troca()
         fila: asyncio.Queue[bytes | None] = asyncio.Queue()
         escuta = SimpleNamespace(
             fila=fila, sabe=self.padrao, stdout=self._linhas(fila), kill=lambda: fila.put_nowait(None),
@@ -4920,6 +4925,30 @@ def test_a_escuta_que_perdeu_um_aviso_e_trocada_e_ouve_a_escolha_seguinte(
 
     servidor.viver(monkeypatch, roteiro)
     assert vistos == [[], [P1_S3]]
+    assert len(servidor.escutas) == 2
+
+
+def test_a_troca_da_escuta_rele_o_que_mudou_no_meio_e_a_velha_que_caiu_sozinha_nao_leva_a_nova(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    servidor = _ServidorQuePerdeOAvisoDoPadrao("a")
+    vistos: list[Any] = []
+
+    def na_troca() -> None:
+        servidor.saidas = '[{"index": 9, "name": "controle_que_chegou"}]'
+        servidor.escutas[0].kill()
+
+    async def roteiro() -> None:
+        servidor.na_troca = na_troca
+        servidor.escolher("b", perdido=True)
+        servidor.avisar(b"Event 'new' on sink-input #7")
+        await asyncio.sleep(0.15)
+        vistos.append([no.nome for no in rs.RETRATO.nos("sinks") or ()])
+        servidor.escolher("c")
+        await asyncio.sleep(0.15)
+        vistos.append(rs.RETRATO.padrao("sink"))
+
+    servidor.viver(monkeypatch, roteiro)
+    assert vistos == [["controle_que_chegou"], "c"]
     assert len(servidor.escutas) == 2
 
 

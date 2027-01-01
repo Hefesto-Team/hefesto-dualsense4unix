@@ -230,10 +230,11 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
             nova = await porta_do_som.abrir_a_escuta_do_som()
             if nova is None:
                 return
+            velha = escutas[0]
             escutas.append(nova)
             logger.info("ouvinte_do_som_perdeu_um_aviso")
             await asyncio.sleep(RAJADA_S)
-            await _encerrar(escutas[0])
+            await _encerrar(velha)
 
         async def avisos() -> AsyncIterator[bytes]:
             while True:
@@ -244,6 +245,7 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
                 if len(escutas) == 1:
                     return
                 escutas.pop(0)
+                pendentes.update(retrato_do_som.TIPOS)
                 yield b"Event 'change' on server #-1"
 
         async def descarregar() -> None:
