@@ -9320,9 +9320,11 @@ def test_o_leitor_do_relatorio_tira_a_fila_inteira_numa_ida(
     handle.device, handle.input_report_length, handle.ds_thread = no, tamanho, True
     backend_pydualsense._ler_sem_espera(no)
     fila = [bytes([n]) * tamanho for n in range(1, 81)]
+    os.write(escrita, b"".join(fila[:4]))
+    assert handle._esvaziar_a_fila() == fila[:4] and len(idas) == 1
+    assert handle._esvaziar_a_fila() == [] and len(idas) == 2
     os.write(escrita, b"".join(fila[:40]))
-    assert handle._esvaziar_a_fila() == fila[:40] and len(idas) == 2
-    assert handle._esvaziar_a_fila() == [] and len(idas) == 3
+    assert handle._esvaziar_a_fila() == fila[:40] and len(idas) == 8
     os.write(escrita, b"".join(fila))
     assert handle._esvaziar_a_fila() == fila[:64] and handle._esvaziar_a_fila() == fila[64:]
     for erro[0] in (errno.EIO, errno.ENODEV):
@@ -9340,7 +9342,27 @@ def test_o_leitor_do_relatorio_tira_a_fila_inteira_numa_ida(
     kernel, nosso = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
     handle.device = no = backend_pydualsense._DispositivoPorFd(nosso.detach())
     backend_pydualsense._ler_sem_espera(no)
-    mistura = [fila[0], b"\x01" * 10, fila[1]]
+    for relato in fila[:3]:
+        kernel.send(relato)
+    assert handle._esvaziar_a_fila() == fila[:3]
+
+    def como_o_hidraw(fd: int, vagas: Any) -> int:
+        total = 0
+        for vaga in vagas:
+            try:
+                veio = os.read(fd, len(vaga))
+            except BlockingIOError:
+                if total:
+                    break
+                raise
+            vaga[:len(veio)] = veio
+            total += len(veio)
+            if len(veio) < len(vaga):
+                break
+        return total
+
+    monkeypatch.setattr(os, "readv", como_o_hidraw)
+    mistura = [fila[0], b"\x01" * 10, fila[1], fila[2]]
     for relato in mistura:
         kernel.send(relato)
     assert handle._esvaziar_a_fila() == mistura

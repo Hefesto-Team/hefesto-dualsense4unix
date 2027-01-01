@@ -16,6 +16,7 @@ from hefesto_dualsense4unix.core.evdev_reader import _acordar_quem_entrega_ao_jo
 CAMPOS_QUE_SE_GUARDAM = ("L4", "R4", "L5", "R5", "micBtn")
 PRAZO_DO_APERTO_S = 0.25
 LEITURAS_POR_VOLTA: int = 64
+VAGAS_POR_IDA = 8
 
 
 class EstadoDoControle(DSState):  # type: ignore[misc]
@@ -102,13 +103,13 @@ class DispositivoPorFd:
     def ler_a_fila(self, tamanho: int) -> list[Any]:
         fd = self._vivo()
         if not self._vagas or len(self._vagas[0]) != tamanho:
-            tudo = memoryview(bytearray(LEITURAS_POR_VOLTA * tamanho))
+            tudo = memoryview(bytearray(VAGAS_POR_IDA * tamanho))
             self._vagas = [tudo[i:i + tamanho] for i in range(0, len(tudo), tamanho)]
         lidos: list[Any] = []
-        while len(lidos) < LEITURAS_POR_VOLTA:
-            vagas = self._vagas[len(lidos):]
+        sobrou = False
+        while not sobrou and len(lidos) < LEITURAS_POR_VOLTA:
             try:
-                falta = os.readv(fd, vagas)
+                falta = os.readv(fd, self._vagas)
             except BlockingIOError:
                 break
             except OSError as exc:
@@ -117,7 +118,8 @@ class DispositivoPorFd:
                 raise NoSaiuError(exc.errno, "o nó saiu") from exc
             if not falta:
                 raise NoSaiuError("Failed to read from HID device: o nó saiu")
-            for vaga in vagas[:-(-falta // tamanho)]:
+            sobrou = falta % tamanho == 0 and tamanho < falta < tamanho * VAGAS_POR_IDA
+            for vaga in self._vagas[:-(-falta // tamanho)]:
                 lidos.append(bytes(vaga[:falta]))
                 falta -= tamanho
         return lidos
