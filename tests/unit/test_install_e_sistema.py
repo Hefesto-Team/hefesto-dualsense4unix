@@ -10349,12 +10349,10 @@ def test_o_comando_da_prova_diz_nao_medido_sem_versao_guardada(lar, capsys):
     assert capsys.readouterr().out == "não medido: sem versão anterior guardada\n"
 
 
-def test_a_linha_de_base_sai_da_unidade_e_dos_contadores_do_servico(monkeypatch):
-    monkeypatch.setattr(prova, "time", SimpleNamespace(monotonic=lambda: 40000.0))
-
+def test_a_linha_de_base_sai_da_unidade_e_dos_contadores_do_servico():
     def _systemctl(args, *, prazo):
         assert args[0] == "show" and prazo
-        subida = round((40000.0 - 36000) * 1e6)
+        subida = round((time.monotonic() - 120) * 1e6)
         return SimpleNamespace(stdout=f"ActiveState=active\nResult=success\nNRestarts=2\n"
                                       f"ActiveEnterTimestampMonotonic={subida}\n")
 
@@ -10362,7 +10360,7 @@ def test_a_linha_de_base_sai_da_unidade_e_dos_contadores_do_servico(monkeypatch)
     pc.t = 3600.0
     maquina = dataclasses.replace(pc.maquina(), servico=lambda: prova.ler_o_servico(_systemctl))
     base = prova.linha_de_base(maquina)
-    assert (base["de_pe"], base["voltas"], base["minutos"], base["taxas"]) == (True, 2, 600.0, TAXAS)
+    assert (base["de_pe"], base["voltas"], base["minutos"], base["taxas"]) == (True, 2, 2.0, TAXAS)
     pc.t = 240.0
     assert prova.linha_de_base(maquina)["taxas"] == {}
     fora = prova.linha_de_base(dataclasses.replace(maquina, servico=lambda: None))
