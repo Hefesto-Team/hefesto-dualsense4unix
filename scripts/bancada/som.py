@@ -7,10 +7,12 @@ import importlib
 import json
 import os
 import queue
+import signal
 import socket
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import wave
@@ -836,9 +838,7 @@ FALTA_TOLERADA_MS = 20
 ASSENTADO_S = 5.0
 PRAZO_DE_ASSENTAR_S = 40.0
 RABO_DA_VOZ_S = 1.0
-QUANTOS_SE_LIGAM = 8
 ESPERA_DO_AVISO_S = 0.6
-VOLTAS_SEM_AVISO = 10
 
 
 class FioDaPlaca:
@@ -968,24 +968,31 @@ MESA = Mesa()
 
 
 @contextlib.contextmanager
-def _gente_se_ligando() -> Iterator[None]:
-    pare = threading.Event()
-
-    def ligar_se() -> None:
-        while not pare.is_set():
-            subprocess.run(["pw-metadata", "-n", "default"], env=ambiente(), check=False,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-    gente = [threading.Thread(target=ligar_se, daemon=True) for _ in range(QUANTOS_SE_LIGAM)]
-    for fio in gente:
-        fio.start()
+def _wireplumber_parado() -> Iterator[None]:
+    quem = [int(p) for p in subprocess.run(
+        ["pgrep", "-x", "wireplumber"], capture_output=True, text=True, check=True).stdout.split()]
+    for pid in quem:
+        os.kill(pid, signal.SIGSTOP)
     try:
-        time.sleep(ESPERA_DO_AVISO_S)
         yield
     finally:
-        pare.set()
-        for fio in gente:
-            fio.join()
+        for pid in quem:
+            os.kill(pid, signal.SIGCONT)
+
+
+ESCOLHE_A_SAIDA = """
+local metadados = ObjectManager { Interest { type = "metadata", Constraint { "metadata.name", "=", "default" } } }
+metadados:connect("object-added", function (_, metadado)
+  print("pronto")
+  Core.timeout_add(%(daqui_ms)d, function ()
+    for _, chave in ipairs { "default.configured.audio.sink", "default.audio.sink" } do
+      metadado:set(0, chave, "Spa:String:JSON", %(valor)s)
+    end
+    return false
+  end)
+end)
+metadados:activate()
+"""
 
 
 def _tem_som(cenario: Cenario) -> bool:
@@ -1073,7 +1080,8 @@ class Toca:
         elif passo.faz == "som.toca":
             self._tocar(passo.em, v)
         elif passo.faz == "som.escolhe":
-            nome = MESA.no_da_saida(OUTRA if v.get("saida") == "outra" else lugar)
+            nome = (MESA.no("sinks", lugar) if v.get("no") == "canal"
+                    else MESA.no_da_saida(OUTRA if v.get("saida") == "outra" else lugar))
             if not nome:
                 raise RuntimeError("a saída pedida não existe")
             (self._escolher_sem_o_aviso if v.get("sem_aviso") else partial(pactl, "set-default-sink"))(nome)
@@ -1094,20 +1102,27 @@ class Toca:
         time.sleep(passo.por_s)
 
     def _escolher_sem_o_aviso(self, nome: str) -> None:
-        antes = pactl("get-default-sink").strip()
-        for _ in range(VOLTAS_SEM_AVISO):
-            escuta = subprocess.Popen(["pactl", "subscribe"], env=ambiente(), stdout=subprocess.PIPE,
-                                      stderr=subprocess.DEVNULL, text=True)
-            time.sleep(ESPERA_DO_AVISO_S)
-            with _gente_se_ligando():
-                pactl("set-default-sink", nome)
+        abrir = partial(subprocess.Popen, env=ambiente(), stdout=subprocess.PIPE, text=True)
+        abertos = [abrir(["pactl", "subscribe"])]
+        with tempfile.NamedTemporaryFile("w", suffix=".lua") as roteiro:
+            roteiro.write(ESCOLHE_A_SAIDA % {"daqui_ms": ESPERA_DO_AVISO_S * 1000,
+                                            "valor": json.dumps(json.dumps({"name": nome}, separators=(",", ":")))})
+            roteiro.flush()
+            try:
+                abertos.append(abrir(["stdbuf", "-oL", "wpexec", roteiro.name]))
+                abertos[-1].stdout.readline()
+                with _wireplumber_parado():
+                    time.sleep(2 * ESPERA_DO_AVISO_S)
+                    abertos.append(abrir(["pw-metadata", "-m", "-n", "default"]))
+                    time.sleep(ESPERA_DO_AVISO_S)
                 time.sleep(ESPERA_DO_AVISO_S)
-            escuta.kill()
-            if " on server " not in escuta.communicate()[0]:
-                return
-            pactl("set-default-sink", antes)
-            time.sleep(ESPERA_DO_AVISO_S)
-        raise RuntimeError("o servidor de som avisou a troca da saída em todas as voltas")
+            finally:
+                for aberto in abertos:
+                    aberto.kill()
+                ouvido, *_ = [aberto.communicate()[0] for aberto in abertos]
+        ficou, avisou = pactl("get-default-sink").strip(), " on server " in ouvido
+        if avisou or ficou != nome:
+            raise RuntimeError(f"a saída não trocou sem aviso: ficou em {ficou}, aviso: {avisou}")
 
     def _calar(self) -> None:
         for *_resto, toque in MESA.toques:
