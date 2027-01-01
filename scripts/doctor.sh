@@ -3367,7 +3367,7 @@ check_cmdline_platform() {
     local cmdline="${HEFESTO_DOCTOR_CMDLINE:-/proc/cmdline}" kcmd="${HEFESTO_DOCTOR_KERNEL_CMDLINE:-/etc/kernel/cmdline}"
     local kstub="${HEFESTO_DOCTOR_KERNELSTUB:-/etc/kernelstub/configuration}" grub="${HEFESTO_DOCTOR_GRUB:-/etc/default/grub}"
     _doctor_tem_bateria && bateria=1
-    lido="$(python3 -I "${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/kernel_cmdline.py" ler --kernelstub-conf "${kstub}" --grub-conf "${grub}" --kernel-cmdline "${kcmd}" 2>/dev/null || true)"
+    lido="$(_kernel_cmdline_do_produto ler --kernelstub-conf "${kstub}" --grub-conf "${grub}" --kernel-cmdline "${kcmd}" || true)"
     backend="$(sed -n 's/^backend=//p' <<<"${lido}")"; seguintes="$(sed -n 's/^tokens=//p' <<<"${lido}")"
     recusa="$(sed -n 's/^falhou\t//p' <<<"${lido}")"
     if [[ -z "${lido}" || -n "${recusa}" ]]; then seguintes="$(cat "${kstub}" "${grub}" "${kcmd}" 2>/dev/null || true)"; fi

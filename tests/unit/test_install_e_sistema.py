@@ -6399,13 +6399,13 @@ class TestOQuirkDoCaboFicaNaPartida:
     def _funcoes(self, script, *nomes):
         texto = _texto(RAIZ_DO_REPO / "scripts" / script)
         return "".join(achado.group(0) for nome in nomes if (achado := re.search(
-            rf"^{nome}\(\) \{{\n.*?^\}}\n", texto, re.S | re.M)))
+            rf"^{nome}\(\) \{{\n.*?^\}}\n", texto, re.S | re.M))).replace("/opt/", "/nao-existe/opt/")
 
-    def _rodar_o_doctor(self, raiz, produto=RAIZ_DO_REPO, antes=""):
-        funcoes = self._funcoes("doctor.sh", *FUNCOES_DO_QUIRK_NO_DOCTOR, "check_cmdline_quirk")
-        assert "check_cmdline_quirk() {" in funcoes
-        assert re.search(r"^    check_cmdline_quirk$",
-                         _texto(RAIZ_DO_REPO / "scripts/doctor.sh"), re.M)
+    def _rodar_o_doctor(self, raiz, produto=RAIZ_DO_REPO, antes="", exame="check_cmdline_quirk"):
+        funcoes = self._funcoes(
+            "doctor.sh", *FUNCOES_DO_QUIRK_NO_DOCTOR, "_doctor_tem_bateria", exame)
+        assert f"{exame}() {{" in funcoes
+        assert re.search(rf"^    {exame}$", _texto(RAIZ_DO_REPO / "scripts/doctor.sh"), re.M)
         lugares = {
             "HEFESTO_DOCTOR_KERNELSTUB": raiz / "etc/kernelstub/configuration",
             "HEFESTO_DOCTOR_GRUB": raiz / "etc/default/grub",
@@ -6415,7 +6415,7 @@ class TestOQuirkDoCaboFicaNaPartida:
         }
         exportes = "".join(f"export {nome}='{valor}'\n" for nome, valor in lugares.items())
         return self._rodar_um_trecho(
-            raiz, [], exportes + funcoes + antes + "check_cmdline_quirk\n", produto=produto
+            raiz, [], exportes + funcoes + antes + exame + "\n", produto=produto
         ).replace("--proc-cmdline", "")
 
     def test_o_doctor_acusa_a_ausencia_e_aceita_a_presenca(self, tmp_path):
@@ -6469,6 +6469,19 @@ class TestOQuirkDoCaboFicaNaPartida:
             ",".join(OUTROS_QUIRKS) + "\n", encoding="ascii")
         assert self._rodar_o_doctor(tmp_path, produto).startswith(f"ok: {outro} na linha")
 
+    @pytest.mark.parametrize("pacote", [False, True])
+    def test_o_doctor_le_o_carregador_pela_fonte_do_produto(self, tmp_path, pacote):
+        _args, arquivo = _maquina_do_quirk(tmp_path, "grub")
+        (tmp_path / "bin/wc").symlink_to(shutil.which("wc"))
+        produto = self._produto_com_outro_quirk(tmp_path, pacote)
+        _gravar(arquivo, '#GRUB_CMDLINE_LINUX_DEFAULT="usbcore.autosuspend=-1"\n'
+                         'GRUB_CMDLINE_LINUX_DEFAULT="quiet"\n')
+        dito = self._rodar_o_doctor(tmp_path, produto, exame="check_cmdline_platform")
+        assert "usbcore.autosuspend=-1 ausente — rode o install" in dito
+        arquivo.unlink()
+        dito = self._rodar_o_doctor(tmp_path, produto, exame="check_cmdline_platform")
+        assert "ponha à mão no arquivo do seu carregador" in dito
+
     def test_sem_o_python_do_produto_o_doctor_diz_que_nao_conferiu(self, tmp_path):
         _maquina_do_quirk(tmp_path, "grub")
         dito = self._rodar_o_doctor(tmp_path, tmp_path / "vazio", "python3() { return 127; }\n")
@@ -6506,7 +6519,8 @@ class TestOQuirkDoCaboFicaNaPartida:
             "_marca_do_gesto_gravar() { :; }\n_arma_dropins_do_mic() { echo armado; }\n"
             "unmute_dualsense_routes() { :; }\nrestart_wireplumber() { :; }\n"
             + self._funcoes("fix_wireplumber_default_source.sh", "_quirk_do_produto",
-                            "cura_do_storm_ativa", "enable_mic_dualsense"))
+                            "cura_do_storm_ativa", "enable_mic_dualsense")
+        ).replace("/etc/modprobe.d", f"{tmp_path}/etc/modprobe.d")
 
         def _ligar(quirks, produto=produto, antes=""):
             (tmp_path / "sys/module/usbcore/parameters/quirks").write_text(
@@ -6522,6 +6536,11 @@ class TestOQuirkDoCaboFicaNaPartida:
         sem = _ligar("", tmp_path / "vazio", "HOME=/nao-existe\npython3() { return 127; }\n")
         assert "não consegui conferir o usbcore.quirks do Hefesto" in sem
         assert "AVISO: ligar o mic" not in sem
+
+        (tmp_path / "sys/module/snd_usb_audio/parameters/quirk_flags").unlink()
+        assert "AVISO: ligar o mic" in _ligar(",".join(OUTROS_QUIRKS))
+        _escrito(tmp_path / "etc/modprobe.d/hefesto-dualsense-storm.conf", "options snd_usb_audio\n")
+        assert _ligar(",".join(OUTROS_QUIRKS)) == "armado\n"
 
     def test_nenhum_script_repete_o_valor_do_quirk_do_produto(self):
         repetem = [
