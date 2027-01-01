@@ -248,6 +248,13 @@
       "antigos": []
     },
     {
+      "o_que": "na lista do PS, só o cabeçalho da seção aberta se diz desligado",
+      "arquivo": "src/hefesto_dualsense4unix/interface/lista_do_ps.py",
+      "de": "      sec.firstChild.setAttribute('aria-disabled', String(i === q));\n",
+      "para": "",
+      "antigos": []
+    },
+    {
       "o_que": "a escolha em Segurar chega ao serviço",
       "arquivo": "src/hefesto_dualsense4unix/interface/lista_do_ps.py",
       "de": "          lista.dispatchEvent(new Event('change', {bubbles: true}));\n",

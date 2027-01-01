@@ -45,6 +45,7 @@ SCRIPT = r"""<script>
     [...l2.children].forEach((sec, i) => {
       sec.classList.toggle('ab', i === q);
       sec.firstChild.setAttribute('aria-expanded', String(i === q));
+      sec.firstChild.setAttribute('aria-disabled', String(i === q));
     });
     l2.style.maxHeight = Math.min(innerHeight - 16, PS[q][3]) + 'px';
     const r = ps.getBoundingClientRect(), a = l2.getBoundingClientRect();

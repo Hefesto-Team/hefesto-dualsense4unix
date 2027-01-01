@@ -536,6 +536,7 @@ O_PS_FALA = r"""(function(){
   return JSON.stringify({campo: s('#ps2').innerText.replace(/\s+/g, ' ').trim(),
     aberto: s('#ps2').getAttribute('aria-expanded'), dica: s('#ps2').dataset.dica || '',
     abertas: secoes.filter(x => x.querySelector('.rol').getClientRects().length).map(x => x.firstChild.innerText.replace(/\s+/g, ' ').trim()),
+    desligados: [...document.querySelectorAll('.l2 .cab[aria-disabled="true"]')].map(c => c.id),
     segurar: secoes.length ? [...secoes[1].querySelectorAll('.op')].map(b => b.value) : [],
     script: secoes.length ? secoes[1].querySelector('.op[value="script"]').textContent : '',
     foco: document.activeElement.id || document.activeElement.value || '',
@@ -563,6 +564,8 @@ def test_a_lista_do_ps_tem_tocar_e_segurar_e_abrir_uma_fecha_a_outra(vista: tupl
     porque = "D-3012-O-PS-SEGURADO-E-GESTO-DA-TABELA-E-NASCE-EM-ABRIR-O-HEFESTO"
     assert fechado["campo"] == "Abrir o Hefesto Segurar Abrir o Hefesto" and fechado["abertas"] == [], porque
     assert [tocar["abertas"], segurado["abertas"]] == [["Tocar Abrir o Hefesto ▾"], ["Segurar Abrir o Hefesto ▾"]]
+    so_o_aberto = "D-0101-O-CABECALHO-DA-SECAO-ABERTA-DA-LISTA-DO-PS-SE-DIZ-DESLIGADO"
+    assert [tocar["desligados"], segurado["desligados"]] == [["ps2-tocar"], ["ps2-segurar"]], so_o_aberto
     assert segurado["segurar"] == list(ag.ACOES), "Segurar traz as ações dos outros gestos"
     assert [controle["popup"], len(controle["caixas"])] == [True, 2 + len(ag.ACOES)], "o controle sai da lista"
     assert escolhido["pedidos"] == [["acao-do-gesto", ag.GESTO_DE_SEGURAR, ag.SUSPENDER]]
