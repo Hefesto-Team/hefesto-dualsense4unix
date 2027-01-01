@@ -653,7 +653,6 @@ class RepousoDaPonte:
     def esperar(self, quantas: int, guarda: float) -> bool:
         if len(self.fontes) < quantas:
             return False
-        self._acordou.clear()
         try:
             if any([soa(self._acordou) for soa in self.fontes]):
                 return False
@@ -662,6 +661,7 @@ class RepousoDaPonte:
         finally:
             for soa in self.fontes:
                 soa(None)
+            self._acordou.clear()
 
 
 _REPOUSO: contextvars.ContextVar[RepousoDaPonte | None] = contextvars.ContextVar(

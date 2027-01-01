@@ -2460,7 +2460,7 @@ class _DecodadorQueRepete(_DecodadorFalso):
         return quadro[:1] * QUADRO
 
 
-def test_o_microfone_ligado_que_ninguem_ouve_nao_decodifica_e_quem_chega_ouve_do_comeco(ouvintes) -> None:  # type: ignore[no-untyped-def]
+def test_o_microfone_ligado_que_ninguem_ouve_nao_decodifica_e_quem_chega_ouve_do_comeco(ouvintes, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     ouvintes.mudar()
     leitura, escrita = os.pipe()
     dec = _DecodadorQueRepete()
@@ -2499,6 +2499,8 @@ def test_o_microfone_ligado_que_ninguem_ouve_nao_decodifica_e_quem_chega_ouve_do
         falar(200)
         assert _esperar_m3(lambda: ponte.estatistica().quadros_audio == 101 + total)
         assert len(dec.quadros) == ate_aqui
+        monkeypatch.setattr(bt, "_REARME_S", 0.1)
+        assert _esperar_m3(lambda: ponte.estatistica().rearmes == 1)
     finally:
         ponte.parar()
         os.close(escrita)

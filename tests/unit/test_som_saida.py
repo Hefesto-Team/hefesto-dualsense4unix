@@ -20,6 +20,7 @@ import types
 import sys
 import ast
 import contextlib
+import contextvars
 import inspect
 import re
 import uuid
@@ -433,11 +434,14 @@ def test_a_ponte_do_radio_descansa_no_silencio_e_o_som_que_chega_sai_inteiro(
             assert saiu in bytes(gravador.lido)
             time.sleep(0.9)
             assert _leituras_em(gravador, 1.0) < 40
+        monkeypatch.setattr(af, "GUARDA_DO_REPOUSO_S", 5.0)
+        time.sleep(0.5)
         pedido = bomba.pedir_a_troca_da_haptica(outro.fonte)
-        assert pedido[1].wait(0.1)
+        assert pedido[1].wait(2.0)
         time.sleep(0.9)
         assert _leituras_em(outro, 1.0) < 20
         bomba.a_haptica_saiu, bomba.pede_vibracao = True, lambda: True
+        bomba.repouso.acordar()
         time.sleep(0.2)
         assert _leituras_em(outro, 1.0) > 60
     finally:
@@ -446,6 +450,35 @@ def test_a_ponte_do_radio_descansa_no_silencio_e_o_som_que_chega_sai_inteiro(
         for gravador in (som, tato, outro):
             gravador.fechar()
     assert not laco.is_alive()
+
+
+def test_o_aviso_que_chega_antes_de_a_ponte_dormir_nao_se_perde() -> None:
+    leitura, escrita = os.pipe()
+    repouso = af.RepousoDaPonte()
+    ler = af.fonte_sem_represa(leitura, teto=4096, alinhamento=8)
+    contexto = contextvars.copy_context()
+    contexto.run(af._REPOUSO.set, repouso)
+    os.write(escrita, bytes(8))
+    assert contexto.run(ler, 8) == bytes(8)
+
+    def dormiu() -> float:
+        comeco = time.monotonic()
+        repouso.esperar(1, 5.0)
+        return time.monotonic() - comeco
+
+    try:
+        repouso.acordar()
+        assert dormiu() < 2.0
+        os.write(escrita, b"\x01" * 8)
+        assert _esperar(lambda: not repouso.esperar(1, 0.01))
+        assert contexto.run(ler, 8) == b"\x01" * 8
+        fecho = threading.Timer(0.3, os.close, (escrita,))
+        fecho.start()
+        assert dormiu() < 2.0
+        fecho.join()
+        assert not repouso.esperar(1, 5.0)
+    finally:
+        os.close(leitura)
 
 
 def _usr_bin(nome: str) -> str:
