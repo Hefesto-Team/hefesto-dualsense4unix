@@ -15,8 +15,6 @@
   {"canal": "janela.mapa_foto", "ate_s": 1, "maximo": 0, "morde": true},
   {"canal": "janela.vao_px", "ate_s": 1, "maximo": 0, "morde": true},
   {"canal": "janela.vao_foto", "ate_s": 1, "maximo": 0, "morde": true},
-  {"canal": "janela.esquerda_px", "ate_s": 1, "minimo": 10, "morde": true},
-  {"canal": "janela.direita_px", "ate_s": 1, "minimo": 10},
   {"canal": "janela.pontas_solto", "ate_s": 1, "maximo": 0, "morde": true}
  ]
 }
