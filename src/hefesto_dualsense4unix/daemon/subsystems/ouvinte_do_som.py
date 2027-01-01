@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import shutil
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Any
 
@@ -24,6 +25,8 @@ EVENTOS_QUE_IMPORTAM = ("server", "sink", "source")
 
 _TIPOS_DO_PADRAO = frozenset(
     retrato_do_som.TIPO_DO_EVENTO[e] for e in EVENTOS_QUE_IMPORTAM)
+
+_TIPOS_QUE_PEDEM_O_PADRAO = frozenset(retrato_do_som.TIPOS) - {"modules"}
 
 
 @dataclass(frozen=True)
@@ -166,6 +169,7 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
     pendentes: set[str] = set()
     tarefas: list[asyncio.Task[None]] = []
     viva = False
+    escutas = [proc]
 
     def anunciar(anterior: SomDoSistema) -> None:
         nonlocal viva
@@ -188,18 +192,19 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
         if retrato.vivo or anterior.saida or anterior.entrada:
             anunciar(anterior)
 
-        async def aplicar() -> None:
+        async def aplicar() -> bool:
             nonlocal anterior, saidas, lista_em_dia
             tipos = set(pendentes)
             pendentes.clear()
             tipos.update(retrato.faltando())
-            await asyncio.to_thread(retrato.reler, tipos)
+            pedidos = tipos | {"server"} if tipos & _TIPOS_QUE_PEDEM_O_PADRAO else tipos
+            await asyncio.to_thread(retrato.reler, sorted(pedidos, key="server".__eq__))
             if not retrato.vivo and retrato.algum_em_dia():
                 retrato.assumir(asyncio.get_running_loop())
-            if not tipos & _TIPOS_DO_PADRAO:
-                return
-            _contar_o_aviso(daemon)
             agora = await ler_o_padrao()
+            if agora == anterior and not tipos & _TIPOS_DO_PADRAO:
+                return False
+            _contar_o_aviso(daemon)
             de_pe = await asyncio.to_thread(_saidas_do_retrato)
             lista_em_dia = de_pe is not None
             if de_pe is not None:
@@ -208,12 +213,38 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
                 saidas = de_pe
             padroes.add(agora.saida)
             if agora == anterior:
-                return
+                return False
+            perdeu = "server" not in tipos and bool(agora.saida) and (
+                agora.saida, agora.entrada) != (anterior.saida, anterior.entrada)
             anterior = agora
             _guardar(daemon, agora)
             await _publicar(daemon, agora)
             logger.info("som_do_sistema_mudou", saida=agora.saida,
                         entrada=agora.entrada)
+            return perdeu
+
+        async def trocar_a_escuta_surda() -> None:
+            await asyncio.sleep(RAJADA_S)
+            if "server" in pendentes or len(escutas) > 1:
+                return
+            nova = await porta_do_som.abrir_a_escuta_do_som()
+            if nova is None:
+                return
+            escutas.append(nova)
+            logger.info("ouvinte_do_som_perdeu_um_aviso")
+            await asyncio.sleep(RAJADA_S)
+            await _encerrar(escutas[0])
+
+        async def avisos() -> AsyncIterator[bytes]:
+            while True:
+                saida = escutas[0].stdout
+                assert saida is not None
+                async for bruto in saida:
+                    yield bruto
+                if len(escutas) == 1:
+                    return
+                escutas.pop(0)
+                yield b"Event 'change' on server #-1"
 
         async def descarregar() -> None:
             if lista_em_dia and anterior.saida:
@@ -221,7 +252,8 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
             if "server" not in pendentes:
                 await asyncio.sleep(RAJADA_S)
             while pendentes:
-                await aplicar()
+                if await aplicar():
+                    await trocar_a_escuta_surda()
                 await asyncio.sleep(RAJADA_S)
 
         async def insistir() -> None:
@@ -233,8 +265,7 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
         if not retrato.completo():
             tarefas.append(asyncio.create_task(insistir()))
         vez: asyncio.Task[None] | None = None
-        assert proc.stdout is not None
-        async for bruto in proc.stdout:
+        async for bruto in avisos():
             anunciar(anterior)
             linha = bruto.decode("utf-8", "replace").strip()
             tipo = tipo_do_evento(linha)
@@ -257,10 +288,15 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
         for tarefa in tarefas:
             tarefa.cancel()
         retrato.perdeu_o_servidor()
-        with contextlib.suppress(ProcessLookupError):
-            proc.kill()
-        with contextlib.suppress(Exception):
-            await proc.wait()
+        for escuta in escutas:
+            await _encerrar(escuta)
+
+
+async def _encerrar(escuta: asyncio.subprocess.Process) -> None:
+    with contextlib.suppress(ProcessLookupError):
+        escuta.kill()
+    with contextlib.suppress(Exception):
+        await escuta.wait()
 
 
 def _podar(tarefas: list[asyncio.Task[None]]) -> None:

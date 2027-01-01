@@ -4822,6 +4822,124 @@ def test_a_saida_escolhida_no_meio_da_leitura_leva_o_primeiro_som_inteiro(quem: 
     assert [u for u in (P1_S3, P2_S3) if not sub.so_efeitos(u)] == [quem]
 
 
+class _ServidorQuePerdeOAvisoDoPadrao:
+
+    def __init__(self, padrao: str) -> None:
+        self.padrao, self.infos, self.escutas = padrao, 0, []
+        self.durante_a_leitura: Callable[[], object] = int
+
+    def ler(self, argv: Sequence[str]) -> str | None:
+        if tuple(argv) == ("pactl", "info"):
+            self.infos += 1
+            self.durante_a_leitura()
+            return f"Default Sink: {self.padrao}\nDefault Source: x\n"
+        return "{}" if tuple(argv) == rs._SONDA_DO_JSON else "[]"
+
+    async def abrir(self) -> Any:
+        fila: asyncio.Queue[bytes | None] = asyncio.Queue()
+        escuta = SimpleNamespace(
+            fila=fila, sabe=self.padrao, stdout=self._linhas(fila), kill=lambda: fila.put_nowait(None),
+            wait=lambda: asyncio.sleep(0))
+        self.escutas.append(escuta)
+        return escuta
+
+    @staticmethod
+    async def _linhas(fila: Any) -> Any:
+        while (linha := await fila.get()) is not None:
+            yield linha
+
+    def escolher(self, padrao: str, *, perdido: bool = False) -> None:
+        self.padrao = padrao
+        for escuta in self.escutas if not perdido else ():
+            if escuta.sabe != padrao:
+                escuta.sabe = padrao
+                escuta.fila.put_nowait(b"Event 'change' on server #0")
+
+    def avisar(self, linha: bytes) -> None:
+        self.escutas[-1].fila.put_nowait(linha)
+
+    def viver(self, monkeypatch: pytest.MonkeyPatch, roteiro: Callable[[], Any]) -> None:
+        monkeypatch.setattr(rs, "RETRATO", rs.RetratoDoSom(ler=self.ler))
+        monkeypatch.setattr(ps, "abrir_a_escuta_do_som", self.abrir)
+        monkeypatch.setattr(mod_ouvinte, "RAJADA_S", 0.01)
+
+        async def vida() -> None:
+            volta = asyncio.create_task(mod_ouvinte._uma_volta(SimpleNamespace()))
+            await asyncio.sleep(0.1)
+            await roteiro()
+            self.escutas[-1].kill()
+            assert await asyncio.wait_for(volta, 5) is True
+
+        asyncio.run(vida())
+
+
+def _com_o_pc_inteiro(sub: Any, *uniqs: str) -> list[str]:
+    sub._anotar_o_pc_inteiro([SimpleNamespace(uniq=u) for u in uniqs])
+    return [u for u in uniqs if not sub.so_efeitos(u)]
+
+
+@pytest.mark.parametrize("quem", [P1_S3, P2_S3])
+def test_o_som_que_comeca_corrige_a_saida_que_o_servidor_nao_avisou(
+        quem: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    servidor = _ServidorQuePerdeOAvisoDoPadrao("alsa_output.pci-0000_09_00.1.hdmi-stereo")
+    sub = mod.AltoFalanteSubsystem(fonte_de_controles=list)
+    vistos: list[list[str]] = []
+
+    async def roteiro() -> None:
+        servidor.escolher(af.nome_do_sink(quem), perdido=True)
+        vistos.append(_com_o_pc_inteiro(sub, P1_S3, P2_S3))
+        servidor.avisar(b"Event 'new' on sink-input #50")
+        await asyncio.sleep(0.15)
+        vistos.append(_com_o_pc_inteiro(sub, P1_S3, P2_S3))
+
+    servidor.viver(monkeypatch, roteiro)
+    assert vistos == [[], [quem]]
+
+
+def test_a_escuta_que_perdeu_um_aviso_e_trocada_e_ouve_a_escolha_seguinte(monkeypatch: pytest.MonkeyPatch) -> None:
+    controle = af.nome_do_sink(P1_S3)
+    servidor = _ServidorQuePerdeOAvisoDoPadrao(controle)
+    sub = mod.AltoFalanteSubsystem(fonte_de_controles=list)
+    vistos: list[list[str]] = []
+
+    async def roteiro() -> None:
+        servidor.escolher("alsa_output.usb-placa_de_mentira", perdido=True)
+        servidor.avisar(b"Event 'new' on sink #7")
+        await asyncio.sleep(0.15)
+        vistos.append(_com_o_pc_inteiro(sub, P1_S3))
+        servidor.escolher(controle)
+        await asyncio.sleep(0.15)
+        vistos.append(_com_o_pc_inteiro(sub, P1_S3))
+
+    servidor.viver(monkeypatch, roteiro)
+    assert vistos == [[], [P1_S3]]
+    assert len(servidor.escutas) == 2
+
+
+def test_o_aviso_que_chega_nao_troca_a_escuta_e_o_modulo_nao_rele_a_saida(monkeypatch: pytest.MonkeyPatch) -> None:
+    servidor = _ServidorQuePerdeOAvisoDoPadrao("a")
+    infos: list[int] = []
+
+    async def roteiro() -> None:
+        laco = asyncio.get_running_loop()
+
+        def escolhem() -> None:
+            servidor.durante_a_leitura, servidor.padrao = int, "b"
+            laco.call_soon_threadsafe(servidor.escolher, "b")
+
+        servidor.durante_a_leitura = escolhem
+        servidor.avisar(b"Event 'new' on sink #7")
+        await asyncio.sleep(0.15)
+        infos.append(servidor.infos)
+        servidor.avisar(b"Event 'new' on module #9")
+        await asyncio.sleep(0.15)
+        infos.append(servidor.infos)
+
+    servidor.viver(monkeypatch, roteiro)
+    assert infos[0] == infos[1]
+    assert len(servidor.escutas) == 1
+
+
 class _SomQueSomeEVolta:
     def __init__(self) -> None:
         self.nos: dict[int, tuple[str, dict[str, str]]] = {
