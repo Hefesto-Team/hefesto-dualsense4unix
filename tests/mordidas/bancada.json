@@ -290,7 +290,7 @@
   {
    "o_que": "duas corridas da mesma pasta esperam a vez",
    "arquivo": "scripts/bancada/vm.sh",
-   "de": "&& flock -w ${BANCADA_VEZ_S:-900} 9 ",
+   "de": "{ flock -w ${BANCADA_VEZ_S:-900} 9 || { echo ocupada; exit 75; }; } && ",
    "para": "",
    "antigos": []
   },
@@ -1636,8 +1636,8 @@
   {
    "o_que": "a saída de outra corrida não vem",
    "arquivo": "scripts/bancada/vm.sh",
-   "de": "if (la \"grep -qsx $$ $LA.saida/de-quem\"); then",
-   "para": "if true; then",
+   "de": "    (la \"grep -qsx $$ $LA.saida/de-quem\") || DONA=$?\n",
+   "para": "",
    "antigos": []
   },
   {
