@@ -28,6 +28,8 @@ MODELO = ("scripts/bancada/corpo.py", "scripts/bancada/controle.py", "scripts/ba
 FICHAS = "tests/mordidas"
 CURA_ARRANCADA = "casa.arranca"
 DA_MAQUINA_NUA = ("maquina.instala", "maquina.desinstala")
+DE_UMA_VOLTA_SO = (*DA_MAQUINA_NUA, "pacote.instala")
+MODULOS_DA_ARVORE = "modulos.txt"
 HERDADOS = "herdados.txt"
 TRAVAM = ("mudou", "guarda", "arranca")
 SO_GENTE = frozenset({"humano", "pousado"})
@@ -220,7 +222,7 @@ def _guarda(cenario: Cenario, onde: str) -> None:
             raise ValueError(f"«guarda» cita uma mordida que não existe em {onde}: {erro}") from erro
     if cenario.reproduz or arranca_a_cura(cenario):
         raise ValueError(f"«guarda» arranca a cura sozinha e não anda com «reproduz» nem com «{CURA_ARRANCADA}»: {onde}")
-    if quer_a_maquina_nua(cenario):
+    if quer_uma_maquina_por_volta(cenario):
         raise ValueError(f"«guarda» não anda com o install: os dois lados dividiriam a máquina que ele já mudou: {onde}")
     if not any(isinstance(i, Espera) and i.morde for i in cenario.roteiro):
         raise ValueError(f"«guarda» pede «morde» na espera em que o defeito aparece: {onde}")
@@ -232,6 +234,10 @@ def arranca_a_cura(cenario: Cenario) -> bool:
 
 def quer_a_maquina_nua(cenario: Cenario) -> bool:
     return any(isinstance(i, Passo) and i.faz in DA_MAQUINA_NUA for i in cenario.roteiro)
+
+
+def quer_uma_maquina_por_volta(cenario: Cenario) -> bool:
+    return any(isinstance(i, Passo) and i.faz in DE_UMA_VOLTA_SO for i in cenario.roteiro)
 
 
 def sem_as_curas(cenario: Cenario, curas: Sequence[Mapping[str, Any]]) -> Cenario:

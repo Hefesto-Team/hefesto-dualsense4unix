@@ -22,7 +22,7 @@ if __name__ == "__main__":
     sys.path[:0] = [str(Path(__file__).resolve().parents[1])]
 
 from bancada import casa, controle, jogo, pedidos, tela
-from bancada.contrato import RAIZ, Cenario, Leitura, Passo
+from bancada.contrato import MODULOS_DA_ARVORE, RAIZ, Cenario, Leitura, Passo
 
 NOME_DO_DISCO = "bancada-fria"
 TAMANHO_DO_DISCO = 512 << 20
@@ -385,6 +385,15 @@ def sem_script(regras: Mapping[str, str], existe: Callable[[str], bool]) -> list
                    if not existe(alvo)})
 
 
+def conferir_o_modulo(do_dpkg: str) -> None:
+    lista = (Path(os.environ["BANCADA_SAIDA"]) / MODULOS_DA_ARVORE).read_text(encoding="utf-8").splitlines()
+    da_arvore = next((x.split("\t")[1] for x in lista if x.startswith("usb_f_hid\t")), "")
+    instalado = casa.rodar("modinfo", "-F", "srcversion", "usb_f_hid", checar=False).strip()
+    if not da_arvore or instalado != da_arvore:
+        raise RuntimeError(f"o pacote deixou o usb_f_hid {instalado or 'sem módulo'}, e o da árvore é "
+                           f"{da_arvore or 'desconhecido'}: {do_dpkg[-600:]}")
+
+
 class PacoteDebian:
     def __init__(self) -> None:
         self._posto = False
@@ -406,8 +415,10 @@ class PacoteDebian:
                 shutil.move(alvo, guardado)
         Path("/etc/udev/rules.d").mkdir(exist_ok=True)
         casa.rodar("systemctl", "daemon-reload")
-        Caderno.dito.append(casa.rodar("dpkg", "-i", "--force-depends", *map(str, (OBRA / "dist").glob("*.deb")),
-                                       prazo_s=300))
+        dito = casa.rodar("sh", "-c", 'exec dpkg -i --force-depends "$@" 2>&1', "dpkg",
+                          *map(str, (OBRA / "dist").glob("*.deb")), prazo_s=300)
+        Caderno.dito.append(dito)
+        conferir_o_modulo(dito)
         casa.do_servico("daemon-reload")
 
     def tirar(self) -> None:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import errno
 import fcntl
 import hashlib
@@ -44,12 +45,12 @@ def test_casa_a_maquina_morta_e_nao_medida(tmp_path: Path, monkeypatch: Any) -> 
     pedidos: list = []
     morta = SimpleNamespace(returncode=124, stdout="a máquina não terminou")
     monkeypatch.setattr(rodar.subprocess, "run", lambda comando, **_: pedidos.append(comando) or morta)
-    nomes = ("servico-reinicia", "instala-e-desinstala")
+    nomes = ("servico-reinicia", "instala-e-desinstala", "passo-61-pacote-e-controle-no-radio")
     relatos = rodar.rodar_na_vm([rodar.CENARIOS / f"{n}.json" for n in nomes], 2, tmp_path)
-    assert [r["estado"] for r in relatos] == [NAO_MEDIDO] * 4
+    assert [r["estado"] for r in relatos] == [NAO_MEDIDO] * 6
     assert "124" in relatos[0]["nota"]
     assert [("BANCADA_NUA=1" in p, sum(x.endswith(".json") for x in p)) for p in pedidos] == [
-        (False, 1), (True, 1), (True, 1)]
+        (False, 1), (True, 1), (True, 1), (False, 1), (False, 1)]
     monkeypatch.setattr(rodar, "lados_de", lambda cenario: {"depois": cenario, "antes": cenario})
     relatos = rodar.rodar_na_vm([rodar.CENARIOS / f"{nomes[0]}.json"], 1, tmp_path)
     assert [(r["lado"], r["estado"]) for r in relatos] == [("depois", NAO_MEDIDO), ("antes", NAO_MEDIDO)]
@@ -127,6 +128,35 @@ def test_casa_so_mexe_na_vm_e_a_cura_volta(tmp_path: Path, monkeypatch: Any) -> 
     with pytest.raises(ValueError, match="substring"):
         casa.arrancar(tmp_path, {"arquivo": f"{casa.REGRAS_DO_SOM}/{roteiro}", "de": " = 50", "para": ""})
     assert (som / roteiro).read_text() == "prioridade = 50" and not (tmp_path / "rodou").exists()
+
+
+def test_casa_o_boot_de_toda_maquina_nao_traz_o_mapa_que_o_depmod_nao_le(tmp_path: Path) -> None:
+    casa_sh = (CASA_RAIZ / "scripts/bancada/dentro_da_vm/casa.sh").read_text()
+    trecho = casa_sh[casa_sh.index('if [ "${BANCADA_NUA:-}" = 1 ]'):casa_sh.index('echo "$QUEM:x')]
+    (do_pc := tmp_path / "pc").mkdir()
+    for nome in ("config-k", "System.map-k"):
+        (do_pc / nome).write_text("a")
+    trecho = trecho.replace("/tmp/boot", f"{tmp_path}/novo").replace(" /boot", f" {do_pc}")
+    feito = subprocess.run(["bash", "-euc", f"uname() {{ echo k; }}\nmount() {{ echo $*; }}\n{trecho}"], text=True,
+                           env={"PATH": "/usr/bin:/bin"}, capture_output=True, check=True, timeout=10)
+    assert feito.stdout == f"--bind {tmp_path}/novo {do_pc}\n"
+    assert [x.name for x in (tmp_path / "novo").iterdir()] == ["config-k"]
+
+
+def test_casa_o_pacote_que_nao_poe_o_modulo_da_arvore_falha_com_o_que_o_dpkg_disse(tmp_path: Path, monkeypatch: Any) -> None:
+    (tmp_path / contrato.MODULOS_DA_ARVORE).write_text("hid_nintendo\tBBB\t\nusb_f_hid\tAAA\t\n")
+    monkeypatch.setenv("BANCADA_SAIDA", str(tmp_path))
+    monkeypatch.setattr(extra, "OBRA", tmp_path / "obra")
+    monkeypatch.setattr(extra, "NO_CAMINHO", ())
+    monkeypatch.setattr(extra.shutil, "copytree", lambda *_, **__: (tmp_path / "obra").mkdir())
+    monkeypatch.setattr(extra.subprocess, "run", lambda *_, **__: SimpleNamespace(returncode=0))
+    monkeypatch.setattr(extra.Path, "mkdir", lambda *_, **__: None)
+    monkeypatch.setattr(casa, "do_servico", lambda *_, **__: "")
+    for soma in ("AAA", "CCC", ""):
+        monkeypatch.setattr(casa, "rodar", lambda *c, soma=soma, **_: {
+            "modinfo": f"{soma}\n", "sh": "depmod...(bad exit status: 1)"}.get(c[0], ""))
+        with contextlib.nullcontext() if soma == "AAA" else pytest.raises(RuntimeError, match=r"o da árvore é AAA: .*bad exit"):
+            extra.PacoteDebian().instalar()
 
 
 def test_casa_o_comando_da_pessoa_leva_o_prazo_de_quem_pede(monkeypatch: Any) -> None:

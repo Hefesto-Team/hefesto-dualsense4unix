@@ -28,11 +28,11 @@ if [ "${BANCADA_NUA:-}" = 1 ]; then
         /usr/share/alsa/ucm2/USB-Audio/Hefesto "/usr/share/alsa/ucm2/conf.d/USB-Audio/Sony Interactive"* \
         "/lib/modules/$(uname -r)/updates/dkms"/{hid-nintendo,hid-playstation,usb_f_hid}.ko*
     printf '[General]\n\n[Policy]\n' > /etc/bluetooth/main.conf
-    mkdir /tmp/boot
-    cp /boot/config-"$(uname -r)" /tmp/boot/
-    mount --bind /tmp/boot /boot
     depmod
 fi
+mkdir /tmp/boot
+[ ! -f /boot/config-"$(uname -r)" ] || cp /boot/config-"$(uname -r)" /tmp/boot/
+mount --bind /tmp/boot /boot
 
 echo "$QUEM:x:$NUMERO:$NUMERO::$LAR:/bin/bash" >> /etc/passwd
 echo "$QUEM:x:$NUMERO:" >> /etc/group

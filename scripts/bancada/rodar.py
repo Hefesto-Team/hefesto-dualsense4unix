@@ -27,6 +27,7 @@ from bancada.contrato import (
     DEPOIS,
     ESTADOS,
     HERDADOS,
+    MODULOS_DA_ARVORE,
     NA_MAQUINA,
     NIVEIS,
     RAIZ,
@@ -48,6 +49,7 @@ from bancada.contrato import (
     ler_cenario,
     ler_recibos,
     quer_a_maquina_nua,
+    quer_uma_maquina_por_volta,
     recibos_das_voltas,
     soma_do_cenario,
     somas_dos_cenarios,
@@ -74,7 +76,6 @@ FATIA_DO_TRANCO_S = 0.1
 TENTATIVAS_NO_ENGASGO = 3
 ENGASGOU = "a máquina virtual engasgou"
 RELATORIOS = "relatorios.jsonl"
-MODULOS_DA_ARVORE = "modulos.txt"
 NOTEBOOK = "notebook.txt"
 KERNEL = "versao-do-kernel.txt"
 MODULOS_DO_KERNEL = Path("/sys/module")
@@ -491,11 +492,12 @@ def rodar_aqui(caminhos: Sequence[Path], vezes: int, relatorio: Path) -> list[di
 
 
 def rodar_na_vm(caminhos: Sequence[Path], vezes: int, pasta: Path) -> list[dict[str, Any]]:
-    nuas = [c for c in caminhos if quer_a_maquina_nua(ler_cenario(c))]
-    comuns = [c for c in caminhos if c not in nuas]
+    sozinhos = [c for c in caminhos if quer_uma_maquina_por_volta(ler_cenario(c))]
+    comuns = [c for c in caminhos if c not in sozinhos]
     relatos = numa_maquina(comuns, vezes, pasta / "comuns", {}) if comuns else []
-    for ordem, caminho in enumerate(c for c in nuas for _ in range(vezes)):
-        relatos += numa_maquina([caminho], 1, pasta / f"nua-{ordem}", {"BANCADA_NUA": "1"})
+    for ordem, caminho in enumerate(c for c in sozinhos for _ in range(vezes)):
+        nua = {"BANCADA_NUA": "1"} if quer_a_maquina_nua(ler_cenario(caminho)) else {}
+        relatos += numa_maquina([caminho], 1, pasta / f"sozinho-{ordem}", nua)
     return relatos
 
 
