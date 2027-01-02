@@ -109,6 +109,7 @@ def a09(monkeypatch):
 
     servico_de_mentira.instalar(JanelaDeMentira())
     monkeypatch.setattr(mod, "_autostart", lambda: "enabled")
+    monkeypatch.setattr(mod, "_leituras_baratas", lambda: (1, None, None))
 
     reposicoes = []
 
@@ -225,7 +226,6 @@ def test_a_primeira_visita_nao_espera_o_exame(a09, ctx, monkeypatch):
     exame, solto, avisos = a09._achados(ESTADO, False), threading.Event(), queue.Queue()
     monkeypatch.setattr(a09, "_achados", lambda *_a, **_k: solto.wait(20) and exame)
     monkeypatch.setattr(a09, "_JA_EXAMINOU", [False])
-    monkeypatch.setattr(a09, "_autostart", lambda: "enabled")
     monkeypatch.setattr(a09._daemon, "daemon_status", lambda: "online_systemd")
     a09.fios.ligar_a_janela()
     a09.fios.quem_espera(lambda: avisos.put(1))
