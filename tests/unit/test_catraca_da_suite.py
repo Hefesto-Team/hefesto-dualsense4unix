@@ -26,6 +26,7 @@ from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
 from hefesto_dualsense4unix.integrations import a_acl_do_login
 from hefesto_dualsense4unix.testing import FakeController
 from hefesto_dualsense4unix.utils import i18n
+from tests.conftest import EXIGE_GTK_REAL, MOTIVO_SEM_SERVIDOR_GRAFICO
 
 RAIZ = Path(__file__).resolve().parents[2]
 CSV = RAIZ / "docs" / "data" / "mapa-da-suite.csv"
@@ -1691,13 +1692,33 @@ def _conferir_o_fim_do_dev(saida, casa):
     assert list(casa.iterdir()) == []
 
 
+def _exigir_a_janela(arvore):
+    tem_o_gtk = _run([str(arvore / ".venv" / "bin" / "python"), "-c",
+                      "import gi; gi.require_version('Gtk', '3.0'); from gi.repository import Gtk"]).returncode == 0
+    if (tem_o_gtk and (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))) or EXIGE_GTK_REAL:
+        return arvore
+    pytest.skip(MOTIVO_SEM_SERVIDOR_GRAFICO if tem_o_gtk else "a janela pede o GTK do sistema, e o Python da .venv não o enxerga")
+
+
+@pytest.mark.parametrize(("gtk", "tela", "abre"), [(0, ":9", True), (1, ":9", False), (0, "", False), (1, "", False)])
+def test_sem_tela_ou_sem_o_gtk_o_modo_de_desenvolvimento_pula_em_vez_de_cair(tmp_path, monkeypatch, gtk, tela, abre):
+    monkeypatch.setitem(globals(), "EXIGE_GTK_REAL", False)
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    monkeypatch.setenv("DISPLAY", tela)
+    _escreve(tmp_path, {".venv/bin/python": f"#!/bin/sh\nexit {gtk}\n"})
+    (tmp_path / ".venv" / "bin" / "python").chmod(0o755)
+    with contextlib.nullcontext() if abre else pytest.raises(pytest.skip.Exception):
+        assert _exigir_a_janela(tmp_path) == tmp_path
+
+
 def test_o_modo_de_desenvolvimento_sobe_e_limpa_sem_tocar_a_casa(tmp_path):
     casa = tmp_path / "casa"
     casa.mkdir()
     foto = tmp_path / "janela.png"
     saida = _run(
         ["bash", "run.sh", "--dev", "--oculta", "--segundos", "4", "--foto", str(foto)],
-        cwd=_raiz_com_a_venv(tmp_path / "arvore"), env=_ambiente_de_casa_nova(casa, HEFESTO_DUALSENSE4UNIX_DEV_DURATION="20"),
+        cwd=_exigir_a_janela(_raiz_com_a_venv(tmp_path / "arvore")),
+        env=_ambiente_de_casa_nova(casa, HEFESTO_DUALSENSE4UNIX_DEV_DURATION="20"),
         timeout=180)
     _conferir_o_fim_do_dev(saida, casa)
     assert foto.stat().st_size > 0
