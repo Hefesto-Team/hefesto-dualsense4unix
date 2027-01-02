@@ -10656,3 +10656,59 @@ def test_cada_chave_do_tripode_traz_o_recibo_da_mesma_instalacao(tmp_path: Path)
     luz = catalogo.ler_o_catalogo([pacote]).chaves[0]
     assert luz.conferida == "radio: 2026-12-29"
     assert luz.recibos[0] == catalogo.Recibo("b", "antes", "mordeu", "3", "2026-12-29", "pc", "", "", "")
+
+
+_O_DIARIO_DE_CAMPO = Path(__file__).resolve().parents[2] / "scripts/campo/enviar-diario.sh"
+
+
+def test_o_diario_de_campo_pesa_o_servico_e_a_janela_e_nao_pesa_no_jogo(tmp_path: Path) -> None:
+    lar, arvore, bin_, dkms = (tmp_path / n for n in ("lar", "arvore", "bin", "dkms"))
+    for pasta in (lar / ".local/state/hefesto-casa", arvore / "scripts", bin_,
+                  dkms / "hefesto-usb-f-hid", dkms / "so-a-fonte"):
+        pasta.mkdir(parents=True)
+    (dkms / "hefesto-usb-f-hid/kernel-7.2-x86_64").symlink_to("1.0.0/7.2/x86_64")
+    chamados, gasto = tmp_path / "chamados", tmp_path / "gasto"
+    falsos = {
+        "systemctl": f"""case "$*" in *is-active*) echo active ;; *show*) cat "{gasto}" ;; esac""",
+        "dkms": f"echo dkms >> {chamados}", "hostname": "echo pc-de-teste", "journalctl": "echo 'AA:BB:CC:12:34:FF caiu'",
+        "wpctl": ":", "lsmod": ":", "pgrep": "exit 1",
+    }
+    for nome, corpo in falsos.items():
+        (bin_ / nome).write_text(f"#!/bin/sh\n{corpo}\n")
+        (bin_ / nome).chmod(0o755)
+    (arvore / "scripts/doctor.sh").write_text(f"echo doctor >> {chamados}; echo tudo certo\n")
+    (arvore / "scripts/jogo-aberto.sh").write_text('[ "$JOGO_ABERTO" = 1 ]\n')
+    (lar / ".local/state/hefesto-casa/diario-de-campo.url").write_text(str(tmp_path / "remoto.git"))
+    ambiente = {"HOME": str(lar), "PATH": f"{bin_}:/usr/bin:/bin", "HEFESTO_ARVORE": str(arvore),
+                "HEFESTO_RAIZ_DKMS": str(dkms), "GIT_CONFIG_NOSYSTEM": "1"}
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(tmp_path / "remoto.git")], check=True)
+    subprocess.run(["git", "init", "-q", str(arvore)], check=True)
+    for chave, valor in (("user.name", "teste"), ("user.email", "teste@exemplo")):
+        subprocess.run(["git", "-C", str(arvore), "config", chave, valor], check=True)
+
+    def volta(segundos: tuple[int, int], *, jogo: bool) -> tuple[Path, list[float]]:
+        gasto.write_text("".join(
+            f"Id={unidade}\nActiveEnterTimestamp=hoje\nCPUUsageNSec={s * 10**9}\nMemoryCurrent={m}\nMemoryPeak={m}\n\n"
+            for unidade, s, m in (("hefesto-dualsense4unix.service", segundos[0], 210 << 20),
+                                  ("app-hefesto-janela.scope", segundos[1], "[not set]"))))
+        feito = subprocess.run(["bash", str(_O_DIARIO_DE_CAMPO)], timeout=60, capture_output=True, text=True,
+                               env={**ambiente, "JOGO_ABERTO": str(int(jogo))})
+        assert "registro de pc-de-teste" in feito.stdout, feito.stderr
+        pasta = next((lar / ".local/state/hefesto-casa/diario-de-campo/pc-de-teste").iterdir())
+        return pasta, [float(s) for s in re.findall(r"processador ([\d.]+) s;", (pasta / "estado.txt").read_text())]
+
+    pasta, antes = volta((100, 7), jogo=True)
+    estado = (pasta / "estado.txt").read_text()
+    assert "hefesto-dualsense4unix.service: processador 100.000 s; memória 210 MB, pico 210 MB; desde hoje" in estado
+    assert "app-hefesto-janela.scope: processador 7.000 s; memória sem medida" in estado
+    assert "hefesto-usb-f-hid/1.0.0/7.2/x86_64\nso-a-fonte: em nenhum kernel\n" in estado
+    assert (pasta / "servico.txt").read_text() == "AA:BB:CC:00:00:FF caiu\n"
+    assert not chamados.exists()
+    _pasta, depois = volta((160, 9), jogo=False)
+    assert [d - a for a, d in zip(antes, depois, strict=True)] == [60.0, 2.0]
+    assert chamados.read_text() == "doctor\n"
+    os.utime(pasta / "doctor.txt", (0, 0))
+    volta((161, 9), jogo=True)
+    assert chamados.read_text() == "doctor\n" and (pasta / "doctor.txt").read_text() == "tudo certo\n"
+    volta((162, 9), jogo=False)
+    assert chamados.read_text() == "doctor\ndoctor\n"
