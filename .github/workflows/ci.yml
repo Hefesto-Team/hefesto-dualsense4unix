@@ -524,7 +524,7 @@ jobs:
           }
           janela() {
             local inicio=$SECONDS rc
-            ( while :; do find /tmp -maxdepth 5 -type s -name hefesto-dualsense4unix-dev.sock 2> /dev/null | grep -q . \
+            ( while :; do [ -n "$(find /tmp -maxdepth 5 -type s -name hefesto-dualsense4unix-dev.sock 2> /dev/null)" ] \
                 && { touch "$RUNNER_TEMP/socket-visto"; exit; }; sleep 0.2; done ) &
             HEFESTO_DUALSENSE4UNIX_DEV_DURATION=20 xvfb-run -a ./run.sh --dev
             rc=$?

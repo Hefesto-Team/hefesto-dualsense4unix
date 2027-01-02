@@ -858,6 +858,15 @@ def test_o_passo_que_pede_senha_reprova_o_ci_de_quem_chega(tmp_path):
     assert _texto(temporario / "sem-senha" / "chamadas").splitlines() == ["apt install nada"]
 
 
+def test_o_vigia_do_socket_de_quem_chega_acha_o_socket_quando_o_find_sai_com_erro(tmp_path):
+    _, roteiro = _o_passo_de_quem_chega()
+    vigia = roteiro[roteiro.index("( while :; do"):roteiro.index(") &")] + ")"
+    _binario(tmp_path / "pc", "find", "echo /tmp/lar/hefesto-dualsense4unix-dev.sock; exit 1")
+    subprocess.run(["bash", "-c", "set -uo pipefail\n" + vigia], timeout=10, check=True,
+                   env={"PATH": f"{tmp_path / 'pc'}:/usr/bin:/bin", "RUNNER_TEMP": str(tmp_path)})
+    assert (tmp_path / "socket-visto").exists()
+
+
 tomllib = pytest.importorskip("tomllib")
 
 
