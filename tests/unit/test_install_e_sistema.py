@@ -8240,7 +8240,9 @@ def _numa_maquina_de_mentira(tmp_path, gesto, **ambiente):
                                     ' n=$((n - 1)) ;; *) set -- "$@" "$a" ;; esac; done\n'
                                     'echo "$*" >> "$CHAMADAS"\ncase "$1" in install|rm|rmdir|mv|cp|chmod|test|sha256sum|true)'
                                     ' exec "$@" ;; esac\n',
-                            **dict.fromkeys(("systemctl", "udevadm", "modprobe", "visudo"), "exit 0\n")}.items():
+                            "install": f'for a; do case "$a" in "{raiz}"/*) mkdir -p "${{a%/*}}" ;; esac; done\n'
+                                       'PATH=/usr/bin:/bin\nexec install "$@"\n',
+                            **dict.fromkeys(("systemctl", "udevadm", "modprobe", "visudo", "groupadd"), "exit 0\n")}.items():
             (binarios / nome).write_text(f"#!/bin/sh\n{corpo}")
             (binarios / nome).chmod(0o755)
     gesto = _DO_SISTEMA.sub(lambda m: f"{raiz}/{m[1]}/", gesto)
@@ -8286,6 +8288,26 @@ def test_o_que_os_filhos_criam_no_sistema_e_o_que_o_recibo_diz_e_o_desinstalar_d
     assert {c for c in raiz.rglob("*") if not c.is_dir()} == {alheio, mudada}
     vazias = sorted(c.name for c in raiz.rglob("*") if c.is_dir() and not list(c.iterdir()))
     assert vazias == ["NetworkManager", "sudoers.d"]
+
+
+def test_a_pasta_do_meio_nasce_aberta_com_o_install_que_segue_o_umask(tmp_path):
+    ajudante = re.search(r"(?ms)^_build_install_cmd\(\) \{.*?^\}$", _texto(RAIZ / "scripts/install-host-udev.sh"))[0]
+    raiz, _, _ = _numa_maquina_de_mentira(tmp_path, f"""umask 022
+mkdir -p /usr/share/alsa/ucm2 "$TMPDIR/sys/bus/usb/devices" "$TMPDIR/sys/0000:00:14.0/usb1"
+echo conf.d > /usr/share/alsa/ucm2/ucm.conf
+ln -s ../../../0000:00:14.0/usb1 "$TMPDIR/sys/bus/usb/devices/usb1"
+umask 077
+bash "$ROOT_DIR/scripts/install_ucm_dualsense.sh" --raiz-ucm /usr/share/alsa/ucm2 --sysfs "$TMPDIR/sys" > /dev/null
+RULES=() RULES_DEST=/etc/udev/rules.d REGRA_DO_NO_VELHA=velha DISPARO_SH=/dev/null BROKER_SESSION_UID=0
+MODLOAD_SRC= SNDQUIRK_SRC= BTUSB_SRC= HIDNINTENDO_SRC= HIDPLAYSTATION_SRC= BROKER_INSTALL_OK=0 BTRES_INSTALL_OK=1
+BTRES_SCRIPTS_SRC="$ROOT_DIR/scripts" BTRES_UNIT_SRC="$ROOT_DIR/assets/systemd"
+{ajudante}
+bash -c "$(_build_install_cmd)" > /dev/null
+""")
+    nossas = ("usr/share/alsa/ucm2/USB-Audio/Hefesto", "usr/share/alsa/ucm2/conf.d/USB-Audio",
+              "usr/local/lib/hefesto-dualsense4unix", "var/lib/hefesto-dualsense4unix",
+              "var/lib/hefesto-dualsense4unix/bt-bonds")
+    assert [(raiz / c).stat().st_mode & 0o777 for c in nossas] == [0o755] * 4 + [0o700]
 
 
 def test_com_as_regras_do_udev_mantidas_os_alvos_delas_ficam(tmp_path):

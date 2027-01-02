@@ -573,7 +573,7 @@ _opcao_do_modprobe() {
 }
 
 _build_install_cmd() {
-    local cmd="" _v
+    local cmd="umask 022; " _v
     cmd+="groupadd -f -r hefesto; "
     if [[ "${BROKER_SESSION_UID}" != "0" ]]; then
         local _vpad_user
@@ -686,6 +686,7 @@ INSTALL_CMD="$(_build_install_cmd)"
 
 _manual_da_ida() {
     echo "Execute manualmente como root:" >&2
+    echo "  umask 022" >&2
     for regra in "${RULES[@]}"; do
         if [[ "${regra}" == "${REGRA_DO_NO}" ]]; then
             echo "  sudo install -Dm644 ${REGRA_DO_NO_SRC} ${RULES_DEST}/${regra}" >&2

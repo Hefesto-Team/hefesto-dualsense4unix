@@ -73,6 +73,9 @@ cria_pasta() {
     if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
         :
     elif [[ "${#com[@]}" -gt 0 || -n "${modo}" ]]; then
+        if [[ "${#nascem[@]}" -gt 1 ]]; then
+            ${com[@]+"${com[@]}"} install -d -m755 -- "${nascem[@]:0:${#nascem[@]}-1}" || return 1
+        fi
         ${com[@]+"${com[@]}"} install -d -m"${modo:-755}" -- "${caminho}" || return 1
     else
         mkdir -p -- "${caminho}" || return 1

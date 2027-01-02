@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 set -euo pipefail
+umask 022
 
 RAIZ_UCM="${HEFESTO_UCM_RAIZ:-/usr/share/alsa/ucm2}"
 SYSFS="/sys"
