@@ -1368,6 +1368,64 @@ def test_a_conferencia_so_trava_pelo_destino_e_nao_mede_sem_a_ferramenta(monkeyp
     assert conferir.conferir_uma({**base, "destino": "avisa"}, volta, falas).estado == "trava"
 
 
+_UV_DE_MENTIRA = """#!{python}
+import os, sys
+from pathlib import Path
+a = sys.argv[1:]
+with open({diario!r}, "a") as d:
+    print(os.environ.get("UV_PYTHON_DOWNLOADS"), *a, file=d)
+if a[:2] == ["python", "find"]:
+    sys.exit(a[-1] not in {guardadas!r})
+if a[0] == "venv":
+    py = Path(a[-1], "bin", "python")
+    py.parent.mkdir(parents=True)
+    py.touch()
+"""
+
+
+def _clone_com_a_matriz(raiz: Path, guardadas: tuple[str, ...], codigos: dict[str, int]) -> tuple[Path, Path]:
+    diario, casos = raiz / "diario.txt", "".join(f"  */{v}/bin/python) c={c} ;;\n" for v, c in codigos.items())
+    for nome, texto in {
+        "scripts/conferir.py": (RAIZ / "scripts/conferir.py").read_text(encoding="utf-8"),
+        ".github/workflows/ci.yml": 'jobs:\n  antes:\n    run: pip install -e outra\n\n  lint-test:\n    strategy:\n      matrix:\n'
+                                    '        python: ["3.77", "3.78"]\n    steps:\n      - with:\n          python-version: x\n\n'
+                                    '      - run: |\n          pip install -c piso.txt -e ".[dev]"\n  depois:\n    python: ["3.79"]\n',
+        "scripts/rodar-a-suite.sh": f'echo "suíte $* $HEFESTO_PY tela=${{DISPLAY-nenhuma}}" >> {diario}\ncase "$HEFESTO_PY" in\n{casos}esac\n'
+                                    'echo "FAILED tests/a.py::test_b"; echo "9 arquivos, 70 testes verdes, 2 não medidos, 5 s"; exit $c\n',
+        ".venv/bin/python": "", ".venv/bin/uv": _UV_DE_MENTIRA.format(python=sys.executable, diario=str(diario), guardadas=guardadas),
+    }.items():
+        (raiz / nome).parent.mkdir(parents=True, exist_ok=True)
+        (raiz / nome).write_text(texto, encoding="utf-8")
+    (raiz / ".venv/bin/uv").chmod(0o755)
+    subprocess.run(["git", "init", "-q", str(raiz)], check=True)
+    return raiz / "scripts/conferir.py", diario
+
+
+@pytest.mark.parametrize(("guardadas", "codigos", "codigo", "esperado"), [
+    (("3.77", "3.78"), {"3.77": 0, "3.78": 0}, 0, ("verde", "verde")),
+    (("3.77", "3.78"), {"3.77": 1, "3.78": 0}, 1, ("vermelho", "verde")),
+    (("3.77",), {"3.77": 0}, 75, ("verde", "não rodou")),
+    (("3.77", "3.78"), {"3.77": 3, "3.78": 75}, 75, ("não rodou", "não rodou")),
+])
+def test_a_matriz_roda_a_suite_em_cada_python_do_ci_e_diz_cada_um(
+        tmp_path: Path, guardadas: tuple[str, ...], codigos: dict[str, int], codigo: int, esperado: tuple[str, str]) -> None:
+    roteiro, diario = _clone_com_a_matriz(tmp_path, guardadas, codigos)
+    ambiente = {k: v for k, v in os.environ.items() if k != "HEFESTO_PY" and not k.startswith("GIT_")} | {"DISPLAY": ":9"}
+    feito = subprocess.run([sys.executable, str(roteiro), "--matriz", "--so", "testes"], capture_output=True, text=True,
+                           encoding="utf-8", env=ambiente, timeout=60)
+    assert feito.returncode == codigo, feito.stdout + feito.stderr
+    ditas = [x for x in feito.stdout.splitlines() if " Python 3." in x and not x.startswith(("conferir", " "))]
+    assert [x.partition(" Python ")[0].strip() for x in ditas] == list(esperado)
+    assert [x.partition(" Python ")[2][:4] for x in ditas] == ["3.77", "3.78"]
+    assert ("FAILED tests/a.py::test_b" in feito.stdout) is any(codigos.values())
+    assert ("uv python install 3.78" in feito.stdout) is ("3.78" not in guardadas)
+    chamadas = diario.read_text(encoding="utf-8").splitlines()
+    assert [x.split()[1] for x in chamadas if x.startswith("suíte")] == ["--tudo"] * len(codigos)
+    assert all(x.endswith("/bin/python tela=nenhuma") for x in chamadas if x.startswith("suíte"))
+    assert sum(x.startswith("never pip install") and x.endswith("-c piso.txt -e .[dev]") for x in chamadas) == len(codigos)
+    assert all(x.startswith(("never ", "suíte ")) for x in chamadas) and not list((tmp_path / ".git").glob("hefesto-matriz-*"))
+
+
 def test_no_conteiner_o_git_aceita_a_pasta_de_outro_dono_antes_de_clonar(monkeypatch: pytest.MonkeyPatch) -> None:
     rodados: list[list[str]] = []
     monkeypatch.setattr(conferir.shutil, "which", lambda nome: f"/usr/bin/{nome}")

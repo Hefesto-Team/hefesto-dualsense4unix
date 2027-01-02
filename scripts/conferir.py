@@ -12,6 +12,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
@@ -31,6 +32,8 @@ VALIDADE_DO_RECIBO_S = 14 * 86400
 PONTILHADO = re.compile(rf"{PACOTE}(?:\.\w+)+")
 CAMPO = re.compile(r"\{(py|alcance|arquivos(?::[^}]*)?)\}")
 ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+RESUMO = re.compile(r"testes verdes|^(FAILED|ERROR|FALHA|CORTADO|NÃO MEDIDO|E  )")
+NAO_RODOU = (3, NAO_MEDIDO)
 ONDE = re.compile(r"(?<![\w/.-])([\w.-]+(?:/[\w.-]+)+\.\w+):\d+")
 REGISTRO = re.compile(r"\*\*Registro:\*\* `([a-z0-9-]+)`")
 
@@ -434,7 +437,7 @@ def os_testes(linha: dict[str, str], v: Volta, falas: dict[str, dict[str, str]])
     avisos.unlink(missing_ok=True)
     if rc == 0:
         dar_recibo(chaves)
-    resumo = [x for x in saida.splitlines() if re.search(r"testes verdes|^(FAILED|ERROR|FALHA|CORTADO|NÃO MEDIDO|E  )", x)]
+    resumo = [x for x in saida.splitlines() if RESUMO.search(x)]
     pulou = rc == NAO_MEDIDO or (rc == 0 and any(x.startswith("NÃO MEDIDO ") for x in resumo))
     item = Item(linha["id"], "nao-medido" if pulou else "trava" if rc else "ok", linha["regra"],
                 (resumo or saida.splitlines())[-LINHAS_DO_DETALHE:] if rc or pulou else resumo[-1:], nota)
@@ -557,6 +560,60 @@ def no_conteiner(resto: list[str]) -> int:
     return subprocess.run([motor, "run", "--rm", "-v", f"{RAIZ}:/fonte:ro", IMAGEM, "bash", "-c", passos], check=False).returncode
 
 
+def a_matriz() -> tuple[list[str], list[str]]:
+    texto = (RAIZ / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    tarefa = re.search(r"^  lint-test:\n((?:(?:    .*)?\n)+)", f"{texto}\n", re.M)
+    corpo = tarefa[1] if tarefa else ""
+    versoes = re.search(r"^ +python: *\[(.+)\]", corpo, re.M)
+    pedido = re.search(r"^ +(?:run: *)?pip install (.*-e .*)$", corpo, re.M)
+    return re.findall(r"\d+\.\d+", versoes[1]) if versoes else [], shlex.split(pedido[1]) if pedido else []
+
+
+def na_versao(uv: str, versao: str, pedido: list[str], pasta: Path) -> Item:
+    def chamar(*a: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run([uv, *a], cwd=RAIZ, capture_output=True, text=True, errors="replace", check=False,
+                              env={**os.environ, "UV_PYTHON_DOWNLOADS": "never"})
+
+    nome, so_do_uv = f"Python {versao}", ("--python-preference", "only-managed")
+    if chamar("python", "find", *so_do_uv, versao).returncode:
+        return Item(nome, "não rodou", nota=f"o uv não guarda esta versão; para instalar: {uv} python install {versao}")
+    py = pasta / versao / "bin" / "python"
+    for passo in (("venv", "--seed", *so_do_uv, "--python", versao, str(pasta / versao)),
+                  ("pip", "install", "--python", str(py), *pedido)):
+        if (r := chamar(*passo)).returncode:
+            return Item(nome, "não rodou", nota="o ambiente não montou (a primeira vez pede internet)",
+                        detalhe=r.stderr.splitlines()[-LINHAS_DO_DETALHE:])
+    rc, saida = rodar("env -u DISPLAY -u WAYLAND_DISPLAY bash scripts/rodar-a-suite.sh --tudo", Volta("entrada", str(py)),
+                      {"FAIXAS": str(as_faixas())})
+    linhas = [x for x in saida.splitlines() if RESUMO.search(x) and not (rc == 0 and x.startswith("NÃO MEDIDO"))] or saida.splitlines()
+    return Item(nome, "não rodou" if rc in NAO_RODOU else "vermelho" if rc else "verde",
+                nota=linhas[-1] if linhas else f"código {rc}", detalhe=linhas[:-1][-LINHAS_DO_DETALHE:] if rc else [])
+
+
+def na_matriz() -> int:
+    versoes, pedido = a_matriz()
+    if not versoes or not pedido:
+        print("conferir: a tarefa lint-test do .github/workflows/ci.yml não traz a matriz «python:» e a linha «pip install … -e …»")
+        return 2
+    ao_lado = Path(o_python()).parent / "uv"
+    uv = str(ao_lado) if ao_lado.is_file() else shutil.which("uv")
+    if not uv:
+        print("conferir: sem o uv nesta máquina; o scripts/dev_bootstrap.sh o instala na .venv")
+        return 2
+    print(f"conferir: a suíte inteira em {len(versoes)} versões de Python, uma de cada vez, sem o GTK do sistema", flush=True)
+    estados, guarda = [], Path(git("rev-parse", "--absolute-git-dir").strip() or tempfile.gettempdir())
+    for velha in guarda.glob("hefesto-matriz-*"):
+        if time.time() - velha.stat().st_mtime > 86400:
+            shutil.rmtree(velha, ignore_errors=True)
+    with tempfile.TemporaryDirectory(prefix="hefesto-matriz-", dir=guarda) as pasta:
+        for versao in versoes:
+            item = na_versao(uv, versao, pedido, Path(pasta))
+            shutil.rmtree(Path(pasta) / versao, ignore_errors=True)
+            print("\n".join([f"{item.estado:<10} {item.id}: {item.nota}", *(f"      {x}" for x in item.detalhe)]), flush=True)
+            estados.append(item.estado)
+    return 1 if "vermelho" in estados else NAO_MEDIDO if "não rodou" in estados else 0
+
+
 def principal(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description="Confere tudo, conserta o que dá e mostra de uma vez o que falta.")
     ap.add_argument("--momento", choices=MOMENTOS, default="pr", help="commit (gancho), pr (o padrão) ou entrada (tudo)")
@@ -568,10 +625,15 @@ def principal(argv: list[str]) -> int:
     ap.add_argument("--envio", action="store_true", help="gancho de push: conserto fora do commit segura o envio")
     ap.add_argument("--sem-testes", action="store_true", help="deixa os testes para a conferência inteira")
     ap.add_argument("--conteiner", action="store_true", help="roda num Ubuntu limpo, com podman ou docker")
+    ap.add_argument("--matriz", action="store_true", help="a suíte inteira em cada Python da matriz do ci.yml, e só ela")
     ap.add_argument("--registro", action="store_true", help="confere a própria tabela das regras")
     o = ap.parse_args(argv)
     if o.conteiner:
         return no_conteiner([a for a in argv if a != "--conteiner"])
+    if o.matriz and set(o.so.split(",")) - {"", "testes", "suite"}:
+        ap.error("o --matriz roda só a suíte; as outras linhas da tabela rodam sem ele")
+    if o.matriz:
+        return na_matriz()
     if o.registro:
         ruins = o_registro()
         print("\n".join(ruins) if ruins else "registro: toda regra tem registro, mensagem e quem a cumpra")
