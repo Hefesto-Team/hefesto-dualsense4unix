@@ -39,13 +39,13 @@ o_peso() {
 }
 
 os_modulos_de_fora() {
-  local modulo elo achou
-  for modulo in "$DKMS"/*/; do
+  local pasta elo achou
+  for pasta in "$DKMS"/*/; do
     achou=
-    for elo in "$modulo"kernel-*; do
-      [ -L "$elo" ] && achou=1 && echo "$(basename "$modulo")/$(readlink "$elo")"
+    for elo in "$pasta"kernel-*; do
+      [ -L "$elo" ] && achou=1 && echo "$(basename "$pasta")/$(readlink "$elo")"
     done
-    [ -n "$achou" ] || echo "$(basename "$modulo"): em nenhum kernel"
+    [ -n "$achou" ] || echo "$(basename "$pasta"): em nenhum kernel"
   done
 }
 

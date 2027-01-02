@@ -319,7 +319,7 @@
   {
    "o_que": "quem sai não conta como quem chega",
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/ouvinte_do_som.py",
-   "de": "novo=linha.split()[1] == \"'new'\"",
+   "de": "novo=feito == \"'new'\"",
    "para": "novo=True",
    "antigos": []
   },
