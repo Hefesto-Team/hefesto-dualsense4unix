@@ -1687,7 +1687,7 @@ def test_toda_acao_de_fora_vem_presa_por_sha_e_o_lado_com_chave_nao_baixa_o_pull
             if not re.search(r"\b(curl|wget)\b", linha):
                 continue
             assert not re.search(r"\|\s*(sudo\s+)?(ba|z)?sh\b|\|\s*python", linha), f"{fluxo.name}: {linha.strip()}"
-            if "raw.githubusercontent.com" in linha:
+            if "raw.githubusercontent." in linha:
                 assert re.search(r"/[0-9a-f]{40}/", linha) and "sha256sum -c" in texto, fluxo.name
     enxuto = (RAIZ / ".github/workflows/enxuto.yml").read_text(encoding="utf-8")
     assert 'git show "$BASE:scripts/enxuto.py"' in enxuto and "\npermissions:\n  contents: read\n" in enxuto

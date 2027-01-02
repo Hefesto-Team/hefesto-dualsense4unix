@@ -115,6 +115,20 @@
       "de": "\"integrations/contratos_de_fora.py\": \"funcional\"",
       "para": "\"integrations/contratos_de_fora.py\": \"texto\"",
       "antigos": []
+    },
+    {
+      "o_que": "o comentário de várias linhas do README não conta como agradecimento",
+      "arquivo": "scripts/check_o_arquivo_citado_existe.py",
+      "de": "(?s)<!--",
+      "para": "<!--",
+      "antigos": []
+    },
+    {
+      "o_que": "o comentário do README fechado com «--!>» não conta como agradecimento",
+      "arquivo": "scripts/check_o_arquivo_citado_existe.py",
+      "de": "--!?>",
+      "para": "-->",
+      "antigos": []
     }
   ],
   "nao_mordem": []

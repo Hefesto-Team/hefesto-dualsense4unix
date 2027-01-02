@@ -88,7 +88,7 @@ def fontes_sem_credito(textos: dict[str, str], creditos: str) -> list[str]:
 
 
 def nomes_do_readme_sem_credito(readme: str, notice: str) -> list[str]:
-    agradecimento, creditos = AGRADECIMENTO.search(re.sub(r"<!--.*?-->", "", readme)), CREDITOS.search(notice)
+    agradecimento, creditos = AGRADECIMENTO.search(re.sub(r"(?s)<!--.*?--!?>", "", readme)), CREDITOS.search(notice)
     if agradecimento is None or creditos is None:
         return ["README.md: falta «Quem abriu o caminho», ou faltam os créditos do NOTICE"]
     completos = [re.sub(r"https://\S+", "", item) for item in (" ".join(i.split()) for i in ITEM.findall(creditos.group(0)))

@@ -349,6 +349,8 @@ def test_o_nome_agradecido_no_readme_sem_endereco_ou_licenca_no_notice_e_acusado
         readme.replace("\n## Licença\n", selo.format("Sicrana", "https://exemplo.org/outro")), inteiro) == [
         "README.md: Sicrana não está no NOTICE com endereço e licença",
         "README.md: o selo de som-um, de Sicrana leva a https://exemplo.org/outro, que não está no NOTICE"]
+    oculto = readme.replace("\n- ciclano", "\n<!-- a rever:\n- Sicrana.\n--!>\n- ciclano")
+    assert conferidor.nomes_do_readme_sem_credito(oculto, inteiro) == []
     assert conferidor.nomes_do_readme_sem_credito("", notice) == [
         "README.md: falta «Quem abriu o caminho», ou faltam os créditos do NOTICE"]
 
