@@ -5010,6 +5010,51 @@ def test_o_vigia_tira_o_dualsense_da_economia_uma_vez_so(tmp_path: Path, modalia
     assert _pedidos(tmp_path) == [f"lp {CONTROLE_1_A3.upper()} RSWITCH"]
 
 
+TODOS_OS_MODOS = "<role switch> <hold mode> <sniff mode> <park state>"
+MODOS_DO_INTERNO = "<encryption> <role switch> <sniff mode> <sniff subrating>"
+
+
+@pytest.mark.parametrize("quem", ["vigia", "desinstalar"])
+@pytest.mark.parametrize(
+    ("diz", "aceita", "sozinho", "termina", "falha"),
+    [
+        (MODOS_DO_INTERNO, "rswitch sniff", "", "RSWITCH SNIFF", 0),
+        (TODOS_OS_MODOS, "rswitch hold sniff park", "", "RSWITCH HOLD SNIFF PARK", 0),
+        ("", "rswitch sniff", "", "RSWITCH SNIFF", 0),
+        (MODOS_DO_INTERNO, "", "RSWITCH SNIFF", "RSWITCH SNIFF", 0),
+        (MODOS_DO_INTERNO, "", "", "RSWITCH", 1),
+        ("<role switch>", "rswitch", "", "RSWITCH", 0),
+    ],
+    ids=["interno", "completo", "sem-leitura", "o-kernel-ligou-antes", "recusa-de-verdade", "sem-sniff"],
+)
+def test_o_sniff_se_pede_so_com_os_modos_que_o_adaptador_tem(
+    tmp_path: Path, diz: str, aceita: str, sozinho: str, termina: str, falha: int, quem: str
+) -> None:
+    ambiente = _fakes(tmp_path, "", CONTROLE_1_A3.upper())
+    diario, lp = tmp_path / "diario", tmp_path / "lp"
+    diario.touch()
+    lp.write_text("RSWITCH", encoding="utf-8")
+    (tmp_path / "fakes" / "hciconfig").write_text(f"""#!/usr/bin/env bash
+case "$2 $#" in
+  "features 2") printf '%s' "{diz}" ;;
+  "lp 2") echo "Link policy: $(cat '{lp}')" ;;
+  "lp 3") [[ -z "{sozinho}" ]] || printf '%s' "{sozinho}" > '{lp}'
+    for m in ${{3//,/ }}; do [[ " {aceita} " == *" $m "* ]] || exit 1; done
+    m="${{3^^}}"; printf '%s' "${{m//,/ }}" > '{lp}' ;;
+esac
+""", encoding="utf-8")
+    ambiente["HEFESTO_BT_LOG_DEST"] = str(diario)
+    roteiro = f"bash '{RAIZ}/scripts/bt_active_mode.sh' --quiet"
+    if quem == "desinstalar":
+        texto = (RAIZ / "uninstall.sh").read_text(encoding="utf-8")
+        inicio = texto.index("        if command -v hciconfig", texto.index("_texto_do_adaptador() {"))
+        bloco = texto[inicio:texto.index("\n        fi\n", inicio) + 12]
+        roteiro = f"ROOT_DIR='{RAIZ}'; _hci=hci0; sudo() {{ \"$@\"; }}\n{bloco}"
+    subprocess.run(["bash", "-c", roteiro], env=ambiente, check=True, timeout=30)
+    assert lp.read_text(encoding="utf-8") == termina
+    assert diario.read_text(encoding="utf-8").count("falha ao devolver o SNIFF") == falha
+
+
 @pytest.mark.parametrize(
     ("mac", "nome", "pede"),
     [(CONTROLE_1_A3.upper(), "Pro Controller", True), (CONTROLE_1_A3.upper(), "", True), (CLONE, "Pro Controller", False)],

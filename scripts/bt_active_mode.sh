@@ -67,6 +67,10 @@ case "${1:-}" in
         fi
         ;;
     --devolver-le) MODO=devolver ;;
+    --devolver-sniff)
+        MODO=sniff
+        ALVO="${2:-}"
+        ;;
     --desaprender-le)
         MODO=desaprender
         ALVO="${2:-}"
@@ -623,6 +627,34 @@ _le_estado() {
     done
 }
 
+_modos_do_adaptador() {
+    local ditos par modos=""
+    ditos="$(hciconfig "$1" features 2>/dev/null || true)"
+    [[ "${ditos}" == *"<"* ]] || { printf 'rswitch,sniff'; return 0; }
+    for par in "role switch:rswitch" "hold mode:hold" "sniff mode:sniff" "park state:park"; do
+        [[ "${ditos}" == *"<${par%:*}>"* ]] && modos="${modos:+${modos},}${par#*:}"
+    done
+    printf '%s' "${modos}"
+}
+
+_tem_sniff() { [[ "$(hciconfig "$1" lp 2>/dev/null || true)" == *SNIFF* ]]; }
+
+_devolver_o_sniff() {
+    local hci="$1" modos
+    _tem_sniff "${hci}" && return 0
+    modos="$(_modos_do_adaptador "${hci}")"
+    if [[ ",${modos}," != *,sniff,* ]]; then
+        log "o adaptador ${hci} diz não ter o modo SNIFF — nada a devolver"
+        return 0
+    fi
+    hciconfig "${hci}" lp "${modos}" >/dev/null 2>&1 || true
+    if _tem_sniff "${hci}"; then
+        log "link policy default de ${hci} com o SNIFF (pedido: ${modos}; o clone 8BitDo precisa dele para probar)"
+    else
+        log "falha ao devolver o SNIFF ao default de ${hci} (adaptador não pronto?)"
+    fi
+}
+
 if [[ "${MODO}" == desaprender ]]; then
     _desaprender "${ALVO}" || exit 1
 fi
@@ -640,6 +672,12 @@ case "${MODO}" in
         exit 0
         ;;
     desaprender) _le_conciliar; exit 0 ;;
+    sniff)
+        for HCI in "${ADAPTADORES[@]}"; do
+            [[ -n "${ALVO}" && "${ALVO}" != "${HCI}" ]] || _devolver_o_sniff "${HCI}"
+        done
+        exit 0
+        ;;
 esac
 
 if _bluez_de_pe; then
@@ -880,12 +918,7 @@ if ! command -v hciconfig >/dev/null 2>&1; then
     log "NÃO apliquei o SNIFF default de ${ADAPTADORES[*]}: o 'hciconfig' foi depreciado pelo BlueZ e não está nesta máquina, e nenhuma ferramenta viva escreve link policy — instale bluez-deprecated (ou bluez-deprecated-tools). O alias 'Nintendo*' acima segue valendo; o 8BitDo pode não completar a probe se o adaptador estiver sem SNIFF"
 else
     for HCI in "${ADAPTADORES[@]}"; do
-        _lp="$(hciconfig "${HCI}" lp 2>/dev/null || true)"
-        if [[ "${_lp}" != *SNIFF* ]]; then
-            hciconfig "${HCI}" lp rswitch,hold,sniff,park 2>/dev/null \
-                && log "link policy default de ${HCI} -> RSWITCH,HOLD,SNIFF,PARK (o clone 8BitDo precisa do SNIFF para probar)" \
-                || log "falha ao devolver o SNIFF ao default de ${HCI} (adaptador não pronto?)"
-        fi
+        _devolver_o_sniff "${HCI}"
     done
 fi
 

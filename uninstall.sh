@@ -952,13 +952,13 @@ for dele in registros:
     }
     for _hci in ${_hcis[@]+"${_hcis[@]}"}; do
         if command -v hciconfig >/dev/null 2>&1; then
-            sudo hciconfig "${_hci}" lp rswitch,hold,sniff,park 2>/dev/null || true
+            sudo bash "${ROOT_DIR}/scripts/bt_active_mode.sh" --devolver-sniff "${_hci}" >/dev/null 2>&1 || true
         else
             log "link policy de ${_hci} NÃO revertida: só o 'hciconfig' escreve"
             log "  link policy (ioctl HCIGETDEVINFO) e ele não está nesta máquina"
             log "  (pacote bluez-deprecated / bluez-deprecated-tools). O SNIFF do"
             log "  adaptador segue como a cura do Pro o deixou — instale o pacote e"
-            log "  rode: sudo hciconfig ${_hci} lp rswitch,hold,sniff,park"
+            log "  rode: sudo bash ${ROOT_DIR}/scripts/bt_active_mode.sh --devolver-sniff ${_hci}"
         fi
         command -v busctl >/dev/null 2>&1 || continue
         _alias="$(_texto_do_adaptador "${_hci}" Alias)"
