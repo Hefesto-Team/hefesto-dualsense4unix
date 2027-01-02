@@ -663,7 +663,7 @@
   {
    "o_que": "quem já abriu o microfone conta com a fonte ainda parada",
    "arquivo": "src/hefesto_dualsense4unix/integrations/dualsense_bt_audio.py",
-   "de": "        if ouvem - da_casa:\n            return ESTADO_COM_OUVINTE\n",
+   "de": "        if ouvem - self._da_casa():\n            return ESTADO_COM_OUVINTE\n",
    "para": "",
    "antigos": []
   },
