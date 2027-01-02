@@ -794,6 +794,27 @@
    "de": "TRAVA_DA_CAPTURA = (\"node.dont-fallback = true\", \"node.linger = true\")\n",
    "para": "TRAVA_DA_CAPTURA = (\"node.linger = true\",)\n",
    "antigos": []
+  },
+  {
+   "o_que": "o toque seguinte reaprende do zero o tamanho do cano da háptica",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/ciclo_do_servidor.py",
+   "de": "        return self._cano if saida == self._saida else self._piso\n",
+   "para": "        return self._piso\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o cano aprendido numa saída da háptica vale noutra",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/ciclo_do_servidor.py",
+   "de": "        return self._cano if saida == self._saida else self._piso\n",
+   "para": "        return self._cano\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o cano da háptica não encolhe quando o ciclo do som encolhe, e a vibração fica atrasada",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/ciclo_do_servidor.py",
+   "de": "            cano //= 2\n",
+   "para": "            break\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -803,7 +824,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 387626,
-  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. Em 26/12 entraram os três testes da escuta dos motores, que dizem quando o jogo manda a háptica, e as conferências do piso, da vibração tirada do som e da releitura. Em 27/12, os três testes do destino que a saída diz ao Proton e do fluxo que volta ou se encerra com ela.; Em 26/12/2026, o caso do efeito guardado no computador que só toca no jogo em que foi escolhido: 358590 letras. Em 27/12, o kernel de mentira que recusa o cano maior somou 570. Em 28/12, o teste do ganho que não passa do teto do aparelho quando o jogo manda a vibração forte. Em 28/12, também o teste do pedido de vibração da tela que vai pelo som quando o som do jogo ocupa os motores. Em 29/12, os quatro testes do motor que só sai dos bytes quando a vibração já saiu pela ponte, e que volta a eles quando a ponte cede a vez. Também em 29/12, os três testes do nó da háptica que segue a porta que sai, com o pad refeito e com a ponte calada, e o da passagem dos bytes para o som, no cabo e no rádio, com o da vibração que só vai pela ponte depois de firme. Em 30/12, o da ponte que cobre a falha curta do nó e devolve a longa aos bytes, e o caso da escrita presa do tocador. No mesmo dia, os dois da ponte que cobre o atraso do gravador sem acumular no controle. No mesmo dia, o da volta que falha com o motor na passagem, e a espera vencida no da porta que sai. Também em 30/12, o do fluxo do jogo que não pegou na saída que renasceu e é trazido de novo. Em 31/12, o mesmo teste conta também o fluxo que pega e cai logo depois."
+  "valor": 388767,
+  "porque": "Em 24/12 o segundo trem juntou blocos de defeitos medidos no aparelho, cada um com teste que morde; a soma está contada, e o próximo enxugo a desce. Em 26/12 entraram os três testes da escuta dos motores, que dizem quando o jogo manda a háptica, e as conferências do piso, da vibração tirada do som e da releitura. Em 27/12, os três testes do destino que a saída diz ao Proton e do fluxo que volta ou se encerra com ela.; Em 26/12/2026, o caso do efeito guardado no computador que só toca no jogo em que foi escolhido: 358590 letras. Em 27/12, o kernel de mentira que recusa o cano maior somou 570. Em 28/12, o teste do ganho que não passa do teto do aparelho quando o jogo manda a vibração forte. Em 28/12, também o teste do pedido de vibração da tela que vai pelo som quando o som do jogo ocupa os motores. Em 29/12, os quatro testes do motor que só sai dos bytes quando a vibração já saiu pela ponte, e que volta a eles quando a ponte cede a vez. Também em 29/12, os três testes do nó da háptica que segue a porta que sai, com o pad refeito e com a ponte calada, e o da passagem dos bytes para o som, no cabo e no rádio, com o da vibração que só vai pela ponte depois de firme. Em 30/12, o da ponte que cobre a falha curta do nó e devolve a longa aos bytes, e o caso da escrita presa do tocador. No mesmo dia, os dois da ponte que cobre o atraso do gravador sem acumular no controle. No mesmo dia, o da volta que falha com o motor na passagem, e a espera vencida no da porta que sai. Também em 30/12, o do fluxo do jogo que não pegou na saída que renasceu e é trazido de novo. Em 31/12, o mesmo teste conta também o fluxo que pega e cai logo depois. Em 01/01/2027, a do cano que guarda o tamanho aprendido enquanto a saída e o ciclo do som são os mesmos."
  }
 }

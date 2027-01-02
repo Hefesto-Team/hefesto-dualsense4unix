@@ -2866,9 +2866,11 @@ class _KernelDosCanos:
 
     def __init__(self, teto: int) -> None:
         self.teto, self.tamanho, self.recusas = teto, eh.CANO_DO_TOCADOR, 0
+        self.pedidos: list[int] = []
 
     def fcntl(self, _fd: int, pedido: int, tamanho: int = 0) -> int:
         if pedido == self.F_SETPIPE_SZ:
+            self.pedidos.append(tamanho)
             if tamanho > max(self.teto, self.tamanho):
                 self.recusas += 1
                 raise PermissionError(errno.EPERM, "a cota de canos do usuário acabou")
@@ -2908,6 +2910,34 @@ def test_o_cano_so_cresce_com_ciclo_perdido_e_ate_caber_o_ciclo(
     tocador._escrever(9, bytes(7680))
     assert presa == [False, True] and tocador.o_som_falhou_em < agora[0] + 9
     assert bool(kernel.recusas) is (teto < 32768)
+
+
+def test_o_toque_seguinte_nasce_no_cano_aprendido_enquanto_a_saida_e_o_ciclo_sao_os_mesmos(
+    monkeypatch: pytest.MonkeyPatch) -> None:
+    agora, ciclo, vez = [10.0], [1024], itertools.count(1)
+    kernel = _KernelDosCanos(1 << 20)
+
+    def escrever(*_a: Any, **_k: Any) -> str:
+        agora[0] += ciclo[0] / eh.TAXA_DO_ENDPOINT * (1 if next(vez) % 7 else 2)
+        return ""
+
+    monkeypatch.setattr(eh, "fcntl", kernel)
+    monkeypatch.setattr(eh, "escrever_o_bloco", escrever)
+    tocador = eh.TocadorDoRumble(
+        "a", argv_de=lambda *_a: ["pw-cat"], lancar=_Lancador(morto=False),
+        conferir=_sem_conferir, relogio=lambda: agora[0])
+
+    def um_toque(saida: str) -> list[int]:
+        kernel.pedidos = []
+        tocador._sink = saida
+        tocador._tocar(saida)
+        return kernel.pedidos
+
+    assert um_toque("a") == [4096, 8192, 16384]
+    assert [um_toque("a") for _ in range(20)] == [[16384]] * 20
+    assert um_toque("b") == [4096, 8192, 16384]
+    ciclo[0] = 256
+    assert [um_toque("b") for _ in range(2)] == [[16384], [4096]]
 
 
 def test_o_cano_parado_com_o_fim_armado_diz_parado_e_sem_ele_parou_de_ler() -> None:

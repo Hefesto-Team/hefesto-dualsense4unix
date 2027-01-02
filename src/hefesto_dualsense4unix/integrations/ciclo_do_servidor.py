@@ -9,6 +9,8 @@ CICLOS_ATE_PERDER = 1.6
 
 ESPERA_DO_CICLO_S = 0.002
 
+CICLO_QUE_TEM_DE_CABER = 0.9
+
 
 class CicloDoServidor:
     def __init__(self, bytes_por_s: int) -> None:
@@ -28,8 +30,29 @@ class CicloDoServidor:
         medido = len(self._ciclos) >= CICLOS_DA_MEDIDA // 2
         self._ciclos.append(passou)
         self.perde_em_s = CICLOS_ATE_PERDER * ciclo if medido else math.inf
-        cabe = cano >= 0.9 * ciclo * self._bytes_por_s
+        cabe = cano >= CICLO_QUE_TEM_DE_CABER * ciclo * self._bytes_por_s
         return 0 if cabe or not medido or passou < self.perde_em_s else 2 * cano
 
+    def cano_que_basta(self, cano: int, piso: int) -> int:
+        if len(self._ciclos) < CICLOS_DA_MEDIDA // 2:
+            return cano
+        ciclo = sorted(self._ciclos)[len(self._ciclos) // 2]
+        while cano // 2 >= max(piso, CICLO_QUE_TEM_DE_CABER * ciclo * self._bytes_por_s):
+            cano //= 2
+        return cano
 
-__all__ = ["CicloDoServidor"]
+
+class CanoAprendido:
+    def __init__(self, piso: int) -> None:
+        self._piso = piso
+        self._saida = ""
+        self._cano = piso
+
+    def para(self, saida: str) -> int:
+        return self._cano if saida == self._saida else self._piso
+
+    def guardar(self, saida: str, cano: int, ciclo: CicloDoServidor) -> None:
+        self._saida, self._cano = saida, ciclo.cano_que_basta(cano, self._piso)
+
+
+__all__ = ["CanoAprendido", "CicloDoServidor"]

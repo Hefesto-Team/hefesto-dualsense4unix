@@ -33,7 +33,7 @@ from hefesto_dualsense4unix.integrations.alto_falante_bt import (
     subir_sem_salto,
     volumes_do_sink,
 )
-from hefesto_dualsense4unix.integrations.ciclo_do_servidor import CicloDoServidor
+from hefesto_dualsense4unix.integrations.ciclo_do_servidor import CanoAprendido, CicloDoServidor
 from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
     LETRAS_DA_MARCA_DO_APARELHO,
     PREFIXO_DA_MARCA_DO_APARELHO,
@@ -1381,13 +1381,13 @@ class TocadorDoRumble:
         self._versao = versao
         self._caminho = CaminhoAteAVia()
         self._ciclo = CicloDoServidor(_TAXA * _BYTES_POR_QUADRO)
+        self._aprendido = CanoAprendido(CANO_DO_TOCADOR)
         self._falhou_em = float("-inf")
         self._escreve_desde = math.inf
         self._fator_do_bloco = 1.0
         self._a_via_espera: float | None = None
         self._ganho_lido: tuple[float, str, float, int] = (-LEITURA_DO_GANHO_S, "", 1.0, -1)
         self._desconto_lido: tuple[float, str, float, int] = (-LEITURA_DO_GANHO_S, "", 1.0, -1)
-
 
     @property
     def nivel(self) -> tuple[int, int]:
@@ -1417,7 +1417,6 @@ class TocadorDoRumble:
     def o_no_vai_renascer(self) -> None:
         self._renasce_ate = self._relogio() + PRAZO_DO_NO_RENOVADO_S
         self._acordar.set()
-
 
     def levar(
         self,
@@ -1796,11 +1795,12 @@ class TocadorDoRumble:
         try:
             fd = proc.stdin.fileno()
             with contextlib.suppress(OSError):
-                fcntl.fcntl(fd, getattr(fcntl, "F_SETPIPE_SZ", 1031), CANO_DO_TOCADOR)
+                fcntl.fcntl(fd, getattr(fcntl, "F_SETPIPE_SZ", 1031), self._aprendido.para(sink))
             os.set_blocking(fd, False)
             self._caminho.abrir(fd)
             self._ciclo = CicloDoServidor(_TAXA * _BYTES_POR_QUADRO)
             motivo = self._escrever_enquanto_toca(proc, fd, sink, os.path.basename(argv[0]))
+            self._aprendido.guardar(sink, self._caminho.cano, self._ciclo)
         except Exception as exc:
             logger.debug("haptica_fina_falhou", controle=self.marca, err=str(exc))
             motivo = "falhou"
