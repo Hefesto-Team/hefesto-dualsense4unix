@@ -8,10 +8,13 @@ import pytest
 import importlib.util
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
 from types import SimpleNamespace
+
+import yaml
 
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -1375,7 +1378,11 @@ a = sys.argv[1:]
 with open({diario!r}, "a") as d:
     print(os.environ.get("UV_PYTHON_DOWNLOADS"), *a, file=d)
 if a[:2] == ["python", "find"]:
-    sys.exit(a[-1] not in {guardadas!r})
+    sys.exit("--system" in a and a[-1] not in {guardadas!r})
+if a[0] == "pip" and Path(a[3]).parts[-3] not in {montam!r}:
+    sys.exit("sem internet")
+if a[0] == "venv" and Path(a[-1]).name not in {guardadas!r}:
+    sys.exit("No interpreter found")
 if a[0] == "venv":
     py = Path(a[-1], "bin", "python")
     py.parent.mkdir(parents=True)
@@ -1392,7 +1399,10 @@ def _clone_com_a_matriz(raiz: Path, guardadas: tuple[str, ...], codigos: dict[st
                                     '      - run: |\n          pip install -c piso.txt -e ".[dev]"\n  depois:\n    python: ["3.79"]\n',
         "scripts/rodar-a-suite.sh": f'echo "suíte $* $HEFESTO_PY tela=${{DISPLAY-nenhuma}}" >> {diario}\ncase "$HEFESTO_PY" in\n{casos}esac\n'
                                     'echo "FAILED tests/a.py::test_b"; echo "9 arquivos, 70 testes verdes, 2 não medidos, 5 s"; exit $c\n',
-        ".venv/bin/python": "", ".venv/bin/uv": _UV_DE_MENTIRA.format(python=sys.executable, diario=str(diario), guardadas=guardadas),
+        ".venv/bin/python": "", ".venv/bin/tela-de-mentira": "",
+        ".venv/bin/uv": _UV_DE_MENTIRA.format(python=sys.executable, diario=str(diario), guardadas=guardadas, montam=tuple(codigos)),
+        "docs/data/conferencia.csv": "comando,precisa\ntestes:tudo,bin:tela-de-mentira\n",
+        "docs/data/mensagens.csv": (RAIZ / "docs/data/mensagens.csv").read_text(encoding="utf-8"),
     }.items():
         (raiz / nome).parent.mkdir(parents=True, exist_ok=True)
         (raiz / nome).write_text(texto, encoding="utf-8")
@@ -1406,6 +1416,7 @@ def _clone_com_a_matriz(raiz: Path, guardadas: tuple[str, ...], codigos: dict[st
     (("3.77", "3.78"), {"3.77": 1, "3.78": 0}, 1, ("vermelho", "verde")),
     (("3.77",), {"3.77": 0}, 75, ("verde", "não rodou")),
     (("3.77", "3.78"), {"3.77": 3, "3.78": 75}, 75, ("não rodou", "não rodou")),
+    (("3.77", "3.78"), {"3.77": 0}, 75, ("verde", "não rodou")),
 ])
 def test_a_matriz_roda_a_suite_em_cada_python_do_ci_e_diz_cada_um(
         tmp_path: Path, guardadas: tuple[str, ...], codigos: dict[str, int], codigo: int, esperado: tuple[str, str]) -> None:
@@ -1422,8 +1433,34 @@ def test_a_matriz_roda_a_suite_em_cada_python_do_ci_e_diz_cada_um(
     chamadas = diario.read_text(encoding="utf-8").splitlines()
     assert [x.split()[1] for x in chamadas if x.startswith("suíte")] == ["--tudo"] * len(codigos)
     assert all(x.endswith("/bin/python tela=nenhuma") for x in chamadas if x.startswith("suíte"))
-    assert sum(x.startswith("never pip install") and x.endswith("-c piso.txt -e .[dev]") for x in chamadas) == len(codigos)
+    assert sum(x.startswith("never pip install") and x.endswith("-c piso.txt -e .[dev]") for x in chamadas) == len(guardadas)
     assert all(x.startswith(("never ", "suíte ")) for x in chamadas) and not list((tmp_path / ".git").glob("hefesto-matriz-*"))
+
+
+@pytest.mark.parametrize(("nome", "texto", "dito"), [
+    (".venv/bin/tela-de-mentira", None, "falta `tela-de-mentira`"),
+    (".github/workflows/ci.yml", "jobs:\n  outra:\n    python: [\"3.77\"]\n", "não traz a matriz"),
+])
+def test_a_matriz_que_nao_tem_como_comecar_diz_o_que_falta_e_nao_da_cor(
+        tmp_path: Path, nome: str, texto: str | None, dito: str) -> None:
+    roteiro, diario = _clone_com_a_matriz(tmp_path, ("3.77", "3.78"), {"3.77": 1, "3.78": 1})
+    (tmp_path / nome).unlink() if texto is None else (tmp_path / nome).write_text(texto, encoding="utf-8")
+    ambiente = {k: v for k, v in os.environ.items() if k != "HEFESTO_PY" and not k.startswith("GIT_")}
+    feito = subprocess.run([sys.executable, str(roteiro), "--matriz"], capture_output=True, text=True, encoding="utf-8",
+                           env=ambiente, timeout=60)
+    assert feito.returncode == 2 and dito in feito.stdout and "vermelho" not in feito.stdout, feito.stdout + feito.stderr
+    assert not diario.exists()
+
+
+def test_a_matriz_le_a_tarefa_do_ci_de_verdade_e_nao_entra_no_conteiner(monkeypatch: pytest.MonkeyPatch) -> None:
+    tarefa = yaml.safe_load((RAIZ / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]["lint-test"]
+    versoes, pedido = conferir.a_matriz()
+    assert versoes == tarefa["strategy"]["matrix"]["python"]
+    assert f'pip install {shlex.join(pedido)}'.replace("'", '"') in "\n".join(p.get("run", "") for p in tarefa["steps"])
+    monkeypatch.setattr(conferir, "no_conteiner", lambda _resto: 0)
+    with pytest.raises(SystemExit) as saida:
+        conferir.principal(["--conteiner", "--matriz"])
+    assert saida.value.code == 2
 
 
 def test_no_conteiner_o_git_aceita_a_pasta_de_outro_dono_antes_de_clonar(monkeypatch: pytest.MonkeyPatch) -> None:

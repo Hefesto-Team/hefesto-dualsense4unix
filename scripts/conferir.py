@@ -575,7 +575,7 @@ def na_versao(uv: str, versao: str, pedido: list[str], pasta: Path) -> Item:
                               env={**os.environ, "UV_PYTHON_DOWNLOADS": "never"})
 
     nome, so_do_uv = f"Python {versao}", ("--python-preference", "only-managed")
-    if chamar("python", "find", *so_do_uv, versao).returncode:
+    if chamar("python", "find", "--system", *so_do_uv, versao).returncode:
         return Item(nome, "não rodou", nota=f"o uv não guarda esta versão; para instalar: {uv} python install {versao}")
     py = pasta / versao / "bin" / "python"
     for passo in (("venv", "--seed", *so_do_uv, "--python", versao, str(pasta / versao)),
@@ -599,6 +599,10 @@ def na_matriz() -> int:
     uv = str(ao_lado) if ao_lado.is_file() else shutil.which("uv")
     if not uv:
         print("conferir: sem o uv nesta máquina; o scripts/dev_bootstrap.sh o instala na .venv")
+        return 2
+    precisa = next((x["precisa"] for x in tabela("conferencia.csv") if x["comando"] == "testes:tudo"), "")
+    if falta := o_que_falta(precisa, o_python()):
+        print("conferir: " + fala(as_falas(), "fala.falta-ferramenta", o_que=falta.split("|")[0].partition(":")[2]))
         return 2
     print(f"conferir: a suíte inteira em {len(versoes)} versões de Python, uma de cada vez, sem o GTK do sistema", flush=True)
     estados, guarda = [], Path(git("rev-parse", "--absolute-git-dir").strip() or tempfile.gettempdir())
@@ -628,6 +632,8 @@ def principal(argv: list[str]) -> int:
     ap.add_argument("--matriz", action="store_true", help="a suíte inteira em cada Python da matriz do ci.yml, e só ela")
     ap.add_argument("--registro", action="store_true", help="confere a própria tabela das regras")
     o = ap.parse_args(argv)
+    if o.conteiner and o.matriz:
+        ap.error("o --matriz usa os Pythons que o uv guarda nesta máquina; rode-o sem o --conteiner")
     if o.conteiner:
         return no_conteiner([a for a in argv if a != "--conteiner"])
     if o.matriz and set(o.so.split(",")) - {"", "testes", "suite"}:
