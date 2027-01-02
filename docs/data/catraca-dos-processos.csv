@@ -151,6 +151,7 @@ processo,src/hefesto_dualsense4unix/integrations/porta_do_som.py,_pergunta
 processo,src/hefesto_dualsense4unix/integrations/porta_do_som.py,abrir_a_escuta_do_som
 processo,src/hefesto_dualsense4unix/integrations/porta_do_som.py,rodar_o_comando_do_som
 processo,src/hefesto_dualsense4unix/integrations/queda_do_wifi.py,ler_as_quedas
+processo,src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py,_descritores_dos_nos
 processo,src/hefesto_dualsense4unix/integrations/reposicao_dos_lancadores.py,_rodar
 processo,src/hefesto_dualsense4unix/integrations/reposicao_dos_lancadores.py,abrir
 processo,src/hefesto_dualsense4unix/integrations/retrato_do_som.py,ler_o_pw_dump

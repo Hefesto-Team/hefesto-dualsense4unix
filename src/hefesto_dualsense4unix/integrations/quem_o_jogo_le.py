@@ -11,6 +11,7 @@ import shutil
 import socket
 import stat
 import struct
+import subprocess
 import sys
 import threading
 import time
@@ -487,6 +488,35 @@ def _so_o_caminho(raiz_proc: str, pid: str, descritor: str) -> bool:
     return flags is not None and bool(int(flags[1], 8) & os.O_PATH)
 
 
+TETO_DO_FIND_S: float = 2.0
+
+
+def _descritores_dos_nos(
+    raiz_proc: str, pids: list[int], nomes: set[str]
+) -> dict[int, list[str]] | None:
+    programa = shutil.which("find")
+    if programa is None or not pids:
+        return None
+    pastas = [os.path.join(raiz_proc, str(pid), "fd") for pid in pids]
+    aponta = [termo for nome in sorted(nomes) for termo in ("-lname", f"*/{nome}", "-o")]
+    try:
+        saida = subprocess.run(
+            [programa, *pastas, "-maxdepth", "1", "(", *aponta, "-name", "fd", ")", "-print"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            env={"LC_ALL": "C"}, timeout=TETO_DO_FIND_S, check=False,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    achados: dict[int, list[str]] = {}
+    for linha in os.fsdecode(saida).splitlines():
+        pasta, _, descritor = linha.rpartition("/")
+        if descritor == "fd":
+            achados.setdefault(int(os.path.basename(pasta)), [])
+        else:
+            achados.setdefault(int(os.path.basename(os.path.dirname(pasta))), []).append(descritor)
+    return achados or None
+
+
 def _varrer(
     alvos: dict[int, str],
     raiz_proc: str,
@@ -496,14 +526,15 @@ def _varrer(
 ) -> tuple[list[Segurador], bool]:
     nomes_dos_nos = {os.path.basename(caminho) for caminho in alvos.values()}
     achados: list[Segurador] = []
+    pids = sorted(int(e) for e in _entradas(raiz_proc) if e.isdigit())
+    pids = [pid for pid in pids if pid >= a_partir_de]
+    por_pid = _descritores_dos_nos(raiz_proc, pids, nomes_dos_nos)
     prazo = time.monotonic() + ORCAMENTO_DA_VARREDURA_S
-    for pid in sorted(int(e) for e in _entradas(raiz_proc) if e.isdigit()):
-        if pid < a_partir_de:
-            continue
+    for pid in pids if por_pid is None else sorted(por_pid):
         entrada = str(pid)
         pasta = os.path.join(raiz_proc, entrada, "fd")
         vistos: set[str] = set()
-        for descritor in _entradas(pasta):
+        for descritor in _entradas(pasta) if por_pid is None else por_pid[pid]:
             if time.monotonic() > prazo:
                 if parou is not None:
                     parou.append(pid)

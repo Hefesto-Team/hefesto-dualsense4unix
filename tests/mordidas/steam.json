@@ -107,11 +107,25 @@
    "antigos": [
     "tests/unit/test_steam_modo_simples.py"
    ]
+  },
+  {
+   "o_que": "a varredura dos pads não lê um a um os milhares de descritores do jogo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py",
+   "de": "    por_pid = _descritores_dos_nos(raiz_proc, pids, nomes_dos_nos)\n",
+   "para": "    por_pid = None\n",
+   "antigos": []
+  },
+  {
+   "o_que": "o find que não entende a pergunta não vira «ninguém segura o controle»",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/quem_o_jogo_le.py",
+   "de": "    return achados or None\n",
+   "para": "    return achados\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [],
  "teto_de_letras": {
-  "valor": 151000,
-  "porque": "os 12 antigos somam 150 171 letras; a junção só tirou o que se repetia e levou a exigência do GTK para dentro dos testes que a pedem"
+  "valor": 152094,
+  "porque": "os 12 antigos somam 150 171 letras; a junção só tirou o que se repetia e levou a exigência do GTK para dentro dos testes que a pedem Em 01/01/2027, a régua da varredura que não lê os descritores do jogo um a um."
  }
 }

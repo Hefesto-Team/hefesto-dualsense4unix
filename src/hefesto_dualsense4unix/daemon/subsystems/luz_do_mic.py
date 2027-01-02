@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 from hefesto_dualsense4unix.core.backend_pydualsense import microfone_chega_sem_ponte
 from hefesto_dualsense4unix.core.bateria import e_baixa
 from hefesto_dualsense4unix.core.events import EventTopic, tem_assinante
+from hefesto_dualsense4unix.integrations.retrato_do_som import sem_perguntar
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.prazo import no_prazo
 
@@ -241,7 +242,8 @@ def _quem_ouve(uniqs: list[str], cache: dict[str, Any]) -> dict[str, Any] | None
     if funcao is None:
         return None
     try:
-        valor = funcao(uniqs)
+        with sem_perguntar():
+            valor = funcao(uniqs)
     except Exception as exc:
         logger.warning(
             "luz_do_mic_peca_falhou", modulo=MODULO_DE_QUEM_OUVE, err=str(exc)
@@ -285,10 +287,11 @@ def _fontes(uniqs: list[str], mesa: list[str], *, crua: bool) -> dict[str, str]:
         return {}
     escolher = escolher_fonte_crua if crua else escolher_fonte
     try:
-        fontes = fontes_de_captura_agora()
-        if not fontes:
-            return {}
-        usb = casamento_usb_agora(mesa)
+        with sem_perguntar():
+            fontes = fontes_de_captura_agora()
+            if not fontes:
+                return {}
+            usb = casamento_usb_agora(mesa)
         achadas: dict[str, str] = {}
         for uniq in uniqs:
             fonte = escolher(fontes, uniq, mesa, usb)

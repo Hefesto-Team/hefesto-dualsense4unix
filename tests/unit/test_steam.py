@@ -2148,6 +2148,7 @@ def _relogio_de_um_segundo_por_leitura(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(qjl, "time", SimpleNamespace(monotonic=relogio))
     monkeypatch.setattr(qjl, "ORCAMENTO_DA_VARREDURA_S", 2.5)
+    monkeypatch.setattr(qjl, "_descritores_dos_nos", lambda *_a: None)
 
 
 def test_a_varredura_que_estoura_o_prazo_diz_onde_parou_e_retoma_dali(
@@ -2164,6 +2165,29 @@ def test_a_varredura_que_estoura_o_prazo_diz_onde_parou_e_retoma_dali(
     assert ([s.pid for s in primeira], inteira, parou) == ([10, 20], False, [30])
     segunda, inteira = qjl._varrer(alvos, str(raiz), True, parou[0], [])
     assert ([s.pid for s in segunda], inteira) == ([30, 40], True)
+
+
+@pytest.mark.parametrize("find", ["o do PC", "nenhum", "um que não entende a pergunta"])
+def test_a_varredura_nao_le_um_a_um_os_descritores_do_jogo(
+    raiz: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, find: str
+) -> None:
+    no = tmp_path / "hidraw9"
+    no.write_text("", encoding="utf-8")
+    _com_descritor(raiz, "20", tmp_path / "hidraw90", comm="outro")
+    _com_descritor(raiz, "30", no, comm="winedevice.exe")
+    for n in range(4, 304):
+        (raiz / "30" / "fd" / str(n)).symlink_to("anon_inode:[eventfd]")
+    surdo = tmp_path / "find"
+    surdo.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    surdo.chmod(0o755)
+    onde_mora = {"o do PC": shutil.which("find"), "nenhum": None}.get(find, str(surdo))
+    monkeypatch.setattr(qjl.shutil, "which", lambda _nome: onde_mora)
+    lidos: list[str] = []
+    ler = qjl._alvo_do_link
+    monkeypatch.setattr(qjl, "_alvo_do_link", lambda link: lidos.append(link) or ler(link))
+    achados, inteira = qjl._varrer({no.stat().st_ino: str(no)}, str(raiz), True)
+    assert ([(s.pid, s.nome, s.no) for s in achados], inteira) == ([(30, "winedevice.exe", str(no))], True)
+    assert len(lidos) == (1 if find == "o do PC" else 302)
 
 
 class _VigiaQuieto:

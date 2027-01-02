@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import threading
 import time
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, Final
 
@@ -236,6 +236,19 @@ def _servidor_sob_suspeita() -> bool:
     from hefesto_dualsense4unix.integrations.dualsense_bt_audio import PACTL
 
     return PACTL.espera_s > 0
+
+
+_SO_O_JA_SABIDO = threading.local()
+
+
+@contextlib.contextmanager
+def sem_perguntar() -> Iterator[None]:
+    antes = getattr(_SO_O_JA_SABIDO, "vale", False)
+    _SO_O_JA_SABIDO.vale = True
+    try:
+        yield
+    finally:
+        _SO_O_JA_SABIDO.vale = antes
 
 
 class RetratoDoSom:
@@ -518,6 +531,10 @@ class RetratoDoSom:
     def _texto_em_dia(self, tipo: str) -> str | None:
         if not self.vivo:
             return None
+        if getattr(_SO_O_JA_SABIDO, "vale", False):
+            guardado = self._texto_guardado(tipo)
+            if guardado is not None:
+                return guardado
         if self._precisa_reler(tipo)[0]:
             with self._vez[tipo]:
                 precisa, falhou = self._precisa_reler(tipo)
@@ -726,6 +743,7 @@ __all__ = [
     "ler_o_pw_dump",
     "nos_do_texto",
     "responder",
+    "sem_perguntar",
     "tipos_da_escrita",
     "verbo_do_pactl",
 ]

@@ -2672,6 +2672,47 @@ def test_quem_chega_so_acorda_o_microfone_de_que_grava_e_o_produto_nao_conta(ouv
         assert not any(f.quem_chega() for f in fontes)
 
 
+def test_as_leituras_de_fundo_usam_o_retrato_e_nao_esperam_o_servidor_de_som(ouvintes, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    mesa = [f"aa:bb:cc:00:00:0{n}" for n in range(4)]
+    retrato, perguntas, mudo = ouvintes.retrato, [], [False]
+
+    def ler(argv: list[str]) -> str | None:
+        perguntas.append(argv)
+        if argv[-1] == "info":
+            return "Default Sink: fone\nDefault Source: hefesto_mic_aabbcc000002\n"
+        if pj.e_lista_json(argv, "sinks"):
+            return pj.texto(pj.no(9, "fone"))
+        if pj.e_lista_json(argv, "sources"):
+            return pj.texto(*(pj.no(i, f"hefesto_mic_aabbcc00000{i}", mudo=mudo[0]) for i in range(4)))
+        return ouvintes._ler(argv)
+
+    monkeypatch.setattr(retrato, "_ler_injetado", ler)
+    monkeypatch.setattr(luz.importlib, "import_module", lambda _nome: qom)
+    monkeypatch.setattr(luz, "NOME_DE_QUEM_OUVE", "quem_ouve_agora")
+    ouvintes.ouvem = [2]
+    retrato.reler(["server", "sinks", "sources", "source-outputs"])
+    leituras = {
+        "canal": lambda: hotkey._ler_o_canal(mesa[2])["canal_mudo"],
+        "quem ouve": lambda: sorted(u for u, quem in (luz._quem_ouve(mesa, {}) or {}).items() if quem),
+        "fontes": lambda: sorted(luz._fontes_cruas_para(mesa, mesa)),
+        "saída": lambda: hotkey._a_saida_muda_do_retrato(mesa[2], tuple(mesa)),
+    }
+    antes = {nome: ler_de_novo() for nome, ler_de_novo in leituras.items()}
+    assert (antes["canal"], antes["quem ouve"], antes["fontes"]) == (False, [mesa[2]], mesa)
+    for nome, ler_de_novo in leituras.items():
+        for escrita in ("set-source-mute", "set-sink-mute", "load-module"):
+            retrato.escreveu(["pactl", escrita, "x", "1"])
+        perguntas.clear()
+        assert (nome, ler_de_novo(), perguntas) == (nome, antes[nome], [])
+    mudo[0] = True
+    assert hotkey._ler_o_canal(mesa[2])["canal_mudo"] is False
+    retrato.reler(["sources"])
+    assert hotkey._ler_o_canal(mesa[2])["canal_mudo"] is True
+    retrato.escreveu(["pactl", "set-source-mute", "x", "0"])
+    mudo[0] = False
+    assert hotkey._fonte_esta_muda("hefesto_mic_aabbcc000002") is False
+
+
 def test_a_releitura_que_falha_nao_deixa_quem_chegou_mudo(ouvintes, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     fonte, retrato = ouvintes.fontes[0], ouvintes.retrato
     ouvintes.mudar()

@@ -802,25 +802,35 @@ def _ler_o_canal(uniq: str) -> dict[str, Any]:
         volume_da_captura,
     )
     from hefesto_dualsense4unix.integrations.eleicao_de_microfone import fonte_ativa
+    from hefesto_dualsense4unix.integrations.retrato_do_som import sem_perguntar
 
-    fonte = None
-    with contextlib.suppress(Exception):
-        fonte = fonte_de_captura_do_uniq(uniq)
-    if not fonte:
-        return {"fonte": None, "canal_ativo": False, "canal_mudo": None,
-                "volume_captura": None}
-    ativa = None
-    with contextlib.suppress(Exception):
-        ativa = fonte_ativa()
-    volume = None
-    with contextlib.suppress(Exception):
-        volume = volume_da_captura(fonte=fonte)
-    return {
-        "fonte": fonte,
-        "canal_ativo": bool(ativa) and ativa == fonte,
-        "canal_mudo": _fonte_esta_muda(fonte),
-        "volume_captura": volume,
-    }
+    with sem_perguntar():
+        fonte = None
+        with contextlib.suppress(Exception):
+            fonte = fonte_de_captura_do_uniq(uniq)
+        if not fonte:
+            return {"fonte": None, "canal_ativo": False, "canal_mudo": None,
+                    "volume_captura": None}
+        ativa = None
+        with contextlib.suppress(Exception):
+            ativa = fonte_ativa()
+        volume = None
+        with contextlib.suppress(Exception):
+            volume = volume_da_captura(fonte=fonte)
+        return {
+            "fonte": fonte,
+            "canal_ativo": bool(ativa) and ativa == fonte,
+            "canal_mudo": _fonte_esta_muda(fonte),
+            "volume_captura": volume,
+        }
+
+
+def _a_saida_muda_do_retrato(uniq: str, mesa: tuple[str, ...]) -> bool | None:
+    from hefesto_dualsense4unix.integrations.alto_falante_bt import saida_muda_do_controle
+    from hefesto_dualsense4unix.integrations.retrato_do_som import sem_perguntar
+
+    with sem_perguntar():
+        return saida_muda_do_controle(uniq, mesa)
 
 
 def _fonte_esta_muda(fonte: str) -> bool | None:
@@ -840,8 +850,6 @@ def _fonte_esta_muda(fonte: str) -> bool | None:
 
 
 async def canal_do_microfone_loop(daemon: DaemonProtocol) -> None:
-    from hefesto_dualsense4unix.integrations.alto_falante_bt import saida_muda_do_controle
-
     sino = asyncio.Event()
     filas = _ouvir_a_mesa(daemon, sino)
     primeira = True
@@ -863,7 +871,7 @@ async def canal_do_microfone_loop(daemon: DaemonProtocol) -> None:
                 with contextlib.suppress(Exception):
                     _CANAL_POR_UNIQ[uniq] = lido = await _ler_o_canal_deste(daemon, uniq)
                     lido["saida_muda"] = await _o_fio_de_fundo(daemon)(
-                        saida_muda_do_controle, uniq, tuple(uniqs))
+                        _a_saida_muda_do_retrato, uniq, tuple(uniqs))
             for fora in [u for u in _CANAL_POR_UNIQ if u not in uniqs]:
                 _CANAL_POR_UNIQ.pop(fora, None)
             await _conferir_no_prazo(daemon, uniqs)
