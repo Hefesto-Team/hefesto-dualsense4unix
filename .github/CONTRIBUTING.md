@@ -107,6 +107,18 @@ o que é de forma (acento, comentário, arquivo gerado) e mostra tudo o que falt
 Com `--conteiner`, roda num Ubuntu limpo; com `--tudo`, a árvore e a suíte inteiras. O gancho do commit e o do envio
 chamam o mesmo comando.
 
+A tag de uma versão roda no GitHub mais do que o pull request. O que dá para rodar antes, na sua máquina:
+
+| o que o GitHub roda na tag | o comando |
+| --- | --- |
+| os conferidores e a suíte com o GTK do sistema | `python3 scripts/conferir.py --tudo` |
+| a suíte em cada versão de Python do `ci.yml` | `python3 scripts/conferir.py --matriz` |
+| a preparação num Ubuntu limpo | `python3 scripts/conferir.py --conteiner` |
+| os pacotes e a instalação nas outras distribuições | só no GitHub |
+
+O `--matriz` roda a suíte inteira uma vez por versão e diz uma linha de cada: `verde`, `vermelho` ou `não rodou`. O Python que
+falta ele não baixa: mostra o `uv python install` que o instala, e a conferência não fica verde sem ele.
+
 No GitHub:
 
 1. O robô agradece na hora e propõe a sua linha do `.mailmap` com o endereço `noreply` do GitHub, nunca o e-mail pessoal.

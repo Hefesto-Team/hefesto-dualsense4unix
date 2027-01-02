@@ -1,4 +1,4 @@
-[Português](CONTRIBUTING.md) · [English](CONTRIBUTING.en.md) · [Español](CONTRIBUTING.es.md) <!-- original: .github/CONTRIBUTING.md 66129d71f4 -->
+[Português](CONTRIBUTING.md) · [English](CONTRIBUTING.en.md) · [Español](CONTRIBUTING.es.md) <!-- original: .github/CONTRIBUTING.md 03d4b6779d -->
 
 # Cómo contribuir
 
@@ -106,6 +106,18 @@ Son tres archivos, y cada uno responde a una pregunta:
 lo que es de forma (acentos, comentarios, archivos generados) y muestra todo lo que falta de una vez, con el comando que lo resuelve.
 Con `--conteiner`, se ejecuta en un Ubuntu limpio; con `--tudo`, sobre todo el árbol y con todas las pruebas. El hook del commit y el del envío
 llaman al mismo comando.
+
+La etiqueta de una versión ejecuta en GitHub más que el pull request. Lo que puedes ejecutar antes, en tu máquina:
+
+| lo que GitHub ejecuta con la etiqueta | el comando |
+| --- | --- |
+| los comprobadores y todas las pruebas con el GTK del sistema | `python3 scripts/conferir.py --tudo` |
+| todas las pruebas en cada versión de Python de `ci.yml` | `python3 scripts/conferir.py --matriz` |
+| la preparación en un Ubuntu limpio | `python3 scripts/conferir.py --conteiner` |
+| los paquetes y la instalación en las demás distribuciones | solo en GitHub |
+
+`--matriz` ejecuta todas las pruebas una vez por versión y muestra una línea de cada una: `verde` (en verde), `vermelho` (en rojo) o `não rodou` (no se ejecutó). No
+descarga el Python que falta: muestra el `uv python install` que lo instala, y la revisión no queda en verde sin él.
 
 En GitHub:
 

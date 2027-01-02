@@ -15,7 +15,16 @@ git tag v0.9.5 && git push origin v0.9.5             # a tag dispara o .github/w
 
 Antes da tag, prove o clone limpo (`git clone . /tmp/limpo && bash /tmp/limpo/scripts/dev_bootstrap.sh --with-tray`) e
 espere o `ci.yml` verde no mesmo commit (`gh workflow run ci.yml --ref dev`): uma versão com tag não se corrige, só se
-faz a seguinte.
+faz a seguinte. O que o `ci.yml` roda e o que já dá para rodar em casa, antes de enviar:
+
+| no GitHub | em casa |
+| --- | --- |
+| os conferidores e a suíte com o GTK do sistema | `python3 scripts/conferir.py --tudo --estrito` |
+| a suíte em cada versão de Python | `python3 scripts/conferir.py --matriz` |
+| a preparação num Ubuntu limpo | `python3 scripts/conferir.py --conteiner` |
+| os pacotes e a instalação nas outras distribuições | só no GitHub |
+
+Com uma versão em `não rodou`, a matriz não está conferida: instale o Python que ela pede e rode de novo.
 
 A série (`0.9.5`, ou `4` para seguir do `v4.0.0`) é a linha `release.serie` de `.github/repositorio.yml`: `feat` e `fix`
 sobem o mesmo número, o primeiro depois da série (0.9.5 -> 0.9.5.1 -> 0.9.5.2). Nenhum número

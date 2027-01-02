@@ -1,4 +1,4 @@
-[Português](CONTRIBUTING.md) · [English](CONTRIBUTING.en.md) · [Español](CONTRIBUTING.es.md) <!-- original: .github/CONTRIBUTING.md 66129d71f4 -->
+[Português](CONTRIBUTING.md) · [English](CONTRIBUTING.en.md) · [Español](CONTRIBUTING.es.md) <!-- original: .github/CONTRIBUTING.md 03d4b6779d -->
 
 # Contributing
 
@@ -106,6 +106,18 @@ There are three files, and each one answers one question:
 of form on its own (accents, comments, generated files) and shows everything still missing at once, with the command that solves it.
 With `--conteiner`, it runs in a clean Ubuntu; with `--tudo`, over the whole tree and the whole test suite. The commit hook and the push hook
 call the same command.
+
+A version tag runs more on GitHub than a pull request does. What you can run beforehand, on your machine:
+
+| what GitHub runs on the tag | the command |
+| --- | --- |
+| the checkers and the test suite with the system GTK | `python3 scripts/conferir.py --tudo` |
+| the test suite on each Python version in `ci.yml` | `python3 scripts/conferir.py --matriz` |
+| the setup on a clean Ubuntu | `python3 scripts/conferir.py --conteiner` |
+| the packages and the install on the other distributions | only on GitHub |
+
+`--matriz` runs the whole test suite once per version and prints one line for each: `verde` (green), `vermelho` (red) or `não rodou` (did not run). It does not
+download a missing Python: it shows the `uv python install` that installs it, and the check does not turn green without it.
 
 On GitHub:
 
