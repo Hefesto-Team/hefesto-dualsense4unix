@@ -3919,6 +3919,10 @@ class _SourceEspia:
         self.canais = bt.MIC_CANAIS
         self.parada = False
         self.ouvida: str | None = "IDLE"
+        self.chegou: float | None = None
+
+    def quem_chega(self) -> float | None:
+        return self.chegou
 
     def iniciar(self) -> bool:
         return True
@@ -4037,13 +4041,11 @@ def test_o_microfone_nao_troca_de_rotulo_com_alguem_ouvindo(
     sub = bt_mic.BtMicSubsystem()
     sub._gerenciador = SimpleNamespace(pontes={"/dev/hidraw9": ponte} if pelo_radio else {})
     antes = _abrir(_P3_S15, _mic(1))
-    chegou: list[float] = []
-    monkeypatch.setattr(rs.RETRATO, "chegou_alguem_em", lambda: chegou[0] if chegou else None)
-    for ouvida, aviso in (("RUNNING", []), (None, []), ("IDLE", [1.0])):
-        antes.ouvida, chegou[:] = ouvida, aviso
+    for ouvida, aviso in (("RUNNING", None), (None, None), ("IDLE", 1.0)):
+        antes.ouvida, antes.chegou = ouvida, aviso
         assert sub._renomear_os_canais_velhos() == []
         assert canal.canal_de_pe(_P3_S15) is antes and not antes.parada and ponte.chamada == 0
-    chegou.clear()
+    antes.chegou = None
     assert sub._renomear_os_canais_velhos() == [_P3_S15]
     assert ponte.chamada == int(pelo_radio)
 

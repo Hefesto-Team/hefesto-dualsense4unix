@@ -979,12 +979,12 @@ class BtMicSubsystem:
     def _alguem_ouve_o_canal(uniq: str) -> bool:
         from hefesto_dualsense4unix.integrations import canal_do_microfone
         from hefesto_dualsense4unix.integrations.dualsense_bt_audio import ESTADO_COM_OUVINTE
-        from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
 
-        ler = getattr(canal_do_microfone.canal_de_pe(uniq), "estado", None)
+        fonte = canal_do_microfone.canal_de_pe(uniq)
+        ler, chega = getattr(fonte, "estado", None), getattr(fonte, "quem_chega", None)
         if not callable(ler):
             return False
-        return RETRATO.chegou_alguem_em() is not None or (
+        return (callable(chega) and chega() is not None) or (
             str(ler() or ESTADO_COM_OUVINTE).upper() == ESTADO_COM_OUVINTE)
 
     def _renomear_os_canais_velhos(self) -> list[str]:

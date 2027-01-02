@@ -258,6 +258,11 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
                     await trocar_a_escuta_surda()
                 await asyncio.sleep(RAJADA_S)
 
+        async def ver_de_quem_gravam() -> None:
+            while sem_alvo:
+                sem_alvo.clear()
+                await asyncio.to_thread(retrato.ver_de_quem_gravam)
+
         async def insistir() -> None:
             while not retrato.completo():
                 await asyncio.sleep(ESPERA_PARA_RELIGAR_S)
@@ -267,6 +272,8 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
         if not retrato.completo():
             tarefas.append(asyncio.create_task(insistir()))
         vez: asyncio.Task[None] | None = None
+        olhar: asyncio.Task[None] | None = None
+        sem_alvo: set[str] = set()
         async for bruto in avisos():
             anunciar(anterior)
             linha = bruto.decode("utf-8", "replace").strip()
@@ -274,7 +281,12 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
             if tipo is None:
                 continue
             pendentes.add(tipo)
-            retrato.chegou_aviso(tipo, novo=linha.split()[1] == "'new'")
+            _evento, feito, _on, _tipo, qual, *_ = [*linha.split(), ""]
+            if retrato.chegou_aviso(tipo, novo=feito == "'new'", qual=qual.lstrip("#")):
+                sem_alvo.add(qual)
+                if olhar is None or olhar.done():
+                    olhar = asyncio.create_task(ver_de_quem_gravam())
+                    tarefas.append(olhar)
             if vez is None or vez.done():
                 _podar(tarefas)
                 vez = asyncio.create_task(descarregar())

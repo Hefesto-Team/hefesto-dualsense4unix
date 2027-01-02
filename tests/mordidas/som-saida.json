@@ -1067,7 +1067,7 @@
   {
    "o_que": "quem acabou de abrir o microfone também segura a troca de rótulo",
    "arquivo": "src/hefesto_dualsense4unix/daemon/subsystems/bt_mic.py",
-   "de": "        return RETRATO.chegou_alguem_em() is not None or (\n",
+   "de": "        return (callable(chega) and chega() is not None) or (\n",
    "para": "        return (\n",
    "antigos": []
   },

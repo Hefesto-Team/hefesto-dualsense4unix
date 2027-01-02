@@ -8,8 +8,8 @@ import shutil
 import subprocess
 import threading
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from typing import Any, Final
 
 from hefesto_dualsense4unix.integrations.porta_do_som import (
@@ -225,6 +225,13 @@ def ler_o_pw_dump() -> str | None:
     return proc.stdout if proc.returncode == 0 else None
 
 
+@dataclass(frozen=True)
+class Chegada:
+    quando: float
+    fonte: str | None = ""
+    quem: str = ""
+
+
 def _servidor_sob_suspeita() -> bool:
     from hefesto_dualsense4unix.integrations.dualsense_bt_audio import PACTL
 
@@ -253,8 +260,7 @@ class RetratoDoSom:
         self._sem_json = False
         self._aviso_novo: dict[str, float] = {}
         self._aviso_lido: dict[str, float] = {}
-        self._chegadas: list[float] = []
-        self._nossa_ate = 0.0
+        self._chegadas: dict[str, Chegada] = {}
 
 
     def _ler(self, argv: Sequence[str]) -> str | None:
@@ -332,7 +338,8 @@ class RetratoDoSom:
     def _ja_se_sabe_quem_chegou(self, inicio: float) -> None:
         with self._trava:
             if "source-outputs" not in self._duvida:
-                self._chegadas = [t for t in self._chegadas if t > inicio]
+                self._chegadas = {
+                    qual: c for qual, c in self._chegadas.items() if c.quando > inicio}
 
     def carregar(self) -> bool:
         self.reler(TIPOS)
@@ -377,7 +384,6 @@ class RetratoDoSom:
             self._aviso_novo.clear()
             self._aviso_lido.clear()
             self._chegadas.clear()
-            self._nossa_ate = 0.0
             self._sem_json = False
         self._avisar()
 
@@ -407,25 +413,40 @@ class RetratoDoSom:
             return sum(self._geracao_do_tipo.get(t, 0) for t in tipos)
 
 
-    def chegou_aviso(self, tipo: str, *, novo: bool = False) -> None:
+    def chegou_aviso(self, tipo: str, *, novo: bool = False, qual: str = "") -> bool:
         agora = time.monotonic()
         with self._trava:
             self._aviso_novo.setdefault(tipo, agora)
-            if not novo or tipo != "source-outputs":
-                return
-            if agora < self._nossa_ate:
-                self._nossa_ate = 0.0
-            else:
-                self._chegadas.append(agora)
-                self._mudou.notify_all()
+            if tipo != "source-outputs":
+                return False
+            if novo:
+                self._chegadas.setdefault(qual, Chegada(agora))
+            return any(not c.fonte for c in self._chegadas.values())
 
-    def vem_um_ouvinte_nosso(self, prazo_s: float) -> None:
+    def ver_de_quem_gravam(self) -> None:
+        curta = self._sem_json
+        leituras = _LEITURA_CURTA_DO_TIPO if curta else _LEITURA_DO_TIPO
+        texto = self._ler(leituras["source-outputs"])
+        nomes = {str(no.indice): no.nome for no in self.ja_sabidos("sources")}
         with self._trava:
-            self._nossa_ate = time.monotonic() + prazo_s
+            if texto is None:
+                self._chegadas = {qual: replace(c, fonte=c.fonte or None)
+                                  for qual, c in self._chegadas.items()}
+            for f in fluxos_do_texto(texto or ""):
+                chegada, fonte = self._chegadas.get(str(f.indice)), nomes.get(f.alvo)
+                if chegada is not None and fonte and not f.corked:
+                    self._chegadas[str(f.indice)] = Chegada(
+                        chegada.quando, fonte, f.propriedades.get("node.name", ""))
+            self._mudou.notify_all()
 
-    def chegou_alguem_em(self) -> float | None:
+    def chegou_alguem_em(
+        self, fontes: Collection[str], menos: Collection[str] = ()
+    ) -> float | None:
         with self._trava:
-            return self._chegadas[0] if self._chegadas else None
+            return min((c.quando for c in self._chegadas.values()
+                        if c.fonte is None or (c.fonte and c.fonte in fontes
+                                               and not (c.quem and c.quem in menos))),
+                       default=None)
 
     def avisado_em(self, tipo: str) -> float:
         with self._trava:

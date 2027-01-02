@@ -545,15 +545,12 @@ def argv_do_escoadouro(canal: str) -> list[str]:
 
 
 def escoar(canal: str, *, lancar: Callable[[list[str]], Any] | None = None) -> bool:
-    from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
-
     with _TRANCA:
         filtro = next((f for f in _DE_PE.values() if f.canal == canal), None)
     if filtro is None or time.monotonic() - filtro.nasceu < _NASCE_EM_S or not filtro.vivo():
         return False
     if filtro.escoando():
         return False
-    RETRATO.vem_um_ouvinte_nosso(_ESCOA_EM_S)
     try:
         escoa = filtro.escoa = (lancar or _lancar_processo)(argv_do_escoadouro(canal))
     except (OSError, ValueError, subprocess.SubprocessError):

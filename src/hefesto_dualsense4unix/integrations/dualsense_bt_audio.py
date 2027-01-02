@@ -688,13 +688,25 @@ class SourceVirtualPipeWire:
             for f in ler_fluxos() or ()
             if f.alvo in (indice, voz or indice) and not f.corked
         }
-        da_casa = {microfone_filtrado.entrada_do_filtro(self.nome),
-                   microfone_filtrado.escoadouro_da_voz(self.nome)}
-        if ouvem - da_casa:
+        if ouvem - self._da_casa():
             return ESTADO_COM_OUVINTE
         if voz and ouvem and estado.upper() == ESTADO_COM_OUVINTE:
             return ESTADO_SEM_OUVINTE
         return estado
+
+    def _da_casa(self) -> set[str]:
+        from hefesto_dualsense4unix.integrations import microfone_filtrado
+
+        return {microfone_filtrado.entrada_do_filtro(self.nome),
+                microfone_filtrado.escoadouro_da_voz(self.nome)}
+
+    def quem_chega(self) -> float | None:
+        from hefesto_dualsense4unix.integrations import microfone_filtrado
+        from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
+
+        return RETRATO.chegou_alguem_em(
+            (self.nome, microfone_filtrado.nome_da_voz(self.nome),
+             microfone_filtrado.nome_da_conversa(self.nome)), menos=self._da_casa())
 
     def escrever(self, pcm: bytes) -> bool:
         if self._fd is None and not self._abrir_fifo():
@@ -751,7 +763,7 @@ class SourceVirtualPipeWire:
             if self._sem_ninguem:
                 self._aviso_de_quem_saiu = RETRATO.avisado_em("source-outputs")
         self._ouvida = self._ouvida or not self._sem_ninguem
-        return self._sem_ninguem and RETRATO.chegou_alguem_em() is None
+        return self._sem_ninguem and self.quem_chega() is None
 
     def calar(self) -> None:
         from hefesto_dualsense4unix.integrations import microfone_filtrado
@@ -795,7 +807,7 @@ class SourceVirtualPipeWire:
     def _o_que_quem_chegou_perdeu(self) -> bytes:
         from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
 
-        aviso = RETRATO.chegou_alguem_em() or RETRATO.avisado_em("source-outputs")
+        aviso = self.quem_chega() or RETRATO.avisado_em("source-outputs")
         if aviso <= self._aviso_de_quem_saiu:
             return self._na_espera[-1][1]
         desde = aviso + _DITO_ANTES_DE_CHEGAR_S
@@ -1150,7 +1162,7 @@ class PonteMicBluetooth:
 
         def ainda() -> bool:
             return (not self._parar_evt.is_set() and palavra == self._vez_da_palavra
-                    and RETRATO.chegou_alguem_em() is None)
+                    and self._quem_chega() is None)
 
         RETRATO.esperar(RETRATO.marca(O_QUE_MUDA_O_OUVINTE), LOTE_SEM_OUVINTE_S,
                         O_QUE_MUDA_O_OUVINTE, ainda)
@@ -1307,8 +1319,12 @@ class PonteMicBluetooth:
     def _chega_alguem(self) -> bool:
         from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
 
-        return (self._pedido_do_usuario is None and RETRATO.chegou_alguem_em() is not None
+        return (self._pedido_do_usuario is None and self._quem_chega() is not None
                 and RETRATO.vivo)
+
+    def _quem_chega(self) -> float | None:
+        ler = getattr(self._source, "quem_chega", None)
+        return ler() if callable(ler) else None
 
     def _pedir_mic(self, ligar: bool) -> None:
         if self._mic_pedido is ligar:

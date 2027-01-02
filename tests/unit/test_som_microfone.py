@@ -1678,6 +1678,21 @@ class _SourceComOuvinte(_SourceFalsa):
     def estado(self) -> str:
         return self.estado_agora
 
+    def quem_chega(self) -> float | None:
+        from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
+
+        return RETRATO.chegou_alguem_em(("este",))
+
+
+def _gravam(retrato: Any, fonte: str) -> None:
+    alvo = {"este": 1, "a saída do PC": 2}[fonte]
+    retrato._ler_injetado = lambda argv: (
+        pj.texto(pj.no(1, "este"), pj.no(2, "a saída do PC")) if "sources" in argv
+        else pj.texto(pj.fluxo(50, alvo, tipo="source")))
+    retrato.reler(["sources"])
+    retrato.chegou_aviso("source-outputs", novo=True, qual="50")
+    retrato.ver_de_quem_gravam()
+
 
 @pytest.fixture()
 def retrato(monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untyped-def]
@@ -1767,16 +1782,22 @@ def test_quem_chega_liga_o_microfone_do_radio_ja_no_aviso_e_a_releitura_decide(p
     assert ponte.iniciar()
     try:
         time.sleep(0.05)
-        retrato.chegou_aviso("source-outputs", novo=True)
+        for _ in range(20):
+            _gravam(retrato, "a saída do PC")
+            time.sleep(0.005)
+            retrato.reler(["source-outputs"])
+        assert _pedidos_de_ligar(par) == 0
+        _gravam(retrato, "este")
         assert _esperar_m3(lambda: _pedidos_de_ligar(par) == 1, prazo=0.4)
         par.emitir(_report_de_audio(bytes(bt.MIC_OPUS_LEN)))
         assert _esperar_m3(lambda: len(src.pcm) == 1, prazo=0.4)
         retrato.reler(["source-outputs"])
         assert _esperar_m3(lambda: not ponte.mic_no_ar, prazo=0.8)
+        assert [p[4] == bt.AUDIO_CONTROL_MIC_ON for p in par.escritos] == [False, True, False]
         ponte.dizer_o_pedido_do_usuario(False)
         time.sleep(0.1)
         dormidas = src.calou
-        retrato.chegou_aviso("source-outputs", novo=True)
+        _gravam(retrato, "este")
         time.sleep(0.2)
         assert (_pedidos_de_ligar(par), src.calou) == (1, dormidas)
     finally:
@@ -2385,6 +2406,8 @@ class _MesaDeOuvintes:
         from hefesto_dualsense4unix.integrations import retrato_do_som
 
         self.ouvem: list[int] = []
+        self.quem = ""
+        self.nomes = [f"mic{i}" for i in range(4)]
         self.retrato = retrato_do_som.RetratoDoSom(ler=self._ler)
         self.retrato.reler(["sources", "source-outputs"])
         self.retrato.assumir(None)
@@ -2398,12 +2421,17 @@ class _MesaDeOuvintes:
 
     def _ler(self, argv: list[str]) -> str | None:
         if pj.e_lista_json(argv, "sources"):
-            return pj.texto(*(pj.no(i, f"mic{i}", estado="RUNNING" if i in self.ouvem else "IDLE")
+            return pj.texto(*(pj.no(i, self.nomes[i], estado="RUNNING" if i in self.ouvem else "IDLE")
                               for i in range(4)))
         if pj.e_lista_json(argv, "source-outputs"):
-            return pj.texto(*(pj.fluxo(50 + n, i, tipo="source")
+            return pj.texto(*(pj.fluxo(50 + n, i, tipo="source", props={"node.name": self.quem})
                               for n, i in enumerate(self.ouvem)))
         return None
+
+    def chega(self, alvo: int, *, quem: str = "") -> None:
+        self.ouvem, self.quem = [alvo], quem
+        assert self.retrato.chegou_aviso("source-outputs", novo=True, qual="50")
+        self.retrato.ver_de_quem_gravam()
 
     def mudar(self, *ouvem: int, demora_s: float = 0.0, fala: Any = None) -> None:
         self.ouvem = list(ouvem)
@@ -2611,19 +2639,37 @@ def test_quem_chega_ouve_ja_no_aviso_sem_esperar_a_releitura(ouvintes, monkeypat
     ouvintes.mudar()
     for _ in range(20):
         assert not fonte.escrever(VELHA * QUADRO)
-    retrato.chegou_aviso("source-outputs", novo=True)
+    assert retrato.chegou_aviso("source-outputs", novo=True, qual="50")
     assert not fonte.escrever(VELHA * QUADRO)
     time.sleep(bt._DITO_ANTES_DE_CHEGAR_S + 0.01)
+    assert not fonte.escrever(NOVA * QUADRO)
+    ouvintes.ouvem = [0]
+    retrato.ver_de_quem_gravam()
     assert fonte.escrever(NOVA * QUADRO)
-    assert (filho.ouviria(VELHA), filho.ouviria(NOVA)) == (0, QUADRO)
+    assert (filho.ouviria(VELHA), filho.ouviria(NOVA)) == (0, 2 * QUADRO)
+    ouvintes.ouvem = []
     retrato.reler(["source-outputs"])
     assert not fonte.escrever(NOVA * QUADRO)
     assert (filho.ouviria(NOVA), escoou) == (0, [])
-    retrato.vem_um_ouvinte_nosso(3.0)
-    retrato.chegou_aviso("source-outputs", novo=True)
-    assert retrato.chegou_alguem_em() is None
-    retrato.chegou_aviso("source-outputs", novo=True)
-    assert retrato.chegou_alguem_em() is not None
+
+
+def test_quem_chega_so_acorda_o_microfone_de_que_grava_e_o_produto_nao_conta(ouvintes) -> None:  # type: ignore[no-untyped-def]
+    fontes, retrato = ouvintes.fontes, ouvintes.retrato
+    for lugar, fonte in enumerate(fontes):
+        fonte.nome = f"hefesto_mic_aabbcc{lugar:06x}"
+    ouvintes.nomes = [f.nome for f in fontes]
+    retrato.reler(["sources"])
+    for alvo in range(4):
+        ouvintes.chega(alvo)
+        assert [f.quem_chega() is not None for f in fontes] == [n == alvo for n in range(4)]
+        retrato.reler(["source-outputs"])
+        assert not any(f.quem_chega() for f in fontes)
+    ouvintes.chega(99)
+    assert not any(f.quem_chega() for f in fontes)
+    for quem in (microfone_filtrado.entrada_do_filtro, microfone_filtrado.escoadouro_da_voz):
+        retrato.reler(["source-outputs"])
+        ouvintes.chega(2, quem=quem(fontes[2].nome))
+        assert not any(f.quem_chega() for f in fontes)
 
 
 def test_a_releitura_que_falha_nao_deixa_quem_chegou_mudo(ouvintes, monkeypatch) -> None:  # type: ignore[no-untyped-def]
@@ -2631,7 +2677,8 @@ def test_a_releitura_que_falha_nao_deixa_quem_chegou_mudo(ouvintes, monkeypatch)
     ouvintes.mudar()
     fonte.escrever(VELHA * QUADRO)
     monkeypatch.setattr(retrato, "_ler_injetado", lambda argv: None)
-    retrato.chegou_aviso("source-outputs", novo=True)
+    ouvintes.chega(0)
+    ouvintes.ouvem = []
     retrato.reler(["source-outputs"])
     time.sleep(bt._DITO_ANTES_DE_CHEGAR_S + 0.01)
     assert fonte.escrever(NOVA * QUADRO)
@@ -2647,6 +2694,7 @@ def test_a_hora_de_quem_chega_e_a_do_aviso_do_servidor(ouvintes, monkeypatch) ->
     async def linhas():  # type: ignore[no-untyped-def]
         yield b"Event 'new' on source-output #50\n"
         yield b"Event 'remove' on source-output #50\n"
+        await asyncio.sleep(0.05)
 
     async def escuta() -> Any:
         return SimpleNamespace(stdout=linhas(), kill=lambda: None, wait=padrao)
@@ -2657,14 +2705,16 @@ def test_a_hora_de_quem_chega_e_a_do_aviso_do_servidor(ouvintes, monkeypatch) ->
     monkeypatch.setattr(ouvinte_do_som.porta_do_som, "abrir_a_escuta_do_som", escuta)
     monkeypatch.setattr(ouvinte_do_som, "ler_o_padrao", padrao)
     monkeypatch.setattr(ouvinte_do_som, "_publicar", lambda *_a: padrao())
-    novos: list[bool] = []
-    chegou = ouvintes.retrato.chegou_aviso
-    monkeypatch.setattr(ouvintes.retrato, "chegou_aviso",
-                        lambda tipo, *, novo: novos.append(novo) or chegou(tipo, novo=novo))
+    novos: list[tuple[bool, str]] = []
+    chegou, vistos = ouvintes.retrato.chegou_aviso, threading.Event()
+    monkeypatch.setattr(ouvintes.retrato, "chegou_aviso", lambda tipo, *, novo, qual: (
+        novos.append((novo, qual)) or chegou(tipo, novo=novo, qual=qual)))
+    monkeypatch.setattr(ouvintes.retrato, "ver_de_quem_gravam", vistos.set)
     antes = time.monotonic()
     asyncio.run(ouvinte_do_som._uma_volta(SimpleNamespace()))
     assert ouvintes.retrato.avisado_em("source-outputs") >= antes
-    assert novos == [True, False]
+    assert novos == [(True, "50"), (False, "50")]
+    assert vistos.wait(1.0)
 
 
 def test_o_filtro_de_voz_escoa_o_que_guardou_de_quem_saiu(ouvintes, monkeypatch) -> None:  # type: ignore[no-untyped-def]
@@ -6539,10 +6589,7 @@ class _Escoadouro(_ProcessoM16):
 
 @pytest.fixture
 def escoa_ja(filtros, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[no-untyped-def]
-    from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
-
     monkeypatch.setattr(microfone_filtrado, "_NASCE_EM_S", 0.0)
-    monkeypatch.setattr(RETRATO, "vem_um_ouvinte_nosso", lambda _s: None)
 
 
 @pytest.mark.usefixtures("escoa_ja")
