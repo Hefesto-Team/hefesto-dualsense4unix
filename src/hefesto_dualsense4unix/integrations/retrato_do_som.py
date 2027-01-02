@@ -67,6 +67,8 @@ TETO_DA_LEITURA_S: Final[float] = 4.0
 
 INTERVALO_DA_DUVIDA_S: Final[float] = 1.0
 
+ESPERA_DO_AVISO_S: Final[float] = 2.0
+
 
 class _NaoSei:
     _instancia: _NaoSei | None = None
@@ -265,6 +267,7 @@ class RetratoDoSom:
         self._textos: dict[str, str] = {}
         self._seq: dict[str, int] = {}
         self._pendente_desde: dict[str, int] = {}
+        self._escrito_em: dict[str, float] = {}
         self._duvida: dict[str, float] = {}
         self._analisado: dict[str, tuple[int, object]] = {}
         self._geracao = 0
@@ -528,10 +531,15 @@ class RetratoDoSom:
                        or falhou is not None)
         return precisa or _servidor_sob_suspeita(), falhou
 
+    def _o_aviso_se_perdeu(self, tipo: str) -> bool:
+        with self._trava:
+            return tipo in self._pendente_desde and (
+                time.monotonic() - self._escrito_em.get(tipo, 0.0) >= ESPERA_DO_AVISO_S)
+
     def _texto_em_dia(self, tipo: str) -> str | None:
         if not self.vivo:
             return None
-        if getattr(_SO_O_JA_SABIDO, "vale", False):
+        if getattr(_SO_O_JA_SABIDO, "vale", False) and not self._o_aviso_se_perdeu(tipo):
             guardado = self._texto_guardado(tipo)
             if guardado is not None:
                 return guardado
@@ -677,6 +685,8 @@ class RetratoDoSom:
         with self._trava:
             seq = next(self._contador)
             for tipo in tipos:
+                if tipo not in self._pendente_desde:
+                    self._escrito_em[tipo] = time.monotonic()
                 self._pendente_desde[tipo] = seq
 
 

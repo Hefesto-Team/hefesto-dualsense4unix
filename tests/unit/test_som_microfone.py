@@ -2673,6 +2673,8 @@ def test_quem_chega_so_acorda_o_microfone_de_que_grava_e_o_produto_nao_conta(ouv
 
 
 def test_as_leituras_de_fundo_usam_o_retrato_e_nao_esperam_o_servidor_de_som(ouvintes, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from hefesto_dualsense4unix.integrations import retrato_do_som
+
     mesa = [f"aa:bb:cc:00:00:0{n}" for n in range(4)]
     retrato, perguntas, mudo = ouvintes.retrato, [], [False]
 
@@ -2711,6 +2713,13 @@ def test_as_leituras_de_fundo_usam_o_retrato_e_nao_esperam_o_servidor_de_som(ouv
     retrato.escreveu(["pactl", "set-source-mute", "x", "0"])
     mudo[0] = False
     assert hotkey._fonte_esta_muda("hefesto_mic_aabbcc000002") is False
+    retrato.escreveu(["pactl", "set-source-mute", "x", "1"])
+    mudo[0] = True
+    assert hotkey._ler_o_canal(mesa[2])["canal_mudo"] is False
+    monkeypatch.setattr(retrato_do_som, "ESPERA_DO_AVISO_S", 0.0)
+    assert hotkey._ler_o_canal(mesa[2])["canal_mudo"] is True
+    perguntas.clear()
+    assert (hotkey._ler_o_canal(mesa[2])["canal_mudo"], perguntas) == (True, [])
 
 
 def test_a_releitura_que_falha_nao_deixa_quem_chegou_mudo(ouvintes, monkeypatch) -> None:  # type: ignore[no-untyped-def]

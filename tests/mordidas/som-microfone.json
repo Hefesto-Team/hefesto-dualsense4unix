@@ -799,6 +799,27 @@
    "de": "        _SO_O_JA_SABIDO.vale = antes\n",
    "para": "        pass\n",
    "antigos": []
+  },
+  {
+   "o_que": "a escrita nossa cujo aviso se perdeu é relida pela leitura de fundo",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/retrato_do_som.py",
+   "de": "\"vale\", False) and not self._o_aviso_se_perdeu(tipo):\n",
+   "para": "\"vale\", False):\n",
+   "antigos": []
+  },
+  {
+   "o_que": "sem resposta do servidor de som, quem chega acorda o microfone",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/retrato_do_som.py",
+   "de": "if c.fonte is None or (c.fonte and",
+   "para": "if (c.fonte and",
+   "antigos": []
+  },
+  {
+   "o_que": "a captura do próprio produto não acorda o microfone do controle",
+   "arquivo": "src/hefesto_dualsense4unix/integrations/retrato_do_som.py",
+   "de": "and not (c.quem and c.quem in menos))),\n",
+   "para": ")),\n",
+   "antigos": []
   }
  ],
  "nao_mordem": [
@@ -808,7 +829,7 @@
   }
  ],
  "teto_de_letras": {
-  "valor": 389864,
-  "porque": "os 22 antigos somam 340 775 letras e a junção 346 914: os nomes trocados nas colisões custam o resto. Em 24/12 os oito testes da consulta do som ocupado levaram a área a 356 680 letras. Em 25/12 os testes do escoadouro da voz somaram 3 100 letras. Em 27/12, a régua dos dois filtros da voz, o do jogo e o da conversa (369 889 letras). No mesmo dia, a régua do mudo que cala as duas vozes e falha fechado (376 244 letras).; Em 27/12 os da lavagem com a cota de canos cheia somaram 2 700. Em 28/12, a régua do ciclo que o filtro de voz pede somou 260. Em 29/12, a régua do pedido sem voz que se repete, a da voz que não espera o servidor de som e a de quem abriu com a fonte parada somaram 2 198. Ainda em 29/12, a da lista velha do som que não fica no lugar da nova e a do pedido repetido que não enche o diário somaram 1 028. No mesmo dia  a da fala que se juntou e sai numa ida só somou 1 293. Em 31/12, o do microfone ligado que ninguém ouve, que guarda a fala sem decodificar. Em 01/01/2027, a régua de quem chega, que só acorda o microfone de que grava. No mesmo dia, a das leituras de fundo que usam o retrato do som sem esperar o servidor."
+  "valor": 390306,
+  "porque": "os 22 antigos somam 340 775 letras e a junção 346 914: os nomes trocados nas colisões custam o resto. Em 24/12 os oito testes da consulta do som ocupado levaram a área a 356 680 letras. Em 25/12 os testes do escoadouro da voz somaram 3 100 letras. Em 27/12, a régua dos dois filtros da voz, o do jogo e o da conversa (369 889 letras). No mesmo dia, a régua do mudo que cala as duas vozes e falha fechado (376 244 letras).; Em 27/12 os da lavagem com a cota de canos cheia somaram 2 700. Em 28/12, a régua do ciclo que o filtro de voz pede somou 260. Em 29/12, a régua do pedido sem voz que se repete, a da voz que não espera o servidor de som e a de quem abriu com a fonte parada somaram 2 198. Ainda em 29/12, a da lista velha do som que não fica no lugar da nova e a do pedido repetido que não enche o diário somaram 1 028. No mesmo dia  a da fala que se juntou e sai numa ida só somou 1 293. Em 31/12, o do microfone ligado que ninguém ouve, que guarda a fala sem decodificar. Em 01/01/2027, a régua de quem chega, que só acorda o microfone de que grava. No mesmo dia, a das leituras de fundo que usam o retrato do som sem esperar o servidor. Em 02/01, a do aviso que se perdeu depois de uma escrita."
  }
 }

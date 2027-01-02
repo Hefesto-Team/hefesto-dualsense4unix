@@ -39,6 +39,6 @@
 "tests/unit/test_portao_texto_da_tela.py","portao-texto-da-tela",349,22,"janela-e-bandeja",5,"aba09-sistema",2,"area"
 "tests/unit/test_proton_e_video.py","proton-e-video",5056,265,"proton-e-video",9,"install-e-sistema",4,"area"
 "tests/unit/test_radio.py","radio",11928,537,"radio",20,"cabo-e-portas",16,"area"
-"tests/unit/test_som_microfone.py","som-microfone",10113,472,"extensoes",17,"som-microfone",17,"area"
+"tests/unit/test_som_microfone.py","som-microfone",10122,472,"extensoes",17,"som-microfone",17,"area"
 "tests/unit/test_som_saida.py","som-saida",9120,482,"som-saida",21,"som-microfone",10,"area"
 "tests/unit/test_steam.py","steam",3907,223,"steam",13,"lancamento-do-jogo",8,"area"
